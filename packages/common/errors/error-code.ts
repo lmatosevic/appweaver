@@ -133,6 +133,7 @@ export enum ErrorCode {
   // Queue
   QueueClosed = 'QUEUE_CLOSED',
   QueueUnavailable = 'QUEUE_UNAVAILABLE',
+  QueueJobTimeout = 'QUEUE_JOB_TIMEOUT',
 
   // Mailer
   MailerSendFailed = 'MAILER_SEND_FAILED',

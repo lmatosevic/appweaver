@@ -904,6 +904,7 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 | `QUEUE_RETRY_ATTEMPTS`         | integer  | `3`       | Number of retry attempts for failed jobs.                                                                     |
 | `QUEUE_RETRY_BACKOFF`          | integer  | `3000`    | Initial backoff delay between retries in milliseconds.                                                        |
 | `QUEUE_RETRY_BACKOFF_TYPE`     | enum     | `'fixed'` | Retry backoff type. Values: `fixed`, `exponential`.                                                           |
+| `QUEUE_WAIT_TIMEOUT`           | integer  | `30000`   | How long a caller waits for the result of a job it sent (`sendAndWait`), before `QUEUE_JOB_TIMEOUT`, in ms.   |
 | `QUEUE_PROVIDER`               | string   | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path. |
 
 ### Scheduler (SCHEDULER\_\*)

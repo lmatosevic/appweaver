@@ -117,6 +117,7 @@ export interface ErrorDetailsMap {
 
   [ErrorCode.QueueClosed]: { queue: string };
   [ErrorCode.QueueUnavailable]: { queue: string };
+  [ErrorCode.QueueJobTimeout]: { queue: string; timeout: number };
 
   [ErrorCode.MailerSendFailed]: {
     provider: string;

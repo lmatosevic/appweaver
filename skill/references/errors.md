@@ -228,6 +228,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `EXPORT_FAILED`                      | 500    | Export failed                            |
 | `QUEUE_CLOSED`                       | 503    | Queue closed                             |
 | `QUEUE_UNAVAILABLE`                  | 503    | Queue unavailable                        |
+| `QUEUE_JOB_TIMEOUT`                  | 504    | Queue job timed out                      |
 | `MAILER_SEND_FAILED`                 | 502    | Email sending failed                     |
 | `MAILER_SENDER_MISSING`              | 500    | Email sender missing                     |
 | `SMS_SEND_FAILED`                    | 502    | SMS sending failed                       |

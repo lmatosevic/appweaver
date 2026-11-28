@@ -21,6 +21,9 @@ export const queueConfig = defineConfig('queue', {
       default: 'fixed'
     }
   ),
+  /** How long a caller waits for the result of a job it sent, i.e. a text message sent with `sendAndWait`, in
+   * milliseconds, before it fails with `QUEUE_JOB_TIMEOUT`. Default: `30000` (30 sec). */
+  WAIT_TIMEOUT: Type.Integer({ minimum: 1, default: 30000 }),
   /** Queue provider: `auto` (`bullmq` when its module is enabled, otherwise `memory`), `memory`, `bullmq`, `none`,
    * or the module path of an implementation. Default: `'auto'`. */
   PROVIDER: Type.String({ default: 'auto' })

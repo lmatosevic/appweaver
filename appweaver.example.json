@@ -399,6 +399,7 @@
       "retryAttempts": 3,
       "retryBackoff": 3000,
       "retryBackoffType": "fixed",
+      "waitTimeout": 30000,
       "provider": "auto"
     },
     "timeseries": {

@@ -84,6 +84,42 @@ describe('job-results', () => {
       await waiting.close();
     });
 
+    test('fails with QUEUE_JOB_TIMEOUT when no result comes within the timeout', async () => {
+      const processor = queue.get('slow');
+      processor.addWorker(
+        () => new Promise((resolve) => setTimeout(resolve, 200))
+      );
+      const results = new JobResults(processor, 'slow', { timeout: 20 });
+
+      await expect(
+        results.wait((jobId) => processor.sendJob({}, undefined, { jobId }))
+      ).rejects.toMatchObject({
+        code: ErrorCode.QueueJobTimeout,
+        details: { queue: 'slow', timeout: 20 }
+      });
+    });
+
+    test('fails within the timeout when the pub/sub cannot subscribe, then subscribes again', async () => {
+      const subscribe = jest
+        .fn()
+        .mockReturnValueOnce(new Promise(() => undefined))
+        .mockResolvedValue('subscription');
+      define({ subscribe, publish: jest.fn() } as never, PubSub);
+      const processor = queue.get('stuck');
+      const results = new JobResults(processor, 'stuck', { timeout: 20 });
+      const send = jest.fn();
+
+      await expect(results.wait(send)).rejects.toMatchObject({
+        code: ErrorCode.QueueJobTimeout
+      });
+      expect(send).not.toHaveBeenCalled();
+
+      await expect(
+        results.wait(async () => ({}) as never)
+      ).rejects.toMatchObject({ code: ErrorCode.QueueJobTimeout });
+      expect(subscribe).toHaveBeenCalledTimes(2);
+    });
+
     test('rejects when the job cannot be sent', async () => {
       const processor = queue.get('closed');
       const results = new JobResults(processor, 'closed');

@@ -228,6 +228,7 @@ export const twoFactorChallengeSchema = {
       ErrorCode.AccountFeatureUnavailable,
       ErrorCode.SmsSendFailed,
       ErrorCode.QueueUnavailable,
+      ErrorCode.QueueJobTimeout,
       ErrorCode.MemoryUnavailable
     )
   },

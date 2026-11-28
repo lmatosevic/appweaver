@@ -1,12 +1,15 @@
 import {
   createLogger,
+  ErrorCode,
   isAppweaverError,
   PubSub,
+  QueueError,
   QueueJob,
   QueueProcessor,
   uuidv4
 } from '@appweaver/common';
 import { inject } from '../context';
+import { queueConfig } from './queue-config';
 
 const logger = createLogger('queue');
 
@@ -32,6 +35,8 @@ type JobResultMessage<R> = {
 export type JobResultsOptions = {
   /** Creates the error a waiting caller rejects with from the error of the job, i.e. a `SmsError` of its code */
   toError?: (error: JobErrorData) => Error;
+  /** How long a caller waits for a result, in milliseconds (default: `queue.waitTimeout`) */
+  timeout?: number;
 };
 
 /**
@@ -55,6 +60,8 @@ export class JobResults<Data = any, Response = any> {
   >();
   /** @internal */
   private _subscription?: Promise<string>;
+  /** @internal */
+  private readonly _name: string;
 
   /**
    * Registers the completion and failure handlers of the queue, which publish the results of the waited jobs.
@@ -68,6 +75,7 @@ export class JobResults<Data = any, Response = any> {
     name: string,
     private readonly options: JobResultsOptions = {}
   ) {
+    this._name = name;
     this._channel = `queue:${name}:results`;
     processor.onCompleted((job, result) => this.publish(job, { result }));
     processor.onFailed((job, error) => {
@@ -78,21 +86,33 @@ export class JobResults<Data = any, Response = any> {
   }
 
   /**
-   * Sends a job and waits until it completes, or fails after the retries of the queue.
+   * Sends a job and waits until it completes, or fails after the retries of the queue, within the timeout, which
+   * also bounds the subscription to the results.
    *
    * @param {Function} send - Sends the job with the given job ID.
    * @return {Promise<Response>} The result of the job.
    * @throws {Error} The error of the job, created by the `toError` option.
+   * @throws {QueueError} `QUEUE_JOB_TIMEOUT` when no result comes within the timeout, the job left to run.
    */
   public async wait(
     send: (jobId: string) => Promise<QueueJob<Data, Response>>
   ): Promise<Response> {
+    const timeout = this.options.timeout ?? queueConfig.WAIT_TIMEOUT;
+    const deadline = Date.now() + timeout;
+
     if (this._pubsub) {
-      this._subscription ??= this._pubsub.subscribe<JobResultMessage<Response>>(
-        this._channel,
-        (message) => this.settle(message)
-      );
-      await this._subscription;
+      const subscription = (this._subscription ??= this._pubsub.subscribe<
+        JobResultMessage<Response>
+      >(this._channel, (message) => this.settle(message)));
+      try {
+        await this.within(subscription, timeout);
+      } catch (error) {
+        // Subscribed again by the next call, instead of waiting on a subscription that never comes
+        if (this._subscription === subscription) {
+          this._subscription = undefined;
+        }
+        throw error;
+      }
     }
 
     const jobId = `${WAITED_PREFIX}${uuidv4()}`;
@@ -105,7 +125,9 @@ export class JobResults<Data = any, Response = any> {
       this._waiting.delete(jobId);
       throw error;
     }
-    return result.finally(() => this._waiting.delete(jobId));
+    return this.within(result, Math.max(deadline - Date.now(), 0)).finally(() =>
+      this._waiting.delete(jobId)
+    );
   }
 
   /** Stops receiving the results, rejecting nothing: the waiting callers are left to their timeouts. */
@@ -115,6 +137,26 @@ export class JobResults<Data = any, Response = any> {
     if (subscription && this._pubsub) {
       await this._pubsub.unsubscribe(await subscription);
     }
+  }
+
+  /** Rejects with `QUEUE_JOB_TIMEOUT` once the time runs out. @internal */
+  private within<T>(promise: Promise<T>, timeout: number): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () =>
+          reject(
+            new QueueError(
+              ErrorCode.QueueJobTimeout,
+              `No result of the job of the queue '${this._name}' within ${timeout} ms`,
+              { queue: this._name, timeout }
+            )
+          ),
+        timeout
+      );
+      timer.unref();
+    });
+    return Promise.race([promise, timedOut]).finally(() => clearTimeout(timer));
   }
 
   /** @internal */
