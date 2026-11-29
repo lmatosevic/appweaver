@@ -155,7 +155,9 @@ describe('database-security-store', () => {
       );
     });
 
-    test('replaces the data of a token failing validation', async () => {
+    test('replaces the data of a token failing validation over the state it read', async () => {
+      db.setResult('OneTimeToken', 'updateMany', { count: 1 });
+
       await expect(
         store.useOneTimeToken('token', 'verifyEmail', () => ({
           valid: false,
@@ -165,8 +167,49 @@ describe('database-security-store', () => {
       ).rejects.toThrow('Invalid code');
 
       expect(db.lastQuery('updateMany').args).toEqual({
-        where: { id: 10 },
-        data: { data: { userId: 7, attempts: 1 } }
+        where: { id: 10, expiresAt: validToken.expiresAt },
+        data: {
+          data: { userId: 7, attempts: 1 },
+          expiresAt: new Date(validToken.expiresAt.getTime() - 1)
+        }
+      });
+    });
+
+    test('counts a failure again over the state a concurrent use wrote', async () => {
+      const counted = { ...validToken, data: { userId: 7, attempts: 1 } };
+      db.setResult(
+        'OneTimeToken',
+        'findUnique',
+        jest
+          .fn()
+          .mockResolvedValueOnce(validToken)
+          .mockResolvedValueOnce(counted)
+      );
+      db.setResult(
+        'OneTimeToken',
+        'updateMany',
+        jest
+          .fn()
+          .mockResolvedValueOnce({ count: 0 })
+          .mockResolvedValueOnce({ count: 1 })
+      );
+      const seen: number[] = [];
+
+      await expect(
+        store.useOneTimeToken('token', 'verifyEmail', (data: any) => {
+          seen.push(data.attempts ?? 0);
+          return {
+            valid: false,
+            message: 'Invalid code',
+            data: { ...data, attempts: (data.attempts ?? 0) + 1 }
+          };
+        })
+      ).rejects.toThrow('Invalid code');
+
+      expect(seen).toEqual([0, 1]);
+      expect(db.lastQuery('updateMany').args.data.data).toEqual({
+        userId: 7,
+        attempts: 2
       });
     });
 

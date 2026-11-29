@@ -159,6 +159,33 @@ describe('memory-security-store', () => {
       await expect(memory.has(key)).resolves.toBe(false);
     });
 
+    test('counts every failure of concurrent uses, each reading the data the last one wrote', async () => {
+      const token = await store.generateOneTimeToken(
+        '2fa',
+        { attempts: 0 },
+        60_000
+      );
+      const wrongCode = (data: { attempts: number }) => ({
+        valid: false,
+        message: 'Invalid code',
+        data: { attempts: data.attempts + 1 }
+      });
+
+      await Promise.allSettled(
+        Array.from({ length: 5 }, () =>
+          store.useOneTimeToken(token, '2fa', wrongCode)
+        )
+      );
+
+      expect(
+        (
+          await memory.get<{ data: { attempts: number } }>(
+            tokenKey('2fa', token)
+          )
+        )?.data
+      ).toEqual({ attempts: 5 });
+    });
+
     test('lets only one of concurrent uses consume the token', async () => {
       const token = await store.generateOneTimeToken(
         'passwordReset',
