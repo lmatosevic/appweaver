@@ -1494,6 +1494,18 @@ now pins a published post, the draft one included as `null` for an anonymous rea
 The approved CRs of phase 1b and section 7, package by package. **Gate 5** per package: the checklist of section 7
 ticked.
 
+**Implementation** on `v3/phase-5-modules` (pull request into `v3/phase-4-data-model`), one commit per CR, the CRs of
+phase 1b first:
+
+| CR          | Result                                                                                                   |
+|-------------|----------------------------------------------------------------------------------------------------------|
+| V3-CORE-01  | `JobResults.wait` bounded by `queue.waitTimeout` (30 s) or its `timeout` option, the subscription included, failing with the new `QUEUE_JOB_TIMEOUT` (504); a subscription that never came is attempted again by the next call |
+| V3-CLI-07   | `weaver run <task>` leaves the framework logs to `log.level` and `log.levels`; the other commands and the task list stay silent |
+| V3-WEB-05   | The database security store writes a failed validation only over the state it read (its expiration moved back a millisecond as the version) and validates again over a concurrent one; the memory store validates under a lock of the `Memory`. Every wrong code of parallel guesses is counted |
+| V3-WEB-06   | The avatar download resolves the host itself, refuses it when any address is private, and connects to the checked address (an undici `Agent` with its `lookup`, `undici` 7.30.2 as Node 24 bundles), so a second resolution cannot rebind it |
+| V3-DATA-10  | The type of an upload read from its first 512 bytes (images, PDF, archives, media, executables, HTML and SVG): a contradicting content rejected with `FILE_UNSUPPORTED_TYPE`, `application/octet-stream` taking the content's type, a container keeping its declared name, a content without a signature its declared type |
+| V3-MCP-01, V3-CLIENT-01..03 | **Open**, with the package reviews of section 7 (gate 5 per package) |
+
 ### Phase 6: Performance
 
 | Step | CR          | Work                                                                         | Target (SQLite 100k unless noted)           |
