@@ -398,7 +398,8 @@ weaver run|r <task> [args...]
 Run a one-shot task with the application by its name or its file, or list the tasks without one. The server, the
 health listener and the scheduled jobs never start (`SERVER_LISTEN`, `HEALTH_CHECK_PORT` and `SCHEDULER_AUTO_START_JOB`
 are forced off), and the command exits with the number the task returns (`0` otherwise, `1` when it throws). Invalid
-arguments and `--help` exit before the application starts.
+arguments and `--help` exit before the application starts. A task logs like the application (`log.level`,
+`log.levels`), while the other commands keep the framework logs silent behind their own output.
 
 A task is the default export of a file in `src/tasks/` (`APP_TASKS_DIR_PATH`), created with `createTask`. Only `run`
 is required, and the values of the arguments and options are typed from their declarations:
