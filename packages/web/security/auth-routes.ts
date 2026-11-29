@@ -18,7 +18,7 @@ import {
 import { AuthService } from './auth-service';
 import { resourceAuthModel } from '@appweaver/data';
 import { inject, currentAuthSource } from '@appweaver/core';
-import { errorResponses } from '../errors';
+import { errorResponses, mergeErrorResponses } from '../errors';
 import { Server } from '../types/server';
 import { checkLoginRateLimit } from './login-rate-limit';
 import {
@@ -110,10 +110,11 @@ export function authRoutes(server: Server): void {
       schema: {
         ...schema,
         headers: captchaHeaderSchema(captcha),
-        response: {
-          ...schema.response,
-          ...errorResponses(...captchaErrorCodes(captcha))
-        }
+        // Merged, since a spread replaces the error responses of the route
+        response: mergeErrorResponses(
+          schema.response,
+          errorResponses(...captchaErrorCodes(captcha))
+        )
       },
       captcha,
       hooks: [
