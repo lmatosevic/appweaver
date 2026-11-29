@@ -167,6 +167,23 @@
               "default": 10000,
               "type": "integer"
             },
+            "writeVia": {
+              "default": "direct",
+              "anyOf": [
+                {
+                  "const": "direct",
+                  "type": "string"
+                },
+                {
+                  "const": "queue",
+                  "type": "string"
+                }
+              ]
+            },
+            "writeWorker": {
+              "default": true,
+              "type": "boolean"
+            },
             "excludeModels": {
               "default": [],
               "type": "array",
@@ -248,6 +265,24 @@
                 "retention": {
                   "default": "",
                   "type": "string"
+                }
+              }
+            },
+            "routes": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "roles": {
+                  "default": [
+                    "Admin"
+                  ],
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             },
@@ -1136,6 +1171,10 @@
                   "type": "boolean"
                 },
                 "mcp": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "audit": {
                   "default": true,
                   "type": "boolean"
                 }

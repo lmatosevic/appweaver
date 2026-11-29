@@ -628,6 +628,10 @@
                 "mcp": {
                   "default": true,
                   "type": "boolean"
+                },
+                "audit": {
+                  "default": true,
+                  "type": "boolean"
                 }
               }
             }

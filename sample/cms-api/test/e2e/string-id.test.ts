@@ -196,7 +196,12 @@ describe('String primary key resources', () => {
     // shape the response serializer validates before picking a branch, so the
     // related model has to satisfy its own output schema
     test('serializes a populated nullable relation over the route', async () => {
-      const post = await seedPost('pin-serialize');
+      // Published, since an anonymous read includes only the posts the policy of Post lets it read
+      const post = await posts.create({
+        title: 'Post pin-serialize',
+        slug: 'pin-serialize',
+        status: 'Published'
+      });
       const comment = await seedComment(post.id, 'Pinned');
       await posts.update(post.id, { pinnedComment: comment.id });
 
@@ -207,6 +212,20 @@ describe('String primary key resources', () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.json().pinnedIn).toMatchObject({ id: post.id });
+    });
+
+    test('hides an included post the policy of Post hides from the reader', async () => {
+      const post = await seedPost('pin-draft');
+      const comment = await seedComment(post.id, 'Pinned');
+      await posts.update(post.id, { pinnedComment: comment.id });
+
+      const response = await app.server.inject({
+        method: 'GET',
+        url: `/api/comments/${comment.id}`
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().pinnedIn).toBeNull();
     });
 
     test('connects an integer id record from a model with a string id', async () => {
