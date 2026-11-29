@@ -1063,6 +1063,11 @@
                 }
               ]
             },
+            "waitTimeout": {
+              "minimum": 1,
+              "default": 30000,
+              "type": "integer"
+            },
             "provider": {
               "default": "auto",
               "type": "string"
