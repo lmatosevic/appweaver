@@ -294,13 +294,18 @@ export abstract class ResourceService<
     let count: number | undefined;
     try {
       if (totalCount) {
-        // One record past the limit tells whether the count stopped at it
-        [resources, count] = await this._db
-          .client()
-          .$transaction([
-            findMany,
-            this._client.count({ where: { ...query }, take: countLimit + 1 })
-          ]);
+        // One record past the limit tells whether the count stopped at it. In
+        // the order of the page, since the implicit order by id of a bounded
+        // count keeps the database from stopping at the limit along the index
+        // of the sort (SQLite reads every match, then sorts them)
+        [resources, count] = await this._db.client().$transaction([
+          findMany,
+          this._client.count({
+            where: { ...query },
+            take: countLimit + 1,
+            orderBy
+          })
+        ]);
       } else {
         resources = await findMany;
       }

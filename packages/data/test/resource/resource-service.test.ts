@@ -276,6 +276,10 @@ describe('resource-service', () => {
         const result = await service.query({ totalCount: true });
 
         expect(db.lastQuery('count').args.take).toBe(101);
+        // In the order of the page, so the database stops at the limit
+        expect(db.lastQuery('count').args.orderBy).toEqual(
+          db.lastQuery('findMany').args.orderBy
+        );
         expect(result.totalCount).toBe(100);
         expect(result.totalCountExact).toBe(false);
       } finally {
