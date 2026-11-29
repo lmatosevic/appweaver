@@ -6,6 +6,9 @@ The short flags have one meaning in every command: `-h` help, `-v` version, `-o`
 TypeScript project, `-w` watch, `-y` yes and `-f` force; every other flag has none. A path flag ends with `-path` for a
 file and `-dir` for a directory (`--prisma-schema-path`, `--client-dir`).
 
+Every command printing a report takes `--json` (`config print`, `config check`, `module list`, `run` without a task,
+`doctor`), printing the same data as one line of JSON on stdout, with the same exit code.
+
 The CLI needs only `@appweaver/core`. `generate`, `seed` and `test setup` load the `@appweaver/data` package of the
 project when they run, and exit with `weaver <command> needs the @appweaver/data package` without it.
 
@@ -19,6 +22,7 @@ weaver <command> [options]
 | ---------------- | ----- | ------------------------------------------------ |
 | `build`          | `b`   | Build the application                            |
 | `config`         | `cfg` | Inspect the configuration                        |
+| `doctor`         |       | Check the project and print what to fix          |
 | `openapi`        | `oa`  | Generate the OpenAPI specification               |
 | `generate`       | `g`   | Generate the types and the schemas               |
 | `migrate`        | `mge` | Apply the pending database migrations            |
@@ -95,7 +99,7 @@ The source is `override` (`configOverrides` of a test), `env` (the environment a
 `appweaver*.json` files) or `default` (the schema default), the one `configSource(key)` of `@appweaver/common` returns.
 A value is hidden when its key ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or
 its schema has the `secret: true` option. The errors of the invalid sections are printed after the table, with exit
-code 1.
+code 1. `--json` prints `{ environment, keys: [{ key, value, source }], errors }`.
 
 ### `weaver config check`
 
@@ -106,6 +110,29 @@ value fails the pipeline instead of the startup:
 ```sh
 NODE_ENV=prod weaver config check
 ```
+
+`--json` prints `{ environment, valid, errors }`.
+
+## `weaver doctor`
+
+```
+weaver doctor [--no-database] [--json]
+```
+
+Checks the project and prints each check as `ok`, `warn` or `FAIL`, with the command fixing it. It exits with 1 when a
+check fails, so an agent or a CI step runs it first:
+
+| Check        | Fails or warns when                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `runtime`    | Node is older than 24.7 (Bun passes)                                                                 |
+| `packages`   | an `@appweaver/*` package of `package.json` is not installed (fail), or they differ in version       |
+| `env`        | the project has a `.env.example` but no `.env`                                                       |
+| `config`     | the application fails to load, or a config section is invalid (fail)                                 |
+| `generated`  | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file |
+| `migrations` | with `@appweaver/data`: migrations are pending, or the status fails; `--no-database` skips it        |
+| `skill`      | the skill files of an agent directory differ from the installed `@appweaver/skill`                   |
+
+`--json` prints the checks as `[{ name, status, message, hint }]`.
 
 ---
 
@@ -317,7 +344,8 @@ depends on its packages, `locales` and `docker` when `locales/` and `Dockerfile`
 weaver module list|ls
 ```
 
-List the modules, whether the project has them enabled, their packages, requirements and description.
+List the modules, whether the project has them enabled, their packages, requirements and description. `--json`
+prints them as `[{ name, enabled, packages, requires, description }]`.
 
 ### `weaver module new`
 
@@ -395,7 +423,9 @@ weaver run|r
 weaver run|r <task> [args...]
 ```
 
-Run a one-shot task with the application by its name or its file, or list the tasks without one. The server, the
+Run a one-shot task with the application by its name or its file, or list the tasks without one (`weaver run --json`
+lists them as `{ tasks: [{ name, description, module, file }], failed: [{ file, error }] }`; after a task, `--json` is
+an option of the task). The server, the
 health listener and the scheduled jobs never start (`SERVER_LISTEN`, `HEALTH_CHECK_PORT` and `SCHEDULER_AUTO_START_JOB`
 are forced off), and the command exits with the number the task returns (`0` otherwise, `1` when it throws). Invalid
 arguments and `--help` exit before the application starts. A task logs like the application (`log.level`,

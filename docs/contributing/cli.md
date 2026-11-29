@@ -6,7 +6,9 @@ The commands of the CLIs, their options and what they run. Every CLI follows the
 ## `weaver`
 
 All commands are available via `weaver <command>`. Every command takes `-h, --help`, and the program takes
-`-v, --version`. Defaults marked "from config" come from `appweaver.json` or the matching environment variable.
+`-v, --version`. The commands printing a report (`config print`, `config check`, `module list`, `run` without a task,
+`doctor`) take `--json`, printing it with `printJson` of `utils/output-util.ts` (`JSON_OPTION_DESCRIPTION`) as one line
+on stdout with the same exit code; a new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching environment variable.
 
 ---
 
@@ -67,6 +69,27 @@ with exit code 1.
 Parses every section and exits with 1, listing the errors, when one is invalid. An error names only the invalid keys of
 its section, each with its environment variable and JSON path. Run it in CI for the deployed environment,
 `NODE_ENV=prod weaver config check`.
+
+---
+
+### `weaver doctor`
+
+Check the project, printing every check with its status and the command fixing it, exiting with 1 on a failed one.
+
+```
+weaver doctor [--no-database] [--json]
+```
+
+| Option          | Description                                               | Default |
+| --------------- | --------------------------------------------------------- | ------- |
+| `--no-database` | Skip the migration status, which connects to the database | checked |
+| `--json`        | Print the checks as JSON                                  | false   |
+
+`doctor/doctor-checks.ts` holds the checks that read files only (`checkRuntime`, `checkPackages`, `checkEnvFile`,
+`checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
+since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`). A
+check returns `{ name, status: 'pass' | 'warn' | 'fail', message, hint }`; only a `fail` sets the exit code. A new
+check is a function of the first file when it reads files only.
 
 ---
 

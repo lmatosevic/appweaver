@@ -1277,6 +1277,7 @@ weaver openapi --format yaml                           # generate schema in yaml
 weaver config schema               # JSON Schema of appweaver.json from the enabled modules (./appweaver.schema.json)
 weaver config print                # every key with its source (override, env, json, default), the secrets hidden
 NODE_ENV=prod weaver config check  # validate every section, exit 1 listing the invalid keys (run in CI)
+weaver doctor                      # check the packages, .env, config, generated files, migrations and skill
 ```
 
 The `$schema` of `appweaver.json` points to `./appweaver.schema.json`, which `weaver generate` writes from the config

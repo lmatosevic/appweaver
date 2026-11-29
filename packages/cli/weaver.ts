@@ -35,6 +35,7 @@ if (!isBunProcess() && appConfig.RUNTIME === Runtime.Bun) {
 import { Command } from 'commander';
 import { buildCommand } from './build';
 import { configCommand } from './config';
+import { doctorCommand } from './doctor';
 import { formatCommand, lintCommand } from './tooling';
 import { generateCommand } from './generate';
 import { migrateCommand } from './migrate';
@@ -63,6 +64,8 @@ program
 buildCommand(program);
 
 configCommand(program);
+
+doctorCommand(program);
 
 formatCommand(program);
 

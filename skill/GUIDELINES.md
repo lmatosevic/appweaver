@@ -345,6 +345,7 @@ export async function createAdminUser(): Promise<void> {
 | `weaver module add <name>`    | Add a module (redis, docker, templates…)                                                                        |
 | `weaver module new <name>`    | Create a local module in `src/modules/`                                                                         |
 | `weaver config check`         | Validate the config of every module                                                                             |
+| `weaver doctor`               | Check the project (packages, `.env`, config, generated files, migrations, skill) and print what to fix first    |
 | `weaver openapi`              | Generate OpenAPI specification                                                                                  |
 | `weaver run <task> [args...]` | Run a `createTask` of `src/tasks/` by name or file, then exit (`weaver run` lists them)                         |
 
