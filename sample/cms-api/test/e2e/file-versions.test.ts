@@ -65,7 +65,8 @@ describe('File versions', () => {
     name: 'galleryImages',
     fileName: `${value}.gif`,
     type: 'image/gif',
-    value
+    // The signature of a GIF, the type of an upload being read from its content
+    value: `GIF89a${value}`
   });
 
   const download = (url: string) =>
@@ -285,7 +286,9 @@ describe('File versions', () => {
       expect(found.galleryImages.map((file: any) => file.name).sort()).toEqual(
         [b.name, replaced.name].sort()
       );
-      expect((await download(`${replaced.url}?version=1`)).body).toBe('a1');
+      expect((await download(`${replaced.url}?version=1`)).body).toBe(
+        'GIF89aa1'
+      );
     });
 
     test('deleting the latest version links the previous one again', async () => {
@@ -323,7 +326,7 @@ describe('File versions', () => {
       expect(found.galleryImages.map((file: any) => file.name)).toEqual([
         first.name
       ]);
-      expect((await download(first.url)).body).toBe('a1');
+      expect((await download(first.url)).body).toBe('GIF89aa1');
     });
 
     test('a failed upload restores the files it replaced', async () => {
@@ -346,7 +349,7 @@ describe('File versions', () => {
       expect(found.galleryImages).toMatchObject([
         { name: first.name, version: 1, supersededAt: null }
       ]);
-      expect((await download(first.url)).body).toBe('a1');
+      expect((await download(first.url)).body).toBe('GIF89aa1');
     });
 
     test('keeps at most the max count of versions', async () => {
@@ -370,7 +373,9 @@ describe('File versions', () => {
         posts.client
       );
       expect(versions.map((file) => file.version)).toEqual([5, 4, 3]);
-      expect((await download(`${current.url}?version=3`)).body).toBe('v3');
+      expect((await download(`${current.url}?version=3`)).body).toBe(
+        'GIF89av3'
+      );
       expect((await download(`${current.url}?version=2`)).statusCode).toBe(404);
     });
   });

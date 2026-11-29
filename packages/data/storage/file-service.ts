@@ -63,6 +63,8 @@ import {
   currentTransaction
 } from '@appweaver/core/internal';
 
+import { peekStream, resolveContentType } from './utils/content-type-util';
+
 const logger = createLogger('storage');
 
 export type FileStream = {
@@ -837,6 +839,18 @@ export class FileService implements OnReady, OnDestroy {
     }
 
     const policy = this.getFilePolicy(client.name, data.fieldName);
+
+    // The type is the one the content shows, never the one a client merely declares (an HTML page named a PNG)
+    const { head, stream } = await peekStream(data.stream);
+    const contentType = resolveContentType(data.mimeType, head);
+    if (contentType.mismatch) {
+      throw new FileError(
+        ErrorCode.FileUnsupportedType,
+        `The content of the file is not of its declared type ${data.mimeType}`,
+        { mimeType: data.mimeType }
+      );
+    }
+    data = { ...data, stream, mimeType: contentType.type };
 
     if (!isValidMimeType(data.mimeType, fileConfig.mimeType)) {
       throw new FileError(

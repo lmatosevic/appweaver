@@ -398,6 +398,12 @@ Released in 2.10.1 (phase 1a); listed here for a project upgrading from an older
   the client accepts it (`server.compression`). Set `server.compression.enabled: false` when a reverse proxy or a CDN
   compresses them already, or `compress: false` on a route sending a body a client reads as it comes.
 
+- **The type of an upload** (V3-DATA-10, F53): read from its first bytes. A file whose content contradicts its
+  declared type is rejected with `FILE_UNSUPPORTED_TYPE` (a test uploading a text named `image.png` sends the bytes of
+  a real image), and a declared `application/octet-stream` is stored with the type of its content.
+- **`QUEUE_JOB_TIMEOUT`** (V3-CORE-01): `sendSmsAndWait`, `sendEmailAndWait` and `generateQueued` fail after
+  `queue.waitTimeout` (30 s) instead of waiting forever.
+
 ## 20b. Array environment variables
 
 An array key read from an environment variable (V3-COMMON-01, F36) takes a JSON array
