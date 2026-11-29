@@ -1828,6 +1828,16 @@
             "staticAllowedHost": {
               "type": "string"
             },
+            "requestTimeout": {
+              "default": 60000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "transferTimeout": {
+              "default": 3600000,
+              "minimum": 0,
+              "type": "integer"
+            },
             "trustProxy": {
               "default": true,
               "type": "boolean"

@@ -27,6 +27,8 @@ export class MoviesClient extends FetchClient<paths> {
       'export',
       'uploadFiles',
       'deleteFiles',
+      'fileVersions',
+      'deleteFileVersions',
       'bulkCreate',
       'bulkUpdate',
       'bulkReplace',
@@ -46,6 +48,8 @@ export class MoviesClient extends FetchClient<paths> {
       'export',
       'uploadFiles',
       'deleteFiles',
+      'fileVersions',
+      'deleteFileVersions',
       'bulkCreate',
       'bulkUpdate',
       'bulkReplace',
@@ -61,6 +65,8 @@ export class MoviesClient extends FetchClient<paths> {
   public movie = this.resourceClient<
     MovieResourceModuleType,
     [
+      'fileVersions',
+      'deleteFileVersions',
       'bulkCreate',
       'bulkUpdate',
       'bulkReplace',
@@ -77,6 +83,8 @@ export class MoviesClient extends FetchClient<paths> {
     PersonResourceModuleType,
     [
       'aggregate',
+      'fileVersions',
+      'deleteFileVersions',
       'bulkCreate',
       'bulkUpdate',
       'bulkReplace',
@@ -94,6 +102,8 @@ export class MoviesClient extends FetchClient<paths> {
     [
       'uploadFiles',
       'deleteFiles',
+      'fileVersions',
+      'deleteFileVersions',
       'bulkCreate',
       'bulkUpdate',
       'bulkReplace',
@@ -110,6 +120,8 @@ export class MoviesClient extends FetchClient<paths> {
     UserResourceModuleType,
     [
       'export',
+      'fileVersions',
+      'deleteFileVersions',
       'bulkCreate',
       'bulkUpdate',
       'bulkReplace',
@@ -129,6 +141,8 @@ export class MoviesClient extends FetchClient<paths> {
       'export',
       'uploadFiles',
       'deleteFiles',
+      'fileVersions',
+      'deleteFileVersions',
       'bulkCreate',
       'bulkUpdate',
       'bulkReplace',
@@ -161,7 +175,7 @@ export function createClient(config: ClientConfig): MoviesClient {
 export { ClientError };
 
 /** An error response of the API, its `code` typed by the error codes of the API. */
-export type ApiError = ClientError<components['schemas']['def-168']['code']>;
+export type ApiError = ClientError<components['schemas']['def-180']['code']>;
 
 /** Checks whether a caught error is an error response of the API, typing its `code`. */
 export function isApiError(error: unknown): error is ApiError {
@@ -218,7 +232,7 @@ export type paths = {
         403: components['responses']['AuthPasswordDisabledError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
-        503: components['responses']['MemoryUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_fb009a'];
       };
     };
     delete?: never;
@@ -263,6 +277,7 @@ export type paths = {
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     delete?: never;
@@ -307,6 +322,7 @@ export type paths = {
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     delete?: never;
@@ -355,7 +371,7 @@ export type paths = {
         403: components['responses']['ForbiddenError_1047b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
-        503: components['responses']['MemoryUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_fb009a'];
       };
     };
     delete?: never;
@@ -398,6 +414,7 @@ export type paths = {
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -560,6 +577,7 @@ export type paths = {
         404: components['responses']['FileNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_4718b1'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -618,6 +636,7 @@ export type paths = {
         404: components['responses']['FileNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_4718b1'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -660,6 +679,7 @@ export type paths = {
         400: components['responses']['BadRequestError_a06dd6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -706,7 +726,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     /**
@@ -744,7 +764,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     post?: never;
@@ -779,7 +799,7 @@ export type paths = {
         409: components['responses']['ConflictError_b98bbe'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     options?: never;
@@ -819,7 +839,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     trace?: never;
@@ -859,10 +879,10 @@ export type paths = {
             'application/json': CreditQueryResponse;
           };
         };
-        400: components['responses']['BadRequestError_0789c4'];
+        400: components['responses']['BadRequestError_b907e9'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -912,7 +932,7 @@ export type paths = {
         409: components['responses']['ConflictError_45e7b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -957,7 +977,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     /**
@@ -995,7 +1015,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     post?: never;
@@ -1030,7 +1050,7 @@ export type paths = {
         409: components['responses']['ConflictError_b98bbe'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     options?: never;
@@ -1070,7 +1090,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     trace?: never;
@@ -1110,10 +1130,10 @@ export type paths = {
             'application/json': GenreQueryResponse;
           };
         };
-        400: components['responses']['BadRequestError_0789c4'];
+        400: components['responses']['BadRequestError_b907e9'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1163,7 +1183,7 @@ export type paths = {
         409: components['responses']['ConflictError_45e7b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1208,7 +1228,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     /**
@@ -1246,7 +1266,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     post?: never;
@@ -1281,7 +1301,7 @@ export type paths = {
         409: components['responses']['ConflictError_b98bbe'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     options?: never;
@@ -1321,7 +1341,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     trace?: never;
@@ -1361,10 +1381,10 @@ export type paths = {
             'application/json': MovieQueryResponse;
           };
         };
-        400: components['responses']['BadRequestError_0789c4'];
+        400: components['responses']['BadRequestError_b907e9'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1408,10 +1428,10 @@ export type paths = {
             'application/json': MovieAggregateResponse;
           };
         };
-        400: components['responses']['BadRequestError_d48b3d'];
+        400: components['responses']['BadRequestError_17bf98'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1461,7 +1481,7 @@ export type paths = {
         409: components['responses']['ConflictError_45e7b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1505,12 +1525,12 @@ export type paths = {
             'text/csv': string;
           };
         };
-        400: components['responses']['BadRequestError_7ae1ae'];
+        400: components['responses']['BadRequestError_6c4aaf'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_eb4498'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1530,7 +1550,7 @@ export type paths = {
     put?: never;
     /**
      * Upload movie files
-     * @description Upload movie files
+     * @description Upload movie files. With file versions, a text part `<field>:replace` holding the name of a current file makes the next file of the field its new version, and a file of a single file field always replaces the current one as its new version
      */
     post: {
       parameters: {
@@ -1556,7 +1576,7 @@ export type paths = {
             'application/json': MovieFiles;
           };
         };
-        400: components['responses']['BadRequestError_237a9b'];
+        400: components['responses']['BadRequestError_8fce65'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_9ccf70'];
         404: components['responses']['ResourceNotFoundError'];
@@ -1564,7 +1584,7 @@ export type paths = {
         415: components['responses']['FileUnsupportedTypeError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_edb62e'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1616,7 +1636,7 @@ export type paths = {
         404: components['responses']['NotFoundError_b735b0'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_edb62e'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1661,7 +1681,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     /**
@@ -1699,7 +1719,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     post?: never;
@@ -1734,7 +1754,7 @@ export type paths = {
         409: components['responses']['ConflictError_b98bbe'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     options?: never;
@@ -1774,7 +1794,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     trace?: never;
@@ -1814,10 +1834,10 @@ export type paths = {
             'application/json': PersonQueryResponse;
           };
         };
-        400: components['responses']['BadRequestError_0789c4'];
+        400: components['responses']['BadRequestError_b907e9'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1867,7 +1887,7 @@ export type paths = {
         409: components['responses']['ConflictError_45e7b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1911,12 +1931,12 @@ export type paths = {
             'text/csv': string;
           };
         };
-        400: components['responses']['BadRequestError_7ae1ae'];
+        400: components['responses']['BadRequestError_6c4aaf'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_eb4498'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -1936,7 +1956,7 @@ export type paths = {
     put?: never;
     /**
      * Upload person files
-     * @description Upload person files
+     * @description Upload person files. With file versions, a text part `<field>:replace` holding the name of a current file makes the next file of the field its new version, and a file of a single file field always replaces the current one as its new version
      */
     post: {
       parameters: {
@@ -1962,7 +1982,7 @@ export type paths = {
             'application/json': PersonFiles;
           };
         };
-        400: components['responses']['BadRequestError_237a9b'];
+        400: components['responses']['BadRequestError_8fce65'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_9ccf70'];
         404: components['responses']['ResourceNotFoundError'];
@@ -1970,7 +1990,7 @@ export type paths = {
         415: components['responses']['FileUnsupportedTypeError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_edb62e'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2022,7 +2042,7 @@ export type paths = {
         404: components['responses']['NotFoundError_b735b0'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_edb62e'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2067,7 +2087,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     /**
@@ -2105,7 +2125,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     post?: never;
@@ -2140,7 +2160,7 @@ export type paths = {
         409: components['responses']['ConflictError_b98bbe'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     options?: never;
@@ -2180,7 +2200,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     trace?: never;
@@ -2220,10 +2240,10 @@ export type paths = {
             'application/json': ReviewQueryResponse;
           };
         };
-        400: components['responses']['BadRequestError_0789c4'];
+        400: components['responses']['BadRequestError_b907e9'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2267,10 +2287,10 @@ export type paths = {
             'application/json': ReviewAggregateResponse;
           };
         };
-        400: components['responses']['BadRequestError_d48b3d'];
+        400: components['responses']['BadRequestError_17bf98'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2320,7 +2340,7 @@ export type paths = {
         409: components['responses']['ConflictError_45e7b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2364,12 +2384,12 @@ export type paths = {
             'text/csv': string;
           };
         };
-        400: components['responses']['BadRequestError_7ae1ae'];
+        400: components['responses']['BadRequestError_6c4aaf'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_eb4498'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2415,7 +2435,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     /**
@@ -2453,7 +2473,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     post?: never;
@@ -2488,7 +2508,7 @@ export type paths = {
         409: components['responses']['ConflictError_b98bbe'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     options?: never;
@@ -2528,7 +2548,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     trace?: never;
@@ -2568,12 +2588,12 @@ export type paths = {
             'application/json': UserQueryResponse;
           };
         };
-        400: components['responses']['BadRequestError_0789c4'];
+        400: components['responses']['BadRequestError_b907e9'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2617,12 +2637,12 @@ export type paths = {
             'application/json': UserAggregateResponse;
           };
         };
-        400: components['responses']['BadRequestError_d48b3d'];
+        400: components['responses']['BadRequestError_17bf98'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2672,7 +2692,7 @@ export type paths = {
         409: components['responses']['ConflictError_45e7b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2692,7 +2712,7 @@ export type paths = {
     put?: never;
     /**
      * Upload user files
-     * @description Upload user files
+     * @description Upload user files. With file versions, a text part `<field>:replace` holding the name of a current file makes the next file of the field its new version, and a file of a single file field always replaces the current one as its new version
      */
     post: {
       parameters: {
@@ -2718,7 +2738,7 @@ export type paths = {
             'application/json': UserFiles;
           };
         };
-        400: components['responses']['BadRequestError_237a9b'];
+        400: components['responses']['BadRequestError_8fce65'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_9ccf70'];
         404: components['responses']['ResourceNotFoundError'];
@@ -2726,7 +2746,7 @@ export type paths = {
         415: components['responses']['FileUnsupportedTypeError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_edb62e'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2778,7 +2798,7 @@ export type paths = {
         404: components['responses']['NotFoundError_b735b0'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_edb62e'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -2824,7 +2844,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     /**
@@ -2862,7 +2882,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     post?: never;
@@ -2897,7 +2917,7 @@ export type paths = {
         409: components['responses']['ConflictError_b98bbe'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     options?: never;
@@ -2937,7 +2957,7 @@ export type paths = {
         409: components['responses']['ConflictError_6f5ee8'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     trace?: never;
@@ -2977,12 +2997,12 @@ export type paths = {
             'application/json': WatchlistEntryQueryResponse;
           };
         };
-        400: components['responses']['BadRequestError_0789c4'];
+        400: components['responses']['BadRequestError_b907e9'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -3032,7 +3052,7 @@ export type paths = {
         409: components['responses']['ConflictError_45e7b6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalServerError_813b96'];
-        503: components['responses']['DatabaseUnavailableError'];
+        503: components['responses']['ServiceUnavailableError_6fa90e'];
       };
     };
     delete?: never;
@@ -3082,6 +3102,7 @@ export type paths = {
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     delete?: never;
@@ -3143,6 +3164,7 @@ export type paths = {
         400: components['responses']['BadRequestError_a06dd6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     delete?: never;
@@ -3188,6 +3210,7 @@ export type paths = {
         400: components['responses']['BadRequestError_a06dd6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -3237,6 +3260,7 @@ export type paths = {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -3285,6 +3309,7 @@ export type paths = {
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     delete?: never;
@@ -3301,16 +3326,16 @@ export type components = {
      * AggregateDateOperators
      * @description Aggregation operators applicable to a date field
      */
-    'def-225': AggregateDateOperators;
+    'def-237': AggregateDateOperators;
     /**
      * AggregateNumericOperators
      * @description Aggregation operators applicable to a numeric field
      */
-    'def-224': AggregateNumericOperators;
+    'def-236': AggregateNumericOperators;
     /** AuthenticationResponse */
-    'def-169': AuthenticationResponse;
+    'def-181': AuthenticationResponse;
     /** ChangePasswordRequest */
-    'def-172': ChangePasswordRequest;
+    'def-184': ChangePasswordRequest;
     /** CreditCreate */
     'def-4': CreditCreate;
     /** CreditMultiple */
@@ -3319,16 +3344,16 @@ export type components = {
      * CreditQueryFilter
      * @description Query filter for the Credit resource
      */
-    'def-200': CreditQueryFilter;
+    'def-212': CreditQueryFilter;
     /** CreditQueryRequest */
-    'def-239': CreditQueryRequest;
+    'def-251': CreditQueryRequest;
     /** CreditQueryResponse */
-    'def-238': CreditQueryResponse;
+    'def-250': CreditQueryResponse;
     /**
      * CreditQuerySort
      * @description Query sort for the Credit resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-212': CreditQuerySort;
+    'def-224': CreditQuerySort;
     /** CreditReplace */
     'def-6': CreditReplace;
     /** CreditSingle */
@@ -3339,244 +3364,244 @@ export type components = {
      * FileQueryFilter
      * @description Query filter for the File resource
      */
-    'def-211': FileQueryFilter;
+    'def-223': FileQueryFilter;
     /**
      * FileQuerySort
      * @description Query sort for the File resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-223': FileQuerySort;
+    'def-235': FileQuerySort;
     /** FileSingle */
-    'def-155': FileSingle;
+    'def-166': FileSingle;
     /** GenreCreate */
-    'def-18': GenreCreate;
+    'def-19': GenreCreate;
     /** GenreMultiple */
-    'def-16': GenreMultiple;
+    'def-17': GenreMultiple;
     /**
      * GenreQueryFilter
      * @description Query filter for the Genre resource
      */
-    'def-201': GenreQueryFilter;
+    'def-213': GenreQueryFilter;
     /** GenreQueryRequest */
-    'def-244': GenreQueryRequest;
+    'def-256': GenreQueryRequest;
     /** GenreQueryResponse */
-    'def-243': GenreQueryResponse;
+    'def-255': GenreQueryResponse;
     /**
      * GenreQuerySort
      * @description Query sort for the Genre resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-213': GenreQuerySort;
+    'def-225': GenreQuerySort;
     /** GenreRelationCreate */
-    'def-21': GenreRelationCreate;
+    'def-22': GenreRelationCreate;
     /** GenreReplace */
-    'def-20': GenreReplace;
+    'def-21': GenreReplace;
     /** GenreSingle */
-    'def-15': GenreSingle;
+    'def-16': GenreSingle;
     /** GenreUpdate */
-    'def-19': GenreUpdate;
+    'def-20': GenreUpdate;
     /** HealthCheckResponse */
-    'def-197': HealthCheckResponse;
+    'def-209': HealthCheckResponse;
     /** HealthCheckResult */
-    'def-196': HealthCheckResult;
+    'def-208': HealthCheckResult;
     /** HealthReadyResponse */
-    'def-174': HealthReadyResponse;
+    'def-186': HealthReadyResponse;
     /** InfoResponse */
-    'def-195': InfoResponse;
+    'def-207': InfoResponse;
     /** LoginRequest */
-    'def-170': LoginRequest;
+    'def-182': LoginRequest;
     /** LogoutResponse */
-    'def-171': LogoutResponse;
+    'def-183': LogoutResponse;
     /** MovieAggregateRequest */
-    'def-251': MovieAggregateRequest;
+    'def-263': MovieAggregateRequest;
     /** MovieAggregateResponse */
-    'def-250': MovieAggregateResponse;
+    'def-262': MovieAggregateResponse;
     /**
      * MovieAggregateSelect
      * @description Aggregate selection for the Movie resource, holding the operators to apply per aggregated field
      */
-    'def-228': MovieAggregateSelect;
+    'def-240': MovieAggregateSelect;
     /** MovieCreate */
-    'def-32': MovieCreate;
+    'def-34': MovieCreate;
     /** MovieExportRequest */
-    'def-252': MovieExportRequest;
+    'def-264': MovieExportRequest;
     /** MovieFileDelete */
-    'def-41': MovieFileDelete;
+    'def-43': MovieFileDelete;
     /** MovieFiles */
-    'def-39': MovieFiles;
+    'def-41': MovieFiles;
     /** MovieFileUpload */
-    'def-40': MovieFileUpload;
+    'def-42': MovieFileUpload;
     /** MovieMultiple */
-    'def-30': MovieMultiple;
+    'def-32': MovieMultiple;
     /**
      * MovieQueryFilter
      * @description Query filter for the Movie resource
      */
-    'def-202': MovieQueryFilter;
+    'def-214': MovieQueryFilter;
     /** MovieQueryRequest */
-    'def-249': MovieQueryRequest;
+    'def-261': MovieQueryRequest;
     /** MovieQueryResponse */
-    'def-248': MovieQueryResponse;
+    'def-260': MovieQueryResponse;
     /**
      * MovieQuerySort
      * @description Query sort for the Movie resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-214': MovieQuerySort;
+    'def-226': MovieQuerySort;
     /** MovieReplace */
-    'def-34': MovieReplace;
+    'def-36': MovieReplace;
     /** MovieSingle */
-    'def-29': MovieSingle;
+    'def-31': MovieSingle;
     /** MovieUpdate */
-    'def-33': MovieUpdate;
+    'def-35': MovieUpdate;
     /**
      * PermissionQueryFilter
      * @description Query filter for the Permission resource
      */
-    'def-209': PermissionQueryFilter;
+    'def-221': PermissionQueryFilter;
     /** PermissionSingle */
-    'def-127': PermissionSingle;
+    'def-136': PermissionSingle;
     /** PersonCreate */
-    'def-46': PersonCreate;
+    'def-49': PersonCreate;
     /** PersonExportRequest */
-    'def-257': PersonExportRequest;
+    'def-269': PersonExportRequest;
     /** PersonFileDelete */
-    'def-55': PersonFileDelete;
+    'def-58': PersonFileDelete;
     /** PersonFiles */
-    'def-53': PersonFiles;
+    'def-56': PersonFiles;
     /** PersonFileUpload */
-    'def-54': PersonFileUpload;
+    'def-57': PersonFileUpload;
     /** PersonMultiple */
-    'def-44': PersonMultiple;
+    'def-47': PersonMultiple;
     /**
      * PersonQueryFilter
      * @description Query filter for the Person resource
      */
-    'def-203': PersonQueryFilter;
+    'def-215': PersonQueryFilter;
     /** PersonQueryRequest */
-    'def-254': PersonQueryRequest;
+    'def-266': PersonQueryRequest;
     /** PersonQueryResponse */
-    'def-253': PersonQueryResponse;
+    'def-265': PersonQueryResponse;
     /**
      * PersonQuerySort
      * @description Query sort for the Person resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-215': PersonQuerySort;
+    'def-227': PersonQuerySort;
     /** PersonReplace */
-    'def-48': PersonReplace;
+    'def-51': PersonReplace;
     /** PersonSingle */
-    'def-43': PersonSingle;
+    'def-46': PersonSingle;
     /** PersonUpdate */
-    'def-47': PersonUpdate;
+    'def-50': PersonUpdate;
     /** ProblemDetails */
-    'def-168': ProblemDetails;
+    'def-180': ProblemDetails;
     /**
      * QueryCondition
      * @description Field condition object combining comparison operators on a single field
      */
-    'def-198': QueryCondition;
+    'def-210': QueryCondition;
     /** ReviewAggregateRequest */
-    'def-261': ReviewAggregateRequest;
+    'def-273': ReviewAggregateRequest;
     /** ReviewAggregateResponse */
-    'def-260': ReviewAggregateResponse;
+    'def-272': ReviewAggregateResponse;
     /**
      * ReviewAggregateSelect
      * @description Aggregate selection for the Review resource, holding the operators to apply per aggregated field
      */
-    'def-230': ReviewAggregateSelect;
+    'def-242': ReviewAggregateSelect;
     /** ReviewCreate */
-    'def-60': ReviewCreate;
+    'def-64': ReviewCreate;
     /** ReviewExportRequest */
-    'def-262': ReviewExportRequest;
+    'def-274': ReviewExportRequest;
     /** ReviewMultiple */
-    'def-58': ReviewMultiple;
+    'def-62': ReviewMultiple;
     /**
      * ReviewQueryFilter
      * @description Query filter for the Review resource
      */
-    'def-204': ReviewQueryFilter;
+    'def-216': ReviewQueryFilter;
     /** ReviewQueryRequest */
-    'def-259': ReviewQueryRequest;
+    'def-271': ReviewQueryRequest;
     /** ReviewQueryResponse */
-    'def-258': ReviewQueryResponse;
+    'def-270': ReviewQueryResponse;
     /**
      * ReviewQuerySort
      * @description Query sort for the Review resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-216': ReviewQuerySort;
+    'def-228': ReviewQuerySort;
     /** ReviewReplace */
-    'def-62': ReviewReplace;
+    'def-66': ReviewReplace;
     /** ReviewSingle */
-    'def-57': ReviewSingle;
+    'def-61': ReviewSingle;
     /** ReviewUpdate */
-    'def-61': ReviewUpdate;
+    'def-65': ReviewUpdate;
     /**
      * RoleQueryFilter
      * @description Query filter for the Role resource
      */
-    'def-208': RoleQueryFilter;
+    'def-220': RoleQueryFilter;
     /** RoleSingle */
-    'def-113': RoleSingle;
+    'def-121': RoleSingle;
     /** UserAggregateRequest */
-    'def-266': UserAggregateRequest;
+    'def-278': UserAggregateRequest;
     /** UserAggregateResponse */
-    'def-265': UserAggregateResponse;
+    'def-277': UserAggregateResponse;
     /**
      * UserAggregateSelect
      * @description Aggregate selection for the User resource, holding the operators to apply per aggregated field
      */
-    'def-231': UserAggregateSelect;
+    'def-243': UserAggregateSelect;
     /** UserCreate */
-    'def-74': UserCreate;
+    'def-79': UserCreate;
     /** UserFileDelete */
-    'def-83': UserFileDelete;
+    'def-88': UserFileDelete;
     /** UserFiles */
-    'def-81': UserFiles;
+    'def-86': UserFiles;
     /** UserFileUpload */
-    'def-82': UserFileUpload;
+    'def-87': UserFileUpload;
     /** UserMultiple */
-    'def-72': UserMultiple;
+    'def-77': UserMultiple;
     /**
      * UserQueryFilter
      * @description Query filter for the User resource
      */
-    'def-205': UserQueryFilter;
+    'def-217': UserQueryFilter;
     /** UserQueryRequest */
-    'def-264': UserQueryRequest;
+    'def-276': UserQueryRequest;
     /** UserQueryResponse */
-    'def-263': UserQueryResponse;
+    'def-275': UserQueryResponse;
     /**
      * UserQuerySort
      * @description Query sort for the User resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-217': UserQuerySort;
+    'def-229': UserQuerySort;
     /** UserReplace */
-    'def-76': UserReplace;
+    'def-81': UserReplace;
     /** UserSingle */
-    'def-71': UserSingle;
+    'def-76': UserSingle;
     /** UserUpdate */
-    'def-75': UserUpdate;
+    'def-80': UserUpdate;
     /** WatchlistEntryCreate */
-    'def-88': WatchlistEntryCreate;
+    'def-94': WatchlistEntryCreate;
     /** WatchlistEntryMultiple */
-    'def-86': WatchlistEntryMultiple;
+    'def-92': WatchlistEntryMultiple;
     /**
      * WatchlistEntryQueryFilter
      * @description Query filter for the WatchlistEntry resource
      */
-    'def-206': WatchlistEntryQueryFilter;
+    'def-218': WatchlistEntryQueryFilter;
     /** WatchlistEntryQueryRequest */
-    'def-269': WatchlistEntryQueryRequest;
+    'def-281': WatchlistEntryQueryRequest;
     /** WatchlistEntryQueryResponse */
-    'def-268': WatchlistEntryQueryResponse;
+    'def-280': WatchlistEntryQueryResponse;
     /**
      * WatchlistEntryQuerySort
      * @description Query sort for the WatchlistEntry resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-218': WatchlistEntryQuerySort;
+    'def-230': WatchlistEntryQuerySort;
     /** WatchlistEntryReplace */
-    'def-90': WatchlistEntryReplace;
+    'def-96': WatchlistEntryReplace;
     /** WatchlistEntrySingle */
-    'def-85': WatchlistEntrySingle;
+    'def-91': WatchlistEntrySingle;
     /** WatchlistEntryUpdate */
-    'def-89': WatchlistEntryUpdate;
+    'def-95': WatchlistEntryUpdate;
     /** QueryFilterValue */
     QueryFilterValue: QueryFilterValue;
     /** QueryFilterScalar */
@@ -3669,13 +3694,13 @@ export type components = {
       };
     };
     /** @description Service Unavailable */
-    MemoryUnavailableError: {
+    ServiceUnavailableError_fb009a: {
       headers: {
         [name: string]: unknown;
       };
       content: {
         'application/problem+json': ProblemDetails & {
-          code: 'MEMORY_UNAVAILABLE';
+          code: 'MEMORY_UNAVAILABLE' | 'REQUEST_TIMEOUT';
         };
       };
     };
@@ -3702,6 +3727,17 @@ export type components = {
       content: {
         'application/problem+json': ProblemDetails & {
           code: 'AUTH_FORBIDDEN' | 'AUTH_SCOPE_FORBIDDEN';
+        };
+      };
+    };
+    /** @description Service Unavailable */
+    RequestTimeoutError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'REQUEST_TIMEOUT';
         };
       };
     };
@@ -3812,13 +3848,13 @@ export type components = {
       };
     };
     /** @description Service Unavailable */
-    DatabaseUnavailableError: {
+    ServiceUnavailableError_6fa90e: {
       headers: {
         [name: string]: unknown;
       };
       content: {
         'application/problem+json': ProblemDetails & {
-          code: 'DATABASE_UNAVAILABLE';
+          code: 'DATABASE_UNAVAILABLE' | 'REQUEST_TIMEOUT';
         };
       };
     };
@@ -3881,7 +3917,7 @@ export type components = {
       };
     };
     /** @description Bad Request */
-    BadRequestError_0789c4: {
+    BadRequestError_b907e9: {
       headers: {
         [name: string]: unknown;
       };
@@ -3889,8 +3925,10 @@ export type components = {
         'application/problem+json': ProblemDetails & {
           code:
             | 'MALFORMED_REQUEST'
+            | 'RESOURCE_FILTER_TOO_COMPLEX'
             | 'RESOURCE_INVALID_CURSOR'
             | 'RESOURCE_INVALID_SORT'
+            | 'RESOURCE_OFFSET_TOO_LARGE'
             | 'VALIDATION_FAILED';
         };
       };
@@ -3907,7 +3945,7 @@ export type components = {
       };
     };
     /** @description Bad Request */
-    BadRequestError_d48b3d: {
+    BadRequestError_17bf98: {
       headers: {
         [name: string]: unknown;
       };
@@ -3915,13 +3953,14 @@ export type components = {
         'application/problem+json': ProblemDetails & {
           code:
             | 'MALFORMED_REQUEST'
+            | 'RESOURCE_FILTER_TOO_COMPLEX'
             | 'RESOURCE_INVALID_AGGREGATE'
             | 'VALIDATION_FAILED';
         };
       };
     };
     /** @description Bad Request */
-    BadRequestError_7ae1ae: {
+    BadRequestError_6c4aaf: {
       headers: {
         [name: string]: unknown;
       };
@@ -3929,6 +3968,7 @@ export type components = {
         'application/problem+json': ProblemDetails & {
           code:
             | 'MALFORMED_REQUEST'
+            | 'RESOURCE_FILTER_TOO_COMPLEX'
             | 'RESOURCE_INVALID_SORT'
             | 'VALIDATION_FAILED';
         };
@@ -3949,7 +3989,7 @@ export type components = {
       };
     };
     /** @description Bad Request */
-    BadRequestError_237a9b: {
+    BadRequestError_8fce65: {
       headers: {
         [name: string]: unknown;
       };
@@ -3959,7 +3999,9 @@ export type components = {
             | 'FILE_FIELD_NOT_FOUND'
             | 'FILE_INVALID_PATH'
             | 'FILE_LIMIT_EXCEEDED'
+            | 'FILE_REPLACE_TARGET_INVALID'
             | 'FILE_UPLOAD_FAILED'
+            | 'FILE_VERSIONING_DISABLED'
             | 'MALFORMED_REQUEST'
             | 'VALIDATION_FAILED';
         };
@@ -4072,6 +4114,7 @@ export const ErrorCode = {
   RouteNotFound: 'ROUTE_NOT_FOUND',
   RateLimited: 'RATE_LIMITED',
   RequestFailed: 'REQUEST_FAILED',
+  RequestTimeout: 'REQUEST_TIMEOUT',
   ConfigurationInvalid: 'CONFIGURATION_INVALID',
   ContextDefinitionMissing: 'CONTEXT_DEFINITION_MISSING',
   ContextDefinitionDuplicate: 'CONTEXT_DEFINITION_DUPLICATE',
@@ -4096,8 +4139,10 @@ export const ErrorCode = {
   ResourceNotFound: 'RESOURCE_NOT_FOUND',
   ResourceForbidden: 'RESOURCE_FORBIDDEN',
   ResourceInvalidSort: 'RESOURCE_INVALID_SORT',
+  ResourceFilterTooComplex: 'RESOURCE_FILTER_TOO_COMPLEX',
   ResourceInvalidAggregate: 'RESOURCE_INVALID_AGGREGATE',
   ResourceInvalidCursor: 'RESOURCE_INVALID_CURSOR',
+  ResourceOffsetTooLarge: 'RESOURCE_OFFSET_TOO_LARGE',
   ResourceInvalidQueryParameter: 'RESOURCE_INVALID_QUERY_PARAMETER',
   ResourceInvalidRelation: 'RESOURCE_INVALID_RELATION',
   ResourceDeleteRestricted: 'RESOURCE_DELETE_RESTRICTED',
@@ -4133,6 +4178,7 @@ export const ErrorCode = {
   Account2FATooManyAttempts: 'ACCOUNT_2FA_TOO_MANY_ATTEMPTS',
   OAuth2ProviderError: 'OAUTH2_PROVIDER_ERROR',
   OAuth2EmailUnavailable: 'OAUTH2_EMAIL_UNAVAILABLE',
+  OAuth2EmailUnverified: 'OAUTH2_EMAIL_UNVERIFIED',
   OAuth2RegistrationDisabled: 'OAUTH2_REGISTRATION_DISABLED',
   OAuth2AccountConflict: 'OAUTH2_ACCOUNT_CONFLICT',
   OAuth2UserRejected: 'OAUTH2_USER_REJECTED',
@@ -4156,9 +4202,13 @@ export const ErrorCode = {
   FileUploadFailed: 'FILE_UPLOAD_FAILED',
   FileDeleteFailed: 'FILE_DELETE_FAILED',
   FileStorageError: 'FILE_STORAGE_ERROR',
+  FileVersionNotFound: 'FILE_VERSION_NOT_FOUND',
+  FileVersioningDisabled: 'FILE_VERSIONING_DISABLED',
+  FileReplaceTargetInvalid: 'FILE_REPLACE_TARGET_INVALID',
   ExportFailed: 'EXPORT_FAILED',
   QueueClosed: 'QUEUE_CLOSED',
   QueueUnavailable: 'QUEUE_UNAVAILABLE',
+  QueueJobTimeout: 'QUEUE_JOB_TIMEOUT',
   MailerSendFailed: 'MAILER_SEND_FAILED',
   MailerSenderMissing: 'MAILER_SENDER_MISSING',
   SmsSendFailed: 'SMS_SEND_FAILED',
@@ -4357,6 +4407,14 @@ export type AuthenticationResponse = {
    *     ]
    */
   twoFactorMethods?: AuthenticationResponseTwoFactorMethods[];
+  /** @description Set on the tokens of the enroll scope: 2FA is forced for the user, who must enable a 2FA method first, then sign in again */
+  twoFactorEnroll?: boolean;
+  /**
+   * @format date-time
+   *
+   * @description The end of the grace period of a user 2FA is forced for, who has no 2FA method yet and signs in fully until then
+   */
+  enrollBy?: string;
 };
 
 export type ChangePasswordRequest = {
@@ -4488,7 +4546,7 @@ export type CreditQueryRequest = {
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
   /**
-   * @default true
+   * @default false
    * @example true
    */
   totalCount?: boolean;
@@ -4499,6 +4557,8 @@ export type CreditQueryResponse = {
   resultCount: number;
   /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
+  totalCountExact?: boolean | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
@@ -4653,6 +4713,10 @@ export type FileQueryFilter = {
   title?: QueryFilterValue;
   /** @description Filter by the description field */
   description?: QueryFilterValue;
+  /** @description Filter by the version field */
+  version?: QueryFilterValue;
+  /** @description Filter by the supersededAt field */
+  supersededAt?: QueryFilterValue;
 };
 
 export type FileQuerySort = {
@@ -4678,6 +4742,10 @@ export type FileQuerySort = {
   title?: SortDirection;
   /** @example desc */
   description?: SortDirection;
+  /** @example desc */
+  version?: SortDirection;
+  /** @example desc */
+  supersededAt?: SortDirection;
 };
 
 export type FileSingle = {
@@ -4713,6 +4781,16 @@ export type FileSingle = {
    * @maxLength 4095
    */
   description?: string | null;
+  /**
+   * @minimum 1
+   * @example 1 */
+  version: number;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
+  supersededAt?: string | null;
   url: string;
   /**
    * @format date-time
@@ -4832,7 +4910,7 @@ export type GenreQueryRequest = {
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
   /**
-   * @default true
+   * @default false
    * @example true
    */
   totalCount?: boolean;
@@ -4843,6 +4921,8 @@ export type GenreQueryResponse = {
   resultCount: number;
   /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
+  totalCountExact?: boolean | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
@@ -5350,7 +5430,7 @@ export type MovieQueryRequest = {
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
   /**
-   * @default true
+   * @default false
    * @example true
    */
   totalCount?: boolean;
@@ -5361,6 +5441,8 @@ export type MovieQueryResponse = {
   resultCount: number;
   /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
+  totalCountExact?: boolean | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
@@ -5874,7 +5956,7 @@ export type PersonQueryRequest = {
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
   /**
-   * @default true
+   * @default false
    * @example true
    */
   totalCount?: boolean;
@@ -5885,6 +5967,8 @@ export type PersonQueryResponse = {
   resultCount: number;
   /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
+  totalCountExact?: boolean | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
@@ -6329,7 +6413,7 @@ export type ReviewQueryRequest = {
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
   /**
-   * @default true
+   * @default false
    * @example true
    */
   totalCount?: boolean;
@@ -6340,6 +6424,8 @@ export type ReviewQueryResponse = {
   resultCount: number;
   /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
+  totalCountExact?: boolean | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
@@ -6765,7 +6851,7 @@ export type UserQueryRequest = {
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
   /**
-   * @default true
+   * @default false
    * @example true
    */
   totalCount?: boolean;
@@ -6776,6 +6862,8 @@ export type UserQueryResponse = {
   resultCount: number;
   /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
+  totalCountExact?: boolean | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
@@ -7063,7 +7151,7 @@ export type WatchlistEntryQueryRequest = {
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
   /**
-   * @default true
+   * @default false
    * @example true
    */
   totalCount?: boolean;
@@ -7074,6 +7162,8 @@ export type WatchlistEntryQueryResponse = {
   resultCount: number;
   /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
+  totalCountExact?: boolean | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
@@ -7241,6 +7331,7 @@ export type CreditResourceModuleType = {
   files: never;
   fileUpload: never;
   fileDelete: never;
+  fileVersionDelete: never;
   seriesWrite: never;
   seriesBulkWrite: never;
   seriesQuery: never;
@@ -7263,6 +7354,7 @@ export type GenreResourceModuleType = {
   files: never;
   fileUpload: never;
   fileDelete: never;
+  fileVersionDelete: never;
   seriesWrite: never;
   seriesBulkWrite: never;
   seriesQuery: never;
@@ -7285,6 +7377,7 @@ export type MovieResourceModuleType = {
   files: MovieFiles;
   fileUpload: MovieFileUpload;
   fileDelete: MovieFileDelete;
+  fileVersionDelete: never;
   seriesWrite: never;
   seriesBulkWrite: never;
   seriesQuery: never;
@@ -7307,6 +7400,7 @@ export type PersonResourceModuleType = {
   fileDelete: PersonFileDelete;
   aggregateRequest: never;
   aggregateResponse: never;
+  fileVersionDelete: never;
   seriesWrite: never;
   seriesBulkWrite: never;
   seriesQuery: never;
@@ -7329,6 +7423,7 @@ export type ReviewResourceModuleType = {
   files: never;
   fileUpload: never;
   fileDelete: never;
+  fileVersionDelete: never;
   seriesWrite: never;
   seriesBulkWrite: never;
   seriesQuery: never;
@@ -7351,6 +7446,7 @@ export type UserResourceModuleType = {
   fileUpload: UserFileUpload;
   fileDelete: UserFileDelete;
   exportRequest: never;
+  fileVersionDelete: never;
   seriesWrite: never;
   seriesBulkWrite: never;
   seriesQuery: never;
@@ -7373,6 +7469,7 @@ export type WatchlistEntryResourceModuleType = {
   files: never;
   fileUpload: never;
   fileDelete: never;
+  fileVersionDelete: never;
   seriesWrite: never;
   seriesBulkWrite: never;
   seriesQuery: never;
