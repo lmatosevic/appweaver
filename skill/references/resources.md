@@ -882,6 +882,9 @@ import { projectVirtualFields } from '@appweaver/data';
 const projected = projectVirtualFields(post, 'Post'); // sets virtual values, recursing into relations and files
 ```
 
+The nested records are projected before the record itself, so an `output.value` function reads the virtual fields of
+its relations. The projection of a model is compiled once, on its first use.
+
 ### Operation config (read, create, update)
 
 Control which fields appear in each DTO. Use `pick` for an allowlist or `omit` for a deny-list.

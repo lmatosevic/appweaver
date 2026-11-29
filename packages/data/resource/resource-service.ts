@@ -50,7 +50,7 @@ import {
   restrictInclusions
 } from './utils/inclusion-util';
 import { liveRecordFilter } from '../utils/model-util';
-import { projectVirtualFields } from '../utils/virtual-util';
+import { projectReadRecord } from '../utils/virtual-util';
 import { PrismaDatabase } from '../database/prisma-database';
 import { toDatabaseError } from '../database/database-error';
 import { FileService } from '../storage/file-service';
@@ -59,7 +59,6 @@ import {
   assertLiveRelationTargets,
   cascadedRecords,
   DeletedRecords,
-  hideDeletedRelations,
   mergeAffectedRecords,
   removeOrphans,
   retainDeletedFiles,
@@ -1583,8 +1582,8 @@ export abstract class ResourceService<
    * and the `_count` property removed.
    */
   private projectResource<T>(resource: T): T {
-    const projectedResource = projectVirtualFields(
-      hideDeletedRelations(resource, this._client.name),
+    const projectedResource = projectReadRecord(
+      resource,
       this._client.name
     ) as Record<string, any>;
 

@@ -1,5 +1,8 @@
 import { createModel } from '../../factory/create-model';
-import { projectVirtualFields } from '../../utils/virtual-util';
+import {
+  projectReadRecord,
+  projectVirtualFields
+} from '../../utils/virtual-util';
 import { resetContext } from '@appweaver/testing';
 import { linkModels } from '@appweaver/testing';
 
@@ -315,6 +318,130 @@ describe('virtual-util', () => {
       );
 
       expect(projected.metadata).toEqual({ any: 'value' });
+    });
+    test('projects the nested records before the virtual fields', () => {
+      createModel({
+        name: 'User',
+        virtual: { label: { type: 'string', output: { value: 'user' } } }
+      });
+      createModel({
+        name: 'Post',
+        relations: {
+          author: { model: 'User', type: 'oneToMany', owner: true }
+        },
+        virtual: {
+          authorLabel: {
+            type: 'string',
+            output: { value: (post: any) => post.author.label }
+          }
+        }
+      });
+
+      linkModels();
+
+      const projected: any = projectVirtualFields(
+        { id: 1, author: { id: 2 } },
+        'Post'
+      );
+
+      expect(projected.authorLabel).toBe('user');
+    });
+
+    test('compiles the plan of a model again once it is linked again', () => {
+      createModel({
+        name: 'Post',
+        virtual: { kind: { type: 'string', output: { value: 'article' } } }
+      });
+      linkModels();
+      expect(projectVirtualFields({ id: 1 }, 'Post')).toHaveProperty('kind');
+
+      resetContext();
+      createModel({ name: 'Post' });
+      linkModels();
+      expect(projectVirtualFields({ id: 1 }, 'Post')).toEqual({ id: 1 });
+    });
+
+    test('keeps a soft deleted single relation', () => {
+      createModel({ name: 'Category', softDelete: true });
+      createModel({
+        name: 'Post',
+        relations: {
+          category: { model: 'Category', type: 'oneToMany', owner: true }
+        }
+      });
+      linkModels();
+
+      const category = { id: 2, deletedAt: new Date() };
+      expect(
+        projectVirtualFields({ id: 1, category }, 'Post').category
+      ).toEqual(category);
+    });
+  });
+
+  describe('projectReadRecord', () => {
+    beforeEach(() => {
+      createModel({ name: 'Category', softDelete: true });
+      createModel({ name: 'Tag', softDelete: true });
+      createModel({
+        name: 'Post',
+        softDelete: true,
+        relations: {
+          category: {
+            model: 'Category',
+            type: 'oneToMany',
+            owner: true,
+            required: false
+          },
+          tags: { model: 'Tag', type: 'manyToMany' }
+        },
+        virtual: { kind: { type: 'string', output: { value: 'article' } } }
+      });
+      createModel({
+        name: 'Comment',
+        relations: {
+          post: { model: 'Post', type: 'oneToMany', owner: true }
+        }
+      });
+      linkModels();
+    });
+
+    test('replaces a soft deleted single relation with null', () => {
+      const post = {
+        id: 1,
+        category: { id: 2, deletedAt: new Date() },
+        tags: [{ id: 3, deletedAt: null }]
+      };
+
+      expect(projectReadRecord(post, 'Post')).toEqual({
+        id: 1,
+        category: null,
+        tags: [{ id: 3, deletedAt: null }],
+        kind: 'article'
+      });
+    });
+
+    test('walks the nested relations', () => {
+      const comment = {
+        id: 1,
+        post: { id: 2, deletedAt: null, category: { deletedAt: new Date() } }
+      };
+
+      expect(projectReadRecord(comment, 'Comment')).toEqual({
+        id: 1,
+        post: { id: 2, deletedAt: null, category: null, kind: 'article' }
+      });
+    });
+
+    test('keeps a live single relation', () => {
+      const post = { id: 1, category: { id: 2, deletedAt: null } };
+      expect(projectReadRecord(post, 'Post')).toEqual({
+        ...post,
+        kind: 'article'
+      });
+    });
+
+    test('returns an empty record as it is', () => {
+      expect(projectReadRecord(null, 'Post')).toBeNull();
     });
   });
 });
