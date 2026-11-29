@@ -11,7 +11,7 @@ import path from 'node:path';
 import { configOverrides } from '@appweaver/common';
 import { createApp, createTask } from '@appweaver/core';
 import { recordTelemetry } from '@appweaver/testing';
-import { formatTasks, listTasks, runTask } from '../../run';
+import { formatTasks, listTaskEntries, listTasks, runTask } from '../../run';
 
 const fixtures = path.join(__dirname, 'fixtures');
 
@@ -164,6 +164,36 @@ describe('run-task', () => {
         `The file ${path.join(fixtures, 'app/tasks/broken.js')} failed to load: Broken task`,
         '',
         'Run weaver run <task> --help for the usage of a task.'
+      ]);
+    });
+  });
+
+  describe('listTaskEntries', () => {
+    test('lists the tasks as data, the files relative to the project', async () => {
+      const { tasks, failed } = await listTaskEntries();
+
+      expect(createApp).toHaveBeenCalledWith({ autoStart: false });
+      expect(tasks.map((task) => task.name)).toEqual([
+        'greet',
+        'legacy',
+        'reports:daily'
+      ]);
+      expect(tasks[0]).toEqual({
+        name: 'greet',
+        description: 'Greets someone.',
+        module: undefined,
+        file: expect.stringMatching(
+          /^packages\/cli\/test\/run\/fixtures\/app\/tasks\/greet\./
+        )
+      });
+      expect(failed).toEqual([
+        {
+          file: path.relative(
+            process.cwd(),
+            path.join(fixtures, 'app/tasks/broken.js')
+          ),
+          error: 'Broken task'
+        }
       ]);
     });
   });

@@ -3,6 +3,7 @@ import { Command } from 'commander';
 import { appConfig, configSections } from '@appweaver/common';
 import { writeConfigSchema } from './config-schema';
 import { formatConfigRows, readConfigReport } from './config-report';
+import { JSON_OPTION_DESCRIPTION, printJson } from '../utils/output-util';
 
 /**
  * Creates the application without starting it, so every module and file of the application has defined its config
@@ -64,8 +65,13 @@ export function configCommand(program: Command): void {
     .description(
       'Print every config value with its source (env, json, default), the secrets hidden.'
     )
-    .action(async () => {
+    .option('--json', JSON_OPTION_DESCRIPTION)
+    .action(async (options: { json?: boolean }) => {
       const { rows, errors } = readConfigReport(await loadSections());
+      if (options.json) {
+        printJson({ environment: appConfig.ENV, keys: rows, errors });
+        return process.exit(errors.length > 0 ? 1 : 0);
+      }
       console.log(`Environment: ${appConfig.ENV}\n`);
       formatConfigRows(rows).forEach((line) => console.log(line));
       errors.forEach((error) => console.error(`\n${error}`));
@@ -77,12 +83,21 @@ export function configCommand(program: Command): void {
     .description(
       'Validate the config of every enabled module, i.e. NODE_ENV=prod weaver config check in CI.'
     )
-    .action(async () => {
+    .option('--json', JSON_OPTION_DESCRIPTION)
+    .action(async (options: { json?: boolean }) => {
       let errors: string[];
       try {
         errors = readConfigReport(await loadSections()).errors;
       } catch (error) {
         errors = [(error as Error).message];
+      }
+      if (options.json) {
+        printJson({
+          environment: appConfig.ENV,
+          valid: errors.length === 0,
+          errors
+        });
+        return process.exit(errors.length > 0 ? 1 : 0);
       }
       if (errors.length > 0) {
         errors.forEach((error) => console.error(error));
