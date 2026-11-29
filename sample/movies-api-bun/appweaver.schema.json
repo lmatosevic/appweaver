@@ -167,6 +167,23 @@
               "default": 10000,
               "type": "integer"
             },
+            "writeVia": {
+              "default": "direct",
+              "anyOf": [
+                {
+                  "const": "direct",
+                  "type": "string"
+                },
+                {
+                  "const": "queue",
+                  "type": "string"
+                }
+              ]
+            },
+            "writeWorker": {
+              "default": true,
+              "type": "boolean"
+            },
             "excludeModels": {
               "default": [],
               "type": "array",
@@ -259,6 +276,24 @@
                 "retention": {
                   "default": "",
                   "type": "string"
+                }
+              }
+            },
+            "routes": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "roles": {
+                  "default": [
+                    "Admin"
+                  ],
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             },
@@ -1204,6 +1239,29 @@
                       "default": false,
                       "type": "boolean"
                     },
+                    "forcedRoles": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "gracePeriod": {
+                      "default": "",
+                      "type": "string"
+                    },
+                    "forcedSince": {
+                      "type": "string"
+                    },
+                    "resetRoles": {
+                      "default": [
+                        "Admin"
+                      ],
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "ottTtl": {
                       "default": 300000,
                       "type": "integer"
@@ -1873,6 +1931,63 @@
             "errorResponseMaxCount": {
               "default": 20,
               "type": "integer"
+            },
+            "compression": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "threshold": {
+                  "default": "1KB",
+                  "type": "string"
+                },
+                "encodings": {
+                  "default": [
+                    "zstd",
+                    "gzip"
+                  ],
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "const": "zstd",
+                        "type": "string"
+                      },
+                      {
+                        "const": "br",
+                        "type": "string"
+                      },
+                      {
+                        "const": "gzip",
+                        "type": "string"
+                      },
+                      {
+                        "const": "deflate",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "levels": {
+                  "default": {},
+                  "type": "object",
+                  "patternProperties": {
+                    "^(.*)$": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  }
+                },
+                "syncThreshold": {
+                  "type": "string"
+                },
+                "respectNoTransform": {
+                  "default": true,
+                  "type": "boolean"
+                }
+              }
             }
           }
         },
@@ -2085,6 +2200,10 @@
                   "type": "boolean"
                 },
                 "mcp": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "audit": {
                   "default": true,
                   "type": "boolean"
                 }
