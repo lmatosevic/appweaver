@@ -6,6 +6,7 @@ import { OAuth2Error } from '@appweaver/common';
 import {
   decodeJwtPayload,
   fetchUserInfo,
+  publicAddressLookup,
   requireEmail,
   splitFullName
 } from '../../../security/oauth2/oauth2-util';
@@ -459,5 +460,73 @@ describe('createAppleClientSecret', () => {
     const { createAppleClientSecret } = await loadUtil(signingEnv);
 
     expect(createAppleClientSecret).toThrow('Apple OAuth2 requires');
+  });
+});
+
+describe('publicAddressLookup', () => {
+  /** Resolves with the mocked addresses of node:dns. */
+  const resolve = (
+    addresses: { address: string; family: number }[] | Error,
+    all = false
+  ) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const dns = require('node:dns');
+    jest
+      .spyOn(dns, 'lookup')
+      .mockImplementation((_host: unknown, _options: unknown, done: any) =>
+        addresses instanceof Error ? done(addresses) : done(null, addresses)
+      );
+    return new Promise<{ error: any; address: any; family?: number }>(
+      (settle) =>
+        publicAddressLookup(
+          'cdn.example.com',
+          { all },
+          (error, address, family) => settle({ error, address, family })
+        )
+    );
+  };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('answers the public address the connection is made to', async () => {
+    await expect(
+      resolve([{ address: '93.184.216.34', family: 4 }])
+    ).resolves.toEqual({ error: null, address: '93.184.216.34', family: 4 });
+    await expect(
+      resolve([{ address: '2606:2800:220:1::1', family: 6 }], true)
+    ).resolves.toMatchObject({
+      address: [{ address: '2606:2800:220:1::1', family: 6 }]
+    });
+  });
+
+  test.each([
+    ['a private address', [{ address: '10.0.0.7', family: 4 }]],
+    [
+      'the cloud metadata endpoint',
+      [{ address: '169.254.169.254', family: 4 }]
+    ],
+    [
+      'a loopback among public ones',
+      [
+        { address: '93.184.216.34', family: 4 },
+        { address: '::1', family: 6 }
+      ]
+    ],
+    ['a mapped private IPv4', [{ address: '::ffff:127.0.0.1', family: 6 }]],
+    ['no address', []]
+  ])('refuses a host resolving to %s', async (_, addresses) => {
+    const { error } = await resolve(addresses);
+
+    expect(error).toMatchObject({ code: 'EPRIVATEADDRESS' });
+  });
+
+  test('passes the error of the resolution on', async () => {
+    const failure = Object.assign(new Error('not found'), {
+      code: 'ENOTFOUND'
+    });
+
+    await expect(resolve(failure)).resolves.toMatchObject({ error: failure });
   });
 });

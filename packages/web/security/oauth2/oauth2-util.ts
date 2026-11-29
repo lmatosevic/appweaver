@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import * as crypto from 'node:crypto';
+import { lookup as dnsLookup, LookupAddress } from 'node:dns';
 import { BlockList, isIP } from 'node:net';
+import { Agent } from 'undici';
 import {
   ConfigurationError,
   ErrorCode,
@@ -119,9 +121,21 @@ for (const [address, prefix] of [
   privateAddresses.addSubnet(address, prefix, 'ipv6');
 }
 
+/** Whether an address is the host, its network or a cloud metadata endpoint. */
+function isPrivateAddress(address: string): boolean {
+  const family = isIP(address);
+  if (!family) {
+    return false;
+  }
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+  return mapped
+    ? privateAddresses.check(mapped, 'ipv4')
+    : privateAddresses.check(address, family === 4 ? 'ipv4' : 'ipv6');
+}
+
 /**
  * Checks a URL a provider reported before it is fetched: HTTPS only, and never a local host or a private address
- * literal. A host name resolving to a private address is not detected.
+ * literal. A host name is checked when it is resolved, by {@link publicAddressLookup}.
  *
  * @param {string} url - The URL to check.
  * @return {URL | undefined} The parsed URL, or `undefined` when it must not be fetched.
@@ -137,23 +151,64 @@ export function publicHttpsUrl(url: string): URL | undefined {
   if (
     parsed.protocol !== 'https:' ||
     host === 'localhost' ||
-    host.endsWith('.localhost')
+    host.endsWith('.localhost') ||
+    isPrivateAddress(host)
   ) {
     return undefined;
   }
-  const family = isIP(host);
-  if (family) {
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host)?.[1];
-    if (
-      mapped
-        ? privateAddresses.check(mapped, 'ipv4')
-        : privateAddresses.check(host, family === 4 ? 'ipv4' : 'ipv6')
-    ) {
-      return undefined;
-    }
-  }
   return parsed;
 }
+
+/**
+ * Resolves a host name for the connection of a download, failing when any of its addresses is private, so a name
+ * resolving to the host or its network is never fetched. The connection is made to the addresses checked here, so a
+ * second resolution answering otherwise (DNS rebinding) is never used.
+ *
+ * @param {string} hostname - The host name.
+ * @param {Object} options - The options of the resolution, `all` for every address.
+ * @param {Function} callback - Receives the checked address, or every one with `all`.
+ */
+export function publicAddressLookup(
+  hostname: string,
+  options: { all?: boolean },
+  callback: (
+    error: NodeJS.ErrnoException | null,
+    address: string | LookupAddress[],
+    family?: number
+  ) => void
+): void {
+  dnsLookup(hostname, { all: true }, (error, addresses) => {
+    if (error) {
+      callback(error, '', 0);
+      return;
+    }
+    if (
+      addresses.length === 0 ||
+      addresses.some(({ address }) => isPrivateAddress(address))
+    ) {
+      callback(
+        Object.assign(new Error(`${hostname} resolves to a private address`), {
+          code: 'EPRIVATEADDRESS'
+        }),
+        '',
+        0
+      );
+      return;
+    }
+    if (options.all) {
+      callback(null, addresses);
+    } else {
+      callback(null, addresses[0].address, addresses[0].family);
+    }
+  });
+}
+
+// The connections of the avatar downloads, made only to the addresses publicAddressLookup checked
+let avatarAgent: Agent | undefined;
+const avatarDispatcher = () =>
+  (avatarAgent ??= new Agent({
+    connect: { lookup: publicAddressLookup }
+  }));
 
 /**
  * Downloads an image from a URL a provider reported, following its redirects only to other public HTTPS URLs, within
@@ -174,8 +229,9 @@ async function fetchPublicImage(
           ? { authorization: `Bearer ${accessToken}` }
           : {},
       redirect: 'manual',
-      signal
-    });
+      signal,
+      dispatcher: avatarDispatcher()
+    } as RequestInit);
 
     const location = resp.headers.get('location');
     if (resp.status >= 300 && resp.status < 400 && location) {
