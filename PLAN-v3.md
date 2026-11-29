@@ -2,6 +2,8 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
+> **Revision 24**: phase 6 started on `v3/phase-6-performance` (V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07,
+> V3-PERF-10 done; V3-PERF-05, V3-PERF-08, V3-PERF-09 and V3-SAMPLE-02 open), with the measurements of section 6.
 > **Revision 23**: phase 4 started on `v3/phase-4-data-model` (V3-WEB-04, V3-DATA-04, V3-DATA-06, V3-DATA-03,
 > V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02 done; V3-DATA-02, V3-DATA-07, V3-DATA-08, V3-DATA-11 and
 > V3-WEB-03 open) and phase 5 on `v3/phase-5-modules` (V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10 done);
@@ -1521,6 +1523,41 @@ phase 1b first:
 
 **Gate 6**: the budgets met or each miss explained in this file.
 
+**Implementation** on `v3/phase-6-performance` (pull request into `v3/phase-5-modules`), one commit per CR. Measured on
+a 4 vCPU container (Node 24.22.3, SQLite through `better-sqlite3`, a local Redis 7 and PostgreSQL 16, no Docker), so the
+absolute numbers differ from the phase 0 machine; the comparisons below are runs of the same container.
+
+| CR          | Result                                                                                                   |
+|-------------|----------------------------------------------------------------------------------------------------------|
+| V3-PERF-03  | A projection plan per model (its virtual values, its relation and file fields), compiled on first use and keyed by the linked schema; one pass per record replaces the soft delete pass and the virtual pass (`projectReadRecord`, `hideDeletedRelations` removed). A post with an author, a category and two tags: 5.4-6.0 µs down to 1.6 µs a record (micro-benchmark, 100 records a page). The nested records are projected before the virtual fields of their parent. The CPU profile of the target is left to the views (V3-DATA-02), which change the plan again |
+| V3-PERF-04  | Measured at 100k posts: the batch `$transaction` around the page and the count costs 0.1 ms on PostgreSQL against two parallel queries, and nothing beyond the noise on SQLite, so it stays (the page and the count stay consistent). The real cost was the bounded count: Prisma orders a count with a `take` by id, so SQLite read every match and sorted it (139 ms); counted in the order of the page, it stops at the limit along the index of the sort (23 ms; 2 ms either way on PostgreSQL). `query-count`: 6.3 → 34.6 req/s (1 connection), 4.8 → 38 (20). **Miss**: the target of 15 ms; the scenario's `title <> random` filter reads every row it counts (27 ms p50), the same count without it takes 18 ms |
+| V3-PERF-06  | The probe of `cms-api` (60 s idle): 0 wake-ups from the framework, against 60 from the audit flush in E5 (V3-DATA-05 starts its timer with the first entry). The 13 left are BullMQ's lock renewal (8, every `lockRenewTime / 2`, always on), its stalled check (2), the cron job of the sample (1) and Node (2): BullMQ internals needed for the recovery of a stalled job, not changed. The bounded collections review is left to the module reviews of phase 5 |
+| V3-PERF-07  | `server.requestTimeout` (60 s, `0` for none) on the `handlerTimeout` of Fastify 5.12, answering `503 REQUEST_TIMEOUT` and aborting `request.signal`; `server.transferTimeout` (an hour) for the file downloads, uploads, exports and static files; the `timeout` route option. The work is not cancelled (Prisma takes no signal, a SQLite query blocks until it ends), which the new "SQLite in production" section of `skill/references/database.md` explains with the numbers of `cms-api`. `MIGRATION-v3.md` 20 |
+| V3-PERF-10  | The miss of a cached route compresses the payload once in the negotiated encoding and stores it with the entry; the first hit in another encoding stores a variant under its own key (ending like the entry's, so the invalidation removes it), bound to the entry by an ID and expiring with it. `query-cached-gzip` (new scenario): 719 req/s against 845 uncompressed with 1 connection (-15%, both under 1 ms p50), 1,443 against 1,444 with 20: within the budget under load |
+| Found      | The bot check of the auth routes replaced their `4xx`/`5xx` responses instead of merging them: `/auth/login` documented neither `AUTH_INVALID_CREDENTIALS` nor `AUTH_PASSWORD_DISABLED` (fixed, its own commit). The client of `movies-api-bun` is regenerated, with the v3 changes so far |
+| V3-PERF-05, V3-PERF-08, V3-PERF-09, V3-SAMPLE-02 | **Open**: the full-text mode and the many-to-many indexes (`query-text-search` stays at 5 req/s, 184 ms), the heap breakdown (121 MB idle, unchanged from E5), and the samples on PostgreSQL, MySQL and SQL Server, which need the Docker services of their compose files (not available in this environment) |
+
+`cms-api` at 100k posts on the phase 6 code (`npm run samples:manage -- load cms-api -- --size 100k --connections 1,20`):
+
+| Scenario                | 1 conn.: req/s, p50, p99 | 20 conn.: req/s, p50, p99 | Phase 5 code, same container (1 conn., 20 conn. req/s) |
+|-------------------------|--------------------------|---------------------------|--------------------------------------------------------|
+| `find`                  | 333.2, 2 ms, 20 ms       | 514.4, 31 ms, 101 ms      | 318.4, 507.2                                           |
+| `query-count`           | 34.6, 27 ms, 44 ms       | 38, 481 ms, 1216 ms       | 6.3, 4.8                                               |
+| `query`                 | 157.7, 5 ms, 22 ms       | 192.8, 97 ms, 277 ms      | 154.5, 206.2                                           |
+| `query-deep-page`       | 50.2, 18 ms, 46 ms       | 68.1, 279 ms, 496 ms      | 66.8, 65.9                                             |
+| `query-filter-sort`     | 124.6, 7 ms, 23 ms       | 190.9, 96 ms, 188 ms      | 176.8, 174.1                                           |
+| `query-text-search`     | 5.3, 184 ms, 241 ms      | 4.2, 3937 ms, 4012 ms     | 6.5, 4.2                                               |
+| `query-relation-filter` | 113.3, 7 ms, 18 ms       | 90.8, 170 ms, 1645 ms     | 109.6, 145.6                                           |
+| `query-cached`          | 844.8, 0 ms, 17 ms       | 1,444.3, 8 ms, 39 ms      | 923.9, 1,670.3                                         |
+| `query-cached-gzip`     | 719, 1 ms, 17 ms         | 1,442.8, 9 ms, 40 ms      | -                                                      |
+| `aggregate-year`        | 2.2, 423 ms, 591 ms      | 2.4, 4511 ms, 8616 ms     | 2.4, 2.9                                               |
+
+The phase 5 column is the first run of this phase, made with only V3-PERF-03 in the build. Apart from `query-count`,
+the differences are within the run-to-run variance of this container: `query` ranged from 135 to 180 req/s and
+`query-deep-page` from 48 to 63 over eight runs alternating the builds of each commit of the phase (bisected, with the
+two builds swapping places between rounds), and `query-filter-sort` gave 173 in a rerun. `aggregate-year` waits for
+V3-CONV-07.
+
 ### Phase 7: AI workflow, docs and migration
 
 | Step | CR          | Work                                                                                                    |
@@ -1663,7 +1700,8 @@ V3-PROC-01, V3-PROC-02, V3-PERF-01, V3-PERF-02, V3-TOOL-00. **Done in phase 1** 
 phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v3/phase-2-toolchain`): V3-TOOL-01
 (the config cleanup, TypeScript staying 5.9), V3-TOOL-02, V3-TOOL-03, V3-TOOL-05, V3-TOOL-08, V3-SEC-06; V3-TOOL-06 open. **Done in phase 4** (`v3/phase-4-data-model`): V3-WEB-04, V3-DATA-04,
 V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
-(`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10. Effort: S < 1 day, M days, L a week, XL more.
+(`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10. **Done in phase 6**
+(`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07, V3-PERF-10. Effort: S < 1 day, M days, L a week, XL more.
 
 | ID            | Title                                                                    | Phase | Prio | Effort | Breaking       |
 |---------------|--------------------------------------------------------------------------|-------|------|--------|----------------|
