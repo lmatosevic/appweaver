@@ -55,10 +55,10 @@ harness (`resourceScenarios`, `collectIds`) and returns the definition:
 | `env`       | Environment variables of the application under load, i.e. `RATE_LIMIT_ENABLED: 'false'`                    |
 | `seed`      | `model` (the Prisma delegate), `prepare(helpers)` (the IDs the rows refer to), `row({ index, runId, refs, random })`, and `after({ insertedIds, rows, link, ... })` for the implicit many-to-many tables |
 | `prepare`   | `async (api) => context`: the IDs the scenarios pick from, read through the API                             |
-| `scenarios` | `{ name, description, method, path, body, auth }`, `path` and `body` being values or functions of the context, called for every request |
+| `scenarios` | `{ name, description, method, path, body, auth, headers }`, `path` and `body` being values or functions of the context, called for every request |
 
 `lib/scenarios.js` builds the standard scenarios of a resource (`find`, `query` with and without the count, a deep
-page, a filter with a sort, the text search, a relation filter, the cached query, a one-year aggregate), each request
+page, a filter with a sort, the text search, a relation filter, the cached query, uncompressed and with `Accept-Encoding: gzip`, a one-year aggregate), each request
 carrying a random value so the response cache never answers, except in `query-cached`.
 
 ## The probe

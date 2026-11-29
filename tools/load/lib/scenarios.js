@@ -68,6 +68,11 @@ function resourceScenarios(options) {
     );
   }
   scenarios.push(query('query-cached', '`query`, cached (the same request every time)', { totalCount: false }));
+  // The cached response compressed, within 10% of the uncompressed one (V3-PERF-10)
+  scenarios.push({
+    ...query('query-cached-gzip', '`query`, cached, `Accept-Encoding: gzip`', { totalCount: false }),
+    headers: { 'accept-encoding': 'gzip' }
+  });
   if (options.aggregate) {
     scenarios.push({
       name: 'aggregate-year',

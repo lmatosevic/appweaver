@@ -8,7 +8,13 @@ import {
   setAuthContext,
   CacheService
 } from '@appweaver/core';
-import { gunzipSync } from 'node:zlib';
+import {
+  brotliDecompressSync,
+  gunzipSync,
+  gzipSync,
+  inflateSync,
+  zstdDecompressSync
+} from 'node:zlib';
 import caching from '../../cache/caching';
 import { registerCompression } from '../../server/compression';
 import { resetContext } from '@appweaver/testing';
@@ -81,43 +87,240 @@ describe('caching', () => {
     resetContext();
   });
 
-  test('stores a payload uncompressed and compresses every reply of it', async () => {
+  describe('compressed responses', () => {
     const big = 'x'.repeat(4096);
-    app = Fastify({ logger: false });
-    registerCompression(app);
-    app.register(fastifyRequestContext, {
-      defaultStoreValues: { cached: undefined },
-      createAsyncResource: () =>
-        runInAuthContext(() => {
-          setAuthContext({ authUser: user });
-          return new AsyncResource('appweaver-request');
-        })
-    });
-    app.register(caching);
-    app.after(() => {
-      app.get('/posts', { config: { cache: true } }, async () => ({
-        calls: handler(),
-        big
-      }));
-    });
-    await app.ready();
-    const get = () =>
-      app.inject({ url: '/posts', headers: { 'accept-encoding': 'gzip' } });
 
-    const first = await get();
-    const second = await get();
+    /** Mounts the compression and the caching plugin over a route of a big payload. */
+    async function compressingServer(
+      config: Record<string, unknown> = { cache: true },
+      headers: Record<string, string> = {}
+    ): Promise<void> {
+      app = Fastify({ logger: false });
+      registerCompression(app);
+      app.register(fastifyRequestContext, {
+        defaultStoreValues: { cached: undefined },
+        createAsyncResource: () =>
+          runInAuthContext(() => {
+            setAuthContext({ authUser: user });
+            return new AsyncResource('appweaver-request');
+          })
+      });
+      app.register(caching);
+      app.after(() => {
+        app.get('/posts', { config }, async (_request, reply) => {
+          reply.headers(headers);
+          return { calls: handler(), big };
+        });
+      });
+      await app.ready();
+    }
 
-    expect(handler).toHaveBeenCalledTimes(1);
-    for (const response of [first, second]) {
-      expect(response.headers['content-encoding']).toBe('gzip');
+    const get = (encoding?: string) =>
+      app.inject({
+        url: '/posts',
+        headers: encoding ? { 'accept-encoding': encoding } : {}
+      });
+
+    test('stores the payload compressed once, beside the uncompressed one', async () => {
+      await compressingServer();
+
+      const first = await get('gzip');
+      const second = await get('gzip');
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      for (const response of [first, second]) {
+        expect(response.headers['content-encoding']).toBe('gzip');
+        expect(response.headers.vary).toBe('accept-encoding');
+        expect(JSON.parse(gunzipSync(response.rawPayload).toString())).toEqual({
+          calls: 1,
+          big
+        });
+      }
+      const [stored] = [...store.values()];
+      expect(JSON.parse(stored.payload)).toEqual({ calls: 1, big });
+      expect(stored.headers['content-encoding']).toBeUndefined();
+      expect(stored.encoding).toBe('gzip');
+      expect(
+        JSON.parse(gunzipSync(Buffer.from(stored.encoded, 'base64')).toString())
+      ).toEqual({ calls: 1, big });
+    });
+
+    test('serves the uncompressed payload to a client without the encoding', async () => {
+      await compressingServer();
+      await get('gzip');
+
+      const plain = await get();
+
+      expect(plain.headers['content-encoding']).toBeUndefined();
+      expect(plain.json()).toEqual({ calls: 1, big });
+    });
+
+    test('stores a variant for a client of another encoding, bound to the entry', async () => {
+      await compressingServer();
+      await get('gzip');
+
+      const first = await get('zstd;q=1, gzip;q=0');
+      const second = await get('zstd;q=1, gzip;q=0');
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      for (const response of [first, second]) {
+        expect(response.headers['content-encoding']).toBe('zstd');
+        expect(
+          JSON.parse(zstdDecompressSync(response.rawPayload).toString())
+        ).toEqual({ calls: 1, big });
+      }
+      const [entryKey, variantKey] = [...store.keys()];
+      expect(variantKey).toBe(`${entryKey}:zstd`);
+      expect(store.get(variantKey).id).toBe(store.get(entryKey).id);
+      expect(cacheService.addToCache).toHaveBeenLastCalledWith(
+        variantKey,
+        expect.anything(),
+        expect.any(Number),
+        true
+      );
+    });
+
+    test('ends the key of a variant like the key of its entry', async () => {
+      cacheService.buildCacheKey.mockImplementation(() => 'req:!Post!:inv');
+      await compressingServer();
+      await get();
+
+      await get('gzip');
+
+      expect([...store.keys()]).toEqual([
+        'req:!Post!:inv',
+        'req:!Post!:gzip:inv'
+      ]);
+    });
+
+    test('ignores the variant of a previous entry', async () => {
+      await compressingServer();
+      await get();
+      const [entryKey] = [...store.keys()];
+      store.set(`${entryKey}:gzip`, {
+        id: 'previous',
+        encoded: gzipSync('stale').toString('base64')
+      });
+
+      const response = await get('gzip');
+
       expect(JSON.parse(gunzipSync(response.rawPayload).toString())).toEqual({
         calls: 1,
         big
       });
-    }
-    const [stored] = [...store.values()];
-    expect(JSON.parse(stored.payload)).toEqual({ calls: 1, big });
-    expect(stored.headers['content-encoding']).toBeUndefined();
+    });
+
+    test('stores no variant of an expired entry, or of an entry of 2.x', async () => {
+      await compressingServer();
+      await get();
+      const [entryKey] = [...store.keys()];
+      store.get(entryKey).expiresAt = Date.now() - 1;
+
+      const response = await get('gzip');
+      expect(response.headers['content-encoding']).toBe('gzip');
+      expect(store.size).toBe(1);
+
+      delete store.get(entryKey).id;
+      const plugin = await get('gzip');
+      expect(plugin.headers['content-encoding']).toBe('gzip');
+      expect(store.size).toBe(1);
+    });
+
+    test('negotiates the preferred encoding of the qualities', async () => {
+      await compressingServer();
+
+      const response = await get('gzip;q=0.5, zstd;q=0.9, x-gzip');
+
+      expect(response.headers['content-encoding']).toBe('gzip');
+      expect([...store.values()][0].encoding).toBe('gzip');
+    });
+
+    test('accepts an encoding through the wildcard', async () => {
+      await compressingServer();
+      await get('*');
+
+      const response = await get('*;q=0.1');
+
+      expect(response.headers['content-encoding']).toBe('zstd');
+      expect(zstdDecompressSync(response.rawPayload).toString()).toContain(big);
+    });
+
+    test.each([
+      ['a route without compression', { cache: true, compress: false }, {}],
+      [
+        'a payload under the threshold of the route',
+        { cache: true, compress: { threshold: '1MB' } },
+        {}
+      ],
+      [
+        'a response forbidding a transformation',
+        { cache: true },
+        { 'cache-control': 'no-transform' }
+      ],
+      [
+        'a binary response',
+        { cache: true },
+        { 'content-type': 'application/octet-stream' }
+      ]
+    ])(
+      'stores no compressed payload for %s',
+      async (_name, config, headers) => {
+        await compressingServer(config, headers);
+
+        await get('gzip');
+
+        expect([...store.values()][0].encoded).toBeUndefined();
+      }
+    );
+
+    test('stores no compressed payload without an accepted encoding', async () => {
+      await compressingServer();
+
+      await get('identity, *;q=0');
+      await app.inject({
+        url: '/posts',
+        headers: { 'accept-encoding': 'gzip', 'x-no-compression': '1' }
+      });
+
+      expect([...store.values()][0].encoded).toBeUndefined();
+    });
+
+    test('keeps the other values of the Vary header', async () => {
+      await compressingServer({ cache: true }, { vary: 'origin' });
+
+      const first = await get('gzip');
+      const second = await get('gzip');
+
+      expect(first.headers.vary).toBe('origin, accept-encoding');
+      expect(second.headers['content-encoding']).toBe('gzip');
+    });
+
+    test('uses the levels of the route', async () => {
+      await compressingServer({
+        cache: true,
+        compress: { encodings: ['br'], levels: { br: 11 } }
+      });
+
+      await get('br');
+      const response = await get('br');
+
+      expect(response.headers['content-encoding']).toBe('br');
+      expect(brotliDecompressSync(response.rawPayload).toString()).toContain(
+        big
+      );
+    });
+
+    test('compresses with deflate', async () => {
+      await compressingServer({
+        cache: true,
+        compress: { encodings: ['deflate'] }
+      });
+
+      await get('deflate');
+      const response = await get('deflate');
+
+      expect(inflateSync(response.rawPayload).toString()).toContain(big);
+    });
   });
 
   test('serves a repeated request from the cache', async () => {

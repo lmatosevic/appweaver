@@ -148,6 +148,14 @@ module.exports = () => ({
       body: { totalCount: false }
     },
     {
+      name: 'query-cached-gzip',
+      description: '`query`, cached, `Accept-Encoding: gzip`',
+      method: 'POST',
+      path: '/api/posts/query',
+      headers: { 'accept-encoding': 'gzip' },
+      body: { totalCount: false }
+    },
+    {
       name: 'aggregate-year',
       description: '`aggregate`, one year (13 periods), as an admin',
       method: 'POST',
