@@ -105,7 +105,7 @@ export class JobResults<Data = any, Response = any> {
         JobResultMessage<Response>
       >(this._channel, (message) => this.settle(message)));
       try {
-        await this.within(subscription, timeout);
+        await this.within(subscription, timeout, timeout);
       } catch (error) {
         // Subscribed again by the next call, instead of waiting on a subscription that never comes
         if (this._subscription === subscription) {
@@ -125,9 +125,11 @@ export class JobResults<Data = any, Response = any> {
       this._waiting.delete(jobId);
       throw error;
     }
-    return this.within(result, Math.max(deadline - Date.now(), 0)).finally(() =>
-      this._waiting.delete(jobId)
-    );
+    return this.within(
+      result,
+      Math.max(deadline - Date.now(), 0),
+      timeout
+    ).finally(() => this._waiting.delete(jobId));
   }
 
   /** Stops receiving the results, rejecting nothing: the waiting callers are left to their timeouts. */
@@ -139,8 +141,16 @@ export class JobResults<Data = any, Response = any> {
     }
   }
 
-  /** Rejects with `QUEUE_JOB_TIMEOUT` once the time runs out. @internal */
-  private within<T>(promise: Promise<T>, timeout: number): Promise<T> {
+  /**
+   * Rejects with `QUEUE_JOB_TIMEOUT` once the remaining time runs out, naming the timeout of the wait.
+   *
+   * @internal
+   */
+  private within<T>(
+    promise: Promise<T>,
+    remaining: number,
+    timeout: number
+  ): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<never>((_, reject) => {
       timer = setTimeout(
@@ -152,7 +162,7 @@ export class JobResults<Data = any, Response = any> {
               { queue: this._name, timeout }
             )
           ),
-        timeout
+        remaining
       );
       timer.unref();
     });
