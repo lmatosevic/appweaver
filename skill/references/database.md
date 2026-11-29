@@ -248,6 +248,21 @@ SQLite has no users, so it needs neither URL.
 
 ---
 
+## SQLite in production
+
+SQLite (`better-sqlite3`, or `libsql` on Bun) suits one instance with a moderate load. Its driver runs every statement
+synchronously on the event loop, so measured on `cms-api` at 100k posts:
+
+- **One slow query stalls every request**: the throughput does not grow with the connections, and a text search
+  (`contains` on three columns, ~150 ms) or an exact count holds every other request behind it.
+- **`server.requestTimeout` answers the client, not the database**: the query runs to its end. Keep the queries
+  bounded instead: `totalCount` stays off unless a page needs it (the count stops at `resource.countLimit`, along the
+  index of the sort), the cursor instead of deep offset pages (`resource.maxOffset`), `from`/`to` on `aggregate`.
+- **Index what the policies filter and sort on**: the `readRestrictions` of a public listing run on every request; an
+  index on `(status, createdAt, id)` took the anonymous listing of `cms-api` from 7 to 296 requests a second.
+- **One instance**: the database is a file of the instance; for several instances, heavy writes, or a text search over
+  large tables, use PostgreSQL, MySQL or SQL Server.
+
 ## Real-world example
 
 ```ts

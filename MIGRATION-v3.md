@@ -403,6 +403,10 @@ Released in 2.10.1 (phase 1a); listed here for a project upgrading from an older
   a real image), and a declared `application/octet-stream` is stored with the type of its content.
 - **`QUEUE_JOB_TIMEOUT`** (V3-CORE-01): `sendSmsAndWait`, `sendEmailAndWait` and `generateQueued` fail after
   `queue.waitTimeout` (30 s) instead of waiting forever.
+- **Request timeout** (V3-PERF-07, F23): a request answers `503` with `REQUEST_TIMEOUT` once it takes longer than
+  `server.requestTimeout` (60 s), the file downloads, uploads, exports and static files after `server.transferTimeout`
+  (an hour). A route running longer on purpose sets its `timeout` option (`0` for none); `server.requestTimeout: 0`
+  restores the behavior of 2.x. Every route lists `REQUEST_TIMEOUT` in its `5xx` error response.
 
 ## 20b. Array environment variables
 

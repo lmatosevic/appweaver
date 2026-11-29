@@ -41,6 +41,7 @@ import { Server } from '../types/server';
 import { registerSeriesRoutes } from '../timeseries/series-routes';
 import { contentDisposition } from '../utils/http-util';
 import { routeCache } from '../cache/caching';
+import { transferTimeout } from '../server/request-timeout';
 import { assertSharedCache } from '../cache/shared-cache';
 
 const READ_ROUTES: ResourceRouteName[] = ['find', 'query', 'aggregate'];
@@ -375,7 +376,7 @@ export function resourceRoutes(
           schema: schema.exportSchema,
           onRequest: routeAuth(exportConfig),
           preValidation: bodyFilterCheck,
-          config: exportConfig
+          config: { timeout: transferTimeout(), ...exportConfig }
         },
         async (request, reply) => {
           const { sort, ...body } = request.body as any;
@@ -406,7 +407,7 @@ export function resourceRoutes(
         {
           schema: schema.fileUploadSchema,
           onRequest: routeAuth(fileUploadConfig),
-          config: fileUploadConfig,
+          config: { timeout: transferTimeout(), ...fileUploadConfig },
           attachValidation: true // Disable validation because of a multipart body.
         },
         async (request, reply) => {

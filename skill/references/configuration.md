@@ -366,10 +366,17 @@ See [logging](./logging.md) for the loggers and the levels per module.
 | `SERVER_STATIC_RESPONSE_HEADERS`        | string[] | `[]`         | HTTP headers for static files. Format: "{header}: {value}"                                           |
 | `SERVER_STATIC_MAX_AGE`                 | string   | `'30d'`      | Cache-Control max-age for static files.                                                              |
 | `SERVER_STATIC_ALLOWED_HOST`            | string?  | -            | Host allowed to access static files (CORS).                                                          |
+| `SERVER_REQUEST_TIMEOUT`                | integer  | `60000`      | Milliseconds a request may take to respond before `503 REQUEST_TIMEOUT`, `0` for none.               |
+| `SERVER_TRANSFER_TIMEOUT`               | integer  | `3600000`    | The timeout of the file downloads, uploads, exports and static files, `0` for none.                  |
 | `SERVER_TRUST_PROXY`                    | boolean  | `true`       | Trust `X-Forwarded-*` headers from reverse proxies.                                                  |
 | `SERVER_REQUEST_LOGGING_ENABLED`        | boolean  | `false`      | Enable HTTP request/response logging.                                                                |
 | `SERVER_ERROR_DATABASE_MESSAGE_ENABLED` | boolean  | `false`      | Append the message of the database to the detail of a database error response, in every environment. |
 | `SERVER_ERROR_RESPONSE_MAX_COUNT`       | integer  | `20`         | Maximum validation errors per response. Above `1` every failure is reported, else only the first.    |
+
+A route sets its own timeout with its `timeout` option (`createRoutes({ query: { timeout: 5000 } })`,
+`registerRoute(handler, { timeout: 0 })`). The timeout answers the client and aborts `request.signal`, but the work of
+the request runs on: Prisma takes no signal, and a SQLite query blocks the event loop until it ends (see
+[database.md](database.md#sqlite-in-production)).
 
 ### Response compression (SERVER_COMPRESSION\_\*)
 

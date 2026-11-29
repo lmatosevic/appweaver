@@ -37,6 +37,10 @@ import {
   serverConfig
 } from './server-config';
 import { registerCompression } from './compression';
+import {
+  registerRequestTimeout,
+  requestTimeoutOptions
+} from './request-timeout';
 import { context } from '@appweaver/core/internal';
 import { errorHandler, notFoundHandler } from '../errors';
 import { stashErrorResponses } from '../errors';
@@ -81,6 +85,7 @@ export function createServer(): Server {
   const loggerInstance: FastifyBaseLogger = createLogger('server');
   const server = Fastify({
     ...validation,
+    ...requestTimeoutOptions(),
     schemaController: {
       compilersFactory: {
         ...validation.schemaController?.compilersFactory,
@@ -98,6 +103,9 @@ export function createServer(): Server {
     }),
     loggerInstance
   }).withTypeProvider<TypeBoxTypeProvider>();
+
+  // The timeout of each route, from its config, before any plugin adds routes
+  registerRequestTimeout(server);
 
   // A JSON body is parsed at once on the event loop, so it gets a limit of its own
   registerJsonParser(server);

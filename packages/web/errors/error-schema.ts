@@ -60,6 +60,7 @@ const DEFAULT_ERROR_CODES: string[] = [
   ErrorCode.ValidationFailed,
   ErrorCode.MalformedRequest,
   ErrorCode.RateLimited,
+  ErrorCode.RequestTimeout,
   ErrorCode.InternalError
 ];
 

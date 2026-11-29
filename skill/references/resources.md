@@ -1611,6 +1611,7 @@ export default createRoutes({
 | `auth`            | AuthType[]               | -       | Allowed authentication types: `'jwt'`, `'apiKey'`, `'basic'`.                                                                 |
 | `rateLimit`       | RateLimitConfig \| false | -       | Per-operation rate limiting. `false` disables.                                                                                |
 | `compress`        | boolean \| object        | config  | Response compression: `false`, or `{ threshold, encodings, levels }` over `server.compression`.                               |
+| `timeout`         | integer                  | config  | Milliseconds the route may take, `0` for none, over `server.requestTimeout` (`503 REQUEST_TIMEOUT`).                          |
 | `recaptcha`       | boolean                  | `false` | Require reCAPTCHA verification.                                                                                               |
 | `recaptchaAction` | string                   | -       | Expected reCAPTCHA action name for score validation.                                                                          |
 | `turnstile`       | boolean                  | `false` | Require Cloudflare Turnstile verification.                                                                                    |
@@ -1935,6 +1936,7 @@ registerRoute(
 | `auth`            | AuthType[]               | Allowed authentication types.                                                                          |
 | `rateLimit`       | RateLimitConfig \| false | Rate limiting configuration.                                                                           |
 | `compress`        | boolean \| object        | Response compression: `false`, or `{ threshold, encodings, levels }` over `server.compression`.        |
+| `timeout`         | integer                  | Milliseconds the route may take, `0` for none, over `server.requestTimeout`.                           |
 | `recaptcha`       | boolean                  | Require reCAPTCHA verification.                                                                        |
 | `recaptchaAction` | string                   | Expected reCAPTCHA action.                                                                             |
 | `turnstile`       | boolean                  | Require Cloudflare Turnstile verification.                                                             |

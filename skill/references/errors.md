@@ -135,6 +135,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `ROUTE_NOT_FOUND`                    | 404    | Route not found                          |
 | `RATE_LIMITED`                       | 429    | Too many requests                        |
 | `REQUEST_FAILED`                     | 400    | Request failed                           |
+| `REQUEST_TIMEOUT`                    | 503    | Request timed out                        |
 | `CONFIGURATION_INVALID`              | 500    | Invalid configuration                    |
 | `CONTEXT_DEFINITION_MISSING`         | 500    | Missing context definition               |
 | `CONTEXT_DEFINITION_DUPLICATE`       | 500    | Duplicate context definition             |
