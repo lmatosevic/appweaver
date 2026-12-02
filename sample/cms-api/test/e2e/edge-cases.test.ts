@@ -246,7 +246,7 @@ describe('Edge cases', () => {
     });
 
     // No rotation yet: v3 makes the refresh tokens rotate with reuse detection (D5, V3-CONV-04)
-    test('accepts a refresh token twice', async () => {
+    test('rejects a refresh token used twice', async () => {
       const { tokens } = await signIn('edge-refresh@example.com');
       const refresh = () =>
         request('POST', '/auth/refresh', undefined, {
@@ -254,7 +254,9 @@ describe('Edge cases', () => {
         });
 
       expect((await refresh()).status).toBe(200);
-      expect((await refresh()).status).toBe(200);
+      const reused = await refresh();
+      expect(reused.status).toBe(401);
+      expect(reused.body.code).toBe('AUTH_REFRESH_TOKEN_REUSED');
     });
   });
 });

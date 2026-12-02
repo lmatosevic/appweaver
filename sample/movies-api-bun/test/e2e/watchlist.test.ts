@@ -33,7 +33,7 @@ describe('Watchlist', () => {
 
     const { body } = await request(app, 'POST', '/watchlist/query', {
       auth: ana,
-      payload: {}
+      payload: { totalCount: true }
     });
 
     expect(body.items.map((item: any) => item.movie.title)).toEqual([
