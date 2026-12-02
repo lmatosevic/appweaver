@@ -6,6 +6,7 @@ import { define, runInAuthContext, setAuthContext } from '@appweaver/core';
 import { errorHandler } from '../../../errors/error-handler';
 import { twoFactorRoutes } from '../../../security/two-factor';
 import { TwoFactorService } from '../../../security/two-factor/two-factor-service';
+import { TrustedDeviceService } from '../../../security/two-factor/trusted-device-service';
 import { requestValidation } from '../../../server/request-validation';
 import schemas from '../../../server/schemas';
 import { Server } from '../../../types/server';
@@ -13,6 +14,7 @@ import { Server } from '../../../types/server';
 describe('two-factor-routes', () => {
   const user = { id: 1, email: 'user@test.com', roles: [] };
   let service: Record<string, jest.Mock>;
+  let devices: Record<string, jest.Mock>;
   let server: Server;
 
   beforeEach(async () => {
@@ -47,6 +49,22 @@ describe('two-factor-routes', () => {
       })
     };
     define(service as any, TwoFactorService, 'override');
+    devices = {
+      enabled: jest.fn().mockReturnValue(true),
+      watchUsers: jest.fn(),
+      list: jest.fn().mockResolvedValue([
+        {
+          id: 3,
+          label: 'Firefox',
+          createdAt: new Date('2026-11-01T12:00:00.000Z'),
+          lastUsedAt: null,
+          expiresAt: new Date('2026-12-01T12:00:00.000Z')
+        }
+      ]),
+      forget: jest.fn().mockResolvedValue(true),
+      forgetAll: jest.fn().mockResolvedValue(2)
+    };
+    define(devices as any, TrustedDeviceService, 'override');
 
     server = await createServer();
   });
@@ -160,8 +178,65 @@ describe('two-factor-routes', () => {
     expect(service.verifyChallenge).toHaveBeenCalledWith(
       user,
       'challenge',
-      '123456'
+      '123456',
+      undefined
     );
+  });
+
+  test('passes rememberDevice to the verification', async () => {
+    await inject('POST', '/verify', {
+      challengeId: 'challenge',
+      code: '123456',
+      rememberDevice: true
+    });
+
+    expect(service.verifyChallenge).toHaveBeenCalledWith(
+      user,
+      'challenge',
+      '123456',
+      true
+    );
+  });
+
+  test('lists the trusted devices of the user', async () => {
+    const response = await inject('GET', '/devices');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      devices: [
+        {
+          id: 3,
+          label: 'Firefox',
+          createdAt: '2026-11-01T12:00:00.000Z',
+          lastUsedAt: null,
+          expiresAt: '2026-12-01T12:00:00.000Z'
+        }
+      ]
+    });
+    expect(devices.watchUsers).toHaveBeenCalled();
+  });
+
+  test('forgets a trusted device, or answers 404 for another', async () => {
+    expect((await inject('DELETE', '/devices/3')).statusCode).toBe(204);
+    expect(devices.forget).toHaveBeenCalledWith(user, '3');
+
+    devices.forget.mockResolvedValue(false);
+    const missing = await inject('DELETE', '/devices/4');
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().code).toBe('RESOURCE_NOT_FOUND');
+  });
+
+  test('forgets every trusted device', async () => {
+    expect((await inject('DELETE', '/devices')).statusCode).toBe(204);
+    expect(devices.forgetAll).toHaveBeenCalledWith(1);
+  });
+
+  test('leaves the device routes out without rememberDevice', async () => {
+    await server.close();
+    devices.enabled.mockReturnValue(false);
+    server = await createServer();
+
+    expect(server.hasRoute({ method: 'GET', url: '/devices' })).toBe(false);
   });
 
   test('lists the methods', async () => {

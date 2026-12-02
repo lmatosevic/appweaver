@@ -1519,6 +1519,39 @@
                         }
                       }
                     },
+                    "rememberDevice": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "ttl": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1000
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                            }
+                          ],
+                          "unit": "duration",
+                          "unitMinimum": 1000,
+                          "default": "30d"
+                        },
+                        "maxDevices": {
+                          "type": "integer",
+                          "default": 10,
+                          "minimum": 1
+                        },
+                        "rotate": {
+                          "type": "boolean",
+                          "default": true
+                        }
+                      }
+                    },
                     "totp": {
                       "type": "object",
                       "properties": {

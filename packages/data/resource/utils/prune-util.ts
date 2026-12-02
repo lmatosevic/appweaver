@@ -16,7 +16,8 @@ const authModelNames = [
   'OneTimeToken',
   'ConnectedAccount',
   'TwoFactorMethod',
-  'TwoFactorRecoveryCode'
+  'TwoFactorRecoveryCode',
+  'TrustedDevice'
 ];
 
 /**

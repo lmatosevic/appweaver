@@ -30,6 +30,10 @@ export type AuthTokens = {
   twoFactorEnroll?: boolean;
   /** The end of the grace period of a user 2FA is forced for, who has no method yet. */
   enrollBy?: string;
+  /** The token of a trusted device, sent with the next sign-ins to skip 2FA on it (`rememberDevice`). */
+  deviceToken?: string;
+  /** The time the device token stays valid, in seconds. */
+  deviceTokenExpiresIn?: number;
 };
 
 export type OneTimeTokenData = {
@@ -42,6 +46,8 @@ export type OneTimeTokenData = {
   emailVerified?: boolean;
   /** Set on the token issued by a passed 2FA challenge, so its exchange is not challenged again. */
   twoFactorVerified?: boolean;
+  /** Set by a passed 2FA challenge asking to trust the device, so its exchange issues a device token. */
+  rememberDevice?: boolean;
 };
 
 /** The data of a one-time token challenging a user for a code, counting the wrong ones. */

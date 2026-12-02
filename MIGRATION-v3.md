@@ -33,6 +33,7 @@ startup.
 | [14b. Included relations follow the policy of their model](#14b-included-relations-follow-the-policy-of-their-model) | V3-DATA-12                 | Relations of models with `readRestrictions` | done    |
 | [15. Cache scopes](#15-cache-scopes)                                                                                 | V3-WEB-01                  | `cache` of the routes                       | done    |
 | [16. Forced 2FA](#16-forced-2fa)                                                                                     | V3-WEB-02                  | `forced` of the 2FA config                  | done    |
+| [16b. Remembered devices](#16b-remembered-devices)                                                                   | V3-WEB-03                  | Applications with 2FA                       | done    |
 | [17. Generated client](#17-generated-client)                                                                         | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output             | pending |
 | [18. OAuth2 sign-in and unverified emails](#18-oauth2-sign-in-and-unverified-emails)                                 | V3-SEC-05                  | OAuth2 providers                            | done    |
 | [19. Changes already released in 2.10.1](#19-changes-already-released-in-2101)                                       | V3-SEC-01..04              | Filters, body size, CSV export              | done    |
@@ -615,6 +616,16 @@ users) lets them sign in fully meanwhile (`enrollBy` in the tokens), `DELETE /au
 
 **Steps**: let the client handle `twoFactorEnroll: true` by sending the user to the 2FA setup; set `gracePeriod` and
 `forcedSince` to roll the forcing out to the existing users.
+
+## 16b. Remembered devices
+
+**What changed** (V3-WEB-03, D6b): with 2FA enabled, the framework has the `TrustedDevice` model of the remembered
+devices (`security.account.twoFactor.rememberDevice`, off by default), a relation `trustedDevices` of the auth model.
+
+**Who is affected**: applications with 2FA enabled or its tables kept: their database gets a new table.
+
+**Steps**: run `weaver generate` and `weaver migration new trusted_devices`, then set
+`security.account.twoFactor.rememberDevice.enabled` to offer it.
 
 ## 17. Generated client
 

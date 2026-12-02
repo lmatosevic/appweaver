@@ -547,6 +547,9 @@ The two-factor authentication, under the `/two-factor` path of the account route
 | `setupTotp(options?)`                       | `POST /auth/account/two-factor/totp/setup`         | Start the setup of an authenticator app      |
 | `confirmTotp(request, options?)`            | `POST /auth/account/two-factor/totp/confirm`       | Confirm the setup with a code of the app     |
 | `generateRecoveryCodes(request?, options?)` | `POST /auth/account/two-factor/recovery-codes`     | Generate the recovery codes, shown once      |
+| `listDevices(options?)`                     | `GET /auth/account/two-factor/devices`             | List the trusted devices (`rememberDevice`)  |
+| `forgetDevice(id, options?)`                | `DELETE /auth/account/two-factor/devices/{id}`     | Forget a trusted device                      |
+| `forgetAllDevices(options?)`                | `DELETE /auth/account/two-factor/devices`          | Forget every trusted device                  |
 
 ```ts
 const session = await client.auth.login({

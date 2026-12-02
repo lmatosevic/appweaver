@@ -161,6 +161,12 @@
             "length": 16,
             "notifyOnUse": true
           },
+          "rememberDevice": {
+            "enabled": false,
+            "ttl": "30d",
+            "maxDevices": 10,
+            "rotate": true
+          },
           "totp": {
             "issuer": "Appweaver",
             "encryptionKey": "",

@@ -683,7 +683,9 @@ scope with `twoFactorMethods`, passed by `POST /auth/account/two-factor/challeng
 `POST /auth/account/two-factor/verify { challengeId, code }`, then `POST /auth/exchange-token`. The SMS method needs a phone
 number verified with `/auth/account/send-verify-phone` and an SMS sender (`@appweaver/twilio`), the TOTP method the
 `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`. A user who lost their methods signs in once per code with the recovery codes
-of `POST /auth/account/two-factor/recovery-codes` (challenge `method: 'Recovery'`). A route that needs a missing feature is not
+of `POST /auth/account/two-factor/recovery-codes` (challenge `method: 'Recovery'`). With
+`SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_ENABLED`, `verify { rememberDevice: true }` makes the exchange answer a
+`deviceToken`, sent with the next `login` (or OAuth2 exchange) to skip 2FA on that device. A route that needs a missing feature is not
 registered, so the OpenAPI spec lists only the usable ones: the email verification and password reset need a mailer,
 the phone verification an SMS sender, the 2FA routes 2FA enabled, and `/auth/exchange-token` an OAuth2 provider or 2FA. See
 [security.md](references/security.md#two-factor-authentication-2fa).

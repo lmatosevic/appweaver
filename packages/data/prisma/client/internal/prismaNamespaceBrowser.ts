@@ -58,6 +58,7 @@ export const ModelName = {
   OneTimeToken: 'OneTimeToken',
   Permission: 'Permission',
   Role: 'Role',
+  TrustedDevice: 'TrustedDevice',
   TwoFactorMethod: 'TwoFactorMethod',
   TwoFactorRecoveryCode: 'TwoFactorRecoveryCode',
   Seeder: 'Seeder',
@@ -177,6 +178,18 @@ export const RoleScalarFieldEnum = {
 } as const
 
 export type RoleScalarFieldEnum = (typeof RoleScalarFieldEnum)[keyof typeof RoleScalarFieldEnum]
+
+
+export const TrustedDeviceScalarFieldEnum = {
+  id: 'id',
+  tokenHash: 'tokenHash',
+  label: 'label',
+  lastUsedAt: 'lastUsedAt',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+} as const
+
+export type TrustedDeviceScalarFieldEnum = (typeof TrustedDeviceScalarFieldEnum)[keyof typeof TrustedDeviceScalarFieldEnum]
 
 
 export const TwoFactorMethodScalarFieldEnum = {

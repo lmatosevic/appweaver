@@ -1,4 +1,5 @@
 import { argon2Sync, randomBytes } from 'node:crypto';
+import { TrustedDeviceService } from '../../security/two-factor/trusted-device-service';
 import {
   OneTimeTokenPurpose,
   AuthScope,
@@ -154,6 +155,7 @@ describe('auth-service', () => {
 
     // exchangeToken delegates the OAuth2 account linking to it
     define(new OAuth2Service(), OAuth2Service);
+    define(new TrustedDeviceService(), TrustedDeviceService);
 
     signedTokens = [];
     define(
@@ -481,6 +483,107 @@ describe('auth-service', () => {
   });
 
   describe('login', () => {
+    describe('with a trusted device', () => {
+      let devices: Record<string, jest.Mock>;
+
+      beforeEach(async () => {
+        devices = {
+          enabled: jest.fn().mockReturnValue(true),
+          use: jest.fn().mockResolvedValue({
+            deviceToken: 'rotated',
+            deviceTokenExpiresIn: 2_592_000
+          }),
+          trust: jest.fn().mockResolvedValue({
+            deviceToken: 'trusted',
+            deviceTokenExpiresIn: 2_592_000
+          })
+        };
+        define(devices as any, TrustedDeviceService, 'override');
+        service = new AuthService();
+        const passwordHash = await hashPassword('Str0ng!Pass');
+        authUserService.single.mockResolvedValue(user({ passwordHash }));
+        useTwoFactorMethods([
+          { type: 'Totp', priority: 0, confirmedAt: new Date() }
+        ]);
+      });
+
+      test('skips 2FA, answering the rotated device token', async () => {
+        const tokens = await service.login('user@test.com', 'Str0ng!Pass', {
+          deviceToken: 'device',
+          label: 'Firefox'
+        });
+
+        expect(devices.use).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 1 }),
+          'device',
+          'Firefox'
+        );
+        expect(signedTokens[0].payload.scope).toBe(AuthScope.Auth);
+        expect(tokens).toMatchObject({
+          deviceToken: 'rotated',
+          deviceTokenExpiresIn: 2_592_000
+        });
+      });
+
+      test('asks for 2FA when the device token does not skip it', async () => {
+        devices.use.mockResolvedValue(null);
+
+        const tokens = await service.login('user@test.com', 'Str0ng!Pass', {
+          deviceToken: 'unknown'
+        });
+
+        expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
+        expect(tokens).not.toHaveProperty('deviceToken');
+      });
+
+      test('never checks a device of a user without 2FA', async () => {
+        useTwoFactorMethods([]);
+
+        await service.login('user@test.com', 'Str0ng!Pass', {
+          deviceToken: 'device'
+        });
+
+        expect(devices.use).not.toHaveBeenCalled();
+      });
+
+      test('trusts the device of a passed challenge asking for it', async () => {
+        securityStore.useOneTimeToken.mockResolvedValue({
+          authUserId: 1,
+          authSource: AuthSource.Password,
+          twoFactorVerified: true,
+          rememberDevice: true
+        });
+        authUserService.find.mockResolvedValue(user());
+
+        const tokens = await service.exchangeToken('ott-token', undefined, {
+          label: 'Firefox'
+        });
+
+        expect(devices.trust).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 1 }),
+          'Firefox'
+        );
+        expect(tokens.deviceToken).toBe('trusted');
+      });
+
+      test('skips 2FA of an OAuth2 sign-in on a trusted device', async () => {
+        securityStore.useOneTimeToken.mockResolvedValue({
+          authUserId: 1,
+          authSource: AuthSource.OAuth2Google
+        });
+        authUserService.find.mockResolvedValue(user());
+
+        const tokens = await service.exchangeToken('ott-token', undefined, {
+          deviceToken: 'device'
+        });
+
+        expect(signedTokens[0].payload).toMatchObject({
+          scope: AuthScope.Auth,
+          source: AuthSource.OAuth2Google
+        });
+        expect(tokens.deviceToken).toBe('rotated');
+      });
+    });
     test('returns the access and refresh tokens', async () => {
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(user({ passwordHash }));

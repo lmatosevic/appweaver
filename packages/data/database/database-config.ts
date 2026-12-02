@@ -19,7 +19,8 @@ export const databaseConfig = defineConfig('database', {
    * i.e. a user owning the tables, or a direct connection beside the pooled one of `URL`. Default: `''` (the `URL`). */
   MIGRATION_URL: Type.String({ default: '' }),
   /** The framework models whose tables are kept while their feature is off, so a migration does not drop them:
-   * `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod` (with `TwoFactorRecoveryCode`) and `AuditLog`
+   * `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod` (with `TwoFactorRecoveryCode` and
+   * `TrustedDevice`) and `AuditLog`
    * (with `AuditChange`). Default: `[]`. */
   KEEP_TABLES: Type.Array(
     Type.Union([

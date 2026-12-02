@@ -54,6 +54,13 @@ import {
 import { OAuth2Service } from './oauth2/oauth2-service';
 import type { HttpServer } from '../server/http-server';
 import { OneTimeTokenData, AuthTokens, JwtPayload } from '../types/http-auth';
+import { TrustedDeviceService } from './two-factor/trusted-device-service';
+
+/** The device a sign-in is made on: the token of a trusted device, skipping 2FA on it, and its label. */
+export type SignInDevice = {
+  deviceToken?: string;
+  label?: string;
+};
 
 const logger = createLogger('security');
 
@@ -81,6 +88,8 @@ export class AuthService {
     'TwoFactorMethod',
     false
   ) as TwoFactorMethodResourceService | undefined;
+  /** @internal */
+  private readonly _trustedDevices = inject(TrustedDeviceService);
 
   constructor() {
     // Evicts the users changed outside of this service as well, e.g. through
@@ -406,14 +415,19 @@ export class AuthService {
    *
    * @param {string} username - The username of the user attempting to log in.
    * @param {string} password - The password of the user attempting to log in.
+   * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
    * @return {Promise<AuthTokens>} A promise that resolves to an object containing authentication tokens if login is
    * successful.
    * @throws {AuthError} If the user does not exist, is disabled, or provides invalid credentials.
    */
-  public async login(username: string, password: string): Promise<AuthTokens> {
+  public async login(
+    username: string,
+    password: string,
+    device: SignInDevice = {}
+  ): Promise<AuthTokens> {
     const authUser = await this.authenticate(username, password);
 
-    return this.generateAuthTokens(authUser, this.signInScope(authUser));
+    return this.signInTokens(authUser, AuthSource.Password, device);
   }
 
   /**
@@ -423,13 +437,15 @@ export class AuthService {
    *
    * @param {string} token - The token to be exchanged for new authentication tokens.
    * @param {string} [password] - The account password, required when the token was flagged for confirmation.
+   * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
    * @return {Promise<AuthTokens>} A promise that resolves to a set of new authentication tokens.
    * @throws {AuthError} If the token is invalid, expired, associated with a non-existent or disabled user, or the
    * required password confirmation is missing or wrong.
    */
   public async exchangeToken(
     token: string,
-    password?: string
+    password?: string,
+    device: SignInDevice = {}
   ): Promise<AuthTokens> {
     const {
       authUserId,
@@ -438,7 +454,8 @@ export class AuthService {
       scope,
       passwordRequired,
       emailVerified,
-      twoFactorVerified
+      twoFactorVerified,
+      rememberDevice
     } = await this._securityStore.useOneTimeToken<OneTimeTokenData>(
       token,
       OneTimeTokenPurpose.Authentication
@@ -473,11 +490,20 @@ export class AuthService {
 
     logger.debug({ id: authUser.id }, 'User token exchanged');
 
-    return this.generateAuthTokens(
+    if (!twoFactorVerified) {
+      return this.signInTokens(authUser, authSource, device);
+    }
+    const tokens = await this.generateAuthTokens(
       authUser,
-      twoFactorVerified ? AuthScope.Auth : this.signInScope(authUser),
+      AuthScope.Auth,
       authSource
     );
+    return rememberDevice && this._trustedDevices.enabled()
+      ? {
+          ...tokens,
+          ...(await this._trustedDevices.trust(authUser, device.label))
+        }
+      : tokens;
   }
 
   /**
@@ -637,6 +663,35 @@ export class AuthService {
     for (const key of keys) {
       await this._cacheService.removeCachedValue(key);
     }
+  }
+
+  /**
+   * The tokens of a sign-in, of the scope of the user (`signInScope`), unless a trusted device of the user skips 2FA.
+   *
+   * @internal
+   */
+  private async signInTokens(
+    authUser: AuthUser,
+    authSource: AuthSource,
+    device: SignInDevice
+  ): Promise<AuthTokens> {
+    const scope = this.signInScope(authUser);
+    if (scope === AuthScope.TwoFactor && device.deviceToken) {
+      const used = await this._trustedDevices.use(
+        authUser,
+        device.deviceToken,
+        device.label
+      );
+      if (used) {
+        const tokens = await this.generateAuthTokens(
+          authUser,
+          AuthScope.Auth,
+          authSource
+        );
+        return { ...tokens, ...used };
+      }
+    }
+    return this.generateAuthTokens(authUser, scope, authSource);
   }
 
   /**

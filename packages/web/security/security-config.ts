@@ -97,6 +97,22 @@ export const recoveryCodesConfig = defineConfig(
   }
 );
 
+export const rememberDeviceConfig = defineConfig(
+  'security.account.twoFactor.rememberDevice',
+  {
+    /** Let a user who passed 2FA on a device skip it there on the next sign-ins, with a device token. Default:
+     * `false`. */
+    ENABLED: Type.Boolean({ default: false }),
+    /** How long a device stays trusted, milliseconds or a duration string. Default: `'30d'`. */
+    TTL: Duration({ default: '30d', minimum: 1000 }),
+    /** The most trusted devices of a user, the oldest forgotten beyond it. Default: `10`. */
+    MAX_DEVICES: Type.Integer({ default: 10, minimum: 1 }),
+    /** Replace the device token on every sign-in it skips 2FA for, so a stolen copy stops working once the device
+     * signs in again. Default: `true`. */
+    ROTATE: Type.Boolean({ default: true })
+  }
+);
+
 export const totpConfig = defineConfig('security.account.twoFactor.totp', {
   /** Issuer the authenticator apps show the account under. Defaults to the `app.name` config. */
   ISSUER: Type.Optional(Type.String()),

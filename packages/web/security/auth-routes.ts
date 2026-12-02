@@ -82,9 +82,12 @@ export function registerExchangeTokenRoute(server: Server): void {
       }
     },
     async (request, reply) => {
-      const { token, password } = request.body;
+      const { token, password, deviceToken } = request.body;
 
-      const authResponse = await authService.exchangeToken(token, password);
+      const authResponse = await authService.exchangeToken(token, password, {
+        deviceToken,
+        label: request.headers['user-agent']
+      });
 
       return reply.send(authResponse);
     }
@@ -138,9 +141,12 @@ export function authRoutes(server: Server): void {
       config: login.captcha
     },
     async (request, reply) => {
-      const { username, password } = request.body;
+      const { username, password, deviceToken } = request.body;
 
-      const authResponse = await authService.login(username, password);
+      const authResponse = await authService.login(username, password, {
+        deviceToken,
+        label: request.headers['user-agent']
+      });
 
       return reply.send(authResponse);
     }

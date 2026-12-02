@@ -2,6 +2,8 @@ import { Type } from 'typebox';
 import {
   AuthType,
   ErrorCode,
+  Nullable,
+  StringDate,
   StringEnum,
   TwoFactorMethodType
 } from '@appweaver/common';
@@ -76,7 +78,14 @@ export const TwoFactorVerifyRequest = Type.Object(
     code: Type.String({
       description: 'The code sent by email or SMS, or of the authenticator app',
       example: '123456'
-    })
+    }),
+    rememberDevice: Type.Optional(
+      Type.Boolean({
+        description:
+          'Trust the device, so the exchange of the token answers a deviceToken skipping 2FA on it ' +
+          '(`security.account.twoFactor.rememberDevice`)'
+      })
+    )
   },
   { $id: 'TwoFactorVerifyRequest' }
 );
@@ -385,6 +394,72 @@ export const twoFactorResetSchema = {
   params: TwoFactorResetParams,
   response: {
     204: Type.Null({ description: 'The 2FA of the user is reset' }),
+    ...errorResponses(...authErrorCodes([AuthType.Jwt]))
+  }
+};
+
+const TrustedDeviceSchema = Type.Object(
+  {
+    id: Type.Union([Type.Integer(), Type.String()], { example: 1 }),
+    label: Nullable(
+      Type.String({
+        description: 'The user agent of the sign-in that trusted the device',
+        example: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5)'
+      })
+    ),
+    createdAt: StringDate(),
+    lastUsedAt: Nullable(StringDate()),
+    expiresAt: StringDate()
+  },
+  { description: 'A device the user passed 2FA on and trusts' }
+);
+
+export const TwoFactorDevicesResponse = Type.Object(
+  {
+    devices: Type.Array(TrustedDeviceSchema, {
+      description: 'The trusted devices, the last trusted first'
+    })
+  },
+  { $id: 'TwoFactorDevicesResponse' }
+);
+
+export const TrustedDeviceParams = Type.Object(
+  { id: Type.String({ description: 'The id of the device' }) },
+  { $id: 'TrustedDeviceParams' }
+);
+
+export const twoFactorDevicesSchema = {
+  ...jwtSecurity,
+  summary: 'List the trusted devices',
+  description:
+    'List the devices the signed-in user passed 2FA on and trusts, skipping 2FA there until they expire',
+  response: {
+    200: createSchemaModel(TwoFactorDevicesResponse),
+    ...errorResponses(...authErrorCodes([AuthType.Jwt]))
+  }
+};
+
+export const twoFactorForgetDeviceSchema = {
+  ...jwtSecurity,
+  summary: 'Forget a trusted device',
+  description:
+    'Forget a trusted device of the signed-in user, who passes 2FA on it again',
+  params: TrustedDeviceParams,
+  response: {
+    204: Type.Null({ description: 'The device is forgotten' }),
+    ...errorResponses(
+      ...authErrorCodes([AuthType.Jwt]),
+      ErrorCode.ResourceNotFound
+    )
+  }
+};
+
+export const twoFactorForgetDevicesSchema = {
+  ...jwtSecurity,
+  summary: 'Forget every trusted device',
+  description: 'Forget every trusted device of the signed-in user',
+  response: {
+    204: Type.Null({ description: 'The devices are forgotten' }),
     ...errorResponses(...authErrorCodes([AuthType.Jwt]))
   }
 };

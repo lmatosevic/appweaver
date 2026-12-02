@@ -712,6 +712,7 @@ export type User = {
   apiKeys: Array<ApiKeySingle>;
   twoFactorMethods: Array<TwoFactorMethodSingle>;
   twoFactorRecoveryCodes: Array<TwoFactorRecoveryCodeSingle>;
+  trustedDevices: Array<TrustedDeviceSingle>;
   connectedAccounts: Array<ConnectedAccountSingle>;
   avatar?: FileSingle | null;
   updatedAt: Date;
@@ -1274,6 +1275,78 @@ export type TwoFactorRecoveryCodeResourceService = IResourceService<
   TwoFactorRecoveryCodeUpdate,
   TwoFactorRecoveryCodeQuery,
   TwoFactorRecoveryCodeReplace
+>;
+
+export type TrustedDevice = {
+  id: number;
+  tokenHash: string;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+  user: UserSingle;
+  createdAt: Date;
+};
+
+export type TrustedDeviceSingle = {
+  id: number;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+  createdAt: Date;
+};
+
+export type TrustedDeviceMultiple = {
+  id: number;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+  createdAt: Date;
+};
+
+export type TrustedDeviceCreate = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+};
+
+export type TrustedDeviceUpdate = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt?: Date;
+};
+
+export type TrustedDeviceReplace = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+};
+
+export type TrustedDeviceRelationCreate = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+};
+
+export type TrustedDeviceRelationUpdate = {
+  id: number;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt?: Date;
+};
+
+export type TrustedDeviceQuery = QueryFilter<TrustedDevice>;
+
+export type TrustedDeviceSort = QuerySort<TrustedDeviceMultiple>;
+
+export type TrustedDeviceAggregate = AggregateSelect<TrustedDevice>;
+
+export type TrustedDeviceResourceService = IResourceService<
+  TrustedDevice,
+  TrustedDeviceMultiple,
+  TrustedDeviceCreate,
+  TrustedDeviceUpdate,
+  TrustedDeviceQuery,
+  TrustedDeviceReplace
 >;
 
 export type Role = {
@@ -1908,6 +1981,7 @@ declare module '@appweaver/common' {
         | 'apiKeys'
         | 'twoFactorMethods'
         | 'twoFactorRecoveryCodes'
+        | 'trustedDevices'
         | 'connectedAccounts';
     };
     ApiKey: {
@@ -1963,6 +2037,17 @@ declare module '@appweaver/common' {
       replace: TwoFactorRecoveryCodeReplace;
       query: TwoFactorRecoveryCodeQuery;
       service: TwoFactorRecoveryCodeResourceService;
+      relations: 'user';
+    };
+    TrustedDevice: {
+      model: TrustedDevice;
+      single: TrustedDeviceSingle;
+      multiple: TrustedDeviceMultiple;
+      create: TrustedDeviceCreate;
+      update: TrustedDeviceUpdate;
+      replace: TrustedDeviceReplace;
+      query: TrustedDeviceQuery;
+      service: TrustedDeviceResourceService;
       relations: 'user';
     };
     Role: {

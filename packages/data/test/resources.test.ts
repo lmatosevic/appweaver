@@ -59,6 +59,7 @@ describe('core resources barrel', () => {
       'Permission',
       'Role',
       'Seeder',
+      'TrustedDevice',
       'TwoFactorMethod',
       'TwoFactorRecoveryCode'
     ]);

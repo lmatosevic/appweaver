@@ -75,6 +75,11 @@ export type Permission = Prisma.PermissionModel
  */
 export type Role = Prisma.RoleModel
 /**
+ * Model TrustedDevice
+ * 
+ */
+export type TrustedDevice = Prisma.TrustedDeviceModel
+/**
  * Model TwoFactorMethod
  * 
  */

@@ -2,6 +2,7 @@ import {
   AuthType,
   ConfigurationError,
   ErrorCode,
+  ResourceError,
   ResourceId,
   toResourceId,
   TwoFactorChallengeMethod,
@@ -12,10 +13,14 @@ import { currentAuthSource, inject } from '@appweaver/core';
 import { Server } from '../../types/server';
 import { recoveryCodesConfig, twoFactorConfig } from '../security-config';
 import { TwoFactorService } from './two-factor-service';
+import { TrustedDeviceService } from './trusted-device-service';
 import {
   twoFactorChallengeSchema,
+  twoFactorDevicesSchema,
   twoFactorDisableMethodSchema,
   twoFactorEnableMethodSchema,
+  twoFactorForgetDeviceSchema,
+  twoFactorForgetDevicesSchema,
   twoFactorMethodsSchema,
   twoFactorOrderMethodsSchema,
   twoFactorRecoveryCodesSchema,
@@ -78,7 +83,8 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
       const response = await twoFactorService.verifyChallenge(
         currentUser(),
         request.body.challengeId,
-        request.body.code
+        request.body.code,
+        request.body.rememberDevice
       );
 
       return reply.send(response);
@@ -215,6 +221,51 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
       return reply.code(204).send(null);
     }
   );
+
+  const trustedDevices = inject(TrustedDeviceService);
+  if (trustedDevices.enabled()) {
+    trustedDevices.watchUsers();
+
+    server.get(
+      '/devices',
+      {
+        schema: twoFactorDevicesSchema,
+        onRequest: authenticate([AuthType.Jwt])
+      },
+      async (request, reply) =>
+        reply.send({ devices: await trustedDevices.list(currentUser()) })
+    );
+
+    server.delete(
+      '/devices/:id',
+      {
+        schema: twoFactorForgetDeviceSchema,
+        onRequest: authenticate([AuthType.Jwt])
+      },
+      async (request, reply) => {
+        if (!(await trustedDevices.forget(currentUser(), request.params.id))) {
+          throw new ResourceError(
+            ErrorCode.ResourceNotFound,
+            'Trusted device not found',
+            { model: 'TrustedDevice', id: request.params.id }
+          );
+        }
+        return reply.code(204).send(null);
+      }
+    );
+
+    server.delete(
+      '/devices',
+      {
+        schema: twoFactorForgetDevicesSchema,
+        onRequest: authenticate([AuthType.Jwt])
+      },
+      async (request, reply) => {
+        await trustedDevices.forgetAll(currentUser().id);
+        return reply.code(204).send(null);
+      }
+    );
+  }
 
   if (recoveryCodesConfig.ENABLED) {
     server.post(

@@ -748,6 +748,46 @@ never one of the enabled methods, so it is not ordered and never the default; a 
 `TwoFactorService.resetTwoFactor(authUserId)` removes every method and code of a user, i.e. for an administrator helping
 a user who lost them all.
 
+### Remembered devices
+
+With `security.account.twoFactor.rememberDevice.enabled` (off by default), a user who passed 2FA on a device may skip
+it there on the next sign-ins. The verification asks for it, and the exchange answers a device token the client keeps
+(i.e. in its secure storage) and sends with every sign-in:
+
+```
+1. POST /auth/account/two-factor/verify { challengeId, code, rememberDevice: true }   -> { token }
+2. POST /auth/exchange-token { token }          -> { accessToken, ..., deviceToken, deviceTokenExpiresIn }
+3. POST /auth/login { username, password, deviceToken }   -> tokens of the auth scope, and a new deviceToken
+```
+
+A valid token of that user skips the challenge of `POST /auth/login` and of the exchange of an OAuth2 sign-in
+(`POST /auth/exchange-token { token, deviceToken }`), answering the tokens of the `auth` scope. With `rotate` (the
+default) a new device token replaces the one sent, so a stolen copy stops working once the device signs in again; the
+client stores the last one. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
+
+| Key                                   | Default | Meaning                                                        |
+|---------------------------------------|---------|----------------------------------------------------------------|
+| `rememberDevice.enabled`              | `false` | Issue and accept the device tokens                             |
+| `rememberDevice.ttl`                  | `30d`   | How long a device stays trusted                                |
+| `rememberDevice.maxDevices`           | `10`    | The most devices of a user, the oldest forgotten beyond it     |
+| `rememberDevice.rotate`               | `true`  | Replace the token on every sign-in it skips 2FA for            |
+
+Only the SHA-256 of a token is stored, in the `TrustedDevice` framework model (with the 2FA models, kept by
+`database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A device is no longer
+trusted after a logout of every session, a password change or reset (the `logoutAt` of the user), and every device of a
+user is forgotten when a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. The
+device is identified by its token alone, never fingerprinted. A remembered device never skips the enrolment of a forced
+user, basic auth still refuses 2FA users, and the MCP sign-in page keeps asking for the code. The user lists and
+forgets their devices:
+
+```
+GET    /auth/account/two-factor/devices        -> { devices: [{ id, label, createdAt, lastUsedAt, expiresAt }] }
+DELETE /auth/account/two-factor/devices/:id    -> 204, 404 for a device of someone else
+DELETE /auth/account/two-factor/devices        -> 204
+```
+
+`TrustedDeviceService` (`trust`, `use`, `list`, `forget`, `forgetAll`) does the same in code.
+
 ### Phone verification
 
 The SMS method needs a verified phone number (`phone`, `verifiedPhone` of the auth model, never accepted by the
@@ -780,11 +820,15 @@ the user, enabled again for the new number. The routes are registered only with 
 | `POST`   | `/auth/account/two-factor/totp/setup`      | JWT (auth scope) | -          | Start the setup of an authenticator app.           |
 | `POST`   | `/auth/account/two-factor/totp/confirm`    | JWT (auth scope) | 12/window  | Confirm the setup with a first code.               |
 | `POST`   | `/auth/account/two-factor/recovery-codes`  | JWT (auth scope) | 12/window  | Generate the recovery codes, with the password.    |
+| `GET`    | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | List the trusted devices.                          |
+| `DELETE` | `/auth/account/two-factor/devices/:id`     | JWT (auth scope) | -          | Forget a trusted device.                           |
+| `DELETE` | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | Forget every trusted device.                       |
 | `POST`   | `/auth/account/send-verify-phone`          | JWT (auth scope) | 5/15min    | Send a phone verification code by SMS.             |
 | `POST`   | `/auth/account/verify-phone`               | JWT (auth scope) | 12/window  | Verify the phone number.                           |
 
 The 2FA routes are registered only with `security.account.twoFactor.enabled`, the TOTP setup only with the `Totp` method
-available (its `encryptionKey` set), and the recovery codes only with `recoveryCodes.enabled`. The phone verification
+available (its `encryptionKey` set), the recovery codes only with `recoveryCodes.enabled`, and the devices only with
+`rememberDevice.enabled`. The phone verification
 routes need an SMS sender, whether 2FA is enabled or not.
 
 ---
