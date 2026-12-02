@@ -146,7 +146,7 @@ describe('oauth-routes', () => {
         destination: method && method !== 'Email' ? null : 'u***@test.com',
         methods: ['Email', 'Totp']
       })),
-      verifyChallenge: jest.fn(async () => ({ token: '2fa-ott' }))
+      verifyChallenge: jest.fn(async () => ({ token: 'two-factor-token' }))
     };
     define(twoFactorService, TwoFactorService);
     define(new LocaleService(), LocaleService);
@@ -522,7 +522,7 @@ describe('oauth-routes', () => {
       await start();
       const clientId = await register();
       authService.exchangeToken.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFA)
+        accessToken: sign(AuthScope.TwoFactor)
       });
 
       const page = await callbackOf(clientId);
@@ -543,9 +543,13 @@ describe('oauth-routes', () => {
       );
 
       twoFactorService.verifyChallenge.mockRejectedValueOnce(
-        new AccountError(ErrorCode.Account2FACodeInvalid, 'Invalid code', {
-          attemptsLeft: 4
-        })
+        new AccountError(
+          ErrorCode.AccountTwoFactorCodeInvalid,
+          'Invalid code',
+          {
+            attemptsLeft: 4
+          }
+        )
       );
       const retry = await postStep(stateOf(page.body), {
         action: 'verify',
@@ -565,7 +569,9 @@ describe('oauth-routes', () => {
         'challenge-Email',
         '123456'
       );
-      expect(authService.exchangeToken).toHaveBeenLastCalledWith('2fa-ott');
+      expect(authService.exchangeToken).toHaveBeenLastCalledWith(
+        'two-factor-token'
+      );
       expect(location(back).get('code')).toBeTruthy();
     });
 
@@ -574,7 +580,7 @@ describe('oauth-routes', () => {
       const clientId = await register();
       const page = await callbackOf(clientId, '&passwordRequired=true');
       authService.exchangeToken.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFA)
+        accessToken: sign(AuthScope.TwoFactor)
       });
 
       const next = await postStep(stateOf(page.body), { password: 'secret' });
@@ -586,7 +592,7 @@ describe('oauth-routes', () => {
       await start();
       const clientId = await register();
       authService.exchangeToken.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFA)
+        accessToken: sign(AuthScope.TwoFactor)
       });
       const page = await callbackOf(clientId);
 
@@ -602,9 +608,13 @@ describe('oauth-routes', () => {
       expect(recovery.body).toContain('Enter one of your recovery codes.');
 
       twoFactorService.sendChallenge.mockRejectedValueOnce(
-        new AccountError(ErrorCode.Account2FAMethodNotEnabled, 'Not enabled', {
-          enabledMethods: ['Email']
-        })
+        new AccountError(
+          ErrorCode.AccountTwoFactorMethodNotEnabled,
+          'Not enabled',
+          {
+            enabledMethods: ['Email']
+          }
+        )
       );
       const refused = await postStep(stateOf(recovery.body), {
         action: 'resend',
@@ -620,13 +630,17 @@ describe('oauth-routes', () => {
       await start();
       const clientId = await register();
       authService.exchangeToken.mockResolvedValue({
-        accessToken: sign(AuthScope.TwoFA)
+        accessToken: sign(AuthScope.TwoFactor)
       });
 
       twoFactorService.verifyChallenge.mockRejectedValueOnce(
-        new AccountError(ErrorCode.Account2FATooManyAttempts, 'Too many', {
-          maxAttempts: 5
-        })
+        new AccountError(
+          ErrorCode.AccountTwoFactorTooManyAttempts,
+          'Too many',
+          {
+            maxAttempts: 5
+          }
+        )
       );
       const page = await callbackOf(clientId);
       const tooMany = await postStep(stateOf(page.body), { code: '1' });
@@ -655,7 +669,7 @@ describe('oauth-routes', () => {
       );
 
       authService.exchangeToken.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFA)
+        accessToken: sign(AuthScope.TwoFactor)
       });
       const twoFactor = await callbackOf(clientId);
       expect(Object.fromEntries(location(twoFactor))).toMatchObject({
@@ -749,7 +763,7 @@ describe('oauth-routes', () => {
       const credentials = { username: 'user@test.com', password: 'secret' };
 
       authService.login.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFA)
+        accessToken: sign(AuthScope.TwoFactor)
       });
       const page = await authorize(authorizeParams(clientId));
       const next = await postStep(stateOf(page.body), credentials);

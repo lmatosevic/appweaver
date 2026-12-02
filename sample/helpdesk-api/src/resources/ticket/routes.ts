@@ -11,6 +11,7 @@ const staffAndIntegrations = {
 export default createRoutes({
   modelName: 'Ticket',
   path: '/tickets',
+  actions: ['crud', 'aggregate', 'export'],
   find: staffAndIntegrations,
   query: staffAndIntegrations,
   create: {

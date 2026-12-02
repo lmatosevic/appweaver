@@ -218,17 +218,17 @@ processor with `traceQueueSend` and `traceQueueProcess` of `@appweaver/common`.
 | ------------------------------ | -------- | --------- | ------------------------------------------------------------------------------------------------------------ |
 | `QUEUE_PROVIDER`               | `string` | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path |
 | `QUEUE_KEEP_COMPLETED_COUNT`   | `int`    | `0`       | How many completed jobs to retain (0 = remove all)                                                           |
-| `QUEUE_KEEP_COMPLETED_SECONDS` | `int?`   | -         | How long to retain the completed jobs, in seconds                                                            |
+| `QUEUE_KEEP_COMPLETED`         | duration? | -        | How long to retain the completed jobs, milliseconds or a duration string (`'30d'`)                           |
 | `QUEUE_KEEP_FAILED_COUNT`      | `int`    | `50`      | How many failed jobs to retain for inspection                                                                |
-| `QUEUE_KEEP_FAILED_SECONDS`    | `int?`   | -         | How long to retain the failed jobs, in seconds                                                               |
+| `QUEUE_KEEP_FAILED`            | duration? | -        | How long to retain the failed jobs, milliseconds or a duration string                                        |
 | `QUEUE_RETRY_ATTEMPTS`         | `int`    | `3`       | Number of retry attempts on failure                                                                          |
-| `QUEUE_RETRY_BACKOFF`          | `int`    | `3000`    | Backoff delay in milliseconds                                                                                |
+| `QUEUE_RETRY_BACKOFF`          | duration | `3000`    | Backoff delay, milliseconds or a duration string                                                             |
 | `QUEUE_RETRY_BACKOFF_TYPE`     | `enum`   | `'fixed'` | `fixed` or `exponential`                                                                                     |
 
 ### Keeping the finished jobs
 
 BullMQ keeps the finished jobs of each queue in Redis by the `QUEUE_KEEP_*` keys, with a count and an age together (i.e.
-`keepCompletedCount: 5000` and `keepCompletedSeconds: 2592000` keep at most 5000 jobs of the last 30 days),
+`keepCompletedCount: 5000` and `keepCompleted: '30d'` keep at most 5000 jobs of the last 30 days),
 which a dashboard such as Bull Board shows. The memory queue removes them right away. The queue keeps no audit trail:
 a worker needs to record what it works on and the results in the database itself.
 

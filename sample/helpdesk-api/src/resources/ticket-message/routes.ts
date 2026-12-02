@@ -10,20 +10,15 @@ const staffAndIntegrations = {
 export default createRoutes({
   modelName: 'TicketMessage',
   path: '/messages',
+  actions: ['crud'],
   find: staffAndIntegrations,
   query: staffAndIntegrations,
   create: staffAndIntegrations,
   fileUpload: staffAndIntegrations,
-  aggregate: {
-    exclude: true
-  },
   update: {
     roles: staff
   },
   delete: {
     roles: [Role.Admin]
-  },
-  export: {
-    exclude: true
   }
 });

@@ -80,7 +80,7 @@ const SCHEMA: any = {
       health: '/health',
       auth: '/auth',
       account: '/auth/account',
-      twoFactor: '/auth/account/2fa',
+      twoFactor: '/auth/account/two-factor',
       files: '/files'
     }
   },
@@ -326,13 +326,13 @@ const SCHEMA: any = {
         responses: response('def-15')
       }
     },
-    '/auth/account/2fa/challenge': {
+    '/auth/account/two-factor/challenge': {
       post: {
         requestBody: body('def-26'),
         responses: response('def-27')
       }
     },
-    '/auth/account/2fa/methods/{method}': {
+    '/auth/account/two-factor/methods/{method}': {
       delete: {
         parameters: [
           {

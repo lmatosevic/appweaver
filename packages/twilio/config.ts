@@ -1,5 +1,5 @@
-import { Type } from '@sinclair/typebox';
-import { defineConfig } from '@appweaver/common';
+import { Type } from 'typebox';
+import { defineConfig, Duration } from '@appweaver/common';
 
 export const twilioConfig = defineConfig('sms.twilio', {
   /** Twilio account SID, i.e. `ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX`. */
@@ -16,6 +16,6 @@ export const twilioConfig = defineConfig('sms.twilio', {
   STATUS_URL: Type.String({
     default: 'https://status.twilio.com/api/v2/status.json'
   }),
-  /** Timeout of a request to the Twilio API in milliseconds. Default: `10000`. */
-  TIMEOUT: Type.Integer({ default: 10000 })
+  /** Timeout of a request to the Twilio API, milliseconds or a duration string. Default: `10000`. */
+  TIMEOUT: Duration({ default: 10000 })
 });

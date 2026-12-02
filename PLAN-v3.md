@@ -2,6 +2,8 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
+> **Revision 24**: phases 2, 3 and 4 done (`v3/phase-2-toolchain`, `v3/phase-3-conventions`, `v3/phase-4-data-model`),
+> each phase merged into the next; the results of each CR are recorded in its phase below.
 > **Revision 23**: phase 4 started on `v3/phase-4-data-model` (V3-WEB-04, V3-DATA-04, V3-DATA-06, V3-DATA-03,
 > V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02 done; V3-DATA-02, V3-DATA-07, V3-DATA-08, V3-DATA-11 and
 > V3-WEB-03 open) and phase 5 on `v3/phase-5-modules` (V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10 done);
@@ -1400,7 +1402,7 @@ sample and every scaffold combination building and passing its e2e tests on its 
 | V3-SEC-06    | `generateToken` on `node:crypto`, found weaker than F35 said (F61); `npm audit --omit=dev` clean with `effect` 3.22.5 overridden in the monorepo, the rest in the dev tools only (Jest, autocannon, semantic-release) |
 | V3-TOOL-08   | `@appweaver/skill` (`packages/skill`, the `skill/` of the repository), `weaver skill sync`, run by `weaver upgrade`; a scaffolded project with an agent depends on it; `MIGRATION-v3.md` 21 |
 | V3-TOOL-05   | `@appweaver/tooling` (ESLint 10, typescript-eslint 8.74, Prettier, Jest, SWC, jest-junit) with `eslintConfig`, the Prettier config and the Jest preset; `weaver lint`, `weaver format`, `weaver test` (`bun test` on Bun); the scaffolds and the module packages on it, a scaffolded project installed from the packed packages and its lint, format, unit and e2e tests and build run; the monorepo on ESLint 10; `MIGRATION-v3.md` 3 |
-| V3-TOOL-06   | **Open**, see below                                                                                     |
+| V3-TOOL-06   | `typebox` 1.4.7 everywhere, one copy; `typebox-codegen` replaced by an emitter of `weaver generate`; the output of every sample unchanged (below); `MIGRATION-v3.md` 4 |
 
 The tool check (V3-TOOL-02, D12), kept as the evidence of revision 22:
 
@@ -1424,14 +1426,30 @@ repository in 1.0 s (11.8 s), the gain left for after v3.
 On 5.9, after the phase: `npm test` 48 s (60 s in E1; 324 suites, 4,983 tests, 89.2% of the branches), the full lint
 under ESLint 10 72 s.
 
-**V3-TOOL-06 (TypeBox 1.x), open**: a spike replacing the imports gave 199 type errors: `Type.Composite` is gone from
-`Type` (29 uses, `Type.Evaluate(Type.Intersect(...))` instead), `TSchema` has no index signature (`$id`, `type`,
-`properties` read in 141 places), `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`, `FormatRegistry` and
-`TypeCompiler` are replaced by `~kind`, the `Type.Is*` guards, `typebox/format` and `typebox/compile`, `Type.Date` is
-gone. TypeBox 1 is ESM only: Node 24 loads it with `require(esm)`, Jest needs the `.mjs` files transformed by SWC.
-`typebox-codegen` reads the `Kind` symbols of 0.x, so `weaver generate --types` needs its own emitter of the registry
-types. The value functions take a context first and report errors in the ajv form, which the config errors print.
-Left as the last step of the phase, on this branch, before gate 2.
+**V3-TOOL-06 (TypeBox 1.x), done**, after the spike recorded here: replacing the imports gave 199 type errors:
+`Type.Composite` is gone from `Type` (29 uses), `TSchema` has no index signature (`$id`, `type`, `properties` read in
+141 places), `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`, `FormatRegistry` and `TypeCompiler` are replaced by
+`~kind`, the `Type.Is*` guards, `typebox/format` and `typebox/compile`, `Type.Date` is gone. The implementation:
+
+| Change                         | How                                                                                                   |
+|--------------------------------|-------------------------------------------------------------------------------------------------------|
+| `Type.Composite`               | `Composite` of `@appweaver/common`: `Type.Evaluate(Type.Intersect(...))` rebuilt with the given options only, as 0.34 did |
+| The keywords of a schema       | `SchemaNode` (`TSchema & Record<string, any>`) and `schemaNode()` of `@appweaver/common`, typed where the framework reads them; no module augmentation of TypeBox |
+| `Type.Module`                  | TypeBox 1 inlines every reference a module can resolve, which would inline every model into every other in the OpenAPI document and the serializers. `linkSchemas` of `@appweaver/common` keeps the 0.34 shape (`{ $defs, $ref }`, the references kept) and evaluates the `Omit`, `Pick`, `Partial` and `Required` of a reference, which TypeBox 1 defers; `removeComputedKeywords` is no longer needed |
+| `typebox-codegen`              | `cli/generate/schema-to-typescript.ts`, a JSON Schema to TypeScript emitter of the shapes the models produce, after `linkSchemas` |
+| `Value.Parse`                  | Corrects nothing unless `correctiveParse` is set: the config sections run `Default`, `Convert`, `Clean`, then `Check` |
+| Errors                         | `instancePath` instead of `path`, the ajv messages (`must be integer`), at most 8 (`maxErrors` of TypeBox, a DoS guard kept) |
+| Formats                        | TypeBox 1 checks the standard formats itself; `registerSchemaFormats` replaces them with those of the HTTP routes unless an application set its own |
+| Options                        | The options of a type now override the keywords it builds (`Type.Array(items, { ...schema })` kept the old `items`): the relation inputs leave them out |
+| Jest                           | TypeBox 1 is ESM only: the monorepo, the samples and the Jest preset of `@appweaver/tooling` compile its `.mjs` with SWC; Node 24 and Bun load it as it is |
+
+Verified: `npm test` (324 suites, 4,983 tests, 89.1% of the branches), `test:typecheck`, lint, format, the circular and
+unused checks; `weaver generate` of every sample writes the same types and Prisma schema as on 0.34, and `weaver openapi`
+of `cms-api` and `webshop-api` the same document (compared key by key against a build of the branch before the change);
+the unit tests of every sample, the end-to-end tests of `cms-api`, `inbox-processor`, `loan-calculator`,
+`reports-worker` and `movies-api-bun` pass. `appweaver.schema.json` writes an enum as an `enum` list. The first test of
+the `cms-api` edge cases timed out at 5 s on the branch before the change too (the schemas of the routes compiled by
+its first requests): its timeout is raised.
 
 ### Phase 3: Conventions and defaults
 
@@ -1448,6 +1466,20 @@ Left as the last step of the phase, on this branch, before gate 2.
 | 3.9  | V3-CONV-08  | Full names instead of abbreviations (D23), a clean switch without aliases                              |
 
 **Gate 3**: every package on the conventions; `MIGRATION-v3.md` covers each change.
+
+**Done** on `v3/phase-3-conventions`, one commit per CR, `MIGRATION-v3.md` sections 5 to 12 and 20b written with each.
+Deviations from the steps above:
+
+| CR          | Deviation                                                                                                   |
+|-------------|-------------------------------------------------------------------------------------------------------------|
+| V3-CONV-02  | `weaver routes` (V3-CLI-01) landed with it, reading the routes the server registered (`HttpServer.routes()`) |
+| V3-CONV-04  | The refresh tokens carry an ID used once through a lock of the `Memory` provider, a reused one signing its user out (`AUTH_REFRESH_TOKEN_REUSED`); `registerPasswordCheck` adds the breached password check of the application, no HIBP client in the framework |
+| V3-CONV-07  | The periods are split by a `CASE` over their starts (two levels, groups of the square root of the periods), not by a date truncation per database: it keeps the periods of any start, month and DST included, and runs the same on the four databases. A `where` is compiled to SQL for the scalar conditions; a relation, JSON or list filter falls back to one Prisma aggregation per period. `step` and `safeIncrement` gave way to `interval` (`'1d'`), `resource.aggregateMaxPeriods` bounds the periods |
+| V3-CONV-08  | The local variables named `geo` and the database names (the `_geo_sync` triggers, the `*Geom` columns) are kept, so an upgraded database needs no migration |
+
+Verified: `npm test` (335 suites, 5,135 tests), lint, format, the circular and unused checks; the aggregate statement
+answers like the Prisma aggregations on SQLite for seven filters and ranges (`aggregate-sql-util.test.ts`); the
+two-factor and query end-to-end tests of `cms-api`.
 
 ### Phase 4: Data model and API design
 
@@ -1484,10 +1516,16 @@ item's RFC is the API it shipped with, recorded here; the deviations from the de
 | V3-DATA-05 | The diff computed when the batch is written; the buffer drops its oldest entries (`appweaver.audit.dropped`, `appweaver.audit.written`, the `audit` switch of `telemetry.instrumentations`); `audit.writeVia: 'queue'` and `audit.writeWorker`. The acceptance budget is measured in phase 6 |
 | V3-DATA-01 | A duplicate definition fails with `CONTEXT_DEFINITION_DUPLICATE` naming both files; `extendModel`, `extendService`, `extendPolicy` (data) and `extendRoutes` (web), applied once every resource is loaded. Deviation: without a service, policy or routes to extend, the extension creates them. `createAuthModel` keeps its API. `MIGRATION-v3.md` 13 |
 | V3-WEB-02  | The `enroll` scope, `forcedRoles`, `gracePeriod` with `forcedSince`, the default method only with its verified channel, `DELETE /2fa/users/:id` (`resetRoles`), the startup check. Deviations: `forced` stays a boolean beside `forcedRoles`, since a union key cannot be flattened into the env; the recovery codes are not issued on the first method (the route of D6 5. exists already); after enrolling, the client signs in again. `MIGRATION-v3.md` 16 |
-| V3-WEB-03, V3-DATA-02, V3-DATA-07, V3-DATA-08, V3-DATA-11 | **Open**: the remembered devices need the `TrustedDevice` model (a regeneration of the framework schema and the samples' databases); the views, the SQL migration layer, the index options and `If-Match` are the next steps of the phase |
+| V3-WEB-03  | `security.account.twoFactor.rememberDevice` (`enabled`, `ttl`, `maxDevices`, `rotate`), the `TrustedDevice` model (with the 2FA models), `verify { rememberDevice }`, the `deviceToken` of `/exchange-token` and of a skipped `login`, `/two-factor/devices`, `TrustedDeviceService`. A device is no longer trusted after `logoutAt` moves (logout, password change and reset), and is forgotten on a method change, a 2FA reset or the user disabled. Deviation: the audit log records the device events as the requests of their routes, no entry of their own. `MIGRATION-v3.md` 16b |
+| V3-DATA-11 | `ETag` (the quoted `updatedAt`) on the single-record responses, `If-Match` on `PATCH`, `PUT` and `DELETE /:id` and `ifMatch` of `update`, `replace` and `delete`: `412 RESOURCE_PRECONDITION_FAILED`, the read `updatedAt` in the condition of the write. Opt-in: a request without it writes as before |
+| V3-DATA-07 | `database.sqlDirPath` (`./database/sql`), versioned and repeatable (`functions/`, `columns/`, `indexes/`, `views/`, `triggers/`) files per database, the `SqlMigration` model (`_sql_migrations`), `weaver migrate [--fix-checksums]`, `weaver migration new --sql [--database]`, applied by `test setup`, `test reset` and `migration reset`, the `sql` of the module manifests, and the drop guard of `migration new` and `migration check`. The client of the build applies them, so a project builds before migrating |
+| V3-DATA-08 | Index definitions (`fields`, `type`, `ops`, `where`, `name`, `expression`), the expression indexes in the generated `indexes/generated.sql`. Generated columns as a `generatedColumns` key, not a scalar type (they never reach the API): the generated `columns/generated.sql` adds them, and `weaver generate` declares them once the database has them, with the expression read back by `prisma db pull`, which E14 showed Prisma needs verbatim; an index of the column is declared by its name. PostgreSQL only. `webshop-api` searches its products by one |
+| V3-DATA-02 | `views` of the model (`read` with `audit`, `write` with `operations`), the schemas and types of a view, `createRoutes({ view })`, `createPolicy({ view })` composed with the model's (`runInView`, `currentView`), a relation `output.view`, the MCP tools of the routes of a view. Deviations: a relation through a view is the output of the model minus the fields the view leaves out (the `omit` mechanism), so the serializer of a nullable relation stays a reference; the resource events of a view stay on the routes of the model (`events` is refused on a view), a second bridge of the gateway left for later. `cms-api` serves its public posts through a view |
 
-The `cms-api` end-to-end suite passes on SQLite (25 files, 180 tests, with dummy `.env` secrets); its string id test
-now pins a published post, the draft one included as `null` for an anonymous read (V3-DATA-12).
+The `cms-api` end-to-end suite passes on SQLite (26 files, 185 tests, with dummy `.env` secrets); its string id test
+now pins a published post, the draft one included as `null` for an anonymous read (V3-DATA-12). After the merge of
+phase 3: `npm test` (352 suites, 5,297 tests), the end-to-end suites of `cms-api` (SQLite), `webshop-api`
+(PostgreSQL with TimescaleDB), `helpdesk-api` (MariaDB) and `movies-api-bun` pass.
 
 ### Phase 5: Module-by-module
 

@@ -2,6 +2,7 @@ import fastify from 'fastify';
 import Wreck from '@hapi/wreck';
 import {
   AuthSource,
+  configOverrides,
   ErrorCode,
   OAuth2Error,
   SecurityStore
@@ -104,6 +105,7 @@ async function startServer(
 
 beforeEach(() => {
   resetContext();
+  configOverrides.SECURITY_ALLOWED_REDIRECT_HOSTS = ['app.example.com'];
 
   fetchAvatarFileMock.mockReset().mockResolvedValue(undefined);
   findByUsername = jest.fn().mockResolvedValue(authUser);

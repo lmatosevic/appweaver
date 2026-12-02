@@ -94,6 +94,11 @@ export type ModuleManifest = {
    * the seeders of the application, recorded under the name of the module (`billing/1-plans`).
    */
   seeders?: string;
+  /**
+   * The absolute path of its SQL migrations directory, i.e. `path.join(__dirname, 'sql')`. `weaver migrate` applies
+   * them before the ones of the application, recorded under the name of the module (`billing/20261201_plans`).
+   */
+  sql?: string;
   /** The absolute path of its tasks directory, run by `weaver run`, a task of the application replacing one of the same name. */
   tasks?: string;
   /** The absolute path of its translations directory, overridden by the translations of the application. */

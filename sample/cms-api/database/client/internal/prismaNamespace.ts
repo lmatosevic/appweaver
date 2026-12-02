@@ -408,9 +408,11 @@ export const ModelName = {
   OneTimeToken: 'OneTimeToken',
   TwoFactorMethod: 'TwoFactorMethod',
   TwoFactorRecoveryCode: 'TwoFactorRecoveryCode',
+  TrustedDevice: 'TrustedDevice',
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
+  SqlMigration: 'SqlMigration',
   AuditLog: 'AuditLog',
   AuditChange: 'AuditChange',
   File: 'File'
@@ -429,7 +431,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "category" | "comment" | "page" | "post" | "tag" | "user" | "apiKey" | "connectedAccount" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "role" | "permission" | "seeder" | "auditLog" | "auditChange" | "file"
+    modelProps: "category" | "comment" | "page" | "post" | "tag" | "user" | "apiKey" | "connectedAccount" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "trustedDevice" | "role" | "permission" | "seeder" | "sqlMigration" | "auditLog" | "auditChange" | "file"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1247,6 +1249,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    TrustedDevice: {
+      payload: Prisma.$TrustedDevicePayload<ExtArgs>
+      fields: Prisma.TrustedDeviceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TrustedDeviceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TrustedDeviceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>
+        }
+        findFirst: {
+          args: Prisma.TrustedDeviceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TrustedDeviceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>
+        }
+        findMany: {
+          args: Prisma.TrustedDeviceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>[]
+        }
+        create: {
+          args: Prisma.TrustedDeviceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>
+        }
+        createMany: {
+          args: Prisma.TrustedDeviceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TrustedDeviceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>[]
+        }
+        delete: {
+          args: Prisma.TrustedDeviceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>
+        }
+        update: {
+          args: Prisma.TrustedDeviceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>
+        }
+        deleteMany: {
+          args: Prisma.TrustedDeviceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TrustedDeviceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TrustedDeviceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>[]
+        }
+        upsert: {
+          args: Prisma.TrustedDeviceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrustedDevicePayload>
+        }
+        aggregate: {
+          args: Prisma.TrustedDeviceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTrustedDevice>
+        }
+        groupBy: {
+          args: Prisma.TrustedDeviceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TrustedDeviceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TrustedDeviceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TrustedDeviceCountAggregateOutputType> | number
+        }
+      }
+    }
     Role: {
       payload: Prisma.$RolePayload<ExtArgs>
       fields: Prisma.RoleFieldRefs
@@ -1466,6 +1542,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.SeederCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.SeederCountAggregateOutputType> | number
+        }
+      }
+    }
+    SqlMigration: {
+      payload: Prisma.$SqlMigrationPayload<ExtArgs>
+      fields: Prisma.SqlMigrationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SqlMigrationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SqlMigrationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        findFirst: {
+          args: Prisma.SqlMigrationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SqlMigrationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        findMany: {
+          args: Prisma.SqlMigrationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>[]
+        }
+        create: {
+          args: Prisma.SqlMigrationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        createMany: {
+          args: Prisma.SqlMigrationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SqlMigrationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>[]
+        }
+        delete: {
+          args: Prisma.SqlMigrationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        update: {
+          args: Prisma.SqlMigrationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        deleteMany: {
+          args: Prisma.SqlMigrationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SqlMigrationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SqlMigrationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>[]
+        }
+        upsert: {
+          args: Prisma.SqlMigrationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        aggregate: {
+          args: Prisma.SqlMigrationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSqlMigration>
+        }
+        groupBy: {
+          args: Prisma.SqlMigrationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SqlMigrationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SqlMigrationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SqlMigrationCountAggregateOutputType> | number
         }
       }
     }
@@ -1911,6 +2061,19 @@ export const TwoFactorRecoveryCodeScalarFieldEnum = {
 export type TwoFactorRecoveryCodeScalarFieldEnum = (typeof TwoFactorRecoveryCodeScalarFieldEnum)[keyof typeof TwoFactorRecoveryCodeScalarFieldEnum]
 
 
+export const TrustedDeviceScalarFieldEnum = {
+  id: 'id',
+  tokenHash: 'tokenHash',
+  label: 'label',
+  lastUsedAt: 'lastUsedAt',
+  expiresAt: 'expiresAt',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type TrustedDeviceScalarFieldEnum = (typeof TrustedDeviceScalarFieldEnum)[keyof typeof TrustedDeviceScalarFieldEnum]
+
+
 export const RoleScalarFieldEnum = {
   id: 'id',
   name: 'name',
@@ -1943,6 +2106,17 @@ export const SeederScalarFieldEnum = {
 } as const
 
 export type SeederScalarFieldEnum = (typeof SeederScalarFieldEnum)[keyof typeof SeederScalarFieldEnum]
+
+
+export const SqlMigrationScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  checksum: 'checksum',
+  appliedAt: 'appliedAt',
+  duration: 'duration'
+} as const
+
+export type SqlMigrationScalarFieldEnum = (typeof SqlMigrationScalarFieldEnum)[keyof typeof SqlMigrationScalarFieldEnum]
 
 
 export const AuditLogScalarFieldEnum = {
@@ -2304,9 +2478,11 @@ export type GlobalOmitConfig = {
   oneTimeToken?: Prisma.OneTimeTokenOmit
   twoFactorMethod?: Prisma.TwoFactorMethodOmit
   twoFactorRecoveryCode?: Prisma.TwoFactorRecoveryCodeOmit
+  trustedDevice?: Prisma.TrustedDeviceOmit
   role?: Prisma.RoleOmit
   permission?: Prisma.PermissionOmit
   seeder?: Prisma.SeederOmit
+  sqlMigration?: Prisma.SqlMigrationOmit
   auditLog?: Prisma.AuditLogOmit
   auditChange?: Prisma.AuditChangeOmit
   file?: Prisma.FileOmit

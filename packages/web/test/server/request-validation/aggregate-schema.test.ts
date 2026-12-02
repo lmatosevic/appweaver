@@ -1,5 +1,5 @@
 // The schemas of @appweaver/data, validated by the request validation of the server
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import Fastify, { FastifyInstance } from 'fastify';
 import { context } from '@appweaver/core/internal';
 import {

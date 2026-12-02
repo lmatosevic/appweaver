@@ -247,7 +247,7 @@ function auditService(): AuditService | undefined {
   return audit?.enabled ? audit : undefined;
 }
 
-/** The action of an authentication or account route, named after its path (`auth.login`, `auth.account.2fa.verify`). */
+/** The action of an authentication or account route, named after its path (`auth.login`, `auth.account.two-factor.verify`). */
 function authRouteAction(route: string): string | undefined {
   const prefixes: [string, string][] = [
     [accountConfig.ROUTE_PREFIX, 'auth.account'],

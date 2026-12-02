@@ -3,6 +3,7 @@ import { createRoutes } from '@appweaver/web';
 export default createRoutes({
   modelName: 'Category',
   path: '/categories',
+  actions: ['crud', 'export'],
   // The cache options apply only to the read routes
   defaults: {
     roles: ['Admin'],
@@ -13,9 +14,6 @@ export default createRoutes({
   },
   query: {
     public: true
-  },
-  aggregate: {
-    exclude: true
   },
   mcp: {
     description: 'The category tree of the posts.',

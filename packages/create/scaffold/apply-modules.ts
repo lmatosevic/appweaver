@@ -117,18 +117,55 @@ const translationFile = 'locales/en.json';
 const twilioEnv =
   '\n# Twilio account of the SMS sender, used outside the dev and test environments\nSMS_TWILIO_ACCOUNT_SID=\nSMS_TWILIO_AUTH_TOKEN=\nSMS_SENDER=\n';
 
+/** The secret signing the tokens, required outside the dev, local and test environments, which generate keys. */
+const jwtEnv =
+  '\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n';
+
+/** The first of the texts a file holds, the one a text is inserted before. */
+function firstPresent(
+  scaffold: { files: { read(file: string): string | undefined } },
+  file: string,
+  texts: string[]
+): string | undefined {
+  const content = scaffold.files.read(file);
+  return texts.find((text) => content?.includes(text));
+}
+
 const integrations: ModuleIntegration[] = [
+  // The secret of the tokens
+  {
+    modules: ['web'],
+    enable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        // Before the Twilio account, so the order does not depend on the module added first
+        addText(
+          scaffold,
+          file,
+          jwtEnv,
+          firstPresent(scaffold, file, [twilioEnv])
+        );
+      }
+    },
+    disable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        removeText(scaffold, file, jwtEnv);
+      }
+    }
+  },
   // The database password referenced by the appweaver.json URL, and the ignored SQLite database files
   {
     modules: ['data'],
     enable: (scaffold) => {
       const { database, name } = scaffold.context;
       for (const file of ['.env', '.env.example']) {
-        // Before the Twilio account, so the order does not depend on the module added first
-        const before = scaffold.files.read(file)?.includes(twilioEnv)
-          ? twilioEnv
-          : undefined;
-        addText(scaffold, file, getSecretsEnv(database, name), before);
+        // Before the secret of the tokens and the Twilio account, so the order does not depend on the module added
+        // first
+        addText(
+          scaffold,
+          file,
+          getSecretsEnv(database, name),
+          firstPresent(scaffold, file, [jwtEnv, twilioEnv])
+        );
       }
       addText(scaffold, '.gitignore', getSqliteGitignore(database), '# OS');
     },

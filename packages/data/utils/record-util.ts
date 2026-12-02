@@ -1,6 +1,13 @@
-import { TSchema } from '@sinclair/typebox';
-import { capitalize, isArray, isPlainObject } from '@appweaver/common';
+import { TSchema } from 'typebox';
+import {
+  capitalize,
+  isArray,
+  isPlainObject,
+  ResourceModel,
+  SchemaNode
+} from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
 
 const MAX_DEPTH = 8;
 
@@ -24,7 +31,7 @@ function project(
   depth: number,
   omit: string[] = []
 ): unknown {
-  const model = injectModel(modelName, false);
+  const model = modelOrView(modelName);
   if (!model || !isPlainObject(record) || depth > MAX_DEPTH) {
     return model ? record : undefined;
   }
@@ -40,7 +47,7 @@ function project(
     // A relation omitting fields has the schema of its own, without a reference to follow
     const relation = model.config.relations?.[key];
     const related = relation
-      ? capitalize(relation.model)
+      ? `${capitalize(relation.model)}${relation.output?.view ? capitalize(relation.output.view) : ''}`
       : relatedModel(schema);
     const next = (item: unknown) =>
       project(related!, item, depth + 1, relation?.output?.omit);
@@ -57,19 +64,35 @@ function project(
 }
 
 /** The properties of a model schema, the linked one of the TypeBox module of the models included. */
-function properties(schema: TSchema): Record<string, TSchema> {
-  const object: TSchema | undefined =
+function properties(schema: SchemaNode): Record<string, TSchema> {
+  const object: SchemaNode | undefined =
     schema.properties || !schema.$ref ? schema : schema.$defs?.[schema.$ref];
   return object?.properties ?? {};
 }
 
 /** The name of the model a relation property references, i.e. `User` of `{ $ref: 'UserSingle' }`. */
-function relatedModel(schema: TSchema): string | undefined {
+function relatedModel(schema: SchemaNode): string | undefined {
   const ref: string | undefined =
     schema.$ref ??
     schema.items?.$ref ??
-    schema.anyOf?.find((s: TSchema) => s.$ref)?.$ref ??
-    schema.anyOf?.find((s: TSchema) => s.items?.$ref)?.items?.$ref;
+    schema.anyOf?.find((s: SchemaNode) => s.$ref)?.$ref ??
+    schema.anyOf?.find((s: SchemaNode) => s.items?.$ref)?.items?.$ref;
 
   return ref?.replace(/(SingleNullable|Single|Multiple)$/, '');
+}
+
+/** A model by its name, or the model of a view by its name (`PostPublic`). */
+function modelOrView(name: string): ResourceModel | undefined {
+  const model = injectModel(name, false);
+  if (model) {
+    return model;
+  }
+  for (const candidate of context.resource.models.values()) {
+    for (const view of Object.values(candidate.views ?? {})) {
+      if (view.name === name) {
+        return view;
+      }
+    }
+  }
+  return undefined;
 }

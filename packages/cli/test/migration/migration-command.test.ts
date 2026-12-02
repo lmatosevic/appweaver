@@ -1,7 +1,18 @@
 // fkill is ESM only, and the check loads the schema generation, never run here
 jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
+const checkSqlDrops = jest.fn<Promise<number>, any[]>();
+const runSqlMigrations = jest.fn<Promise<number>, any[]>();
+const createSqlMigration = jest.fn<Promise<number>, any[]>();
+
 jest.mock('../../migration/check-migration', () => ({
-  checkMigration: jest.fn()
+  checkMigration: jest.fn(),
+  checkSqlDrops: (...args: any[]) => checkSqlDrops(...args)
+}));
+jest.mock('../../migrate/sql-migrations', () => ({
+  runSqlMigrations: (...args: any[]) => runSqlMigrations(...args)
+}));
+jest.mock('../../migration/sql-migration', () => ({
+  createSqlMigration: (...args: any[]) => createSqlMigration(...args)
 }));
 
 const runProcess = jest.fn<Promise<number>, any[]>();
@@ -25,6 +36,9 @@ describe('migrationCommand', () => {
 
   beforeEach(() => {
     runProcess.mockReset().mockResolvedValue(0);
+    checkSqlDrops.mockReset().mockResolvedValue(0);
+    runSqlMigrations.mockReset().mockResolvedValue(0);
+    createSqlMigration.mockReset().mockResolvedValue(0);
     setAiDangerousActionConsent.mockReset();
     jest.spyOn(process, 'exit').mockImplementation((() => undefined) as any);
   });
@@ -65,6 +79,51 @@ describe('migrationCommand', () => {
       await run('new', 'broken');
 
       expect(process.exit).toHaveBeenCalledWith(1);
+    });
+
+    test('creates a SQL migration with --sql', async () => {
+      await run('new', 'post_trgm', '--sql', '--database', 'postgresql');
+
+      expect(createSqlMigration).toHaveBeenCalledWith(
+        'post_trgm',
+        'postgresql'
+      );
+      expect(runProcess).not.toHaveBeenCalled();
+    });
+
+    test('refuses a migration dropping what a SQL migration created', async () => {
+      checkSqlDrops.mockResolvedValue(1);
+
+      await run('new', 'drop_search');
+
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(runProcess).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reset', () => {
+    test('applies the SQL migrations after the reset', async () => {
+      process.env.NODE_ENV = 'test';
+      await run('reset', '--yes');
+
+      expect(runProcess).toHaveBeenCalledWith('prisma', [
+        'migrate',
+        'reset',
+        '--force'
+      ]);
+      expect(runSqlMigrations).toHaveBeenCalledWith({
+        command: 'migration reset'
+      });
+      expect(process.exit).toHaveBeenCalledWith(0);
+    });
+
+    test('skips the SQL migrations when the reset fails', async () => {
+      runProcess.mockResolvedValue(3);
+
+      await run('reset', '--force');
+
+      expect(runSqlMigrations).not.toHaveBeenCalled();
+      expect(process.exit).toHaveBeenCalledWith(3);
     });
   });
 });

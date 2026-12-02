@@ -32,7 +32,7 @@ weaver-client <command>
 ```
 
 | Command     | Alias | Description                                     |
-| ----------- | ----- | ----------------------------------------------- |
+|-------------|-------|-------------------------------------------------|
 | `generate`  | `g`   | Generate TypeScript types and/or a client class |
 | `--version` | `-v`  | Output package version                          |
 | `--help`    | `-h`  | Output usage information                        |
@@ -50,13 +50,13 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 **Arguments:**
 
 | Argument        | Description                                                                                                                                                                                                                |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `<schema-path>` | Path to the OpenAPI schema. Accepts a relative or absolute file path (including a Windows drive path such as `C:\api\openapi.json`) or a URL (`http://`, `https://`, `file://`). JSON and YAML formats are both supported. |
 
 **Options:**
 
 | Option                     | Description                                                                                  | Default                   |
-| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------------- |
+|----------------------------|----------------------------------------------------------------------------------------------|---------------------------|
 | `--types-only`             | Generate TypeScript types only, skip client class generation                                 | `false`                   |
 | `--client-only`            | Generate client class only, skip TypeScript types generation                                 | `false`                   |
 | `-o, --output-path <path>` | Output path for both types and client (used when `--types-path`/`--client-path` are not set) | `./generated/client.ts`   |
@@ -383,7 +383,7 @@ Exposes CRUD and file operations for a single resource endpoint. The `filter` an
 `export` take the syntax of [resources.md](./resources.md#query-filters).
 
 | Method                                       | HTTP                                         | Description                                                      |
-| -------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+|----------------------------------------------|----------------------------------------------|------------------------------------------------------------------|
 | `find(id, options?)`                         | `GET /{resource}/{id}`                       | Fetch a single record by ID                                      |
 | `query(request, options?)`                   | `POST /{resource}/query`                     | Filter, sort, and paginate the collection                        |
 | `aggregate(request, options?)`               | `POST /{resource}/aggregate`                 | Aggregation query (count, sum, avg, etc.)                        |
@@ -491,7 +491,7 @@ await client.post.deleteFileVersions(1, {
 The routes of [security.md](./security.md#auth-routes).
 
 | Method                              | HTTP                         | Description                                 |
-| ----------------------------------- | ---------------------------- | ------------------------------------------- |
+|-------------------------------------|------------------------------|---------------------------------------------|
 | `login(request, options?)`          | `POST /auth/login`           | Authenticate with credentials               |
 | `logout(options?)`                  | `POST /auth/logout`          | Invalidate the current session              |
 | `refresh(options?)`                 | `POST /auth/refresh`         | Renew access token                          |
@@ -514,7 +514,7 @@ The routes of [security.md](./security.md#account-management) and its
 [phone verification](./security.md#phone-verification).
 
 | Method                                 | HTTP                                      | Description                        |
-| -------------------------------------- | ----------------------------------------- | ---------------------------------- |
+|----------------------------------------|-------------------------------------------|------------------------------------|
 | `sendVerifyEmail(request, options?)`   | `POST /auth/account/send-verify-email`    | Send email verification link       |
 | `verifyEmail(request, options?)`       | `POST /auth/account/verify-email`         | Verify email with token            |
 | `verifyEmailRedirect(token, options?)` | `GET /auth/account/verify-email-redirect` | Handle redirect-based verification |
@@ -532,21 +532,24 @@ await client.account.resetPassword({ token: 'abc123', password: 'newpass' });
 
 ### `TwoFactorClient`
 
-The two-factor authentication, under the `/2fa` path of the account routes (`twoFactor` of the
+The two-factor authentication, under the `/two-factor` path of the account routes (`twoFactor` of the
 `x-appweaver-config.routePrefixes` of the schema), described in
 [security.md](./security.md#two-factor-authentication-2fa).
 
-| Method                                      | HTTP                                        | Description                                  |
-| ------------------------------------------- | ------------------------------------------- | -------------------------------------------- |
-| `challenge(request?, options?)`             | `POST /auth/account/2fa/challenge`          | Send a challenge by a method, or the default |
-| `verify(request, options?)`                 | `POST /auth/account/2fa/verify`             | Verify a code, returns the token to exchange |
-| `listMethods(options?)`                     | `GET /auth/account/2fa/methods`             | List the enabled and the available methods   |
-| `enableMethod(request, options?)`           | `POST /auth/account/2fa/methods`            | Enable the email or SMS method               |
-| `orderMethods(request, options?)`           | `PUT /auth/account/2fa/methods/order`       | Order the methods, the first is the default  |
-| `disableMethod(method, request?, options?)` | `DELETE /auth/account/2fa/methods/{method}` | Disable a method, with the password          |
-| `setupTotp(options?)`                       | `POST /auth/account/2fa/totp/setup`         | Start the setup of an authenticator app      |
-| `confirmTotp(request, options?)`            | `POST /auth/account/2fa/totp/confirm`       | Confirm the setup with a code of the app     |
-| `generateRecoveryCodes(request?, options?)` | `POST /auth/account/2fa/recovery-codes`     | Generate the recovery codes, shown once      |
+| Method                                      | HTTP                                               | Description                                  |
+|---------------------------------------------|----------------------------------------------------|----------------------------------------------|
+| `challenge(request?, options?)`             | `POST /auth/account/two-factor/challenge`          | Send a challenge by a method, or the default |
+| `verify(request, options?)`                 | `POST /auth/account/two-factor/verify`             | Verify a code, returns the token to exchange |
+| `listMethods(options?)`                     | `GET /auth/account/two-factor/methods`             | List the enabled and the available methods   |
+| `enableMethod(request, options?)`           | `POST /auth/account/two-factor/methods`            | Enable the email or SMS method               |
+| `orderMethods(request, options?)`           | `PUT /auth/account/two-factor/methods/order`       | Order the methods, the first is the default  |
+| `disableMethod(method, request?, options?)` | `DELETE /auth/account/two-factor/methods/{method}` | Disable a method, with the password          |
+| `setupTotp(options?)`                       | `POST /auth/account/two-factor/totp/setup`         | Start the setup of an authenticator app      |
+| `confirmTotp(request, options?)`            | `POST /auth/account/two-factor/totp/confirm`       | Confirm the setup with a code of the app     |
+| `generateRecoveryCodes(request?, options?)` | `POST /auth/account/two-factor/recovery-codes`     | Generate the recovery codes, shown once      |
+| `listDevices(options?)`                     | `GET /auth/account/two-factor/devices`             | List the trusted devices (`rememberDevice`)  |
+| `forgetDevice(id, options?)`                | `DELETE /auth/account/two-factor/devices/{id}`     | Forget a trusted device                      |
+| `forgetAllDevices(options?)`                | `DELETE /auth/account/two-factor/devices`          | Forget every trusted device                  |
 
 ```ts
 const session = await client.auth.login({
@@ -554,7 +557,7 @@ const session = await client.auth.login({
   password: 'secret'
 });
 if (session.twoFactorMethods) {
-  // The tokens of the 2fa scope, used by the challenge and its verification only
+  // The tokens of the twoFactor scope, used by the challenge and its verification only
   const { challengeId } = await client.twoFactor.challenge({ method: 'Totp' });
   const { token } = await client.twoFactor.verify({
     challengeId,
@@ -567,7 +570,7 @@ if (session.twoFactorMethods) {
 ### `HealthClient`
 
 | Method            | HTTP                | Description                                                   |
-| ----------------- | ------------------- | ------------------------------------------------------------- |
+|-------------------|---------------------|---------------------------------------------------------------|
 | `check(options?)` | `GET /health`       | Health check status, the body of its 503 when a check is down |
 | `ready(options?)` | `GET /health/ready` | Readiness probe, `{ ready: false }` on its 503                |
 
@@ -578,7 +581,7 @@ const status = await client.health.check();
 ### `FilesClient`
 
 | Method                      | HTTP                  | Description               |
-| --------------------------- | --------------------- | ------------------------- |
+|-----------------------------|-----------------------|---------------------------|
 | `public(path, options?)`    | `GET /files/{path}`   | Download a public file    |
 | `protected(path, options?)` | `GET /files/p/{path}` | Download a protected file |
 
@@ -598,7 +601,7 @@ and within a random part of `reconnectDelay` on a server restarting (`1012`, a r
 of its calls on the new instance.
 
 | Method                                                | Description                                                                                                                                                    |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `subscribe(channel, handler, params?)`                | `handler(payload, { eventId, channel })`; returns `{ id, ready, unsubscribe }`                                                                                 |
 | `on(model, handler, { action?, filter? })`            | Resource events, `handler({ model, action, current, previous? })`                                                                                              |
 | `observe(channel, params?)`                           | An observable of the payloads, for `from(...)` of RxJS                                                                                                         |
@@ -666,7 +669,7 @@ body. It exposes file metadata as properties and provides helper methods to cons
 **Properties:**
 
 | Property    | Type                | Description                                                     |
-| ----------- | ------------------- | --------------------------------------------------------------- |
+|-------------|---------------------|-----------------------------------------------------------------|
 | `stream`    | `ReadableStream`    | Readable stream of the file content                             |
 | `fileName`  | `string`            | File name extracted from the `Content-Disposition` header       |
 | `type`      | `string`            | MIME type from the `Content-Type` header                        |
@@ -678,7 +681,7 @@ body. It exposes file metadata as properties and provides helper methods to cons
 **Methods:**
 
 | Method                   | Returns                | Description                                                           |
-| ------------------------ | ---------------------- | --------------------------------------------------------------------- |
+|--------------------------|------------------------|-----------------------------------------------------------------------|
 | `buffer()`               | `Promise<ArrayBuffer>` | Raw binary content as an `ArrayBuffer`                                |
 | `blob()`                 | `Promise<Blob>`        | Content wrapped in a `Blob` with the correct MIME type                |
 | `text(encoding: string)` | `Promise<string>`      | Content decoded to string using specified encoding (default is UTF-8) |
@@ -802,7 +805,7 @@ try {
 A plain `instanceof` check types `err.code` as `any`. The generated file exports the error types of the API to type it:
 
 | Export                         | Description                                                                                                                                          |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+|--------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ErrorCode`                    | Constant and union of every framework and application error code of the API, its keys PascalCase as on the server, i.e. `ErrorCode.ResourceNotFound` |
 | `ApiError`                     | `ClientError<ErrorCode>`                                                                                                                             |
 | `isApiError(err)`              | Narrows a caught error to `ApiError`, so `err.is()` accepts the error codes of the API only                                                          |

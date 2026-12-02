@@ -1,8 +1,17 @@
-import { Static, TObject, TProperties, TSchema, Type } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { Static, TObject, TProperties, TSchema, Type } from 'typebox';
+import { Value } from 'typebox/value';
 import { CONFIG_NAME } from '../constants';
 import { ConfigurationError, ErrorCode } from '../errors';
-import { camelToSnakeCase, parseArray, snakeToCamelCase } from '../utils';
+import {
+  camelToSnakeCase,
+  ConfigUnit,
+  isArray,
+  isPlainObject,
+  parseArray,
+  parseUnit,
+  SchemaNode,
+  snakeToCamelCase
+} from '../utils';
 import { parseEnvArray } from './env-array';
 import { ConfigEntry } from './config-loader';
 
@@ -135,7 +144,7 @@ export function defineConfig<P extends TProperties>(
   options: DefineConfigOptions<ConfigValues<P>> = {}
 ): Readonly<ConfigValues<P>> {
   const prefix = sectionPrefix(section);
-  const schema: TObject = Type.Object(properties) as TObject;
+  const schema: TObject = Type.Object(properties);
 
   for (const key of Object.keys(properties)) {
     const owner = keyOwners.get(prefix + key)?.section;
@@ -159,13 +168,18 @@ export function defineConfig<P extends TProperties>(
       enumerable: true,
       get: () =>
         Object.prototype.hasOwnProperty.call(configOverrides, prefix + key)
-          ? configOverrides[prefix + key]
+          ? overrideValue(section, prefix + key, properties[key] as SchemaNode)
           : (parsed() as Record<string, unknown>)[key]
     });
   }
 
   Object.freeze(result);
-  const definition = { section, prefix, schema, values: result };
+  const definition: ConfigSectionDefinition = {
+    section,
+    prefix,
+    schema,
+    values: result as Readonly<Record<string, unknown>>
+  };
   configSections.set(
     `${section}:${Object.keys(properties).join(',')}`,
     definition
@@ -221,26 +235,50 @@ function parseSection<V>(
     }
   }
 
-  let values: V;
-  try {
-    values = Value.Parse(schema, input) as V;
-  } catch {
-    // The defaults are applied first, so only the invalid values are named,
-    // each with its first error
-    const checked = Value.Convert(
-      schema,
-      Value.Default(schema, structuredClone(input))
-    );
-    const errors: string[] = [];
-    const named = new Set<string>();
-    for (const error of Value.Errors(schema, checked)) {
-      const key = error.path.split('/')[1] ?? '';
+  // The defaults are applied first, so only the invalid values are named,
+  // each with its first error
+  const values = Value.Clean(
+    schema,
+    Value.Convert(schema, Value.Default(schema, structuredClone(input)))
+  ) as V;
+  const errors: string[] = [];
+  const named = new Set<string>();
+  const valid = Value.Check(schema, values);
+  if (valid) {
+    // The durations and sizes, checked by their pattern, read as milliseconds and bytes
+    for (const [key, property] of Object.entries(
+      schema.properties as Record<string, SchemaNode>
+    )) {
+      const record = values as Record<string, unknown>;
+      record[key] = convertUnits(property, record[key], (minimum) => {
+        named.add(key);
+        errors.push(
+          `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
+        );
+      });
+    }
+  }
+  if (!valid || errors.length) {
+    for (const error of valid ? [] : Value.Errors(schema, values)) {
+      const key =
+        error.instancePath.split('/')[1] ??
+        String(
+          (error.params as { requiredProperties?: string[] })
+            .requiredProperties?.[0] ?? ''
+        );
       if (named.has(key)) {
         continue;
       }
       named.add(key);
+      const unit = (schema.properties[key] as SchemaNode | undefined)?.unit;
+      const message =
+        unit === 'duration'
+          ? `must be a duration, milliseconds or a string with a unit like '30s', '15m' or '7d'`
+          : unit === 'size'
+            ? `must be a size, bytes or a string with a unit like '64KB' or '5MB'`
+            : error.message;
       errors.push(
-        `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): ${error.message}`
+        `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): ${message}`
       );
     }
     throw new ConfigurationError(
@@ -253,8 +291,97 @@ function parseSection<V>(
   return transform ? transform(values) : values;
 }
 
+/**
+ * The value of an override, a duration or a size converted like a parsed one, failing for one that is not or is under
+ * the minimum of its key.
+ */
+function overrideValue(
+  section: string,
+  key: string,
+  property: SchemaNode
+): unknown {
+  const value = configOverrides[key];
+  const fail = (message: string): never => {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Invalid config of section "${section}": ${key}: ${message}`,
+      { errors: [`${key}: ${message}`] }
+    );
+  };
+  const converted = convertUnits(property, value, (minimum) =>
+    fail(
+      `must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
+    )
+  );
+  if (
+    property.unit &&
+    converted !== undefined &&
+    typeof converted !== 'number'
+  ) {
+    fail(`must be a ${property.unit}, not ${JSON.stringify(value)}`);
+  }
+  return converted;
+}
+
+/**
+ * Converts the values of the `Duration` and `Size` keys of a schema into milliseconds and bytes, in its objects,
+ * records and arrays too, reporting a value under the minimum of its key. A value that is not a duration or a size is
+ * kept, for the schema check to name.
+ */
+function convertUnits(
+  schema: SchemaNode,
+  value: unknown,
+  belowMinimum?: (minimum: number) => void
+): unknown {
+  if (value === undefined || value === null) {
+    return value;
+  }
+  if (schema.unit) {
+    // An empty value, i.e. of an override, is no value, as in the environment
+    if (value === '') {
+      return undefined;
+    }
+    const converted = parseUnit(schema.unit as ConfigUnit, value);
+    if (converted === undefined) {
+      return value;
+    }
+    if (schema.unitMinimum !== undefined && converted < schema.unitMinimum) {
+      belowMinimum?.(schema.unitMinimum);
+    }
+    return converted;
+  }
+  if (isArray(value) && schema.items) {
+    return value.map((item) => convertUnits(schema.items, item, belowMinimum));
+  }
+  if (!isPlainObject(value)) {
+    return value;
+  }
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (schema.properties) {
+    return Object.fromEntries(
+      entries.map(([key, item]) => [
+        key,
+        schema.properties[key]
+          ? convertUnits(schema.properties[key], item, belowMinimum)
+          : item
+      ])
+    );
+  }
+  const entry = Object.values(schema.patternProperties ?? {})[0] as
+    | SchemaNode
+    | undefined;
+  return entry
+    ? Object.fromEntries(
+        entries.map(([key, item]) => [
+          key,
+          convertUnits(entry, item, belowMinimum)
+        ])
+      )
+    : value;
+}
+
 /** Reads the value of a key from the environment over the JSON files, converting an environment string. */
-function readSectionValue(key: string, property: TSchema): unknown {
+function readSectionValue(key: string, property: SchemaNode): unknown {
   const rawKey = `_${CONFIG_NAME}_${key}`;
   if (isRecord(property)) {
     return readRecordValue(rawKey, property);
@@ -371,9 +498,11 @@ function recordEntryName(name: string): string {
 }
 
 /** The properties of the objects of a record of objects, `undefined` for a record of other values. */
-function recordFields(property: TSchema): Record<string, TSchema> | undefined {
+function recordFields(
+  property: SchemaNode
+): Record<string, TSchema> | undefined {
   const value = Object.values(property.patternProperties ?? {})[0] as
-    | TSchema
+    | SchemaNode
     | undefined;
   return value?.type === 'object' && value.properties
     ? (value.properties as Record<string, TSchema>)
@@ -384,7 +513,7 @@ function recordFields(property: TSchema): Record<string, TSchema> | undefined {
 function readEnvString(
   key: string,
   value: unknown,
-  property: TSchema
+  property: SchemaNode
 ): unknown {
   if (typeof value !== 'string') {
     return value;
@@ -399,7 +528,7 @@ function readEnvString(
 }
 
 /** Tells whether a key is a TypeBox record, whose entries are flattened into keys of their own. */
-function isRecord(property: TSchema): boolean {
+function isRecord(property: SchemaNode): boolean {
   return property.type === 'object' && property.patternProperties !== undefined;
 }
 

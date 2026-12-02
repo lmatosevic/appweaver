@@ -19,6 +19,7 @@ import { migrateCommand } from '../migrate';
 import { migrationCommand } from '../migration';
 import { moduleCommand } from '../module';
 import { openapiCommand } from '../openapi';
+import { routesCommand } from '../routes';
 import { runCommand } from '../run';
 import { seedCommand } from '../seed';
 import { skillCommand } from '../skill';
@@ -40,6 +41,7 @@ function createProgram(): Command {
     migrationCommand,
     moduleCommand,
     openapiCommand,
+    routesCommand,
     runCommand,
     seedCommand,
     skillCommand,

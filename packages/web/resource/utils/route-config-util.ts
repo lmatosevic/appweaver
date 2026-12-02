@@ -1,11 +1,13 @@
 import {
   BulkRouteConfig,
+  CRUD_ACTIONS,
   QueryRouteConfig,
   RealtimeAccess,
+  ResourceAction,
   ResourceRoutesConfig,
   SeriesWriteRouteConfig
 } from '@appweaver/common';
-import { BulkRouteName, bulkRouteEnabled } from './query-params-util';
+import { BulkRouteName } from './query-params-util';
 
 /** The routes of a resource, each configurable on its own. */
 export type ResourceRouteName =
@@ -29,20 +31,11 @@ export type ResourceRouteName =
 /** The config of any resource route. */
 export type ResourceRouteConfig = QueryRouteConfig &
   Pick<BulkRouteConfig, 'maxItems' | 'returnRecords'> &
-  Pick<SeriesWriteRouteConfig, 'maxPoints' | 'allowDirect'>;
+  Pick<SeriesWriteRouteConfig, 'maxPoints' | 'allowDirect' | 'exclude'>;
 
 const READ_ROUTES: ResourceRouteName[] = ['find', 'query', 'aggregate'];
 const QUERY_ROUTES: ResourceRouteName[] = ['query', 'aggregate'];
-const BULK_ROUTES: ResourceRouteName[] = [
-  'bulkCreate',
-  'bulkUpdate',
-  'bulkReplace',
-  'bulkDelete'
-];
 const CACHE_OPTIONS = ['cache'] as const;
-
-const isBulkRoute = (route: ResourceRouteName): route is BulkRouteName =>
-  BULK_ROUTES.includes(route);
 
 // The routes each route inherits its config from, the most generic one first
 const ROUTE_PARENTS: Partial<Record<ResourceRouteName, ResourceRouteName[]>> = {
@@ -100,14 +93,27 @@ export function mergeRouteDefaults(
 }
 
 /**
+ * Resolves the actions whose routes a model registers: its `actions`, `crud` standing for the CRUD actions, or the CRUD
+ * actions without `actions`.
+ *
+ * @param {Object} [routesConfig={}] The config of the resource routes.
+ * @return {Set<ResourceAction>} The actions.
+ */
+export function resourceActions(
+  routesConfig: Pick<ResourceRoutesConfig, 'actions'> = {}
+): Set<ResourceAction> {
+  return new Set(
+    (routesConfig.actions ?? ['crud']).flatMap((action) =>
+      action === 'crud' ? CRUD_ACTIONS : [action]
+    )
+  );
+}
+
+/**
  * Resolves the config of a resource route, merging the defaults and the config
  * of each route it inherits from, then its own. The replace route inherits the
  * update route, a bulk route its single route, and the bulk replace route the
  * update, replace and bulk update routes, in that order.
- *
- * A bulk route is excluded unless its config switch enables it, which an
- * `exclude` option set on the bulk route, or on the bulk route it inherits,
- * overrides either way.
  *
  * @param {ResourceRouteName} routeName The route to resolve the config of.
  * @param {Object} [routesConfig={}] The config of the resource routes.
@@ -119,23 +125,10 @@ export function resolveRouteConfig(
 ): ResourceRouteConfig {
   const chain = [...(ROUTE_PARENTS[routeName] ?? []), routeName];
 
-  const config = chain.reduce<ResourceRouteConfig>(
+  return chain.reduce<ResourceRouteConfig>(
     (defaults, name) => mergeRouteDefaults(name, defaults, routesConfig[name]),
     routesConfig.defaults ?? {}
   );
-
-  if (isBulkRoute(routeName)) {
-    const bulkExclude = chain
-      .filter(isBulkRoute)
-      .reverse()
-      .map((name) => routesConfig[name]?.exclude)
-      .find((exclude) => exclude !== undefined);
-
-    config.exclude =
-      bulkExclude ?? (config.exclude || !bulkRouteEnabled(routeName));
-  }
-
-  return config;
 }
 
 /**

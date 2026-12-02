@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ResourceModel } from '@appweaver/common';
 
 // fkill (pulled in through the utils barrel) and prettier are ESM only
@@ -16,6 +16,8 @@ jest.mock('prettier', () => ({
 }));
 
 import { generateTypes } from '../../generate/generate-types';
+import { createModel } from '@appweaver/data';
+import { linkModels, resetContext } from '@appweaver/testing';
 
 /** Creates a resource model with the typebox models used for type generation. */
 function model(name: string, readModel: any, config: any = {}): ResourceModel {
@@ -101,6 +103,28 @@ describe('generate-types', () => {
       expect(types).toContain('export type PostRelationUpdate = {');
     });
 
+    test('generates the types of the views of a model', async () => {
+      resetContext();
+      const post = createModel({
+        name: 'Post',
+        scalars: { title: { type: 'string' }, status: { type: 'string' } },
+        views: { public: { read: { omit: ['status'], audit: false } } }
+      });
+      linkModels();
+
+      const { types } = await generate({ Post: post });
+      resetContext();
+
+      expect(types).toContain('export type PostPublicSingle = {');
+      expect(types).toContain('export type PostPublicUpdate = {');
+      expect(types).toContain('export type PostPublic = PostPublicSingle;');
+      expect(types).toContain(
+        'export type PostPublicQuery = QueryFilter<PostPublic>;'
+      );
+      const single = types.slice(types.indexOf('export type PostPublicSingle'));
+      expect(single.slice(0, single.indexOf('};'))).not.toContain('status');
+    });
+
     test('maps the scalar types to TypeScript types', async () => {
       const { types } = await generate({
         Post: model(
@@ -134,7 +158,7 @@ describe('generate-types', () => {
         User: model('User', Type.Object({ id: Type.Integer() }))
       });
 
-      expect(types).toContain('author?: (UserSingle | null)');
+      expect(types).toContain('author?: UserSingle | null;');
       expect(types).not.toContain('UserSingleNullable');
     });
 
@@ -148,7 +172,7 @@ describe('generate-types', () => {
         )
       });
 
-      expect(types).toContain(`status: ('draft' | 'published')`);
+      expect(types).toContain(`status: 'draft' | 'published';`);
     });
 
     test('keeps an optional enum optional', async () => {
@@ -164,8 +188,8 @@ describe('generate-types', () => {
         )
       });
 
-      expect(types).toContain(`status?: ('draft' | 'published')`);
-      expect(types).toContain(`kind: ('news' | 'blog')`);
+      expect(types).toContain(`status?: 'draft' | 'published';`);
+      expect(types).toContain(`kind: 'news' | 'blog';`);
     });
 
     test('keeps an optional date optional', async () => {
@@ -327,7 +351,7 @@ describe('generate-types', () => {
       expect(types).toContain('relations: never; series: SensorSeries };');
     });
 
-    test('types the geo fields as the geometry types of the framework', async () => {
+    test('types the spatial fields as the geometry types of the framework', async () => {
       const point = Type.Object({ type: Type.Literal('Point') });
       const store = model(
         'Store',
@@ -338,7 +362,7 @@ describe('generate-types', () => {
           shape: point
         }),
         {
-          geo: {
+          spatial: {
             location: { type: 'point' },
             area: { type: 'polygon', required: false },
             shape: { type: 'geometry' },
@@ -365,11 +389,11 @@ describe('generate-types', () => {
           .replace(/\s+/g, ' ');
       // Unformatted, since prettier is mocked
       expect(type('Store')).toContain(
-        'location: GeoPoint, area?: (GeoPolygon | null), shape: GeoGeometry'
+        'location: GeoPoint; area?: GeoPolygon | null; shape: GeoGeometry;'
       );
-      expect(type('StoreCreate')).toContain('location: (GeoPoint | GeoLatLng)');
+      expect(type('StoreCreate')).toContain('location: GeoPoint | GeoLatLng;');
       expect(type('StoreUpdate')).toContain(
-        'location?: (GeoPoint | GeoLatLng), area?: (GeoPolygon | null)'
+        'location?: GeoPoint | GeoLatLng; area?: GeoPolygon | null;'
       );
     });
 

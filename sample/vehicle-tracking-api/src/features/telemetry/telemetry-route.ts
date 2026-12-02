@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { registerRoute } from '@appweaver/web';
 import { Role } from '@/features/access/roles';
 import { ingestPings } from './ingest';

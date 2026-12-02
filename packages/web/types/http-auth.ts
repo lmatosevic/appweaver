@@ -13,6 +13,10 @@ export type JwtPayload = {
   username: string;
   sub: ResourceId;
   iat: number;
+  /** The expiration, in seconds */
+  exp?: number;
+  /** The ID of a refresh token, used once */
+  jti?: string;
 };
 
 export type AuthTokens = {
@@ -20,15 +24,19 @@ export type AuthTokens = {
   refreshToken: string;
   expiresIn: number;
   refreshExpiresIn: number;
-  /** The 2FA methods the user verifies with, the first being the default, set on the tokens of the `2fa` scope. */
+  /** The 2FA methods the user verifies with, the first being the default, set on the tokens of the `twoFactor` scope. */
   twoFactorMethods?: `${TwoFactorMethodType}`[];
   /** Set on the tokens of the `enroll` scope: 2FA is forced for the user, who must enrol a method first. */
   twoFactorEnroll?: boolean;
   /** The end of the grace period of a user 2FA is forced for, who has no method yet. */
   enrollBy?: string;
+  /** The token of a trusted device, sent with the next sign-ins to skip 2FA on it (`rememberDevice`). */
+  deviceToken?: string;
+  /** The time the device token stays valid, in seconds. */
+  deviceTokenExpiresIn?: number;
 };
 
-export type AuthOTTData = {
+export type OneTimeTokenData = {
   authUserId: ResourceId;
   authSource: AuthSource;
   providerAccountId?: string;
@@ -38,6 +46,8 @@ export type AuthOTTData = {
   emailVerified?: boolean;
   /** Set on the token issued by a passed 2FA challenge, so its exchange is not challenged again. */
   twoFactorVerified?: boolean;
+  /** Set by a passed 2FA challenge asking to trust the device, so its exchange issues a device token. */
+  rememberDevice?: boolean;
 };
 
 /** The data of a one-time token challenging a user for a code, counting the wrong ones. */

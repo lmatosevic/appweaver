@@ -92,6 +92,8 @@ export function formatTasks({ tasks, failed }: TaskList): string {
 /** Creates the application of a task, without starting its server, its health listener or its scheduled jobs. */
 async function createTaskApp() {
   configOverrides.SCHEDULER_AUTO_START_JOB = false;
+  // A task runs a maintenance job itself, if it wants one
+  configOverrides.MAINTENANCE_ENABLED = false;
   configOverrides.SERVER_LISTEN = false;
   // The application the task runs in may already listen on the health port
   configOverrides.HEALTH_CHECK_PORT = 0;

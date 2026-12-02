@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { AuthError, AuthType, ErrorCode, McpError } from '@appweaver/common';
 import { currentAuthUser } from '@appweaver/core';
 import { apiKeyConfig } from '@appweaver/data/config';

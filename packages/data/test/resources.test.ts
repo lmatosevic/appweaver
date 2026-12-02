@@ -16,7 +16,7 @@ describe('core resources barrel', () => {
       SECURITY_API_KEY_ENABLED: 'true',
       DATABASE_KEEP_TABLES: 'OneTimeToken',
       SECURITY_OAUTH2_GOOGLE_ENABLED: 'true',
-      SECURITY_ACCOUNT_2FA_ENABLED: 'true',
+      SECURITY_ACCOUNT_TWO_FACTOR_ENABLED: 'true',
       AUDIT_ENABLED: 'true'
     });
     jest.resetModules();
@@ -59,6 +59,8 @@ describe('core resources barrel', () => {
       'Permission',
       'Role',
       'Seeder',
+      'SqlMigration',
+      'TrustedDevice',
       'TwoFactorMethod',
       'TwoFactorRecoveryCode'
     ]);

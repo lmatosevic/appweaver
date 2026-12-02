@@ -42,7 +42,8 @@ type AuthFieldName =
   | 'roles'
   | 'apiKeys'
   | 'twoFactorMethods'
-  | 'twoFactorRecoveryCodes';
+  | 'twoFactorRecoveryCodes'
+  | 'trustedDevices';
 
 /**
  * The properties of the auth fields a model config may set. The others keep the email a required unique address the
@@ -180,6 +181,17 @@ export function createAuthModel<
           },
           twoFactorRecoveryCodes: {
             model: 'TwoFactorRecoveryCode',
+            type: 'oneToMany',
+            mappedBy: uncapitalize(config.name),
+            input: {
+              type: 'none'
+            },
+            output: {
+              type: 'none'
+            }
+          },
+          trustedDevices: {
+            model: 'TrustedDevice',
             type: 'oneToMany',
             mappedBy: uncapitalize(config.name),
             input: {

@@ -131,6 +131,17 @@ model Role {
   createdAt DateTime @default(now())
 }
 
+model TrustedDevice {
+  id         Int       @id @default(autoincrement())
+  tokenHash  String    @unique
+  label      String?
+  lastUsedAt DateTime?
+  expiresAt  DateTime
+
+  /// Audit columns
+  createdAt DateTime @default(now())
+}
+
 model TwoFactorMethod {
   id           Int                 @id @default(autoincrement())
   type         TwoFactorMethodType
@@ -162,6 +173,16 @@ model Seeder {
   logs       String?
 
   @@map("_seeders")
+}
+
+model SqlMigration {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  checksum  String
+  appliedAt DateTime
+  duration  Int
+
+  @@map("_sql_migrations")
 }
 
 model File {

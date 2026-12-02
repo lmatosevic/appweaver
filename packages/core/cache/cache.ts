@@ -3,8 +3,7 @@ import {
   CacheEntryMeta,
   CacheEvictionStrategy,
   createLogger,
-  Memory,
-  textToBytes
+  Memory
 } from '@appweaver/common';
 import { cacheConfig } from './cache-config';
 import { EvictionIndex } from './eviction';
@@ -20,7 +19,7 @@ export abstract class Cache extends CommonCache {
   /** @internal */
   private readonly _evictionIndex: EvictionIndex = this.createEvictionIndex();
   /** @internal */
-  private readonly _maxSizeBytes: number = textToBytes(cacheConfig.MAX_SIZE);
+  private readonly _maxSizeBytes: number = cacheConfig.MAX_SIZE ?? 0;
   /** @internal */
   private _unavailable: boolean = false;
   /** @internal */

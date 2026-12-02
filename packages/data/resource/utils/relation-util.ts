@@ -10,9 +10,10 @@ import {
   isRelationArray,
   OutputType,
   RelationField,
+  ResourceError,
   ResourceId,
   ResourceModel,
-  ResourceError
+  SchemaNode
 } from '@appweaver/common';
 import { injectModel, currentAuthUser } from '@appweaver/core';
 import { liveInclusionFilter, RelationActions } from './delete-util';
@@ -358,7 +359,9 @@ export function missingRelationFields(
     ? injectModel(resourceName, false)
     : undefined;
 
-  const createModel = resourceModel?.relationCreateModel;
+  const createModel = resourceModel?.relationCreateModel as
+    | SchemaNode
+    | undefined;
   if (!createModel) {
     return [];
   }

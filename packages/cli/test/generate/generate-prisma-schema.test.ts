@@ -1073,6 +1073,75 @@ describe('generate-schema', () => {
       );
     });
 
+    test('writes the options of an index definition', async () => {
+      const { schema } = await generate({
+        Post: model('Post', {
+          scalars: {
+            title: { type: 'string' },
+            status: { type: 'string' },
+            publishedAt: { type: 'dateTime' }
+          },
+          index: [
+            { fields: ['title'], type: 'gin', ops: 'gin_trgm_ops' },
+            {
+              fields: ['-publishedAt'],
+              where: `"status" = 'Published'`,
+              name: 'Post_published_idx'
+            },
+            { expression: 'lower("title")' }
+          ],
+          unique: [{ fields: ['title', 'status'], type: 'btree' }]
+        })
+      });
+
+      expect(schema).toContain(
+        '@@index([title(ops: raw("gin_trgm_ops"))], type: Gin)'
+      );
+      expect(schema).toContain(
+        `@@index([publishedAt(sort: Desc)], where: raw("\\"status\\" = 'Published'"), map: "Post_published_idx")`
+      );
+      expect(schema).toContain('@@unique([title, status], type: BTree)');
+      expect(schema).toContain('previewFeatures = ["partialIndexes"]');
+      expect(schema).not.toContain('lower');
+    });
+
+    test('declares the generated columns the database has', () => {
+      const schema = buildPrismaSchema(
+        {
+          Post: model('Post', {
+            scalars: { title: { type: 'string' } },
+            generatedColumns: {
+              search: { dbType: 'tsvector', expression: 'x' },
+              pending: { dbType: 'tsvector', expression: 'y' }
+            }
+          })
+        },
+        schemaPath,
+        clientPath,
+        true,
+        'database',
+        { Post: { search: "to_tsvector('simple'::regconfig, title)" } }
+      );
+
+      expect(schema).toMatch(
+        /search\s+Unsupported\("tsvector"\)\?\s+@default\(dbgenerated\("to_tsvector\('simple'::regconfig, title\)"\)\)/
+      );
+      expect(schema).not.toContain('pending');
+    });
+
+    test('refuses an index definition without fields or an expression', async () => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const { status } = await generate({
+        Post: model('Post', {
+          scalars: { title: { type: 'string' } },
+          index: [{ type: 'gin' }]
+        })
+      });
+
+      expect(status).not.toBe(0);
+      error.mockRestore();
+    });
+
     test('keeps the same field indexed in both sort orders', async () => {
       const { schema } = await generate({
         Post: model('Post', {
@@ -1228,10 +1297,10 @@ describe('generate-schema', () => {
       expect(schema).not.toContain('@@map("SensorSeries")');
     });
 
-    test('stores a geo field as its GeoJSON and its bounding box', async () => {
+    test('stores a spatial field as its GeoJSON and its bounding box', async () => {
       const { status, schema } = await generate({
         Store: model('Store', {
-          geo: {
+          spatial: {
             location: { type: 'point' },
             area: { type: 'polygon', required: false, index: false }
           }
@@ -1248,12 +1317,12 @@ describe('generate-schema', () => {
       expect(schema).not.toContain('postgis');
     });
 
-    test('adds the PostGIS geometry column of a geo field', async () => {
+    test('adds the PostGIS geometry column of a spatial field', async () => {
       databaseType = 'postgresql';
       const status = await generatePrismaSchema(
         {
           Store: model('Store', {
-            geo: {
+            spatial: {
               location: { type: 'point' },
               shape: { type: 'geometry', required: false, index: false }
             }
@@ -1287,7 +1356,7 @@ describe('generate-schema', () => {
     test('stores the GeoJSON of SQL Server in a string column', async () => {
       databaseType = 'sqlserver';
       const status = await generatePrismaSchema(
-        { Store: model('Store', { geo: { location: { type: 'point' } } }) },
+        { Store: model('Store', { spatial: { location: { type: 'point' } } }) },
         schemaPath,
         clientPath,
         true,

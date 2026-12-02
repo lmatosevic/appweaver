@@ -1,5 +1,5 @@
-import { Type } from '@sinclair/typebox';
-import { AuthType, defineConfig } from '@appweaver/common';
+import { Type } from 'typebox';
+import { AuthType, defineConfig, Duration, Size } from '@appweaver/common';
 
 export const mcpConfig = defineConfig('mcp', {
   /** Enable the MCP endpoint. Default: `true`. */
@@ -21,8 +21,8 @@ export const mcpConfig = defineConfig('mcp', {
   INSTRUCTIONS: Type.Optional(Type.String()),
   /** The maximum records a resource query tool returns, unless its resource sets its own. Default: `50`. */
   MAX_LIMIT: Type.Integer({ default: 50, minimum: 1 }),
-  /** The maximum size of the result of a tool, i.e. `256KB`. Default: `'256KB'`. */
-  MAX_RESULT_SIZE: Type.String({ default: '256KB' }),
+  /** The maximum size of the result of a tool, bytes or a size string. Default: `'256KB'`. */
+  MAX_RESULT_SIZE: Size({ default: '256KB', minimum: 1 }),
   /** The origins of the browsers allowed to call the endpoint, `*` for any. A request without an `Origin` header,
    * i.e. of an agent, is always allowed. Default: `[]`. */
   ALLOWED_ORIGINS: Type.Array(Type.String(), { default: [] }),
@@ -34,8 +34,9 @@ export const mcpCacheConfig = defineConfig('mcp.cache', {
   /** Cache the results of the read-only resource tools and of the custom tools setting `cache`, per user. Requires
    * `cache.enabled`. Default: `false`. */
   ENABLED: Type.Boolean({ default: false }),
-  /** Time-to-live of a cached result in milliseconds, unless the tool sets its own. Default: `5000` (5 sec). */
-  TTL: Type.Integer({ default: 5000, minimum: 1 })
+  /** Time-to-live of a cached result, milliseconds or a duration string, unless the tool sets its own. Default:
+   * `5000` (5 sec). */
+  TTL: Duration({ default: 5000, minimum: 1 })
 });
 
 export const mcpRateLimitConfig = defineConfig('mcp.rateLimit', {
@@ -43,8 +44,8 @@ export const mcpRateLimitConfig = defineConfig('mcp.rateLimit', {
   ENABLED: Type.Boolean({ default: false }),
   /** Maximum tool calls of a user per window. Default: `60`. */
   MAX: Type.Integer({ default: 60, minimum: 1 }),
-  /** The window in milliseconds. Default: `60000` (1 min). */
-  WINDOW: Type.Integer({ default: 60000, minimum: 1 })
+  /** The window, milliseconds or a duration string. Default: `60000` (1 min). */
+  WINDOW: Duration({ default: 60000, minimum: 1 })
 });
 
 export const mcpOAuth2Config = defineConfig('mcp.oauth2', {

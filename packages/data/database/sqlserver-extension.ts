@@ -239,8 +239,8 @@ function sqlServerSchema(): SqlServerSchema {
         ...Object.entries(model.config.scalars ?? {})
           .filter(([, scalar]) => scalar.type === 'json')
           .map(([field]) => field),
-        // A geo field holds its GeoJSON geometry
-        ...Object.keys(model.config.geo ?? {})
+        // A spatial field holds its GeoJSON geometry
+        ...Object.keys(model.config.spatial ?? {})
       ])
     );
   }

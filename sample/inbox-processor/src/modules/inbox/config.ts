@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 /** The config of the inbox module, read from config.inbox and the INBOX_* variables. */

@@ -1,4 +1,4 @@
-import { Static, TSchema, Type } from '@sinclair/typebox';
+import { Static, TSchema, Type } from 'typebox';
 import {
   ConfigurationError,
   createLogger,

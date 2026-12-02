@@ -10,6 +10,7 @@ export * from './health/health-service';
 export * from './locale';
 export * from './mailer/email-service';
 export * from './mailer/utils/email-util';
+export * from './maintenance';
 export * from './queue/job-results';
 export * from './sms/sms-service';
 export * from './task/create-task';

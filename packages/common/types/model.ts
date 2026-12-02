@@ -1,6 +1,6 @@
-import { TObject } from '@sinclair/typebox';
+import { TObject } from 'typebox';
 import { MultipartFile } from './file';
-import { GeoFieldType, GeoGeometry } from './geo';
+import { SpatialFieldType, GeoGeometry } from './geo';
 import { RegisteredModel, RegistryType } from './registry';
 
 export type FieldType =
@@ -209,6 +209,8 @@ export type RelationOutput = {
   /** Fields of the related model left out of this relation only, while its own routes keep them, i.e. the email of
    * the author of a public post: `omit: ['email', 'phone']` */
   omit?: string[];
+  /** A view of the related model whose shape this relation reads, i.e. `public` (see `ModelViewConfig`) */
+  view?: string;
 };
 
 export type RelationType =
@@ -345,10 +347,10 @@ export type SeriesOptions = {
   compressAfter?: string;
 };
 
-export type GeoField = {
+export type SpatialField = {
   /** Geometry type: `point`, `multiPoint`, `lineString`, `multiLineString`, `polygon`, `multiPolygon`, or
    * `geometry` for any of them */
-  type: GeoFieldType;
+  type: SpatialFieldType;
   /** Field must be provided on creation, `false` to make it nullable (default: `true`) */
   required?: boolean;
   /** Exclude field from API output */
@@ -386,6 +388,23 @@ export type UpdateOperationConfig<F extends string = string> =
      * `{ viewCount: { increment: 1 } }`; a field left out accepts `set` only, its value */
     operations?: Partial<Record<F, WriteOperation[]>>;
   };
+
+/**
+ * A named view of a model: a static projection reading and writing fewer fields, for one audience. Its schemas are
+ * those of the model narrowed (`PostPublic`, `PostPublicSingle`, ...), and the routes, policies, relations, MCP tools
+ * and resource events bind to it by its name. A view only removes fields, never adds them.
+ *
+ * @example
+ * views: {
+ *   public: { read: { omit: ['status'], audit: false }, write: { pick: ['viewCount'], operations: { viewCount: ['increment'] } } }
+ * }
+ */
+export type ModelViewConfig<F extends string = string> = {
+  /** The fields it reads, within the `read` of the model; `audit: false` leaves the audit fields out */
+  read?: OperationConfig<F> & { audit?: boolean };
+  /** The fields it writes, within the `create` and `update` of the model, and their write operations */
+  write?: UpdateOperationConfig<F>;
+};
 
 export type VirtualInput<T = any> = {
   /** Which operations accept this virtual field */
@@ -470,8 +489,11 @@ export type VirtualConfig<K extends string = string> = FieldConfig<
 
 export type ExportConfig = FieldConfig<ExportField | ExportRelations>;
 
-/** The geo fields of a model, keyed by their names. */
-export type GeoConfig<K extends string = string> = FieldConfig<GeoField, K>;
+/** The spatial fields of a model, keyed by their names. */
+export type SpatialConfig<K extends string = string> = FieldConfig<
+  SpatialField,
+  K
+>;
 
 /** The series fields of a model, keyed by their names. The point time and the resource id are named `time` and
  * `resourceId`, so no field takes these names. */
@@ -484,7 +506,49 @@ export type SeriesConfig<K extends string = string> = {
  * default order is used. */
 export type IndexField = string;
 
-export type IndexConfig = (IndexField | IndexField[])[];
+/** The access method of a PostgreSQL index. */
+export type IndexType = 'btree' | 'hash' | 'gin' | 'gist' | 'brin' | 'spgist';
+
+/**
+ * An index with options: the fields or a SQL expression it indexes, its type and operator class (PostgreSQL), and the
+ * condition of a partial index (PostgreSQL, SQLite, SQL Server).
+ *
+ * @example
+ * index: [
+ *   { fields: ['title'], type: 'gin', ops: 'gin_trgm_ops' },
+ *   { fields: ['publishedAt'], where: `"status" = 'Published'` },
+ *   { expression: 'lower("email")', name: 'User_email_lower_idx' }
+ * ]
+ */
+export type IndexDefinition = {
+  /** The indexed fields, prefixed with `-` or `+` for their order */
+  fields?: IndexField[];
+  /** A SQL expression indexed instead of the fields, created by a generated SQL migration (PostgreSQL, SQLite) */
+  expression?: string;
+  /** The access method, PostgreSQL only (default: `btree`) */
+  type?: IndexType;
+  /** The operator class of every field, PostgreSQL only, i.e. `gin_trgm_ops` */
+  ops?: string;
+  /** The SQL condition of a partial index, i.e. `"deletedAt" IS NULL` */
+  where?: string;
+  /** The name of the index in the database */
+  name?: string;
+};
+
+export type IndexConfig = (IndexField | IndexField[] | IndexDefinition)[];
+
+/**
+ * A column the database computes from the other columns of the record (`GENERATED ALWAYS AS (...) STORED`), i.e. the
+ * `tsvector` of a full-text search, PostgreSQL only. It never reaches the API, its filters or its types: raw SQL and
+ * the indexes read it. A SQL migration of `weaver generate` adds it, and the Prisma schema declares it with the
+ * expression as the database renders it, read back by `weaver generate`, so Prisma never drops it.
+ */
+export type GeneratedColumn = {
+  /** The type of the column, i.e. `tsvector` */
+  dbType: string;
+  /** The SQL expression computing it, i.e. `to_tsvector('simple', coalesce("title", ''))` */
+  expression: string;
+};
 
 export type Model = {
   /** Custom model name */
@@ -495,7 +559,7 @@ export type Model = {
 
 /**
  * The configuration of a resource model. The type parameters are the names of its scalar, relation, file, virtual and
- * geo fields, inferred from the configuration, along with the names of the fields a factory adds to them (`E`), which
+ * spatial fields, inferred from the configuration, along with the names of the fields a factory adds to them (`E`), which
  * type the field names of the `read`, `create`, and `update` options.
  */
 export type ResourceModelConfig<
@@ -525,8 +589,8 @@ export type ResourceModelConfig<
   relations?: RelationConfig<R>;
   /** File field definitions */
   files?: FilesConfig<F>;
-  /** Geo field definitions, holding GeoJSON geometries queried with the spatial filter operators (see `spatial`) */
-  geo?: GeoConfig<G>;
+  /** Spatial field definitions, holding GeoJSON geometries queried with the spatial filter operators (see `spatial`) */
+  spatial?: SpatialConfig<G>;
   /** Time series field definitions, their points stored apart from the records of the model (see `timeseries`) */
   series?: SeriesConfig;
   /** Options of the time series of the model */
@@ -545,14 +609,27 @@ export type ResourceModelConfig<
    * automatically unless an index or unique constraint already leads with
    * them. */
   index?: IndexConfig;
+  /** Named views of the model, each a narrower projection for one audience (see `ModelViewConfig`) */
+  views?: Record<string, ModelViewConfig<NoInfer<S | R | F | V | G | E>>>;
+  /** Columns computed by the database, never part of the API (see `GeneratedColumn`) */
+  generatedColumns?: Record<string, GeneratedColumn>;
   /** Unique constraint definitions, in the same shape as `index`. Use the
    * `unique` option of a scalar for a single-field constraint. */
   unique?: IndexConfig;
   /** Mark deleted records with the `deletedAt` and `deletedById` columns
    * instead of removing them. Soft deleted records are hidden from every read,
    * and the relations cascading on delete are soft deleted with them. Their
-   * files follow the `onResourceSoftDeleted` option of each file field. */
-  softDelete?: boolean;
+   * files follow the `onResourceSoftDeleted` option of each file field. With
+   * `purgeAfter`, the `softDeletePurge` maintenance job removes the records
+   * deleted longer ago */
+  softDelete?: boolean | SoftDeleteConfig;
+};
+
+/** The soft delete of a model, its records removed for good once deleted for `purgeAfter`. */
+export type SoftDeleteConfig = {
+  /** How long a soft deleted record is kept before the `softDeletePurge` maintenance job removes it, milliseconds or a
+   * duration string (`'30d'`). Default: kept */
+  purgeAfter?: number | string;
 };
 
 /** What `extendModel` adds to or changes on a model defined elsewhere, i.e. a framework or module model: new fields
@@ -563,7 +640,7 @@ export type ModelExtensionConfig = Pick<
   | 'relations'
   | 'files'
   | 'virtual'
-  | 'geo'
+  | 'spatial'
   | 'series'
   | 'index'
   | 'unique'

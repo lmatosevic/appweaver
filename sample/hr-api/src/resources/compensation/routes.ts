@@ -5,6 +5,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'Compensation',
   path: '/compensations',
+  actions: ['crud', 'aggregate', 'export'],
   aggregate: {
     permissions: [Permission.PayrollRead]
   },

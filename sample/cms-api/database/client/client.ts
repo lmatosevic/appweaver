@@ -95,6 +95,11 @@ export type TwoFactorMethod = Prisma.TwoFactorMethodModel
  */
 export type TwoFactorRecoveryCode = Prisma.TwoFactorRecoveryCodeModel
 /**
+ * Model TrustedDevice
+ * 
+ */
+export type TrustedDevice = Prisma.TrustedDeviceModel
+/**
  * Model Role
  * 
  */
@@ -109,6 +114,11 @@ export type Permission = Prisma.PermissionModel
  * 
  */
 export type Seeder = Prisma.SeederModel
+/**
+ * Model SqlMigration
+ * 
+ */
+export type SqlMigration = Prisma.SqlMigrationModel
 /**
  * Model AuditLog
  * 

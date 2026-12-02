@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { createStream } from '@appweaver/realtime';
 
 /** A note of a commentary, at a moment of the movie. */
@@ -26,5 +26,5 @@ export const movieCommentary = createStream({
   public: true,
   resource: { model: 'Movie', id: (key) => key },
   // A viewer opening the page late reads the notes already given
-  replay: { from: 'all', maxBytes: '64KB' }
+  replay: { from: 'all', maxSize: '64KB' }
 });

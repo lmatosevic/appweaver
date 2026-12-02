@@ -1,0 +1,370 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  ConfigurationError,
+  createLogger,
+  DatabaseType,
+  ErrorCode
+} from '@appweaver/common';
+import { splitSqlStatements } from './split-statements';
+
+const logger = createLogger('database');
+
+/** The directories of the repeatable files, applied in this order after the versioned ones (`columns/` and `indexes/`
+ * hold the generated columns and the expression indexes `weaver generate` writes). */
+const REPEATABLE_DIRS = [
+  'functions',
+  'columns',
+  'indexes',
+  'views',
+  'triggers'
+];
+
+const DATABASE_TYPES = Object.values(DatabaseType) as string[];
+
+/** The first line of a file run outside of a transaction, i.e. `CREATE INDEX CONCURRENTLY`. */
+const NO_TRANSACTION = /^\s*--\s*appweaver:no-transaction\b/;
+
+/** A directory of SQL migrations, of the application or of a module. */
+export type SqlSource = {
+  /** The absolute path of the directory */
+  dir: string;
+  /** The name of the module shipping it, prefixing the names of its files */
+  module?: string;
+};
+
+/** A SQL migration to apply: the file of the current database of a version, or a repeatable file. */
+export type SqlMigrationFile = {
+  /** The name it is recorded under, without the database suffix: `[<module>/]<version>_<name>` or `views/<name>` */
+  name: string;
+  /** The path of the file */
+  path: string;
+  /** The content of the file */
+  sql: string;
+  /** The SHA-256 of the content, its line endings normalized */
+  checksum: string;
+  /** Applied again whenever its checksum changes, a file of `functions/`, `views/` or `triggers/` */
+  repeatable: boolean;
+  /** Run outside of a transaction, its first line being `-- appweaver:no-transaction` */
+  noTransaction: boolean;
+};
+
+/** An applied migration, as recorded. */
+export type AppliedSqlMigration = { name: string; checksum: string };
+
+/** The migrations to apply, the changed files and the changed versioned ones refused. */
+export type SqlMigrationPlan = {
+  pending: SqlMigrationFile[];
+  /** The versioned files changed after they were applied */
+  changed: SqlMigrationFile[];
+};
+
+/**
+ * Collects the SQL migrations of the sources for a database, in their order: the sources in turn, the versioned files
+ * of each by version, then its repeatable files. A file is `<version>_<name>[.<database>].sql`, the variant of the
+ * database replacing the generic file, a version without either skipped.
+ *
+ * @param {SqlSource[]} sources - The directories, the ones of the modules first.
+ * @param {DatabaseType} type - The database.
+ * @return {SqlMigrationFile[]} The files to consider.
+ * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a file of an unknown database suffix or another name.
+ */
+export function collectSqlMigrations(
+  sources: SqlSource[],
+  type: DatabaseType
+): SqlMigrationFile[] {
+  const files: SqlMigrationFile[] = [];
+  for (const source of sources) {
+    if (!fs.existsSync(source.dir)) {
+      continue;
+    }
+    files.push(...collectDir(source, '', type, false));
+    for (const dir of REPEATABLE_DIRS) {
+      files.push(...collectDir(source, dir, type, true));
+    }
+  }
+  return files;
+}
+
+/**
+ * Plans the migrations against the recorded ones: a new file is pending, a repeatable file whose checksum changed is
+ * pending again, and a versioned file whose checksum changed is refused, unless `fixChecksums` records its new one.
+ *
+ * @param {SqlMigrationFile[]} files - The collected files.
+ * @param {AppliedSqlMigration[]} applied - The recorded migrations.
+ * @return {SqlMigrationPlan} The plan.
+ */
+export function planSqlMigrations(
+  files: SqlMigrationFile[],
+  applied: AppliedSqlMigration[]
+): SqlMigrationPlan {
+  const recorded = new Map(applied.map((row) => [row.name, row.checksum]));
+  const pending: SqlMigrationFile[] = [];
+  const changed: SqlMigrationFile[] = [];
+  for (const file of files) {
+    const checksum = recorded.get(file.name);
+    if (checksum === undefined) {
+      pending.push(file);
+    } else if (checksum !== file.checksum) {
+      (file.repeatable ? pending : changed).push(file);
+    }
+  }
+  return { pending, changed };
+}
+
+/** The client the migrations are applied and recorded with, a Prisma client of the project. */
+export type SqlMigrationClient = {
+  $executeRawUnsafe(sql: string): Promise<unknown>;
+  $transaction<T>(fn: (tx: SqlMigrationClient) => Promise<T>): Promise<T>;
+  sqlMigration: {
+    findMany(args?: object): Promise<AppliedSqlMigration[]>;
+    upsert(args: object): Promise<unknown>;
+  };
+};
+
+export type ApplySqlMigrationsOptions = {
+  /** Lists the pending migrations without applying them */
+  dryRun?: boolean;
+  /** Records the new checksum of a versioned file changed after it was applied, instead of failing */
+  fixChecksums?: boolean;
+};
+
+export type SqlMigrationResult = {
+  /** The migrations applied, or pending on a dry run */
+  applied: SqlMigrationFile[];
+  /** The versioned files whose new checksum was recorded */
+  fixed: SqlMigrationFile[];
+};
+
+/**
+ * Applies the pending SQL migrations of the sources, each in a transaction where the database has transactional DDL
+ * (not on MySQL, nor for a `-- appweaver:no-transaction` file), recorded in the `SqlMigration` model.
+ *
+ * @param {SqlMigrationClient} client - The Prisma client.
+ * @param {SqlSource[]} sources - The directories, the ones of the modules first.
+ * @param {DatabaseType} type - The database.
+ * @param {ApplySqlMigrationsOptions} [options={}] - The dry run and the checksum fixes.
+ * @return {Promise<SqlMigrationResult>} The applied and the fixed migrations.
+ * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a versioned file changed after it was applied, naming
+ * `--fix-checksums`.
+ */
+export async function applySqlMigrations(
+  client: SqlMigrationClient,
+  sources: SqlSource[],
+  type: DatabaseType,
+  options: ApplySqlMigrationsOptions = {}
+): Promise<SqlMigrationResult> {
+  const files = collectSqlMigrations(sources, type);
+  if (files.length === 0) {
+    return { applied: [], fixed: [] };
+  }
+  const applied = await client.sqlMigration
+    .findMany({ select: { name: true, checksum: true } })
+    // A database not migrated yet has no table: every file is pending
+    .catch((error: unknown) => {
+      if (options.dryRun) {
+        return [];
+      }
+      throw error;
+    });
+  const plan = planSqlMigrations(files, applied);
+
+  if (plan.changed.length > 0 && !options.fixChecksums) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The SQL migrations ${plan.changed.map((file) => file.name).join(', ')} changed after they were applied: ` +
+        'revert them and add a new migration, or record their new checksums with --fix-checksums'
+    );
+  }
+  if (options.dryRun) {
+    return { applied: plan.pending, fixed: plan.changed };
+  }
+
+  for (const file of plan.changed) {
+    await record(client, file, 0);
+  }
+  for (const file of plan.pending) {
+    const started = Date.now();
+    const statements = splitSqlStatements(file.sql, type);
+    const run = async (tx: SqlMigrationClient) => {
+      for (const statement of statements) {
+        await tx.$executeRawUnsafe(statement);
+      }
+      await record(tx, file, Date.now() - started);
+    };
+    try {
+      if (file.noTransaction || type === DatabaseType.MySQL) {
+        await run(client);
+      } else {
+        await client.$transaction(run);
+      }
+    } catch (error) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The SQL migration ${file.name} failed: ${(error as Error).message}`,
+        {},
+        { cause: error }
+      );
+    }
+    logger.info({ migration: file.name }, 'SQL migration applied');
+  }
+  return { applied: plan.pending, fixed: plan.changed };
+}
+
+/**
+ * The names of the columns and the indexes the SQL migrations create, so a Prisma migration dropping one is caught.
+ *
+ * @param {SqlMigrationFile[]} files - The collected files.
+ * @return {{ columns: string[]; indexes: string[] }} The names, unquoted.
+ */
+export function sqlCreatedObjects(files: SqlMigrationFile[]): {
+  columns: string[];
+  indexes: string[];
+} {
+  const name = String.raw`[\`"\[]?([\w$]+)[\`"\]]?`;
+  const indexes = new Set<string>();
+  const columns = new Set<string>();
+  for (const { sql } of files) {
+    for (const match of sql.matchAll(
+      new RegExp(
+        String.raw`CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?${name}`,
+        'gi'
+      )
+    )) {
+      indexes.add(match[1]);
+    }
+    for (const match of sql.matchAll(
+      new RegExp(
+        String.raw`ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?${name}`,
+        'gi'
+      )
+    )) {
+      if (
+        !/^(CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK|INDEX)$/i.test(match[1])
+      ) {
+        columns.add(match[1]);
+      }
+    }
+  }
+  return { columns: [...columns], indexes: [...indexes] };
+}
+
+/**
+ * The objects of the SQL migrations a SQL script of Prisma drops.
+ *
+ * @param {string} script - The SQL Prisma plans, i.e. of `prisma migrate diff`.
+ * @param {{ columns: string[]; indexes: string[] }} created - The objects the SQL migrations create.
+ * @return {string[]} The dropped ones, as `column x` or `index y`.
+ */
+export function droppedSqlObjects(
+  script: string,
+  created: { columns: string[]; indexes: string[] }
+): string[] {
+  const dropped: string[] = [];
+  const quoted = (value: string) =>
+    String.raw`[\`"\[]?${value.replace(/[$]/g, '\\$')}[\`"\]]?`;
+  for (const column of created.columns) {
+    if (
+      new RegExp(String.raw`DROP\s+COLUMN\s+${quoted(column)}`, 'i').test(
+        script
+      )
+    ) {
+      dropped.push(`column ${column}`);
+    }
+  }
+  for (const index of created.indexes) {
+    if (
+      new RegExp(
+        String.raw`DROP\s+INDEX\s+(?:IF\s+EXISTS\s+)?(?:[\w"\`\[\]]+\.)?${quoted(index)}`,
+        'i'
+      ).test(script)
+    ) {
+      dropped.push(`index ${index}`);
+    }
+  }
+  return dropped;
+}
+
+function collectDir(
+  source: SqlSource,
+  dir: string,
+  type: DatabaseType,
+  repeatable: boolean
+): SqlMigrationFile[] {
+  const absolute = path.join(source.dir, dir);
+  if (!fs.existsSync(absolute)) {
+    return [];
+  }
+  // The variants of a migration by its name without the database suffix
+  const variants = new Map<string, Map<string, string>>();
+  for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.sql')) {
+      continue;
+    }
+    const match = /^(.+?)(?:\.([a-z]+))?\.sql$/.exec(entry.name)!;
+    const [, base, database] = match;
+    if (database !== undefined && !DATABASE_TYPES.includes(database)) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The SQL migration ${path.join(dir, entry.name)} has the suffix '${database}', not one of ` +
+          DATABASE_TYPES.join(', ')
+      );
+    }
+    if (!repeatable && !/^\d+_[\w-]+$/.test(base)) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The SQL migration ${entry.name} is not named <version>_<name>[.<database>].sql`
+      );
+    }
+    const byDatabase = variants.get(base) ?? new Map<string, string>();
+    byDatabase.set(database ?? '', path.join(absolute, entry.name));
+    variants.set(base, byDatabase);
+  }
+
+  const files: SqlMigrationFile[] = [];
+  for (const base of [...variants.keys()].sort(compareVersions)) {
+    const byDatabase = variants.get(base)!;
+    const file = byDatabase.get(type) ?? byDatabase.get('');
+    if (!file) {
+      continue;
+    }
+    const sql = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    const relative = dir ? `${dir}/${base}` : base;
+    files.push({
+      name: source.module ? `${source.module}/${relative}` : relative,
+      path: file,
+      sql,
+      checksum: createHash('sha256').update(sql).digest('hex'),
+      repeatable,
+      noTransaction: NO_TRANSACTION.test(sql)
+    });
+  }
+  return files;
+}
+
+/** Orders by the numeric version, then by the name. */
+function compareVersions(left: string, right: string): number {
+  const version = (name: string) => BigInt(/^\d+/.exec(name)?.[0] ?? '0');
+  const a = version(left);
+  const b = version(right);
+  return a === b ? left.localeCompare(right) : a < b ? -1 : 1;
+}
+
+/** Records an applied migration, or the new checksum of a fixed one. */
+async function record(
+  client: SqlMigrationClient,
+  file: SqlMigrationFile,
+  duration: number
+): Promise<void> {
+  const data = {
+    checksum: file.checksum,
+    appliedAt: new Date(),
+    duration
+  };
+  await client.sqlMigration.upsert({
+    where: { name: file.name },
+    create: { name: file.name, ...data },
+    update: data
+  });
+}

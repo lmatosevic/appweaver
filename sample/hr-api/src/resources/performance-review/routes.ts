@@ -4,6 +4,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'PerformanceReview',
   path: '/performance-reviews',
+  actions: ['crud', 'aggregate', 'export'],
   aggregate: {
     permissions: [Permission.ReviewManage]
   },

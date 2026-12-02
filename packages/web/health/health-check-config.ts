@@ -1,5 +1,5 @@
-import { Type } from '@sinclair/typebox';
-import { defineConfig } from '@appweaver/common';
+import { Type } from 'typebox';
+import { defineConfig, Duration } from '@appweaver/common';
 
 export const healthCheckConfig = defineConfig('healthCheck', {
   /** Enable the health check endpoint. Default: `true`. */
@@ -8,6 +8,6 @@ export const healthCheckConfig = defineConfig('healthCheck', {
   AUTH: Type.Boolean({ default: true }),
   /** URL prefix for health check routes. Default: `'/health'`. */
   ROUTE_PREFIX: Type.String({ default: '/health' }),
-  /** Cache TTL for the health check response in milliseconds. Default: `3000` (3 sec). */
-  CACHE_TTL: Type.Integer({ default: 3000 })
+  /** Cache TTL for the health check response, milliseconds or a duration string. Default: `3000` (3 sec). */
+  CACHE_TTL: Duration({ default: 3000 })
 });

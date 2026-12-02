@@ -170,7 +170,10 @@ export const TWO_FACTOR_OPERATIONS = {
   disableMethod: 'delete',
   setupTotp: 'post',
   confirmTotp: 'post',
-  generateRecoveryCodes: 'post'
+  generateRecoveryCodes: 'post',
+  listDevices: 'get',
+  forgetDevice: 'delete',
+  forgetAllDevices: 'delete'
 } as const;
 
 /** The paths of the two-factor authentication operations whose name is not their path, relative to the 2FA prefix,
@@ -184,7 +187,10 @@ export const TWO_FACTOR_OPERATION_PATHS: Partial<
   disableMethod: 'methods',
   setupTotp: 'totp/setup',
   confirmTotp: 'totp/confirm',
-  generateRecoveryCodes: 'recovery-codes'
+  generateRecoveryCodes: 'recovery-codes',
+  listDevices: 'devices',
+  forgetDevice: 'devices',
+  forgetAllDevices: 'devices'
 };
 
 /** Expected type keys for the two-factor authentication module. */
@@ -200,7 +206,8 @@ export const TWO_FACTOR_TYPES = [
   'totpSetupResponse',
   'totpConfirmRequest',
   'recoveryCodesRequest',
-  'recoveryCodesResponse'
+  'recoveryCodesResponse',
+  'devicesResponse'
 ] as const;
 
 /** Type name used when generating the TypeScript module type for the health module. */

@@ -59,6 +59,11 @@ export interface ErrorDetailsMap {
     field?: string;
     operator?: string;
   };
+  [ErrorCode.ResourcePreconditionFailed]: ModelDetails & {
+    id: string | number;
+    /** The version of the record now, its `updatedAt`, null for a model without one */
+    updatedAt: string | null;
+  };
   [ErrorCode.ResourceOffsetTooLarge]: ModelDetails & {
     offset: number;
     max: number;
@@ -79,17 +84,17 @@ export interface ErrorDetailsMap {
   };
 
   [ErrorCode.AccountFeatureUnavailable]: { feature: string };
-  [ErrorCode.Account2FAMethodUnavailable]: {
+  [ErrorCode.AccountTwoFactorMethodUnavailable]: {
     method: string;
     availableMethods: string[];
   };
-  [ErrorCode.Account2FAMethodNotEnabled]: {
+  [ErrorCode.AccountTwoFactorMethodNotEnabled]: {
     method?: string;
     enabledMethods: string[];
   };
-  [ErrorCode.Account2FAMethodAlreadyEnabled]: { method: string };
-  [ErrorCode.Account2FACodeInvalid]: { attemptsLeft: number };
-  [ErrorCode.Account2FATooManyAttempts]: { maxAttempts: number };
+  [ErrorCode.AccountTwoFactorMethodAlreadyEnabled]: { method: string };
+  [ErrorCode.AccountTwoFactorCodeInvalid]: { attemptsLeft: number };
+  [ErrorCode.AccountTwoFactorTooManyAttempts]: { maxAttempts: number };
 
   [ErrorCode.OAuth2ProviderError]: { provider: string; status?: number };
   [ErrorCode.OAuth2EmailUnavailable]: { provider: string };

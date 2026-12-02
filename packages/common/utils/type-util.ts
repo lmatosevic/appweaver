@@ -239,6 +239,21 @@ export function resolveEnvironment(env?: string): Environment | string {
   return name;
 }
 
+/**
+ * Tells whether an environment is one of development, where the defaults favour convenience over safety: `dev`,
+ * `local` and `test`.
+ *
+ * @param {string} env - The environment, i.e. `appConfig.ENV`.
+ * @return {boolean} Whether it is `dev`, `local` or `test`.
+ */
+export function isDevelopmentEnvironment(env: string): boolean {
+  return [
+    Environment.Development,
+    Environment.Local,
+    Environment.Test
+  ].includes(resolveEnvironment(env) as Environment);
+}
+
 function hasTagAndFunction(
   value: any,
   tag: string | symbol,

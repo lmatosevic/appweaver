@@ -1,11 +1,47 @@
 import {
-  Kind,
   Static,
-  StringOptions,
+  TEvaluate,
+  TIntersect,
+  TObject,
+  TObjectOptions,
   TSchema,
-  Type,
-  TypeGuard
-} from '@sinclair/typebox';
+  TStringOptions,
+  Type
+} from 'typebox';
+
+/**
+ * A schema read as the JSON Schema it is: TypeBox types declare none of the keywords of a schema (`$id`, `type`,
+ * `properties`, ...) or of the options the framework adds (`hidden`, `nullable`, ...), so a schema is read through this
+ * type.
+ */
+export type SchemaNode = TSchema & Record<string, any>;
+
+/**
+ * Reads a schema as the JSON Schema it is (see `SchemaNode`).
+ *
+ * @param schema - The schema to read.
+ * @return The same schema, typed with its keywords.
+ */
+export const schemaNode = (schema: TSchema): SchemaNode => schema as SchemaNode;
+
+/**
+ * Creates an object type of the properties of every object, a property of several objects being the intersection of its
+ * types. Only the given options are kept, never those of the objects (`$id`, `additionalProperties`).
+ *
+ * @param objects - The object types to compose.
+ * @param options - The options of the composed object.
+ * @return The composed object type.
+ */
+export const Composite = <const Objects extends TObject[]>(
+  objects: [...Objects],
+  options: TObjectOptions = {}
+): TEvaluate<TIntersect<Objects>> => {
+  const evaluated = Type.Evaluate(Type.Intersect(objects)) as TSchema;
+  const properties = Type.IsObject(evaluated) ? evaluated.properties : {};
+  return Type.Object(properties, options) as unknown as TEvaluate<
+    TIntersect<Objects>
+  >;
+};
 
 /**
  * Defines a string-based enumerated type derived from the values of an object.
@@ -14,19 +50,18 @@ import {
  *
  * @param {T} value - An object containing the valid values for the enumeration. The values of this object must be
  * strings, as they will form the enumeration.
- * @param {StringOptions} [options={}] - Optional configuration options that can be passed to customize the resulting
+ * @param {TStringOptions} [options={}] - Optional configuration options that can be passed to customize the resulting
  * string enumeration.
  *
  * @return A type-safe string enumeration constructed from the values of the provided object.
  */
 export const StringEnum = <T extends object>(
   value: T,
-  options: StringOptions = {}
+  options: TStringOptions = {}
 ) => {
   return Type.Unsafe<T[keyof T]>({
     type: 'string',
     enum: Object.values(value),
-    [Kind]: 'String',
     ...options
   });
 };
@@ -44,14 +79,11 @@ export const StringEnum = <T extends object>(
  *                                It accepts all properties that can be used with `Type.Unsafe`.
  * @return A type definition for a string formatted as a `date-time`.
  */
-export const StringDate = (
-  options: Parameters<typeof Type.Unsafe<Date>>[0] = {}
-) =>
+export const StringDate = (options: TStringOptions = {}) =>
   Type.Unsafe<Date>({
     type: 'string',
     format: 'date-time',
     example: '2026-03-24T16:35:09.521Z',
-    [Kind]: 'String',
     ...options
   });
 
@@ -67,7 +99,7 @@ export const StringDate = (
  * @return A schema representing a type that matches any valid JSON structure,
  * extended with the specified customizations.
  */
-export const AnyJson = (options: Parameters<typeof Type.Unsafe<any>>[0] = {}) =>
+export const AnyJson = (options: Record<string, unknown> = {}) =>
   Type.Any({
     example: {},
     ...options
@@ -88,12 +120,10 @@ export const AnyJson = (options: Parameters<typeof Type.Unsafe<any>>[0] = {}) =>
 export const Nullable = <T extends TSchema>(schema: T) =>
   Type.Optional(
     Type.Unsafe<Static<T> | null>({
-      ...(TypeGuard.IsUnion(schema) ||
-      TypeGuard.IsAny(schema) ||
-      TypeGuard.IsRef(schema)
+      ...(Type.IsUnion(schema) || Type.IsAny(schema) || Type.IsRef(schema)
         ? Type.Union(
             [schema, Type.Null()],
-            schema.hidden ? { hidden: true } : {}
+            schemaNode(schema).hidden ? { hidden: true } : {}
           )
         : { ...schema, nullable: true })
     })
@@ -111,25 +141,6 @@ export const Nullable = <T extends TSchema>(schema: T) =>
  */
 export const EnumType = <T extends TSchema>(values?: string[]) =>
   Type.Enum(Object.fromEntries(values?.map((k) => [k, k]) ?? []));
-
-/**
- * Represents a custom date type schema with optional formatting options.
- *
- * This type allows the creation of a date schema with additional flexibility to specify
- * the format of the date. The default format is 'date-time', but it can be overridden
- * with 'date' if specified in the options.
- *
- * @template T - Extends a base schema type.
- * @param {Object} options - Configuration options for the custom date type schema.
- * @param {'date' | 'date-time'} [options.format] - Optional format of the date.
- *        Defaults to 'date-time'.
- * @return Returns a schema object representing the date configuration.
- */
-export const DateType = <T extends TSchema>(
-  options: Parameters<typeof Type.Unsafe<Date>>[0] & {
-    format?: 'date' | 'date-time';
-  } = {}
-) => Type.Date({ format: 'date-time', ...options });
 
 /**
  * Constructs a new type that wraps a given schema, making it optionally null.

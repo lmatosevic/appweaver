@@ -1,22 +1,12 @@
+import { addDays, addMonths, addYears, parseIsoDate } from './date-util';
 import {
-  addDays,
-  addHours,
-  addMinutes,
-  addMonths,
-  addSeconds,
-  addYears,
-  differenceInMonths,
-  differenceInSeconds,
-  differenceInYears,
-  parseIsoDate
-} from './date-util';
-import {
+  AGGREGATE_INTERVAL_PATTERN,
   AggregateSelect,
+  PeriodIncrementFn,
   AggregateValue,
   AuditFields,
   ErrorCode,
   isPlainObject,
-  PeriodIncrementFn,
   ResourceClient,
   ResourceModel,
   ScalarField,
@@ -59,58 +49,154 @@ const OPERATORS: Record<AggregateFieldType, string[]> = {
   date: ['count', 'min', 'max', ...BOUNDARY_OPERATORS]
 };
 
-/** A single aggregation period, labeled with the median date of its range. */
+/** A single aggregation period, from its start (inclusive) to its end (exclusive). */
 export interface AggregationRange {
   from: Date;
   to: Date;
-  median: Date;
 }
 
-/** The resolved aggregation date range together with its periods. */
-export interface AggregationPeriods {
-  fromDate: Date;
-  toDate: Date;
-  ranges: AggregationRange[];
+/** The unit of an aggregation interval: seconds, minutes, hours, days, weeks, months or years. */
+export type AggregateIntervalUnit = 's' | 'm' | 'h' | 'd' | 'w' | 'mo' | 'y';
+
+/** An aggregation interval: a positive amount of a unit, i.e. `'1d'` or `'15m'`. */
+export type AggregateInterval = {
+  amount: number;
+  unit: AggregateIntervalUnit;
+};
+
+const INTERVAL_REGEX = new RegExp(AGGREGATE_INTERVAL_PATTERN);
+
+/** Adds an amount of a unit: the fixed units exactly, the calendar ones in local time, keeping the time of day. */
+const ADD_UNIT: Record<AggregateIntervalUnit, PeriodIncrementFn> = {
+  s: (date, amount) => new Date(date.getTime() + amount * 1000),
+  m: (date, amount) => new Date(date.getTime() + amount * 60_000),
+  h: (date, amount) => new Date(date.getTime() + amount * 3_600_000),
+  d: addDays,
+  w: (date, amount) => addDays(date, amount * 7),
+  mo: addMonths,
+  y: addYears
+};
+
+/**
+ * Parses an aggregation interval.
+ *
+ * @param {string} interval - The interval, a positive integer followed by its unit: `s`, `m`, `h`, `d`, `w`, `mo` or
+ * `y` (i.e. `'1d'`, `'15m'`, `'3mo'`).
+ * @param {string} model - The name of the aggregated model.
+ * @return {AggregateInterval} The amount and the unit.
+ * @throws {ResourceError} `RESOURCE_INVALID_AGGREGATE` for an interval of another form.
+ */
+export function parseAggregateInterval(
+  interval: string,
+  model: string
+): AggregateInterval {
+  const match = INTERVAL_REGEX.exec(interval);
+  if (!match) {
+    throw new ResourceError(
+      ErrorCode.ResourceInvalidAggregate,
+      `Invalid aggregate interval '${interval}', expected an amount and a unit of s, m, h, d, w, mo or y (i.e. '1d')`,
+      { model }
+    );
+  }
+  return {
+    amount: Number(interval.slice(0, -match[1].length)),
+    unit: match[1] as AggregateIntervalUnit
+  };
 }
 
 /**
- * Resolves an aggregation date range from its ISO string bounds and splits it into equally sized periods.
+ * Truncates a date to the start of the unit of an interval holding it, in local time (a week to its day), so the
+ * periods of a range derived from the records start at a round date.
  *
- * @param {string} [from] - The ISO date string of the range start. Defaults to seven days before the range end.
- * @param {string} [to] - The ISO date string of the range end. Defaults to the current date and time.
- * @param {number} [step] - The size of a single period in units of the automatically selected time unit. If not
- * provided, one unit is used and the unit is derived from the range length.
- * @param {boolean} [safeIncrement=true] - Whether the period increments use the derived time unit and stay consistent
- * across daylight saving time changes. When false, the step is interpreted in seconds.
- * @return {AggregationPeriods} The resolved range bounds and one range per period, each labeled with its median date.
+ * @param {Date} date - The date.
+ * @param {AggregateIntervalUnit} unit - The unit.
+ * @return {Date} The start of the unit.
+ */
+export function truncateToUnit(date: Date, unit: AggregateIntervalUnit): Date {
+  const result = new Date(date.getTime());
+  result.setMilliseconds(0);
+  if (unit === 's') {
+    return result;
+  }
+  result.setSeconds(0);
+  if (unit === 'm') {
+    return result;
+  }
+  result.setMinutes(0);
+  if (unit === 'h') {
+    return result;
+  }
+  result.setHours(0);
+  if (unit === 'mo') {
+    result.setDate(1);
+  } else if (unit === 'y') {
+    result.setMonth(0, 1);
+  }
+  return result;
+}
+
+/**
+ * Splits a range into the periods of an interval, the first starting at the start of the range and the last one
+ * ending at its end.
+ *
+ * @param {Date} from - The start of the range, inclusive.
+ * @param {Date} to - The end of the range, exclusive.
+ * @param {AggregateInterval} interval - The interval of the periods.
+ * @param {number} maxPeriods - The most periods allowed.
+ * @param {string} model - The name of the aggregated model.
+ * @return {AggregationRange[]} The periods.
+ * @throws {ResourceError} `RESOURCE_INVALID_AGGREGATE` when the range holds more periods than allowed.
  */
 export function buildAggregationPeriods(
-  from?: string,
-  to?: string,
-  step?: number,
-  safeIncrement: boolean = true
-): AggregationPeriods {
-  const toDate = parseIsoDate(to ?? new Date().toISOString());
-  const fromDate = from ? parseIsoDate(from) : addDays(toDate, -7);
-
-  const iterator = makeAggregationIterator(
-    fromDate,
-    toDate,
-    step,
-    safeIncrement
-  );
-
+  from: Date,
+  to: Date,
+  interval: AggregateInterval,
+  maxPeriods: number,
+  model: string
+): AggregationRange[] {
+  const add = ADD_UNIT[interval.unit];
   const ranges: AggregationRange[] = [];
-
-  let currentDate = new Date(fromDate.getTime());
-  while (currentDate < toDate) {
-    const date = currentDate;
-    const median = iterator.addPeriod(date, (iterator.step - 1) / 2);
-    currentDate = iterator.addPeriod(currentDate, iterator.step);
-    ranges.push({ from: date, to: currentDate, median });
+  for (let index = 0, start = from; start < to; index++) {
+    if (ranges.length === maxPeriods) {
+      throw new ResourceError(
+        ErrorCode.ResourceInvalidAggregate,
+        `The aggregate range holds more than ${maxPeriods} periods of ${interval.amount}${interval.unit} ` +
+          '(resource.aggregateMaxPeriods): use a longer interval or a shorter range',
+        { model }
+      );
+    }
+    // From the start of the range, so a month keeps its day where a shorter month clamped it
+    const next = add(from, (index + 1) * interval.amount);
+    const end = next < to ? next : to;
+    ranges.push({ from: start, to: end });
+    start = end;
   }
+  return ranges;
+}
 
-  return { fromDate, toDate, ranges };
+/**
+ * Parses an ISO date of an aggregate range.
+ *
+ * @param {string} value - The ISO date string.
+ * @param {string} name - The name of the option, for the error.
+ * @param {string} model - The name of the aggregated model.
+ * @return {Date} The date.
+ * @throws {ResourceError} `RESOURCE_INVALID_AGGREGATE` for an invalid date.
+ */
+export function parseAggregateDate(
+  value: string,
+  name: string,
+  model: string
+): Date {
+  const date = parseIsoDate(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new ResourceError(
+      ErrorCode.ResourceInvalidAggregate,
+      `Invalid aggregate ${name} date '${value}'`,
+      { model }
+    );
+  }
+  return date;
 }
 
 /**
@@ -407,82 +493,4 @@ export function aggregateFields(
   }
 
   return fields;
-}
-
-/**
- * Builds the period iterator used to split an aggregation date range into equally sized periods. When no step is
- * provided, a step of one is used with the time unit derived from the range length, and the returned increment
- * function compensates for daylight saving time offset changes so every period keeps the time zone offset of its
- * start date.
- *
- * @param {Date} fromDate - The start of the aggregated date range.
- * @param {Date} toDate - The end of the aggregated date range.
- * @param {number} [step] - The size of a single period in units of the selected time unit. If not provided, a step of
- * one is used with the time unit derived from the range length (seconds up to a minute, minutes up to an hour, hours
- * up to a day, days up to a month, months up to a year, and years beyond that).
- * @param {boolean} [safeIncrement=true] - Whether the increments use the derived time unit. When false, the step is
- * interpreted in seconds.
- * @return {{addPeriod: PeriodIncrementFn, step: number}} The iterator holding the resolved step amount and the
- * `addPeriod` function that adds a number of periods to a date while preserving the time zone offset of that date.
- */
-function makeAggregationIterator(
-  fromDate: Date,
-  toDate: Date,
-  step?: number,
-  safeIncrement: boolean = true
-): { addPeriod: PeriodIncrementFn; step: number } {
-  let stepAmount = step;
-  let incrementFn: PeriodIncrementFn = addSeconds;
-
-  if (!stepAmount) {
-    const diffInSeconds = differenceInSeconds(toDate, fromDate);
-    const diffInMonths = differenceInMonths(toDate, fromDate);
-    const diffInYears = differenceInYears(toDate, fromDate);
-
-    stepAmount = 1;
-
-    // 1-second step if the difference is less than or equal to 1 minute
-    if (diffInSeconds <= 60) {
-      incrementFn = addSeconds;
-    }
-    // 1-minute step if the difference is less than or equal to 1 hour
-    else if (diffInSeconds <= 3600) {
-      incrementFn = addMinutes;
-    }
-    // 1-hour step if the difference is less than or equal to 1 day
-    else if (diffInSeconds <= 86400) {
-      incrementFn = addHours;
-    }
-    // 1-day step if the difference is less than or equal to 1 month
-    else if (diffInMonths <= 1) {
-      incrementFn = addDays;
-    }
-    // 1-month step if the difference is less than or equal to 1 year
-    else if (diffInYears <= 1) {
-      incrementFn = addMonths;
-    }
-    // 1-year step if the difference is equal to 1 year or more
-    else {
-      incrementFn = addYears;
-    }
-  }
-
-  // A higher-order function that adjusts date increments to account for
-  // changes in daylight saving time (DST). When incrementing dates in time
-  // zones that observe DST, this function ensures that the resulting date
-  // remains consistent with the original date's time zone offset.
-  const dstAgnosticFn = (fn: PeriodIncrementFn) => {
-    return (date: Date, amount: number): Date => {
-      const endDate = fn(date, amount);
-      return addMinutes(
-        endDate,
-        date.getTimezoneOffset() - endDate.getTimezoneOffset()
-      );
-    };
-  };
-
-  return {
-    addPeriod: dstAgnosticFn(safeIncrement ? incrementFn : addSeconds),
-    step: stepAmount
-  };
 }

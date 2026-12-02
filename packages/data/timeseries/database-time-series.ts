@@ -66,21 +66,14 @@ export class DatabaseTimeSeries extends TimeSeries {
 
   /** @internal */
   private _retentions: [SeriesModel, number][] = [];
-  /** @internal */
-  private _purgeTimer?: NodeJS.Timeout;
-
   public async onInit(): Promise<void> {}
 
-  public async onDestroy(): Promise<void> {
-    clearInterval(this._purgeTimer);
-    this._purgeTimer = undefined;
-  }
+  public async onDestroy(): Promise<void> {}
 
   /**
-   * Starts deleting the points older than the retention of their model, at once and every
-   * `timeseries.database.retentionInterval`.
+   * Reads the retention of every model, the points older than it deleted by the `timeseriesRetention` maintenance job.
    *
-   * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a retention or an interval that is not a duration.
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a retention that is not a duration of whole seconds.
    */
   public async register(models: SeriesModel[]): Promise<void> {
     this._retentions = models.flatMap((model) => {
@@ -95,31 +88,20 @@ export class DatabaseTimeSeries extends TimeSeries {
           ]
         : [];
     });
-
-    clearInterval(this._purgeTimer);
-    this._purgeTimer = undefined;
-    const interval = seconds(
-      databaseSeriesConfig.RETENTION_INTERVAL,
-      'retention interval'
-    );
-    if (
-      this._retentions.length === 0 ||
-      !databaseSeriesConfig.RETENTION_WORKER
-    ) {
-      return;
-    }
-
-    const run = () =>
-      void this.purge().catch((error) =>
-        logger.error(error, 'Cannot delete the expired time series points')
-      );
-    this._purgeTimer = setInterval(run, interval * 1000);
-    this._purgeTimer.unref();
-    run();
   }
 
   /**
-   * Deletes the points older than the retention of their model, of the models registered with a retention.
+   * Whether a model keeps its points for a time, so the `timeseriesRetention` maintenance job has something to do.
+   *
+   * @return {boolean} Whether a registered model has a retention.
+   */
+  public hasRetention(): boolean {
+    return this._retentions.length > 0;
+  }
+
+  /**
+   * Deletes the points older than the retention of their model, of the models registered with a retention. Run by the
+   * `timeseriesRetention` maintenance job.
    *
    * @param {Date} [now] - The time the retentions count back from.
    * @return {Promise<number>} The number of points deleted.
@@ -212,9 +194,10 @@ export class DatabaseTimeSeries extends TimeSeries {
   }
 }
 
-/** The seconds of a duration, checked to be one of whole seconds. */
-function seconds(duration: string, option: string): number {
-  const value = parseDuration(duration);
+/** The seconds of a duration, a string or the milliseconds of the config, checked to be one of whole seconds. */
+function seconds(duration: string | number, option: string): number {
+  const value =
+    typeof duration === 'number' ? duration / 1000 : parseDuration(duration);
   if (!value || !Number.isInteger(value)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,

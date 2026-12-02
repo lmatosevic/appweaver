@@ -27,6 +27,7 @@ import {
   securityConfig,
   turnstileConfig
 } from './security-config';
+import { JwtPayload } from '../types/http-auth';
 
 /** The action of the bot checks of each authentication route. */
 const CAPTCHA_ACTIONS: Record<CaptchaAuthRoute, string> = {
@@ -81,9 +82,12 @@ export function registerExchangeTokenRoute(server: Server): void {
       }
     },
     async (request, reply) => {
-      const { token, password } = request.body;
+      const { token, password, deviceToken } = request.body;
 
-      const authResponse = await authService.exchangeToken(token, password);
+      const authResponse = await authService.exchangeToken(token, password, {
+        deviceToken,
+        label: request.headers['user-agent']
+      });
 
       return reply.send(authResponse);
     }
@@ -137,9 +141,12 @@ export function authRoutes(server: Server): void {
       config: login.captcha
     },
     async (request, reply) => {
-      const { username, password } = request.body;
+      const { username, password, deviceToken } = request.body;
 
-      const authResponse = await authService.login(username, password);
+      const authResponse = await authService.login(username, password, {
+        deviceToken,
+        label: request.headers['user-agent']
+      });
 
       return reply.send(authResponse);
     }
@@ -173,8 +180,9 @@ export function authRoutes(server: Server): void {
         }
       }
     },
-    async (_, reply) => {
+    async (request, reply) => {
       const authUser = currentUser();
+      await authService.useRefreshToken(request.user as JwtPayload);
 
       const authResponse = await authService.generateAuthTokens(
         authUser,

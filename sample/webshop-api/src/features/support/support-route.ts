@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ErrorCode } from '@appweaver/common';
 import { AiPrompt, AiService, aiEventStream } from '@appweaver/ai';
 import { currentAuthUser, inject } from '@appweaver/core';

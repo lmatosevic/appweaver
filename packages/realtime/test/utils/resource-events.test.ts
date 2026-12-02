@@ -60,8 +60,9 @@ describe('resource-events', () => {
 
       expect(
         resourceEventActions({
+          actions: ['create'],
           defaults: { roles: ['staff'] },
-          find: { permissions: ['products.read'], exclude: true },
+          find: { permissions: ['products.read'] },
           create: { roles: ['admin'] },
           events: { actions: [...actions] }
         })

@@ -134,7 +134,7 @@ render.
 a `Type.String()` response and the produced MIME type, so the OpenAPI document describes it.
 
 ```ts
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { TemplateEngine, templateContentType } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { registerRoute } from '@appweaver/web';

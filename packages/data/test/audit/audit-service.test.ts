@@ -595,38 +595,34 @@ describe('audit-service', () => {
       expect(db.queries).toHaveLength(0);
     });
 
-    test('deletes the expired entries at once', async () => {
+    test('tells whether a category keeps its entries for a time', () => {
+      expect(service.hasRetention()).toBe(true);
+
+      configOverrides.AUDIT_RETENTION = 0;
+      expect(service.hasRetention()).toBe(false);
+
+      configOverrides.AUDIT_AUTH_RETENTION = '1d';
+      expect(service.hasRetention()).toBe(true);
+
+      configOverrides.AUDIT_ENABLED = false;
+      expect(service.hasRetention()).toBe(false);
+    });
+
+    test('deletes the expired entries in batches', async () => {
       configOverrides.AUDIT_RETENTION = '1d';
-      db.setResult('AuditLog', 'findMany', []);
+      let calls = 0;
+      db.setResult('AuditLog', 'findMany', () =>
+        calls++ === 0 ? [{ id: 'a' }, { id: 'b' }] : []
+      );
 
-      service.onReady();
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(db.lastQuery('findMany')).toBeDefined();
-    });
-
-    test('leaves the deletes to another instance without the retention worker', () => {
-      configOverrides.AUDIT_RETENTION_WORKER = false;
-
-      service.onReady();
-
-      expect(db.queries).toHaveLength(0);
-    });
-
-    test('logs a failed delete', async () => {
-      db.setResult('AuditLog', 'findMany', new Error('database down'));
-
-      service.onReady();
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(db.lastQuery('findMany')).toBeDefined();
+      expect(await service.purge(new Date(), 2)).toBe(2);
+      expect(calls).toBe(2);
+      expect(db.lastQuery('findMany').args.take).toBe(2);
     });
 
     test('runs no flush timer while nothing is buffered', () => {
       jest.useFakeTimers();
       try {
-        configOverrides.AUDIT_RETENTION_WORKER = false;
-
         service.onReady();
         expect(jest.getTimerCount()).toBe(0);
 
@@ -676,7 +672,7 @@ describe('audit-service', () => {
       configOverrides.AUDIT_FLUSH_INTERVAL = 'soon';
 
       expect(() => service.onReady()).toThrow(
-        "Audit log flush interval 'soon' is not a duration, i.e. 1h"
+        'AUDIT_FLUSH_INTERVAL: must be a duration, not "soon"'
       );
     });
   });

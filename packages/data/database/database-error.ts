@@ -280,7 +280,12 @@ function indexColumns(
   const table = model.config.tableName ?? model.name;
   const candidates: string[][] = [
     ...(model.config.unique ?? []).map((entry) =>
-      (Array.isArray(entry) ? entry : [entry]).map(stripOrder)
+      (Array.isArray(entry)
+        ? entry
+        : typeof entry === 'string'
+          ? [entry]
+          : (entry.fields ?? [])
+      ).map(stripOrder)
     ),
     ...Object.entries(model.config.scalars ?? {})
       .filter(([, scalar]) => scalar.unique)

@@ -1,5 +1,5 @@
 {
-  "moduleFileExtensions": ["js", "json", "ts"],
+  "moduleFileExtensions": ["js", "mjs", "json", "ts"],
   "rootDir": ".",
   "testEnvironment": "node",
   "setupFiles": ["<rootDir>/jest.setup.js"],
@@ -12,7 +12,7 @@
   "modulePathIgnorePatterns": ["<rootDir>/packages/[^/]+/dist/"],
   "transformIgnorePatterns": [],
   "transform": {
-    "^.+\\.(t|j)s$": [
+    "^.+\\.(t|m?j)s$": [
       "@swc/jest",
       {
         "jsc": {

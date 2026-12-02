@@ -1,8 +1,9 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import { ResourceModel } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { createSchemaModel } from '@appweaver/core';
 import { aggregateFields } from '../utils/aggregate-util';
+import { schemaModels } from './view-util';
 
 /** The schema name the numeric field operator object is registered under. */
 export const AGGREGATE_NUMERIC_SCHEMA_NAME = 'AggregateNumericOperators';
@@ -148,7 +149,7 @@ export function registerAggregateSelectSchemas(): void {
     name: AGGREGATE_DATE_SCHEMA_NAME
   });
 
-  for (const model of context.resource.models.values()) {
+  for (const model of schemaModels()) {
     createSchemaModel(buildAggregateSelectSchema(model), {
       name: aggregateSelectName(model.name)
     });
