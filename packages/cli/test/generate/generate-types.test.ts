@@ -16,6 +16,8 @@ jest.mock('prettier', () => ({
 }));
 
 import { generateTypes } from '../../generate/generate-types';
+import { createModel } from '@appweaver/data';
+import { linkModels, resetContext } from '@appweaver/testing';
 
 /** Creates a resource model with the typebox models used for type generation. */
 function model(name: string, readModel: any, config: any = {}): ResourceModel {
@@ -99,6 +101,28 @@ describe('generate-types', () => {
       expect(types).toContain('export type PostReplace = {');
       expect(types).toContain('export type PostRelationCreate = {');
       expect(types).toContain('export type PostRelationUpdate = {');
+    });
+
+    test('generates the types of the views of a model', async () => {
+      resetContext();
+      const post = createModel({
+        name: 'Post',
+        scalars: { title: { type: 'string' }, status: { type: 'string' } },
+        views: { public: { read: { omit: ['status'], audit: false } } }
+      });
+      linkModels();
+
+      const { types } = await generate({ Post: post });
+      resetContext();
+
+      expect(types).toContain('export type PostPublicSingle = {');
+      expect(types).toContain('export type PostPublicUpdate = {');
+      expect(types).toContain('export type PostPublic = PostPublicSingle;');
+      expect(types).toContain(
+        'export type PostPublicQuery = QueryFilter<PostPublic>;'
+      );
+      const single = types.slice(types.indexOf('export type PostPublicSingle'));
+      expect(single.slice(0, single.indexOf('};'))).not.toContain('status');
     });
 
     test('maps the scalar types to TypeScript types', async () => {

@@ -2,6 +2,7 @@ import { TObject, TProperties, TSchema, Type } from 'typebox';
 import {
   AnyJson,
   AuditFields,
+  callerSource,
   capitalize,
   Composite,
   ConfigurationError,
@@ -11,39 +12,40 @@ import {
   ErrorCode,
   FileField,
   GEO_FIELD_GEOMETRIES,
-  spatialColumns,
-  SpatialConfig,
   hasSoftDelete,
   IdField,
   InputType,
   isPlainObject,
   isRelationArray,
   isResourceAuthModel,
+  ModelViewConfig,
   Nullable,
   OperationConfig,
-  WriteOperation,
   OutputType,
   parseDuration,
   pickProperties,
   RelationConfig,
   RelationField,
+  RESOURCE_MODEL_EXTEND,
   RESOURCE_MODEL_RELINK,
   RESOURCE_MODEL_TYPE,
   RESOURCE_NAME,
+  RESOURCE_SOURCE,
   RESOURCE_TYPE,
   ResourceMarks,
   ResourceModel,
   ResourceModelConfig,
   ScalarField,
+  schemaNode,
   SchemaNode,
   SeriesConfig,
   softDeletePurgeAfter,
+  spatialColumns,
+  SpatialConfig,
   StringDate,
   StringEnum,
   VirtualConfig,
-  callerSource,
-  RESOURCE_SOURCE,
-  RESOURCE_MODEL_EXTEND
+  WriteOperation
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { define } from '@appweaver/core';
@@ -77,7 +79,7 @@ export function createModel<
 ): ResourceModel {
   let config = normalizeRelations(modelConfig);
   validateModelConfig(config);
-  const resourceModel = buildModel(config);
+  const resourceModel = buildModelWithViews(config);
   resourceModel[RESOURCE_SOURCE] = callerSource(createModel);
 
   logger.debug({ modelName: resourceModel.name }, 'Created resource model');
@@ -88,7 +90,7 @@ export function createModel<
   // model, which may not be loaded yet. Loaders call this hook once every model
   // is registered, so those references resolve against their final id type.
   resourceModel[RESOURCE_MODEL_RELINK] = () => {
-    Object.assign(resourceModel, buildModel(config));
+    Object.assign(resourceModel, buildModelWithViews(config));
   };
   // An extension of extendModel, merged into the config before the models are linked
   resourceModel[RESOURCE_MODEL_EXTEND] = (
@@ -96,10 +98,143 @@ export function createModel<
   ) => {
     config = normalizeRelations(merge(config));
     validateModelConfig(config);
-    Object.assign(resourceModel, buildModel(config));
+    Object.assign(resourceModel, buildModelWithViews(config));
   };
 
   return resourceModel;
+}
+
+/** The model and the models of its views, the narrower schemas of each view built like those of the model. */
+function buildModelWithViews(config: ResourceModelConfig): ResourceModel {
+  const model = buildModel(config);
+  const views = Object.entries(config.views ?? {});
+  if (views.length > 0) {
+    model.views = Object.fromEntries(
+      views.map(([view, viewConfig]) => {
+        const viewModel = buildModel(viewModelConfig(config, view, viewConfig));
+        viewModel.view = view;
+        return [view, viewModel];
+      })
+    );
+  }
+  return model;
+}
+
+/**
+ * The config of the model of a view, `<Model><View>`: the fields the view reads picked from those the model reads,
+ * the ones it writes from those the model creates and updates, its relations and files narrowed the same way.
+ */
+function viewModelConfig(
+  config: ResourceModelConfig,
+  view: string,
+  viewConfig: ModelViewConfig
+): ResourceModelConfig {
+  const auditFields = [
+    ...Object.entries({
+      updatedAt: true,
+      createdAt: true,
+      createdById: true,
+      ...(config.audit ?? {})
+    })
+      .filter(([, included]) => included)
+      .map(([name]) => name)
+  ];
+  const fields = [
+    'id',
+    ...Object.keys(config.scalars ?? {}),
+    ...Object.keys(config.relations ?? {}),
+    ...Object.keys(config.files ?? {}),
+    ...Object.keys(config.virtual ?? {}),
+    ...Object.keys(config.spatial ?? {}),
+    ...auditFields
+  ];
+  const narrow = (
+    names: string[],
+    operation: OperationConfig | undefined,
+    part: string
+  ) => {
+    for (const name of [
+      ...(operation?.pick ?? []),
+      ...(operation?.omit ?? [])
+    ]) {
+      if (!fields.includes(name)) {
+        throw new ConfigurationError(
+          ErrorCode.ConfigurationInvalid,
+          `The ${part} of the view '${view}' of ${config.name} names '${name}', not a field of the model`
+        );
+      }
+    }
+    return names.filter(
+      (name) =>
+        (!operation?.pick || operation.pick.includes(name)) &&
+        !operation?.omit?.includes(name)
+    );
+  };
+
+  const readable = narrow(
+    narrow(fields, config.read, 'read'),
+    viewConfig.read,
+    'read'
+  ).filter(
+    (name) => viewConfig.read?.audit !== false || !auditFields.includes(name)
+  );
+  const creatable = narrow(
+    narrow(fields, config.create, 'create'),
+    viewConfig.write,
+    'write'
+  );
+  const updatable = narrow(
+    narrow(fields, config.update, 'update'),
+    viewConfig.write,
+    'write'
+  );
+  const operations = {
+    ...(config.update?.operations ?? {}),
+    ...(viewConfig.write?.operations ?? {})
+  } as Record<string, WriteOperation[]>;
+
+  const relations = Object.fromEntries(
+    Object.entries(config.relations ?? {})
+      .filter(
+        ([name]) =>
+          readable.includes(name) ||
+          creatable.includes(name) ||
+          updatable.includes(name)
+      )
+      .map(([name, relation]) => [
+        name,
+        {
+          ...relation,
+          ...(readable.includes(name)
+            ? {}
+            : { output: { ...relation.output, type: 'none' as const } }),
+          ...(creatable.includes(name) || updatable.includes(name)
+            ? {}
+            : { input: { ...relation.input, type: 'none' as const } })
+        }
+      ])
+  );
+  const files = Object.fromEntries(
+    Object.entries(config.files ?? {}).filter(([name]) =>
+      readable.includes(name)
+    )
+  );
+
+  return {
+    ...config,
+    name: `${capitalize(config.name)}${capitalize(view)}`,
+    views: undefined,
+    relations,
+    files,
+    read: { pick: readable },
+    create: { pick: creatable },
+    update: {
+      pick: updatable,
+      operations: Object.fromEntries(
+        Object.entries(operations).filter(([name]) => updatable.includes(name))
+      )
+    }
+  };
 }
 
 function validateModelConfig(config: ResourceModelConfig): void {
@@ -746,7 +881,14 @@ function buildRelationsSchema(
 function buildRelationSchema(relation: RelationField): TSchema {
   const modelName = capitalize(relation.model);
   const modelRefName = `${modelName}Single`;
-  const omit = relation.output?.omit ?? [];
+  // A relation bound to a view of the related model reads its narrower shape: the output of the model without the
+  // fields the view leaves out, known once the related model is loaded (the relink of the models)
+  const omit = [
+    ...(relation.output?.omit ?? []),
+    ...(relation.output?.view
+      ? viewOmittedFields(modelName, relation.output.view)
+      : [])
+  ];
   // Computed by the TypeBox module the models are linked with, the reference resolved
   let relationType: TSchema = omit.length
     ? Type.Omit(Type.Ref(modelRefName), omit)
@@ -759,6 +901,30 @@ function buildRelationSchema(relation: RelationField): TSchema {
   return relation.required === false
     ? Type.Optional(relationType)
     : relationType;
+}
+
+/** The fields of the output of a model a view of it leaves out, none while the model is not loaded. */
+function viewOmittedFields(modelName: string, view: string): string[] {
+  const related = context.resource.models.get(modelName);
+  if (!related) {
+    return [];
+  }
+  const viewModel = related.views?.[view];
+  if (!viewModel) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `A relation reads the view '${view}' of ${modelName}, which the model does not declare`
+    );
+  }
+  const readable = viewModel.config.read?.pick ?? [];
+  const output = schemaNode(related.readOneModel);
+  const properties =
+    output.properties ?? output.$defs?.[`${modelName}Single`]?.properties ?? {};
+  return Object.keys(properties).filter(
+    (field) =>
+      !readable.includes(field) &&
+      !readable.includes(field.replace(/Count$/, ''))
+  );
 }
 
 function buildOutputModels(

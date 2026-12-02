@@ -1908,6 +1908,180 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
+export type PostPublicSingle = {
+  id: number;
+  uid: string;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  content?: string | null;
+  status?: ('Draft' | 'Published' | 'Archived') | null;
+  publishedAt?: Date | null;
+  featured: boolean;
+  viewCount: number;
+  author?: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    displayName?: string | null;
+    bio?: string | null;
+    website?: string | null;
+    byline: string;
+    updatedAt: Date;
+    createdAt: Date;
+    createdById?: number | null;
+    postsCount?: number;
+    pagesCount?: number;
+    roles?: Array<RoleSingle>;
+    avatar?: FileSingle | null;
+  } | null;
+  category?: CategorySingle | null;
+  tags?: Array<TagSingle>;
+  comments?: Array<CommentSingle>;
+  commentsCount?: number;
+  pinnedComment?: CommentSingle | null;
+  coverImage?: FileSingle | null;
+  galleryImages?: Array<FileSingle>;
+  galleryImagesCount?: number;
+};
+
+export type PostPublicMultiple = {
+  id: number;
+  uid: string;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  content?: string | null;
+  status?: ('Draft' | 'Published' | 'Archived') | null;
+  publishedAt?: Date | null;
+  featured: boolean;
+  viewCount: number;
+  author?: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    displayName?: string | null;
+    bio?: string | null;
+    website?: string | null;
+    byline: string;
+    updatedAt: Date;
+    createdAt: Date;
+    createdById?: number | null;
+    postsCount?: number;
+    pagesCount?: number;
+    roles?: Array<RoleSingle>;
+    avatar?: FileSingle | null;
+  } | null;
+  category?: CategorySingle | null;
+  tags?: Array<TagSingle>;
+  commentsCount?: number;
+  coverImage?: FileSingle | null;
+  galleryImagesCount?: number;
+};
+
+export type PostPublicCreate = {};
+
+export type PostPublicUpdate = {};
+
+export type PostPublicReplace = {};
+
+export type PostPublic = PostPublicSingle;
+
+export type PostPublicQuery = QueryFilter<PostPublic>;
+
+export type PostPublicSort = QuerySort<PostPublicMultiple>;
+
+export type UserPublicSingle = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  displayName?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  byline: string;
+  updatedAt: Date;
+  createdAt: Date;
+  createdById?: number | null;
+  postsCount?: number;
+  pagesCount?: number;
+  roles?: Array<RoleSingle>;
+  avatar?: FileSingle | null;
+};
+
+export type UserPublicMultiple = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  displayName?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  byline: string;
+  updatedAt: Date;
+  createdAt: Date;
+  createdById?: number | null;
+  postsCount?: number;
+  pagesCount?: number;
+  roles?: Array<RoleSingle>;
+  avatar?: FileSingle | null;
+};
+
+export type UserPublicCreate = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  displayName?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  enabled?: boolean;
+  password: string;
+  roles: Array<
+    | {
+        id: number;
+      }
+    | number
+  >;
+};
+
+export type UserPublicUpdate = {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  displayName?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  enabled?: boolean;
+  password?: string;
+  roles?: Array<
+    | {
+        id: number;
+      }
+    | number
+  >;
+};
+
+export type UserPublicReplace = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  displayName?: string | null;
+  bio?: string | null;
+  website?: string | null;
+  enabled?: boolean;
+  password?: string;
+  roles: Array<
+    | {
+        id: number;
+      }
+    | number
+  >;
+};
+
+export type UserPublic = UserPublicSingle;
+
+export type UserPublicQuery = QueryFilter<UserPublic>;
+
+export type UserPublicSort = QuerySort<UserPublicMultiple>;
+
 declare module '@appweaver/common' {
   interface ResourceRegistry {
     Category: {

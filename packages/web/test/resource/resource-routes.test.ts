@@ -10,12 +10,12 @@ import {
   TurnstileError
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
-import { define } from '@appweaver/core';
-import { createModel, FileService } from '@appweaver/data';
+import { define, injectModel } from '@appweaver/core';
+import { createModel, currentView, FileService } from '@appweaver/data';
 import { resourceRoutes } from '../../resource/resource-routes';
 import { errorHandler } from '../../errors/error-handler';
 import { ERROR_CODES_EXTENSION, ProblemDetailsSchema } from '../../errors';
-import { createSchema } from '../../resource/resource-schema';
+import { createSchema, viewModel } from '../../resource/resource-schema';
 import schemas from '../../server/schemas';
 import { resetContext } from '@appweaver/testing';
 import { linkModels } from '@appweaver/testing';
@@ -249,6 +249,88 @@ describe('resource-routes', () => {
     delete (common as any).configOverrides.SECURITY_TURNSTILE_ENABLED;
     delete (common as any).configOverrides.RESOURCE_BULK_MAX_ITEMS;
     delete (common as any).configOverrides.RESOURCE_BULK_RETURN_RECORDS;
+  });
+
+  describe('routes of a view', () => {
+    let calls: (string | undefined)[];
+
+    beforeEach(async () => {
+      resetContext();
+      createModel({
+        name: 'Post',
+        scalars: {
+          title: { type: 'string' },
+          views: { type: 'int' },
+          publishedAt: { type: 'dateTime' }
+        },
+        views: {
+          public: {
+            read: { omit: ['publishedAt'], audit: false },
+            write: { pick: ['views'] }
+          }
+        }
+      });
+      linkModels();
+      calls = [];
+      const record = (method: string) =>
+        jest.fn(async () => {
+          calls.push(`${method}:${currentView()}`);
+          return method === 'query' ? queryResponse : postResponse;
+        });
+      service = {
+        ...service,
+        query: record('query'),
+        update: record('update'),
+        find: record('find')
+      } as any;
+      context.resource.services.set('Post', service as any);
+      app = await server({
+        view: 'public',
+        actions: ['find', 'query', 'update']
+      });
+    });
+
+    test('answers the fields of the view, through it', async () => {
+      const response = await app!.inject({ method: 'GET', url: '/posts/1' });
+
+      expect(response.json()).toEqual({ id: 1, title: 'Title', views: 1 });
+      expect(calls).toEqual(['find:public']);
+    });
+
+    test('writes the fields of the view only', async () => {
+      const allowed = await app!.inject({
+        method: 'PATCH',
+        url: '/posts/1',
+        payload: { views: 2 }
+      });
+      const refused = await app!.inject({
+        method: 'PATCH',
+        url: '/posts/1',
+        payload: { title: 'Renamed' }
+      });
+
+      expect(allowed.statusCode).toBe(200);
+      expect(refused.statusCode).toBe(400);
+      expect(calls).toEqual(['update:public']);
+    });
+
+    test('filters by the fields the view reads only', async () => {
+      const allowed = await request('POST', '/posts/query', {
+        filter: { title: 'news' }
+      });
+      const refused = await request('POST', '/posts/query', {
+        filter: { publishedAt: { _gt: '2026-01-01' } }
+      });
+
+      expect(allowed.status).toBe(200);
+      expect(refused.status).toBe(400);
+    });
+
+    test('refuses a view the model does not declare', () => {
+      expect(() => viewModel(injectModel('Post'), 'admin')).toThrow(
+        "The model Post has no view 'admin', only public"
+      );
+    });
   });
 
   describe('resourceRoutes', () => {

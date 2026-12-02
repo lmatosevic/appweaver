@@ -4,10 +4,11 @@ import fastifyPlugin from 'fastify-plugin';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUI from '@fastify/swagger-ui';
 import {
-  CONFIG_NAME,
-  isArray,
   appConfig,
-  errorCodeName
+  capitalize,
+  CONFIG_NAME,
+  errorCodeName,
+  isArray
 } from '@appweaver/common';
 import { storageConfig } from '@appweaver/core';
 import { healthCheckConfig } from '../health/health-check-config';
@@ -349,7 +350,10 @@ function addConfig(document: any): any {
 
   document[`x-${CONFIG_NAME}-config`] = {
     resourcePaths: [...context.resource.routes.values()].map((r) => ({
-      name: r.config.modelName,
+      // The routes of a view are a resource of their own, `PostPublic`
+      name: r.config.view
+        ? `${capitalize(r.config.modelName)}${capitalize(r.config.view)}`
+        : r.config.modelName,
       basePath: normalizePath(r.basePath)
     })),
     routePrefixes: {

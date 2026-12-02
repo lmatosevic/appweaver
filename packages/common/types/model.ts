@@ -209,6 +209,8 @@ export type RelationOutput = {
   /** Fields of the related model left out of this relation only, while its own routes keep them, i.e. the email of
    * the author of a public post: `omit: ['email', 'phone']` */
   omit?: string[];
+  /** A view of the related model whose shape this relation reads, i.e. `public` (see `ModelViewConfig`) */
+  view?: string;
 };
 
 export type RelationType =
@@ -386,6 +388,23 @@ export type UpdateOperationConfig<F extends string = string> =
      * `{ viewCount: { increment: 1 } }`; a field left out accepts `set` only, its value */
     operations?: Partial<Record<F, WriteOperation[]>>;
   };
+
+/**
+ * A named view of a model: a static projection reading and writing fewer fields, for one audience. Its schemas are
+ * those of the model narrowed (`PostPublic`, `PostPublicSingle`, ...), and the routes, policies, relations, MCP tools
+ * and resource events bind to it by its name. A view only removes fields, never adds them.
+ *
+ * @example
+ * views: {
+ *   public: { read: { omit: ['status'], audit: false }, write: { pick: ['viewCount'], operations: { viewCount: ['increment'] } } }
+ * }
+ */
+export type ModelViewConfig<F extends string = string> = {
+  /** The fields it reads, within the `read` of the model; `audit: false` leaves the audit fields out */
+  read?: OperationConfig<F> & { audit?: boolean };
+  /** The fields it writes, within the `create` and `update` of the model, and their write operations */
+  write?: UpdateOperationConfig<F>;
+};
 
 export type VirtualInput<T = any> = {
   /** Which operations accept this virtual field */
@@ -590,6 +609,8 @@ export type ResourceModelConfig<
    * automatically unless an index or unique constraint already leads with
    * them. */
   index?: IndexConfig;
+  /** Named views of the model, each a narrower projection for one audience (see `ModelViewConfig`) */
+  views?: Record<string, ModelViewConfig<NoInfer<S | R | F | V | G | E>>>;
   /** Columns computed by the database, never part of the API (see `GeneratedColumn`) */
   generatedColumns?: Record<string, GeneratedColumn>;
   /** Unique constraint definitions, in the same shape as `index`. Use the

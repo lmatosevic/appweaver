@@ -66,8 +66,12 @@ export type ResourceMarks = {
 };
 
 export type ResourceModel = ResourceMarks & {
-  /** Model name in singular with the first capital letter (e.g., Model) */
+  /** Model name in singular with the first capital letter (e.g., Model), of a view its model and view (`PostPublic`) */
   name: string;
+  /** The views of the model by their names, each a model of the narrower schemas (see `ModelViewConfig`) */
+  views?: Record<string, ResourceModel>;
+  /** The name of the view, on the model of a view */
+  view?: string;
   /** Received model config from default export */
   config: ResourceModelConfig;
   /** Primary key schema (`{ id }`), used for the route path parameter and for

@@ -9,6 +9,7 @@ import {
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { createSchemaModel } from '@appweaver/core';
+import { relatedSchemaName, schemaModels } from './view-util';
 
 /**
  * Resolves the schema name the query sort object of a model is registered under.
@@ -117,7 +118,7 @@ export function buildQuerySortSchema(model: ResourceModel): TObject {
  * cheap.
  */
 export function registerQuerySortSchemas(): void {
-  for (const model of context.resource.models.values()) {
+  for (const model of schemaModels()) {
     createSchemaModel(buildQuerySortSchema(model), {
       name: querySortName(model.name)
     });

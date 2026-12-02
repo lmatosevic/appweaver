@@ -2,6 +2,8 @@ import { TObject, TSchema, Type } from 'typebox';
 import {
   AGGREGATE_INTERVAL_PATTERN,
   camelToSnakeCase,
+  ConfigurationError,
+  ErrorCode,
   RealtimeAccess,
   ResourceMcpAction,
   ResourceMcpConfig,
@@ -15,7 +17,8 @@ import { context } from '@appweaver/core/internal';
 import {
   AggregateDateSchema,
   AggregateNumericSchema,
-  projectRecord
+  projectRecord,
+  runInView
 } from '@appweaver/data';
 import { routeAccess } from '@appweaver/web';
 import { mcpConfig } from '../config';
@@ -59,12 +62,28 @@ function buildTools(routes: ResourceRoutesConfig): McpTool[] | undefined {
   if (!config) {
     return [];
   }
-  const model = injectModel(routes.modelName, false);
-  if (!model) {
+  const base = injectModel(routes.modelName, false);
+  if (!base) {
     return undefined;
   }
+  // The tools of the routes of a view read and write its narrower shape, through its policy
+  const model = routes.view ? base.views?.[routes.view] : base;
+  if (!model) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The MCP tools of ${base.name} name the view '${routes.view}', which the model does not declare`
+    );
+  }
   return [...mcpActions(routes)].map(([action, { access, description }]) =>
-    resourceTool(model, config, action, access, description)
+    resourceTool(
+      model,
+      config,
+      action,
+      access,
+      description,
+      base.name,
+      routes.view
+    )
   );
 }
 
@@ -97,9 +116,11 @@ function resourceTool(
   config: ResourceMcpConfig,
   action: ResourceMcpAction,
   access: RealtimeAccess,
-  description?: string
+  description?: string,
+  modelName: string = model.name,
+  view?: string
 ): McpTool {
-  const service = () => injectService(model.name as never) as any;
+  const service = () => injectService(modelName as never) as any;
   const project = (record: unknown) => projectResult(model, record, config);
   const id = idSchema(model);
   const visible = fields(model, config.exclude);
@@ -115,12 +136,12 @@ function resourceTool(
     readOnly: READ_ACTIONS.has(action),
     destructive: action === 'update' || action === 'delete',
     access,
-    call,
+    call: (...args) => runInView(view, () => call(...args)),
     cache:
       READ_ACTIONS.has(action) && config.cache !== false
         ? {
             ttl: typeof config.cache === 'number' ? config.cache : undefined,
-            modelName: model.name
+            modelName
           }
         : undefined
   });

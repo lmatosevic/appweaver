@@ -25,9 +25,10 @@ import {
   hasFileVersioning,
   maxFileSize,
   resourceConfig,
-  resourceETag
+  resourceETag,
+  runInView
 } from '@appweaver/data';
-import { createSchema } from './resource-schema';
+import { createSchema, viewModel } from './resource-schema';
 import { parseJsonParams, queryRouteMethods } from './utils/query-params-util';
 import {
   resolveRouteConfig,
@@ -77,6 +78,7 @@ export function resourceRoutes(
   routesConfig: Omit<ResourceRoutesConfig, 'modelName' | 'path'> = {}
 ): (server: Server) => void {
   const actions = resourceActions(routesConfig);
+  const view = routesConfig.view;
   const routeConfig = (
     configName: ResourceRouteName
   ): FullRouteConfig | undefined => {
@@ -177,11 +179,15 @@ export function resourceRoutes(
       {
         maxPoints: routeConfig('seriesWrite')?.maxPoints,
         allowDirect: routeConfig('seriesWrite')?.allowDirect
-      }
+      },
+      view
     );
 
-    const service = injectService(name);
-    const resourceModel = injectModel(name);
+    // The calls of the routes of a view run through it, so its policy applies beside the one of the model
+    const service = viewService(injectService(name), view);
+    const resourceModel = view
+      ? viewModel(injectModel(name), view)
+      : injectModel(name);
 
     const routeAuth = (config: RouteConfig | undefined) =>
       [
@@ -631,4 +637,20 @@ function sendVersioned(reply: FastifyReply, resource: unknown): FastifyReply {
     void reply.header('etag', tag);
   }
   return reply.send(resource);
+}
+
+/** A service whose calls run through a view (`runInView`), the service itself without one. */
+function viewService<T extends object>(service: T, view?: string): T {
+  if (!view) {
+    return service;
+  }
+  return new Proxy(service, {
+    get: (target, property, receiver) => {
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function'
+        ? (...args: unknown[]) =>
+            runInView(view, () => value.apply(target, args))
+        : value;
+    }
+  });
 }

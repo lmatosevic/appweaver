@@ -1,5 +1,5 @@
 import { configOverrides } from '@appweaver/common';
-import { createModel } from '@appweaver/data';
+import { createModel, currentView } from '@appweaver/data';
 import { linkModels, resetContext } from '@appweaver/testing';
 import { context } from '@appweaver/core/internal';
 import { resourceTools } from '../../tools/resource-tools';
@@ -41,6 +41,48 @@ describe('resource-tools', () => {
         ['post_aggregate', true, false],
         ['post_create', false, false]
       ]);
+    });
+
+    test('builds the tools of the routes of a view, read and called through it', async () => {
+      createModel({
+        name: 'Note',
+        scalars: { title: { type: 'string' }, body: { type: 'string' } },
+        views: { brief: { read: { pick: ['id', 'title'] } } }
+      } as any);
+      linkModels();
+      const find = jest.fn(async () => {
+        expect(currentView()).toBe('brief');
+        return { id: 1, title: 'Hi', body: 'Long' };
+      });
+      context.resource.services.set('Note', { find } as any);
+      context.resource.routes.set('NoteBrief', {
+        config: {
+          modelName: 'Note',
+          view: 'brief',
+          mcp: { actions: ['find'] }
+        },
+        basePath: 'brief/notes',
+        handler: () => {}
+      });
+
+      const noteTool = tool('note_brief_find');
+      expect(await noteTool.call({ id: 1 }, ctx)).toEqual({
+        id: 1,
+        title: 'Hi'
+      });
+      expect(find).toHaveBeenCalledWith(1);
+      expect(noteTool.cache?.modelName).toBe('Note');
+
+      context.resource.routes.set('NoteOther', {
+        config: {
+          modelName: 'Note',
+          view: 'other',
+          mcp: { actions: ['find'] }
+        },
+        basePath: 'other/notes',
+        handler: () => {}
+      });
+      expect(() => resourceTools()).toThrow("the view 'other'");
     });
 
     test('takes the access of the config or of an action, and their descriptions', () => {

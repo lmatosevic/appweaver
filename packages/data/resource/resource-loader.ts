@@ -1,19 +1,20 @@
 import { TSchema } from 'typebox';
 import {
   capitalize,
-  RESOURCE_NAME,
+  createLogger,
   findFilesByPattern,
   importModule,
   IResourceService,
   isResourceModel,
   isResourcePolicy,
   isResourceService,
-  createLogger,
+  linkSchemas,
+  relinkResourceModels,
+  RESOURCE_NAME,
   ResourceModel,
   resourceModelProps,
   ResourcePolicyConfig,
-  relinkResourceModels,
-  linkSchemas
+  withViews
 } from '@appweaver/common';
 import { resourceConfig } from './resource-config';
 import { validateFileNamePatterns } from '../utils/file-util';
@@ -137,7 +138,7 @@ async function loadModels(
 
   // Map model variants to schemas using their corresponding suffixes
   const resourceModels: Record<string, TSchema> = {};
-  for (const model of Object.values(models)) {
+  for (const model of withViews(Object.values(models))) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       resourceModels[`${model.name}${suffix}`] = model[property];
     }
@@ -147,7 +148,7 @@ async function loadModels(
   const linked = linkSchemas(resourceModels);
 
   // Apply the linked models back to the resource schema definitions
-  for (const model of Object.values(models)) {
+  for (const model of withViews(Object.values(models))) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       (model as unknown as Record<string, TSchema>)[property] =
         linked[`${model.name}${suffix}`];

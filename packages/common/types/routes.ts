@@ -248,8 +248,11 @@ export type ResourceAction =
 export type ResourceRoutesConfig = {
   /** Resource model name */
   modelName: ModelName;
-  /** URL path prefix for this resource */
+  /** URL path prefix for this resource, `<view>/<plural model>` by default for a view */
   path?: string;
+  /** The view of the model the routes read and write through, its schemas, filters and policy (see
+   * `ModelViewConfig`); the model itself without one */
+  view?: string;
   /** The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and
    * `delete`, i.e. `['crud', 'export']` or `['find', 'query']`. The file and time series routes follow the fields of
    * the model. Default: `['crud']` */

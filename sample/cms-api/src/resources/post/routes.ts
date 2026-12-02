@@ -46,3 +46,14 @@ export default createRoutes({
     maxLimit: 20
   }
 });
+
+// The public site reads the posts through their public view, cached for everyone
+export const publicPostRoutes = createRoutes({
+  modelName: 'Post',
+  view: 'public',
+  actions: ['find', 'query'],
+  defaults: {
+    public: true,
+    cache: { ttl: 60_000 }
+  }
+});

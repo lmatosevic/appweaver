@@ -39,6 +39,7 @@ import {
 } from '@appweaver/common';
 import { resourceConfig } from './resource-config';
 import {
+  currentAuthUser,
   inject,
   injectModel,
   injectService,
@@ -85,6 +86,7 @@ import {
   truncateToUnit
 } from './utils/aggregate-util';
 import { assertVersion } from './utils/version-util';
+import { viewPolicy } from './view-scope';
 import {
   aggregateDialect,
   aggregateStatement,
@@ -1325,7 +1327,21 @@ export abstract class ResourceService<
     action: Exclude<ActionType, 'create'>,
     data: any
   ): Promise<any> {
-    return arePoliciesSkipped() ? {} : this.readRestrictions(action, data);
+    if (arePoliciesSkipped()) {
+      return {};
+    }
+    const restrictions = await this.readRestrictions(action, data);
+    // The policy of the view of the call restricts the reads further
+    const view = viewPolicy(this._client.name)?.readRestrictions;
+    const viewRestrictions = view
+      ? await view(currentAuthUser() ?? null, data, action)
+      : undefined;
+    if (!viewRestrictions || Object.keys(viewRestrictions).length === 0) {
+      return restrictions;
+    }
+    return Object.keys(restrictions ?? {}).length === 0
+      ? viewRestrictions
+      : { AND: [restrictions, viewRestrictions] };
   }
 
   /**
@@ -1338,7 +1354,14 @@ export abstract class ResourceService<
     action: 'create' | 'update',
     data: any
   ): Promise<Partial<Create & Update>> {
-    return arePoliciesSkipped() ? {} : this.writeRestrictions(action, data);
+    if (arePoliciesSkipped()) {
+      return {};
+    }
+    const view = viewPolicy(this._client.name)?.writeRestrictions;
+    return {
+      ...(await this.writeRestrictions(action, data)),
+      ...((view && (await view(currentAuthUser() ?? null, data, action))) ?? {})
+    };
   }
 
   /**
@@ -1352,7 +1375,12 @@ export abstract class ResourceService<
     action: ActionType,
     resource: ReadOne
   ): Promise<boolean> {
-    if (arePoliciesSkipped() || (await this.checkAccess(action, resource))) {
+    const view = viewPolicy(this._client.name)?.checkAccess;
+    if (
+      arePoliciesSkipped() ||
+      ((await this.checkAccess(action, resource)) &&
+        (!view || (await view(currentAuthUser() ?? null, resource, action))))
+    ) {
       return true;
     }
     logger.debug(

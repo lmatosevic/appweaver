@@ -925,6 +925,44 @@ and the `minimum` and `maximum` of the field are not checked against the result.
 the `<Model>Replace` input (`PUT`). A service call takes the same form,
 `injectService('Post').update(id, { viewCount: { increment: 1 } })`, and the hooks receive it as sent.
 
+### Views
+
+A model declares named views, each a narrower projection for one audience: the fields it reads (within the `read` of
+the model, `audit: false` leaving the audit fields out) and the fields it writes (within its `create` and `update`),
+with their write operations. A view only removes fields, never adds them. The model itself is the full shape.
+
+```ts
+export default createModel({
+  name: 'Post',
+  scalars: { /* defined once */ },
+  views: {
+    public: {
+      read: { omit: ['seo', 'status'], audit: false },
+      write: { pick: ['viewCount'], operations: { viewCount: ['increment'] } }
+    }
+  }
+});
+```
+
+A view has the schemas of the model under its own names (`PostPublic`, `PostPublicSingle`, `PostPublicCreate`,
+`PostPublicQueryFilter`, ...), and `weaver generate` writes its types (`PostPublic`, `PostPublicUpdate`,
+`PostPublicQuery`, `PostPublicSort`). What binds to it:
+
+- **Routes**: `createRoutes({ modelName: 'Post', view: 'public', ... })` registers routes of their own (at
+  `public/posts` unless `path` is set) answering the shape of the view, taking only the fields it writes, and
+  filtering and sorting only by the fields it reads. They are a resource of their own in the OpenAPI document and the
+  generated client. Their resource events stay on the routes of the model (`events` is refused on a view).
+- **Policy**: `createPolicy({ modelName: 'Post', view: 'public', readRestrictions, checkAccess, writeRestrictions })`
+  applies on the calls through the view beside the policy of the model: both read restrictions apply, both access
+  checks must allow, the write restrictions of the view are merged over those of the model. In code,
+  `runInView('public', () => service.query(...))` of `@appweaver/data` calls the service through a view, and
+  `currentView()` tells the view of the current call.
+- **Relations**: `output: { type: 'always', view: 'public' }` reads the related record through a view of its model,
+  i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter of the relation is
+  the one of the view.
+- **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape and
+  calling through it.
+
 ### Export config
 
 Configure CSV export behavior per field:

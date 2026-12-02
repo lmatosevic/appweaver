@@ -35,7 +35,7 @@ import { parseDurationMs } from './unit-util';
  */
 export const resourceModelProps: Record<
   string,
-  Exclude<keyof ResourceModel, 'name' | 'config' | symbol>
+  Exclude<keyof ResourceModel, 'name' | 'config' | 'views' | 'view' | symbol>
 > = {
   '': 'readModel',
   Single: 'readOneModel',
@@ -53,6 +53,19 @@ export const resourceModelProps: Record<
   FileDelete: 'fileDeleteModel',
   FileVersionDelete: 'fileVersionDeleteModel'
 };
+
+/**
+ * The models and the models of their views, whose schemas are registered beside those of the models.
+ *
+ * @param {Iterable<ResourceModel>} models - The models.
+ * @return {ResourceModel[]} The models, each followed by its views.
+ */
+export function withViews(models: Iterable<ResourceModel>): ResourceModel[] {
+  return [...models].flatMap((model) => [
+    model,
+    ...Object.values(model.views ?? {})
+  ]);
+}
 
 /**
  * Links the schemas of the models, each referencing the others by name: every schema becomes `{ $defs, $ref }`, the

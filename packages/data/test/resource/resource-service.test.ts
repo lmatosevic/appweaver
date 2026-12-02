@@ -9,6 +9,9 @@ import { define, CacheService } from '@appweaver/core';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { ErrorCode } from '@appweaver/common';
 import { createModel } from '../../factory/create-model';
+import { createPolicy } from '../../factory/create-policy';
+import { runInView } from '../../resource/view-scope';
+import { context } from '@appweaver/core/internal';
 import { ResourceService } from '../../resource/resource-service';
 import { AuditService } from '../../audit/audit-service';
 import { FileService } from '../../storage/file-service';
@@ -106,6 +109,50 @@ describe('resource-service', () => {
       expect(() => new MissingService()).toThrow(
         'ResourceService initialized with invalid model name: Missing'
       );
+    });
+  });
+
+  describe('views', () => {
+    test('applies the policy of the view of the call beside the one of the model', async () => {
+      createPolicy({
+        modelName: 'Post',
+        readRestrictions: () => ({ deleted: false }),
+        checkAccess: () => true
+      });
+      createPolicy({
+        modelName: 'Post',
+        view: 'public',
+        readRestrictions: () => ({ status: 'Published' }),
+        checkAccess: (_user, post: any) => post.title !== 'Secret',
+        writeRestrictions: () => ({ views: 0 })
+      });
+      class ViewPostService extends ResourceService<any> {
+        constructor() {
+          super('Post');
+        }
+        protected async readRestrictions(action: any, data: any) {
+          const policy = context.resource.policies.get('Post')!;
+          return policy.readRestrictions!(null, data, action);
+        }
+      }
+      const posts = new ViewPostService();
+      db.setResult('Post', 'findMany', []);
+
+      await runInView('public', () => posts.query({}));
+      expect(JSON.stringify(db.lastQuery('findMany').args.where)).toContain(
+        '"status":"Published"'
+      );
+
+      await posts.query({});
+      expect(JSON.stringify(db.lastQuery('findMany').args.where)).not.toContain(
+        'Published'
+      );
+
+      db.setResult('Post', 'findFirst', { id: 1, title: 'Secret' });
+      await expect(
+        runInView('public', () => posts.find(1))
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
+      await expect(posts.find(1)).resolves.toMatchObject({ id: 1 });
     });
   });
 

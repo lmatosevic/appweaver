@@ -43,6 +43,21 @@ export default createAuthModel({
       hidden: true
     }
   },
+  // What anyone sees of an author, i.e. through the author of a post
+  views: {
+    public: {
+      read: {
+        omit: [
+          'email',
+          'phone',
+          'verifiedEmail',
+          'verifiedPhone',
+          'enabled',
+          'logoutAt'
+        ]
+      }
+    }
+  },
   relations: {
     posts: {
       model: 'Post',

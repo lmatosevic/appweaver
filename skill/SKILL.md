@@ -428,6 +428,11 @@ can be a definition with a `type` and `ops` (PostgreSQL), a `where` (partial ind
 `generatedColumns` declares the columns PostgreSQL computes, i.e. a `tsvector` for a full-text search; both are
 described in [resources.md](references/resources.md#index-config).
 
+`views` declares named projections of a model for one audience (`public: { read: { omit: ['seo'], audit: false },
+write: { pick: ['viewCount'] } }`), bound by `createRoutes({ modelName, view })`, `createPolicy({ modelName, view })`
+(composed with the policy of the model), a relation `output: { view: 'public' }` and the MCP tools of the routes; see
+[resources.md](references/resources.md#views).
+
 Set `softDelete: true` to keep deleted records in the database, marked by the `deletedAt` and `deletedById` columns,
 instead of removing them. Soft deleted records are hidden from every read, so the API behaves exactly as after a real
 delete, and a record can only be restored manually in the database. The relations cascading on delete are soft deleted
