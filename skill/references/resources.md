@@ -992,6 +992,60 @@ index: [['status', '-createdAt']]; // @@index([status, createdAt(sort: Desc)])
 
 The prefix is part of the index identity, so `['createdAt', '-createdAt']` emits two separate indexes.
 
+An entry can also be a definition with options:
+
+```ts
+index: [
+  { fields: ['title'], type: 'gin', ops: 'gin_trgm_ops' },              // @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  { fields: ['-publishedAt'], where: `"status" = 'Published'` },        // a partial index
+  { expression: 'lower("email")', name: 'User_email_lower_idx' }        // an expression index
+];
+unique: [{ fields: ['slug'], where: '"deletedAt" IS NULL' }];           // unique among the live records
+```
+
+| Option       | Description                                                                                                     |
+|--------------|-----------------------------------------------------------------------------------------------------------------|
+| `fields`     | The indexed fields, with their `-`/`+` order prefix                                                             |
+| `type`       | `btree`, `hash`, `gin`, `gist`, `brin` or `spgist`, PostgreSQL only                                             |
+| `ops`        | The operator class of every field, PostgreSQL only (`gin_trgm_ops` with the `pg_trgm` extension)                |
+| `where`      | The SQL condition of a partial index (PostgreSQL, SQLite, SQL Server), the `partialIndexes` preview of Prisma   |
+| `expression` | A SQL expression indexed instead of the fields (PostgreSQL, SQLite), with `type`, `ops`, `where` and `name`     |
+| `name`       | The name of the index in the database                                                                           |
+
+Prisma has no expression index, so `weaver generate` writes them into the repeatable SQL migration
+`database/sql/indexes/generated.sql`, which `weaver migrate` applies ([database.md](./database.md#sql-migrations)).
+An index removed from a model stays in the database until a SQL migration drops it.
+
+### Generated columns
+
+`generatedColumns` declares columns PostgreSQL computes from the others (`GENERATED ALWAYS AS (...) STORED`), i.e. the
+`tsvector` of a full-text search. They never reach the API, its filters or its types: raw SQL and the indexes read them.
+
+```ts
+createModel({
+  name: 'Product',
+  scalars: { name: { type: 'string' }, description: { type: 'string', required: false } },
+  generatedColumns: {
+    search: {
+      dbType: 'tsvector',
+      expression: `to_tsvector('simple', "name" || ' ' || coalesce("description", ''))`
+    }
+  },
+  index: [{ expression: '"search"', type: 'gin', name: 'Product_search_idx' }]
+});
+```
+
+Prisma cannot create a generated column, so `weaver generate` writes it into `database/sql/columns/generated.sql`,
+applied by `weaver migrate`. Once the database has it, the next `weaver generate` reads its expression back as the
+database renders it (`prisma db pull`) and declares it in the Prisma schema, so Prisma never drops it, with the index of
+the column by its name. The workflow of a new column is `weaver generate`, `weaver migrate`, then `weaver generate`
+again; `weaver migration check` then reports no migration. Query it with raw SQL:
+
+```ts
+const products = await injectService('Product').client.$queryRaw`
+  SELECT id, name FROM "Product" WHERE search @@ plainto_tsquery('simple', ${text}) LIMIT 20`;
+```
+
 Every foreign key column (relation `<name>Id` columns, `createdById` and `deletedById`) is indexed automatically, since
 PostgreSQL and SQLite do not index them on their own. A foreign key is skipped when it is already unique (`oneToOne`
 relations and file fields) or when an explicit `index` or `unique` entry leads with it, so

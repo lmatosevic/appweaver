@@ -487,7 +487,49 @@ export type SeriesConfig<K extends string = string> = {
  * default order is used. */
 export type IndexField = string;
 
-export type IndexConfig = (IndexField | IndexField[])[];
+/** The access method of a PostgreSQL index. */
+export type IndexType = 'btree' | 'hash' | 'gin' | 'gist' | 'brin' | 'spgist';
+
+/**
+ * An index with options: the fields or a SQL expression it indexes, its type and operator class (PostgreSQL), and the
+ * condition of a partial index (PostgreSQL, SQLite, SQL Server).
+ *
+ * @example
+ * index: [
+ *   { fields: ['title'], type: 'gin', ops: 'gin_trgm_ops' },
+ *   { fields: ['publishedAt'], where: `"status" = 'Published'` },
+ *   { expression: 'lower("email")', name: 'User_email_lower_idx' }
+ * ]
+ */
+export type IndexDefinition = {
+  /** The indexed fields, prefixed with `-` or `+` for their order */
+  fields?: IndexField[];
+  /** A SQL expression indexed instead of the fields, created by a generated SQL migration (PostgreSQL, SQLite) */
+  expression?: string;
+  /** The access method, PostgreSQL only (default: `btree`) */
+  type?: IndexType;
+  /** The operator class of every field, PostgreSQL only, i.e. `gin_trgm_ops` */
+  ops?: string;
+  /** The SQL condition of a partial index, i.e. `"deletedAt" IS NULL` */
+  where?: string;
+  /** The name of the index in the database */
+  name?: string;
+};
+
+export type IndexConfig = (IndexField | IndexField[] | IndexDefinition)[];
+
+/**
+ * A column the database computes from the other columns of the record (`GENERATED ALWAYS AS (...) STORED`), i.e. the
+ * `tsvector` of a full-text search, PostgreSQL only. It never reaches the API, its filters or its types: raw SQL and
+ * the indexes read it. A SQL migration of `weaver generate` adds it, and the Prisma schema declares it with the
+ * expression as the database renders it, read back by `weaver generate`, so Prisma never drops it.
+ */
+export type GeneratedColumn = {
+  /** The type of the column, i.e. `tsvector` */
+  dbType: string;
+  /** The SQL expression computing it, i.e. `to_tsvector('simple', coalesce("title", ''))` */
+  expression: string;
+};
 
 export type Model = {
   /** Custom model name */
@@ -548,6 +590,8 @@ export type ResourceModelConfig<
    * automatically unless an index or unique constraint already leads with
    * them. */
   index?: IndexConfig;
+  /** Columns computed by the database, never part of the API (see `GeneratedColumn`) */
+  generatedColumns?: Record<string, GeneratedColumn>;
   /** Unique constraint definitions, in the same shape as `index`. Use the
    * `unique` option of a scalar for a single-field constraint. */
   unique?: IndexConfig;

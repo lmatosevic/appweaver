@@ -75,7 +75,8 @@ describe('check-migration', () => {
       await checkMigration();
       expect(buildPrismaSchema.mock.calls[0].slice(3)).toEqual([
         true,
-        'database'
+        'database',
+        {}
       ]);
 
       configOverrides.DATABASE_TYPE = 'postgresql';

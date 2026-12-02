@@ -118,7 +118,8 @@ export function testingCommand(program: Command): void {
         clientPath,
         quiet,
         seriesInDatabase(modules),
-        spatialStorage(models, spatialProvider)
+        spatialStorage(models, spatialProvider),
+        false
       );
       if (generateStatus !== 0) {
         console.error('Failed to generate Prisma schema');

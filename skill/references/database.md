@@ -201,6 +201,8 @@ weaver migrate                                                # Prisma migration
 - Prisma does not know these objects: `weaver migration new` and `weaver migration check` fail when the next Prisma
   migration would drop a column or an index a SQL file creates (`CREATE INDEX`, `ADD COLUMN`). Declare such an
   object in the model, or keep it out of the tables Prisma manages.
+- `weaver generate` writes the repeatable `columns/generated.sql` and `indexes/generated.sql` from the generated
+  columns and the expression indexes of the models ([resources.md](./resources.md#generated-columns)); leave them to it.
 - A Docker image copies `database/sql` beside `database/migrations`.
 
 ---

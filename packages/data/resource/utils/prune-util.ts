@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   appConfig,
-  isResourceAuthModel,
+  isArray,
   isPlainObject,
+  isResourceAuthModel,
   ResourceModel
 } from '@appweaver/common';
 import { databaseConfig } from '../../database/database-config';
@@ -57,7 +58,17 @@ export function pruneUnusedModels(
     unused.push('Seeder');
   }
 
+  // An expression index of a model is created by a SQL migration of weaver generate
+  const hasExpressionIndex = all.some(
+    (model) =>
+      Object.keys(model.config.generatedColumns ?? {}).length > 0 ||
+      [...(model.config.index ?? []), ...(model.config.unique ?? [])].some(
+        (entry) =>
+          typeof entry === 'object' && !isArray(entry) && !!entry.expression
+      )
+  );
   if (
+    !hasExpressionIndex &&
     !fs.existsSync(path.resolve(databaseConfig.SQL_DIR_PATH)) &&
     moduleSql.length === 0
   ) {

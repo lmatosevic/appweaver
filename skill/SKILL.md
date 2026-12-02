@@ -423,7 +423,10 @@ index: ['-createdAt', ['status', '-createdAt']];
 ```
 
 Foreign key columns are indexed automatically, unless an explicit index already leads with them. `unique` takes the
-same shape as `index` for composite unique constraints, i.e. `unique: [['provider', 'providerAccountId']]`.
+same shape as `index` for composite unique constraints, i.e. `unique: [['provider', 'providerAccountId']]`. An entry
+can be a definition with a `type` and `ops` (PostgreSQL), a `where` (partial index) or an `expression`, and
+`generatedColumns` declares the columns PostgreSQL computes, i.e. a `tsvector` for a full-text search; both are
+described in [resources.md](references/resources.md#index-config).
 
 Set `softDelete: true` to keep deleted records in the database, marked by the `deletedAt` and `deletedById` columns,
 instead of removing them. Soft deleted records are hidden from every read, so the API behaves exactly as after a real

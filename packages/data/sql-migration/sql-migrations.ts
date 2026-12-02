@@ -11,8 +11,15 @@ import { splitSqlStatements } from './split-statements';
 
 const logger = createLogger('database');
 
-/** The directories of the repeatable files, applied in this order after the versioned ones. */
-const REPEATABLE_DIRS = ['functions', 'views', 'triggers'];
+/** The directories of the repeatable files, applied in this order after the versioned ones (`columns/` and `indexes/`
+ * hold the generated columns and the expression indexes `weaver generate` writes). */
+const REPEATABLE_DIRS = [
+  'functions',
+  'columns',
+  'indexes',
+  'views',
+  'triggers'
+];
 
 const DATABASE_TYPES = Object.values(DatabaseType) as string[];
 

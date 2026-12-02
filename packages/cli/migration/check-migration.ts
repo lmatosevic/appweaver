@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { buildPrismaSchema, validateRelations } from '../generate';
+import { readGeneratedDefaults } from '../generate/generated-columns';
 import { planMigrations } from '../migrate/plan-migrations';
 import {
   spatialStorage,
@@ -135,7 +136,8 @@ async function diffModels(
     databaseConfig.SCHEMA_PATH,
     databaseConfig.CLIENT_OUTPUT_DIR_PATH,
     seriesInDatabase(modules),
-    spatialStorage(models, spatialProvider)
+    spatialStorage(models, spatialProvider),
+    await readGeneratedDefaults(models, databaseConfig.SCHEMA_PATH)
   );
   const generated = await fsp
     .readFile(path.resolve(databaseConfig.SCHEMA_PATH), 'utf8')

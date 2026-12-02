@@ -16,6 +16,8 @@ import {
   idFieldGenerator,
   idFieldType,
   IndexConfig,
+  IndexDefinition,
+  IndexType,
   isArray,
   isBoolean,
   isNumber,
@@ -41,7 +43,22 @@ import {
   uncapitalize,
   appConfig
 } from '@appweaver/common';
+import { GeneratedDefaults, readGeneratedDefaults } from './generated-columns';
+import {
+  expressionIndexes,
+  expressionIndexName
+} from './generate-index-migrations';
 import { ensureDirExists, relativePathFrom, runProcess } from '../utils';
+
+/** The Prisma names of the index types. */
+const INDEX_TYPES: Record<IndexType, string> = {
+  btree: 'BTree',
+  hash: 'Hash',
+  gin: 'Gin',
+  gist: 'Gist',
+  brin: 'Brin',
+  spgist: 'SpGist'
+};
 
 const INDEX_SORT_PREFIXES: Record<string, string> = {
   '-': 'Desc',
@@ -152,6 +169,8 @@ type PrismaSchemaModel = {
  * @param {boolean} [seriesTables=true] - Whether to add the time series tables of the models with series fields, left
  * out when another store than the database holds the points (see `seriesInDatabase`).
  * @param {SpatialStorage} [spatial='database'] - How the spatial fields are stored (see the `spatial.provider` config).
+ * @param {boolean} [readGenerated=true] - Whether to declare the generated columns the database has, off for a new
+ * database.
  * @return {Promise<number>} A promise that resolves to the number of models processed for the schema generation.
  */
 export async function generatePrismaSchema(
@@ -160,7 +179,8 @@ export async function generatePrismaSchema(
   clientPath: string,
   quiet: boolean = false,
   seriesTables: boolean = true,
-  spatial: SpatialStorage = 'database'
+  spatial: SpatialStorage = 'database',
+  readGenerated: boolean = true
 ): Promise<number> {
   const cwd = process.cwd();
 
@@ -183,7 +203,9 @@ export async function generatePrismaSchema(
       schemaPath,
       clientPath,
       seriesTables,
-      spatial
+      spatial,
+      // A new database has none of the generated columns its SQL migrations add
+      readGenerated ? await readGeneratedDefaults(models, schemaPath) : {}
     );
 
     const outputPath = path.join(cwd, schemaPath);
@@ -225,6 +247,7 @@ export async function generatePrismaSchema(
  * @param {string} clientPath - The output path of the Prisma client.
  * @param {boolean} [seriesTables=true] - Whether to add the time series tables of the models with series fields.
  * @param {SpatialStorage} [spatial='database'] - How the spatial fields are stored (see the `spatial.provider` config).
+ * @param {GeneratedDefaults} [generatedDefaults={}] - The expressions of the generated columns the database has.
  * @return {string} The content of the schema file.
  */
 export function buildPrismaSchema(
@@ -232,7 +255,8 @@ export function buildPrismaSchema(
   schemaPath: string,
   clientPath: string,
   seriesTables: boolean = true,
-  spatial: SpatialStorage = 'database'
+  spatial: SpatialStorage = 'database',
+  generatedDefaults: GeneratedDefaults = {}
 ): string {
   const prismaModels: Record<string, PrismaSchemaModel> = {};
   const prismaEnums: Record<string, string[]> = {};
@@ -253,7 +277,9 @@ export function buildPrismaSchema(
   // SQL Server keeps a single NULL in a unique constraint, so an optional
   // unique column is a partial unique index (see applySqlServerUniqueIndexes)
   const previewFeatures = [
-    ...(dbType === DatabaseType.SQLServer ? ['partialIndexes'] : []),
+    ...(dbType === DatabaseType.SQLServer || hasPartialIndex(models)
+      ? ['partialIndexes']
+      : []),
     ...(postgis ? ['postgresqlExtensions'] : [])
   ];
   const generatorEntries: [string, string | undefined][] = [
@@ -313,7 +339,13 @@ export function buildPrismaSchema(
 
     prismaModels[name] = {
       id: createIdSchema(schema.config.id),
-      scalars: createScalarsSchema(name, schema.config.scalars),
+      scalars: [
+        ...createScalarsSchema(name, schema.config.scalars),
+        ...createGeneratedColumnsSchema(
+          schema.config.generatedColumns,
+          generatedDefaults[schema.config.tableName ?? name]
+        )
+      ],
       relations: createRelationsSchema(
         name,
         schema.config.relations,
@@ -328,7 +360,11 @@ export function buildPrismaSchema(
       ),
       index: [
         ...createIndexSchema(schema.config.index),
-        ...createIndexSchema(schema.config.unique, '@@unique')
+        ...createIndexSchema(schema.config.unique, '@@unique'),
+        ...declaredColumnIndexes(
+          schema,
+          generatedDefaults[schema.config.tableName ?? name]
+        )
       ],
       tableName: schema.config.tableName
     };
@@ -1338,21 +1374,68 @@ function createAuditSchema(
   return fields;
 }
 
+/**
+ * The generated columns of a model the database has, with the expression it renders, so Prisma never alters or drops
+ * them; the SQL migration of `weaver generate` adds the others.
+ */
+function createGeneratedColumnsSchema(
+  columns: ResourceModelConfig['generatedColumns'],
+  defaults: Record<string, string> = {}
+): PrismaSchemaField[] {
+  return Object.entries(columns ?? {}).flatMap(([name, column]) =>
+    defaults[name] === undefined
+      ? []
+      : [
+          {
+            name,
+            type: `Unsupported("${column.dbType}")?`,
+            attributes: [`@default(dbgenerated("${defaults[name]}"))`]
+          }
+        ]
+  );
+}
+
+/**
+ * The expression indexes of a declared generated column (`expression: '"search"'`), which the SQL migration creates and
+ * the schema declares by their name, so Prisma, seeing an index of a column it knows, neither drops nor creates them.
+ */
+function declaredColumnIndexes(
+  model: ResourceModel,
+  defaults: Record<string, string> = {}
+): string[] {
+  const table = model.config.tableName ?? model.name;
+  return expressionIndexes(model).flatMap((index) => {
+    const column = /^"(\w+)"$/.exec(index.expression!.trim())?.[1];
+    if (!column || defaults[column] === undefined) {
+      return [];
+    }
+    const options = [
+      `[${column}]`,
+      ...(index.type ? [`type: ${INDEX_TYPES[index.type]}`] : []),
+      `map: ${JSON.stringify(expressionIndexName(table, index))}`
+    ];
+    return [`${index.unique ? '@@unique' : '@@index'}(${options.join(', ')})`];
+  });
+}
+
 function createIndexSchema(
   index?: IndexConfig,
   attribute: '@@index' | '@@unique' = '@@index'
 ): string[] {
   const indexes: string[] = [];
 
-  if (!index || index.length === 0) {
-    return indexes;
-  }
-
-  for (const idx of index) {
-    const indexValue = isArray(idx)
-      ? `[${idx.map(indexFieldSchema).join(', ')}]`
-      : indexFieldSchema(idx);
-    const indexExpression = `${attribute}(${indexValue})`;
+  for (const idx of index ?? []) {
+    // An expression index is created by a SQL migration (see generateIndexMigrations)
+    if (isIndexDefinition(idx) && idx.expression) {
+      continue;
+    }
+    const indexExpression = isIndexDefinition(idx)
+      ? indexDefinitionSchema(idx, attribute)
+      : `${attribute}(${
+          isArray(idx)
+            ? `[${idx.map((field) => indexFieldSchema(field)).join(', ')}]`
+            : indexFieldSchema(idx)
+        })`;
     if (!indexes.includes(indexExpression)) {
       indexes.push(indexExpression);
     }
@@ -1361,10 +1444,52 @@ function createIndexSchema(
   return indexes;
 }
 
+/** Whether an entry of `index` or `unique` is a definition with options. */
+function isIndexDefinition(
+  entry: IndexConfig[number]
+): entry is IndexDefinition {
+  return typeof entry === 'object' && !isArray(entry);
+}
+
+/** The Prisma attribute of an index definition: its fields with their operator class, type, condition and name. */
+function indexDefinitionSchema(
+  definition: IndexDefinition,
+  attribute: '@@index' | '@@unique'
+): string {
+  const fields = definition.fields ?? [];
+  if (fields.length === 0) {
+    throw new Error('An index definition takes its fields or an expression');
+  }
+  const options = [
+    `[${fields.map((field) => indexFieldSchema(field, definition.ops)).join(', ')}]`,
+    ...(definition.type ? [`type: ${INDEX_TYPES[definition.type]}`] : []),
+    ...(definition.where
+      ? [`where: raw(${JSON.stringify(definition.where)})`]
+      : []),
+    ...(definition.name ? [`map: ${JSON.stringify(definition.name)}`] : [])
+  ];
+  return `${attribute}(${options.join(', ')})`;
+}
+
+/** Whether a model has a partial index, which the `partialIndexes` preview feature of Prisma allows. */
+function hasPartialIndex(models: Record<string, ResourceModel>): boolean {
+  return Object.values(models).some((model) =>
+    [...(model.config.index ?? []), ...(model.config.unique ?? [])].some(
+      (entry) => isIndexDefinition(entry) && !!entry.where && !entry.expression
+    )
+  );
+}
+
 function leadingIndexFields(config: ResourceModelConfig): Set<string> {
   const fields = new Set<string>();
   for (const idx of [...(config.index ?? []), ...(config.unique ?? [])]) {
-    const field = isArray(idx) ? idx[0] : idx;
+    const field = isIndexDefinition(idx)
+      ? idx.where || idx.expression
+        ? undefined
+        : idx.fields?.[0]
+      : isArray(idx)
+        ? idx[0]
+        : idx;
     if (field) {
       fields.add(INDEX_SORT_PREFIXES[field.charAt(0)] ? field.slice(1) : field);
     }
@@ -1372,12 +1497,14 @@ function leadingIndexFields(config: ResourceModelConfig): Set<string> {
   return fields;
 }
 
-function indexFieldSchema(field: string): string {
+function indexFieldSchema(field: string, ops?: string): string {
   const sort = INDEX_SORT_PREFIXES[field.charAt(0)];
-  if (!sort || field.length < 2) {
-    return field;
-  }
-  return `${field.slice(1)}(sort: ${sort})`;
+  const name = sort && field.length > 1 ? field.slice(1) : field;
+  const args = [
+    ...(ops ? [`ops: raw(${JSON.stringify(ops)})`] : []),
+    ...(sort && field.length > 1 ? [`sort: ${sort}`] : [])
+  ];
+  return args.length ? `${name}(${args.join(', ')})` : name;
 }
 
 function databaseType(): DatabaseType {

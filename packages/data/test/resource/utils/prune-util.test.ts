@@ -105,6 +105,15 @@ describe('prune-util', () => {
         )
       ).not.toContain('SqlMigration');
 
+      expect(
+        pruneUnusedModels(
+          withFrameworkModels(
+            model('User', {}, true),
+            model('Tag', { index: [{ expression: 'lower("name")' }] })
+          )
+        )
+      ).not.toContain('SqlMigration');
+
       configOverrides.DATABASE_SQL_DIR_PATH = '.';
       expect(
         pruneUnusedModels(withFrameworkModels(model('User', {}, true)))
