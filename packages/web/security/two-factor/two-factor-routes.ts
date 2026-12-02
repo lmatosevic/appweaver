@@ -99,7 +99,7 @@ export function twoFactorRoutes(server: Server): void {
       const authUser = currentUser();
       const enabled = await twoFactorService.enableMethod(
         authUser,
-        request.body.method as TwoFactorMethodType
+        request.body.method
       );
 
       return reply.send({
@@ -118,7 +118,7 @@ export function twoFactorRoutes(server: Server): void {
     async (request, reply) => {
       const enabled = await twoFactorService.orderMethods(
         currentUser(),
-        request.body.methods as TwoFactorMethodType[]
+        request.body.methods
       );
 
       return reply.send({
@@ -143,7 +143,7 @@ export function twoFactorRoutes(server: Server): void {
     async (request, reply) => {
       const enabled = await twoFactorService.disableMethod(
         currentUser(),
-        request.params.method as TwoFactorMethodType,
+        request.params.method,
         request.body?.password
       );
 

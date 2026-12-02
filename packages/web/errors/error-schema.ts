@@ -1,5 +1,5 @@
 import { STATUS_CODES } from 'node:http';
-import { TSchema, Type } from '@sinclair/typebox';
+import { TSchema, Type } from 'typebox';
 import {
   CONFIG_NAME,
   ConfigurationError,

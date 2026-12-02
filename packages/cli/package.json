@@ -42,8 +42,6 @@
   },
   "dependencies": {
     "@appweaver/create": "^2.8.0",
-    "@sinclair/typebox": "0.34.49",
-    "@sinclair/typebox-codegen": "0.11.1",
     "commander": "15.0.0",
     "fkill": "10.0.3",
     "glob": "14.0.4",
@@ -51,7 +49,8 @@
     "rimraf": "6.1.4",
     "tsc-alias": "1.8.17",
     "tsc-watch": "7.2.0",
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "typebox": "1.4.7"
   },
   "devDependencies": {
     "@appweaver/core": "^2.8.0",

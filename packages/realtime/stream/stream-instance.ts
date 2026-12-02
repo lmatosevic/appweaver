@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import {
   appConfig,
   ErrorCode,

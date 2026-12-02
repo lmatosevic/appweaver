@@ -47,8 +47,8 @@
     "module": "./module.js"
   },
   "dependencies": {
-    "@sinclair/typebox": "0.34.49",
-    "csv-stringify": "6.8.0"
+    "csv-stringify": "6.8.0",
+    "typebox": "1.4.7"
   },
   "peerDependencies": {
     "@appweaver/common": "^2.8.0",

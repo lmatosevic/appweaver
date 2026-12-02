@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides, ErrorCode, RealtimeError } from '@appweaver/common';
 import { StreamInstance, streamSettings } from '../../stream/stream-instance';
 import { StreamOptions } from '../../stream/types';

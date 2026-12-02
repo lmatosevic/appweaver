@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Type } from '@sinclair/typebox';
-import { TObject } from '@sinclair/typebox';
+import { Type } from 'typebox';
+import { TObject } from 'typebox';
 import {
   buildConfigSchema,
   writeConfigSchema

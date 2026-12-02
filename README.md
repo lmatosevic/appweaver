@@ -73,7 +73,7 @@ each library it uses (never the library itself):
 
 ```sh
 npm install @appweaver/core @appweaver/common @appweaver/data @appweaver/web @appweaver/cli
-npm install @prisma/client prisma @sinclair/typebox @prisma/adapter-pg  # the driver adapter of your database
+npm install @prisma/client prisma typebox @prisma/adapter-pg  # the driver adapter of your database
 npm install -D typescript
 npm install @appweaver/redis @appweaver/bullmq @appweaver/nodemailer  # optional drivers
 ```

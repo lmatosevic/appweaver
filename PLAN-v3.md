@@ -1398,7 +1398,7 @@ sample and every scaffold combination building and passing its e2e tests on its 
 | V3-SEC-06    | `generateToken` on `node:crypto`, found weaker than F35 said (F61); `npm audit --omit=dev` clean with `effect` 3.22.5 overridden in the monorepo, the rest in the dev tools only (Jest, autocannon, semantic-release) |
 | V3-TOOL-08   | `@appweaver/skill` (`packages/skill`, the `skill/` of the repository), `weaver skill sync`, run by `weaver upgrade`; a scaffolded project with an agent depends on it; `MIGRATION-v3.md` 21 |
 | V3-TOOL-05   | `@appweaver/tooling` (ESLint 10, typescript-eslint 8.74, Prettier, Jest, SWC, jest-junit) with `eslintConfig`, the Prettier config and the Jest preset; `weaver lint`, `weaver format`, `weaver test` (`bun test` on Bun); the scaffolds and the module packages on it, a scaffolded project installed from the packed packages and its lint, format, unit and e2e tests and build run; the monorepo on ESLint 10; `MIGRATION-v3.md` 3 |
-| V3-TOOL-06   | **Open**, see below                                                                                     |
+| V3-TOOL-06   | `typebox` 1.4.7 everywhere, one copy; `typebox-codegen` replaced by an emitter of `weaver generate`; the output of every sample unchanged (below); `MIGRATION-v3.md` 4 |
 
 The tool check (V3-TOOL-02, D12), kept as the evidence of revision 22:
 
@@ -1422,14 +1422,30 @@ repository in 1.0 s (11.8 s), the gain left for after v3.
 On 5.9, after the phase: `npm test` 48 s (60 s in E1; 324 suites, 4,983 tests, 89.2% of the branches), the full lint
 under ESLint 10 72 s.
 
-**V3-TOOL-06 (TypeBox 1.x), open**: a spike replacing the imports gave 199 type errors: `Type.Composite` is gone from
-`Type` (29 uses, `Type.Evaluate(Type.Intersect(...))` instead), `TSchema` has no index signature (`$id`, `type`,
-`properties` read in 141 places), `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`, `FormatRegistry` and
-`TypeCompiler` are replaced by `~kind`, the `Type.Is*` guards, `typebox/format` and `typebox/compile`, `Type.Date` is
-gone. TypeBox 1 is ESM only: Node 24 loads it with `require(esm)`, Jest needs the `.mjs` files transformed by SWC.
-`typebox-codegen` reads the `Kind` symbols of 0.x, so `weaver generate --types` needs its own emitter of the registry
-types. The value functions take a context first and report errors in the ajv form, which the config errors print.
-Left as the last step of the phase, on this branch, before gate 2.
+**V3-TOOL-06 (TypeBox 1.x), done**, after the spike recorded here: replacing the imports gave 199 type errors:
+`Type.Composite` is gone from `Type` (29 uses), `TSchema` has no index signature (`$id`, `type`, `properties` read in
+141 places), `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`, `FormatRegistry` and `TypeCompiler` are replaced by
+`~kind`, the `Type.Is*` guards, `typebox/format` and `typebox/compile`, `Type.Date` is gone. The implementation:
+
+| Change                         | How                                                                                                   |
+|--------------------------------|-------------------------------------------------------------------------------------------------------|
+| `Type.Composite`               | `Composite` of `@appweaver/common`: `Type.Evaluate(Type.Intersect(...))` rebuilt with the given options only, as 0.34 did |
+| The keywords of a schema       | `SchemaNode` (`TSchema & Record<string, any>`) and `schemaNode()` of `@appweaver/common`, typed where the framework reads them; no module augmentation of TypeBox |
+| `Type.Module`                  | TypeBox 1 inlines every reference a module can resolve, which would inline every model into every other in the OpenAPI document and the serializers. `linkSchemas` of `@appweaver/common` keeps the 0.34 shape (`{ $defs, $ref }`, the references kept) and evaluates the `Omit`, `Pick`, `Partial` and `Required` of a reference, which TypeBox 1 defers; `removeComputedKeywords` is no longer needed |
+| `typebox-codegen`              | `cli/generate/schema-to-typescript.ts`, a JSON Schema to TypeScript emitter of the shapes the models produce, after `linkSchemas` |
+| `Value.Parse`                  | Corrects nothing unless `correctiveParse` is set: the config sections run `Default`, `Convert`, `Clean`, then `Check` |
+| Errors                         | `instancePath` instead of `path`, the ajv messages (`must be integer`), at most 8 (`maxErrors` of TypeBox, a DoS guard kept) |
+| Formats                        | TypeBox 1 checks the standard formats itself; `registerSchemaFormats` replaces them with those of the HTTP routes unless an application set its own |
+| Options                        | The options of a type now override the keywords it builds (`Type.Array(items, { ...schema })` kept the old `items`): the relation inputs leave them out |
+| Jest                           | TypeBox 1 is ESM only: the monorepo, the samples and the Jest preset of `@appweaver/tooling` compile its `.mjs` with SWC; Node 24 and Bun load it as it is |
+
+Verified: `npm test` (324 suites, 4,983 tests, 89.1% of the branches), `test:typecheck`, lint, format, the circular and
+unused checks; `weaver generate` of every sample writes the same types and Prisma schema as on 0.34, and `weaver openapi`
+of `cms-api` and `webshop-api` the same document (compared key by key against a build of the branch before the change);
+the unit tests of every sample, the end-to-end tests of `cms-api`, `inbox-processor`, `loan-calculator`,
+`reports-worker` and `movies-api-bun` pass. `appweaver.schema.json` writes an enum as an `enum` list. The first test of
+the `cms-api` edge cases timed out at 5 s on the branch before the change too (the schemas of the routes compiled by
+its first requests): its timeout is raised.
 
 ### Phase 3: Conventions and defaults
 

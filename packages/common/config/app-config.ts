@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig, readRawConfig } from './define-config';
 import { loadPackageJson } from './config-loader';
 import { Environment, LogLevel, Runtime } from '../enums';

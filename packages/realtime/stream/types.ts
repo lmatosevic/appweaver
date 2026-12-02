@@ -1,4 +1,4 @@
-import { Static, TSchema } from '@sinclair/typebox';
+import { Static, TSchema } from 'typebox';
 import { AuthUser, RealtimeAccess } from '@appweaver/common';
 
 /** How the chunks of a stream are written: strings, JSON values, or bytes sent as base64 strings. */

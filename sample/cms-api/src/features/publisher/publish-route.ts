@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { registerModel, registerRoute } from '@appweaver/web';
 import { Nullable } from '@appweaver/common';
 import {

@@ -1,4 +1,4 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
   AuditFields,
   capitalize,
@@ -64,7 +64,7 @@ const PlainValueList = (options: Record<string, any> = {}): TSchema =>
   });
 
 const Operator = (schema: TSchema, description: string): TSchema =>
-  Type.Optional({ ...schema, description } as TSchema);
+  Type.Optional({ ...schema, description });
 
 /**
  * The shared schema of a field condition object, holding the comparison

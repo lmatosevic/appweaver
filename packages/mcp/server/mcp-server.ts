@@ -1,4 +1,4 @@
-import { Value } from '@sinclair/typebox/value';
+import { Value } from 'typebox/value';
 import {
   appConfig,
   AuthUser,
@@ -199,9 +199,9 @@ async function callTool(
       tool.input,
       Value.Default(tool.input, structuredClone(input))
     );
-    const errors = [...Value.Errors(tool.input, args)]
-      .slice(0, 10)
-      .map((item) => `${item.path || '/'}: ${item.message}`);
+    const errors = [...Value.Errors(tool.input, args)].map(
+      (item) => `${item.instancePath || '/'}: ${item.message}`
+    );
     if (errors.length) {
       throw new McpError(
         ErrorCode.McpInputInvalid,

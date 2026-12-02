@@ -1,5 +1,5 @@
 import type { AiDriver, AiStreamPart } from '@appweaver/ai';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ContractFactory, runner } from './contract-util';
 
 /** The options of {@link testAiDriverContract}. */

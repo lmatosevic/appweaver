@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { AuthUser, ErrorCode, ResourceError } from '@appweaver/common';
 import { createRealtimeAction } from '@appweaver/realtime';
 import db from '@db/client';

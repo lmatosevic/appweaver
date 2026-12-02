@@ -786,8 +786,12 @@ Turnstile). When a custom route's 2xx response schema references resource output
 `<Name>Multiple` — directly or nested inside custom schemas), virtual field values (e.g. `File.url`) are projected onto
 the response payload automatically before serialization.
 
-Route and model schemas are written with [TypeBox](https://github.com/sinclairzx81/typebox) (`@sinclair/typebox`), a
+Route and model schemas are written with [TypeBox](https://github.com/sinclairzx81/typebox) 1.x (`typebox`), a
 dependency of every scaffolded project at the version the framework uses, which `weaver upgrade` keeps in step.
+TypeBox 1.x has no `Type.Composite`: merge object schemas with `Composite` of `@appweaver/common`. Its types declare
+no JSON Schema keyword, so read one through `schemaNode(schema).$id` (`SchemaNode`). It ships ES modules only: the
+Jest preset of `@appweaver/tooling` compiles them, and a project's own Jest config transforms `.mjs` and keeps `typebox`
+out of `transformIgnorePatterns`.
 
 Request validation is strict: a `body`, `querystring` or `params` property the route schema does not declare is
 rejected with `VALIDATION_FAILED` (`rule: "additionalProperties"`, `message: "is not allowed"`), never silently dropped.
@@ -798,7 +802,7 @@ schemas) stay open, and `headers` are never closed.
 ```ts
 // src/plugins/custom-route.ts
 import { registerRoute, Router } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerRoute(
   async function (router: Router) {
@@ -1037,7 +1041,7 @@ Registered models are added to the schema registry and can be referenced by `$re
 ```ts
 // src/plugins/custom-model.ts
 import { registerModel } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerModel(
   Type.Object(

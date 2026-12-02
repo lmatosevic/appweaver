@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 
 /** A text part of a message. */
 export type AiTextPart = { type: 'text'; text: string };
