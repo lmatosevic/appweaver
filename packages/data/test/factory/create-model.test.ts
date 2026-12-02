@@ -67,10 +67,10 @@ describe('create-model', () => {
       expect(JSON.stringify(postSchema)).not.toMatch(/"target"|"parameters"/);
     });
 
-    test('takes the geo fields as GeoJSON, a point input as a { lat, lng } too', () => {
+    test('takes the spatial fields as GeoJSON, a point input as a { lat, lng } too', () => {
       const model = createModel({
         name: 'Store',
-        geo: {
+        spatial: {
           location: { type: 'point', description: 'Where it is' },
           area: { type: 'polygon', required: false },
           shape: { type: 'geometry', hidden: true }
@@ -111,10 +111,10 @@ describe('create-model', () => {
       ).toBe(false);
     });
 
-    test('returns the distance of a visible geo field, read with its field', () => {
+    test('returns the distance of a visible spatial field, read with its field', () => {
       const model = createModel({
         name: 'Store',
-        geo: {
+        spatial: {
           location: { type: 'point' },
           area: { type: 'polygon', required: false },
           secret: { type: 'point', hidden: true },
@@ -151,11 +151,11 @@ describe('create-model', () => {
       ]);
     });
 
-    test('picks the distance of a picked geo field', () => {
+    test('picks the distance of a picked spatial field', () => {
       const model = createModel({
         name: 'Store',
         scalars: { name: { type: 'string' } },
-        geo: { location: { type: 'point' }, area: { type: 'polygon' } },
+        spatial: { location: { type: 'point' }, area: { type: 'polygon' } },
         read: { pick: ['id', 'location'] }
       });
       expect(Object.keys(model.readOneModel.properties)).toEqual([
@@ -177,12 +177,12 @@ describe('create-model', () => {
         "'locationDistance' is another field"
       ],
       [{ 'bad-name': { type: 'point' } }, 'must be an identifier']
-    ])('rejects the geo fields %j', (geo, message) => {
+    ])('rejects the spatial fields %j', (geo, message) => {
       expect(() =>
         createModel({
           name: 'Store',
           scalars: { name: { type: 'string' } },
-          geo: geo as any
+          spatial: geo as any
         })
       ).toThrow(
         expect.objectContaining({

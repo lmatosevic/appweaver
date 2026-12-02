@@ -184,7 +184,7 @@ describe('jwt-auth', () => {
       });
 
       test('rejects a 2FA token on a regular route', async () => {
-        const response = await getMe(sign({ scope: AuthScope.TwoFA }));
+        const response = await getMe(sign({ scope: AuthScope.TwoFactor }));
 
         expect(response.statusCode).toBe(403);
       });

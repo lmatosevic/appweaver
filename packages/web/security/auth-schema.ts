@@ -39,7 +39,7 @@ export const AuthenticationResponse = Type.Object(
     twoFactorMethods: Type.Optional(
       Type.Array(StringEnum(TwoFactorMethodType), {
         description:
-          'The 2FA methods of the user, the first being the default, set on the tokens of the 2fa scope',
+          'The 2FA methods of the user, the first being the default, set on the tokens of the twoFactor scope',
         example: ['Totp', 'Email']
       })
     )

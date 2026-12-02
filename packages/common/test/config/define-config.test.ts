@@ -41,8 +41,8 @@ describe('define-config', () => {
       expect(sectionPrefix('server')).toBe('SERVER_');
       expect(sectionPrefix('storage.gcs')).toBe('STORAGE_GCS_');
       expect(sectionPrefix('security.apiKey')).toBe('SECURITY_API_KEY_');
-      expect(sectionPrefix('security.account.2fa')).toBe(
-        'SECURITY_ACCOUNT_2FA_'
+      expect(sectionPrefix('security.account.twoFactor')).toBe(
+        'SECURITY_ACCOUNT_TWO_FACTOR_'
       );
     });
   });

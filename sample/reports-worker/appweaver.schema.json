@@ -131,25 +131,6 @@
               "unit": "duration",
               "default": "90d"
             },
-            "retentionInterval": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1000
-                },
-                {
-                  "type": "string",
-                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
-                }
-              ],
-              "unit": "duration",
-              "unitMinimum": 1000,
-              "default": "1h"
-            },
-            "retentionWorker": {
-              "type": "boolean",
-              "default": true
-            },
             "flushInterval": {
               "anyOf": [
                 {
@@ -572,7 +553,7 @@
               "type": "boolean",
               "default": true
             },
-            "csvAddSepRow": {
+            "csvAddSeparatorRow": {
               "type": "boolean",
               "default": false
             },
@@ -675,6 +656,9 @@
                   "$ref": "#/definitions/logLevel"
                 },
                 "mailer": {
+                  "$ref": "#/definitions/logLevel"
+                },
+                "maintenance": {
                   "$ref": "#/definitions/logLevel"
                 },
                 "pubsub": {
@@ -785,6 +769,59 @@
             "provider": {
               "type": "string",
               "default": "auto"
+            }
+          }
+        },
+        "maintenance": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "batchSize": {
+              "type": "integer",
+              "default": 1000,
+              "minimum": 1
+            },
+            "lockTtl": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
+              "default": "1h"
+            },
+            "jobs": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "schedule": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "default": {}
             }
           }
         },
@@ -951,17 +988,17 @@
             },
             "filterMaxConditions": {
               "type": "integer",
-              "default": 1000,
+              "default": 100,
               "minimum": 1
             },
             "filterMaxDepth": {
               "type": "integer",
-              "default": 10,
+              "default": 5,
               "minimum": 1
             },
             "filterMaxListValues": {
               "type": "integer",
-              "default": 2000,
+              "default": 1000,
               "minimum": 1
             },
             "countLimit": {
@@ -973,6 +1010,11 @@
               "type": "integer",
               "default": 10000,
               "minimum": 0
+            },
+            "aggregateMaxPeriods": {
+              "type": "integer",
+              "default": 1000,
+              "minimum": 1
             }
           }
         },
@@ -1197,21 +1239,6 @@
                   ],
                   "unit": "duration",
                   "unitMinimum": 1000
-                },
-                "pruneInterval": {
-                  "anyOf": [
-                    {
-                      "type": "integer",
-                      "minimum": 1000
-                    },
-                    {
-                      "type": "string",
-                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
-                    }
-                  ],
-                  "unit": "duration",
-                  "unitMinimum": 1000,
-                  "default": "1h"
                 }
               }
             }
@@ -1386,25 +1413,6 @@
                   ],
                   "unit": "duration",
                   "unitMinimum": 1000
-                },
-                "retentionInterval": {
-                  "anyOf": [
-                    {
-                      "type": "integer",
-                      "minimum": 1000
-                    },
-                    {
-                      "type": "string",
-                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
-                    }
-                  ],
-                  "unit": "duration",
-                  "unitMinimum": 1000,
-                  "default": "1h"
-                },
-                "retentionWorker": {
-                  "type": "boolean",
-                  "default": true
                 }
               }
             },

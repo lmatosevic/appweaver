@@ -304,7 +304,7 @@ describe('helper', () => {
 
   describe('isTwoFactorEnabled', () => {
     afterEach(() => {
-      delete configOverrides.SECURITY_ACCOUNT_2FA_ENABLED;
+      delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
       delete configOverrides.DATABASE_KEEP_TABLES;
     });
 
@@ -313,13 +313,13 @@ describe('helper', () => {
     });
 
     test('reports enabled when 2FA is turned on', () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
 
       expect(isTwoFactorEnabled()).toBe(true);
     });
 
     test('reports enabled when the database table is kept', () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
       configOverrides.DATABASE_KEEP_TABLES = ['TwoFactorMethod'];
 
       expect(isTwoFactorEnabled()).toBe(true);

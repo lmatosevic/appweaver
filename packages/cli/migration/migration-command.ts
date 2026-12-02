@@ -10,7 +10,6 @@ import { checkMigration } from './check-migration';
 export function migrationCommand(program: Command): void {
   const migration = program
     .command('migration')
-    .alias('mgn')
     .description(
       'Create and check the database migrations, and reset the database.'
     );

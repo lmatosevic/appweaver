@@ -1,8 +1,8 @@
 import { DbNull } from '@prisma/client/runtime/client';
 import {
   ErrorCode,
-  geoColumns,
-  GeoConfig,
+  spatialColumns,
+  SpatialConfig,
   geometryBox,
   normalizeGeometry,
   SpatialError
@@ -22,9 +22,9 @@ const COUNT_OPERATIONS = new Set([
 ]);
 
 /**
- * Creates the Prisma client extension of the geo fields. Every write checks the values of the geo fields and
+ * Creates the Prisma client extension of the spatial fields. Every write checks the values of the spatial fields and
  * normalizes them into GeoJSON geometries (a `{ lat, lng }` object into a point), storing a null as the database null
- * of a JSON column, and writes the bounding box columns of each geo field, which are left out of the results. The
+ * of a JSON column, and writes the bounding box columns of each spatial field, which are left out of the results. The
  * PostGIS geometry columns of the `postgis` provider are written by a trigger of the database (see
  * `PostgisSpatialEngine`).
  *
@@ -52,7 +52,7 @@ export function spatialExtension(): any {
         : normalizeValue(modelName, field, value, geo.type);
       normalized[field] = geometry ?? DbNull;
 
-      const columns = geoColumns(field);
+      const columns = spatialColumns(field);
       const box = geometry ? geometryBox(geometry) : [null, null, null, null];
       normalized[columns.minLng] = box[0];
       normalized[columns.minLat] = box[1];
@@ -68,7 +68,7 @@ export function spatialExtension(): any {
   ): Record<string, any> => {
     const geoFields = geoFieldsOf(modelName);
     for (const field of Object.keys(geoFields ?? {})) {
-      const columns = geoColumns(field);
+      const columns = spatialColumns(field);
       delete record[columns.minLng];
       delete record[columns.minLat];
       delete record[columns.maxLng];
@@ -95,7 +95,7 @@ export function spatialExtension(): any {
 }
 
 /**
- * Normalizes the value of a geo field, see `normalizeGeometry`.
+ * Normalizes the value of a spatial field, see `normalizeGeometry`.
  *
  * @throws {SpatialError} `SPATIAL_INVALID_GEOMETRY` for a value that is not a geometry of the field.
  */
@@ -103,7 +103,7 @@ function normalizeValue(
   modelName: string,
   field: string,
   value: unknown,
-  type: GeoConfig[string]['type']
+  type: SpatialConfig[string]['type']
 ) {
   try {
     return normalizeGeometry(value, type, spatialConfig.MAX_VERTICES);
@@ -126,7 +126,7 @@ function isNullValue(value: unknown): boolean {
   );
 }
 
-/** The geo fields of a loaded model. */
-function geoFieldsOf(modelName: string): GeoConfig | undefined {
-  return context.resource.models.get(modelName)?.config.geo;
+/** The spatial fields of a loaded model. */
+function geoFieldsOf(modelName: string): SpatialConfig | undefined {
+  return context.resource.models.get(modelName)?.config.spatial;
 }

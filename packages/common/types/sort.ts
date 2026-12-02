@@ -7,7 +7,7 @@ export type SortDirection = 'asc' | 'desc';
  * The sort value accepted for a single field of the sorted model. Scalar fields
  * take a sort direction, to-one relations take a nested sort object,
  * to-many relations take a sort direction applied to their related record
- * count (the same as their `<relation>Count` field), and geo fields take a
+ * count (the same as their `<relation>Count` field), and spatial fields take a
  * sort direction applied to their distance from the point of their `_near`
  * filter.
  */

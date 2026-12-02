@@ -3,7 +3,7 @@ import {
   createLogger,
   Database,
   ErrorCode,
-  hasGeo,
+  hasSpatialFields,
   isAppweaverError,
   isArray,
   isPlainObject,
@@ -28,7 +28,7 @@ import {
 } from './spatial-config';
 import {
   DatabaseSpatialEngine,
-  GeoModel,
+  SpatialModel,
   PostgisSpatialEngine,
   SpatialEngine
 } from './spatial-engine';
@@ -42,19 +42,19 @@ const QUANTIFIERS = new Set(['_some', '_every', '_none']);
 // The operators a spatial engine matches
 const ENGINE_OPERATORS = new Set(['_near', '_within', '_intersects']);
 
-/** The distances in meters of the records matching the `_near` operator of a geo field, by the field and the id. */
+/** The distances in meters of the records matching the `_near` operator of a spatial field, by the field and the id. */
 export type SpatialDistances = Map<string, Map<unknown, number>>;
 
 /** A query filter with its spatial operators resolved. */
 export type ResolvedSpatialFilter = {
-  /** The filter, every geo field condition replaced by its database conditions */
+  /** The filter, every spatial field condition replaced by its database conditions */
   filter: any;
   /** The distances of the `_near` operators of the top level of the filter */
   distances: SpatialDistances;
 };
 
 /**
- * Resolves the conditions of the geo fields of the query filters into database conditions: `_withinBox` and `_exists`
+ * Resolves the conditions of the spatial fields of the query filters into database conditions: `_withinBox` and `_exists`
  * into conditions of the bounding box columns, and `_near`, `_within` and `_intersects` into the ids of the records
  * matched by the `postgis` or the `database` engine of the `spatial.provider` config. It sets up the engine when the
  * application starts.
@@ -70,7 +70,7 @@ export class SpatialService implements OnInit {
   private _setup?: Promise<void>;
 
   /**
-   * Sets up the engine for the geo fields of the models, i.e. the triggers of PostGIS.
+   * Sets up the engine for the spatial fields of the models, i.e. the triggers of PostGIS.
    *
    * @throws {ConfigurationError} When the engine refuses its setup, i.e. without the PostGIS extension.
    */
@@ -94,24 +94,24 @@ export class SpatialService implements OnInit {
   }
 
   /**
-   * Returns the geo fields of every model declaring some.
+   * Returns the spatial fields of every model declaring some.
    *
-   * @return {GeoModel[]} The models.
+   * @return {SpatialModel[]} The models.
    */
-  public models(): GeoModel[] {
+  public models(): SpatialModel[] {
     return [...context.resource.models.values()]
-      .filter((model) => hasGeo(model.config))
-      .map(geoModelOf);
+      .filter((model) => hasSpatialFields(model.config))
+      .map(spatialModelOf);
   }
 
   /**
-   * Resolves the conditions of the geo fields of a query filter, on its top level, in its logical operators and in
+   * Resolves the conditions of the spatial fields of a query filter, on its top level, in its logical operators and in
    * the filters of its relations.
    *
    * @param {any} filter - The query filter.
    * @param {string} modelName - The model the filter is matched against.
    * @return {Promise<ResolvedSpatialFilter>} The resolved filter, and the distances of the `_near` matches.
-   * @throws {SpatialError} `SPATIAL_INVALID_FILTER` for an invalid operator of a geo field, and
+   * @throws {SpatialError} `SPATIAL_INVALID_FILTER` for an invalid operator of a spatial field, and
    * `SPATIAL_TOO_MANY_CANDIDATES` when a `_near`, `_within` or `_intersects` operator matches more records than
    * `spatial.maxCandidates`.
    */
@@ -133,10 +133,10 @@ export class SpatialService implements OnInit {
   }
 
   /**
-   * Finds the records of a model whose geo field matches a spatial condition.
+   * Finds the records of a model whose spatial field matches a spatial condition.
    *
    * @param {string} modelName - The model name.
-   * @param {string} field - The geo field.
+   * @param {string} field - The spatial field.
    * @param {SpatialCondition} condition - The condition.
    * @return {Promise<SpatialMatch[]>} The matches, ordered by their distance for a `near` condition.
    * @throws {SpatialError} `SPATIAL_TOO_MANY_CANDIDATES` when more records than `spatial.maxCandidates` match.
@@ -147,18 +147,18 @@ export class SpatialService implements OnInit {
     condition: SpatialCondition
   ): Promise<SpatialMatch[]> {
     const model = context.resource.models.get(modelName);
-    if (!model?.config.geo?.[field]) {
+    if (!model?.config.spatial?.[field]) {
       throw new SpatialError(
         ErrorCode.SpatialInvalidFilter,
-        `${modelName}.${field} is not a geo field`,
-        { model: modelName, field, reason: 'not a geo field' }
+        `${modelName}.${field} is not a spatial field`,
+        { model: modelName, field, reason: 'not a spatial field' }
       );
     }
 
     await this.ensureSetup();
     const limit = spatialMaxCandidates();
     const matches = await this.engine().match(
-      geoModelOf(model),
+      spatialModelOf(model),
       field,
       condition,
       limit
@@ -192,7 +192,7 @@ export class SpatialService implements OnInit {
     }
 
     const model = context.resource.models.get(modelName);
-    const geo = model?.config.geo ?? {};
+    const geo = model?.config.spatial ?? {};
     const resolved: Record<string, any> = {};
 
     for (const [key, value] of Object.entries(filter)) {
@@ -221,7 +221,7 @@ export class SpatialService implements OnInit {
     return resolved;
   }
 
-  /** The database conditions of the value of a geo field in a filter. @internal */
+  /** The database conditions of the value of a spatial field in a filter. @internal */
   private async resolveField(
     modelName: string,
     field: string,
@@ -309,19 +309,19 @@ export class SpatialService implements OnInit {
   }
 }
 
-/** Whether a loaded model declares geo fields. */
+/** Whether a loaded model declares spatial fields. */
 function hasGeoModels(): boolean {
   return [...context.resource.models.values()].some((model) =>
-    hasGeo(model.config)
+    hasSpatialFields(model.config)
   );
 }
 
-/** The geo fields of a model and its table. */
-function geoModelOf(model: ResourceModel): GeoModel {
+/** The spatial fields of a model and its table. */
+function spatialModelOf(model: ResourceModel): SpatialModel {
   return {
     name: model.name,
     table: model.config.tableName ?? model.name,
-    fields: { ...model.config.geo }
+    fields: { ...model.config.spatial }
   };
 }
 

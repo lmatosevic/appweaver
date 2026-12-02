@@ -164,7 +164,7 @@ describe('auth', () => {
       expect(registerExchangeTokenRoute).not.toHaveBeenCalled();
       await server.close();
 
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
       await startServer();
       expect(registerExchangeTokenRoute).toHaveBeenCalledTimes(1);
     });

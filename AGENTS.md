@@ -325,7 +325,7 @@ loads the resources of the application, then the `resources` of the modules.
 | `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                        |
 | `export/`     | `ExportService` (CSV)                                                                                                                                                                      |
 | `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                             |
-| `spatial/`    | The `geo` fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |
+| `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |
 | `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)          |
 | `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                               |
 | `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                 |
@@ -551,7 +551,7 @@ and Bun, and create a fresh driver for every test.
 package scaffolded with `npm create @appweaver module`. A change of a contract's shared behavior goes into its suite,
 so every driver is held to it.
 
-The test of the `postgis` engine of the geo fields also runs on a real PostGIS database when `SPATIAL_TEST_POSTGIS_URL`
+The test of the `postgis` engine of the spatial fields also runs on a real PostGIS database when `SPATIAL_TEST_POSTGIS_URL`
 is set.
 
 ### `packages/cli`
@@ -815,7 +815,7 @@ models of a module package whose declaration files already augment `ResourceRegi
 
 ---
 
-### `weaver migrate` (alias: `mge`)
+### `weaver migrate`
 
 Apply pending database migrations (production / CI).
 
@@ -839,7 +839,7 @@ in the debug log of the status (`DEBUG=prisma:migrate:status`), and relies on th
 
 ---
 
-### `weaver migration` (alias: `mgn`)
+### `weaver migration`
 
 Database migration commands for development.
 
@@ -1386,7 +1386,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
 | `sample/inbox-processor`      | Node    | SQLite + Redis       | A file and API fed BullMQ pipeline with retries, a local module with a watcher service and routes                                                                                                                                                                                                         |
 | `sample/reports-worker`       | Node    | SQLite               | No server: daily reports by cron, archive job, CSV import and report tasks, the health listener                                                                                                                                                                                                           |
 | `sample/loan-calculator`      | Node    | —                    | Core only (no data, no web): a local module, its config, a cached calculator service, `weaver run` tasks                                                                                                                                                                                                  |
-| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Geo fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                    |
+| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Spatial fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                    |
 
 - `reports-worker` (`--add scheduler docker --exclude web`) and `loan-calculator` (`--exclude data web`) show the
   applications without a

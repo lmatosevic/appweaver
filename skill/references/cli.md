@@ -22,8 +22,8 @@ weaver <command> [options]
 | `openapi`        | `oa`  | Generate the OpenAPI specification               |
 | `routes`         |       | Print the routes, events and tools of the models |
 | `generate`       | `g`   | Generate the types and the schemas               |
-| `migrate`        | `mge` | Apply the pending database migrations            |
-| `migration`      | `mgn` | Create the migrations and reset the database     |
+| `migrate`        | -     | Apply the pending database migrations            |
+| `migration`      | -     | Create the migrations and reset the database     |
 | `module`         | `mod` | Manage the modules of the project                |
 | `run`            | `r`   | Run a one-shot task, or list the tasks           |
 | `seed`           | `sd`  | Seed the database                                |
@@ -193,7 +193,7 @@ A model with `series` fields gets the `<Model>Series` table of its points in the
 module path, or `auto` with a module package of another store enabled. `weaver test setup` follows the
 provider of the `test` environment.
 
-A `geo` field gets its GeoJSON and bounding box columns, and with the `postgis` provider of `spatial.provider` (the
+A spatial field gets its GeoJSON and bounding box columns, and with the `postgis` provider of `spatial.provider` (the
 default on PostgreSQL) its PostGIS geometry column, a GiST index and the `postgis` extension of the datasource (see
 [spatial](./spatial.md)). The types use the geometry types of `@appweaver/common`, i.e. `GeoPoint`.
 
@@ -215,7 +215,7 @@ the config sections the enabled modules list in their manifests, so rerun it aft
 ## `weaver migrate`
 
 ```
-weaver migrate|mge [options]
+weaver migrate [options]
 ```
 
 Apply all pending database migrations (`prisma migrate deploy`). It creates no migration and never prompts, which
@@ -247,7 +247,7 @@ NODE_ENV=prod weaver migrate --dry-run
 ## `weaver migration`
 
 ```
-weaver migration|mgn [options] [command]
+weaver migration [options] [command]
 ```
 
 Create and check the database migrations, and reset the database. They are development commands, run against the

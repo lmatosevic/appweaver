@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   AuthError,
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthScope,
   AuthSource,
   AuthUser,
@@ -53,7 +53,7 @@ import {
 } from './two-factor/utils/method-util';
 import { OAuth2Service } from './oauth2/oauth2-service';
 import type { HttpServer } from '../server/http-server';
-import { AuthOTTData, AuthTokens, JwtPayload } from '../types/http-auth';
+import { OneTimeTokenData, AuthTokens, JwtPayload } from '../types/http-auth';
 
 const logger = createLogger('security');
 
@@ -414,7 +414,7 @@ export class AuthService {
     const authUser = await this.authenticate(username, password);
 
     if (isTwoFactorRequired(authUser)) {
-      return this.generateAuthTokens(authUser, AuthScope.TwoFA);
+      return this.generateAuthTokens(authUser, AuthScope.TwoFactor);
     }
 
     return this.generateAuthTokens(authUser);
@@ -423,7 +423,7 @@ export class AuthService {
   /**
    * Exchanges an existing token for new authentication tokens. When the one-time token was issued for an OAuth2
    * sign-in that needs confirming, the account password must be supplied alongside it. The tokens of a user who has
-   * to pass 2FA have the `2fa` scope, unless the one-time token was issued by a passed 2FA challenge.
+   * to pass 2FA have the `twoFactor` scope, unless the one-time token was issued by a passed 2FA challenge.
    *
    * @param {string} token - The token to be exchanged for new authentication tokens.
    * @param {string} [password] - The account password, required when the token was flagged for confirmation.
@@ -443,9 +443,9 @@ export class AuthService {
       passwordRequired,
       emailVerified,
       twoFactorVerified
-    } = await this._securityStore.useOneTimeToken<AuthOTTData>(
+    } = await this._securityStore.useOneTimeToken<OneTimeTokenData>(
       token,
-      AuthOTTPurpose.Authentication
+      OneTimeTokenPurpose.Authentication
     );
 
     const authUser = await this.findById(authUserId);
@@ -478,7 +478,7 @@ export class AuthService {
     logger.debug({ id: authUser.id }, 'User token exchanged');
 
     if (!twoFactorVerified && isTwoFactorRequired(authUser)) {
-      return this.generateAuthTokens(authUser, AuthScope.TwoFA, authSource);
+      return this.generateAuthTokens(authUser, AuthScope.TwoFactor, authSource);
     }
 
     return this.generateAuthTokens(authUser, AuthScope.Auth, authSource);
@@ -496,7 +496,7 @@ export class AuthService {
    *                                - `refreshToken` (string): The refresh token for acquiring new access tokens.
    *                                - `expiresIn` (number): The expiration time (in seconds) of the access token.
    *                                - `refreshExpiresIn` (number): The expiration time (in seconds) of the refresh token.
-   *                                - `twoFactorMethods` (string[]): The 2FA methods of the user, for the `2fa` scope.
+   *                                - `twoFactorMethods` (string[]): The 2FA methods of the user, for the `twoFactor` scope.
    * @throws {ContextError} `CONTEXT_SERVER_UNAVAILABLE` if the server instance is not initialized.
    */
   public async generateAuthTokens(
@@ -519,9 +519,9 @@ export class AuthService {
       sub: authUser.id
     };
 
-    // A token of the 2fa scope is never refreshed into the auth scope, so its refresh token keeps the 2fa scope and
+    // A token of the twoFactor scope is never refreshed into the auth scope, so its refresh token keeps the twoFactor scope and
     // the expiration of the access token
-    const twoFactor = scope === AuthScope.TwoFA;
+    const twoFactor = scope === AuthScope.TwoFactor;
     // In seconds, as the signer takes them and the clients read them
     const expiresIn = Math.round(jwtConfig.EXPIRES_IN / 1000);
     const refreshExpiresIn = twoFactor
@@ -533,7 +533,7 @@ export class AuthService {
     // A refresh token carries an ID, so it is used once (`useRefreshToken`)
     const refreshToken = server.jwt.sign(
       twoFactor
-        ? { ...jwtPayload, scope: AuthScope.TwoFA }
+        ? { ...jwtPayload, scope: AuthScope.TwoFactor }
         : { ...jwtPayload, scope: AuthScope.Refresh, jti: randomUUID() },
       { expiresIn: refreshExpiresIn }
     );

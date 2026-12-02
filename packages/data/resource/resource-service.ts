@@ -223,7 +223,7 @@ export abstract class ResourceService<
    *   `_not`, `_nor`), comparison (`_eq`, `_ne`, `_gt`, `_gte`, `_lt`, `_lte`,
    *   `_in`, `_nin`, `_between`, `_like`, `_ilike`, `_starts`, `_ends`,
    *   `_contains`, `_exists`), list (`_has`, `_hasSome`, `_hasEvery`,
-   *   `_isEmpty`), relation (`_some`, `_every`, `_none`), and geo field
+   *   `_isEmpty`), relation (`_some`, `_every`, `_none`), and spatial field
    *   (`_near`, `_within`, `_withinBox`, `_intersects`) operators, as well as
    *   plain field values. Its `searchText` property, if present, is passed to
    *   {@link ResourceService.textSearchQuery} instead of being matched as a
@@ -237,7 +237,7 @@ export abstract class ResourceService<
    *   `{ createdAt: 'desc', id: 'asc' }`). Both forms support the fields of the
    *   included to-one relations, given with a dot notation (`author.createdAt`)
    *   or as a nested object (`{ author: { createdAt: 'desc' } }`) (default:
-   *   `-createdAt`). A geo field, alone, sorts by the distance from the point
+   *   `-createdAt`). A spatial field, alone, sorts by the distance from the point
    *   of its `_near` filter.
    * - `cursor` The cursor of the page to return, as issued in the `nextCursor`
    *   or `prevCursor` of an earlier response, which also carries the direction
@@ -247,12 +247,12 @@ export abstract class ResourceService<
    * @return {Promise<QueryResponse<Object>>} The paged query response containing
    * the returned resources, the count of the returned items, the cursors of the
    * adjacent pages, and the total count unless it was opted out of. A resource
-   * matched by the `_near` filter of a geo field carries its distance in meters
+   * matched by the `_near` filter of a spatial field carries its distance in meters
    * as `<field>Distance`.
    * @throws {@link ResourceError} `RESOURCE_INVALID_SORT` if the sort input names
    * a field that cannot be sorted by, `RESOURCE_INVALID_CURSOR` if the cursor
    * was issued for another filter or sort order, a {@link SpatialError} on an
-   * invalid geo field filter, and a {@link DatabaseError} on a database error.
+   * invalid spatial field filter, and a {@link DatabaseError} on a database error.
    */
   public async query(
     options: QueryOptions<ReadMany, Query> = {}
@@ -1270,7 +1270,7 @@ export abstract class ResourceService<
     const restrictions = await this.applyReadRestrictions(action, filter);
     const textSearch = this.extractTextSearchQuery(filter);
 
-    // The conditions of the geo fields are resolved first (see SpatialService),
+    // The conditions of the spatial fields are resolved first (see SpatialService),
     // collecting the distances of their `_near` operators
     const spatial = await inject(SpatialService, false)?.resolveFilter(
       filter,
@@ -1288,17 +1288,17 @@ export abstract class ResourceService<
   }
 
   /**
-   * Reads the sort by the distance of a geo field: the field alone, its
+   * Reads the sort by the distance of a spatial field: the field alone, its
    * records ordered by their distance from the point of its `_near` filter.
    *
-   * @throws {ResourceError} `RESOURCE_INVALID_SORT` when the geo field is
+   * @throws {ResourceError} `RESOURCE_INVALID_SORT` when the spatial field is
    * sorted by along other fields.
    * @internal
    */
   private distanceSort(
     sort: QuerySort<any>
   ): { field: string; direction: 'asc' | 'desc' } | undefined {
-    const geo = injectModel(this._client.name, false)?.config.geo;
+    const geo = injectModel(this._client.name, false)?.config.spatial;
     if (!geo || sort === undefined || sort === null) {
       return undefined;
     }
@@ -1320,10 +1320,10 @@ export abstract class ResourceService<
 
   /**
    * Lists the ids of the records matching a filter, ordered by the distance of
-   * a geo field from the point of its `_near` filter, then by their id.
+   * a spatial field from the point of its `_near` filter, then by their id.
    *
    * @throws {ResourceError} `RESOURCE_INVALID_SORT` when the filter has no
-   * `_near` operator on the geo field.
+   * `_near` operator on the spatial field.
    * @internal
    */
   private async distanceOrderedIds(
@@ -1385,7 +1385,7 @@ export abstract class ResourceService<
   }
 
   /**
-   * Queries a page of the records ordered by the distance of a geo field, see
+   * Queries a page of the records ordered by the distance of a spatial field, see
    * {@link ResourceService.query}. The matching ids are ordered in memory,
    * bounded by `spatial.maxCandidates`, then the records of the page are read.
    *
@@ -1860,7 +1860,7 @@ export abstract class ResourceService<
 }
 
 /**
- * Sets the distance of each record from the point of the `_near` filter of a geo field, as its `<field>Distance`.
+ * Sets the distance of each record from the point of the `_near` filter of a spatial field, as its `<field>Distance`.
  */
 function setDistances(resources: any[], distances: SpatialDistances): void {
   for (const [field, byId] of distances) {

@@ -27,7 +27,7 @@ startup.
 | [9. `database.keepTables`](#9-databasekeeptables)                           | V3-CONV-05   | `KEEP_DATABASE_TABLE` keys       | done    |
 | [10. Total count and offsets](#10-total-count-and-offsets)                  | V3-CONV-06   | `query` clients                  | done    |
 | [11. Aggregates](#11-aggregates)                                            | V3-CONV-07   | `aggregate` clients              | done    |
-| [12. Full names instead of abbreviations](#12-full-names-instead-of-abbreviations) | V3-CONV-08 | Config, routes, codes, types | pending |
+| [12. Full names instead of abbreviations](#12-full-names-instead-of-abbreviations) | V3-CONV-08 | Config, routes, codes, types | done    |
 | [13. Duplicate models, services, policies and routes](#13-duplicate-models-services-policies-and-routes) | V3-DATA-01 | Projects redefining a framework model | pending |
 | [14. The system context of the application's own calls](#14-the-system-context-of-the-applications-own-calls) | V3-DATA-06 | Policies | pending |
 | [15. Cache scopes](#15-cache-scopes)                                        | V3-WEB-01    | `cache` of the routes            | pending |
@@ -458,9 +458,45 @@ clients (`weaver-client generate`).
 
 ## 12. Full names instead of abbreviations
 
-_pending_ (V3-CONV-08, D23): `geo` → `spatial`, `2fa` → `twoFactor` (config, routes, JWT scope, error codes), `OTT` →
-one-time token, `csvAddSepRow` → `csvAddSeparatorRow`, the CLI aliases `mge` and `mgn` removed. The full table is
-`PLAN-v3.md` D23; it moves here with the change.
+**What changed** (V3-CONV-08, D23, F45): the framework's own abbreviations are written out, one name per concept. The
+standard acronyms (JWT, CORS, OAuth2, TOTP, SMS, TTL, ...), the filter operators (`_ne`, `_gt`, ...) and the GeoJSON
+types (`GeoPoint`, `GeoPolygon`, ...) are kept.
+
+| 2.x                                                                                      | 3.0                                                                                       |
+|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| Model key `geo: { location: { type: 'point' } }`                                         | `spatial: { location: { type: 'point' } }`                                                |
+| `GeoConfig`, `GeoField`, `GeoFieldType`, `GeoFilterOperators`, `GeoConditionSchema`      | `SpatialConfig`, `SpatialField`, `SpatialFieldType`, `SpatialFilterOperators`, `SpatialConditionSchema` |
+| `GeoColumns`, `GeoModel`                                                                 | `SpatialColumns`, `SpatialModel`                                                          |
+| `geoColumns`, `geoFieldSchema`, `geoStorage`, `geoDistance`, `geoModelOf`, `hasGeo`      | `spatialColumns`, `spatialFieldSchema`, `spatialStorage`, `spatialDistance`, `spatialModelOf`, `hasSpatialFields` |
+| Config section `security.account.2fa` (`SECURITY_ACCOUNT_2FA_*`)                         | `security.account.twoFactor` (`SECURITY_ACCOUNT_TWO_FACTOR_*`)                            |
+| `security.account.2fa.ottTtl` (`SECURITY_ACCOUNT_2FA_OTT_TTL`)                           | `security.account.twoFactor.challengeTtl` (`SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL`)   |
+| `security.authOttTtl` (`SECURITY_AUTH_OTT_TTL`)                                          | `security.exchangeTokenTtl` (`SECURITY_EXCHANGE_TOKEN_TTL`)                               |
+| `security.account.verifyEmailOttTtl` (`SECURITY_ACCOUNT_VERIFY_EMAIL_OTT_TTL`)           | `verifyEmailTokenTtl` (`SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL`)                         |
+| `security.account.resetPasswordOttTtl` (`SECURITY_ACCOUNT_RESET_PASSWORD_OTT_TTL`)       | `resetPasswordTokenTtl` (`SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL`)                     |
+| `security.account.verifyPhoneOttTtl` (`SECURITY_ACCOUNT_VERIFY_PHONE_OTT_TTL`)           | `verifyPhoneCodeTtl` (`SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL`)                           |
+| Routes `/auth/account/2fa/*`                                                             | `/auth/account/two-factor/*`                                                              |
+| JWT scope `2fa`, `AuthScope.TwoFA`                                                       | `twoFactor`, `AuthScope.TwoFactor`                                                        |
+| `AuthOTTPurpose`, `AuthOTTPurpose.TwoFAVerification` (`'2faVerification'`)               | `OneTimeTokenPurpose`, `OneTimeTokenPurpose.TwoFactorVerification` (`'twoFactorVerification'`) |
+| `AuthOTTData`                                                                            | `OneTimeTokenData`                                                                        |
+| Error codes `ACCOUNT_2FA_CODE_INVALID`, `_METHOD_NOT_ENABLED`, `_METHOD_ALREADY_ENABLED`, `_METHOD_UNAVAILABLE`, `_TOO_MANY_ATTEMPTS` (`ErrorCode.Account2FA*`) | `ACCOUNT_TWO_FACTOR_*` (`ErrorCode.AccountTwoFactor*`) |
+| Audit actions `auth.account.2fa.*`                                                       | `auth.account.two-factor.*`                                                               |
+| `export.csvAddSepRow` (`EXPORT_CSV_ADD_SEP_ROW`)                                         | `export.csvAddSeparatorRow` (`EXPORT_CSV_ADD_SEPARATOR_ROW`)                              |
+| CLI aliases `weaver mge` and `weaver mgn`                                                | removed: `weaver migrate` and `weaver migration`                                          |
+
+**Who is affected**: models with spatial fields, projects configuring 2FA or the token lifetimes, clients calling the
+2FA routes or reading the `2fa` scope or the `ACCOUNT_2FA_*` codes, queries of the audit log by action, and scripts
+using the two CLI aliases.
+
+**Before**: `createModel({ name: 'Store', geo: { location: { type: 'point' } } })`,
+`SECURITY_ACCOUNT_2FA_ENABLED=true`, `POST /api/auth/account/2fa/verify`.
+
+**After**: `createModel({ name: 'Store', spatial: { location: { type: 'point' } } })`,
+`SECURITY_ACCOUNT_TWO_FACTOR_ENABLED=true`, `POST /api/auth/account/two-factor/verify`.
+
+**Steps**: rename the keys, routes, codes and types of the table (a search for `2fa`, `2FA_`, `Ott`, `OTT` and `geo:`
+finds them); run `weaver generate` for the model types and `weaver config check` for the config; regenerate the typed
+clients (`weaver-client generate`). The one-time tokens of the 2FA challenges pending during the upgrade carry the old
+purpose and expire within `challengeTtl`.
 
 ## 13. Duplicate models, services, policies and routes
 

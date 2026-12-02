@@ -104,14 +104,14 @@
       "csvDelimiter": ";",
       "csvJoinDelimiter": ",",
       "csvAddHeaders": true,
-      "csvAddSepRow": false,
+      "csvAddSeparatorRow": false,
       "csvEscapeFormulas": true,
       "batchSize": 1000
     },
     "security": {
       "routePrefix": "/auth",
       "cacheTtl": 300000,
-      "authOttTtl": 120000,
+      "exchangeTokenTtl": 120000,
       "allowedRedirectHosts": ["app.example.com"],
       "store": {
         "provider": "auto"
@@ -128,15 +128,15 @@
       "account": {
         "routePrefix": "/auth/account",
         "verifyEmailEnabled": true,
-        "verifyEmailOttTtl": 7200000,
+        "verifyEmailTokenTtl": 7200000,
         "resetPasswordEnabled": true,
-        "resetPasswordOttTtl": 1800000,
+        "resetPasswordTokenTtl": 1800000,
         "verifyPhoneEnabled": true,
-        "verifyPhoneOttTtl": 600000,
-        "2fa": {
+        "verifyPhoneCodeTtl": 600000,
+        "twoFactor": {
           "enabled": false,
           "forced": false,
-          "ottTtl": 300000,
+          "challengeTtl": 300000,
           "methods": ["Email", "Sms", "Totp"],
           "defaultMethod": "Email",
           "codeLength": 6,

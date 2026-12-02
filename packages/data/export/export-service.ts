@@ -69,7 +69,7 @@ export class ExportService {
       // A generator rather than a `read` callback, which the stream may re-enter
       // while an awaited batch is pending and would then write it twice
       async function* rows(): AsyncGenerator<string> {
-        if (exportConfig.CSV_ADD_SEP_ROW) {
+        if (exportConfig.CSV_ADD_SEPARATOR_ROW) {
           yield `SEP=${exportConfig.CSV_DELIMITER}\n`;
         }
 
@@ -219,7 +219,7 @@ export class ExportService {
       }
 
       // A geometry is written as its GeoJSON
-      if (resourceModel.config.geo?.[key] && isPlainObject(value)) {
+      if (resourceModel.config.spatial?.[key] && isPlainObject(value)) {
         value = JSON.stringify(value);
       }
 

@@ -8,10 +8,10 @@ import {
   FieldDefault,
   FileField,
   FilesConfig,
-  geoColumns,
-  GeoConfig,
-  GeoFieldType,
-  hasGeo,
+  spatialColumns,
+  SpatialConfig,
+  SpatialFieldType,
+  hasSpatialFields,
   IdField,
   idFieldGenerator,
   idFieldType,
@@ -61,8 +61,8 @@ const SERIES_PRISMA_TYPES: Record<SeriesFieldType, string> = {
   boolean: 'Boolean'
 };
 
-/** The PostGIS geometry type of each geo field type. */
-const POSTGIS_TYPES: Record<GeoFieldType, string> = {
+/** The PostGIS geometry type of each spatial field type. */
+const POSTGIS_TYPES: Record<SpatialFieldType, string> = {
   point: 'Point',
   multiPoint: 'MultiPoint',
   lineString: 'LineString',
@@ -72,7 +72,7 @@ const POSTGIS_TYPES: Record<GeoFieldType, string> = {
   geometry: 'Geometry'
 };
 
-/** How the geo fields are stored: with a PostGIS geometry column, or with their bounding box columns alone. */
+/** How the spatial fields are stored: with a PostGIS geometry column, or with their bounding box columns alone. */
 export type SpatialStorage = 'postgis' | 'database';
 
 const CUID_LENGTHS: Record<string, number> = {
@@ -151,7 +151,7 @@ type PrismaSchemaModel = {
  * @param {boolean} [quiet=false] - Optional flag to suppress logs. Default is false.
  * @param {boolean} [seriesTables=true] - Whether to add the time series tables of the models with series fields, left
  * out when another store than the database holds the points (see `seriesInDatabase`).
- * @param {SpatialStorage} [spatial='database'] - How the geo fields are stored (see the `spatial.provider` config).
+ * @param {SpatialStorage} [spatial='database'] - How the spatial fields are stored (see the `spatial.provider` config).
  * @return {Promise<number>} A promise that resolves to the number of models processed for the schema generation.
  */
 export async function generatePrismaSchema(
@@ -224,7 +224,7 @@ export async function generatePrismaSchema(
  * @param {string} schemaPath - The path of the schema file, which the client output is relative to.
  * @param {string} clientPath - The output path of the Prisma client.
  * @param {boolean} [seriesTables=true] - Whether to add the time series tables of the models with series fields.
- * @param {SpatialStorage} [spatial='database'] - How the geo fields are stored (see the `spatial.provider` config).
+ * @param {SpatialStorage} [spatial='database'] - How the spatial fields are stored (see the `spatial.provider` config).
  * @return {string} The content of the schema file.
  */
 export function buildPrismaSchema(
@@ -246,7 +246,8 @@ export function buildPrismaSchema(
     spatial === 'postgis' &&
     dbType === DatabaseType.PostgreSQL &&
     Object.values(models).some(
-      (model) => model.config.generateSchema !== false && hasGeo(model.config)
+      (model) =>
+        model.config.generateSchema !== false && hasSpatialFields(model.config)
     );
 
   // SQL Server keeps a single NULL in a unique constraint, so an optional
@@ -501,14 +502,14 @@ export function buildPrismaSchema(
     };
   }
 
-  // Add the columns of the geo fields: the GeoJSON of each field, its
+  // Add the columns of the spatial fields: the GeoJSON of each field, its
   // bounding box, and its PostGIS geometry
   for (const [name, model] of Object.entries(prismaModels)) {
-    const geo = models[name].config.geo;
-    if (!hasGeo(models[name].config)) {
+    const geo = models[name].config.spatial;
+    if (!hasSpatialFields(models[name].config)) {
       continue;
     }
-    const { fields, index } = createGeoSchema(
+    const { fields, index } = createSpatialSchema(
       geo!,
       dbType,
       postgis ? 'postgis' : 'database'
@@ -932,12 +933,12 @@ function createScalarSchema(
 }
 
 /**
- * The columns and the indexes of the geo fields of a model: the GeoJSON column of each field (a string on SQL Server,
+ * The columns and the indexes of the spatial fields of a model: the GeoJSON column of each field (a string on SQL Server,
  * which has no JSON type), its bounding box columns with an index on their minimums, and with PostGIS its geometry
  * column with a GiST index.
  */
-function createGeoSchema(
-  geo: GeoConfig,
+function createSpatialSchema(
+  spatial: SpatialConfig,
   dbType: DatabaseType,
   storage: SpatialStorage
 ): { fields: PrismaSchemaField[]; index: string[] } {
@@ -945,9 +946,9 @@ function createGeoSchema(
   const index: string[] = [];
   const sqlServer = dbType === DatabaseType.SQLServer;
 
-  for (const [name, field] of Object.entries(geo)) {
+  for (const [name, field] of Object.entries(spatial)) {
     const optional = field.required === false ? '?' : '';
-    const columns = geoColumns(name);
+    const columns = spatialColumns(name);
     fields.push(
       {
         name,

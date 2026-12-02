@@ -150,15 +150,15 @@ appConfig.HOSTNAME; // string
 databaseConfig.URL; // string
 ```
 
-| Section variable                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Keys                             | Imported from           |
-|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|-------------------------|
-| `appConfig`, `logConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `APP_*`, `LOG_*`                 | `@appweaver/common`     |
-| `cacheConfig`, `eventsConfig`, `healthConfig` (`HEALTH_CHECK_*`: `PORT`, `HOST`, `PICK_INSTANCES`, `OMIT_INSTANCES`), `localeConfig`, `mailerConfig`, `memoryConfig`, `queueConfig`, `schedulerConfig`, `securityStoreConfig` (`SECURITY_STORE_*`), `smsConfig`, `storageConfig`, `templateConfig`                                                                                                                                                                                                                      | `CACHE_*`, `HEALTH_CHECK_*`, ... | `@appweaver/core`       |
-| `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`)                                                                                                                                                                                                                                                             | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
-| `serverConfig`, `rateLimitConfig`, `swaggerConfig`, `corsConfig`, `healthCheckConfig`, `templatePreviewConfig`, `securityConfig` (`SECURITY_*` not elsewhere), `accountConfig`, `twoFactorConfig` (`SECURITY_ACCOUNT_2FA_*`), `totpConfig` (`SECURITY_ACCOUNT_2FA_TOTP_*`), `recoveryCodesConfig` (`SECURITY_ACCOUNT_2FA_RECOVERY_CODES_*`), `recaptchaConfig`, `turnstileConfig`, `basicAuthConfig`, `jwtConfig`, `oauth2Config`, `oauth2<Provider>Config` (`SECURITY_OAUTH2_<PROVIDER>_*`, i.e. `oauth2GoogleConfig`), `auditRequestConfig` (`AUDIT_EXCLUDE_PATHS`, `AUDIT_REQUEST_BODY`) | `SERVER_*`, `SECURITY_*`, ...    | `@appweaver/web`        |
-| `redisConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `MEMORY_REDIS_*`                 | `@appweaver/redis`      |
-| `smtpConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `MAILER_SMTP_*`                  | `@appweaver/nodemailer` |
-| `twilioConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `SMS_TWILIO_*`                   | `@appweaver/twilio`     |
+| Section variable                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Keys                             | Imported from           |
+|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|-------------------------|
+| `appConfig`, `logConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `APP_*`, `LOG_*`                 | `@appweaver/common`     |
+| `cacheConfig`, `eventsConfig`, `healthConfig` (`HEALTH_CHECK_*`: `PORT`, `HOST`, `PICK_INSTANCES`, `OMIT_INSTANCES`), `localeConfig`, `mailerConfig`, `memoryConfig`, `queueConfig`, `schedulerConfig`, `securityStoreConfig` (`SECURITY_STORE_*`), `smsConfig`, `storageConfig`, `templateConfig`                                                                                                                                                                                                                                                                                                               | `CACHE_*`, `HEALTH_CHECK_*`, ... | `@appweaver/core`       |
+| `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`)                                                                                                                                                                                                                                                                                                                                                               | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
+| `serverConfig`, `rateLimitConfig`, `swaggerConfig`, `corsConfig`, `healthCheckConfig`, `templatePreviewConfig`, `securityConfig` (`SECURITY_*` not elsewhere), `accountConfig`, `twoFactorConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_*`), `totpConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_TOTP_*`), `recoveryCodesConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_*`), `recaptchaConfig`, `turnstileConfig`, `basicAuthConfig`, `jwtConfig`, `oauth2Config`, `oauth2<Provider>Config` (`SECURITY_OAUTH2_<PROVIDER>_*`, i.e. `oauth2GoogleConfig`), `auditRequestConfig` (`AUDIT_EXCLUDE_PATHS`, `AUDIT_REQUEST_BODY`) | `SERVER_*`, `SECURITY_*`, ...    | `@appweaver/web`        |
+| `redisConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `MEMORY_REDIS_*`                 | `@appweaver/redis`      |
+| `smtpConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `MAILER_SMTP_*`                  | `@appweaver/nodemailer` |
+| `twilioConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `SMS_TWILIO_*`                   | `@appweaver/twilio`     |
 
 A section is parsed on the first access of one of its values, with the defaults of its schema, then kept frozen. A
 missing or invalid value throws a `ConfigurationError` (`CONFIGURATION_INVALID`) naming only the invalid keys of the
@@ -349,19 +349,19 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 
 ### Logging (LOG\_\*)
 
-| Property               | Type    | Default  | Description                                                                              |
-|------------------------|---------|----------|------------------------------------------------------------------------------------------|
-| `LOG_LEVEL`            | enum    | `'info'` | Minimum log level. Values: `silent`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`. |
-| `LOG_LEVELS`           | record  | `{}`     | Level of each named logger, overriding `LOG_LEVEL`, i.e. `LOG_LEVELS=database:debug`.    |
-| `LOG_PATH`             | string? | -        | Path to log file. If unset, logs to console only.                                        |
-| `LOG_ROTATE`           | boolean | `true`   | Enable log file rotation.                                                                |
-| `LOG_ROTATE_SIZE`      | size    | `'100MB'` | Maximum size per log file before rotation, bytes or a size string.                       |
-| `LOG_ROTATE_MAX_SIZE`  | size    | `'5GB'`  | Maximum total size of all log files, bytes or a size string.                             |
-| `LOG_ROTATE_MAX_FILES` | integer | `1000`   | Maximum number of rotated log files to keep.                                             |
-| `LOG_ROTATE_INTERVAL`  | duration | `'1d'`   | Rotation interval, milliseconds or a duration string of whole seconds (`'1d'` for daily). |
-| `LOG_ROTATE_COMPRESS`  | boolean | `true`   | Compress rotated log files with gzip.                                                    |
-| `LOG_PRETTY`           | boolean | `false`  | Enable pretty-printed JSON logs.                                                         |
-| `LOG_SYNC`             | boolean | `false`  | Write each record before the next statement runs, instead of buffering it.               |
+| Property               | Type     | Default   | Description                                                                               |
+|------------------------|----------|-----------|-------------------------------------------------------------------------------------------|
+| `LOG_LEVEL`            | enum     | `'info'`  | Minimum log level. Values: `silent`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`.  |
+| `LOG_LEVELS`           | record   | `{}`      | Level of each named logger, overriding `LOG_LEVEL`, i.e. `LOG_LEVELS=database:debug`.     |
+| `LOG_PATH`             | string?  | -         | Path to log file. If unset, logs to console only.                                         |
+| `LOG_ROTATE`           | boolean  | `true`    | Enable log file rotation.                                                                 |
+| `LOG_ROTATE_SIZE`      | size     | `'100MB'` | Maximum size per log file before rotation, bytes or a size string.                        |
+| `LOG_ROTATE_MAX_SIZE`  | size     | `'5GB'`   | Maximum total size of all log files, bytes or a size string.                              |
+| `LOG_ROTATE_MAX_FILES` | integer  | `1000`    | Maximum number of rotated log files to keep.                                              |
+| `LOG_ROTATE_INTERVAL`  | duration | `'1d'`    | Rotation interval, milliseconds or a duration string of whole seconds (`'1d'` for daily). |
+| `LOG_ROTATE_COMPRESS`  | boolean  | `true`    | Compress rotated log files with gzip.                                                     |
+| `LOG_PRETTY`           | boolean  | `false`   | Enable pretty-printed JSON logs.                                                          |
+| `LOG_SYNC`             | boolean  | `false`   | Write each record before the next statement runs, instead of buffering it.                |
 
 See [logging](./logging.md) for the loggers and the levels per module.
 
@@ -421,14 +421,14 @@ service completed (the server listens while the queue workers and the scheduled 
 of the shutdown on `{ "ready": false }` with 503 again, while the requests in flight complete. The application sets it
 with `HealthService.setReady`, so `checkReadiness()` reports the same state in code.
 
-| Property                      | Type      | Default     | Description                                                   |
-|-------------------------------|-----------|-------------|---------------------------------------------------------------|
-| `HEALTH_CHECK_ENABLED`        | boolean   | `true`      | Enable the health check endpoint.                             |
-| `HEALTH_CHECK_AUTH`           | boolean   | `true`      | Require authentication for health check.                      |
-| `HEALTH_CHECK_ROUTE_PREFIX`   | string    | `'/health'` | URL prefix for health check routes.                           |
+| Property                      | Type      | Default     | Description                                                                 |
+|-------------------------------|-----------|-------------|-----------------------------------------------------------------------------|
+| `HEALTH_CHECK_ENABLED`        | boolean   | `true`      | Enable the health check endpoint.                                           |
+| `HEALTH_CHECK_AUTH`           | boolean   | `true`      | Require authentication for health check.                                    |
+| `HEALTH_CHECK_ROUTE_PREFIX`   | string    | `'/health'` | URL prefix for health check routes.                                         |
 | `HEALTH_CHECK_CACHE_TTL`      | duration  | `3000`      | Cache TTL for the health check response, milliseconds or a duration string. |
-| `HEALTH_CHECK_PICK_INSTANCES` | string[]? | -           | List of health check instance names to include in response.   |
-| `HEALTH_CHECK_OMIT_INSTANCES` | string[]? | -           | List of health check instance names to exclude from response. |
+| `HEALTH_CHECK_PICK_INSTANCES` | string[]? | -           | List of health check instance names to include in response.                 |
+| `HEALTH_CHECK_OMIT_INSTANCES` | string[]? | -           | List of health check instance names to exclude from response.               |
 
 ### Health listener (HEALTH_CHECK_PORT, HEALTH_CHECK_HOST)
 
@@ -445,102 +445,102 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 
 ### CORS (CORS\_\*)
 
-| Property               | Type     | Default | Description                                   |
-|------------------------|----------|---------|-----------------------------------------------|
-| `CORS_ORIGIN`          | string[] | `['*']` | Allowed origins for CORS requests.            |
-| `CORS_METHODS`         | string[] | `['*']` | Allowed HTTP methods.                         |
-| `CORS_ALLOWED_HEADERS` | string[] | `['*']` | Allowed request headers.                      |
-| `CORS_EXPOSED_HEADERS` | string[] | `['*']` | Headers exposed to the browser.               |
+| Property               | Type     | Default | Description                                                                            |
+|------------------------|----------|---------|----------------------------------------------------------------------------------------|
+| `CORS_ORIGIN`          | string[] | `['*']` | Allowed origins for CORS requests.                                                     |
+| `CORS_METHODS`         | string[] | `['*']` | Allowed HTTP methods.                                                                  |
+| `CORS_ALLOWED_HEADERS` | string[] | `['*']` | Allowed request headers.                                                               |
+| `CORS_EXPOSED_HEADERS` | string[] | `['*']` | Headers exposed to the browser.                                                        |
 | `CORS_MAX_AGE`         | duration | `'1d'`  | Preflight response cache duration, milliseconds or a duration string of whole seconds. |
-| `CORS_CREDENTIALS`     | boolean  | `true`  | Allow credentials (cookies, auth headers).    |
+| `CORS_CREDENTIALS`     | boolean  | `true`  | Allow credentials (cookies, auth headers).                                             |
 
 ### Resources (RESOURCE\_\*)
 
-| Property                            | Type    | Default                               | Description                                                                             |
-|-------------------------------------|---------|---------------------------------------|-----------------------------------------------------------------------------------------|
-| `RESOURCE_MODEL_PATTERN`            | string  | `'<srcPath>/resources/*/*model.ts'`   | Glob pattern for resource model files.                                                  |
-| `RESOURCE_SERVICE_PATTERN`          | string  | `'<srcPath>/resources/*/*service.ts'` | Glob pattern for resource service files.                                                |
-| `RESOURCE_POLICY_PATTERN`           | string  | `'<srcPath>/resources/*/*policy.ts'`  | Glob pattern for resource policy files.                                                 |
-| `RESOURCE_ROUTES_PATTERN`           | string  | `'<srcPath>/resources/*/*routes.ts'`  | Glob pattern for resource routes files.                                                 |
-| `RESOURCE_GENERATED_TYPES_PATH`     | string  | `'<srcPath>/types/generated.ts'`      | Output path for generated TypeScript types.                                             |
-| `RESOURCE_QUERY_METHOD`             | enum    | `'post'`                              | Methods of the `query` routes: `post`, `get`, or `get-post`. Overridable per route.     |
-| `RESOURCE_AGGREGATE_METHOD`         | enum    | `'post'`                              | Methods of the `aggregate` routes: `post`, `get`, or `get-post`. Overridable per route. |
-| `RESOURCE_BULK_MAX_ITEMS`           | integer | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                    |
-| `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.   |
-| `RESOURCE_BULK_RETURN_RECORDS`      | boolean | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.          |
-| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer | `100`                                 | Maximum conditions (field and operator keys) of a filter, nested filters included.      |
-| `RESOURCE_FILTER_MAX_DEPTH`         | integer | `5`                                   | Maximum nesting depth of a filter, every nested object or list counting as a level.     |
-| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                  |
-| `RESOURCE_COUNT_LIMIT`              | integer | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.       |
-| `RESOURCE_MAX_OFFSET`               | integer | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors). |
-| `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer | `1000`                                | Periods an aggregate splits its range into by its `interval`, `400 RESOURCE_INVALID_AGGREGATE` beyond. |
+| Property                            | Type     | Default                               | Description                                                                                            |
+|-------------------------------------|----------|---------------------------------------|--------------------------------------------------------------------------------------------------------|
+| `RESOURCE_MODEL_PATTERN`            | string   | `'<srcPath>/resources/*/*model.ts'`   | Glob pattern for resource model files.                                                                 |
+| `RESOURCE_SERVICE_PATTERN`          | string   | `'<srcPath>/resources/*/*service.ts'` | Glob pattern for resource service files.                                                               |
+| `RESOURCE_POLICY_PATTERN`           | string   | `'<srcPath>/resources/*/*policy.ts'`  | Glob pattern for resource policy files.                                                                |
+| `RESOURCE_ROUTES_PATTERN`           | string   | `'<srcPath>/resources/*/*routes.ts'`  | Glob pattern for resource routes files.                                                                |
+| `RESOURCE_GENERATED_TYPES_PATH`     | string   | `'<srcPath>/types/generated.ts'`      | Output path for generated TypeScript types.                                                            |
+| `RESOURCE_QUERY_METHOD`             | enum     | `'post'`                              | Methods of the `query` routes: `post`, `get`, or `get-post`. Overridable per route.                    |
+| `RESOURCE_AGGREGATE_METHOD`         | enum     | `'post'`                              | Methods of the `aggregate` routes: `post`, `get`, or `get-post`. Overridable per route.                |
+| `RESOURCE_BULK_MAX_ITEMS`           | integer  | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                                   |
+| `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.                  |
+| `RESOURCE_BULK_RETURN_RECORDS`      | boolean  | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.                         |
+| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer  | `100`                                 | Maximum conditions (field and operator keys) of a filter, nested filters included.                     |
+| `RESOURCE_FILTER_MAX_DEPTH`         | integer  | `5`                                   | Maximum nesting depth of a filter, every nested object or list counting as a level.                    |
+| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer  | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                                 |
+| `RESOURCE_COUNT_LIMIT`              | integer  | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.                      |
+| `RESOURCE_MAX_OFFSET`               | integer  | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors).                |
+| `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer  | `1000`                                | Periods an aggregate splits its range into by its `interval`, `400 RESOURCE_INVALID_AGGREGATE` beyond. |
 
 ### Data export (EXPORT\_\*)
 
-| Property                    | Type    | Default | Description                                      |
-|-----------------------------|---------|---------|--------------------------------------------------|
-| `EXPORT_BATCH_SIZE`         | integer | `1000`  | Number of records per batch during export.       |
-| `EXPORT_CSV_DELIMITER`      | string  | `';'`   | CSV field delimiter character.                   |
-| `EXPORT_CSV_JOIN_DELIMITER` | string  | `','`   | Delimiter for joining array values in CSV cells. |
-| `EXPORT_CSV_ADD_HEADERS`    | boolean | `true`  | Include a header row in CSV exports.             |
-| `EXPORT_CSV_ADD_SEP_ROW`    | boolean | `false` | Add separator row (BOM) for Excel compatibility. |
-| `EXPORT_CSV_ESCAPE_FORMULAS` | boolean | `true` | Prefix with `'` the text cells a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, tab, carriage return), signed numeric text excepted. |
+| Property                       | Type    | Default | Description                                                                                                                                   |
+|--------------------------------|---------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| `EXPORT_BATCH_SIZE`            | integer | `1000`  | Number of records per batch during export.                                                                                                    |
+| `EXPORT_CSV_DELIMITER`         | string  | `';'`   | CSV field delimiter character.                                                                                                                |
+| `EXPORT_CSV_JOIN_DELIMITER`    | string  | `','`   | Delimiter for joining array values in CSV cells.                                                                                              |
+| `EXPORT_CSV_ADD_HEADERS`       | boolean | `true`  | Include a header row in CSV exports.                                                                                                          |
+| `EXPORT_CSV_ADD_SEPARATOR_ROW` | boolean | `false` | Add separator row (BOM) for Excel compatibility.                                                                                              |
+| `EXPORT_CSV_ESCAPE_FORMULAS`   | boolean | `true`  | Prefix with `'` the text cells a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, tab, carriage return), signed numeric text excepted. |
 
 ### Security (SECURITY\_\*)
 
 #### General
 
-| Property                             | Type     | Default   | Description                                                                          |
-|--------------------------------------|----------|-----------|--------------------------------------------------------------------------------------|
-| `SECURITY_ROUTE_PREFIX`              | string   | `'/auth'` | Base path for authentication routes.                                                 |
-| `SECURITY_CACHE_TTL`                 | duration | `300000`  | Security cache TTL, milliseconds or a duration string.                               |
-| `SECURITY_AUTH_OTT_TTL`              | duration | `120000`  | One-time token TTL for authentication, milliseconds or a duration string.            |
-| `SECURITY_ALLOWED_REDIRECT_HOSTS`    | string[]? | host of `APP_HOSTNAME` | The hosts the redirects of the authentication and account routes may lead to, `*` for any. |
-| `SECURITY_STORE_PROVIDER`            | string   | `'auto'`  | `auto` (`database` with a database), `database`, `memory`, `none`, or a module path. |
+| Property                          | Type      | Default                | Description                                                                                |
+|-----------------------------------|-----------|------------------------|--------------------------------------------------------------------------------------------|
+| `SECURITY_ROUTE_PREFIX`           | string    | `'/auth'`              | Base path for authentication routes.                                                       |
+| `SECURITY_CACHE_TTL`              | duration  | `300000`               | Security cache TTL, milliseconds or a duration string.                                     |
+| `SECURITY_EXCHANGE_TOKEN_TTL`     | duration  | `120000`               | One-time token TTL for authentication, milliseconds or a duration string.                  |
+| `SECURITY_ALLOWED_REDIRECT_HOSTS` | string[]? | host of `APP_HOSTNAME` | The hosts the redirects of the authentication and account routes may lead to, `*` for any. |
+| `SECURITY_STORE_PROVIDER`         | string    | `'auto'`               | `auto` (`database` with a database), `database`, `memory`, `none`, or a module path.       |
 
 #### Password policy
 
-| Property                       | Type    | Default | Description                             |
-|--------------------------------|---------|---------|-----------------------------------------|
-| `SECURITY_PASSWORD_ENABLED`    | boolean | `true`  | Enable password-based authentication.   |
+| Property                       | Type    | Default | Description                                                                                       |
+|--------------------------------|---------|---------|---------------------------------------------------------------------------------------------------|
+| `SECURITY_PASSWORD_ENABLED`    | boolean | `true`  | Enable password-based authentication.                                                             |
 | `SECURITY_PASSWORD_MIN_LENGTH` | integer | `8`     | Minimum password length, 15 recommended when the password is the only factor (NIST SP 800-63B-4). |
-| `SECURITY_PASSWORD_MAX_LENGTH` | integer | `100`   | Maximum password length.                |
-| `SECURITY_PASSWORD_UPPERCASE`  | boolean | `true`  | Require at least one uppercase letter.  |
-| `SECURITY_PASSWORD_LOWERCASE`  | boolean | `true`  | Require at least one lowercase letter.  |
-| `SECURITY_PASSWORD_NUMERIC`    | boolean | `true`  | Require at least one digit.             |
-| `SECURITY_PASSWORD_SPECIAL`    | boolean | `true`  | Require at least one special character. |
+| `SECURITY_PASSWORD_MAX_LENGTH` | integer | `100`   | Maximum password length.                                                                          |
+| `SECURITY_PASSWORD_UPPERCASE`  | boolean | `true`  | Require at least one uppercase letter.                                                            |
+| `SECURITY_PASSWORD_LOWERCASE`  | boolean | `true`  | Require at least one lowercase letter.                                                            |
+| `SECURITY_PASSWORD_NUMERIC`    | boolean | `true`  | Require at least one digit.                                                                       |
+| `SECURITY_PASSWORD_SPECIAL`    | boolean | `true`  | Require at least one special character.                                                           |
 
 #### Account management
 
-| Property                                            | Type     | Default                    | Description                                                                              |
-|-----------------------------------------------------|----------|----------------------------|------------------------------------------------------------------------------------------|
-| `SECURITY_ACCOUNT_ROUTE_PREFIX`                     | string   | `'/auth/account'`          | Base path for account management routes.                                                 |
-| `SECURITY_ACCOUNT_VERIFY_EMAIL_ENABLED`             | boolean  | `true`                     | Enable email verification flow, its routes registered only with a mailer.                |
-| `SECURITY_ACCOUNT_VERIFY_EMAIL_OTT_TTL`             | duration | `7200000`                  | Email verification token TTL, milliseconds or a duration string.                         |
-| `SECURITY_ACCOUNT_RESET_PASSWORD_ENABLED`           | boolean  | `true`                     | Enable password reset flow, its routes registered only with a mailer.                    |
-| `SECURITY_ACCOUNT_RESET_PASSWORD_OTT_TTL`           | duration | `1800000`                  | Password reset token TTL, milliseconds or a duration string.                             |
-| `SECURITY_ACCOUNT_VERIFY_PHONE_ENABLED`             | boolean  | `true`                     | Enable phone verification by an SMS code, its routes registered only with an SMS sender. |
-| `SECURITY_ACCOUNT_VERIFY_PHONE_OTT_TTL`             | duration | `600000`                   | Phone verification code TTL, milliseconds or a duration string.                          |
-| `SECURITY_ACCOUNT_2FA_ENABLED`                      | boolean  | `false`                    | Enable two-factor authentication, its routes and its models.                             |
-| `SECURITY_ACCOUNT_2FA_FORCED`                       | boolean  | `false`                    | Force 2FA for all users, a user without a method verifying with the default one.         |
-| `SECURITY_ACCOUNT_2FA_OTT_TTL`                      | duration | `300000`                   | 2FA challenge TTL, milliseconds or a duration string.                                    |
-| `SECURITY_ACCOUNT_2FA_METHODS`                      | string[] | `['Email', 'Sms', 'Totp']` | The methods users may enable, each available only with its service (see below).          |
-| `SECURITY_ACCOUNT_2FA_DEFAULT_METHOD`               | string   | `'Email'`                  | The method of a user without one when 2FA is forced.                                     |
-| `SECURITY_ACCOUNT_2FA_CODE_LENGTH`                  | integer  | `6`                        | Digits of the codes sent by email and SMS (4-10).                                        |
-| `SECURITY_ACCOUNT_2FA_MAX_ATTEMPTS`                 | integer  | `5`                        | Wrong codes of a challenge, revoked on the last one.                                     |
-| `SECURITY_ACCOUNT_2FA_TOTP_ISSUER`                  | string?  | `app.name`                 | Issuer the authenticator apps show the account under.                                    |
-| `SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY`          | string?  | -                          | Secret encrypting the TOTP secrets in the database, required by the `Totp` method.       |
-| `SECURITY_ACCOUNT_2FA_TOTP_DIGITS`                  | integer  | `6`                        | Digits of a TOTP code (6-8), `6` for every authenticator app.                            |
-| `SECURITY_ACCOUNT_2FA_TOTP_PERIOD`                  | integer  | `30`                       | Seconds of a TOTP time step, `30` for every authenticator app.                           |
-| `SECURITY_ACCOUNT_2FA_TOTP_WINDOW`                  | integer  | `1`                        | Time steps around the current one whose codes are accepted.                              |
-| `SECURITY_ACCOUNT_2FA_TOTP_SETUP_TTL`               | duration | `600000`                   | Time to confirm a TOTP setup with its first code, milliseconds or a duration string.     |
-| `SECURITY_ACCOUNT_2FA_RECOVERY_CODES_ENABLED`       | boolean  | `true`                     | Enable the recovery codes, used once each instead of a 2FA code.                         |
-| `SECURITY_ACCOUNT_2FA_RECOVERY_CODES_COUNT`         | integer  | `10`                       | Number of recovery codes generated at once (1-100).                                      |
-| `SECURITY_ACCOUNT_2FA_RECOVERY_CODES_LENGTH`        | integer  | `16`                       | Characters of a recovery code (8-128), shown in groups of four.                          |
-| `SECURITY_ACCOUNT_2FA_RECOVERY_CODES_NOTIFY_ON_USE` | boolean  | `true`                     | Email the user when one of their recovery codes is used.                                 |
+| Property                                                   | Type     | Default                    | Description                                                                              |
+|------------------------------------------------------------|----------|----------------------------|------------------------------------------------------------------------------------------|
+| `SECURITY_ACCOUNT_ROUTE_PREFIX`                            | string   | `'/auth/account'`          | Base path for account management routes.                                                 |
+| `SECURITY_ACCOUNT_VERIFY_EMAIL_ENABLED`                    | boolean  | `true`                     | Enable email verification flow, its routes registered only with a mailer.                |
+| `SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL`                  | duration | `7200000`                  | Email verification token TTL, milliseconds or a duration string.                         |
+| `SECURITY_ACCOUNT_RESET_PASSWORD_ENABLED`                  | boolean  | `true`                     | Enable password reset flow, its routes registered only with a mailer.                    |
+| `SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL`                | duration | `1800000`                  | Password reset token TTL, milliseconds or a duration string.                             |
+| `SECURITY_ACCOUNT_VERIFY_PHONE_ENABLED`                    | boolean  | `true`                     | Enable phone verification by an SMS code, its routes registered only with an SMS sender. |
+| `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL`                   | duration | `600000`                   | Phone verification code TTL, milliseconds or a duration string.                          |
+| `SECURITY_ACCOUNT_TWO_FACTOR_ENABLED`                      | boolean  | `false`                    | Enable two-factor authentication, its routes and its models.                             |
+| `SECURITY_ACCOUNT_TWO_FACTOR_FORCED`                       | boolean  | `false`                    | Force 2FA for all users, a user without a method verifying with the default one.         |
+| `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL`                | duration | `300000`                   | 2FA challenge TTL, milliseconds or a duration string.                                    |
+| `SECURITY_ACCOUNT_TWO_FACTOR_METHODS`                      | string[] | `['Email', 'Sms', 'Totp']` | The methods users may enable, each available only with its service (see below).          |
+| `SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD`               | string   | `'Email'`                  | The method of a user without one when 2FA is forced.                                     |
+| `SECURITY_ACCOUNT_TWO_FACTOR_CODE_LENGTH`                  | integer  | `6`                        | Digits of the codes sent by email and SMS (4-10).                                        |
+| `SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS`                 | integer  | `5`                        | Wrong codes of a challenge, revoked on the last one.                                     |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ISSUER`                  | string?  | `app.name`                 | Issuer the authenticator apps show the account under.                                    |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`          | string?  | -                          | Secret encrypting the TOTP secrets in the database, required by the `Totp` method.       |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_DIGITS`                  | integer  | `6`                        | Digits of a TOTP code (6-8), `6` for every authenticator app.                            |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_PERIOD`                  | integer  | `30`                       | Seconds of a TOTP time step, `30` for every authenticator app.                           |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_WINDOW`                  | integer  | `1`                        | Time steps around the current one whose codes are accepted.                              |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_SETUP_TTL`               | duration | `600000`                   | Time to confirm a TOTP setup with its first code, milliseconds or a duration string.     |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED`       | boolean  | `true`                     | Enable the recovery codes, used once each instead of a 2FA code.                         |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_COUNT`         | integer  | `10`                       | Number of recovery codes generated at once (1-100).                                      |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_LENGTH`        | integer  | `16`                       | Characters of a recovery code (8-128), shown in groups of four.                          |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_NOTIFY_ON_USE` | boolean  | `true`                     | Email the user when one of their recovery codes is used.                                 |
 
 A method is available only with its service: `Email` with a mailer, `Sms` with an SMS sender (`@appweaver/twilio`, or
-`json`), and `Totp` with `SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY`. Changing the encryption key makes the enabled TOTP
+`json`), and `Totp` with `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`. Changing the encryption key makes the enabled TOTP
 methods unusable, so keep it with the other secrets of the deployment. 
 See [security](./security.md#two-factor-authentication-2fa).
 
@@ -575,32 +575,32 @@ See [security](./security.md#two-factor-authentication-2fa).
 
 #### API key authentication
 
-| Property                               | Type     | Default       | Description                                                                  |
-|----------------------------------------|----------|---------------|------------------------------------------------------------------------------|
-| `SECURITY_API_KEY_ENABLED`             | boolean  | `false`       | Enable API key authentication.                                               |
-| `SECURITY_API_KEY_HEADER_NAME`         | string   | `'x-api-key'` | Request header name for the API key.                                         |
-| `SECURITY_API_KEY_MAX_DURATION`        | duration? | -             | Maximum API key validity duration, milliseconds or a duration string.        |
-| `SECURITY_API_KEY_DELIMITER`           | string   | `'AK'`        | Prefix delimiter between key ID and secret value.                            |
-| `SECURITY_API_KEY_ROUTES_ENABLED`      | boolean  | `true`        | Register the built-in `/api-keys` routes (JWT only), off to expose your own. |
+| Property                          | Type      | Default       | Description                                                                  |
+|-----------------------------------|-----------|---------------|------------------------------------------------------------------------------|
+| `SECURITY_API_KEY_ENABLED`        | boolean   | `false`       | Enable API key authentication.                                               |
+| `SECURITY_API_KEY_HEADER_NAME`    | string    | `'x-api-key'` | Request header name for the API key.                                         |
+| `SECURITY_API_KEY_MAX_DURATION`   | duration? | -             | Maximum API key validity duration, milliseconds or a duration string.        |
+| `SECURITY_API_KEY_DELIMITER`      | string    | `'AK'`        | Prefix delimiter between key ID and secret value.                            |
+| `SECURITY_API_KEY_ROUTES_ENABLED` | boolean   | `true`        | Register the built-in `/api-keys` routes (JWT only), off to expose your own. |
 
 #### JWT (JSON Web Tokens)
 
-| Property                          | Type    | Default                            | Description                                                                   |
-|-----------------------------------|---------|------------------------------------|-------------------------------------------------------------------------------|
-| `SECURITY_JWT_SECRET`             | string? | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used. |
-| `SECURITY_JWT_PUBLIC_KEY_PATH`    | string  | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                          |
-| `SECURITY_JWT_PRIVATE_KEY_PATH`   | string  | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                              |
-| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean? | `true` in `dev`, `local`, `test`   | Generate an RSA key pair when the key files are missing; without it and without a secret the application fails to start. |
-| `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.           |
+| Property                          | Type     | Default                            | Description                                                                                                                                                                                                  |
+|-----------------------------------|----------|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `SECURITY_JWT_SECRET`             | string?  | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used.                                                                                                         |
+| `SECURITY_JWT_PUBLIC_KEY_PATH`    | string   | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                                                                                                                                                         |
+| `SECURITY_JWT_PRIVATE_KEY_PATH`   | string   | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                                                                                                                                                             |
+| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean? | `true` in `dev`, `local`, `test`   | Generate an RSA key pair when the key files are missing; without it and without a secret the application fails to start.                                                                                     |
+| `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.                                                                                                                                   |
 | `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'30d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the refresh answers a new one, and a refresh token used again signs the user out of every session. |
 
 #### OAuth2 general
 
-| Property                                                 | Type    | Default  | Description                                                                                                                                                                                                       |
-|----------------------------------------------------------|---------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SECURITY_OAUTH2_STATE_TTL`                              | duration | `600000` | OAuth2 state parameter TTL, milliseconds or a duration string.                                                                                                                                                    |
-| `SECURITY_OAUTH2_REGISTRATION_ENABLED`                   | boolean | `true`   | Allow registering new users via OAuth2 login. When `false`, only already existing users (matched by email) can log in via OAuth2.                                                                                 |
-| `SECURITY_OAUTH2_FETCH_AVATAR_ENABLED`                   | boolean | `true`   | Download the user's avatar from the OAuth2 provider during registration and pass it as `avatarFile` to `registrationData` and `registrationFiles`. Set to `false` to pass only `avatarUrl` and skip the download. |
+| Property                               | Type     | Default  | Description                                                                                                                                                                                                       |
+|----------------------------------------|----------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `SECURITY_OAUTH2_STATE_TTL`            | duration | `600000` | OAuth2 state parameter TTL, milliseconds or a duration string.                                                                                                                                                    |
+| `SECURITY_OAUTH2_REGISTRATION_ENABLED` | boolean  | `true`   | Allow registering new users via OAuth2 login. When `false`, only already existing users (matched by email) can log in via OAuth2.                                                                                 |
+| `SECURITY_OAUTH2_FETCH_AVATAR_ENABLED` | boolean  | `true`   | Download the user's avatar from the OAuth2 provider during registration and pass it as `avatarFile` to `registrationData` and `registrationFiles`. Set to `false` to pass only `avatarUrl` and skip the download. |
 
 #### OAuth2 Google
 
@@ -671,17 +671,17 @@ The app must be granted the email permission in the X developer portal, otherwis
 Apple expects the client secret to be a short-lived ES256 JWT: either set `SECURITY_OAUTH2_APPLE_CLIENT_SECRET` to one
 you generated yourself, or provide the team ID, key ID and `.p8` private key and let the framework sign one at startup.
 
-| Property                                         | Type    | Default    | Description                                                                                                  |
-|--------------------------------------------------|---------|------------|--------------------------------------------------------------------------------------------------------------|
-| `SECURITY_OAUTH2_APPLE_ENABLED`                  | boolean | `false`    | Enable Apple OAuth2 provider.                                                                                |
-| `SECURITY_OAUTH2_APPLE_CLIENT_ID`                | string? | -          | Apple OAuth2 client ID (the Services ID identifier, e.g. `com.example.service`).                             |
-| `SECURITY_OAUTH2_APPLE_CLIENT_SECRET`            | string? | -          | Pre-generated client secret JWT. Takes precedence over the signing key settings below.                       |
-| `SECURITY_OAUTH2_APPLE_TEAM_ID`                  | string? | -          | Apple developer team ID.                                                                                     |
-| `SECURITY_OAUTH2_APPLE_KEY_ID`                   | string? | -          | Identifier of the `.p8` signing key.                                                                         |
-| `SECURITY_OAUTH2_APPLE_PRIVATE_KEY`              | string? | -          | Contents of the `.p8` private key (PEM). Escaped `\n` sequences are restored.                                |
-| `SECURITY_OAUTH2_APPLE_PRIVATE_KEY_PATH`         | string? | -          | Path to the `.p8` private key file. Used when the inline key is not set.                                     |
-| `SECURITY_OAUTH2_APPLE_CLIENT_SECRET_EXPIRES_IN` | duration | `'180d'`   | Lifetime of the generated Apple client secret, milliseconds or a duration string. Apple rejects anything above six months (`15777000000`). |
-| `SECURITY_OAUTH2_APPLE_AUTHORIZATION_PARAMS`     | record  | `{}`       | Extra query parameters of the authorization request. See [security](./security.md#authorization-parameters). |
+| Property                                         | Type     | Default  | Description                                                                                                                                |
+|--------------------------------------------------|----------|----------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| `SECURITY_OAUTH2_APPLE_ENABLED`                  | boolean  | `false`  | Enable Apple OAuth2 provider.                                                                                                              |
+| `SECURITY_OAUTH2_APPLE_CLIENT_ID`                | string?  | -        | Apple OAuth2 client ID (the Services ID identifier, e.g. `com.example.service`).                                                           |
+| `SECURITY_OAUTH2_APPLE_CLIENT_SECRET`            | string?  | -        | Pre-generated client secret JWT. Takes precedence over the signing key settings below.                                                     |
+| `SECURITY_OAUTH2_APPLE_TEAM_ID`                  | string?  | -        | Apple developer team ID.                                                                                                                   |
+| `SECURITY_OAUTH2_APPLE_KEY_ID`                   | string?  | -        | Identifier of the `.p8` signing key.                                                                                                       |
+| `SECURITY_OAUTH2_APPLE_PRIVATE_KEY`              | string?  | -        | Contents of the `.p8` private key (PEM). Escaped `\n` sequences are restored.                                                              |
+| `SECURITY_OAUTH2_APPLE_PRIVATE_KEY_PATH`         | string?  | -        | Path to the `.p8` private key file. Used when the inline key is not set.                                                                   |
+| `SECURITY_OAUTH2_APPLE_CLIENT_SECRET_EXPIRES_IN` | duration | `'180d'` | Lifetime of the generated Apple client secret, milliseconds or a duration string. Apple rejects anything above six months (`15777000000`). |
+| `SECURITY_OAUTH2_APPLE_AUTHORIZATION_PARAMS`     | record   | `{}`     | Extra query parameters of the authorization request. See [security](./security.md#authorization-parameters).                               |
 
 #### OAuth2 Microsoft
 
@@ -706,22 +706,22 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 
 ### Database (DATABASE\_\*)
 
-| Property                                | Type     | Default                      | Description                                                                             |
-|-----------------------------------------|----------|------------------------------|-----------------------------------------------------------------------------------------|
-| `DATABASE_TYPE`                         | enum?    | -                            | Database type. Values: `sqlite`, `postgresql`, `mysql`, `sqlserver`.                    |
-| `DATABASE_URL`                          | string   | `''`                         | Database connection URL/DSN the application queries the data with.                      |
-| `DATABASE_MIGRATION_URL`                | string   | `''`                         | Connection URL/DSN of the migrations and the `weaver migrate` setup, `''` for the URL.  |
-| `DATABASE_KEEP_TABLES`                  | array    | `[]`                         | Framework tables kept while their feature is off: `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod`, `AuditLog`. |
-| `DATABASE_SCHEMA_PATH`                  | string   | `'./database/schema.prisma'` | Path to Prisma schema file.                                                             |
-| `DATABASE_MIGRATIONS_DIR_PATH`          | string   | `'./database/migrations'`    | Path to database migrations directory.                                                  |
-| `DATABASE_SEEDERS_DIR_PATH`             | string   | `'./database/seeders'`       | Path to database seeders directory.                                                     |
-| `DATABASE_CLIENT_OUTPUT_DIR_PATH`       | string   | `'./database/client'`        | Path for generated Prisma client output.                                                |
-| `DATABASE_TRANSACTION_MAX_WAIT`         | duration | `2000`                       | Max wait time for acquiring a transaction lock, milliseconds or a duration string.      |
-| `DATABASE_TRANSACTION_TIMEOUT`          | duration | `5000`                       | Transaction timeout, milliseconds or a duration string.                                 |
-| `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` | boolean  | `true`                       | Allow an AI agent to run dangerous Prisma actions, i.e. reset (disable for production). |
-| `DATABASE_LOG_EVENTS`                   | string[] | `[]`                         | List of database events to log. Values: `query`, `info`, `warn`, `error`                |
+| Property                                | Type     | Default                      | Description                                                                                                                        |
+|-----------------------------------------|----------|------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| `DATABASE_TYPE`                         | enum?    | -                            | Database type. Values: `sqlite`, `postgresql`, `mysql`, `sqlserver`.                                                               |
+| `DATABASE_URL`                          | string   | `''`                         | Database connection URL/DSN the application queries the data with.                                                                 |
+| `DATABASE_MIGRATION_URL`                | string   | `''`                         | Connection URL/DSN of the migrations and the `weaver migrate` setup, `''` for the URL.                                             |
+| `DATABASE_KEEP_TABLES`                  | array    | `[]`                         | Framework tables kept while their feature is off: `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod`, `AuditLog`.     |
+| `DATABASE_SCHEMA_PATH`                  | string   | `'./database/schema.prisma'` | Path to Prisma schema file.                                                                                                        |
+| `DATABASE_MIGRATIONS_DIR_PATH`          | string   | `'./database/migrations'`    | Path to database migrations directory.                                                                                             |
+| `DATABASE_SEEDERS_DIR_PATH`             | string   | `'./database/seeders'`       | Path to database seeders directory.                                                                                                |
+| `DATABASE_CLIENT_OUTPUT_DIR_PATH`       | string   | `'./database/client'`        | Path for generated Prisma client output.                                                                                           |
+| `DATABASE_TRANSACTION_MAX_WAIT`         | duration | `2000`                       | Max wait time for acquiring a transaction lock, milliseconds or a duration string.                                                 |
+| `DATABASE_TRANSACTION_TIMEOUT`          | duration | `5000`                       | Transaction timeout, milliseconds or a duration string.                                                                            |
+| `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` | boolean  | `true`                       | Allow an AI agent to run dangerous Prisma actions, i.e. reset (disable for production).                                            |
+| `DATABASE_LOG_EVENTS`                   | string[] | `[]`                         | List of database events to log. Values: `query`, `info`, `warn`, `error`                                                           |
 | `DATABASE_SLOW_QUERY_THRESHOLD`         | duration | `0`                          | Duration from which a query is logged as a warning by the `database` logger, milliseconds or a duration string, `0` to disable it. |
-| `DATABASE_PROVIDER`                     | string   | `'auto'`                     | `auto` or `prisma`, or `none` for an application without a database.                    |
+| `DATABASE_PROVIDER`                     | string   | `'auto'`                     | `auto` or `prisma`, or `none` for an application without a database.                                                               |
 
 The application starts and keeps running while the database is unreachable, whatever its type. The connection is
 checked on startup, an unreachable database is logged as an error naming its URL without the password, and its queries
@@ -729,23 +729,23 @@ fail until it is reachable again.
 
 ### File storage (STORAGE\_\*)
 
-| Property                     | Type    | Default                       | Description                                                                                                                                                                                                                                                                               |
-|------------------------------|---------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `STORAGE_PATH`               | string  | `'./storage'`                 | Base directory for file storage.                                                                                                                                                                                                                                                          |
-| `STORAGE_RESERVED_PATHS`     | array   | `['__keys__']`                | Paths inside the storage directory that files can never be stored under. Each entry is a directory or a full file name relative to `STORAGE_PATH`, matched case-insensitively (no wildcards). Violations fail on startup for configured name patterns, and with a `400` error at runtime. |
-| `STORAGE_NAME_PATTERN`       | string  | `'{name}-{hash}.{extension}'` | File naming pattern for stored files.                                                                                                                                                                                                                                                     |
+| Property                     | Type     | Default                       | Description                                                                                                                                                                                                                                                                               |
+|------------------------------|----------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `STORAGE_PATH`               | string   | `'./storage'`                 | Base directory for file storage.                                                                                                                                                                                                                                                          |
+| `STORAGE_RESERVED_PATHS`     | array    | `['__keys__']`                | Paths inside the storage directory that files can never be stored under. Each entry is a directory or a full file name relative to `STORAGE_PATH`, matched case-insensitively (no wildcards). Violations fail on startup for configured name patterns, and with a `400` error at runtime. |
+| `STORAGE_NAME_PATTERN`       | string   | `'{name}-{hash}.{extension}'` | File naming pattern for stored files.                                                                                                                                                                                                                                                     |
 | `STORAGE_CACHE_TTL`          | duration | `86400000`                    | File storage cache TTL, milliseconds or a duration string.                                                                                                                                                                                                                                |
 | `STORAGE_URL_TTL`            | duration | `900000`                      | How long the URL of a storage serving its files directly (i.e. a signed URL) is valid, milliseconds or a duration string.                                                                                                                                                                 |
-| `STORAGE_FILES_ROUTE_PREFIX` | string  | `/files`                      | URL prefix for file access routes.                                                                                                                                                                                                                                                        |
-| `STORAGE_PROVIDER`           | string  | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path.                                                                                                                                                                                             |
+| `STORAGE_FILES_ROUTE_PREFIX` | string   | `/files`                      | URL prefix for file access routes.                                                                                                                                                                                                                                                        |
+| `STORAGE_PROVIDER`           | string   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path.                                                                                                                                                                                             |
 
 ### File versions (STORAGE_VERSIONS\_\*)
 
-| Property                          | Type    | Default | Description                                                                                                                                                                                                        |
-|-----------------------------------|---------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `STORAGE_VERSIONS_ENABLED`        | boolean | `false` | Keep the previous versions of the files when a file is uploaded again, and register the routes listing and deleting them. The `versions` of a file field overrides the limits, `false` turns it off for the field. |
-| `STORAGE_VERSIONS_MAX_COUNT`      | integer | `10`    | The most versions of a file kept, the current one included, `0` for no limit.                                                                                                                                      |
-| `STORAGE_VERSIONS_MAX_AGE`        | duration? | -       | How long a version is kept once replaced, milliseconds or a duration string (`'30d'`), kept until `MAX_COUNT` drops it when unset.                                                                                 |
+| Property                     | Type      | Default | Description                                                                                                                                                                                                        |
+|------------------------------|-----------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `STORAGE_VERSIONS_ENABLED`   | boolean   | `false` | Keep the previous versions of the files when a file is uploaded again, and register the routes listing and deleting them. The `versions` of a file field overrides the limits, `false` turns it off for the field. |
+| `STORAGE_VERSIONS_MAX_COUNT` | integer   | `10`    | The most versions of a file kept, the current one included, `0` for no limit.                                                                                                                                      |
+| `STORAGE_VERSIONS_MAX_AGE`   | duration? | -       | How long a version is kept once replaced, milliseconds or a duration string (`'30d'`), kept until `MAX_COUNT` drops it when unset.                                                                                 |
 
 ### Image processing (IMAGE\_\*)
 
@@ -758,14 +758,14 @@ fail until it is reachable again.
 The key-value store with locks behind the cache, the rate limit, the memory security store and the BullMQ queue: kept
 in the process (`memory`) or in Redis (`redis`).
 
-| Property                                 | Type    | Default                      | Description                                                                                        |
-|------------------------------------------|---------|------------------------------|----------------------------------------------------------------------------------------------------|
-| `MEMORY_PROVIDER`                        | string  | `'auto'`                     | `auto` (`redis` with `@appweaver/redis`, otherwise `memory`), `memory`, `redis`, or a module path. |
-| `MEMORY_MAX_SIZE`                        | size?   | -                            | Maximum size of the in-memory store, bytes or a size string (`'64MB'`). Unlimited when unset.      |
-| `MEMORY_REDIS_URL`                       | string  | `'redis://localhost:6379/0'` | Redis connection URL of the `redis` provider (`config.memory.redis.url`).                          |
+| Property                                 | Type     | Default                      | Description                                                                                                        |
+|------------------------------------------|----------|------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| `MEMORY_PROVIDER`                        | string   | `'auto'`                     | `auto` (`redis` with `@appweaver/redis`, otherwise `memory`), `memory`, `redis`, or a module path.                 |
+| `MEMORY_MAX_SIZE`                        | size?    | -                            | Maximum size of the in-memory store, bytes or a size string (`'64MB'`). Unlimited when unset.                      |
+| `MEMORY_REDIS_URL`                       | string   | `'redis://localhost:6379/0'` | Redis connection URL of the `redis` provider (`config.memory.redis.url`).                                          |
 | `MEMORY_REDIS_COMMAND_TIMEOUT`           | duration | `200`                        | How long a command waits for its reply before it fails, milliseconds or a duration string, `0` waits indefinitely. |
-| `MEMORY_REDIS_CIRCUIT_BREAKER_THRESHOLD` | integer | `5`                          | Consecutive failed commands opening the circuit breaker, `0` disables it.                          |
-| `MEMORY_REDIS_CIRCUIT_BREAKER_COOLDOWN`  | duration | `10000`                      | How long the open circuit breaker skips Redis before probing it, milliseconds or a duration string. |
+| `MEMORY_REDIS_CIRCUIT_BREAKER_THRESHOLD` | integer  | `5`                          | Consecutive failed commands opening the circuit breaker, `0` disables it.                                          |
+| `MEMORY_REDIS_CIRCUIT_BREAKER_COOLDOWN`  | duration | `10000`                      | How long the open circuit breaker skips Redis before probing it, milliseconds or a duration string.                |
 
 The application starts and keeps running while Redis is unreachable. Connections reconnect in the background, each
 outage and recovery is logged once, and commands fail right away instead of waiting for the reconnection, or after
@@ -778,70 +778,70 @@ connections have neither the timeout nor the breaker, which would fail their blo
 
 ### Cache (CACHE\_\*)
 
-| Property                      | Type    | Default            | Description                                                                     |
-|-------------------------------|---------|--------------------|---------------------------------------------------------------------------------|
-| `CACHE_ENABLED`               | boolean | `true`             | Enable the caching system.                                                      |
-| `CACHE_CLEAN_START`           | boolean | `false`            | Clear all cache entries on application startup.                                 |
-| `CACHE_KEY_PREFIX`            | string  | `'cache:'`         | Prefix prepended to all cache keys.                                             |
-| `CACHE_MAX_ITEMS`             | integer | `1000`             | Maximum number of items in the cache.                                           |
-| `CACHE_MAX_SIZE`              | size?   | -                  | Maximum size used by the cache, bytes or a size string (`'64MB'`). Unlimited when unset. |
-| `CACHE_DEFAULT_TTL`           | duration | `5000`             | Default time-to-live of the cache entries, milliseconds or a duration string.   |
-| `CACHE_EVICTION_GRACE_PERIOD` | duration | `1000`             | Grace period before evicting the expired items, milliseconds or a duration string. |
-| `CACHE_EVICTION_STRATEGY`     | enum    | `'LRU'`            | Eviction strategy. Values: `LRU`, `LFU`, `FIFO`.                                |
-| `CACHE_EVICTION_DEFERRED`     | boolean | `false`            | Defer eviction to a background process.                                         |
-| `CACHE_INVALIDATION_STRATEGY` | enum    | `'expire-related'` | Invalidation strategy. Values: `expire-related`, `expire-all`, `none`.          |
-| `CACHE_INVALIDATION_DEFERRED` | boolean | `false`            | Defer invalidation to a background process.                                     |
-| `CACHE_SKIP_ON_ERROR`         | boolean | `true`             | Return empty results instead of failing when the cache backend errors.          |
-| `CACHE_PROVIDER`              | string  | `'auto'`           | `auto` or `memory` (stored in the `Memory` provider), `none`, or a module path. |
+| Property                      | Type     | Default            | Description                                                                              |
+|-------------------------------|----------|--------------------|------------------------------------------------------------------------------------------|
+| `CACHE_ENABLED`               | boolean  | `true`             | Enable the caching system.                                                               |
+| `CACHE_CLEAN_START`           | boolean  | `false`            | Clear all cache entries on application startup.                                          |
+| `CACHE_KEY_PREFIX`            | string   | `'cache:'`         | Prefix prepended to all cache keys.                                                      |
+| `CACHE_MAX_ITEMS`             | integer  | `1000`             | Maximum number of items in the cache.                                                    |
+| `CACHE_MAX_SIZE`              | size?    | -                  | Maximum size used by the cache, bytes or a size string (`'64MB'`). Unlimited when unset. |
+| `CACHE_DEFAULT_TTL`           | duration | `5000`             | Default time-to-live of the cache entries, milliseconds or a duration string.            |
+| `CACHE_EVICTION_GRACE_PERIOD` | duration | `1000`             | Grace period before evicting the expired items, milliseconds or a duration string.       |
+| `CACHE_EVICTION_STRATEGY`     | enum     | `'LRU'`            | Eviction strategy. Values: `LRU`, `LFU`, `FIFO`.                                         |
+| `CACHE_EVICTION_DEFERRED`     | boolean  | `false`            | Defer eviction to a background process.                                                  |
+| `CACHE_INVALIDATION_STRATEGY` | enum     | `'expire-related'` | Invalidation strategy. Values: `expire-related`, `expire-all`, `none`.                   |
+| `CACHE_INVALIDATION_DEFERRED` | boolean  | `false`            | Defer invalidation to a background process.                                              |
+| `CACHE_SKIP_ON_ERROR`         | boolean  | `true`             | Return empty results instead of failing when the cache backend errors.                   |
+| `CACHE_PROVIDER`              | string   | `'auto'`           | `auto` or `memory` (stored in the `Memory` provider), `none`, or a module path.          |
 
 ### Time series (TIMESERIES\_\*)
 
 The store of the `series` fields of the models, see [timeseries.md](./timeseries.md).
 
-| Property                             | Type    | Default        | Description                                                                                                                                                      |
-|--------------------------------------|---------|----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `TIMESERIES_INGEST`                  | enum    | `'direct'`     | How the points are written: `direct`, `queue` (by a queue worker), or `auto` (queued on a durable queue only). A model overrides it with `seriesOptions.ingest`. |
-| `TIMESERIES_MAX_POINTS_PER_WRITE`    | integer | `5000`         | Maximum number of points a write accepts.                                                                                                                        |
-| `TIMESERIES_MAX_POINTS_PER_QUERY`    | integer | `10000`        | Maximum number of points a query returns, and its default limit.                                                                                                 |
-| `TIMESERIES_MAX_RESOURCES_PER_QUERY` | integer | `100`          | Maximum number of resources a query or a write of many resources covers.                                                                                         |
-| `TIMESERIES_QUEUE_NAME`              | string  | `'timeseries'` | Name of the queue the queued points are sent to.                                                                                                                 |
-| `TIMESERIES_QUEUE_BATCH_SIZE`        | integer | `1000`         | Maximum number of points of a queue job, a larger write is split into several jobs.                                                                              |
-| `TIMESERIES_QUEUE_CONCURRENCY`       | integer | `1`            | Number of jobs the worker writes at once.                                                                                                                        |
-| `TIMESERIES_QUEUE_WORKER`            | boolean | `true`         | Run the worker writing the queued points in this instance, `false` for an instance only queueing them.                                                           |
+| Property                             | Type     | Default        | Description                                                                                                                                                                                 |
+|--------------------------------------|----------|----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `TIMESERIES_INGEST`                  | enum     | `'direct'`     | How the points are written: `direct`, `queue` (by a queue worker), or `auto` (queued on a durable queue only). A model overrides it with `seriesOptions.ingest`.                            |
+| `TIMESERIES_MAX_POINTS_PER_WRITE`    | integer  | `5000`         | Maximum number of points a write accepts.                                                                                                                                                   |
+| `TIMESERIES_MAX_POINTS_PER_QUERY`    | integer  | `10000`        | Maximum number of points a query returns, and its default limit.                                                                                                                            |
+| `TIMESERIES_MAX_RESOURCES_PER_QUERY` | integer  | `100`          | Maximum number of resources a query or a write of many resources covers.                                                                                                                    |
+| `TIMESERIES_QUEUE_NAME`              | string   | `'timeseries'` | Name of the queue the queued points are sent to.                                                                                                                                            |
+| `TIMESERIES_QUEUE_BATCH_SIZE`        | integer  | `1000`         | Maximum number of points of a queue job, a larger write is split into several jobs.                                                                                                         |
+| `TIMESERIES_QUEUE_CONCURRENCY`       | integer  | `1`            | Number of jobs the worker writes at once.                                                                                                                                                   |
+| `TIMESERIES_QUEUE_WORKER`            | boolean  | `true`         | Run the worker writing the queued points in this instance, `false` for an instance only queueing them.                                                                                      |
 | `TIMESERIES_ACCESS_CACHE_TTL`        | duration | `0`            | How long the routes keep the result of the access check of a resource, milliseconds or a duration string, so a frequent writer is not checked on every request, `0` to check every request. |
-| `TIMESERIES_PROVIDER`                | string  | `'auto'`       | `auto` (the driver of an enabled module, otherwise `database` with `@appweaver/data`), `database`, `timescale`, `memory`, `none`, or a module path.              |
+| `TIMESERIES_PROVIDER`                | string   | `'auto'`       | `auto` (the driver of an enabled module, otherwise `database` with `@appweaver/data`), `database`, `timescale`, `memory`, `none`, or a module path.                                         |
 
 #### Database (TIMESERIES_DATABASE\_\*)
 
 The `database` provider (`config.timeseries.database`), of `@appweaver/data`. The retention is overridden by the
 `seriesOptions.retention` of a model.
 
-| Property                                 | Type    | Default | Description                                                                                       |
-|------------------------------------------|---------|---------|---------------------------------------------------------------------------------------------------|
-| `TIMESERIES_DATABASE_RETENTION`          | duration? | -       | How long the `database` provider keeps the points, milliseconds or a duration string of whole seconds (`'365d'`), overridden by the `seriesOptions.retention` of a model, every point kept when unset. |
+| Property                        | Type      | Default | Description                                                                                                                                                                                            |
+|---------------------------------|-----------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `TIMESERIES_DATABASE_RETENTION` | duration? | -       | How long the `database` provider keeps the points, milliseconds or a duration string of whole seconds (`'365d'`), overridden by the `seriesOptions.retention` of a model, every point kept when unset. |
 
 #### TimescaleDB (TIMESERIES_TIMESCALE\_\*)
 
 The `timescale` provider (`config.timeseries.timescale`), of `@appweaver/data`. The durations are overridden by the
 `seriesOptions` of a model.
 
-| Property                              | Type    | Default | Description                                                                        |
-|---------------------------------------|---------|---------|------------------------------------------------------------------------------------|
-| `TIMESERIES_TIMESCALE_CHUNK_INTERVAL` | duration | `'7d'`  | Time range of a chunk of the hypertables, milliseconds or a duration string of whole seconds (`'7d'`), overridden by the `seriesOptions.chunkInterval` of a model. |
+| Property                              | Type      | Default | Description                                                                                                                                                                                     |
+|---------------------------------------|-----------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `TIMESERIES_TIMESCALE_CHUNK_INTERVAL` | duration  | `'7d'`  | Time range of a chunk of the hypertables, milliseconds or a duration string of whole seconds (`'7d'`), overridden by the `seriesOptions.chunkInterval` of a model.                              |
 | `TIMESERIES_TIMESCALE_COMPRESS_AFTER` | duration? | -       | Age from which the chunks are compressed, milliseconds or a duration string of whole seconds (`'30d'`), overridden by the `seriesOptions.compressAfter` of a model, none compressed when unset. |
-| `TIMESERIES_TIMESCALE_RETENTION`      | duration? | -       | Age from which the chunks are dropped, milliseconds or a duration string of whole seconds (`'365d'`), overridden by the `seriesOptions.retention` of a model, every point kept when unset. |
-| `TIMESERIES_TIMESCALE_SETUP_TIMEOUT`  | duration | `60000` | Maximum time the hypertables and their policies take to set up at startup, milliseconds or a duration string. |
+| `TIMESERIES_TIMESCALE_RETENTION`      | duration? | -       | Age from which the chunks are dropped, milliseconds or a duration string of whole seconds (`'365d'`), overridden by the `seriesOptions.retention` of a model, every point kept when unset.      |
+| `TIMESERIES_TIMESCALE_SETUP_TIMEOUT`  | duration  | `60000` | Maximum time the hypertables and their policies take to set up at startup, milliseconds or a duration string.                                                                                   |
 
 ### Spatial (SPATIAL\_\*)
 
-How the `geo` fields of the models are queried, of `@appweaver/data`, see [spatial.md](./spatial.md). Changing the
+How the spatial fields of the models are queried, of `@appweaver/data`, see [spatial.md](./spatial.md). Changing the
 provider changes the generated schema.
 
-| Property                 | Type    | Default  | Description                                                                                                                                                                       |
-|--------------------------|---------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SPATIAL_PROVIDER`       | enum    | `'auto'` | How `_near`, `_within` and `_intersects` are matched: `auto` (`postgis` on PostgreSQL, `database` otherwise), `postgis` (PostgreSQL with PostGIS) or `database` (every database). |
-| `SPATIAL_MAX_CANDIDATES` | integer | `10000`  | Maximum number of records a `_near`, `_within` or `_intersects` filter matches, at most `2000` on SQL Server.                                                                     |
-| `SPATIAL_MAX_VERTICES`   | integer | `10000`  | Maximum number of positions of a geometry, written or given to a spatial filter.                                                                                                  |
+| Property                 | Type     | Default  | Description                                                                                                                                                                                   |
+|--------------------------|----------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `SPATIAL_PROVIDER`       | enum     | `'auto'` | How `_near`, `_within` and `_intersects` are matched: `auto` (`postgis` on PostgreSQL, `database` otherwise), `postgis` (PostgreSQL with PostGIS) or `database` (every database).             |
+| `SPATIAL_MAX_CANDIDATES` | integer  | `10000`  | Maximum number of records a `_near`, `_within` or `_intersects` filter matches, at most `2000` on SQL Server.                                                                                 |
+| `SPATIAL_MAX_VERTICES`   | integer  | `10000`  | Maximum number of positions of a geometry, written or given to a spatial filter.                                                                                                              |
 | `SPATIAL_SETUP_TIMEOUT`  | duration | `60000`  | Maximum time, milliseconds or a duration string the `postgis` provider takes to create its triggers and write the geometries missing at startup, raised for the first start on a large table. |
 
 ### Audit log (AUDIT\_\*)
@@ -850,55 +850,55 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 [audit.md](audit.md)). Every category has its own `ENABLED` and `RETENTION`, an empty retention falling back to
 `AUDIT_RETENTION`.
 
-| Property                    | Type     | Default     | Description                                                                                                                                                                   |
-|-----------------------------|----------|-------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `AUDIT_ENABLED`             | boolean  | `false`     | Record the requests and the changes of the records.                                                                                                                          |
-| `AUDIT_RETENTION`           | duration | `'90d'`     | How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a category, `0` to keep them all.                                |
-| `AUDIT_FLUSH_INTERVAL`      | duration | `'1s'`      | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                                |
-| `AUDIT_BATCH_SIZE`          | integer  | `100`       | The buffered entries written at once without waiting for the flush interval.                                                                                                  |
-| `AUDIT_MAX_BUFFER`          | integer  | `10000`     | The most entries buffered while the database is unavailable, the new ones dropped beyond it.                                                                                  |
-| `AUDIT_EXCLUDE_MODELS`      | string[] | `[]`        | Models whose requests and changes are left out.                                                                                                                               |
-| `AUDIT_EXCLUDE_ACTIONS`     | string[] | `[]`        | Actions left out, of every model (`find`, `export`, `auth.refresh`) or of one (`Post.update`).                                                                                |
-| `AUDIT_EXCLUDE_PATHS`       | string[] | `[]`        | URL paths left out, exact or a prefix ending with `*`. The health check, Swagger, static file and template preview routes always are.                                         |
-| `AUDIT_REDACT_KEYS`         | string[] | `['code']`  | Key and field names redacted besides the hidden and `redact` fields and the names of secrets (`password`, `token`, `apiKey`, ...), compared case-insensitively.              |
-| `AUDIT_ANONYMIZE_IP`        | boolean  | `false`     | Record the client addresses without their last octet (IPv4) or last 80 bits (IPv6).                                                                                           |
-| `AUDIT_MAX_VALUE_SIZE`      | integer  | `2048`      | The longest value of a field in a diff or a body, in characters of its JSON, a longer one truncated.                                                                          |
-| `AUDIT_REQUEST_BODY`        | boolean  | `false`     | Record the JSON bodies of the requests other than the reading ones, their secrets redacted.                                                                                   |
-| `AUDIT_CHANGES_ENABLED`     | boolean  | `true`      | Record the changed fields of the records the resource services create, update and delete (`AuditChange`).                                                                    |
-| `AUDIT_CHANGES_RETENTION`   | duration? | -           | How long the entries of the changes made outside of a request (jobs, tasks) are kept, milliseconds or a duration string, `audit.retention` when unset.                        |
-| `AUDIT_AUTH_ENABLED`        | boolean  | `true`      | Record the requests of the authentication and account routes, failed ones included.                                                                                          |
-| `AUDIT_AUTH_RETENTION`      | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                               |
-| `AUDIT_READ_ENABLED`        | boolean  | `false`     | Record the reading requests: `find`, `query`, `aggregate`, `export` and the `GET` routes.                                                                                     |
-| `AUDIT_READ_RETENTION`      | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                               |
-| `AUDIT_WRITE_ENABLED`       | boolean  | `true`      | Record the writing requests: create, update, delete, bulk, file and the routes of the other methods.                                                                         |
-| `AUDIT_WRITE_RETENTION`     | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                               |
-| `AUDIT_CUSTOM_ENABLED`      | boolean  | `true`      | Record the entries the application adds with `AuditService.record`.                                                                                                           |
-| `AUDIT_CUSTOM_RETENTION`    | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                               |
+| Property                  | Type      | Default    | Description                                                                                                                                                     |
+|---------------------------|-----------|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `AUDIT_ENABLED`           | boolean   | `false`    | Record the requests and the changes of the records.                                                                                                             |
+| `AUDIT_RETENTION`         | duration  | `'90d'`    | How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a category, `0` to keep them all.                  |
+| `AUDIT_FLUSH_INTERVAL`    | duration  | `'1s'`     | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                  |
+| `AUDIT_BATCH_SIZE`        | integer   | `100`      | The buffered entries written at once without waiting for the flush interval.                                                                                    |
+| `AUDIT_MAX_BUFFER`        | integer   | `10000`    | The most entries buffered while the database is unavailable, the new ones dropped beyond it.                                                                    |
+| `AUDIT_EXCLUDE_MODELS`    | string[]  | `[]`       | Models whose requests and changes are left out.                                                                                                                 |
+| `AUDIT_EXCLUDE_ACTIONS`   | string[]  | `[]`       | Actions left out, of every model (`find`, `export`, `auth.refresh`) or of one (`Post.update`).                                                                  |
+| `AUDIT_EXCLUDE_PATHS`     | string[]  | `[]`       | URL paths left out, exact or a prefix ending with `*`. The health check, Swagger, static file and template preview routes always are.                           |
+| `AUDIT_REDACT_KEYS`       | string[]  | `['code']` | Key and field names redacted besides the hidden and `redact` fields and the names of secrets (`password`, `token`, `apiKey`, ...), compared case-insensitively. |
+| `AUDIT_ANONYMIZE_IP`      | boolean   | `false`    | Record the client addresses without their last octet (IPv4) or last 80 bits (IPv6).                                                                             |
+| `AUDIT_MAX_VALUE_SIZE`    | integer   | `2048`     | The longest value of a field in a diff or a body, in characters of its JSON, a longer one truncated.                                                            |
+| `AUDIT_REQUEST_BODY`      | boolean   | `false`    | Record the JSON bodies of the requests other than the reading ones, their secrets redacted.                                                                     |
+| `AUDIT_CHANGES_ENABLED`   | boolean   | `true`     | Record the changed fields of the records the resource services create, update and delete (`AuditChange`).                                                       |
+| `AUDIT_CHANGES_RETENTION` | duration? | -          | How long the entries of the changes made outside of a request (jobs, tasks) are kept, milliseconds or a duration string, `audit.retention` when unset.          |
+| `AUDIT_AUTH_ENABLED`      | boolean   | `true`     | Record the requests of the authentication and account routes, failed ones included.                                                                             |
+| `AUDIT_AUTH_RETENTION`    | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| `AUDIT_READ_ENABLED`      | boolean   | `false`    | Record the reading requests: `find`, `query`, `aggregate`, `export` and the `GET` routes.                                                                       |
+| `AUDIT_READ_RETENTION`    | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| `AUDIT_WRITE_ENABLED`     | boolean   | `true`     | Record the writing requests: create, update, delete, bulk, file and the routes of the other methods.                                                            |
+| `AUDIT_WRITE_RETENTION`   | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| `AUDIT_CUSTOM_ENABLED`    | boolean   | `true`     | Record the entries the application adds with `AuditService.record`.                                                                                             |
+| `AUDIT_CUSTOM_RETENTION`  | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
 
 ### Job queue (QUEUE\_\*)
 
-| Property                       | Type     | Default   | Description                                                                                                   |
-|--------------------------------|----------|-----------|---------------------------------------------------------------------------------------------------------------|
-| `QUEUE_KEEP_COMPLETED_COUNT`   | integer  | `0`       | Number of completed jobs to retain in the queue.                                                              |
-| `QUEUE_KEEP_COMPLETED`         | duration? | -         | How long the completed jobs are kept, milliseconds or a duration string (`'1h'`). Unlimited when unset.       |
-| `QUEUE_KEEP_FAILED_COUNT`      | integer  | `50`      | Number of failed jobs to retain in the queue.                                                                 |
-| `QUEUE_KEEP_FAILED`            | duration? | -         | How long the failed jobs are kept, milliseconds or a duration string (`'7d'`). Unlimited when unset.          |
-| `QUEUE_RETRY_ATTEMPTS`         | integer  | `3`       | Number of retry attempts for failed jobs.                                                                     |
-| `QUEUE_RETRY_BACKOFF`          | duration | `3000`    | Initial backoff delay between retries, milliseconds or a duration string.                                     |
-| `QUEUE_RETRY_BACKOFF_TYPE`     | enum     | `'fixed'` | Retry backoff type. Values: `fixed`, `exponential`.                                                           |
-| `QUEUE_PROVIDER`               | string   | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path. |
+| Property                     | Type      | Default   | Description                                                                                                   |
+|------------------------------|-----------|-----------|---------------------------------------------------------------------------------------------------------------|
+| `QUEUE_KEEP_COMPLETED_COUNT` | integer   | `0`       | Number of completed jobs to retain in the queue.                                                              |
+| `QUEUE_KEEP_COMPLETED`       | duration? | -         | How long the completed jobs are kept, milliseconds or a duration string (`'1h'`). Unlimited when unset.       |
+| `QUEUE_KEEP_FAILED_COUNT`    | integer   | `50`      | Number of failed jobs to retain in the queue.                                                                 |
+| `QUEUE_KEEP_FAILED`          | duration? | -         | How long the failed jobs are kept, milliseconds or a duration string (`'7d'`). Unlimited when unset.          |
+| `QUEUE_RETRY_ATTEMPTS`       | integer   | `3`       | Number of retry attempts for failed jobs.                                                                     |
+| `QUEUE_RETRY_BACKOFF`        | duration  | `3000`    | Initial backoff delay between retries, milliseconds or a duration string.                                     |
+| `QUEUE_RETRY_BACKOFF_TYPE`   | enum      | `'fixed'` | Retry backoff type. Values: `fixed`, `exponential`.                                                           |
+| `QUEUE_PROVIDER`             | string    | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path. |
 
 ### Maintenance (MAINTENANCE\_\*)
 
 The jobs deleting the expired data (see the [maintenance jobs](./modules.md#maintenance-jobs)), each run once per
 cluster on its schedule.
 
-| Property                  | Type     | Default | Description                                                                                                                                                           |
-|---------------------------|----------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `MAINTENANCE_ENABLED`     | boolean  | `true`  | Run the maintenance jobs on their schedule in this instance, `false` for the instances leaving them to another one or to `weaver run maintenance`.                   |
-| `MAINTENANCE_BATCH_SIZE`  | integer  | `1000`  | The most records a delete of a job removes at once, so a purge never holds a long lock.                                                                               |
-| `MAINTENANCE_LOCK_TTL`    | duration | `'1h'`  | How long a run holds the lock keeping the other instances from running the job, released when it ends.                                                                |
-| `MAINTENANCE_JOBS`        | record   | `{}`    | The `schedule` (an interval, or a cron expression needing the `Scheduler`) and the `enabled` switch of each job by its name, i.e. `MAINTENANCE_JOBS_AUDIT_RETENTION_SCHEDULE=0 3 * * *`. |
+| Property                 | Type     | Default | Description                                                                                                                                                                              |
+|--------------------------|----------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `MAINTENANCE_ENABLED`    | boolean  | `true`  | Run the maintenance jobs on their schedule in this instance, `false` for the instances leaving them to another one or to `weaver run maintenance`.                                       |
+| `MAINTENANCE_BATCH_SIZE` | integer  | `1000`  | The most records a delete of a job removes at once, so a purge never holds a long lock.                                                                                                  |
+| `MAINTENANCE_LOCK_TTL`   | duration | `'1h'`  | How long a run holds the lock keeping the other instances from running the job, released when it ends.                                                                                   |
+| `MAINTENANCE_JOBS`       | record   | `{}`    | The `schedule` (an interval, or a cron expression needing the `Scheduler`) and the `enabled` switch of each job by its name, i.e. `MAINTENANCE_JOBS_AUDIT_RETENTION_SCHEDULE=0 3 * * *`. |
 
 ### Scheduler (SCHEDULER\_\*)
 
@@ -927,31 +927,31 @@ The publish/subscribe of the messages every instance receives, i.e. the events o
 
 The realtime connections of `@appweaver/realtime` ([realtime.md](./realtime.md)).
 
-| Property                                    | Type    | Default       | Description                                                                                                                                         |
-|---------------------------------------------|---------|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| `REALTIME_ENABLED`                          | boolean | `true`        | Enable the realtime routes: the tickets, the event streams, the WebSocket and the actions.                                                          |
-| `REALTIME_ROUTE_PREFIX`                     | string  | `'/realtime'` | Prefix of the realtime routes, under the API prefix.                                                                                                |
-| `REALTIME_SSE_ENABLED`                      | boolean | `true`        | Enable the Server-Sent Events transport (`GET <prefix>/events`).                                                                                    |
-| `REALTIME_WEBSOCKET_ENABLED`                | boolean | `true`        | Enable the WebSocket transport (`GET <prefix>/ws`).                                                                                                 |
-| `REALTIME_ANONYMOUS_ENABLED`                | boolean | `false`       | Allow the anonymous clients: connections without a ticket and HTTP action calls without credentials, limited to the `public` channels and actions.  |
-| `REALTIME_TICKET_TTL`                       | duration | `30000`       | How long a connection ticket is valid for, used once, milliseconds or a duration string.                                                            |
-| `REALTIME_HEARTBEAT_INTERVAL`               | duration | `25000`       | Time between the heartbeats of a connection, a WebSocket ping or an SSE comment, milliseconds or a duration string.                                 |
-| `REALTIME_CONNECTION_MAX_AGE`               | duration | `3600000`     | How long a connection stays open before the client has to reconnect with a new ticket, closed earlier when the token it was opened with expires, milliseconds or a duration string, `0` for no limit. |
-| `REALTIME_MAX_CONNECTIONS`                  | integer | `10000`       | Maximum number of open connections of the instance, `0` for no limit.                                                                               |
-| `REALTIME_MAX_CONNECTIONS_PER_USER`         | integer | `10`          | Maximum number of open connections of a user on the instance, `0` for no limit.                                                                     |
-| `REALTIME_MAX_ANONYMOUS_CONNECTIONS_PER_IP` | integer | `10`          | Maximum number of open anonymous connections of an IP address on the instance, `0` for no limit (the IP of `SERVER_TRUST_PROXY`).                   |
-| `REALTIME_MAX_SUBSCRIPTIONS`                | integer | `50`          | Maximum number of subscriptions of a connection.                                                                                                    |
-| `REALTIME_MAX_MESSAGE_SIZE`                 | size    | `'64KB'`      | Maximum size of a WebSocket message of a client, bytes or a size string.                                                                            |
-| `REALTIME_SEND_BUFFER_LIMIT`                | size    | `'1MB'`       | Size a connection may have waiting to be sent before it is closed as too slow, bytes or a size string.                                              |
-| `REALTIME_MESSAGE_RATE_LIMIT`               | integer | `20`          | Maximum number of WebSocket messages a client sends per second, `0` for no limit.                                                                   |
-| `REALTIME_STREAM_REPLAY_LIMIT`              | size    | `'256KB'`     | Size of the last chunks a stream keeps for the subscribers joining late or resuming, unless the stream sets its own `replay.maxSize`, bytes or a size string. |
-| `REALTIME_STREAM_HIGH_WATER_MARK`           | size    | `'64KB'`      | Size a subscriber of a stream may have waiting to be sent before `ready` of the writer waits, pausing the producer, i.e. the generator of a streaming action, bytes or a size string. |
-| `REALTIME_STREAM_LINGER`                    | duration | `10000`       | How long an ended stream, or a streaming action whose client disconnected, stays resumable, milliseconds or a duration string.                      |
-| `REALTIME_STREAM_RELAY_FLUSH_INTERVAL`      | duration | `20`          | How long the chunks of a stream are batched for before they are relayed to the other instances, milliseconds or a duration string.                  |
-| `REALTIME_STREAM_RELAY_MAX_BATCH`           | size    | `'64KB'`      | Size of the chunks relayed to the other instances in one message at most, sent before the flush interval once reached, bytes or a size string.      |
-| `REALTIME_STREAM_RELAY_HEARTBEAT`           | duration | `5000`        | Time between the messages keeping the relay of the streams between the instances alive, a relayed stream silent for three of them being lost, milliseconds or a duration string. |
-| `REALTIME_STREAM_INPUT_WINDOW`              | size    | `'256KB'`     | Size a client may stream to an action ahead of its handler reading them, given back as the handler reads, bytes or a size string.                   |
-| `REALTIME_STREAM_INPUT_MAX_SIZE`            | size    | `'10MB'`      | Size a client may stream to an action in all, unless the action sets its own `input.maxSize`, bytes or a size string.                               |
+| Property                                    | Type     | Default       | Description                                                                                                                                                                                                                |
+|---------------------------------------------|----------|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `REALTIME_ENABLED`                          | boolean  | `true`        | Enable the realtime routes: the tickets, the event streams, the WebSocket and the actions.                                                                                                                                 |
+| `REALTIME_ROUTE_PREFIX`                     | string   | `'/realtime'` | Prefix of the realtime routes, under the API prefix.                                                                                                                                                                       |
+| `REALTIME_SSE_ENABLED`                      | boolean  | `true`        | Enable the Server-Sent Events transport (`GET <prefix>/events`).                                                                                                                                                           |
+| `REALTIME_WEBSOCKET_ENABLED`                | boolean  | `true`        | Enable the WebSocket transport (`GET <prefix>/ws`).                                                                                                                                                                        |
+| `REALTIME_ANONYMOUS_ENABLED`                | boolean  | `false`       | Allow the anonymous clients: connections without a ticket and HTTP action calls without credentials, limited to the `public` channels and actions.                                                                         |
+| `REALTIME_TICKET_TTL`                       | duration | `30000`       | How long a connection ticket is valid for, used once, milliseconds or a duration string.                                                                                                                                   |
+| `REALTIME_HEARTBEAT_INTERVAL`               | duration | `25000`       | Time between the heartbeats of a connection, a WebSocket ping or an SSE comment, milliseconds or a duration string.                                                                                                        |
+| `REALTIME_CONNECTION_MAX_AGE`               | duration | `3600000`     | How long a connection stays open before the client has to reconnect with a new ticket, closed earlier when the token it was opened with expires, milliseconds or a duration string, `0` for no limit.                      |
+| `REALTIME_MAX_CONNECTIONS`                  | integer  | `10000`       | Maximum number of open connections of the instance, `0` for no limit.                                                                                                                                                      |
+| `REALTIME_MAX_CONNECTIONS_PER_USER`         | integer  | `10`          | Maximum number of open connections of a user on the instance, `0` for no limit.                                                                                                                                            |
+| `REALTIME_MAX_ANONYMOUS_CONNECTIONS_PER_IP` | integer  | `10`          | Maximum number of open anonymous connections of an IP address on the instance, `0` for no limit (the IP of `SERVER_TRUST_PROXY`).                                                                                          |
+| `REALTIME_MAX_SUBSCRIPTIONS`                | integer  | `50`          | Maximum number of subscriptions of a connection.                                                                                                                                                                           |
+| `REALTIME_MAX_MESSAGE_SIZE`                 | size     | `'64KB'`      | Maximum size of a WebSocket message of a client, bytes or a size string.                                                                                                                                                   |
+| `REALTIME_SEND_BUFFER_LIMIT`                | size     | `'1MB'`       | Size a connection may have waiting to be sent before it is closed as too slow, bytes or a size string.                                                                                                                     |
+| `REALTIME_MESSAGE_RATE_LIMIT`               | integer  | `20`          | Maximum number of WebSocket messages a client sends per second, `0` for no limit.                                                                                                                                          |
+| `REALTIME_STREAM_REPLAY_LIMIT`              | size     | `'256KB'`     | Size of the last chunks a stream keeps for the subscribers joining late or resuming, unless the stream sets its own `replay.maxSize`, bytes or a size string.                                                              |
+| `REALTIME_STREAM_HIGH_WATER_MARK`           | size     | `'64KB'`      | Size a subscriber of a stream may have waiting to be sent before `ready` of the writer waits, pausing the producer, i.e. the generator of a streaming action, bytes or a size string.                                      |
+| `REALTIME_STREAM_LINGER`                    | duration | `10000`       | How long an ended stream, or a streaming action whose client disconnected, stays resumable, milliseconds or a duration string.                                                                                             |
+| `REALTIME_STREAM_RELAY_FLUSH_INTERVAL`      | duration | `20`          | How long the chunks of a stream are batched for before they are relayed to the other instances, milliseconds or a duration string.                                                                                         |
+| `REALTIME_STREAM_RELAY_MAX_BATCH`           | size     | `'64KB'`      | Size of the chunks relayed to the other instances in one message at most, sent before the flush interval once reached, bytes or a size string.                                                                             |
+| `REALTIME_STREAM_RELAY_HEARTBEAT`           | duration | `5000`        | Time between the messages keeping the relay of the streams between the instances alive, a relayed stream silent for three of them being lost, milliseconds or a duration string.                                           |
+| `REALTIME_STREAM_INPUT_WINDOW`              | size     | `'256KB'`     | Size a client may stream to an action ahead of its handler reading them, given back as the handler reads, bytes or a size string.                                                                                          |
+| `REALTIME_STREAM_INPUT_MAX_SIZE`            | size     | `'10MB'`      | Size a client may stream to an action in all, unless the action sets its own `input.maxSize`, bytes or a size string.                                                                                                      |
 | `REALTIME_SHUTDOWN_GRACE_PERIOD`            | duration | `30000`       | How long a shutting down instance waits for its calls to end, i.e. the answers of an LLM, after moving its clients to the other instances (close code `1012`), milliseconds or a duration string, `0` to end them at once. |
 
 ### MCP (MCP\_\*)
@@ -1022,15 +1022,15 @@ endpoint answering without a server.
 
 The messages are sent through the `sms` queue, see [sms](./sms.md).
 
-| Property                           | Type    | Default                                          | Description                                                                                                                                                                                                                       |
-|------------------------------------|---------|--------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SMS_SENDER`                       | string? | -                                                | Default sender of the text messages, a phone number in the E.164 format or an alphanumeric sender ID.                                                                                                                             |
-| `SMS_PROVIDER`                     | string  | `'auto'`                                         | `auto` (`twilio` with `@appweaver/twilio`, otherwise none), `twilio`, `json` (logs the messages, for development and tests), `none`, or a module path. Without one the SMS 2FA method and the phone verification are unavailable. |
-| `SMS_TWILIO_ACCOUNT_SID`           | string? | -                                                | Twilio account SID, required by the `twilio` provider.                                                                                                                                                                            |
-| `SMS_TWILIO_AUTH_TOKEN`            | string? | -                                                | Twilio auth token of the account, required by the `twilio` provider.                                                                                                                                                              |
-| `SMS_TWILIO_MESSAGING_SERVICE_SID` | string? | -                                                | SID of the Twilio messaging service sending the messages, needed without an `SMS_SENDER` number.                                                                                                                                  |
-| `SMS_TWILIO_API_URL`               | string  | `'https://api.twilio.com'`                       | Base URL of the Twilio REST API.                                                                                                                                                                                                  |
-| `SMS_TWILIO_STATUS_URL`            | string  | `'https://status.twilio.com/api/v2/status.json'` | Status page of the Twilio platform read by the health check, down during a major or critical outage.                                                                                                                              |
+| Property                           | Type     | Default                                          | Description                                                                                                                                                                                                                       |
+|------------------------------------|----------|--------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `SMS_SENDER`                       | string?  | -                                                | Default sender of the text messages, a phone number in the E.164 format or an alphanumeric sender ID.                                                                                                                             |
+| `SMS_PROVIDER`                     | string   | `'auto'`                                         | `auto` (`twilio` with `@appweaver/twilio`, otherwise none), `twilio`, `json` (logs the messages, for development and tests), `none`, or a module path. Without one the SMS 2FA method and the phone verification are unavailable. |
+| `SMS_TWILIO_ACCOUNT_SID`           | string?  | -                                                | Twilio account SID, required by the `twilio` provider.                                                                                                                                                                            |
+| `SMS_TWILIO_AUTH_TOKEN`            | string?  | -                                                | Twilio auth token of the account, required by the `twilio` provider.                                                                                                                                                              |
+| `SMS_TWILIO_MESSAGING_SERVICE_SID` | string?  | -                                                | SID of the Twilio messaging service sending the messages, needed without an `SMS_SENDER` number.                                                                                                                                  |
+| `SMS_TWILIO_API_URL`               | string   | `'https://api.twilio.com'`                       | Base URL of the Twilio REST API.                                                                                                                                                                                                  |
+| `SMS_TWILIO_STATUS_URL`            | string   | `'https://status.twilio.com/api/v2/status.json'` | Status page of the Twilio platform read by the health check, down during a major or critical outage.                                                                                                                              |
 | `SMS_TWILIO_TIMEOUT`               | duration | `10000`                                          | Timeout of a request to the Twilio API, milliseconds or a duration string.                                                                                                                                                        |
 
 ### Telemetry (TELEMETRY\_\*)

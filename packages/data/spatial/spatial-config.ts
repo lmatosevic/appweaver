@@ -9,11 +9,11 @@ import {
 } from '@appweaver/common';
 import { databaseConfig } from '../database/database-config';
 
-/** How the spatial filters of the geo fields are matched. */
+/** How the spatial filters of the spatial fields are matched. */
 export type SpatialProvider = 'postgis' | 'database';
 
 export const spatialConfig = defineConfig('spatial', {
-  /** How the `_near`, `_within` and `_intersects` filters of the geo fields are matched: `auto` (`postgis` on
+  /** How the `_near`, `_within` and `_intersects` filters of the spatial fields are matched: `auto` (`postgis` on
    * PostgreSQL, `database` otherwise), `postgis` (a PostGIS geometry column with a GiST index, PostgreSQL only) or
    * `database` (the bounding box columns narrow the records, the application matches them, on every database).
    * Changing it changes the generated schema. Default: `'auto'`. */

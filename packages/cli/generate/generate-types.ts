@@ -4,8 +4,8 @@ import prettier from 'prettier';
 import { TObject } from 'typebox';
 import {
   GEO_FIELD_GEOMETRIES,
-  GeoConfig,
-  GeoFieldType,
+  SpatialConfig,
+  SpatialFieldType,
   hasSeries,
   linkSchemas,
   ResourceModel,
@@ -14,8 +14,8 @@ import {
 import { ensureDirExists } from '../utils';
 import { schemaToTypeScript } from './schema-to-typescript';
 
-/** The type of `@appweaver/common` of the geometry of each geo field type. */
-const GEO_TYPE_NAMES: Record<GeoFieldType, string> = {
+/** The type of `@appweaver/common` of the geometry of each spatial field type. */
+const GEO_TYPE_NAMES: Record<SpatialFieldType, string> = {
   point: 'GeoPoint',
   multiPoint: 'GeoMultiPoint',
   lineString: 'GeoLineString',
@@ -53,7 +53,7 @@ export async function generateTypes(
     // The generated type names of every model, in the order they are emitted,
     // so each model group can be written out followed by its own query type
     const modelTypeNames: Record<string, string[]> = {};
-    // The geometry types of the geo fields, imported by the generated types
+    // The geometry types of the spatial fields, imported by the generated types
     const geoTypeNames = new Set<string>();
 
     for (const [name, schema] of Object.entries(models)) {
@@ -76,14 +76,14 @@ export async function generateTypes(
       ];
 
       // The first three are the models of the responses, the next five the
-      // ones of the requests, which hold the geo fields too
+      // ones of the requests, which hold the spatial fields too
       for (const [index, [typeName, typeSchema]] of modelSchemas.entries()) {
         const transformed = transformUnsafeTypes(ownSchema(typeSchema));
         resourceModels[typeName] =
           index < 8
             ? transformGeoTypes(
                 transformed,
-                schema.config.geo,
+                schema.config.spatial,
                 index >= 3,
                 geoTypeNames
               )
@@ -243,19 +243,19 @@ function withProperties(
 }
 
 /**
- * Types the geo fields of a model as the geometry types of `@appweaver/common`, i.e. `GeoPoint`, a field taking
+ * Types the spatial fields of a model as the geometry types of `@appweaver/common`, i.e. `GeoPoint`, a field taking
  * points also as a `GeoLatLng` in the model of a request, and collects the names of the types to import.
  */
 function transformGeoTypes(
   schema: SchemaNode,
-  geo: GeoConfig = {},
+  spatial: SpatialConfig = {},
   input: boolean,
   typeNames: Set<string>
 ): SchemaNode {
   const properties: Record<string, SchemaNode> = { ...schema.properties };
   const optional = new Set<string>();
 
-  for (const [name, field] of Object.entries(geo)) {
+  for (const [name, field] of Object.entries(spatial)) {
     if (!properties[name]) {
       continue;
     }

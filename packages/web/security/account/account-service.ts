@@ -1,5 +1,5 @@
 import {
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthSource,
   AuthUser,
   createLogger,
@@ -16,7 +16,7 @@ import { AuthService } from '../auth-service';
 import { hashPassword, validatePassword } from '@appweaver/data';
 import { validateRedirectUrl } from '../access-util';
 import { inject, EmailService, SmsService } from '@appweaver/core';
-import { AuthOTTData, PhoneVerificationData } from '../../types/http-auth';
+import { OneTimeTokenData, PhoneVerificationData } from '../../types/http-auth';
 import { TwoFactorService } from '../two-factor/two-factor-service';
 import {
   codeChallengeValidator,
@@ -92,9 +92,9 @@ export class AccountService {
 
     const token =
       await this._securityStore.generateOneTimeToken<VerifyEmailData>(
-        AuthOTTPurpose.EmailVerification,
+        OneTimeTokenPurpose.EmailVerification,
         { authUserId: authUser.id, redirectToUrl },
-        accountConfig.VERIFY_EMAIL_OTT_TTL
+        accountConfig.VERIFY_EMAIL_TOKEN_TTL
       );
 
     const accountPath = accountConfig.ROUTE_PREFIX.replace(/\/$/, '');
@@ -134,7 +134,7 @@ export class AccountService {
     const { authUserId } =
       await this._securityStore.useOneTimeToken<VerifyEmailData>(
         token,
-        AuthOTTPurpose.EmailVerification
+        OneTimeTokenPurpose.EmailVerification
       );
 
     const authUser = await this._authService.findById(authUserId);
@@ -172,7 +172,7 @@ export class AccountService {
     const { authUserId, redirectToUrl } =
       await this._securityStore.useOneTimeToken<VerifyEmailData>(
         token,
-        AuthOTTPurpose.EmailVerification
+        OneTimeTokenPurpose.EmailVerification
       );
 
     const separator = redirectToUrl.includes('?') ? '&' : '?';
@@ -244,11 +244,12 @@ export class AccountService {
       return sentMessage;
     }
 
-    const token = await this._securityStore.generateOneTimeToken<AuthOTTData>(
-      AuthOTTPurpose.PasswordReset,
-      { authUserId: authUser.id, authSource: AuthSource.Password },
-      accountConfig.RESET_PASSWORD_OTT_TTL
-    );
+    const token =
+      await this._securityStore.generateOneTimeToken<OneTimeTokenData>(
+        OneTimeTokenPurpose.PasswordReset,
+        { authUserId: authUser.id, authSource: AuthSource.Password },
+        accountConfig.RESET_PASSWORD_TOKEN_TTL
+      );
 
     const separator = redirectToUrl.includes('?') ? '&' : '?';
     const changePasswordLink = `${redirectToUrl}${separator}token=${token}`;
@@ -293,9 +294,9 @@ export class AccountService {
     }
 
     const { authUserId } =
-      await this._securityStore.useOneTimeToken<AuthOTTData>(
+      await this._securityStore.useOneTimeToken<OneTimeTokenData>(
         token,
-        AuthOTTPurpose.PasswordReset
+        OneTimeTokenPurpose.PasswordReset
       );
 
     const authUser = await this._authService.findById(authUserId);
@@ -365,10 +366,10 @@ export class AccountService {
     }
 
     const code = generateCode();
-    const expiresIn = accountConfig.VERIFY_PHONE_OTT_TTL;
+    const expiresIn = accountConfig.VERIFY_PHONE_CODE_TTL;
     const challengeId =
       await this._securityStore.generateOneTimeToken<PhoneVerificationData>(
-        AuthOTTPurpose.PhoneVerification,
+        OneTimeTokenPurpose.PhoneVerification,
         {
           authUserId: authUser.id,
           phone,
@@ -398,14 +399,14 @@ export class AccountService {
   /**
    * Verifies the code sent by {@link sendPhoneVerification}, setting the phone number as the verified one of the user.
    * A changed number removes the SMS 2FA method of the user, enabled again for the new number. A wrong code counts
-   * against the `security.account.2fa.maxAttempts` of the challenge.
+   * against the `security.account.twoFactor.maxAttempts` of the challenge.
    *
    * @param {AuthUser} authUser - The user verifying the phone number.
    * @param {string} challengeId - The id of the challenge.
    * @param {string} code - The code received by SMS.
    * @return {Promise<string>} A confirmation message.
    * @throws {AuthError} `AUTH_INVALID_TOKEN` for an expired challenge or the one of another user.
-   * @throws {AccountError} `ACCOUNT_2FA_CODE_INVALID` for a wrong code, `ACCOUNT_2FA_TOO_MANY_ATTEMPTS` for the last
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_CODE_INVALID` for a wrong code, `ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS` for the last
    * wrong code allowed, which revokes the challenge.
    */
   public async verifyPhone(
@@ -416,7 +417,7 @@ export class AccountService {
     const { phone } =
       await this._securityStore.useOneTimeToken<PhoneVerificationData>(
         challengeId,
-        AuthOTTPurpose.PhoneVerification,
+        OneTimeTokenPurpose.PhoneVerification,
         codeChallengeValidator(authUser.id, (data) =>
           matchesCodeHash(data.codeHash, code)
         )

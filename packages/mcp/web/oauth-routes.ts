@@ -50,8 +50,8 @@ const SIGN_IN_PURPOSE = 'mcpSignIn';
 const RECOVERY = 'Recovery';
 /** The errors of a method the user cannot use, leaving the current challenge in place. */
 const RETRY_CODES = new Set<string>([
-  ErrorCode.Account2FAMethodUnavailable,
-  ErrorCode.Account2FAMethodNotEnabled,
+  ErrorCode.AccountTwoFactorMethodUnavailable,
+  ErrorCode.AccountTwoFactorMethodNotEnabled,
   ErrorCode.AccountPhoneNotVerified
 ]);
 const MAX_REDIRECT_URIS = 10;
@@ -409,7 +409,7 @@ async function signInStep(request: FastifyRequest, reply: FastifyReply) {
       throw e;
     }
     // A wrong code keeps the challenge for another try, a method the user cannot use keeps the current one
-    if (e.code === (ErrorCode.Account2FACodeInvalid as string)) {
+    if (e.code === (ErrorCode.AccountTwoFactorCodeInvalid as string)) {
       return sendStep(
         reply,
         locale,
@@ -504,7 +504,7 @@ async function signIn(
       isAppweaverError(e) ? e.message : 'The sign-in failed'
     );
   }
-  if (payload.scope === AuthScope.TwoFA) {
+  if (payload.scope === AuthScope.TwoFactor) {
     if (!mcpOAuth2Config.FORMS_ENABLED) {
       return deny(
         reply,
@@ -526,7 +526,7 @@ async function signIn(
       authUserId: payload.sub,
       authSource: payload.source
     } satisfies AuthorizationCode,
-    securityConfig.AUTH_OTT_TTL
+    securityConfig.EXCHANGE_TOKEN_TTL
   );
   return redirectWith(reply, pending.redirectUri, {
     code,

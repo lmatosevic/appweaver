@@ -1,11 +1,11 @@
-import { GeoBox, geoColumns } from '@appweaver/common';
+import { GeoBox, spatialColumns } from '@appweaver/common';
 
 /**
  * The condition of the bounding box columns of the geometries covered by one of the boxes, which is exact: a
  * geometry lies in a box when its own box does. The upper bounds of the minimums repeat the ones of the maximums,
  * for the index on the minimums.
  *
- * @param {string} field - The geo field.
+ * @param {string} field - The spatial field.
  * @param {GeoBox[]} boxes - The boxes.
  * @return {Object} The Prisma condition.
  */
@@ -13,7 +13,7 @@ export function boxWithinFilter(
   field: string,
   boxes: GeoBox[]
 ): Record<string, any> {
-  const columns = geoColumns(field);
+  const columns = spatialColumns(field);
   return anyOf(
     boxes.map(([minLng, minLat, maxLng, maxLat]) => ({
       [columns.minLng]: { gte: minLng, lte: maxLng },
@@ -28,7 +28,7 @@ export function boxWithinFilter(
  * The condition of the bounding box columns of the geometries whose box overlaps one of the boxes, the only ones
  * that can share a point with it.
  *
- * @param {string} field - The geo field.
+ * @param {string} field - The spatial field.
  * @param {GeoBox[]} boxes - The boxes.
  * @param {boolean} [point=false] - Whether the field holds points, whose minimums equal their maximums, so the
  * index on the minimums bounds both sides.
@@ -39,7 +39,7 @@ export function boxOverlapFilter(
   boxes: GeoBox[],
   point: boolean = false
 ): Record<string, any> {
-  const columns = geoColumns(field);
+  const columns = spatialColumns(field);
   return anyOf(
     boxes.map(([minLng, minLat, maxLng, maxLat]) =>
       point
@@ -58,10 +58,10 @@ export function boxOverlapFilter(
 }
 
 /**
- * The condition of the records with a value of a geo field, or without one. The bounding box columns are null
+ * The condition of the records with a value of a spatial field, or without one. The bounding box columns are null
  * exactly when the geometry is, whichever null its JSON column holds.
  *
- * @param {string} field - The geo field.
+ * @param {string} field - The spatial field.
  * @param {boolean} exists - Whether the records have a value.
  * @return {Object} The Prisma condition.
  */
@@ -69,7 +69,7 @@ export function existsFilter(
   field: string,
   exists: boolean
 ): Record<string, any> {
-  return { [geoColumns(field).minLng]: exists ? { not: null } : null };
+  return { [spatialColumns(field).minLng]: exists ? { not: null } : null };
 }
 
 function anyOf(conditions: Record<string, any>[]): Record<string, any> {

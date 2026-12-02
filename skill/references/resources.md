@@ -55,7 +55,7 @@ function createModel(config: ResourceModelConfig, override ?: Partial<ResourceMo
 | `unique`           | string[] \| string[][]         | no       | -                     | Composite unique constraints, in the same shape as `index`.         |
 | `softDelete`       | boolean \| `{ purgeAfter }`     | no       | `false`               | Mark deleted records instead of removing them, `purgeAfter` (a duration) removing them once deleted for it. |
 
-The `geo` fields are described in [spatial.md](./spatial.md#declaring-geo-fields), the `series` fields and
+The spatial fields are described in [spatial.md](./spatial.md#declaring-spatial-fields), the `series` fields and
 `seriesOptions` in [timeseries.md](./timeseries.md#declaring-series-fields).
 
 ### ID field

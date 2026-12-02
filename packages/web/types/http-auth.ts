@@ -24,11 +24,11 @@ export type AuthTokens = {
   refreshToken: string;
   expiresIn: number;
   refreshExpiresIn: number;
-  /** The 2FA methods the user verifies with, the first being the default, set on the tokens of the `2fa` scope. */
+  /** The 2FA methods the user verifies with, the first being the default, set on the tokens of the `twoFactor` scope. */
   twoFactorMethods?: `${TwoFactorMethodType}`[];
 };
 
-export type AuthOTTData = {
+export type OneTimeTokenData = {
   authUserId: ResourceId;
   authSource: AuthSource;
   providerAccountId?: string;

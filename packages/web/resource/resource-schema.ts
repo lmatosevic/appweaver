@@ -9,7 +9,7 @@ import {
   Composite,
   CONFIG_NAME,
   ErrorCode,
-  hasGeo,
+  hasSpatialFields,
   hasSeries,
   Nullable,
   plural,
@@ -160,7 +160,7 @@ export function createSchema(
     );
 
   // The errors of the geometries written and of the spatial filters
-  const geo = hasGeo(resourceModel.config);
+  const geo = hasSpatialFields(resourceModel.config);
   const geometryErrors = geo ? [ErrorCode.SpatialInvalidGeometry] : [];
   // A filter beyond the complexity limits is refused on every route taking one
   const spatialFilterErrors = [

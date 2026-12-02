@@ -504,7 +504,7 @@ describe('resource-routes', () => {
         );
       });
 
-      test('documents the spatial errors of a model with geo fields only', () => {
+      test('documents the spatial errors of a model with spatial fields only', () => {
         const codes = (route: any) =>
           Object.values(route.response['4xx'][ERROR_CODES_EXTENSION]).flat();
         const plain = createSchema('Post', {} as any, {} as any);
@@ -514,7 +514,7 @@ describe('resource-routes', () => {
 
         createModel({
           name: 'Store',
-          geo: { location: { type: 'point' } }
+          spatial: { location: { type: 'point' } }
         });
         linkModels();
         const schema = createSchema('Store', {} as any, {} as any);

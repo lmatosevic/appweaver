@@ -1,6 +1,6 @@
 import { argon2Sync, randomBytes } from 'node:crypto';
 import {
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthScope,
   AuthSource,
   AuthUser,
@@ -84,7 +84,7 @@ describe('auth-service', () => {
 
   beforeEach(() => {
     resetContext();
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
 
     authUserService = {
       modelName: 'User',
@@ -172,8 +172,8 @@ describe('auth-service', () => {
   });
 
   afterEach(() => {
-    delete configOverrides.SECURITY_ACCOUNT_2FA_FORCED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_ENABLED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
   });
 
   afterAll(() => {
@@ -517,7 +517,7 @@ describe('auth-service', () => {
 
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
-      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFA);
+      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       expect(tokens.twoFactorMethods).toEqual(['Totp', 'Email']);
     });
 
@@ -531,7 +531,7 @@ describe('auth-service', () => {
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
       // The refresh route only takes the refresh scope, so it cannot skip the challenge
-      expect(signedTokens[1].payload.scope).toBe(AuthScope.TwoFA);
+      expect(signedTokens[1].payload.scope).toBe(AuthScope.TwoFactor);
       expect(signedTokens[1].options.expiresIn).toBe(
         jwtConfig.EXPIRES_IN / 1000
       );
@@ -550,18 +550,18 @@ describe('auth-service', () => {
     });
 
     test('issues a 2FA scoped token with the default method when forced', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(user({ passwordHash }));
 
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
-      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFA);
+      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       expect(tokens.twoFactorMethods).toEqual(['Email']);
     });
 
     test('issues regular tokens with 2FA disabled', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(
         user({ passwordHash, twoFactorMethods: ['Email'] })
@@ -638,7 +638,7 @@ describe('auth-service', () => {
       const tokens = await service.exchangeToken('ott-token');
 
       expect(signedTokens[0].payload).toMatchObject({
-        scope: AuthScope.TwoFA,
+        scope: AuthScope.TwoFactor,
         source: AuthSource.OAuth2Google
       });
       expect(tokens.twoFactorMethods).toEqual(['Sms']);
@@ -674,7 +674,7 @@ describe('auth-service', () => {
 
       expect(securityStore.useOneTimeToken).toHaveBeenCalledWith(
         'ott-token',
-        AuthOTTPurpose.Authentication
+        OneTimeTokenPurpose.Authentication
       );
       expect(tokens.accessToken).toBe('token-1');
       expect(signedTokens[0].payload.source).toBe(AuthSource.OAuth2Google);

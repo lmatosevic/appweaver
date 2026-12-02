@@ -66,19 +66,19 @@ describe('generate-client', () => {
       expect(client).toContain(`'verify'`);
       expect(client).not.toMatch(/\['[^\]]*'challenge'/);
       expect(client).not.toMatch(/\['[^\]]*'disableMethod'/);
-      expect(client).toContain(`>('/auth/account/2fa')`);
+      expect(client).toContain(`>('/auth/account/two-factor')`);
     });
 
     test('takes the 2FA prefix of the schema', async () => {
       const schema = createOpenApiSchema();
       schema['x-appweaver-config'].routePrefixes.twoFactor = '/mfa';
       schema.paths!['/mfa/verify'] =
-        schema.paths!['/auth/account/2fa/challenge'];
+        schema.paths!['/auth/account/two-factor/challenge'];
 
       const generated = await generateClient(schema);
 
       expect(generated).toContain(`>('/mfa')`);
-      expect(generated).not.toContain(`'/auth/account/2fa'`);
+      expect(generated).not.toContain(`'/auth/account/two-factor'`);
     });
 
     test('adds a health client omitting the unused operations', () => {

@@ -327,6 +327,9 @@
                 "mailer": {
                   "$ref": "#/definitions/logLevel"
                 },
+                "maintenance": {
+                  "$ref": "#/definitions/logLevel"
+                },
                 "pubsub": {
                   "$ref": "#/definitions/logLevel"
                 },
@@ -426,6 +429,59 @@
             "provider": {
               "type": "string",
               "default": "auto"
+            }
+          }
+        },
+        "maintenance": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "batchSize": {
+              "type": "integer",
+              "default": 1000,
+              "minimum": 1
+            },
+            "lockTtl": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
+              "default": "1h"
+            },
+            "jobs": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "schedule": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "default": {}
             }
           }
         },

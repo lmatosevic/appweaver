@@ -4126,11 +4126,12 @@ export const ErrorCode = {
   AccountPhoneNotVerified: 'ACCOUNT_PHONE_NOT_VERIFIED',
   AccountPhoneAlreadyVerified: 'ACCOUNT_PHONE_ALREADY_VERIFIED',
   AccountPhoneNotSet: 'ACCOUNT_PHONE_NOT_SET',
-  Account2FAMethodUnavailable: 'ACCOUNT_2FA_METHOD_UNAVAILABLE',
-  Account2FAMethodNotEnabled: 'ACCOUNT_2FA_METHOD_NOT_ENABLED',
-  Account2FAMethodAlreadyEnabled: 'ACCOUNT_2FA_METHOD_ALREADY_ENABLED',
-  Account2FACodeInvalid: 'ACCOUNT_2FA_CODE_INVALID',
-  Account2FATooManyAttempts: 'ACCOUNT_2FA_TOO_MANY_ATTEMPTS',
+  AccountTwoFactorMethodUnavailable: 'ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE',
+  AccountTwoFactorMethodNotEnabled: 'ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED',
+  AccountTwoFactorMethodAlreadyEnabled:
+    'ACCOUNT_TWO_FACTOR_METHOD_ALREADY_ENABLED',
+  AccountTwoFactorCodeInvalid: 'ACCOUNT_TWO_FACTOR_CODE_INVALID',
+  AccountTwoFactorTooManyAttempts: 'ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS',
   OAuth2ProviderError: 'OAUTH2_PROVIDER_ERROR',
   OAuth2EmailUnavailable: 'OAUTH2_EMAIL_UNAVAILABLE',
   OAuth2RegistrationDisabled: 'OAUTH2_REGISTRATION_DISABLED',
@@ -4350,7 +4351,7 @@ export type AuthenticationResponse = {
   /** @example 5184000 */
   refreshExpiresIn: number;
   /**
-   * @description The 2FA methods of the user, the first being the default, set on the tokens of the 2fa scope
+   * @description The 2FA methods of the user, the first being the default, set on the tokens of the twoFactor scope
    * @example [
    *       "Totp",
    *       "Email"

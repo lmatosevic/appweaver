@@ -500,26 +500,26 @@ await client.account.resetPassword({ token: 'abc123', password: 'newpass' });
 
 ### `TwoFactorClient`
 
-The two-factor authentication, under the `/2fa` path of the account routes (`twoFactor` of the
+The two-factor authentication, under the `/two-factor` path of the account routes (`twoFactor` of the
 `x-appweaver-config.routePrefixes` of the schema), described in
 [security.md](./security.md#two-factor-authentication-2fa).
 
-| Method                                      | HTTP                                        | Description                                  |
-|---------------------------------------------|---------------------------------------------|----------------------------------------------|
-| `challenge(request?, options?)`             | `POST /auth/account/2fa/challenge`          | Send a challenge by a method, or the default |
-| `verify(request, options?)`                 | `POST /auth/account/2fa/verify`             | Verify a code, returns the token to exchange |
-| `listMethods(options?)`                     | `GET /auth/account/2fa/methods`             | List the enabled and the available methods   |
-| `enableMethod(request, options?)`           | `POST /auth/account/2fa/methods`            | Enable the email or SMS method               |
-| `orderMethods(request, options?)`           | `PUT /auth/account/2fa/methods/order`       | Order the methods, the first is the default  |
-| `disableMethod(method, request?, options?)` | `DELETE /auth/account/2fa/methods/{method}` | Disable a method, with the password          |
-| `setupTotp(options?)`                       | `POST /auth/account/2fa/totp/setup`         | Start the setup of an authenticator app      |
-| `confirmTotp(request, options?)`            | `POST /auth/account/2fa/totp/confirm`       | Confirm the setup with a code of the app     |
-| `generateRecoveryCodes(request?, options?)` | `POST /auth/account/2fa/recovery-codes`     | Generate the recovery codes, shown once      |
+| Method                                      | HTTP                                               | Description                                  |
+|---------------------------------------------|----------------------------------------------------|----------------------------------------------|
+| `challenge(request?, options?)`             | `POST /auth/account/two-factor/challenge`          | Send a challenge by a method, or the default |
+| `verify(request, options?)`                 | `POST /auth/account/two-factor/verify`             | Verify a code, returns the token to exchange |
+| `listMethods(options?)`                     | `GET /auth/account/two-factor/methods`             | List the enabled and the available methods   |
+| `enableMethod(request, options?)`           | `POST /auth/account/two-factor/methods`            | Enable the email or SMS method               |
+| `orderMethods(request, options?)`           | `PUT /auth/account/two-factor/methods/order`       | Order the methods, the first is the default  |
+| `disableMethod(method, request?, options?)` | `DELETE /auth/account/two-factor/methods/{method}` | Disable a method, with the password          |
+| `setupTotp(options?)`                       | `POST /auth/account/two-factor/totp/setup`         | Start the setup of an authenticator app      |
+| `confirmTotp(request, options?)`            | `POST /auth/account/two-factor/totp/confirm`       | Confirm the setup with a code of the app     |
+| `generateRecoveryCodes(request?, options?)` | `POST /auth/account/two-factor/recovery-codes`     | Generate the recovery codes, shown once      |
 
 ```ts
 const session = await client.auth.login({ username: 'user@example.com', password: 'secret' });
 if (session.twoFactorMethods) {
-  // The tokens of the 2fa scope, used by the challenge and its verification only
+  // The tokens of the twoFactor scope, used by the challenge and its verification only
   const { challengeId } = await client.twoFactor.challenge({ method: 'Totp' });
   const { token } = await client.twoFactor.verify({ challengeId, code: '123456' });
   await client.auth.exchangeToken({ token });
@@ -559,17 +559,17 @@ connection or a failed attempt, with a backoff randomized from its half to itsel
 and within a random part of `reconnectDelay` on a server restarting (`1012`, a rolling update), resuming the streams
 of its calls on the new instance.
 
-| Method                                     | Description                                                                                    |
-|--------------------------------------------|------------------------------------------------------------------------------------------------|
-| `subscribe(channel, handler, params?)`     | `handler(payload, { eventId, channel })`; returns `{ id, ready, unsubscribe }`                 |
-| `on(model, handler, { action?, filter? })` | Resource events, `handler({ model, action, current, previous? })`                              |
-| `observe(channel, params?)`                | An observable of the payloads, for `from(...)` of RxJS                                         |
-| `send(action, payload)` / `emit(...)`      | Calls an action, resolving to its result / fire-and-forget                                     |
-| `call(action, payload, { input? })`        | Calls a streaming action: an async iterable of its chunks, with `result`, `stream`, `onChunk(listener)`, `cancel()` and `input` (`write(chunk)`, `end()`) |
-| `stream(name, handlers, { key?, params? })` | Subscribes to the streams of a key, `handlers`: `onStart(info)`, `onChunk(chunk, { streamId, seq, gap, sync })`, `onEnd(result, info)`, `onError(error, info)` |
-| `connect()`, `disconnect()`, `reconnect()` | Opens, closes (keeping the subscriptions), or reopens with a new ticket, i.e. after a login    |
-| `onStateChange(listener)`, `onError(...)`  | `idle`, `connecting`, `open`, `reconnecting`; the errors answering no subscription or action   |
-| `state`, `connectionId`, `transport`, `authenticated` | The state of the connection, and whether it is of a user                            |
+| Method                                                | Description                                                                                                                                                    |
+|-------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `subscribe(channel, handler, params?)`                | `handler(payload, { eventId, channel })`; returns `{ id, ready, unsubscribe }`                                                                                 |
+| `on(model, handler, { action?, filter? })`            | Resource events, `handler({ model, action, current, previous? })`                                                                                              |
+| `observe(channel, params?)`                           | An observable of the payloads, for `from(...)` of RxJS                                                                                                         |
+| `send(action, payload)` / `emit(...)`                 | Calls an action, resolving to its result / fire-and-forget                                                                                                     |
+| `call(action, payload, { input? })`                   | Calls a streaming action: an async iterable of its chunks, with `result`, `stream`, `onChunk(listener)`, `cancel()` and `input` (`write(chunk)`, `end()`)      |
+| `stream(name, handlers, { key?, params? })`           | Subscribes to the streams of a key, `handlers`: `onStart(info)`, `onChunk(chunk, { streamId, seq, gap, sync })`, `onEnd(result, info)`, `onError(error, info)` |
+| `connect()`, `disconnect()`, `reconnect()`            | Opens, closes (keeping the subscriptions), or reopens with a new ticket, i.e. after a login                                                                    |
+| `onStateChange(listener)`, `onError(...)`             | `idle`, `connecting`, `open`, `reconnecting`; the errors answering no subscription or action                                                                   |
+| `state`, `connectionId`, `transport`, `authenticated` | The state of the connection, and whether it is of a user                                                                                                       |
 
 `subscription.ready` rejects with the `ClientError` of a refused subscription, which a reconnection does not renew.
 

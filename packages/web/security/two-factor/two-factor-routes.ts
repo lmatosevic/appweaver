@@ -20,7 +20,7 @@ import {
 } from './two-factor-schema';
 
 /**
- * Registers the two-factor authentication routes: the challenge and its verification of the `2fa` scope, and the
+ * Registers the two-factor authentication routes: the challenge and its verification of the `twoFactor` scope, and the
  * management of the methods and the recovery codes of the signed-in user. The TOTP setup is registered only with the
  * `Totp` method available, and the recovery codes only with their config enabled.
  *

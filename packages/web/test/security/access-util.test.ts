@@ -54,32 +54,41 @@ describe('access-util', () => {
 
     test('allows the 2FA verification route only for the 2FA scope', () => {
       expect(
-        checkScopeAccess('/auth/account/2fa/verify', AuthScope.TwoFA)
+        checkScopeAccess('/auth/account/two-factor/verify', AuthScope.TwoFactor)
       ).toBe(true);
-      expect(checkScopeAccess('/auth/account/2fa/verify', AuthScope.Auth)).toBe(
-        false
-      );
-      expect(checkScopeAccess('/api/posts', AuthScope.TwoFA)).toBe(false);
+      expect(
+        checkScopeAccess('/auth/account/two-factor/verify', AuthScope.Auth)
+      ).toBe(false);
+      expect(checkScopeAccess('/api/posts', AuthScope.TwoFactor)).toBe(false);
     });
 
     test('allows the 2FA challenge route only for the 2FA scope', () => {
       expect(
-        checkScopeAccess('/auth/account/2fa/challenge', AuthScope.TwoFA)
+        checkScopeAccess(
+          '/auth/account/two-factor/challenge',
+          AuthScope.TwoFactor
+        )
       ).toBe(true);
       expect(
-        checkScopeAccess('/auth/account/2fa/challenge', AuthScope.Auth)
+        checkScopeAccess('/auth/account/two-factor/challenge', AuthScope.Auth)
       ).toBe(false);
       expect(
-        checkScopeAccess('/auth/account/2fa/challenge', AuthScope.Refresh)
+        checkScopeAccess(
+          '/auth/account/two-factor/challenge',
+          AuthScope.Refresh
+        )
       ).toBe(false);
     });
 
     test('allows the 2FA method routes only for the auth scope', () => {
       expect(
-        checkScopeAccess('/auth/account/2fa/methods', AuthScope.Auth)
+        checkScopeAccess('/auth/account/two-factor/methods', AuthScope.Auth)
       ).toBe(true);
       expect(
-        checkScopeAccess('/auth/account/2fa/methods', AuthScope.TwoFA)
+        checkScopeAccess(
+          '/auth/account/two-factor/methods',
+          AuthScope.TwoFactor
+        )
       ).toBe(false);
     });
 

@@ -18,10 +18,10 @@ export enum AuthSource {
   OAuth2Microsoft = 'oauth2Microsoft'
 }
 
-export enum AuthOTTPurpose {
+export enum OneTimeTokenPurpose {
   Authentication = 'authentication',
   OAuth2State = 'oauth2state',
-  TwoFAVerification = '2faVerification',
+  TwoFactorVerification = 'twoFactorVerification',
   PhoneVerification = 'phoneVerification',
   EmailVerification = 'emailVerification',
   PasswordReset = 'passwordReset'
@@ -35,6 +35,6 @@ export enum TwoFactorMethodType {
 
 export enum AuthScope {
   Auth = 'auth',
-  TwoFA = '2fa',
+  TwoFactor = 'twoFactor',
   Refresh = 'refresh'
 }

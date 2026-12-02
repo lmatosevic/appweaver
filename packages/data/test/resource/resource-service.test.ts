@@ -2701,7 +2701,7 @@ class StoreService extends ResourceService<any, any, any, any, any> {
   }
 }
 
-describe('resource-service with geo fields', () => {
+describe('resource-service with spatial fields', () => {
   let db: DatabaseStub;
   let service: ResourceService<any, any, any, any, any>;
   let match: jest.SpyInstance;
@@ -2719,7 +2719,7 @@ describe('resource-service with geo fields', () => {
     createModel({
       name: 'Store',
       scalars: { name: { type: 'string' } },
-      geo: { location: { type: 'point' } }
+      spatial: { location: { type: 'point' } }
     });
     linkModels();
     define(SpatialService);

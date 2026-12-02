@@ -192,12 +192,12 @@ describe('sort schema', () => {
   });
 });
 
-describe('sort schema of the geo fields', () => {
-  test('sorts by the distance of a visible geo field', async () => {
+describe('sort schema of the spatial fields', () => {
+  test('sorts by the distance of a visible spatial field', async () => {
     resetContext();
     createModel({
       name: 'Store',
-      geo: {
+      spatial: {
         location: { type: 'point' },
         secret: { type: 'point', hidden: true }
       }

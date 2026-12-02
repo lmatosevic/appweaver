@@ -28,7 +28,7 @@ describe('QueryFilter', () => {
   });
 });
 
-describe('QueryFilter of a geo field', () => {
+describe('QueryFilter of a spatial field', () => {
   type Store = { id: number; location: GeoPoint; area?: GeoPolygon | null };
 
   test('takes the spatial operators', () => {
@@ -39,7 +39,7 @@ describe('QueryFilter of a geo field', () => {
       location: { _withinBox: [15, 45, 16, 46] },
       area: null
     };
-    // @ts-expect-error a geo field takes no comparison operator
+    // @ts-expect-error a spatial field takes no comparison operator
     const wrong: QueryFilter<Store> = { location: { _eq: 1 } };
 
     expect([near, box, wrong]).toHaveLength(3);

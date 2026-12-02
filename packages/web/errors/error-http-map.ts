@@ -198,23 +198,23 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 400,
     title: 'Phone number not set'
   },
-  [ErrorCode.Account2FAMethodUnavailable]: {
+  [ErrorCode.AccountTwoFactorMethodUnavailable]: {
     status: 400,
     title: '2FA method unavailable'
   },
-  [ErrorCode.Account2FAMethodNotEnabled]: {
+  [ErrorCode.AccountTwoFactorMethodNotEnabled]: {
     status: 400,
     title: '2FA method not enabled'
   },
-  [ErrorCode.Account2FAMethodAlreadyEnabled]: {
+  [ErrorCode.AccountTwoFactorMethodAlreadyEnabled]: {
     status: 409,
     title: '2FA method already enabled'
   },
-  [ErrorCode.Account2FACodeInvalid]: {
+  [ErrorCode.AccountTwoFactorCodeInvalid]: {
     status: 400,
     title: 'Invalid 2FA code'
   },
-  [ErrorCode.Account2FATooManyAttempts]: {
+  [ErrorCode.AccountTwoFactorTooManyAttempts]: {
     status: 429,
     title: 'Too many 2FA attempts'
   },

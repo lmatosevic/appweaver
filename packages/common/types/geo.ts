@@ -50,8 +50,8 @@ export type GeoGeometry =
 /** The GeoJSON type of a geometry, i.e. `Point`. */
 export type GeoGeometryType = GeoGeometry['type'];
 
-/** The type of a geo field, `geometry` holding any of the others. */
-export type GeoFieldType =
+/** The type of a spatial field, `geometry` holding any of the others. */
+export type SpatialFieldType =
   | 'point'
   | 'multiPoint'
   | 'lineString'
@@ -78,8 +78,8 @@ export type GeoNear = {
   minDistance?: number;
 };
 
-/** The operators of a geo field in a query filter. */
-export type GeoFilterOperators = {
+/** The operators of a spatial field in a query filter. */
+export type SpatialFilterOperators = {
   /** Matches geometries within a distance of a point, in meters */
   _near?: GeoNear;
   /** Matches geometries covered by a polygon or a multi polygon */
@@ -94,7 +94,7 @@ export type GeoFilterOperators = {
 };
 
 /** A spatial condition a spatial engine matches, normalized from the `_near`, `_within` and `_intersects` operators of
- * a geo field. */
+ * a spatial field. */
 export type SpatialCondition =
   | {
       operator: 'near';

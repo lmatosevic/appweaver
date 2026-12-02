@@ -99,8 +99,8 @@ with `data` and `web`:
 | `locales`        | `locales/en.json`, the account email texts with the mailer                                                      | English texts written into the templates    |
 | `timeseries`     | The `series` fields in the database (requires `data`), `timescale` and the TimescaleDB image on PostgreSQL      | time series in the database (`auto`)        |
 | `telemetry`      | `@appweaver/opentelemetry`, the OTLP endpoint, telemetry off in the `test` environment                          | no telemetry exported                       |
-| `realtime`       | `@appweaver/realtime` (requires `web`): channels, resource events, actions and streams over WebSocket and SSE    | no realtime connections                     |
-| `mcp`            | `@appweaver/mcp` (requires `web`): the MCP server of the AI agents at `/mcp`                               | no MCP server                               |
+| `realtime`       | `@appweaver/realtime` (requires `web`): channels, resource events, actions and streams over WebSocket and SSE   | no realtime connections                     |
+| `mcp`            | `@appweaver/mcp` (requires `web`): the MCP server of the AI agents at `/mcp`                                    | no MCP server                               |
 | `ai`             | `@appweaver/ai` and `@appweaver/openai`: `AiService` on a local Ollama in `dev`, the `mock` model in `test`     | no AI models                                |
 | `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                 | no Docker files                             |
 
@@ -453,15 +453,15 @@ seriesOptions: { ingest: 'queue', retention: '365d', compressAfter: '30d' }
 
 See [timeseries.md](references/timeseries.md) for the stores, the ingestion, the routes, the policies and the service.
 
-The `geo` section declares fields holding GeoJSON geometries (`point`, `multiPoint`, `lineString`, `multiLineString`,
+The `spatial` section declares fields holding GeoJSON geometries (`point`, `multiPoint`, `lineString`, `multiLineString`,
 `polygon`, `multiPolygon`, `geometry`), written and read like scalars (a point also as `{ lat, lng }`), and filtered
 with the operators `_near` (meters), `_within`, `_withinBox`, `_intersects` and `_exists`. A record matched by `_near`
-carries its distance as `<field>Distance`, and sorting by the geo field orders by it. `_near`, `_within` and
+carries its distance as `<field>Distance`, and sorting by the spatial field orders by it. `_near`, `_within` and
 `_intersects` are matched by PostGIS on PostgreSQL (`spatial.provider: postgis`, the default there, needing PostGIS on
 the server) and by the application on every other database (`database`):
 
 ```ts
-geo: {
+spatial: {
   location: { type: 'point' },
   deliveryArea: { type: 'polygon', required: false }
 }
@@ -668,14 +668,14 @@ scaffolded with `web` lets only the `Admin` role create, update, delete, and cha
 signs new users up with the `User` role. A policy on the auth model applies only to the API routes: the framework's own
 sign-up, logout, password change, and 2FA flows run with `withoutPolicies`, so a policy never blocks them.
 
-Two-factor authentication, off by default (`SECURITY_ACCOUNT_2FA_ENABLED`), offers three methods per user, `Email` and `Sms` codes and an authenticator app (`Totp`),
-each enabled, ordered and disabled by the user with the `/auth/account/2fa` routes; the first one is their default. A
-sign-in of a user with a method (or of every user with `SECURITY_ACCOUNT_2FA_FORCED`) returns the tokens of the `2fa`
-scope with `twoFactorMethods`, passed by `POST /auth/account/2fa/challenge { method? }` and
-`POST /auth/account/2fa/verify { challengeId, code }`, then `POST /auth/exchange-token`. The SMS method needs a phone
+Two-factor authentication, off by default (`SECURITY_ACCOUNT_TWO_FACTOR_ENABLED`), offers three methods per user, `Email` and `Sms` codes and an authenticator app (`Totp`),
+each enabled, ordered and disabled by the user with the `/auth/account/two-factor` routes; the first one is their default. A
+sign-in of a user with a method (or of every user with `SECURITY_ACCOUNT_TWO_FACTOR_FORCED`) returns the tokens of the `twoFactor`
+scope with `twoFactorMethods`, passed by `POST /auth/account/two-factor/challenge { method? }` and
+`POST /auth/account/two-factor/verify { challengeId, code }`, then `POST /auth/exchange-token`. The SMS method needs a phone
 number verified with `/auth/account/send-verify-phone` and an SMS sender (`@appweaver/twilio`), the TOTP method the
-`SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY`. A user who lost their methods signs in once per code with the recovery codes
-of `POST /auth/account/2fa/recovery-codes` (challenge `method: 'Recovery'`). A route that needs a missing feature is not
+`SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`. A user who lost their methods signs in once per code with the recovery codes
+of `POST /auth/account/two-factor/recovery-codes` (challenge `method: 'Recovery'`). A route that needs a missing feature is not
 registered, so the OpenAPI spec lists only the usable ones: the email verification and password reset need a mailer,
 the phone verification an SMS sender, the 2FA routes 2FA enabled, and `/auth/exchange-token` an OAuth2 provider or 2FA. See
 [security.md](references/security.md#two-factor-authentication-2fa).
@@ -1400,4 +1400,4 @@ project.
 - Time series fields, stores & routes: [timeseries.md](references/timeseries.md)
 - OpenTelemetry traces, metrics & logs: [telemetry.md](references/telemetry.md)
 - Audit log of the requests and the changes: [audit.md](references/audit.md)
-- Geo fields & spatial queries: [spatial.md](references/spatial.md)
+- Spatial fields & spatial queries: [spatial.md](references/spatial.md)

@@ -79,17 +79,17 @@ export interface ErrorDetailsMap {
   };
 
   [ErrorCode.AccountFeatureUnavailable]: { feature: string };
-  [ErrorCode.Account2FAMethodUnavailable]: {
+  [ErrorCode.AccountTwoFactorMethodUnavailable]: {
     method: string;
     availableMethods: string[];
   };
-  [ErrorCode.Account2FAMethodNotEnabled]: {
+  [ErrorCode.AccountTwoFactorMethodNotEnabled]: {
     method?: string;
     enabledMethods: string[];
   };
-  [ErrorCode.Account2FAMethodAlreadyEnabled]: { method: string };
-  [ErrorCode.Account2FACodeInvalid]: { attemptsLeft: number };
-  [ErrorCode.Account2FATooManyAttempts]: { maxAttempts: number };
+  [ErrorCode.AccountTwoFactorMethodAlreadyEnabled]: { method: string };
+  [ErrorCode.AccountTwoFactorCodeInvalid]: { attemptsLeft: number };
+  [ErrorCode.AccountTwoFactorTooManyAttempts]: { maxAttempts: number };
 
   [ErrorCode.OAuth2ProviderError]: { provider: string; status?: number };
   [ErrorCode.OAuth2EmailUnavailable]: { provider: string };

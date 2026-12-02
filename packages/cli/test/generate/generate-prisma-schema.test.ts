@@ -1228,10 +1228,10 @@ describe('generate-schema', () => {
       expect(schema).not.toContain('@@map("SensorSeries")');
     });
 
-    test('stores a geo field as its GeoJSON and its bounding box', async () => {
+    test('stores a spatial field as its GeoJSON and its bounding box', async () => {
       const { status, schema } = await generate({
         Store: model('Store', {
-          geo: {
+          spatial: {
             location: { type: 'point' },
             area: { type: 'polygon', required: false, index: false }
           }
@@ -1248,12 +1248,12 @@ describe('generate-schema', () => {
       expect(schema).not.toContain('postgis');
     });
 
-    test('adds the PostGIS geometry column of a geo field', async () => {
+    test('adds the PostGIS geometry column of a spatial field', async () => {
       databaseType = 'postgresql';
       const status = await generatePrismaSchema(
         {
           Store: model('Store', {
-            geo: {
+            spatial: {
               location: { type: 'point' },
               shape: { type: 'geometry', required: false, index: false }
             }
@@ -1287,7 +1287,7 @@ describe('generate-schema', () => {
     test('stores the GeoJSON of SQL Server in a string column', async () => {
       databaseType = 'sqlserver';
       const status = await generatePrismaSchema(
-        { Store: model('Store', { geo: { location: { type: 'point' } } }) },
+        { Store: model('Store', { spatial: { location: { type: 'point' } } }) },
         schemaPath,
         clientPath,
         true,

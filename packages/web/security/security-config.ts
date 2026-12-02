@@ -23,7 +23,7 @@ export const securityConfig = defineConfig('security', {
   /** Security cache TTL, milliseconds or a duration string. Default: `300000` (5 min). */
   CACHE_TTL: Duration({ default: 300000 }),
   /** One-time token TTL for authentication, milliseconds or a duration string. Default: `120000` (2 min). */
-  AUTH_OTT_TTL: Duration({ default: 120000 }),
+  EXCHANGE_TOKEN_TTL: Duration({ default: 120000 }),
   /** The hosts the redirects of the authentication and account routes may lead to, `['*']` for any. Default: the
    * host of `app.hostname`. */
   ALLOWED_REDIRECT_HOSTS: Type.Optional(Type.Array(Type.String()))
@@ -35,25 +35,25 @@ export const accountConfig = defineConfig('security.account', {
   /** Enable email verification flow. Default: `true`. */
   VERIFY_EMAIL_ENABLED: Type.Boolean({ default: true }),
   /** Email verification token TTL, milliseconds or a duration string. Default: `7200000` (2 hours). */
-  VERIFY_EMAIL_OTT_TTL: Duration({ default: 7200000 }),
+  VERIFY_EMAIL_TOKEN_TTL: Duration({ default: 7200000 }),
   /** Enable password reset flow. Default: `true`. */
   RESET_PASSWORD_ENABLED: Type.Boolean({ default: true }),
   /** Password reset token TTL, milliseconds or a duration string. Default: `1800000` (30 min). */
-  RESET_PASSWORD_OTT_TTL: Duration({ default: 1800000 }),
+  RESET_PASSWORD_TOKEN_TTL: Duration({ default: 1800000 }),
   /** Enable phone number verification by an SMS code, which needs an SMS sender. Default: `true`. */
   VERIFY_PHONE_ENABLED: Type.Boolean({ default: true }),
   /** Phone verification code TTL, milliseconds or a duration string. Default: `600000` (10 min). */
-  VERIFY_PHONE_OTT_TTL: Duration({ default: 600000 })
+  VERIFY_PHONE_CODE_TTL: Duration({ default: 600000 })
 });
 
-export const twoFactorConfig = defineConfig('security.account.2fa', {
+export const twoFactorConfig = defineConfig('security.account.twoFactor', {
   /** Enable two-factor authentication, its routes and its models. Default: `false`. */
   ENABLED: Type.Boolean({ default: false }),
   /** Force 2FA for all users, a user without a method of their own verifying with the `defaultMethod`. Default:
    * `false`. */
   FORCED: Type.Boolean({ default: false }),
   /** 2FA challenge TTL, milliseconds or a duration string. Default: `300000` (5 min). */
-  OTT_TTL: Duration({ default: 300000 }),
+  CHALLENGE_TTL: Duration({ default: 300000 }),
   /** The methods users may enable, of `Email`, `Sms` and `Totp`. A method is available only with its service: a
    * mailer for `Email`, an SMS sender for `Sms`, and the `totp.encryptionKey` for `Totp`. Default:
    * `['Email', 'Sms', 'Totp']`. */
@@ -71,7 +71,7 @@ export const twoFactorConfig = defineConfig('security.account.2fa', {
 });
 
 export const recoveryCodesConfig = defineConfig(
-  'security.account.2fa.recoveryCodes',
+  'security.account.twoFactor.recoveryCodes',
   {
     /** Enable the recovery codes, used once each instead of a 2FA code. Default: `true`. */
     ENABLED: Type.Boolean({ default: true }),
@@ -84,7 +84,7 @@ export const recoveryCodesConfig = defineConfig(
   }
 );
 
-export const totpConfig = defineConfig('security.account.2fa.totp', {
+export const totpConfig = defineConfig('security.account.twoFactor.totp', {
   /** Issuer the authenticator apps show the account under. Defaults to the `app.name` config. */
   ISSUER: Type.Optional(Type.String()),
   /** Secret the TOTP secrets are encrypted with in the database, required by the `Totp` method. Changing it makes
