@@ -106,6 +106,10 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 400,
     title: 'Invalid pagination cursor'
   },
+  [ErrorCode.ResourcePreconditionFailed]: {
+    status: 412,
+    title: 'Resource changed since it was read'
+  },
   [ErrorCode.ResourceOffsetTooLarge]: {
     status: 400,
     title: 'Page offset too large'

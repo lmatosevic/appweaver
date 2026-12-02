@@ -17,6 +17,7 @@ export * from './resource/resource-loader';
 export * from './resource/resource-service';
 export { matchesWhere, queryFilterWhere } from './resource/utils/where-util';
 export { assertFilterComplexity } from './resource/utils/filter-util';
+export { resourceETag } from './resource/utils/version-util';
 export * from './resource/schemas';
 export * from './security/create-auth-resources';
 export * from './security/helper';

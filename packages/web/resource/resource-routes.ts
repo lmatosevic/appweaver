@@ -1,4 +1,4 @@
-import { FastifyRequest } from 'fastify';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import {
   AggregateOptions,
   AuthType,
@@ -13,17 +13,19 @@ import {
   ResourceId,
   ResourceRoutesConfig,
   RouteCacheConfig,
-  RouteConfig
+  RouteConfig,
+  WriteOptions
 } from '@appweaver/common';
 import {
+  aggregateFiles,
   assertFilterComplexity,
-  resourceConfig,
+  ExportService,
   FileService,
   FileVersionDelete,
-  ExportService,
-  aggregateFiles,
   hasFileVersioning,
-  maxFileSize
+  maxFileSize,
+  resourceConfig,
+  resourceETag
 } from '@appweaver/data';
 import { createSchema } from './resource-schema';
 import { parseJsonParams, queryRouteMethods } from './utils/query-params-util';
@@ -202,7 +204,7 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.find(request.params.id);
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
@@ -306,7 +308,7 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.create(request.body as any);
 
-          return reply.status(201).send(response);
+          return sendVersioned(reply.status(201), response);
         }
       );
     }
@@ -325,10 +327,11 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.update(
             request.params.id,
-            request.body as any
+            request.body as any,
+            writeOptions(request)
           );
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
@@ -345,10 +348,11 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.replace(
             request.params.id,
-            request.body as any
+            request.body as any,
+            writeOptions(request)
           );
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
@@ -363,7 +367,10 @@ export function resourceRoutes(
           config: deleteConfig
         },
         async (request, reply) => {
-          const response = await service.delete(request.params.id);
+          const response = await service.delete(
+            request.params.id,
+            writeOptions(request)
+          );
 
           return reply.send(response);
         }
@@ -609,4 +616,19 @@ export function resourceRoutes(
       );
     }
   };
+}
+
+/** The `If-Match` header of a write, the version of the resource it is based on. */
+function writeOptions(request: FastifyRequest): WriteOptions {
+  const ifMatch = request.headers['if-match'];
+  return ifMatch ? { ifMatch } : {};
+}
+
+/** Sends a resource with its version as the `ETag`, which a write sends back as `If-Match`. */
+function sendVersioned(reply: FastifyReply, resource: unknown): FastifyReply {
+  const tag = resourceETag(resource);
+  if (tag) {
+    void reply.header('etag', tag);
+  }
+  return reply.send(resource);
 }

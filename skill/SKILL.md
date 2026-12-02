@@ -761,6 +761,13 @@ with a `<Model>Sort`
 alias emitted per model and validated over HTTP against a generated `<Model>QuerySort` JSON schema. The default is
 `-createdAt`, and every sort is terminated with the primary key so paging stays deterministic.
 
+### Optimistic concurrency
+
+The single-record responses carry an `ETag` (the quoted `updatedAt`); sending it, or the `updatedAt` read, as
+`If-Match` on `PATCH`, `PUT` or `DELETE /:id` (`update(id, data, { ifMatch })` in code) fails a write of a record
+changed since with `412 RESOURCE_PRECONDITION_FAILED`. See
+[resources.md](references/resources.md#optimistic-concurrency-if-match).
+
 ### Aggregating
 
 `aggregate` takes a single options object, the same shape as the `POST /aggregate` body: `select`, `filter`,

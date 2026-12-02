@@ -59,6 +59,11 @@ export interface ErrorDetailsMap {
     field?: string;
     operator?: string;
   };
+  [ErrorCode.ResourcePreconditionFailed]: ModelDetails & {
+    id: string | number;
+    /** The version of the record now, its `updatedAt`, null for a model without one */
+    updatedAt: string | null;
+  };
   [ErrorCode.ResourceOffsetTooLarge]: ModelDetails & {
     offset: number;
     max: number;

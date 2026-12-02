@@ -461,8 +461,34 @@ describe('resource-routes', () => {
         const { status } = await send('PATCH', { title: 'Patched' });
 
         expect(status).toBe(200);
-        expect(service.update).toHaveBeenCalledWith(1, { title: 'Patched' });
+        expect(service.update).toHaveBeenCalledWith(
+          1,
+          { title: 'Patched' },
+          {}
+        );
         expect(service.replace).not.toHaveBeenCalled();
+      });
+
+      test('passes If-Match to the update and answers the ETag', async () => {
+        app = await server();
+        service.update.mockResolvedValueOnce({
+          ...postResponse,
+          updatedAt: '2026-11-01T12:00:00.000Z'
+        });
+
+        const response = await app.inject({
+          method: 'PATCH',
+          url: '/posts/1',
+          payload: { title: 'Patched' },
+          headers: { 'if-match': '"2026-11-01T11:00:00.000Z"' }
+        });
+
+        expect(service.update).toHaveBeenCalledWith(
+          1,
+          { title: 'Patched' },
+          { ifMatch: '"2026-11-01T11:00:00.000Z"' }
+        );
+        expect(response.headers.etag).toBe('"2026-11-01T12:00:00.000Z"');
       });
 
       test('replaces the resource with PUT', async () => {
@@ -471,7 +497,7 @@ describe('resource-routes', () => {
         const { status } = await send('PUT', full);
 
         expect(status).toBe(200);
-        expect(service.replace).toHaveBeenCalledWith(1, full);
+        expect(service.replace).toHaveBeenCalledWith(1, full, {});
         expect(service.update).not.toHaveBeenCalled();
       });
 

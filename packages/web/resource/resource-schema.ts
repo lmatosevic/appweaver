@@ -185,6 +185,8 @@ export function createSchema(
   const updateErrors = [
     ...geometryErrors,
     ErrorCode.ResourceNotFound,
+    // An If-Match the resource no longer matches
+    ErrorCode.ResourcePreconditionFailed,
     ErrorCode.ResourceForbidden,
     ErrorCode.ResourceInvalidRelation,
     ErrorCode.ResourceDeleteRestricted,
@@ -201,7 +203,8 @@ export function createSchema(
     ErrorCode.ResourceNotFound,
     ErrorCode.ResourceForbidden,
     ErrorCode.ResourceDeleteRestricted,
-    ErrorCode.DatabaseForeignKeyViolation
+    ErrorCode.DatabaseForeignKeyViolation,
+    ErrorCode.ResourcePreconditionFailed
   ];
 
   // The items of a bulk request, between one and the maximum of the route

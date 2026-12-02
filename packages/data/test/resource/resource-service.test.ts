@@ -1218,6 +1218,57 @@ describe('resource-service', () => {
       expect(post).toMatchObject({ title: 'Updated' });
     });
 
+    describe('with ifMatch', () => {
+      const updatedAt = new Date('2026-11-01T12:00:00.000Z');
+
+      beforeEach(() => {
+        db.setResult('Post', 'findFirst', { id: 1, updatedAt, tags: [] });
+      });
+
+      test('updates the version it read only', async () => {
+        await service.update(
+          1,
+          { title: 'Updated' },
+          { ifMatch: '"2026-11-01T12:00:00.000Z"' }
+        );
+
+        expect(db.lastQuery('update').args.where).toEqual({ id: 1, updatedAt });
+      });
+
+      test('fails for a version changed since', async () => {
+        await expect(
+          service.update(1, { title: 'Updated' }, { ifMatch: new Date(0) })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourcePreconditionFailed,
+          details: { model: 'Post', id: 1 }
+        });
+        expect(db.queries.some((q) => q.method === 'update')).toBe(false);
+      });
+
+      test('fails for a version changed concurrently', async () => {
+        db.setResult('Post', 'update', () => {
+          throw prismaError('P2025');
+        });
+
+        await expect(
+          service.replace(1, { title: 'Replaced' } as any, {
+            ifMatch: updatedAt
+          })
+        ).rejects.toMatchObject({ code: ErrorCode.ResourcePreconditionFailed });
+      });
+
+      test('deletes the version it read only', async () => {
+        db.setResult('Post', 'delete', { id: 1, updatedAt });
+
+        await service.delete(1, { ifMatch: updatedAt });
+        expect(db.lastQuery('delete').args.where).toEqual({ id: 1, updatedAt });
+
+        await expect(
+          service.delete(1, { ifMatch: new Date(0) })
+        ).rejects.toMatchObject({ code: ErrorCode.ResourcePreconditionFailed });
+      });
+    });
+
     test('passes an increment of a field to the database as it is', async () => {
       await service.update(1, { viewCount: { increment: 1 } } as any);
 

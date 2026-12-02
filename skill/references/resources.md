@@ -1697,6 +1697,27 @@ createRoutes({ modelName: 'Setting', actions: ['find', 'query', 'create', 'updat
 createRoutes({ modelName: 'Profile', actions: ['find', 'query', 'create', 'replace', 'delete'] }); // PUT only
 ```
 
+### Optimistic concurrency (If-Match)
+
+Without a precondition, the last of two concurrent updates of a field wins. A model with `updatedAt` (the default
+audit fields) answers `find`, `create`, `update` and `replace` with an `ETag`, its `updatedAt` quoted
+(`"2026-11-01T12:00:00.000Z"`). A client sending it back as `If-Match` on `PATCH`, `PUT` or `DELETE /:id` writes only
+the version it read: a record changed since answers `412 RESOURCE_PRECONDITION_FAILED`, with the `updatedAt` it has
+now in its details. `If-Match` also takes the `updatedAt` of the record as the client read it (with or without quotes,
+`W/` ignored), a list of them, or `*` for any version. The write is made with the read `updatedAt` in its condition, so a
+concurrent write in between fails it too. The header is optional: a request without it writes as before.
+
+```ts
+const post = await client.post.find(1);
+await client.post.update(
+  { id: 1, title: 'Renamed' },
+  { headers: { 'If-Match': post.updatedAt } } // 412 if someone changed the post since
+);
+```
+
+In code, `update(id, data, { ifMatch })`, `replace` and `delete` take the same version (a `Date`, an ISO string or an
+`ETag`). A model without `updatedAt` matches only `*`.
+
 ### Bulk routes (bulkCreate, bulkUpdate, bulkReplace, bulkDelete)
 
 Registered when `actions` lists them (`bulkCreate`, `bulkUpdate`, `bulkReplace`, `bulkDelete`). Each bulk route

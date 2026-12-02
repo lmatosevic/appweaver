@@ -34,7 +34,8 @@ import {
   ResourceError,
   ResourceEvent,
   ResourceId,
-  uncapitalize
+  uncapitalize,
+  WriteOptions
 } from '@appweaver/common';
 import { resourceConfig } from './resource-config';
 import {
@@ -83,6 +84,7 @@ import {
   readAggregationBoundaries,
   truncateToUnit
 } from './utils/aggregate-util';
+import { assertVersion } from './utils/version-util';
 import {
   aggregateDialect,
   aggregateStatement,
@@ -690,8 +692,12 @@ export abstract class ResourceService<
    * references a soft deleted orphan through a restricting relation, and a
    * {@link DatabaseError} on a database error, i.e. `DATABASE_UNIQUE_VIOLATION`.
    */
-  public async update(id: ResourceId, data: Update): Promise<ReadOne> {
-    const { current } = await this.updateWithPrevious(id, data);
+  public async update(
+    id: ResourceId,
+    data: Update,
+    options: WriteOptions = {}
+  ): Promise<ReadOne> {
+    const { current } = await this.updateWithPrevious(id, data, options);
 
     return current;
   }
@@ -713,10 +719,15 @@ export abstract class ResourceService<
    * relation counts projected.
    * @throws The same errors as {@link ResourceService.update}.
    */
-  public async replace(id: ResourceId, data: Replace): Promise<ReadOne> {
+  public async replace(
+    id: ResourceId,
+    data: Replace,
+    options: WriteOptions = {}
+  ): Promise<ReadOne> {
     const { current } = await this.updateWithPrevious(
       id,
-      this.replacementData(data)
+      this.replacementData(data),
+      options
     );
 
     return current;
@@ -747,7 +758,10 @@ export abstract class ResourceService<
    * `DATABASE_FOREIGN_KEY_VIOLATION` for a restricting relation of a removed
    * resource.
    */
-  public async delete(id: ResourceId): Promise<ReadOne> {
+  public async delete(
+    id: ResourceId,
+    options: WriteOptions = {}
+  ): Promise<ReadOne> {
     const restrictions = await this.applyReadRestrictions('delete', id);
     const softDelete = hasSoftDelete(injectModel(this._client.name).config);
     const inclusions = await this.relationInclusions('delete');
@@ -785,6 +799,10 @@ export abstract class ResourceService<
             { model: this._client.name, action: 'delete' }
           );
         }
+        if (options.ifMatch !== undefined) {
+          assertVersion(this._client.name, id, current, options.ifMatch);
+        }
+        const version = this.versionWhere(current, options);
 
         const data = softDeleteData();
 
@@ -792,14 +810,22 @@ export abstract class ResourceService<
         let records: AffectedRecords;
         if (softDelete) {
           records = await softDeleteCascade(tx, this._client.name, [id], data);
-          const updated = await txModel.update({ where: { id }, data });
+          const updated = await txModel
+            .update({ where: { id, ...version }, data })
+            .catch((e: unknown) => {
+              throw this.versionConflict(e, id, options);
+            });
           result = { ...current, ...updated };
         } else {
           records = await cascadedRecords(tx, this._client.name, [id]);
-          result = await txModel.delete({
-            where: { id },
-            include: includeRelations
-          });
+          result = await txModel
+            .delete({
+              where: { id, ...version },
+              include: includeRelations
+            })
+            .catch((e: unknown) => {
+              throw this.versionConflict(e, id, options);
+            });
         }
 
         // Merged rather than spread, since a self cascade holds the same model
@@ -951,7 +977,8 @@ export abstract class ResourceService<
    */
   protected async updateWithPrevious(
     id: ResourceId,
-    data: Update
+    data: Update,
+    options: WriteOptions = {}
   ): Promise<{ previous: ReadOne; current: ReadOne }> {
     const readRestrictions = await this.applyReadRestrictions('update', {
       id,
@@ -1006,6 +1033,9 @@ export abstract class ResourceService<
               { model: this._client.name, action: 'update' }
             );
           }
+          if (options.ifMatch !== undefined) {
+            assertVersion(this._client.name, id, current, options.ifMatch);
+          }
 
           const setRelations = mapRelationActions(
             this._client.name,
@@ -1027,11 +1057,16 @@ export abstract class ResourceService<
           );
           await retainDeletedFiles(tx, removed, deleteData);
 
-          const updated = await txModel.update({
-            where: { id },
-            include: includeRelations,
-            data: { ...sanitizedData, ...setRelations }
-          });
+          const updated = await txModel
+            .update({
+              // The version read, so a concurrent write in between fails the precondition
+              where: { id, ...this.versionWhere(current, options) },
+              include: includeRelations,
+              data: { ...sanitizedData, ...setRelations }
+            })
+            .catch((e: unknown) => {
+              throw this.versionConflict(e, id, options);
+            });
 
           return [current, updated, removed];
         });
@@ -1825,6 +1860,36 @@ export abstract class ResourceService<
       );
     }
     return translated;
+  }
+
+  /** The `updatedAt` read by a write with `ifMatch`, so a concurrent write fails it. @internal */
+  private versionWhere(
+    current: Record<string, any>,
+    options: WriteOptions
+  ): Record<string, unknown> {
+    return options.ifMatch !== undefined && current.updatedAt
+      ? { updatedAt: current.updatedAt }
+      : {};
+  }
+
+  /** A record no longer found by the version a write with `ifMatch` read: changed concurrently. @internal */
+  private versionConflict(
+    error: unknown,
+    id: ResourceId,
+    options: WriteOptions
+  ): unknown {
+    if (
+      options.ifMatch !== undefined &&
+      (error as { code?: string })?.code === 'P2025'
+    ) {
+      return new ResourceError(
+        ErrorCode.ResourcePreconditionFailed,
+        `${this._client.name} ${String(id)} changed since it was read`,
+        { model: this._client.name, id, updatedAt: null },
+        { cause: error }
+      );
+    }
+    return error;
   }
 
   /** The table of the model and the Prisma types of its scalar columns, from the data model of the client. @internal */
