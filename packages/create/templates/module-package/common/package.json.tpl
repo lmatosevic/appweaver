@@ -18,7 +18,7 @@
   "peerDependencies": {
     "@appweaver/common": "^{{VERSION}}",
     "@appweaver/core": "^{{VERSION}}",
-    "@sinclair/typebox": "^{{TYPEBOX_VERSION}}"
+    "typebox": "^{{TYPEBOX_VERSION}}"
   },
   "devDependencies": {
     "@appweaver/common": "{{VERSION}}",

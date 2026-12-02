@@ -1,11 +1,13 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
+  AGGREGATE_INTERVAL_PATTERN,
   camelToSnakeCase,
   RealtimeAccess,
   ResourceMcpAction,
   ResourceMcpConfig,
   ResourceModel,
   ResourceRoutesConfig,
+  SchemaNode,
   StringEnum
 } from '@appweaver/common';
 import { injectModel, injectService } from '@appweaver/core';
@@ -154,17 +156,31 @@ function resourceTool(
     }
     case 'aggregate':
       return tool(
-        `Aggregates the ${model.name} records over a date range, optionally in steps`,
+        `Aggregates the ${model.name} records, as a total and per period of an interval`,
         Type.Object({
           select: aggregateSchema(visible),
           filter: Type.Optional(filterSchema(visible)),
           dateField: Type.Optional(
             Type.String({ description: 'The date field of the range' })
           ),
-          from: Type.Optional(Type.String({ format: 'date-time' })),
-          to: Type.Optional(Type.String({ format: 'date-time' })),
-          step: Type.Optional(
-            Type.Integer({ minimum: 1, description: 'Seconds per step' })
+          from: Type.Optional(
+            Type.String({
+              format: 'date-time',
+              description: 'The start of the range, inclusive'
+            })
+          ),
+          to: Type.Optional(
+            Type.String({
+              format: 'date-time',
+              description: 'The end of the range, exclusive'
+            })
+          ),
+          interval: Type.Optional(
+            Type.String({
+              pattern: AGGREGATE_INTERVAL_PATTERN,
+              description:
+                'The length of a period, i.e. 1h, 1d, 1w, 1mo, 1y; without it, only the total'
+            })
           )
         }),
         (args) => service().aggregate(args)
@@ -208,7 +224,7 @@ function projectResult(
 
 /** The schema of the id of a model. */
 function idSchema(model: ResourceModel): TSchema {
-  const idModel = model.idModel as TSchema;
+  const idModel = model.idModel as SchemaNode;
   const object = idModel.properties
     ? idModel
     : idModel.$defs?.[idModel.$ref as string];
@@ -270,7 +286,7 @@ function scalarValue(scalar: {
 /** A filter of the fields of a model: a value, or a condition of the common operators, combined with `_or`. */
 function filterSchema(fields: [string, TSchema][]): TObject {
   const conditions: Record<string, TSchema> = {};
-  for (const [name, value] of fields) {
+  for (const [name, value] of fields as [string, SchemaNode][]) {
     const operators: Record<string, TSchema> = {};
     for (const operator of VALUE_OPERATORS) {
       operators[operator] = Type.Optional(value);
@@ -314,7 +330,7 @@ function sortSchema(fields: [string, TSchema][]): TObject {
   });
 }
 
-function aggregateSchema(fields: [string, TSchema][]): TObject {
+function aggregateSchema(fields: [string, SchemaNode][]): TObject {
   const properties: Record<string, TSchema> = {};
   for (const [name, value] of fields) {
     if (value.type === 'number' || value.type === 'integer') {

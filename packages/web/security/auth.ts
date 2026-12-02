@@ -74,7 +74,7 @@ export default fastifyPlugin((server: Server) => {
   if (twoFactorConfig.ENABLED) {
     registerExchangeTokenRoute(server);
     server.register(twoFactorRoutes, {
-      prefix: `${accountConfig.ROUTE_PREFIX.replace(/\/$/, '')}/2fa`
+      prefix: `${accountConfig.ROUTE_PREFIX.replace(/\/$/, '')}/two-factor`
     });
   }
 

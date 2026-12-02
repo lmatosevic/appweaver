@@ -1,5 +1,4 @@
 import { FastifyInstance } from 'fastify';
-import { textToBytes } from '@appweaver/common';
 import { serverConfig } from './server-config';
 
 /**
@@ -15,7 +14,7 @@ export function registerJsonParser(server: FastifyInstance): void {
     'application/json',
     {
       parseAs: 'string',
-      bodyLimit: textToBytes(serverConfig.JSON_BODY_MAX_SIZE)
+      bodyLimit: serverConfig.JSON_BODY_MAX_SIZE
     },
     server.getDefaultJsonParser('error', 'error')
   );

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { MODEL } from '@appweaver/common';
 import { define, injectAll } from '../../context/dependency-injection';
 import { createSchemaModel } from '../../utils/schema-util';

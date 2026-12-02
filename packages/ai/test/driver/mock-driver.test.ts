@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { testAiDriverContract } from '@appweaver/testing';
 import {
   AiStreamPart,

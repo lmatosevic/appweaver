@@ -26,7 +26,7 @@ import {
 } from './two-factor-schema';
 
 /**
- * Registers the two-factor authentication routes: the challenge and its verification of the `2fa` scope, and the
+ * Registers the two-factor authentication routes: the challenge and its verification of the `twoFactor` scope, and the
  * management of the methods and the recovery codes of the signed-in user. The TOTP setup is registered only with the
  * `Totp` method available, and the recovery codes only with their config enabled.
  *
@@ -106,7 +106,7 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
       const authUser = currentUser();
       const enabled = await twoFactorService.enableMethod(
         authUser,
-        request.body.method as TwoFactorMethodType
+        request.body.method
       );
 
       return reply.send({
@@ -125,7 +125,7 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
     async (request, reply) => {
       const enabled = await twoFactorService.orderMethods(
         currentUser(),
-        request.body.methods as TwoFactorMethodType[]
+        request.body.methods
       );
 
       return reply.send({
@@ -150,7 +150,7 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
     async (request, reply) => {
       const enabled = await twoFactorService.disableMethod(
         currentUser(),
-        request.params.method as TwoFactorMethodType,
+        request.params.method,
         request.body?.password
       );
 
@@ -260,7 +260,7 @@ function assertForcedMethod(service: TwoFactorService): void {
     method === TwoFactorMethodType.Email ? 'a mailer' : 'an SMS sender';
   throw new ConfigurationError(
     ErrorCode.ConfigurationInvalid,
-    `2FA is forced with the default method ${method}, which needs ${missing} and security.account.2fa.methods ` +
+    `2FA is forced with the default method ${method}, which needs ${missing} and security.account.twoFactor.methods ` +
       `listing it`
   );
 }

@@ -1,4 +1,4 @@
-import { Static, TSchema } from '@sinclair/typebox';
+import { Static, TSchema } from 'typebox';
 import { AuthUser, RealtimeAccess } from '@appweaver/common';
 
 /** How the chunks of a stream are written: strings, JSON values, or bytes sent as base64 strings. */
@@ -29,9 +29,9 @@ export type StreamOptions<
   mimeType?: string;
   /** The schema of the chunks of a `json` stream, checked outside of `prod` */
   chunk?: J;
-  /** What a subscriber gets when it attaches, and the bytes kept for it. Default: `{ from: 'all' }` with
-   * `realtime.streamReplayLimit` */
-  replay?: { from?: StreamReplay; maxBytes?: string };
+  /** What a subscriber gets when it attaches, and the size kept for it, bytes or a size string. Default:
+   * `{ from: 'all' }` with `realtime.streamReplayLimit` */
+  replay?: { from?: StreamReplay; maxSize?: number | string };
   /** What a subscriber reading too slowly gets. Default: `close` */
   onSlow?: StreamSlowPolicy;
   /** Milliseconds the `text` or `binary` chunks are merged for into one chunk, `0` for none. Default: `0` */
@@ -49,8 +49,8 @@ export type StreamInputOptions<
   mimeType?: string;
   /** The schema of the chunks of a `json` input, checked in every environment */
   chunk?: J;
-  /** The bytes the client may send in all. Default: `realtime.streamInputMaxBytes` */
-  maxBytes?: string;
+  /** The size the client may send in all, bytes or a size string. Default: `realtime.streamInputMaxSize` */
+  maxSize?: number | string;
 };
 
 /** The record of a model a stream belongs to, whose `find` policy decides who may subscribe to it. */

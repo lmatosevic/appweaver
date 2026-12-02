@@ -53,9 +53,9 @@ describe('two-factor-routes', () => {
 
   afterEach(async () => {
     await server.close();
-    delete configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_ENABLED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_FORCED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_DEFAULT_METHOD;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD;
   });
 
   const createServer = async (): Promise<Server> => {
@@ -95,15 +95,15 @@ describe('two-factor-routes', () => {
 
   test('fails to start when 2FA is forced with a default method it cannot send', async () => {
     await server.close();
-    configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
-    configOverrides.SECURITY_ACCOUNT_2FA_DEFAULT_METHOD = 'Sms';
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD = 'Sms';
 
     await expect(createServer()).rejects.toMatchObject({
       code: 'CONFIGURATION_INVALID',
       message: expect.stringContaining('an SMS sender')
     });
 
-    configOverrides.SECURITY_ACCOUNT_2FA_DEFAULT_METHOD = 'Email';
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD = 'Email';
     server = await createServer();
   });
 
@@ -116,7 +116,7 @@ describe('two-factor-routes', () => {
 
   test('leaves out the recovery codes while they are disabled', async () => {
     await server.close();
-    configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_ENABLED = false;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED = false;
     server = await createServer();
 
     expect(server.hasRoute({ method: 'POST', url: '/recovery-codes' })).toBe(

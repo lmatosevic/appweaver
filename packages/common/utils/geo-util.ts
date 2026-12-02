@@ -1,6 +1,6 @@
 import {
   GeoBox,
-  GeoFieldType,
+  SpatialFieldType,
   GeoGeometry,
   GeoGeometryType,
   GeoMultiPolygon,
@@ -14,23 +14,24 @@ import { isArray, isPlainObject } from './type-util';
 /** The mean radius of the Earth in meters, the one of the spherical distances of PostGIS. */
 export const EARTH_RADIUS = 6_371_008.8;
 
-/** The GeoJSON types a geo field accepts. */
-export const GEO_FIELD_GEOMETRIES: Record<GeoFieldType, GeoGeometryType[]> = {
-  point: ['Point'],
-  multiPoint: ['MultiPoint'],
-  lineString: ['LineString'],
-  multiLineString: ['MultiLineString'],
-  polygon: ['Polygon'],
-  multiPolygon: ['MultiPolygon'],
-  geometry: [
-    'Point',
-    'MultiPoint',
-    'LineString',
-    'MultiLineString',
-    'Polygon',
-    'MultiPolygon'
-  ]
-};
+/** The GeoJSON types a spatial field accepts. */
+export const GEO_FIELD_GEOMETRIES: Record<SpatialFieldType, GeoGeometryType[]> =
+  {
+    point: ['Point'],
+    multiPoint: ['MultiPoint'],
+    lineString: ['LineString'],
+    multiLineString: ['MultiLineString'],
+    polygon: ['Polygon'],
+    multiPolygon: ['MultiPolygon'],
+    geometry: [
+      'Point',
+      'MultiPoint',
+      'LineString',
+      'MultiLineString',
+      'Polygon',
+      'MultiPolygon'
+    ]
+  };
 
 /** Checks and normalizes the coordinates of each GeoJSON type. */
 const COORDINATES: Record<GeoGeometryType, (value: unknown) => unknown> = {
@@ -42,8 +43,8 @@ const COORDINATES: Record<GeoGeometryType, (value: unknown) => unknown> = {
   MultiPolygon: (value) => list(value, 1).map(polygon)
 };
 
-/** The columns a geo field keeps beside its GeoJSON column: its bounding box, and its PostGIS geometry. */
-export type GeoColumns = {
+/** The columns a spatial field keeps beside its GeoJSON column: its bounding box, and its PostGIS geometry. */
+export type SpatialColumns = {
   minLng: string;
   minLat: string;
   maxLng: string;
@@ -60,12 +61,12 @@ type GeometryParts = {
 };
 
 /**
- * The names of the columns a geo field keeps beside its GeoJSON column, i.e. `locationMinLng` and `locationGeom`.
+ * The names of the columns a spatial field keeps beside its GeoJSON column, i.e. `locationMinLng` and `locationGeom`.
  *
- * @param {string} field - The geo field name.
- * @return {GeoColumns} The column names.
+ * @param {string} field - The spatial field name.
+ * @return {SpatialColumns} The column names.
  */
-export function geoColumns(field: string): GeoColumns {
+export function spatialColumns(field: string): SpatialColumns {
   return {
     minLng: `${field}MinLng`,
     minLat: `${field}MinLat`,
@@ -76,18 +77,18 @@ export function geoColumns(field: string): GeoColumns {
 }
 
 /**
- * Checks and normalizes a geo field value into a GeoJSON geometry of the type of the field. A point field (and a
+ * Checks and normalizes a spatial field value into a GeoJSON geometry of the type of the field. A point field (and a
  * `geometry` one) also takes a `{ lat, lng }` object. The positions keep their longitude and latitude only.
  *
  * @param {unknown} value - The value to normalize.
- * @param {GeoFieldType} [type='geometry'] - The type of the field.
+ * @param {SpatialFieldType} [type='geometry'] - The type of the field.
  * @param {number} [maxVertices=Infinity] - The maximum number of positions of the geometry.
  * @return {GeoGeometry} The normalized geometry.
  * @throws {Error} With the reason the value is not a valid geometry of the field.
  */
 export function normalizeGeometry(
   value: unknown,
-  type: GeoFieldType = 'geometry',
+  type: SpatialFieldType = 'geometry',
   maxVertices: number = Infinity
 ): GeoGeometry {
   const allowed = GEO_FIELD_GEOMETRIES[type] ?? GEO_FIELD_GEOMETRIES.geometry;
@@ -123,10 +124,10 @@ export function normalizeGeometry(
 }
 
 /**
- * The name of the field holding the distance of a geo field from the point of its `_near` filter, i.e.
+ * The name of the field holding the distance of a spatial field from the point of its `_near` filter, i.e.
  * `locationDistance`.
  *
- * @param {string} field - The geo field name.
+ * @param {string} field - The spatial field name.
  * @return {string} The distance field name.
  */
 export function distanceFieldName(field: string): string {
@@ -134,7 +135,7 @@ export function distanceFieldName(field: string): string {
 }
 
 /**
- * Normalizes the operator of a geo field filter into its spatial condition.
+ * Normalizes the operator of a spatial field filter into its spatial condition.
  *
  * @param {string} operator - The operator, `_near`, `_within` or `_intersects`.
  * @param {unknown} value - The value of the operator.
@@ -332,7 +333,7 @@ export function distanceBoxes(
  * @param {GeoPosition} b - The second position.
  * @return {number} The distance in meters.
  */
-export function geoDistance(a: GeoPosition, b: GeoPosition): number {
+export function spatialDistance(a: GeoPosition, b: GeoPosition): number {
   const dLat = toRadians(b[1] - a[1]);
   const dLng = toRadians(b[0] - a[0]);
   const h =
@@ -363,7 +364,7 @@ export function geometryDistance(
 
   let distance = Infinity;
   for (const position of parts.points) {
-    distance = Math.min(distance, geoDistance(point, position));
+    distance = Math.min(distance, spatialDistance(point, position));
   }
   for (const line of parts.lines) {
     for (let i = 1; i < line.length; i++) {
@@ -691,14 +692,14 @@ function segmentDistance(
   const [dx, dy] = [bx - ax, by - ay];
   const length = dx * dx + dy * dy;
   if (length === 0) {
-    return geoDistance(point, a);
+    return spatialDistance(point, a);
   }
   const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length));
   const nearest: GeoPosition = [
     a[0] + (b[0] - a[0]) * t,
     a[1] + (b[1] - a[1]) * t
   ];
-  return geoDistance(point, nearest);
+  return spatialDistance(point, nearest);
 }
 
 function toRadians(degrees: number): number {
@@ -710,11 +711,11 @@ function toDegrees(radians: number): number {
 }
 
 /**
- * Checks if a model declares geo fields.
+ * Checks if a model declares spatial fields.
  *
  * @param {ResourceModelConfig} [config] - The model config.
- * @return {boolean} `true` when the model has at least one `geo` field.
+ * @return {boolean} `true` when the model has at least one spatial field.
  */
-export function hasGeo(config?: ResourceModelConfig): boolean {
-  return Object.keys(config?.geo ?? {}).length > 0;
+export function hasSpatialFields(config?: ResourceModelConfig): boolean {
+  return Object.keys(config?.spatial ?? {}).length > 0;
 }

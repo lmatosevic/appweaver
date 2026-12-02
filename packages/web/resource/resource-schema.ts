@@ -1,18 +1,20 @@
-import { TSchema, Type } from '@sinclair/typebox';
+import { TSchema, Type } from 'typebox';
 import {
+  AGGREGATE_INTERVAL_PATTERN,
   AnyJson,
   AuthType,
   BulkRouteConfig,
   camelToSnakeCase,
   CaptchaConfig,
+  Composite,
   CONFIG_NAME,
   ErrorCode,
-  hasGeo,
+  hasSpatialFields,
   hasSeries,
-  SeriesWriteRouteConfig,
   Nullable,
   plural,
   ResourceSchemaConfig,
+  SeriesWriteRouteConfig,
   StringDate
 } from '@appweaver/common';
 import {
@@ -70,10 +72,20 @@ export const QueryResponseData = Type.Object({
 // The select and dateField properties are declared per model instead, since
 // they reference the aggregatable fields of the aggregated resource
 export const AggregateRequestData = Type.Object({
-  from: Type.Optional(StringDate()),
-  to: Type.Optional(StringDate()),
-  step: Type.Optional(Type.Integer({ minimum: 1, example: 3600 })),
-  safeIncrement: Type.Optional(Type.Boolean({ example: true }))
+  from: Type.Optional(
+    StringDate({ description: 'The start of the range, inclusive' })
+  ),
+  to: Type.Optional(
+    StringDate({ description: 'The end of the range, exclusive' })
+  ),
+  interval: Type.Optional(
+    Type.String({
+      pattern: AGGREGATE_INTERVAL_PATTERN,
+      description:
+        'The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total',
+      example: '1d'
+    })
+  )
 });
 
 // The fields of a result follow the selection of the request, so they are left
@@ -148,7 +160,7 @@ export function createSchema(
     );
 
   // The errors of the geometries written and of the spatial filters
-  const geo = hasGeo(resourceModel.config);
+  const geo = hasSpatialFields(resourceModel.config);
   const geometryErrors = geo ? [ErrorCode.SpatialInvalidGeometry] : [];
   // A filter beyond the complexity limits is refused on every route taking one
   const spatialFilterErrors = [
@@ -225,14 +237,11 @@ export function createSchema(
     sort: querySortSchema(name)
   });
 
-  const queryRequest = Type.Composite(
-    [filterData, sortData, QueryRequestData],
-    {
-      $id: `${name}QueryRequest`
-    }
-  );
+  const queryRequest = Composite([filterData, sortData, QueryRequestData], {
+    $id: `${name}QueryRequest`
+  });
 
-  const queryResponse = Type.Composite(
+  const queryResponse = Composite(
     [
       QueryResponseData,
       Type.Object({
@@ -247,16 +256,16 @@ export function createSchema(
     dateField: aggregateDateFieldSchema(resourceModel)
   });
 
-  const aggregateRequest = Type.Composite(
+  const aggregateRequest = Composite(
     [filterData, selectData, AggregateRequestData],
     { $id: `${name}AggregateRequest` }
   );
 
-  const aggregateResponse = Type.Composite([AggregateResponseData], {
+  const aggregateResponse = Composite([AggregateResponseData], {
     $id: `${name}AggregateResponse`
   });
 
-  const exportRequest = Type.Composite([filterData, sortData], {
+  const exportRequest = Composite([filterData, sortData], {
     $id: `${name}ExportRequest`
   });
 
@@ -275,13 +284,9 @@ export function createSchema(
     )
   });
 
-  const queryParams = Type.Composite([
-    filterParam,
-    sortParam,
-    QueryRequestData
-  ]);
+  const queryParams = Composite([filterParam, sortParam, QueryRequestData]);
 
-  const aggregateParams = Type.Composite([
+  const aggregateParams = Composite([
     filterParam,
     Type.Object({
       select: JsonParam(

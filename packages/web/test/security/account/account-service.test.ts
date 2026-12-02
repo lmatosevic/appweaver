@@ -8,7 +8,7 @@ jest.mock('@appweaver/common', () => {
 });
 
 import {
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthSource,
   ErrorCode,
   makeHash,
@@ -130,9 +130,9 @@ describe('account-service', () => {
       ).resolves.toBe('Verification email sent');
 
       expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
-        AuthOTTPurpose.EmailVerification,
+        OneTimeTokenPurpose.EmailVerification,
         { authUserId: 1, redirectToUrl: 'https://app.test/verified' },
-        accountConfig.VERIFY_EMAIL_OTT_TTL
+        accountConfig.VERIFY_EMAIL_TOKEN_TTL
       );
       expect(lastEmail()).toMatchObject({
         to: 'user@test.com',
@@ -252,7 +252,7 @@ describe('account-service', () => {
 
       expect(securityStore.useOneTimeToken).toHaveBeenCalledWith(
         'ott',
-        AuthOTTPurpose.EmailVerification
+        OneTimeTokenPurpose.EmailVerification
       );
       expect(authService.updateAuthUser).toHaveBeenCalledWith(1, {
         verifiedEmail: true
@@ -340,9 +340,9 @@ describe('account-service', () => {
       ).resolves.toBe('Password reset email sent');
 
       expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
-        AuthOTTPurpose.PasswordReset,
+        OneTimeTokenPurpose.PasswordReset,
         { authUserId: 1, authSource: AuthSource.Password },
-        accountConfig.RESET_PASSWORD_OTT_TTL
+        accountConfig.RESET_PASSWORD_TOKEN_TTL
       );
       expect(lastEmail().template).toBe('emails/password-reset');
       expect(lastEmail().data.link).toMatch(
@@ -429,7 +429,7 @@ describe('account-service', () => {
 
       expect(securityStore.useOneTimeToken).toHaveBeenCalledWith(
         'ott',
-        AuthOTTPurpose.PasswordReset
+        OneTimeTokenPurpose.PasswordReset
       );
       const [id, data] = authService.updateAuthUser.mock.calls[0];
       expect(id).toBe(1);
@@ -485,18 +485,18 @@ describe('account-service', () => {
         /phone verification code\. It expires in 10 minutes\.$/
       );
       expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
-        AuthOTTPurpose.PhoneVerification,
+        OneTimeTokenPurpose.PhoneVerification,
         {
           authUserId: 1,
           phone: '+385911234567',
           codeHash: makeHash(code),
           attempts: 0
         },
-        accountConfig.VERIFY_PHONE_OTT_TTL
+        accountConfig.VERIFY_PHONE_CODE_TTL
       );
       expect(result).toEqual({
         challengeId: 'ott',
-        expiresIn: accountConfig.VERIFY_PHONE_OTT_TTL
+        expiresIn: accountConfig.VERIFY_PHONE_CODE_TTL
       });
     });
 
@@ -516,9 +516,9 @@ describe('account-service', () => {
 
       expect(sendSms.mock.calls[0][0].to).toBe('+385911111111');
       expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
-        AuthOTTPurpose.PhoneVerification,
+        OneTimeTokenPurpose.PhoneVerification,
         expect.objectContaining({ phone: '+385911111111' }),
-        accountConfig.VERIFY_PHONE_OTT_TTL
+        accountConfig.VERIFY_PHONE_CODE_TTL
       );
     });
 
@@ -566,7 +566,7 @@ describe('account-service', () => {
 
       expect(securityStore.useOneTimeToken).toHaveBeenCalledWith(
         'challenge',
-        AuthOTTPurpose.PhoneVerification,
+        OneTimeTokenPurpose.PhoneVerification,
         expect.any(Function)
       );
       expect(authService.updateAuthUser).toHaveBeenCalledWith(1, {
@@ -597,7 +597,7 @@ describe('account-service', () => {
       await expect(
         service.verifyPhone(authUser(), 'challenge', '654321')
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FACodeInvalid,
+        code: ErrorCode.AccountTwoFactorCodeInvalid,
         details: { attemptsLeft: 4 }
       });
       expect(tokenData.attempts).toBe(1);

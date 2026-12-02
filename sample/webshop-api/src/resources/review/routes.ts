@@ -4,6 +4,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Review',
   path: '/reviews',
+  actions: ['crud', 'aggregate', 'export'],
   find: {
     public: true
   },

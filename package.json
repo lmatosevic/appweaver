@@ -75,7 +75,6 @@
     "@opentelemetry/sdk-trace": "3.1.1",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@sinclair/typebox": "0.34.49",
     "bullmq": "5.79.1",
     "commander": "15.0.0",
     "cron": "4.4.0",
@@ -102,6 +101,7 @@
     "rotating-file-stream": "3.2.9",
     "rxjs": "7.8.2",
     "sharp": "0.35.5",
+    "typebox": "1.4.7",
     "ws": "8.22.1",
     "yaml": "2.9.0"
   },
@@ -116,7 +116,6 @@
     "@semantic-release/git": "10.0.1",
     "@semantic-release/github": "11.0.6",
     "@semantic-release/npm": "13.1.5",
-    "@sinclair/typebox-codegen": "0.11.1",
     "@swc/core": "1.15.41",
     "@swc/jest": "0.2.39",
     "@types/bun": "1.4.2",
@@ -157,8 +156,8 @@
       "@prisma/adapter-mssql": "7.10.1",
       "@prisma/adapter-pg": "7.10.1",
       "@prisma/client": "7.10.1",
-      "@sinclair/typebox": "0.34.49",
       "prisma": "7.10.1",
+      "typebox": "1.4.7",
       "typescript": "5.9.3"
     },
     "tooling": {

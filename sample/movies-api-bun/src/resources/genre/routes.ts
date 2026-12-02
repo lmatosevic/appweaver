@@ -4,6 +4,7 @@ import { catalogEditors } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Genre',
   path: '/genres',
+  actions: ['crud'],
   find: {
     public: true,
     cache: { ttl: 3_600_000 }
@@ -11,9 +12,6 @@ export default createRoutes({
   query: {
     public: true,
     cache: { ttl: 3_600_000 }
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: catalogEditors
@@ -23,8 +21,5 @@ export default createRoutes({
   },
   delete: {
     roles: catalogEditors
-  },
-  export: {
-    exclude: true
   }
 });

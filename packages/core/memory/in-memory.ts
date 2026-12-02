@@ -4,7 +4,6 @@ import {
   ErrorCode,
   HealthCheckResult,
   Memory,
-  textToBytes,
   uuidv4,
   LockError
 } from '@appweaver/common';
@@ -26,7 +25,7 @@ export class InMemory extends Memory {
   /** @internal */
   private readonly _locks: Map<string, LockEntry> = new Map();
   /** @internal */
-  private readonly _maxSizeBytes: number = textToBytes(memoryConfig.MAX_SIZE);
+  private readonly _maxSizeBytes: number = memoryConfig.MAX_SIZE ?? 0;
   /** @internal */
   private _approximatedSize: number = 0;
 

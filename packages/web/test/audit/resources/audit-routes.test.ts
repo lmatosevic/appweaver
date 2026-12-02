@@ -41,14 +41,7 @@ describe('audit-routes', () => {
     expect(routes.auditLogRoutes?.config).toMatchObject({
       modelName: 'AuditLog',
       defaults: { roles: ['Admin', 'Auditor'], audit: false },
-      create: { exclude: true },
-      update: { exclude: true },
-      replace: { exclude: true },
-      delete: { exclude: true },
-      aggregate: { exclude: true },
-      export: { exclude: true },
-      bulkCreate: { exclude: true },
-      bulkDelete: { exclude: true }
+      actions: ['find', 'query']
     });
     expect(isResourceService(data.auditLogService)).toBe(true);
     expect(isResourceService(data.auditChangeService)).toBe(true);

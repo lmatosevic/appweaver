@@ -7,7 +7,7 @@ import { generateTypes } from './generate-types';
 import { generatePrismaSchema } from './generate-prisma-schema';
 import {
   discoverProjectModules,
-  geoStorage,
+  spatialStorage,
   importPackage,
   isModulePackage,
   loadModels,
@@ -161,7 +161,7 @@ export function generateCommand(program: Command): void {
               databaseConfig.CLIENT_OUTPUT_DIR_PATH,
             quiet,
             seriesInDatabase(modules),
-            geoStorage(models, spatialProvider)
+            spatialStorage(models, spatialProvider)
           );
         }
       }

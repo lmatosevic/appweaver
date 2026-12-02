@@ -2083,7 +2083,7 @@ describe('resource-service', () => {
 
       await service.aggregate({ select: { id: { count: true } } as any });
 
-      expect(db.lastQuery('aggregate').args.where.AND[0].AND).toContainEqual({
+      expect(db.lastQuery('aggregate').args.where.AND).toContainEqual({
         deletedAt: null
       });
     });
@@ -2315,7 +2315,8 @@ describe('resource-service', () => {
         select: { views: { sum: true } },
         dateField: 'createdAt',
         from: '2026-01-01T00:00:00.000Z',
-        to: '2026-01-08T00:00:00.000Z'
+        to: '2026-01-08T00:00:00.000Z',
+        interval: '1d'
       });
 
       expect(result.total).toEqual({ id: { count: 4 }, views: { sum: 8 } });
@@ -2350,16 +2351,100 @@ describe('resource-service', () => {
       expect(unselected).toBeUndefined();
     });
 
-    test('splits the interval into periods', async () => {
+    test('splits the range into the periods of the interval', async () => {
       const result = await service.aggregate({
         select: { views: { sum: true } },
         dateField: 'createdAt',
         from: '2026-01-01T00:00:00.000Z',
-        to: '2026-01-08T00:00:00.000Z'
+        to: '2026-01-08T00:00:00.000Z',
+        interval: '1d'
       });
 
       expect(result.items).toHaveLength(7);
-      expect(result.items[0].date).toBeInstanceOf(Date);
+      expect(result.items[0].date).toEqual(
+        new Date('2026-01-01T00:00:00.000Z')
+      );
+      expect(result.items[6].date).toEqual(
+        new Date('2026-01-07T00:00:00.000Z')
+      );
+    });
+
+    test('aggregates only the total without an interval', async () => {
+      const result = await service.aggregate({
+        select: { views: { sum: true } },
+        from: '2026-01-01T00:00:00.000Z',
+        to: '2026-01-08T00:00:00.000Z'
+      });
+
+      expect(result.items).toEqual([]);
+      expect(db.queries.filter((q) => q.method === 'aggregate')).toHaveLength(
+        1
+      );
+    });
+
+    test('covers every record without a range', async () => {
+      await service.aggregate({ select: { views: { sum: true } } });
+
+      expect(
+        JSON.stringify(db.lastQuery('aggregate').args.where)
+      ).not.toContain('createdAt');
+    });
+
+    test('starts the periods at the earliest record without a range', async () => {
+      db.setResult('Post', 'aggregate', (args: any) =>
+        args._min
+          ? {
+              _min: { createdAt: new Date(2026, 0, 1, 13, 30) },
+              _max: { createdAt: new Date(2026, 0, 3, 8) }
+            }
+          : { _sum: { views: 1 } }
+      );
+
+      const result = await service.aggregate({
+        select: { views: { sum: true } },
+        interval: '1d'
+      });
+
+      expect(result.items.map((item) => item.date)).toEqual([
+        new Date(2026, 0, 1),
+        new Date(2026, 0, 2),
+        new Date(2026, 0, 3)
+      ]);
+    });
+
+    test('returns no periods for a filter matching no record', async () => {
+      db.setResult('Post', 'aggregate', (args: any) =>
+        args._min
+          ? { _min: { createdAt: null }, _max: { createdAt: null } }
+          : { _count: { _all: 0 } }
+      );
+
+      const result = await service.aggregate({
+        select: { views: { sum: true } },
+        interval: '1d'
+      });
+
+      expect(result.items).toEqual([]);
+    });
+
+    test.each([
+      [{ interval: '1 day' }, 'Invalid aggregate interval'],
+      [{ from: 'yesterday' }, "Invalid aggregate from date 'yesterday'"],
+      [
+        {
+          from: '2026-01-01T00:00:00.000Z',
+          to: '2026-01-02T00:00:00.000Z',
+          interval: '1m'
+        },
+        'more than 1000 periods'
+      ]
+    ])('rejects %j', async (options, message) => {
+      await expect(
+        service.aggregate({ select: { views: { sum: true } }, ...options })
+      ).rejects.toMatchObject({
+        code: ErrorCode.ResourceInvalidAggregate,
+        message: expect.stringContaining(message)
+      });
     });
 
     test('applies the date field range to every aggregation', async () => {
@@ -2382,7 +2467,7 @@ describe('resource-service', () => {
         }
       });
 
-      const conditions = db.lastQuery('aggregate').args.where.AND[0].AND;
+      const conditions = db.lastQuery('aggregate').args.where.AND;
       expect(conditions[0]).toEqual({ title: 'First' });
     });
 
@@ -2405,7 +2490,8 @@ describe('resource-service', () => {
           select: { views: { first: true, last: true } },
           dateField: 'createdAt',
           from,
-          to
+          to,
+          interval: '1s'
         });
 
         expect(result.total).toEqual({ views: { first: 3, last: 9 } });
@@ -2626,7 +2712,7 @@ class StoreService extends ResourceService<any, any, any, any, any> {
   }
 }
 
-describe('resource-service with geo fields', () => {
+describe('resource-service with spatial fields', () => {
   let db: DatabaseStub;
   let service: ResourceService<any, any, any, any, any>;
   let match: jest.SpyInstance;
@@ -2644,7 +2730,7 @@ describe('resource-service with geo fields', () => {
     createModel({
       name: 'Store',
       scalars: { name: { type: 'string' } },
-      geo: { location: { type: 'point' } }
+      spatial: { location: { type: 'point' } }
     });
     linkModels();
     define(SpatialService);

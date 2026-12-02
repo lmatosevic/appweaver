@@ -2,7 +2,10 @@ import { resetContext } from '@appweaver/testing';
 
 /** Imports the TwoFactorRecoveryCode model after an auth model, which links the codes to their user. */
 async function loadModels(env: Record<string, string> = {}): Promise<any> {
-  Object.assign(process.env, { SECURITY_ACCOUNT_2FA_ENABLED: 'true', ...env });
+  Object.assign(process.env, {
+    SECURITY_ACCOUNT_TWO_FACTOR_ENABLED: 'true',
+    ...env
+  });
   jest.resetModules();
   const { createAuthModel } = await import('@appweaver/data');
   const authModel = createAuthModel({ name: 'User' });
@@ -58,7 +61,7 @@ describe('two-factor-recovery-code model', () => {
 
   test('is not created with 2FA disabled', async () => {
     const { authModel, model } = await loadModels({
-      SECURITY_ACCOUNT_2FA_ENABLED: 'false'
+      SECURITY_ACCOUNT_TWO_FACTOR_ENABLED: 'false'
     });
 
     expect(model).toBeUndefined();

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
   AuthType,
   ErrorCode,
@@ -222,8 +222,8 @@ export const twoFactorChallengeSchema = {
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
       ErrorCode.ValidationFailed,
-      ErrorCode.Account2FAMethodUnavailable,
-      ErrorCode.Account2FAMethodNotEnabled,
+      ErrorCode.AccountTwoFactorMethodUnavailable,
+      ErrorCode.AccountTwoFactorMethodNotEnabled,
       ErrorCode.AccountPhoneNotVerified,
       ErrorCode.AccountFeatureUnavailable,
       ErrorCode.SmsSendFailed,
@@ -244,8 +244,8 @@ export const twoFactorVerifySchema = {
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
       ErrorCode.AuthInvalidToken,
-      ErrorCode.Account2FACodeInvalid,
-      ErrorCode.Account2FATooManyAttempts,
+      ErrorCode.AccountTwoFactorCodeInvalid,
+      ErrorCode.AccountTwoFactorTooManyAttempts,
       ErrorCode.MemoryUnavailable
     )
   },
@@ -272,8 +272,8 @@ export const twoFactorEnableMethodSchema = {
     200: createSchemaModel(TwoFactorMethodsChangeResponse),
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
-      ErrorCode.Account2FAMethodUnavailable,
-      ErrorCode.Account2FAMethodAlreadyEnabled,
+      ErrorCode.AccountTwoFactorMethodUnavailable,
+      ErrorCode.AccountTwoFactorMethodAlreadyEnabled,
       ErrorCode.AccountEmailNotVerified,
       ErrorCode.AccountPhoneNotVerified,
       ErrorCode.AccountFeatureUnavailable
@@ -291,7 +291,7 @@ export const twoFactorOrderMethodsSchema = {
     200: createSchemaModel(TwoFactorMethodsChangeResponse),
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
-      ErrorCode.Account2FAMethodNotEnabled,
+      ErrorCode.AccountTwoFactorMethodNotEnabled,
       ErrorCode.AccountFeatureUnavailable
     )
   },
@@ -310,7 +310,7 @@ export const twoFactorDisableMethodSchema = {
       ...authErrorCodes([AuthType.Jwt]),
       ErrorCode.AuthPasswordRequired,
       ErrorCode.AuthInvalidCredentials,
-      ErrorCode.Account2FAMethodNotEnabled,
+      ErrorCode.AccountTwoFactorMethodNotEnabled,
       ErrorCode.AccountFeatureUnavailable
     )
   },
@@ -326,8 +326,8 @@ export const twoFactorTotpSetupSchema = {
     200: createSchemaModel(TwoFactorTotpSetupResponse),
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
-      ErrorCode.Account2FAMethodUnavailable,
-      ErrorCode.Account2FAMethodAlreadyEnabled,
+      ErrorCode.AccountTwoFactorMethodUnavailable,
+      ErrorCode.AccountTwoFactorMethodAlreadyEnabled,
       ErrorCode.AccountFeatureUnavailable
     )
   }
@@ -343,9 +343,9 @@ export const twoFactorTotpConfirmSchema = {
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
       ErrorCode.AuthInvalidToken,
-      ErrorCode.Account2FAMethodUnavailable,
-      ErrorCode.Account2FAMethodAlreadyEnabled,
-      ErrorCode.Account2FACodeInvalid,
+      ErrorCode.AccountTwoFactorMethodUnavailable,
+      ErrorCode.AccountTwoFactorMethodAlreadyEnabled,
+      ErrorCode.AccountTwoFactorCodeInvalid,
       ErrorCode.AccountFeatureUnavailable
     )
   },
@@ -364,8 +364,8 @@ export const twoFactorRecoveryCodesSchema = {
       ...authErrorCodes([AuthType.Jwt]),
       ErrorCode.AuthPasswordRequired,
       ErrorCode.AuthInvalidCredentials,
-      ErrorCode.Account2FAMethodUnavailable,
-      ErrorCode.Account2FAMethodNotEnabled
+      ErrorCode.AccountTwoFactorMethodUnavailable,
+      ErrorCode.AccountTwoFactorMethodNotEnabled
     )
   },
   body: createSchemaModel(TwoFactorRecoveryCodesRequest)
@@ -381,7 +381,7 @@ export const twoFactorResetSchema = {
   summary: 'Reset the 2FA of a user',
   description:
     'Remove every 2FA method and recovery code of a user who lost them, for the roles of ' +
-    '`security.account.2fa.resetRoles`. A user 2FA is forced for enrols a method again on their next sign-in',
+    '`security.account.twoFactor.resetRoles`. A user 2FA is forced for enrols a method again on their next sign-in',
   params: TwoFactorResetParams,
   response: {
     204: Type.Null({ description: 'The 2FA of the user is reset' }),

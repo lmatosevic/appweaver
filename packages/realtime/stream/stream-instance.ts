@@ -1,9 +1,9 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import {
   appConfig,
   ErrorCode,
-  RealtimeError,
-  textToBytes
+  parseSize,
+  RealtimeError
 } from '@appweaver/common';
 import { realtimeConfig } from '../config';
 import { realtimeMetrics } from '../utils/telemetry';
@@ -56,18 +56,6 @@ export type StreamInstanceHooks = {
   onEmpty?(instance: StreamInstance): void;
 };
 
-const sizes = new Map<string, number>();
-
-/** The bytes of a size of the config, parsed once. */
-function configBytes(text: string): number {
-  let bytes = sizes.get(text);
-  if (bytes === undefined) {
-    bytes = textToBytes(text);
-    sizes.set(text, bytes);
-  }
-  return bytes;
-}
-
 type SinkState = {
   /** The first sequence number the subscriber missed */
   gapFrom?: number;
@@ -87,8 +75,8 @@ export function streamSettings(options: StreamOptions = {}): StreamSettings {
     ...(options.mimeType ? { mimeType: options.mimeType } : {}),
     ...(options.chunk ? { chunk: options.chunk } : {}),
     replayFrom: options.replay?.from ?? 'all',
-    ...(options.replay?.maxBytes
-      ? { replayBytes: textToBytes(options.replay.maxBytes) }
+    ...(options.replay?.maxSize !== undefined
+      ? { replayBytes: parseSize(options.replay.maxSize) ?? 0 }
       : {}),
     onSlow: options.onSlow ?? 'close',
     coalesce: options.codec === 'json' ? 0 : (options.coalesce ?? 0)
@@ -428,8 +416,8 @@ export class StreamInstance {
     this._nextSeq = seq + 1;
     this.keep(entry);
 
-    const limit = configBytes(realtimeConfig.SEND_BUFFER_LIMIT);
-    const highWaterMark = configBytes(realtimeConfig.STREAM_HIGH_WATER_MARK);
+    const limit = realtimeConfig.SEND_BUFFER_LIMIT;
+    const highWaterMark = realtimeConfig.STREAM_HIGH_WATER_MARK;
     let congested = false;
 
     for (const [sink, state] of this.sinks) {
@@ -483,8 +471,7 @@ export class StreamInstance {
   /** @internal */
   private keep(entry: RingEntry): void {
     const limit =
-      this.settings.replayBytes ??
-      configBytes(realtimeConfig.STREAM_REPLAY_LIMIT);
+      this.settings.replayBytes ?? realtimeConfig.STREAM_REPLAY_LIMIT;
     this.ring.push(entry);
     this._ringBytes += entry.bytes;
     while (this._ringBytes > limit && this.ring.length > 0) {
@@ -525,7 +512,7 @@ export class StreamInstance {
 
   /** @internal */
   private congested(): boolean {
-    const highWaterMark = configBytes(realtimeConfig.STREAM_HIGH_WATER_MARK);
+    const highWaterMark = realtimeConfig.STREAM_HIGH_WATER_MARK;
     for (const sink of this.sinks.keys()) {
       if (sink.bufferedAmount() > highWaterMark) {
         return true;

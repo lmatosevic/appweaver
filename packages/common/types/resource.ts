@@ -1,4 +1,4 @@
-import { TObject, TSchema } from '@sinclair/typebox';
+import { TObject, TSchema } from 'typebox';
 import {
   CONFIG,
   RESOURCE_AUTH,

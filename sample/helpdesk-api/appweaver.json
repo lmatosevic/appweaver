@@ -34,7 +34,7 @@
         "enabled": true
       },
       "account": {
-        "2fa": {
+        "twoFactor": {
           "enabled": true,
           "defaultMethod": "Sms",
           "methods": ["Sms", "Totp", "Email"],

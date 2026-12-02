@@ -122,7 +122,7 @@ describe('Two-factor authentication', () => {
 
     const methods = await request(
       'GET',
-      '/auth/account/2fa/methods',
+      '/auth/account/two-factor/methods',
       tokens.accessToken
     );
     expect(methods.json()).toEqual({
@@ -136,7 +136,7 @@ describe('Two-factor authentication', () => {
 
     const setup = await request(
       'POST',
-      '/auth/account/2fa/totp/setup',
+      '/auth/account/two-factor/totp/setup',
       accessToken
     );
     const { otpauthUrl } = setup.json();
@@ -147,17 +147,17 @@ describe('Two-factor authentication', () => {
 
     const wrong = await request(
       'POST',
-      '/auth/account/2fa/totp/confirm',
+      '/auth/account/two-factor/totp/confirm',
       accessToken,
       {
         code: totp(secret, 5)
       }
     );
-    expect(wrong.json().code).toBe('ACCOUNT_2FA_CODE_INVALID');
+    expect(wrong.json().code).toBe('ACCOUNT_TWO_FACTOR_CODE_INVALID');
 
     const confirm = await request(
       'POST',
-      '/auth/account/2fa/totp/confirm',
+      '/auth/account/two-factor/totp/confirm',
       accessToken,
       {
         code: totp(secret)
@@ -170,7 +170,7 @@ describe('Two-factor authentication', () => {
     const tokens = await login();
     expect(tokens.twoFactorMethods).toEqual(['Totp']);
 
-    // The token of the 2fa scope only passes the challenge
+    // The token of the twoFactor scope only passes the challenge
     const me = await request('GET', '/auth/me', tokens.accessToken);
     expect(me.json().code).toBe('AUTH_SCOPE_FORBIDDEN');
 
@@ -184,7 +184,7 @@ describe('Two-factor authentication', () => {
 
     const challenge = await request(
       'POST',
-      '/auth/account/2fa/challenge',
+      '/auth/account/two-factor/challenge',
       tokens.accessToken,
       {}
     );
@@ -198,7 +198,7 @@ describe('Two-factor authentication', () => {
     // The code that confirmed the setup is never accepted again
     const replayed = await request(
       'POST',
-      '/auth/account/2fa/verify',
+      '/auth/account/two-factor/verify',
       tokens.accessToken,
       {
         challengeId,
@@ -206,13 +206,13 @@ describe('Two-factor authentication', () => {
       }
     );
     expect(replayed.json()).toMatchObject({
-      code: 'ACCOUNT_2FA_CODE_INVALID',
+      code: 'ACCOUNT_TWO_FACTOR_CODE_INVALID',
       details: { attemptsLeft: 4 }
     });
 
     const verify = await request(
       'POST',
-      '/auth/account/2fa/verify',
+      '/auth/account/two-factor/verify',
       tokens.accessToken,
       {
         challengeId,
@@ -237,7 +237,7 @@ describe('Two-factor authentication', () => {
 
     const notVerified = await request(
       'POST',
-      '/auth/account/2fa/methods',
+      '/auth/account/two-factor/methods',
       accessToken,
       {
         method: 'Sms'
@@ -269,7 +269,7 @@ describe('Two-factor authentication', () => {
 
     const sms = await request(
       'POST',
-      '/auth/account/2fa/methods',
+      '/auth/account/two-factor/methods',
       accessToken,
       {
         method: 'Sms'
@@ -277,7 +277,7 @@ describe('Two-factor authentication', () => {
     );
     const mail = await request(
       'POST',
-      '/auth/account/2fa/methods',
+      '/auth/account/two-factor/methods',
       accessToken,
       {
         method: 'Email'
@@ -291,7 +291,7 @@ describe('Two-factor authentication', () => {
     expect(next.twoFactorMethods).toEqual(['Totp', 'Sms', 'Email']);
     const texted = await request(
       'POST',
-      '/auth/account/2fa/challenge',
+      '/auth/account/two-factor/challenge',
       next.accessToken,
       {
         method: 'Sms'
@@ -303,7 +303,7 @@ describe('Two-factor authentication', () => {
     });
     const passed = await request(
       'POST',
-      '/auth/account/2fa/verify',
+      '/auth/account/two-factor/verify',
       next.accessToken,
       {
         challengeId: texted.json().challengeId,
@@ -317,7 +317,7 @@ describe('Two-factor authentication', () => {
     const tokens = await login();
     const challenge = await request(
       'POST',
-      '/auth/account/2fa/challenge',
+      '/auth/account/two-factor/challenge',
       tokens.accessToken,
       {
         method: 'Email'
@@ -326,7 +326,7 @@ describe('Two-factor authentication', () => {
     expect(challenge.json().destination).toBe('t***@example.com');
     const verify = await request(
       'POST',
-      '/auth/account/2fa/verify',
+      '/auth/account/two-factor/verify',
       tokens.accessToken,
       {
         challengeId: challenge.json().challengeId,
@@ -341,7 +341,7 @@ describe('Two-factor authentication', () => {
 
     const ordered = await request(
       'PUT',
-      '/auth/account/2fa/methods/order',
+      '/auth/account/two-factor/methods/order',
       accessToken,
       {
         methods: ['Email', 'Totp', 'Sms']
@@ -351,7 +351,7 @@ describe('Two-factor authentication', () => {
 
     const disabled = await request(
       'DELETE',
-      '/auth/account/2fa/methods/Totp',
+      '/auth/account/two-factor/methods/Totp',
       accessToken,
       {
         password
@@ -365,7 +365,7 @@ describe('Two-factor authentication', () => {
   test('signs in once with a recovery code', async () => {
     const generated = await request(
       'POST',
-      '/auth/account/2fa/recovery-codes',
+      '/auth/account/two-factor/recovery-codes',
       fullToken,
       { password }
     );
@@ -377,7 +377,7 @@ describe('Two-factor authentication', () => {
       const tokens = await login();
       const challenge = await request(
         'POST',
-        '/auth/account/2fa/challenge',
+        '/auth/account/two-factor/challenge',
         tokens.accessToken,
         { method: 'Recovery' }
       );
@@ -385,10 +385,15 @@ describe('Two-factor authentication', () => {
         method: 'Recovery',
         destination: null
       });
-      return request('POST', '/auth/account/2fa/verify', tokens.accessToken, {
-        challengeId: challenge.json().challengeId,
-        code
-      });
+      return request(
+        'POST',
+        '/auth/account/two-factor/verify',
+        tokens.accessToken,
+        {
+          challengeId: challenge.json().challengeId,
+          code
+        }
+      );
     };
 
     const verified = await signIn(codes[0].toLowerCase());
@@ -406,6 +411,6 @@ describe('Two-factor authentication', () => {
     );
 
     const reused = await signIn(codes[0]);
-    expect(reused.json().code).toBe('ACCOUNT_2FA_CODE_INVALID');
+    expect(reused.json().code).toBe('ACCOUNT_TWO_FACTOR_CODE_INVALID');
   });
 });

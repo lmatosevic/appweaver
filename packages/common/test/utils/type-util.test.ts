@@ -2,6 +2,7 @@ import {
   isArray,
   isBoolean,
   isConstructor,
+  isDevelopmentEnvironment,
   isFunction,
   isHealthCheck,
   isLifecycleDestroy,
@@ -285,6 +286,20 @@ describe('type-util', () => {
       expect(resolveDatabaseType(undefined, 'unknown://host')).toBe(
         DatabaseType.Sqlite
       );
+    });
+  });
+
+  describe('isDevelopmentEnvironment', () => {
+    test.each([
+      ['dev', true],
+      ['development', true],
+      ['local', true],
+      ['test', true],
+      ['staging', false],
+      ['prod', false],
+      ['', false]
+    ])('tells %j as %s', (env, expected) => {
+      expect(isDevelopmentEnvironment(env)).toBe(expected);
     });
   });
 

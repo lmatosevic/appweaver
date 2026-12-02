@@ -5,7 +5,7 @@ import {
   createModel,
   buildQueryFilterSchema,
   GEO_CONDITION_SCHEMA_NAME,
-  GeoConditionSchema,
+  SpatialConditionSchema,
   QUERY_CONDITION_SCHEMA_NAME,
   QueryConditionSchema,
   queryFilterName,
@@ -29,7 +29,7 @@ async function server(schemaName: string): Promise<FastifyInstance> {
     ...QueryConditionSchema,
     $id: QUERY_CONDITION_SCHEMA_NAME
   });
-  app.addSchema({ ...GeoConditionSchema, $id: GEO_CONDITION_SCHEMA_NAME });
+  app.addSchema({ ...SpatialConditionSchema, $id: GEO_CONDITION_SCHEMA_NAME });
   for (const model of context.resource.models.values()) {
     app.addSchema({
       ...buildQueryFilterSchema(model),
@@ -384,14 +384,14 @@ describe('filter schema', () => {
   });
 });
 
-describe('filter schema of the geo fields', () => {
+describe('filter schema of the spatial fields', () => {
   let app: FastifyInstance;
 
   beforeEach(async () => {
     resetContext();
     createModel({
       name: 'Store',
-      geo: {
+      spatial: {
         location: { type: 'point' },
         secret: { type: 'point', hidden: true }
       }

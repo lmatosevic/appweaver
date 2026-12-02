@@ -1,4 +1,4 @@
-import { Value } from '@sinclair/typebox/value';
+import { Value } from 'typebox/value';
 import { ErrorCode } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';

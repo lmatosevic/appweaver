@@ -1,4 +1,4 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
   AuditFields,
   capitalize,
@@ -65,9 +65,9 @@ export function buildQuerySortSchema(model: ResourceModel): TObject {
     properties[fieldName] = SortDirection();
   }
 
-  // A geo field is ordered by its distance from the point of its `_near`
+  // A spatial field is ordered by its distance from the point of its `_near`
   // filter, and by nothing else
-  for (const [fieldName, geo] of Object.entries(model.config.geo ?? {})) {
+  for (const [fieldName, geo] of Object.entries(model.config.spatial ?? {})) {
     if (geo.hidden) {
       continue;
     }

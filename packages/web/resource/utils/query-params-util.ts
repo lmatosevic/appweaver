@@ -37,27 +37,6 @@ export type BulkRouteName =
   | 'bulkDelete';
 
 /**
- * Tells whether the config enables a bulk route for every resource, through
- * the `RESOURCE_BULK_CREATE_ENABLED`, `RESOURCE_BULK_UPDATE_ENABLED` (enabling
- * both the bulk update and replace routes), or `RESOURCE_BULK_DELETE_ENABLED`
- * config.
- *
- * @param {BulkRouteName} route The bulk route to resolve.
- * @return {boolean} Whether the config enables the bulk route.
- */
-export function bulkRouteEnabled(route: BulkRouteName): boolean {
-  switch (route) {
-    case 'bulkCreate':
-      return resourceConfig.BULK_CREATE_ENABLED;
-    case 'bulkUpdate':
-    case 'bulkReplace':
-      return resourceConfig.BULK_UPDATE_ENABLED;
-    case 'bulkDelete':
-      return resourceConfig.BULK_DELETE_ENABLED;
-  }
-}
-
-/**
  * Parses the JSON-encoded properties of a querystring in place, before validation.
  *
  * @param {Record<string, unknown>} query The parsed querystring of the request.

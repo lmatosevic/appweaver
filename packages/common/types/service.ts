@@ -40,16 +40,15 @@ export type AggregateOptions<T = any, S = AggregateSelect<T>, Q = any> = {
   select: S;
   /** The query filter, typed by `QueryFilter` */
   filter?: Q;
-  /** The date field the range is applied on (default: `createdAt`) */
+  /** The date field of the range and the periods (default: `createdAt`) */
   dateField?: string;
-  /** The ISO date string of the range start (default: seven days before the range end) */
+  /** The ISO date string of the range start, inclusive (default: none, or the earliest record with an `interval`) */
   from?: string;
-  /** The ISO date string of the range end (default: now) */
+  /** The ISO date string of the range end, exclusive (default: none, or after the latest record with an `interval`) */
   to?: string;
-  /** The size of a single period in units of the automatically selected time unit */
-  step?: number;
-  /** Whether the period increments stay consistent across daylight saving time changes (default: `true`) */
-  safeIncrement?: boolean;
+  /** The length of a period, an amount and a unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (i.e. `'1d'`); without it,
+   * only the total is aggregated */
+  interval?: string;
 };
 
 /** An item of a bulk update or replacement: the id of the resource and its data. */

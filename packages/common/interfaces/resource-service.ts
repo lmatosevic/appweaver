@@ -87,8 +87,7 @@ export interface IResourceService<
    *
    * @param {AggregateOptions} options - The aggregation options: the `select` criteria specifying the fields and
    * operations, the `filter` of the aggregated records, the `dateField` with the `from` and `to` dates of the range,
-   * the `step` of a single period, and `safeIncrement`, choosing whether the periods follow the calculated time unit
-   * or blocks of seconds relative to the starting date.
+   * and the `interval` of its periods (`'1d'`), without which only the total is aggregated.
    * @return {Promise<AggregateResponse<Object>>} A promise that resolves to the aggregated response based on the
    * criteria.
    */

@@ -1,4 +1,4 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
   AuthType,
   CaptchaConfig,
@@ -39,7 +39,7 @@ export const AuthenticationResponse = Type.Object(
     twoFactorMethods: Type.Optional(
       Type.Array(StringEnum(TwoFactorMethodType), {
         description:
-          'The 2FA methods of the user, the first being the default, set on the tokens of the 2fa scope',
+          'The 2FA methods of the user, the first being the default, set on the tokens of the twoFactor scope',
         example: ['Totp', 'Email']
       })
     ),
@@ -110,10 +110,14 @@ export const refreshSchema = {
   tags: ['Auth'],
   security: [{ bearer: [] }],
   summary: 'Refresh identity token',
-  description: 'Refresh identity token',
+  description:
+    'Refresh identity token. A refresh token is used once: using it again signs the user out of every session',
   response: {
     200: createSchemaModel(AuthenticationResponse),
-    ...errorResponses(...authErrorCodes([AuthType.Jwt]))
+    ...errorResponses(
+      ...authErrorCodes([AuthType.Jwt]),
+      ErrorCode.AuthRefreshTokenReused
+    )
   }
 };
 

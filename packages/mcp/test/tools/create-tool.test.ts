@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ConfigurationError } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import { createMcpTool, findMcpTool, mcpTools } from '../../tools/create-tool';

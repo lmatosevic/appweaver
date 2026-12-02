@@ -1,4 +1,4 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
   AuditFields,
   capitalize,
@@ -11,12 +11,12 @@ import {
   GeoLatLngSchema,
   GeoPositionSchema,
   geometrySchema
-} from '../../spatial/geo-schema';
+} from '../../spatial/spatial-schema';
 
 /** The schema name the shared field condition object is registered under. */
 export const QUERY_CONDITION_SCHEMA_NAME = 'QueryCondition';
 
-/** The schema name the shared geo field condition object is registered under. */
+/** The schema name the shared spatial field condition object is registered under. */
 export const GEO_CONDITION_SCHEMA_NAME = 'GeoCondition';
 
 /**
@@ -64,7 +64,7 @@ const PlainValueList = (options: Record<string, any> = {}): TSchema =>
   });
 
 const Operator = (schema: TSchema, description: string): TSchema =>
-  Type.Optional({ ...schema, description } as TSchema);
+  Type.Optional({ ...schema, description });
 
 /**
  * The shared schema of a field condition object, holding the comparison
@@ -147,11 +147,11 @@ export const QueryConditionSchema: TObject = Type.Object(
 );
 
 /**
- * The shared schema of a geo field condition object, holding the spatial
+ * The shared schema of a spatial field condition object, holding the spatial
  * operators. Operators combined inside the same object must all match, and
  * the distances are in meters.
  */
-export const GeoConditionSchema: TObject = Type.Object(
+export const SpatialConditionSchema: TObject = Type.Object(
   {
     _near: Operator(
       Type.Object({
@@ -189,7 +189,7 @@ export const GeoConditionSchema: TObject = Type.Object(
   },
   {
     description:
-      'Geo field condition object combining spatial operators on a single geo field'
+      'Spatial field condition object combining spatial operators on a single spatial field'
   }
 );
 
@@ -278,13 +278,13 @@ export function buildQueryFilterSchema(
         : scalarValue(`Filter by the ${fieldName} field`);
   }
 
-  for (const [fieldName, geo] of Object.entries(model.config.geo ?? {})) {
+  for (const [fieldName, geo] of Object.entries(model.config.spatial ?? {})) {
     if (geo.hidden || omitted.has(fieldName)) {
       continue;
     }
     properties[fieldName] = Type.Optional(
       Type.Union([Type.Null(), Type.Ref(GEO_CONDITION_SCHEMA_NAME)], {
-        description: `Filter by the ${fieldName} geo field with the spatial operators, or null for no value`
+        description: `Filter by the ${fieldName} spatial field with the spatial operators, or null for no value`
       })
     );
   }
@@ -366,7 +366,9 @@ export function registerQueryFilterSchemas(): void {
   createSchemaModel(QueryConditionSchema, {
     name: QUERY_CONDITION_SCHEMA_NAME
   });
-  createSchemaModel(GeoConditionSchema, { name: GEO_CONDITION_SCHEMA_NAME });
+  createSchemaModel(SpatialConditionSchema, {
+    name: GEO_CONDITION_SCHEMA_NAME
+  });
 
   for (const model of context.resource.models.values()) {
     createSchemaModel(buildQueryFilterSchema(model), {

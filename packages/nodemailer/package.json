@@ -39,8 +39,8 @@
     "module": "./module.js"
   },
   "dependencies": {
-    "@sinclair/typebox": "0.34.49",
-    "nodemailer": "10.4.1"
+    "nodemailer": "10.4.1",
+    "typebox": "1.4.7"
   },
   "peerDependencies": {
     "@appweaver/common": "^2.8.0",

@@ -1,5 +1,9 @@
-import { Value } from '@sinclair/typebox/value';
-import { geoFieldSchema, geometrySchema } from '../../spatial/geo-schema';
+import { Value } from 'typebox/value';
+import {
+  spatialFieldSchema,
+  geometrySchema
+} from '../../spatial/spatial-schema';
+import { schemaNode } from '@appweaver/common';
 
 const point = { type: 'Point', coordinates: [15.9, 45.8] };
 const line = {
@@ -32,41 +36,44 @@ describe('geo-schema', () => {
     });
   });
 
-  describe('geoFieldSchema', () => {
+  describe('spatialFieldSchema', () => {
     test('takes the geometries of the field type', () => {
-      const schema = geoFieldSchema({ type: 'point', description: 'Where' });
+      const schema = spatialFieldSchema({
+        type: 'point',
+        description: 'Where'
+      });
       expect(Value.Check(schema, point)).toBe(true);
       expect(Value.Check(schema, { lat: 45.8, lng: 15.9 })).toBe(false);
       expect(Value.Check(schema, null)).toBe(false);
-      expect(schema.description).toBe('Where');
+      expect(schemaNode(schema).description).toBe('Where');
 
-      const any = geoFieldSchema({ type: 'geometry' });
+      const any = spatialFieldSchema({ type: 'geometry' });
       expect(Value.Check(any, point)).toBe(true);
       expect(Value.Check(any, line)).toBe(true);
     });
 
     test('takes a { lat, lng } as the input of a field holding points', () => {
       const latLng = { lat: 45.8, lng: 15.9 };
-      expect(Value.Check(geoFieldSchema({ type: 'point' }, true), latLng)).toBe(
-        true
-      );
       expect(
-        Value.Check(geoFieldSchema({ type: 'geometry' }, true), latLng)
+        Value.Check(spatialFieldSchema({ type: 'point' }, true), latLng)
       ).toBe(true);
       expect(
-        Value.Check(geoFieldSchema({ type: 'polygon' }, true), latLng)
+        Value.Check(spatialFieldSchema({ type: 'geometry' }, true), latLng)
+      ).toBe(true);
+      expect(
+        Value.Check(spatialFieldSchema({ type: 'polygon' }, true), latLng)
       ).toBe(false);
     });
 
     test('keeps a nullable field nullable and a hidden one hidden', () => {
       for (const type of ['point', 'geometry'] as const) {
-        const schema = geoFieldSchema(
+        const schema = spatialFieldSchema(
           { type, required: false, hidden: true },
           true
         );
         expect(Value.Check(schema, null)).toBe(true);
         expect(Value.Check(schema, point)).toBe(true);
-        expect(schema.hidden).toBe(true);
+        expect(schemaNode(schema).hidden).toBe(true);
       }
     });
   });

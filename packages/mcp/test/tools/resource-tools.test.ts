@@ -79,8 +79,9 @@ describe('resource-tools', () => {
           ]
         },
         {
+          actions: ['create', 'update', 'delete'],
           defaults: { roles: ['editor'] },
-          find: { public: true, exclude: true },
+          find: { public: true },
           create: { auth: ['apiKey'] },
           update: { roles: ['admin'], permissions: ['post:edit'] },
           delete: { roles: ['admin'] }

@@ -357,7 +357,10 @@ describe('base-client', () => {
     test('sends a GET aggregate with the selection as a JSON query parameter', async () => {
       const { client, lastRequest } = createClient();
 
-      await client.tag.aggregate({ select: { id: { count: true } }, step: 2 });
+      await client.tag.aggregate({
+        select: { id: { count: true } },
+        interval: '1d'
+      });
 
       const url = new URL(lastRequest().url);
       expect(lastRequest().method).toBe('GET');
@@ -365,7 +368,7 @@ describe('base-client', () => {
       expect(JSON.parse(url.searchParams.get('select')!)).toEqual({
         id: { count: true }
       });
-      expect(url.searchParams.get('step')).toBe('2');
+      expect(url.searchParams.get('interval')).toBe('1d');
     });
 
     test('keeps sending the query of a POST resource in the body', async () => {

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { AuthType, ErrorCode, StringEnum } from '@appweaver/common';
 import { errorResponses } from '../../errors';
 import {
@@ -251,8 +251,8 @@ export const verifyPhoneSchema = {
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
       ErrorCode.AuthInvalidToken,
-      ErrorCode.Account2FACodeInvalid,
-      ErrorCode.Account2FATooManyAttempts,
+      ErrorCode.AccountTwoFactorCodeInvalid,
+      ErrorCode.AccountTwoFactorTooManyAttempts,
       ErrorCode.MemoryUnavailable
     )
   },

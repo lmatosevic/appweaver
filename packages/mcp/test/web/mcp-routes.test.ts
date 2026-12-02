@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides, createLogger } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import { createMcpTool } from '../../tools/create-tool';

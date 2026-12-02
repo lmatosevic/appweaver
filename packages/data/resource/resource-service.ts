@@ -5,18 +5,20 @@ import {
   AggregateSelect,
   AggregateSelected,
   BulkItem,
+  CONFIG,
   ConfigurationError,
   countFieldName,
   createLogger,
-  distanceFieldName,
   Database,
   defaultScalarValue,
+  distanceFieldName,
   ErrorCode,
   Events,
   extractResourceName,
   extractSchemaProperties,
   hasSoftDelete,
   IResourceService,
+  isAppweaverError,
   isArray,
   isPlainObject,
   QueryFilter,
@@ -24,16 +26,15 @@ import {
   QueryResponse,
   QuerySort,
   removeUndefined,
+  resolveDatabaseType,
   Resource,
-  ResourceId,
+  RESOURCE_NAME,
   ResourceClient,
   ResourceData,
-  ResourceEvent,
-  uncapitalize,
-  isAppweaverError,
   ResourceError,
-  CONFIG,
-  RESOURCE_NAME
+  ResourceEvent,
+  ResourceId,
+  uncapitalize
 } from '@appweaver/common';
 import { resourceConfig } from './resource-config';
 import {
@@ -53,6 +54,9 @@ import { liveRecordFilter } from '../utils/model-util';
 import { projectVirtualFields } from '../utils/virtual-util';
 import { PrismaDatabase } from '../database/prisma-database';
 import { toDatabaseError } from '../database/database-error';
+import { databaseConfig } from '../database/database-config';
+import { postgresSchema } from '../utils/schema-util';
+import type { Sql } from '@prisma/client/runtime/client';
 import { FileService } from '../storage/file-service';
 import {
   AffectedRecords,
@@ -67,13 +71,26 @@ import {
   softDeleteData
 } from './utils/delete-util';
 import {
+  AggregationOperations,
+  AggregationRange,
   aggregationRecordCount,
   buildAggregationPeriods,
   checkAggregationDateField,
   mapAggregationResult,
   mapAggregationSelect,
-  readAggregationBoundaries
+  parseAggregateDate,
+  parseAggregateInterval,
+  readAggregationBoundaries,
+  truncateToUnit
 } from './utils/aggregate-util';
+import {
+  aggregateDialect,
+  aggregateStatement,
+  ColumnTypes,
+  compileWhere,
+  mapAggregateRow,
+  PeriodResult
+} from './utils/aggregate-sql-util';
 import {
   createdByConnect,
   mapRelationActions,
@@ -214,7 +231,7 @@ export abstract class ResourceService<
    *   `_not`, `_nor`), comparison (`_eq`, `_ne`, `_gt`, `_gte`, `_lt`, `_lte`,
    *   `_in`, `_nin`, `_between`, `_like`, `_ilike`, `_starts`, `_ends`,
    *   `_contains`, `_exists`), list (`_has`, `_hasSome`, `_hasEvery`,
-   *   `_isEmpty`), relation (`_some`, `_every`, `_none`), and geo field
+   *   `_isEmpty`), relation (`_some`, `_every`, `_none`), and spatial field
    *   (`_near`, `_within`, `_withinBox`, `_intersects`) operators, as well as
    *   plain field values. Its `searchText` property, if present, is passed to
    *   {@link ResourceService.textSearchQuery} instead of being matched as a
@@ -228,7 +245,7 @@ export abstract class ResourceService<
    *   `{ createdAt: 'desc', id: 'asc' }`). Both forms support the fields of the
    *   included to-one relations, given with a dot notation (`author.createdAt`)
    *   or as a nested object (`{ author: { createdAt: 'desc' } }`) (default:
-   *   `-createdAt`). A geo field, alone, sorts by the distance from the point
+   *   `-createdAt`). A spatial field, alone, sorts by the distance from the point
    *   of its `_near` filter.
    * - `cursor` The cursor of the page to return, as issued in the `nextCursor`
    *   or `prevCursor` of an earlier response, which also carries the direction
@@ -238,12 +255,12 @@ export abstract class ResourceService<
    * @return {Promise<QueryResponse<Object>>} The paged query response containing
    * the returned resources, the count of the returned items, the cursors of the
    * adjacent pages, and the total count unless it was opted out of. A resource
-   * matched by the `_near` filter of a geo field carries its distance in meters
+   * matched by the `_near` filter of a spatial field carries its distance in meters
    * as `<field>Distance`.
    * @throws {@link ResourceError} `RESOURCE_INVALID_SORT` if the sort input names
    * a field that cannot be sorted by, `RESOURCE_INVALID_CURSOR` if the cursor
    * was issued for another filter or sort order, a {@link SpatialError} on an
-   * invalid geo field filter, and a {@link DatabaseError} on a database error.
+   * invalid spatial field filter, and a {@link DatabaseError} on a database error.
    */
   public async query(
     options: QueryOptions<ReadMany, Query> = {}
@@ -455,42 +472,29 @@ export abstract class ResourceService<
   }
 
   /**
-   * Aggregates resources matching the provided filter over a date range, both
-   * as a single overall result and as a series of results for the equally sized
-   * periods the range is split into. All aggregations are executed in a single
-   * transaction.
+   * Aggregates the resources matching a filter, as a total and, with an `interval`, per period of the range. The
+   * aggregation runs in one statement grouping the records by period, or, for a filter the statement cannot express
+   * (a relation or a JSON filter), with one Prisma aggregation per period in a transaction.
    *
    * @param {AggregateOptions} options The aggregation options:
-   * - `select` The aggregation operations to perform per field (i.e.
-   *   `{ views: { count: true, sum: true } }`). Only the numeric fields of the
-   *   model accept every operator, while its date fields accept `count`, `min`,
-   *   `max`, `first` and `last`. The `first` and `last` operators take the value
-   *   the earliest and the latest record of a period holds, which costs one
-   *   additional query per period and boundary, skipped for the periods holding
-   *   no record.
-   * - `filter` The query filter object, mapped the same way as in
-   *   {@link ResourceService.query}.
-   * - `dateField` The date field the range is applied on (default:
-   *   `createdAt`).
-   * - `from` The ISO date string of the range start. Defaults to seven days
-   *   before the range end.
-   * - `to` The ISO date string of the range end. Defaults to the current date
-   *   and time.
-   * - `step` The size of a single period in units of the automatically selected
-   *   time unit. If not provided, one unit is used and the unit is derived from
-   *   the range length (seconds up to a minute, minutes up to an hour, hours up
-   *   to a day, days up to a month, months up to a year, and years beyond that).
-   * - `safeIncrement` Whether the period increments use the derived time unit
-   *   and stay consistent across daylight saving time changes. When false, the
-   *   step is interpreted in seconds (default: `true`).
-   * @return {Promise<AggregateResponse<Object>>} The aggregation response with
-   * the overall total and one result per period, each labeled with the median
-   * date of its period. It is typed by the fields the selection named, not by
-   * the whole model, whenever the selection is passed as an object literal or
-   * annotated with `satisfies`.
-   * @throws {@link ResourceError} `RESOURCE_INVALID_AGGREGATE` if the selection
-   * is empty or names a field or operator that cannot be aggregated, and a
-   * {@link DatabaseError} on a database error.
+   * - `select` The aggregation operations to perform per field (i.e. `{ views: { count: true, sum: true } }`). Only the
+   *   numeric fields of the model accept every operator, while its date fields accept `count`, `min`, `max`, `first`
+   *   and `last`. The `first` and `last` operators take the value the earliest and the latest record of a period
+   *   holds, ordered by the date field and the id.
+   * - `filter` The query filter object, mapped the same way as in {@link ResourceService.query}.
+   * - `dateField` The date field of the range and the periods (default: `createdAt`).
+   * - `from` The ISO date string of the range start, inclusive. Without it, the range has no start, or, with an
+   *   `interval`, starts at the earliest record, truncated to the unit of the interval.
+   * - `to` The ISO date string of the range end, exclusive. Without it, the range has no end, or, with an `interval`,
+   *   ends after the latest record.
+   * - `interval` The length of a period: an amount and a unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (i.e. `'1d'`),
+   *   the calendar units in the local time of the server. Without it, `items` is empty.
+   * @return {Promise<AggregateResponse<Object>>} The total of the range and one result per period, each labeled with
+   * the start of its period. It is typed by the fields the selection named whenever the selection is passed as an
+   * object literal or annotated with `satisfies`.
+   * @throws {@link ResourceError} `RESOURCE_INVALID_AGGREGATE` if the selection is empty or names a field or operator
+   * that cannot be aggregated, for an invalid date or interval, or a range of more periods than
+   * `resource.aggregateMaxPeriods`, and a {@link DatabaseError} on a database error.
    */
   public async aggregate<S extends AggregateSelect<ReadOne>>(
     options: AggregateOptions<ReadOne, S, Query>
@@ -499,70 +503,74 @@ export abstract class ResourceService<
       select,
       filter = {} as Query,
       dateField = 'createdAt',
-      from,
-      to,
-      step,
-      safeIncrement = true
+      interval
     } = options;
+    const name = this._client.name;
 
-    const {
-      fromDate,
-      toDate,
-      ranges: dateRanges
-    } = buildAggregationPeriods(from, to, step, safeIncrement);
-
-    const operations = mapAggregationSelect(select, this._client.name);
-    checkAggregationDateField(dateField, this._client.name);
+    const operations = mapAggregationSelect(select, name);
+    checkAggregationDateField(dateField, name);
+    const parsedInterval =
+      interval !== undefined
+        ? parseAggregateInterval(interval, name)
+        : undefined;
+    let from =
+      options.from !== undefined
+        ? parseAggregateDate(options.from, 'from', name)
+        : undefined;
+    let to =
+      options.to !== undefined
+        ? parseAggregateDate(options.to, 'to', name)
+        : undefined;
 
     const query = await this.queryConditions('aggregate', filter);
 
-    const rangeQuery = (rangeFrom: Date, rangeTo: Date) => ({
-      AND: [query, { [dateField]: { gte: rangeFrom, lt: rangeTo } }]
-    });
+    let total: PeriodResult;
+    let periods: AggregationRange[] = [];
+    let items: PeriodResult[];
+    try {
+      // The range of the periods ends at the records when not given
+      if (parsedInterval && (!from || !to)) {
+        const bounds = await this._client.aggregate({
+          where: query,
+          _min: { [dateField]: true },
+          _max: { [dateField]: true }
+        });
+        const min = bounds._min?.[dateField];
+        const max = bounds._max?.[dateField];
+        if (min && max) {
+          from ??= truncateToUnit(new Date(min), parsedInterval.unit);
+          to ??= new Date(new Date(max).getTime() + 1);
+        }
+      }
+      if (parsedInterval && from && to) {
+        periods = buildAggregationPeriods(
+          from,
+          to,
+          parsedInterval,
+          resourceConfig.AGGREGATE_MAX_PERIODS,
+          name
+        );
+      }
 
-    // Aggregates a single range and reads the boundary records it holds the
-    // first and last values of which the database cannot aggregate
-    const aggregateRange = async (txModel: any, where: any) => {
-      const result = await txModel.aggregate({
-        ...operations.aggregate,
-        where
-      });
+      const range = {
+        ...(from ? { gte: from } : {}),
+        ...(to ? { lt: to } : {})
+      };
+      const where = Object.keys(range).length
+        ? { AND: [query, { [dateField]: range }] }
+        : query;
 
-      const boundaries = await readAggregationBoundaries(
-        txModel,
+      const statement = this.aggregateSql(
         where,
         dateField,
         operations,
-        aggregationRecordCount(result)
+        periods
       );
-
-      return { ...result, ...boundaries };
-    };
-
-    let total: Record<string, Record<string, any>>;
-    let items: Record<string, Record<string, any>>[];
-    try {
-      [total, items] = await this._db.client().$transaction(async (tx) => {
-        const txModel = delegateOf(tx, this._client.name);
-
-        const overall = await aggregateRange(
-          txModel,
-          rangeQuery(fromDate, toDate)
-        );
-
-        // Skip executing the same query if only one range value is generated
-        if (dateRanges.length === 1) {
-          return [overall, [overall]];
-        }
-
-        const ranges = await Promise.all(
-          dateRanges.map((dateRange) =>
-            aggregateRange(txModel, rangeQuery(dateRange.from, dateRange.to))
-          )
-        );
-
-        return [overall, ranges];
-      });
+      const results = statement
+        ? await this.runAggregateSql(statement, operations, periods)
+        : await this.aggregatePeriods(where, dateField, operations, periods);
+      total = results.total;
+      items = results.items;
     } catch (e) {
       throw this.databaseError(e);
     }
@@ -570,7 +578,7 @@ export abstract class ResourceService<
     return {
       total: mapAggregationResult<AggregateSelected<ReadOne, S>>(total),
       items: items.map((item, index) => ({
-        date: dateRanges[index].median,
+        date: periods[index].from,
         result: mapAggregationResult<AggregateSelected<ReadOne, S>>(item)
       }))
     };
@@ -1339,7 +1347,7 @@ export abstract class ResourceService<
     const restrictions = await this.applyReadRestrictions(action, filter);
     const textSearch = this.extractTextSearchQuery(filter);
 
-    // The conditions of the geo fields are resolved first (see SpatialService),
+    // The conditions of the spatial fields are resolved first (see SpatialService),
     // collecting the distances of their `_near` operators
     const spatial = await inject(SpatialService, false)?.resolveFilter(
       filter,
@@ -1357,17 +1365,17 @@ export abstract class ResourceService<
   }
 
   /**
-   * Reads the sort by the distance of a geo field: the field alone, its
+   * Reads the sort by the distance of a spatial field: the field alone, its
    * records ordered by their distance from the point of its `_near` filter.
    *
-   * @throws {ResourceError} `RESOURCE_INVALID_SORT` when the geo field is
+   * @throws {ResourceError} `RESOURCE_INVALID_SORT` when the spatial field is
    * sorted by along other fields.
    * @internal
    */
   private distanceSort(
     sort: QuerySort<any>
   ): { field: string; direction: 'asc' | 'desc' } | undefined {
-    const geo = injectModel(this._client.name, false)?.config.geo;
+    const geo = injectModel(this._client.name, false)?.config.spatial;
     if (!geo || sort === undefined || sort === null) {
       return undefined;
     }
@@ -1389,10 +1397,10 @@ export abstract class ResourceService<
 
   /**
    * Lists the ids of the records matching a filter, ordered by the distance of
-   * a geo field from the point of its `_near` filter, then by their id.
+   * a spatial field from the point of its `_near` filter, then by their id.
    *
    * @throws {ResourceError} `RESOURCE_INVALID_SORT` when the filter has no
-   * `_near` operator on the geo field.
+   * `_near` operator on the spatial field.
    * @internal
    */
   private async distanceOrderedIds(
@@ -1454,7 +1462,7 @@ export abstract class ResourceService<
   }
 
   /**
-   * Queries a page of the records ordered by the distance of a geo field, see
+   * Queries a page of the records ordered by the distance of a spatial field, see
    * {@link ResourceService.query}. The matching ids are ordered in memory,
    * bounded by `spatial.maxCandidates`, then the records of the page are read.
    *
@@ -1818,10 +1826,121 @@ export abstract class ResourceService<
     }
     return translated;
   }
+
+  /** The table of the model and the Prisma types of its scalar columns, from the data model of the client. @internal */
+  private tableColumns(): { table: string; columns: ColumnTypes } | undefined {
+    const model =
+      this._db.client<any>()._runtimeDataModel?.models?.[this._client.name];
+    if (!model) {
+      return undefined;
+    }
+    return {
+      table: model.dbName ?? this._client.name,
+      columns: new Map(
+        (model.fields as { name: string; kind: string; type: string }[])
+          .filter((field) => field.kind === 'scalar')
+          .map((field) => [field.name, field.type])
+      )
+    };
+  }
+
+  /** The aggregate statement of a `where`, undefined for one it cannot compile. @internal */
+  private aggregateSql(
+    where: Record<string, any>,
+    dateField: string,
+    operations: AggregationOperations,
+    periods: AggregationRange[]
+  ): { sql: Sql; columns: ColumnTypes } | undefined {
+    const target = this.tableColumns();
+    if (!target) {
+      return undefined;
+    }
+    const { table, columns } = target;
+    const type = resolveDatabaseType(databaseConfig.TYPE, databaseConfig.URL);
+    const dialect = aggregateDialect(type, postgresSchema(type));
+    const condition = compileWhere(where, dialect, columns);
+    if (!condition) {
+      return undefined;
+    }
+    return {
+      sql: aggregateStatement(
+        dialect,
+        table,
+        condition,
+        dateField,
+        operations,
+        periods,
+        columns
+      ),
+      columns
+    };
+  }
+
+  /** Runs the aggregate statement, a period without a record counting none. @internal */
+  private async runAggregateSql(
+    statement: { sql: Sql; columns: ColumnTypes },
+    operations: AggregationOperations,
+    periods: AggregationRange[]
+  ): Promise<{ total: PeriodResult; items: PeriodResult[] }> {
+    const rows = await this._db
+      .client()
+      .$queryRaw<Record<string, unknown>[]>(statement.sql);
+    const byPeriod = new Map(rows.map((row) => [Number(row.b), row]));
+    const result = (index: number) =>
+      mapAggregateRow(byPeriod.get(index), operations, statement.columns);
+    const total = result(-1);
+    return {
+      total,
+      items:
+        periods.length > 1
+          ? periods.map((_, index) => result(index))
+          : periods.map(() => total)
+    };
+  }
+
+  /** Aggregates the range and every period with Prisma, for a `where` the statement cannot express. @internal */
+  private async aggregatePeriods(
+    where: Record<string, any>,
+    dateField: string,
+    operations: AggregationOperations,
+    periods: AggregationRange[]
+  ): Promise<{ total: PeriodResult; items: PeriodResult[] }> {
+    // The boundary records hold the first and last values the database cannot aggregate
+    const aggregateRange = async (txModel: any, rangeWhere: any) => {
+      const result = await txModel.aggregate({
+        ...operations.aggregate,
+        where: rangeWhere
+      });
+      const boundaries = await readAggregationBoundaries(
+        txModel,
+        rangeWhere,
+        dateField,
+        operations,
+        aggregationRecordCount(result)
+      );
+      return { ...result, ...boundaries };
+    };
+
+    return this._db.client().$transaction(async (tx) => {
+      const txModel = delegateOf(tx, this._client.name);
+      const total = await aggregateRange(txModel, where);
+      if (periods.length <= 1) {
+        return { total, items: periods.map(() => total) };
+      }
+      const items = await Promise.all(
+        periods.map((period) =>
+          aggregateRange(txModel, {
+            AND: [where, { [dateField]: { gte: period.from, lt: period.to } }]
+          })
+        )
+      );
+      return { total, items };
+    });
+  }
 }
 
 /**
- * Sets the distance of each record from the point of the `_near` filter of a geo field, as its `<field>Distance`.
+ * Sets the distance of each record from the point of the `_near` filter of a spatial field, as its `<field>Distance`.
  */
 function setDistances(resources: any[], distances: SpatialDistances): void {
   for (const [field, byId] of distances) {

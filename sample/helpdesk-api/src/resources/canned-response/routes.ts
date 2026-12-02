@@ -4,14 +4,12 @@ import { staff } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'CannedResponse',
   path: '/canned-responses',
+  actions: ['crud'],
   find: {
     roles: staff
   },
   query: {
     roles: staff
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: staff
@@ -21,8 +19,5 @@ export default createRoutes({
   },
   delete: {
     roles: staff
-  },
-  export: {
-    exclude: true
   }
 });

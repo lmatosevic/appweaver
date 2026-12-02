@@ -21,8 +21,8 @@
       "host": "0.0.0.0",
       "listen": true,
       "apiPrefix": "/api",
-      "bodyMaxSize": "100M",
-      "jsonBodyMaxSize": "10M",
+      "bodyMaxSize": "100MB",
+      "jsonBodyMaxSize": "1MB",
       "staticEnabled": true,
       "staticDirPath": "./public",
       "staticRoutePrefix": "/public",
@@ -53,8 +53,8 @@
       },
       "path": "./logs",
       "rotate": true,
-      "rotateSize": "100M",
-      "rotateMaxSize": "5G",
+      "rotateSize": "100MB",
+      "rotateMaxSize": "5GB",
       "rotateMaxFiles": 1000,
       "rotateInterval": "1d",
       "rotateCompress": true,
@@ -89,7 +89,7 @@
       "methods": ["*"],
       "allowedHeaders": ["*"],
       "exposedHeaders": ["*"],
-      "maxAge": 86400,
+      "maxAge": "1d",
       "credentials": true
     },
     "resource": {
@@ -100,31 +100,29 @@
       "generatedTypesPath": "<srcPath>/types/generated.ts",
       "queryMethod": "post",
       "aggregateMethod": "post",
-      "bulkCreateEnabled": false,
-      "bulkUpdateEnabled": false,
-      "bulkDeleteEnabled": false,
       "bulkMaxItems": 2000,
       "bulkTransactionTimeout": 5000,
       "bulkReturnRecords": true,
-      "filterMaxConditions": 1000,
-      "filterMaxDepth": 10,
-      "filterMaxListValues": 2000,
+      "filterMaxConditions": 100,
+      "filterMaxDepth": 5,
+      "filterMaxListValues": 1000,
       "countLimit": 10000,
-      "maxOffset": 10000
+      "maxOffset": 10000,
+      "aggregateMaxPeriods": 1000
     },
     "export": {
       "csvDelimiter": ";",
       "csvJoinDelimiter": ",",
       "csvAddHeaders": true,
-      "csvAddSepRow": false,
+      "csvAddSeparatorRow": false,
       "csvEscapeFormulas": true,
       "batchSize": 1000
     },
     "security": {
       "routePrefix": "/auth",
       "cacheTtl": 300000,
-      "authOttTtl": 120000,
-      "allowedRedirectHosts": ["*"],
+      "exchangeTokenTtl": 120000,
+      "allowedRedirectHosts": ["app.example.com"],
       "store": {
         "provider": "auto"
       },
@@ -140,19 +138,19 @@
       "account": {
         "routePrefix": "/auth/account",
         "verifyEmailEnabled": true,
-        "verifyEmailOttTtl": 7200000,
+        "verifyEmailTokenTtl": 7200000,
         "resetPasswordEnabled": true,
-        "resetPasswordOttTtl": 1800000,
+        "resetPasswordTokenTtl": 1800000,
         "verifyPhoneEnabled": true,
-        "verifyPhoneOttTtl": 600000,
-        "2fa": {
+        "verifyPhoneCodeTtl": 600000,
+        "twoFactor": {
           "enabled": false,
           "forced": false,
           "forcedRoles": [],
           "gracePeriod": "7d",
           "forcedSince": "2026-12-01T00:00:00.000Z",
           "resetRoles": ["Admin"],
-          "ottTtl": 300000,
+          "challengeTtl": 300000,
           "methods": ["Email", "Sms", "Totp"],
           "defaultMethod": "Email",
           "codeLength": 6,
@@ -203,9 +201,9 @@
         "secret": "GdvCFezoPIZdOAN3IQZR3JhaAZH6S6AJ",
         "publicKeyPath": "./storage/__keys__/public.key",
         "privateKeyPath": "./storage/__keys__/private.key",
-        "autoGenerateKeys": true,
-        "expiresIn": 604800,
-        "refreshExpiresIn": 5184000
+        "autoGenerateKeys": false,
+        "expiresIn": "15m",
+        "refreshExpiresIn": "30d"
       },
       "oauth2": {
         "stateTtl": 600000,
@@ -268,7 +266,7 @@
           "privateKeyPath": "./storage/__keys__/apple-auth-key.p8",
           "privateKey": "-----BEGIN PRIVATE KEY-----\nMIGTM49...MaterialPlaceholder\n-----END PRIVATE KEY-----",
           "clientSecret": "eyJhbGRkcifQ.eyJpc3MiOiJE...EXAMPLE_SIGNATURE_PLACEHOLDER",
-          "clientSecretExpiresIn": 15552000,
+          "clientSecretExpiresIn": "180d",
           "authorizationParams": {}
         },
         "microsoft": {
@@ -318,19 +316,23 @@
       "provider": "auto",
       "versions": {
         "enabled": false,
-        "maxCount": 10,
-        "maxAge": "",
-        "pruneInterval": "1h"
+        "maxCount": 10
       }
     },
     "image": {
       "provider": "auto"
     },
+    "maintenance": {
+      "enabled": true,
+      "batchSize": 1000,
+      "lockTtl": "1h",
+      "jobs": {
+        "auditRetention": { "schedule": "1h" }
+      }
+    },
     "audit": {
       "enabled": false,
       "retention": "90d",
-      "retentionInterval": "1h",
-      "retentionWorker": true,
       "flushInterval": "1s",
       "batchSize": 100,
       "maxBuffer": 10000,
@@ -344,24 +346,19 @@
       "maxValueSize": 2048,
       "requestBody": false,
       "changes": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       },
       "auth": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       },
       "read": {
-        "enabled": false,
-        "retention": ""
+        "enabled": false
       },
       "write": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       },
       "custom": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       },
       "routes": {
         "enabled": false,
@@ -412,15 +409,8 @@
       "queueWorker": true,
       "accessCacheTtl": 0,
       "provider": "auto",
-      "database": {
-        "retention": "",
-        "retentionInterval": "1h",
-        "retentionWorker": true
-      },
       "timescale": {
         "chunkInterval": "7d",
-        "compressAfter": "",
-        "retention": "",
         "setupTimeout": 60000
       }
     },
@@ -467,7 +457,7 @@
       "streamRelayMaxBatch": "64KB",
       "streamRelayHeartbeat": 5000,
       "streamInputWindow": "256KB",
-      "streamInputMaxBytes": "10MB",
+      "streamInputMaxSize": "10MB",
       "shutdownGracePeriod": 30000
     },
     "mcp": {

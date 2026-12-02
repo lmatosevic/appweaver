@@ -1,5 +1,5 @@
-import { Value } from '@sinclair/typebox/value';
-import { ErrorCode } from '@appweaver/common';
+import { Value } from 'typebox/value';
+import { ErrorCode, schemaNode } from '@appweaver/common';
 import { linkModels, resetContext } from '@appweaver/testing';
 import { context } from '@appweaver/core/internal';
 import { createModel } from '../../factory/create-model';
@@ -43,7 +43,7 @@ describe('create-model', () => {
       linkModels();
       const post = context.resource.models.get('Post')!;
       const user = context.resource.models.get('User')!;
-      const postSchema = post.readOneModel.$defs.PostSingle;
+      const postSchema = schemaNode(post.readOneModel).$defs.PostSingle;
 
       expect(Object.keys(postSchema.properties.author.properties)).toEqual(
         expect.arrayContaining(['id', 'name'])
@@ -54,7 +54,7 @@ describe('create-model', () => {
       expect(postSchema.properties.author.properties).not.toHaveProperty(
         'phone'
       );
-      expect(postSchema.properties.author.nullable).toBe(true);
+      expect(schemaNode(postSchema.properties.author).nullable).toBe(true);
       expect(
         Object.keys(postSchema.properties.editors.items.properties)
       ).toEqual(expect.arrayContaining(['name', 'phone']));
@@ -62,15 +62,15 @@ describe('create-model', () => {
         Object.keys(postSchema.properties.editors.items.properties)
       ).not.toContain('email');
       expect(
-        Object.keys(user.readOneModel.$defs.UserSingle.properties)
+        Object.keys(schemaNode(user.readOneModel).$defs.UserSingle.properties)
       ).toEqual(expect.arrayContaining(['email', 'phone']));
       expect(JSON.stringify(postSchema)).not.toMatch(/"target"|"parameters"/);
     });
 
-    test('takes the geo fields as GeoJSON, a point input as a { lat, lng } too', () => {
+    test('takes the spatial fields as GeoJSON, a point input as a { lat, lng } too', () => {
       const model = createModel({
         name: 'Store',
-        geo: {
+        spatial: {
           location: { type: 'point', description: 'Where it is' },
           area: { type: 'polygon', required: false },
           shape: { type: 'geometry', hidden: true }
@@ -86,11 +86,11 @@ describe('create-model', () => {
       expect(Value.Check(model.readModel.properties.location, latLng)).toBe(
         false
       );
-      expect(model.readModel.properties.location.description).toBe(
+      expect(schemaNode(model.readModel.properties.location).description).toBe(
         'Where it is'
       );
-      expect(model.readModel.properties.area.nullable).toBe(true);
-      expect(model.readModel.properties.shape.hidden).toBe(true);
+      expect(schemaNode(model.readModel.properties.area).nullable).toBe(true);
+      expect(schemaNode(model.readModel.properties.shape).hidden).toBe(true);
 
       expect(Value.Check(model.createModel.properties.location, latLng)).toBe(
         true
@@ -111,10 +111,10 @@ describe('create-model', () => {
       ).toBe(false);
     });
 
-    test('returns the distance of a visible geo field, read with its field', () => {
+    test('returns the distance of a visible spatial field, read with its field', () => {
       const model = createModel({
         name: 'Store',
-        geo: {
+        spatial: {
           location: { type: 'point' },
           area: { type: 'polygon', required: false },
           secret: { type: 'point', hidden: true },
@@ -151,11 +151,11 @@ describe('create-model', () => {
       ]);
     });
 
-    test('picks the distance of a picked geo field', () => {
+    test('picks the distance of a picked spatial field', () => {
       const model = createModel({
         name: 'Store',
         scalars: { name: { type: 'string' } },
-        geo: { location: { type: 'point' }, area: { type: 'polygon' } },
+        spatial: { location: { type: 'point' }, area: { type: 'polygon' } },
         read: { pick: ['id', 'location'] }
       });
       expect(Object.keys(model.readOneModel.properties)).toEqual([
@@ -177,12 +177,12 @@ describe('create-model', () => {
         "'locationDistance' is another field"
       ],
       [{ 'bad-name': { type: 'point' } }, 'must be an identifier']
-    ])('rejects the geo fields %j', (geo, message) => {
+    ])('rejects the spatial fields %j', (geo, message) => {
       expect(() =>
         createModel({
           name: 'Store',
           scalars: { name: { type: 'string' } },
-          geo: geo as any
+          spatial: geo as any
         })
       ).toThrow(
         expect.objectContaining({
@@ -227,7 +227,9 @@ describe('create-model', () => {
         'online'
       ]);
       // A null is accepted by the `nullable` keyword of the request validation
-      expect(model.seriesModel.properties.errors.nullable).toBe(true);
+      expect(schemaNode(model.seriesModel.properties.errors).nullable).toBe(
+        true
+      );
       expect(
         Value.Check(model.seriesModel, { temperature: 20.5, errors: 2 })
       ).toBe(true);
@@ -288,6 +290,15 @@ describe('create-model', () => {
       );
     });
 
+    test('rejects a purgeAfter of the soft delete that is not a duration', () => {
+      expect(() =>
+        createModel({ name: 'Note', softDelete: { purgeAfter: 'a month' } })
+      ).toThrow("has the purgeAfter 'a month', not a duration");
+      expect(() =>
+        createModel({ name: 'Memo', softDelete: { purgeAfter: '30d' } })
+      ).not.toThrow();
+    });
+
     test('builds the version delete input of the fields keeping versions', () => {
       const model = createModel({
         name: 'Document',
@@ -297,7 +308,7 @@ describe('create-model', () => {
         }
       });
 
-      expect(model.fileVersionDeleteModel.$id).toBe(
+      expect(schemaNode(model.fileVersionDeleteModel).$id).toBe(
         'DocumentFileVersionDelete'
       );
       expect(Object.keys(model.fileVersionDeleteModel.properties)).toEqual([

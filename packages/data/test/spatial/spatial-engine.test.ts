@@ -13,12 +13,12 @@ import { createDatabaseStub, resetContext } from '@appweaver/testing';
 import { PrismaDatabase } from '../../database/prisma-database';
 import {
   DatabaseSpatialEngine,
-  GeoModel,
+  SpatialModel,
   geometryTrigger,
   PostgisSpatialEngine
 } from '../../spatial/spatial-engine';
 
-const model: GeoModel = {
+const model: SpatialModel = {
   name: 'Store',
   table: 'Store',
   fields: { location: { type: 'point' }, area: { type: 'polygon' } }
@@ -338,7 +338,7 @@ const postgisUrl = process.env.SPATIAL_TEST_POSTGIS_URL;
   'PostgisSpatialEngine on PostGIS',
   () => {
     const dir = path.join(process.cwd(), 'temp', `spatial-${process.pid}`);
-    const table: GeoModel = { ...model, table: 'SpatialContract' };
+    const table: SpatialModel = { ...model, table: 'SpatialContract' };
     let db: PrismaDatabase;
     let engine: PostgisSpatialEngine;
 
@@ -481,7 +481,7 @@ const postgisUrl = process.env.SPATIAL_TEST_POSTGIS_URL;
       expect(wrapped.map((match) => match.id)).toEqual([4]);
     });
 
-    test('replaces the trigger of a model whose geo fields changed', async () => {
+    test('replaces the trigger of a model whose spatial fields changed', async () => {
       const oid = await triggerOid();
       await engine.setup([
         { ...table, fields: { location: table.fields.location } }
@@ -490,7 +490,7 @@ const postgisUrl = process.env.SPATIAL_TEST_POSTGIS_URL;
       await engine.setup([table]);
     });
 
-    test('lets a migration drop a geo field the trigger still names', async () => {
+    test('lets a migration drop a spatial field the trigger still names', async () => {
       await execute(
         'ALTER TABLE "SpatialContract" DROP COLUMN "area", DROP COLUMN "areaGeom"'
       );

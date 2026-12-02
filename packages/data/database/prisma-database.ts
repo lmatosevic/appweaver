@@ -9,7 +9,7 @@ import {
   telemetryEnabled,
   TransactionOptions,
   DatabaseError,
-  hasGeo
+  hasSpatialFields
 } from '@appweaver/common';
 import { databaseConfig } from './database-config';
 import { createClient } from './create-client';
@@ -187,7 +187,7 @@ export class PrismaDatabase extends Database {
         databaseConfig.TYPE,
         databaseConfig.URL
       );
-      // The outer extension runs first, so the geo values are normalized
+      // The outer extension runs first, so the spatial values are normalized
       // before SQL Server serializes the JSON fields, and the telemetry
       // extension last, so the span of an operation covers only its query
       let client: any = createClient();
@@ -196,7 +196,7 @@ export class PrismaDatabase extends Database {
       }
       if (
         [...context.resource.models.values()].some((model) =>
-          hasGeo(model.config)
+          hasSpatialFields(model.config)
         )
       ) {
         client = client.$extends(spatialExtension());

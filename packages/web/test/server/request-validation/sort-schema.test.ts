@@ -1,5 +1,5 @@
 // The schemas of @appweaver/data, validated by the request validation of the server
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import Fastify, { FastifyInstance } from 'fastify';
 import { context } from '@appweaver/core/internal';
 import {
@@ -192,12 +192,12 @@ describe('sort schema', () => {
   });
 });
 
-describe('sort schema of the geo fields', () => {
-  test('sorts by the distance of a visible geo field', async () => {
+describe('sort schema of the spatial fields', () => {
+  test('sorts by the distance of a visible spatial field', async () => {
     resetContext();
     createModel({
       name: 'Store',
-      geo: {
+      spatial: {
         location: { type: 'point' },
         secret: { type: 'point', hidden: true }
       }

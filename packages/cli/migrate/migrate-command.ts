@@ -16,7 +16,6 @@ import { planMigrations, readMigrations } from './plan-migrations';
 export function migrateCommand(program: Command): void {
   program
     .command('migrate')
-    .alias('mge')
     .description(
       'Apply the pending database migrations, then set up the hypertables and the geometry triggers of the models.'
     )

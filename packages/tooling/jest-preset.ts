@@ -3,15 +3,16 @@ import type { Config } from 'jest';
 /**
  * The Jest preset of an Appweaver project on Node, `"preset": "@appweaver/tooling"`: SWC compiles the TypeScript, and
  * the results are reported in the JUnit format of `reports/junit.xml` too. The transformer and the reporter are
- * resolved from this package, wherever the package manager placed them.
+ * resolved from this package, wherever the package manager placed them. TypeBox ships ES modules only, so SWC compiles
+ * its `.mjs` files to CommonJS too.
  */
 const preset: Config = {
-  moduleFileExtensions: ['js', 'json', 'ts'],
+  moduleFileExtensions: ['js', 'mjs', 'json', 'ts'],
   testEnvironment: 'node',
   testMatch: ['**/*.test.ts'],
   testPathIgnorePatterns: ['/node_modules/', '/dist/', '/test/e2e/'],
   transform: {
-    '^.+\\.(t|j)s$': [
+    '^.+\\.(t|m?j)s$': [
       require.resolve('@swc/jest'),
       {
         jsc: {
@@ -24,7 +25,7 @@ const preset: Config = {
     ]
   },
   transformIgnorePatterns: [
-    '/node_modules/(?!(content-disposition|cookie|@fastify/cookie)/)'
+    '/node_modules/(?!(content-disposition|cookie|@fastify/cookie|typebox)/)'
   ],
   reporters: [
     'default',

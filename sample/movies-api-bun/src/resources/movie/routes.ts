@@ -5,6 +5,7 @@ import { catalogEditors, Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Movie',
   path: '/movies',
+  actions: ['crud', 'aggregate', 'export'],
   find: {
     public: true,
     cache: { ttl: 300_000 }

@@ -6,7 +6,10 @@ describe('two-factor-client', () => {
     const stub = createStubClient({ data });
     return {
       stub,
-      twoFactor: new TwoFactorClient<any>(stub.client, '/auth/account/2fa')
+      twoFactor: new TwoFactorClient<any>(
+        stub.client,
+        '/auth/account/two-factor'
+      )
     };
   };
 
@@ -20,7 +23,7 @@ describe('two-factor-client', () => {
 
       expect(stub.lastCall()).toMatchObject({
         method: 'post',
-        path: '/auth/account/2fa/challenge',
+        path: '/auth/account/two-factor/challenge',
         params: { body: { method: 'Sms' } }
       });
     });
@@ -42,7 +45,7 @@ describe('two-factor-client', () => {
 
       expect(stub.lastCall()).toMatchObject({
         method: 'post',
-        path: '/auth/account/2fa/verify',
+        path: '/auth/account/two-factor/verify',
         params: { body: { challengeId: 'challenge', code: '123456' } }
       });
     });
@@ -57,7 +60,7 @@ describe('two-factor-client', () => {
       });
       expect(stub.lastCall()).toMatchObject({
         method: 'get',
-        path: '/auth/account/2fa/methods'
+        path: '/auth/account/two-factor/methods'
       });
     });
   });
@@ -70,7 +73,7 @@ describe('two-factor-client', () => {
 
       expect(stub.lastCall()).toMatchObject({
         method: 'post',
-        path: '/auth/account/2fa/methods',
+        path: '/auth/account/two-factor/methods',
         params: { body: { method: 'Email' } }
       });
     });
@@ -84,7 +87,7 @@ describe('two-factor-client', () => {
 
       expect(stub.lastCall()).toMatchObject({
         method: 'put',
-        path: '/auth/account/2fa/methods/order',
+        path: '/auth/account/two-factor/methods/order',
         params: { body: { methods: ['Sms', 'Email'] } }
       });
     });
@@ -98,7 +101,7 @@ describe('two-factor-client', () => {
 
       expect(stub.lastCall()).toMatchObject({
         method: 'delete',
-        path: '/auth/account/2fa/methods/{method}',
+        path: '/auth/account/two-factor/methods/{method}',
         params: {
           body: { password: 'secret' },
           params: { path: { method: 'Totp' } }
@@ -122,7 +125,7 @@ describe('two-factor-client', () => {
       await expect(twoFactor.setupTotp()).resolves.toEqual({ secret: 'ABC' });
       expect(stub.lastCall()).toMatchObject({
         method: 'post',
-        path: '/auth/account/2fa/totp/setup'
+        path: '/auth/account/two-factor/totp/setup'
       });
     });
   });
@@ -135,7 +138,7 @@ describe('two-factor-client', () => {
 
       expect(stub.lastCall()).toMatchObject({
         method: 'post',
-        path: '/auth/account/2fa/totp/confirm',
+        path: '/auth/account/two-factor/totp/confirm',
         params: { body: { code: '123456' } }
       });
     });
@@ -150,7 +153,7 @@ describe('two-factor-client', () => {
       ).resolves.toEqual({ codes: ['A'] });
       expect(stub.lastCall()).toMatchObject({
         method: 'post',
-        path: '/auth/account/2fa/recovery-codes',
+        path: '/auth/account/two-factor/recovery-codes',
         params: { body: { password: 'secret' } }
       });
     });

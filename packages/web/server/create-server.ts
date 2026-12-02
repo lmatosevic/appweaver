@@ -8,11 +8,12 @@ import fastifyStatic from '@fastify/static';
 import fastifyMultipart from '@fastify/multipart';
 import { fastifyRequestContext } from '@fastify/request-context';
 import {
+  appConfig,
   createLogger,
   Database,
+  isDevelopmentEnvironment,
   PLUGIN,
-  ROUTE,
-  textToBytes
+  ROUTE
 } from '@appweaver/common';
 import {
   storageConfig,
@@ -54,6 +55,7 @@ import { requestValidation } from './request-validation';
 import { referencedSerializer } from './response-serialization';
 import schemas from './schemas';
 import swagger from './swagger';
+import { trackRoutes } from './route-registry';
 
 /**
  * Creates and configures a new server instance.
@@ -92,7 +94,7 @@ export function createServer(): Server {
       caseSensitive: false
     },
     trustProxy: serverConfig.TRUST_PROXY,
-    bodyLimit: textToBytes(serverConfig.BODY_MAX_SIZE),
+    bodyLimit: serverConfig.BODY_MAX_SIZE,
     logController: new LogController({
       disableRequestLogging: !serverConfig.REQUEST_LOGGING_ENABLED
     }),
@@ -114,13 +116,23 @@ export function createServer(): Server {
   }
 
   // Register CORS rules
+  if (
+    corsConfig.ORIGIN.includes('*') &&
+    !isDevelopmentEnvironment(appConfig.ENV)
+  ) {
+    loggerInstance.warn(
+      { env: appConfig.ENV },
+      'CORS allows any origin: set cors.origin to the origins of the clients'
+    );
+  }
   server.register(fastifyCors, {
     // @fastify/cors matches a '*' inside a list literally, so it goes alone
     origin: corsConfig.ORIGIN.includes('*') ? '*' : corsConfig.ORIGIN,
     methods: corsConfig.METHODS,
     allowedHeaders: corsConfig.ALLOWED_HEADERS,
     exposedHeaders: corsConfig.EXPOSED_HEADERS,
-    maxAge: corsConfig.MAX_AGE,
+    // In seconds, the unit of Access-Control-Max-Age
+    maxAge: Math.floor(corsConfig.MAX_AGE / 1000),
     credentials: corsConfig.CREDENTIALS
   });
 
@@ -193,6 +205,8 @@ export function createServer(): Server {
 
   // Keep the error responses out of the compiled serializers of every route
   server.addHook('onRoute', stashErrorResponses);
+  // The routes `weaver routes` lists
+  trackRoutes(server);
 
   // Register swagger documentation and UI. Must be registered after
   // loadResources and before any route registration

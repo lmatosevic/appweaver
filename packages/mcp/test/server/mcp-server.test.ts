@@ -1,4 +1,5 @@
-import { FormatRegistry, Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
+import { Format } from 'typebox/format';
 import {
   AiError,
   configOverrides,
@@ -185,7 +186,7 @@ describe('mcp-server', () => {
 
     test('checks the string formats of the arguments', async () => {
       // No format is registered until a validation needs them
-      FormatRegistry.Clear();
+      Format.Reset();
       const handler = jest.fn(() => 'ok');
       createMcpTool({
         name: 'schedule',
@@ -208,7 +209,7 @@ describe('mcp-server', () => {
       expect(valid.isError).toBeFalsy();
       expect(handler).toHaveBeenCalledTimes(1);
       expect(JSON.parse(invalid.content[0].text).details.errors).toEqual([
-        expect.stringContaining("/at: Expected string to match 'date-time'")
+        expect.stringContaining('/at: must match format "date-time"')
       ]);
     });
 

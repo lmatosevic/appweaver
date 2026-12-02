@@ -3,6 +3,7 @@ import { createRoutes } from '@appweaver/web';
 // Anyone reads the entries, they are written only through the inbox
 export default createRoutes({
   modelName: 'Entry',
+  actions: ['find', 'query', 'aggregate', 'delete', 'export'],
   find: {
     public: true
   },
@@ -11,12 +12,6 @@ export default createRoutes({
   },
   aggregate: {
     public: true
-  },
-  create: {
-    exclude: true
-  },
-  update: {
-    exclude: true
   },
   delete: {
     roles: ['Admin']

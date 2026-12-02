@@ -5,7 +5,7 @@ import { generatePrismaSchema } from '../generate';
 import {
   assertEnv,
   assertPathInside,
-  geoStorage,
+  spatialStorage,
   importPackage,
   loadModels,
   rimrafPath,
@@ -117,7 +117,7 @@ export function testingCommand(program: Command): void {
         clientPath,
         quiet,
         seriesInDatabase(modules),
-        geoStorage(models, spatialProvider)
+        spatialStorage(models, spatialProvider)
       );
       if (generateStatus !== 0) {
         console.error('Failed to generate Prisma schema');

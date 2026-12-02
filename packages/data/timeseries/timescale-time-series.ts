@@ -214,7 +214,7 @@ export class TimescaleTimeSeries extends DatabaseTimeSeries {
     tx: any,
     model: SeriesModel,
     policy: Policy,
-    duration: string,
+    duration: string | number | undefined,
     option: string
   ): Promise<void> {
     const table = this.regclass(model.table);
@@ -238,9 +238,10 @@ export class TimescaleTimeSeries extends DatabaseTimeSeries {
   }
 }
 
-/** The interval of a duration in seconds, checked to be one. */
-function interval(duration: string, option: string): string {
-  const seconds = parseDuration(duration);
+/** The interval of a duration, a string or the milliseconds of the config, checked to be one of whole seconds. */
+function interval(duration: string | number, option: string): string {
+  const seconds =
+    typeof duration === 'number' ? duration / 1000 : parseDuration(duration);
   if (!seconds || !Number.isInteger(seconds)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,

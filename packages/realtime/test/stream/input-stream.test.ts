@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides, ErrorCode } from '@appweaver/common';
 import { InputStream, inputSettings } from '../../stream/input-stream';
 
@@ -35,7 +35,7 @@ describe('input-stream', () => {
           codec: 'json',
           mimeType: 'application/json',
           chunk,
-          maxBytes: '2KB'
+          maxSize: '2KB'
         })
       ).toEqual({
         codec: 'json',
@@ -122,7 +122,7 @@ describe('input-stream', () => {
     });
 
     test('refuses the chunks beyond its limit', async () => {
-      const input = new InputStream(inputSettings({ maxBytes: '10B' }));
+      const input = new InputStream(inputSettings({ maxSize: '10B' }));
 
       input.push('a', 6);
       await input[Symbol.asyncIterator]().next();

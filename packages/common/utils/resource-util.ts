@@ -1,4 +1,3 @@
-import { TSchema } from '@sinclair/typebox';
 import {
   RESOURCE_AUTH,
   RESOURCE_MODEL_RELINK,
@@ -24,6 +23,9 @@ import {
 import { IResourceService } from '../interfaces';
 import { isArray, isConstructor, isPlainObject } from './type-util';
 import { capitalize } from './string-util';
+import { TSchema } from 'typebox';
+import { SchemaNode } from './schema-util';
+import { parseDurationMs } from './unit-util';
 
 /**
  * Maps every resource model schema name suffix to the {@link ResourceModel}
@@ -53,30 +55,152 @@ export const resourceModelProps: Record<
 };
 
 /**
- * Removes the `target` and `parameters` a TypeBox module leaves on a computed type it evaluated, i.e. the `Omit`
- * of the `omit` of a relation output, so the schema registered with the server and published in the OpenAPI document
- * holds only JSON Schema keywords. The schema is changed in place.
+ * Links the schemas of the models, each referencing the others by name: every schema becomes `{ $defs, $ref }`, the
+ * `$defs` holding every schema under its name and `$id`, shared by all of them, so a reference stays a reference (the
+ * OpenAPI document and the serializers name the models). The `Omit`, `Pick`, `Partial` and `Required` of a reference
+ * (`Type.Omit(Type.Ref('UserSingle'), ['email'])`, deferred by TypeBox) are evaluated over the schema it references.
  *
- * @param {TSchema} schema - A schema imported from the module of the models.
- * @return {TSchema} The same schema.
+ * @param {Record<string, TSchema>} schemas - The schemas, by name.
+ * @return {Record<string, SchemaNode>} The linked schemas, by name.
  */
-export function removeComputedKeywords<T extends TSchema>(schema: T): T {
-  const visit = (node: unknown, seen: Set<object>): void => {
-    if (!node || typeof node !== 'object' || seen.has(node)) {
-      return;
+export function linkSchemas(
+  schemas: Record<string, TSchema>
+): Record<string, SchemaNode> {
+  const defs: Record<string, SchemaNode> = {};
+  const resolving = new Set<string>();
+
+  const definition = (name: string): SchemaNode | undefined => {
+    if (defs[name] || !(name in schemas)) {
+      return defs[name];
     }
-    seen.add(node);
-    const value = node as Record<string, unknown>;
-    if (typeof value.target === 'string' && isArray(value.parameters)) {
-      delete value.target;
-      delete value.parameters;
+    if (resolving.has(name)) {
+      return undefined;
     }
-    for (const child of Object.values(value)) {
-      visit(child, seen);
-    }
+    resolving.add(name);
+    defs[name] = { ...evaluate(schemas[name]), $id: name };
+    resolving.delete(name);
+    return defs[name];
   };
-  visit(schema, new Set());
-  return schema;
+
+  // A node is copied only when a deferred action below it is evaluated, so the
+  // others keep their symbol keys (the resource name of a model)
+  const evaluate = (node: unknown): any => {
+    if (isArray(node)) {
+      const items = node.map(evaluate);
+      return items.some((item, index) => item !== node[index]) ? items : node;
+    }
+    if (!isPlainObject(node)) {
+      return node;
+    }
+    const schema = node as SchemaNode;
+    if (schema.type === 'deferred' && typeof schema.action === 'string') {
+      return evaluateDeferred(schema, (target) => {
+        const evaluated = evaluate(target);
+        return typeof evaluated?.$ref === 'string'
+          ? definition(evaluated.$ref)
+          : evaluated;
+      });
+    }
+    let copy: SchemaNode | undefined;
+    for (const [key, value] of Object.entries(schema)) {
+      const evaluated = evaluate(value);
+      if (evaluated !== value) {
+        copy ??= { ...schema };
+        copy[key] = evaluated;
+      }
+    }
+    return copy ?? schema;
+  };
+
+  for (const name of Object.keys(schemas)) {
+    definition(name);
+  }
+
+  return Object.fromEntries(
+    Object.keys(schemas).map((name) => [name, { $defs: defs, $ref: name }])
+  );
+}
+
+/** Evaluates a deferred action of TypeBox over an object schema. */
+function evaluateDeferred(
+  schema: SchemaNode,
+  resolve: (target: unknown) => SchemaNode | undefined
+): SchemaNode {
+  const [target, keys] = schema.parameters as [unknown, unknown];
+  const object = resolve(target);
+  if (object?.type !== 'object') {
+    throw new Error(
+      `Cannot evaluate ${schema.action} of a schema that is not an object`
+    );
+  }
+
+  const properties: Record<string, SchemaNode> = { ...object.properties };
+  let required: string[] = object.required ?? [];
+  const names = deferredKeys(keys);
+  switch (schema.action) {
+    case 'Omit':
+      names.forEach((name) => delete properties[name]);
+      required = required.filter((name) => !names.includes(name));
+      break;
+    case 'Pick':
+      for (const name of Object.keys(properties)) {
+        if (!names.includes(name)) {
+          delete properties[name];
+        }
+      }
+      required = required.filter((name) => names.includes(name));
+      break;
+    case 'Partial':
+      required = [];
+      break;
+    case 'Required':
+      required = Object.keys(properties);
+      break;
+    default:
+      throw new Error(`Cannot evaluate ${schema.action} of a schema`);
+  }
+
+  const {
+    $id: _,
+    $defs: __,
+    properties: ___,
+    required: ____,
+    ...options
+  } = object;
+  // The options set on the deferred node itself, i.e. the `nullable` of a nullable relation
+  const {
+    type: _type,
+    action: _action,
+    parameters: _parameters,
+    options: deferredOptions,
+    ...extra
+  } = schema;
+  return {
+    ...options,
+    ...deferredOptions,
+    ...extra,
+    type: 'object',
+    properties,
+    ...(required.length ? { required } : {})
+  };
+}
+
+/** The property names of the keys of a deferred `Omit` or `Pick`: a literal, a union of literals or a list. */
+function deferredKeys(keys: unknown): string[] {
+  if (isArray(keys)) {
+    return keys.flatMap(deferredKeys);
+  }
+  const schema = (keys ?? {}) as SchemaNode;
+  if (isArray(schema.anyOf)) {
+    return schema.anyOf.flatMap(deferredKeys);
+  }
+  if (isArray(schema.enum)) {
+    return schema.enum.map(String);
+  }
+  if ('const' in schema) {
+    return [String(schema.const)];
+  }
+  return typeof keys === 'string' ? [keys] : [];
 }
 
 /**
@@ -88,7 +212,7 @@ export function removeComputedKeywords<T extends TSchema>(schema: T): T {
  * @return {string | undefined} The annotated resource name, or `undefined` when
  * no schema was given or the schema carries no resource name.
  */
-export function extractResourceName(schema?: TSchema): string | undefined {
+export function extractResourceName(schema?: SchemaNode): string | undefined {
   if (!schema) {
     return undefined;
   }
@@ -118,9 +242,9 @@ export function extractResourceName(schema?: TSchema): string | undefined {
  * schema, or `undefined` when no schema was given or the property does not exist.
  */
 export function extractSchemaProperties(
-  schema?: TSchema,
+  schema?: SchemaNode,
   key?: string
-): TSchema | undefined {
+): SchemaNode | undefined {
   if (!schema) {
     return undefined;
   }
@@ -143,7 +267,7 @@ export function extractSchemaProperties(
 
   // Nullable single relation and file fields are wrapped in a union with null
   if (isArray(field['anyOf'])) {
-    const ref = field['anyOf'].find((entry: TSchema) => '$ref' in entry)?.[
+    const ref = field['anyOf'].find((entry: SchemaNode) => '$ref' in entry)?.[
       '$ref'
     ];
     return ref ? defs?.[ref] : undefined;
@@ -337,7 +461,23 @@ export type ReferencingRelation = {
 export function hasSoftDelete(
   config?: Pick<ResourceModelConfig, 'softDelete'>
 ): boolean {
-  return config?.softDelete === true;
+  return !!config?.softDelete;
+}
+
+/**
+ * How long a model keeps its soft deleted records before the `softDeletePurge` maintenance job removes them.
+ *
+ * @param {ResourceModelConfig} [config] - The model configuration.
+ * @return {number | undefined} The milliseconds of its `softDelete.purgeAfter`, `undefined` when they are kept.
+ */
+export function softDeletePurgeAfter(
+  config?: Pick<ResourceModelConfig, 'softDelete'>
+): number | undefined {
+  const purgeAfter =
+    typeof config?.softDelete === 'object'
+      ? config.softDelete.purgeAfter
+      : undefined;
+  return purgeAfter === undefined ? undefined : parseDurationMs(purgeAfter);
 }
 
 /**

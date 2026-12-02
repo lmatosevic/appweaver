@@ -1,6 +1,6 @@
 import {
   createLogger,
-  geoDistance,
+  spatialDistance,
   geometryDistance,
   GeoLineString,
   GeoPoint,
@@ -216,7 +216,7 @@ async function applyPing(
       position: point,
       heading:
         ping.heading ??
-        (previousPosition && geoDistance(previousPosition, position) > 1
+        (previousPosition && spatialDistance(previousPosition, position) > 1
           ? round(bearing(previousPosition, position), 1)
           : vehicle.heading),
       speed: ping.speed,
@@ -346,7 +346,7 @@ async function checkRoute(
   const reached = route.stops.filter(
     (stop) =>
       !trip.visitedStopIds.includes(stop.id) &&
-      geoDistance((stop.location as GeoPoint).coordinates, position) <=
+      spatialDistance((stop.location as GeoPoint).coordinates, position) <=
         stop.radiusMeters
   );
   for (const stop of reached) {

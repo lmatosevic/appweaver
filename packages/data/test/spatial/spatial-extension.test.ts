@@ -29,7 +29,7 @@ describe('spatial-extension', () => {
     createModel({
       name: 'Store',
       scalars: { name: { type: 'string' } },
-      geo: {
+      spatial: {
         location: { type: 'point' },
         area: { type: 'polygon', required: false }
       },
@@ -126,14 +126,14 @@ describe('spatial-extension', () => {
       });
     });
 
-    test('passes the queries of a model without geo fields through', async () => {
+    test('passes the queries of a model without spatial fields through', async () => {
       const { args } = await run('Owner', 'count', { where: { id: 1 } }, 3);
       expect(args).toEqual({ where: { id: 1 } });
     });
   });
 });
 
-describe('spatial-extension of a model without geo fields', () => {
+describe('spatial-extension of a model without spatial fields', () => {
   test('passes its queries through', async () => {
     resetContext();
     const query = jest.fn(async (args: any) => args);

@@ -1,5 +1,5 @@
 import { isIPv4, isIPv6 } from 'node:net';
-import { FormatRegistry } from '@sinclair/typebox';
+import { Format } from 'typebox/format';
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME = /^(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:z|[+-](\d{2}):?(\d{2}))$/i;
@@ -63,15 +63,18 @@ export const schemaFormats: Readonly<
   password: () => true
 };
 
+// The formats TypeBox checks out of the box, replaced by those of `schemaFormats`.
+const builtinFormats = new Map(Format.Entries());
+
 /**
- * Registers the `schemaFormats` in the `FormatRegistry` of TypeBox, which checks none by default, so a schema with a
- * `format` passes `Value.Check` and `TypeCompiler`. A format registered already is kept, so the one of an application
- * wins.
+ * Registers the `schemaFormats` in the format registry of TypeBox, so `Value.Check` and `Compile` check a `format` like
+ * the HTTP routes do. A format an application registered already is kept, so the one of the application wins.
  */
 export function registerSchemaFormats(): void {
   for (const [name, check] of Object.entries(schemaFormats)) {
-    if (!FormatRegistry.Has(name)) {
-      FormatRegistry.Set(name, check);
+    const current = Format.Get(name);
+    if (!current || current === builtinFormats.get(name)) {
+      Format.Set(name, check);
     }
   }
 }
