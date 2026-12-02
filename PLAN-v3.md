@@ -2,6 +2,7 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
+> **Revision 25**: phase 5 done (`v3/phase-5-modules`): V3-MCP-01, V3-CLIENT-01..03 and the rest of V3-QA-01.
 > **Revision 24**: phases 2, 3 and 4 done (`v3/phase-2-toolchain`, `v3/phase-3-conventions`, `v3/phase-4-data-model`),
 > each phase merged into the next; the results of each CR are recorded in its phase below.
 > **Revision 23**: phase 4 started on `v3/phase-4-data-model` (V3-WEB-04, V3-DATA-04, V3-DATA-06, V3-DATA-03,
@@ -1542,7 +1543,11 @@ phase 1b first:
 | V3-WEB-05   | The database security store writes a failed validation only over the state it read (its expiration moved back a millisecond as the version) and validates again over a concurrent one; the memory store validates under a lock of the `Memory`. Every wrong code of parallel guesses is counted |
 | V3-WEB-06   | The avatar download resolves the host itself, refuses it when any address is private, and connects to the checked address (an undici `Agent` with its `lookup`, `undici` 7.30.2 as Node 24 bundles), so a second resolution cannot rebind it |
 | V3-DATA-10  | The type of an upload read from its first 512 bytes (images, PDF, archives, media, executables, HTML and SVG): a contradicting content rejected with `FILE_UNSUPPORTED_TYPE`, `application/octet-stream` taking the content's type, a container keeping its declared name, a content without a signature its declared type |
-| V3-MCP-01, V3-CLIENT-01..03 | **Open**, with the package reviews of section 7 (gate 5 per package) |
+| V3-MCP-01   | The protocol `2026-07-28` beside `2025-11-25`, `2025-06-18` and `2025-03-26`: a stateless client sends its version with every request, in the `MCP-Protocol-Version` header (`400` when unsupported) or the `io.modelcontextprotocol/protocolVersion` key of `_meta` (a JSON-RPC `-32602` error listing the supported versions), without `initialize`, which older clients keep. `iss` was already sent and advertised (RFC 9207) |
+| V3-CLIENT-01 | The types in their own file by default (`client.types.ts`, `<output>.types.ts`), re-exported by the client; a single file when `--types-path` is the output path |
+| V3-CLIENT-02 | A resource client lists its omitted operations, or its used ones (`{ only: [...] }`) when shorter; the file and time series operations of a model without them are left out by `InapplicableOperations` of the library, the module type holding only the kinds of types the resource has |
+| V3-CLIENT-03 | The types of a resource equal to another one derived from it (`Replace` and `RelationCreate` as `Create`, `Update` as `Partial<Create>`, `Multiple` as `Single` or `Omit<Single, ...>`, `ExportRequest` as `Pick<QueryRequest, ...>`), `paths` keeping the custom routes only and the error codes of the others (`routeErrors`, the shared sets named once), doc comments opt-in (`--comments`). `movies-client.ts`: 7,429 lines to 2,276 (143 + 2,133); the 129 shared types and the 69 `RouteErrorCode`s mutually assignable to the old ones; the type check of the sample examples 0.32 s to 0.28 s, 11,867 types to 5,826 |
+| V3-QA-01    | The rest of the edge cases, each with a test where none existed: a deleted role in use, a unicode file name kept and served in UTF-8, a time series point written late (the contract suite of every driver). Already covered: the bulk rollback, the cascades of a deleted user, the soft deleted relations, the failed upload removing its stored files, the antimeridian, the refresh reuse. Left out: `in` lists beyond 2,100 on SQL Server and `SIGTERM` during a transaction, which need the database servers and the process harness of phase 6 |
 
 ### Phase 6: Performance
 
@@ -1701,7 +1706,8 @@ V3-PROC-01, V3-PROC-02, V3-PERF-01, V3-PERF-02, V3-TOOL-00. **Done in phase 1** 
 phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v3/phase-2-toolchain`): V3-TOOL-01
 (the config cleanup, TypeScript staying 5.9), V3-TOOL-02, V3-TOOL-03, V3-TOOL-05, V3-TOOL-08, V3-SEC-06; V3-TOOL-06 open. **Done in phase 4** (`v3/phase-4-data-model`): V3-WEB-04, V3-DATA-04,
 V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
-(`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10. Effort: S < 1 day, M days, L a week, XL more.
+(`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10, V3-MCP-01, V3-CLIENT-01..03,
+V3-QA-01 (the rest). Effort: S < 1 day, M days, L a week, XL more.
 
 | ID            | Title                                                                    | Phase | Prio | Effort | Breaking       |
 |---------------|--------------------------------------------------------------------------|-------|------|--------|----------------|
