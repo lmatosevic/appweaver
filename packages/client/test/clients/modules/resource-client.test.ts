@@ -148,7 +148,7 @@ describe('resource-client', () => {
       await resource.aggregate({
         select: { views: { sum: true } },
         dateField: 'createdAt',
-        step: 2
+        interval: '1d'
       });
 
       expect(stub.lastCall()).toMatchObject({
@@ -158,7 +158,7 @@ describe('resource-client', () => {
       expect(stub.lastCall().params.params.query).toEqual({
         select: '{"views":{"sum":true}}',
         dateField: 'createdAt',
-        step: 2
+        interval: '1d'
       });
     });
 

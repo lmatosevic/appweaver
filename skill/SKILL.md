@@ -747,7 +747,10 @@ alias emitted per model and validated over HTTP against a generated `<Model>Quer
 ### Aggregating
 
 `aggregate` takes a single options object, the same shape as the `POST /aggregate` body: `select`, `filter`,
-`dateField` (default `createdAt`), `from`, `to`, `step`, and `safeIncrement`. The required `select` holds the operators
+`dateField` (default `createdAt`), `from` (inclusive), `to` (exclusive), and `interval`. Without `from` and `to` the
+whole filter is aggregated; without `interval` only the `total`, `items` being empty. An `interval` is an amount and a
+unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (`'1d'`), its periods starting at `from` or at the earliest record
+(truncated to the unit), at most `resource.aggregateMaxPeriods` (1000). The required `select` holds the operators
 to apply per field. Only the numeric fields (`count`, `sum`, `avg`, `min`, `max`, `first`, `last`), the date fields (all
 but `sum` and `avg`), and the numeric `id` and audit fields of the model can be aggregated:
 
@@ -759,13 +762,15 @@ await injectService('Post').aggregate({
   },
   dateField: 'createdAt',
   from: '2026-01-01T00:00:00.000Z',
-  to: '2026-01-08T00:00:00.000Z'
+  to: '2026-01-08T00:00:00.000Z',
+  interval: '1d'
 });
 ```
 
-`first` and `last` take the value held by the earliest and the latest record of a period, ordered by the aggregated
-`dateField` (ties broken by `id`). The database cannot aggregate them, so each period requesting them costs up to two
-additional queries, skipped for the periods holding no record.
+The aggregate runs in one SQL statement grouping the records by period. A filter it cannot express in SQL (a relation,
+JSON or list filter) runs one Prisma aggregation per period instead, in a transaction. `first` and `last` take the
+value held by the earliest and the latest record of a period, ordered by the aggregated `dateField` (ties broken by
+`id`).
 
 Any other field (string, boolean, enum, JSON, array, hidden, virtual, or a relation), an operator its type does not
 support, an empty selection, or a `dateField` that is not a date field is rejected with a `RESOURCE_INVALID_AGGREGATE`

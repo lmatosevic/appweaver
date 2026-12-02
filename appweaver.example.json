@@ -97,7 +97,8 @@
       "filterMaxDepth": 5,
       "filterMaxListValues": 1000,
       "countLimit": 10000,
-      "maxOffset": 10000
+      "maxOffset": 10000,
+      "aggregateMaxPeriods": 1000
     },
     "export": {
       "csvDelimiter": ";",

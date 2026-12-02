@@ -1,5 +1,6 @@
 import { TObject, TSchema, Type } from 'typebox';
 import {
+  AGGREGATE_INTERVAL_PATTERN,
   camelToSnakeCase,
   RealtimeAccess,
   ResourceMcpAction,
@@ -155,17 +156,31 @@ function resourceTool(
     }
     case 'aggregate':
       return tool(
-        `Aggregates the ${model.name} records over a date range, optionally in steps`,
+        `Aggregates the ${model.name} records, as a total and per period of an interval`,
         Type.Object({
           select: aggregateSchema(visible),
           filter: Type.Optional(filterSchema(visible)),
           dateField: Type.Optional(
             Type.String({ description: 'The date field of the range' })
           ),
-          from: Type.Optional(Type.String({ format: 'date-time' })),
-          to: Type.Optional(Type.String({ format: 'date-time' })),
-          step: Type.Optional(
-            Type.Integer({ minimum: 1, description: 'Seconds per step' })
+          from: Type.Optional(
+            Type.String({
+              format: 'date-time',
+              description: 'The start of the range, inclusive'
+            })
+          ),
+          to: Type.Optional(
+            Type.String({
+              format: 'date-time',
+              description: 'The end of the range, exclusive'
+            })
+          ),
+          interval: Type.Optional(
+            Type.String({
+              pattern: AGGREGATE_INTERVAL_PATTERN,
+              description:
+                'The length of a period, i.e. 1h, 1d, 1w, 1mo, 1y; without it, only the total'
+            })
           )
         }),
         (args) => service().aggregate(args)

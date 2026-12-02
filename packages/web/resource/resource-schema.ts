@@ -1,5 +1,6 @@
 import { TSchema, Type } from 'typebox';
 import {
+  AGGREGATE_INTERVAL_PATTERN,
   AnyJson,
   AuthType,
   BulkRouteConfig,
@@ -71,10 +72,20 @@ export const QueryResponseData = Type.Object({
 // The select and dateField properties are declared per model instead, since
 // they reference the aggregatable fields of the aggregated resource
 export const AggregateRequestData = Type.Object({
-  from: Type.Optional(StringDate()),
-  to: Type.Optional(StringDate()),
-  step: Type.Optional(Type.Integer({ minimum: 1, example: 3600 })),
-  safeIncrement: Type.Optional(Type.Boolean({ example: true }))
+  from: Type.Optional(
+    StringDate({ description: 'The start of the range, inclusive' })
+  ),
+  to: Type.Optional(
+    StringDate({ description: 'The end of the range, exclusive' })
+  ),
+  interval: Type.Optional(
+    Type.String({
+      pattern: AGGREGATE_INTERVAL_PATTERN,
+      description:
+        'The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total',
+      example: '1d'
+    })
+  )
 });
 
 // The fields of a result follow the selection of the request, so they are left

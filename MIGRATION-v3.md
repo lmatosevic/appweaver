@@ -26,7 +26,7 @@ startup.
 | [8. Secure defaults](#8-secure-defaults)                                    | V3-CONV-04   | JWT, redirects, CORS, body size  | done    |
 | [9. `database.keepTables`](#9-databasekeeptables)                           | V3-CONV-05   | `KEEP_DATABASE_TABLE` keys       | done    |
 | [10. Total count and offsets](#10-total-count-and-offsets)                  | V3-CONV-06   | `query` clients                  | done    |
-| [11. Aggregates](#11-aggregates)                                            | V3-CONV-07   | `aggregate` clients              | pending |
+| [11. Aggregates](#11-aggregates)                                            | V3-CONV-07   | `aggregate` clients              | done    |
 | [12. Full names instead of abbreviations](#12-full-names-instead-of-abbreviations) | V3-CONV-08 | Config, routes, codes, types | pending |
 | [13. Duplicate models, services, policies and routes](#13-duplicate-models-services-policies-and-routes) | V3-DATA-01 | Projects redefining a framework model | pending |
 | [14. The system context of the application's own calls](#14-the-system-context-of-the-applications-own-calls) | V3-DATA-06 | Policies | pending |
@@ -427,8 +427,34 @@ database is known to answer them fast.
 
 ## 11. Aggregates
 
-_pending_ (V3-CONV-07, D10): `aggregate` without `from` and `to` covers the whole range of its filter instead of the
-last 7 days, and `interval` is required for periods.
+**What changed** (V3-CONV-07, D10, F20): `aggregate` runs one SQL statement grouping the records by period, instead of
+one query per period. Its range and periods are explicit:
+
+| Option          | 2.x                                                     | 3.0                                                        |
+|-----------------|---------------------------------------------------------|------------------------------------------------------------|
+| `from`, `to`    | the last 7 days without them                            | every record of the filter without them                    |
+| periods         | always, a unit derived from the range length            | only with `interval`, `items: []` without                  |
+| `step`          | a number of the derived unit (or of seconds)            | removed: `interval`, an amount and a unit (`'1d'`, `'3mo'`) |
+| `safeIncrement` | the derived unit (`true`) or seconds (`false`)          | removed: `s`, `m`, `h` are exact, `d` and longer calendar  |
+| `items[].date`  | the median of the period (its start for one unit)       | the start of the period                                    |
+| periods         | unbounded                                               | at most `resource.aggregateMaxPeriods` (1000)              |
+
+Without `from`, the periods of an `interval` start at the earliest record of the filter, truncated to the unit. A
+filter the statement cannot express (a relation, JSON or list filter) still runs one Prisma aggregation per period.
+
+**Who is affected**: clients calling `aggregate` without `from` and `to`, or reading `items` without passing `step`,
+and every caller of `step` and `safeIncrement`.
+
+**Before**: `POST /posts/aggregate { "select": { "views": { "sum": true } } }` sums the views of the last 7 days, with
+7 daily items.
+
+**After**: the same request sums the views of every post, with no items;
+`{ "select": { "views": { "sum": true } }, "from": "2026-01-01", "to": "2026-01-08", "interval": "1d" }` gives the
+7 daily items.
+
+**Steps**: send `from` and `to` where the 7-day window was relied on; replace `step` with `interval` (`step: 3600` with
+`safeIncrement: false` is `interval: '1h'`, a step of one derived unit is `'1d'`, `'1mo'`, ...); regenerate the typed
+clients (`weaver-client generate`).
 
 ## 12. Full names instead of abbreviations
 

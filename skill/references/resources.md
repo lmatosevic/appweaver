@@ -1098,7 +1098,7 @@ The created service exposes the following methods:
 
 `query` takes the options `filter`, `page` (default `1`), `size` (default `50`), `sort` (default `-createdAt`),
 `cursor`, and `totalCount` (default `false`), and `aggregate` the options `select` (required), `filter`, `dateField`
-(default `createdAt`), `from`, `to`, `step`, and `safeIncrement` (default `true`). Both are the same shape as the bodies
+(default `createdAt`), `from`, `to`, and `interval` (see [Aggregate selection](#aggregate-selection)). Both are the same shape as the bodies
 of the `POST /query` and `POST /aggregate` routes, and as the query parameters of their GET variants:
 
 ```ts
@@ -1378,13 +1378,26 @@ date scalars of the model together with its numeric `id` and audit fields:
   },
   "dateField": "createdAt",
   "from": "2026-01-01T00:00:00.000Z",
-  "to": "2026-01-08T00:00:00.000Z"
+  "to": "2026-01-08T00:00:00.000Z",
+  "interval": "1d"
 }
 ```
 
+**The range and the periods**: `from` is inclusive and `to` exclusive, on the `dateField`. Without them the aggregate
+covers every record of the filter. `interval` splits the range into periods, an amount and a unit of `s`, `m`, `h`,
+`d`, `w`, `mo` or `y` (`'15m'`, `'1d'`, `'3mo'`), the calendar units (`d` and longer) in the local time of the server,
+keeping the time of day across daylight saving time changes. Without `from` the periods start at the earliest record
+of the filter truncated to the unit, without `to` they end after the latest one, and a filter matching no record
+answers no period. Without `interval` the response holds the `total` only (`items: []`). A range of more than
+`resource.aggregateMaxPeriods` periods (1000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
+
+**One statement**: the aggregate runs as one SQL statement, the records grouped by period, the total in a row of its
+own, and `first` and `last` taken with window functions. A filter it cannot express in SQL (a relation, a JSON or a list
+filter) falls back to one Prisma aggregation per period in a transaction, with up to two extra queries per non-empty
+period for `first` and `last`.
+
 **`first` and `last`** take the value held by the earliest and the latest record of a period, ordered by the aggregated
-`dateField` (ties broken by `id`), or `null` for a period holding no record. The database cannot aggregate them, so each
-non-empty period requesting them costs up to two extra queries.
+`dateField` (ties broken by `id`), or `null` for a period holding no record.
 
 Any other field, an operator its field kind does not support, and an empty selection are rejected with a `400` error.
 Over HTTP the selection is also validated against a generated per-model `<Model>AggregateSelect` schema. The `dateField`
@@ -1427,7 +1440,7 @@ const resp = {
 
 // Each AggregateResult:
 const result = {
-  date: 'Date',
+  date: 'Date', // the start of the period
   result: {
     [field]: {
       count: 123,

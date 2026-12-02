@@ -1140,8 +1140,7 @@ describe('resource-routes', () => {
             dateField: 'publishedAt',
             from: '2026-01-01T00:00:00.000Z',
             to: '2026-02-01T00:00:00.000Z',
-            step: '2',
-            safeIncrement: 'false'
+            interval: '1d'
           })}`
         );
 
@@ -1153,8 +1152,7 @@ describe('resource-routes', () => {
           dateField: 'publishedAt',
           from: '2026-01-01T00:00:00.000Z',
           to: '2026-02-01T00:00:00.000Z',
-          step: 2,
-          safeIncrement: false
+          interval: '1d'
         });
       });
 

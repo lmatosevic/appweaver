@@ -33,3 +33,6 @@ export const CRUD_ACTIONS = [
   'replace',
   'delete'
 ] as const;
+
+/** The pattern of an aggregate interval: an amount and a unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (`'1d'`). */
+export const AGGREGATE_INTERVAL_PATTERN = '^[1-9][0-9]*(s|m|h|d|w|mo|y)$';

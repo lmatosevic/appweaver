@@ -4994,23 +4994,24 @@ export type MovieAggregateRequest = {
    */
   dateField?: MovieAggregateRequestDateField;
   /**
+   * @description The start of the range, inclusive
    * @format date-time
    *
    * @example 2026-03-24T16:35:09.521Z
    */
   from?: string;
   /**
+   * @description The end of the range, exclusive
    * @format date-time
    *
    * @example 2026-03-24T16:35:09.521Z
    */
   to?: string;
   /**
-   * @minimum 1
-   * @example 3600 */
-  step?: number;
-  /** @example true */
-  safeIncrement?: boolean;
+   * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
+   * @example 1d
+   */
+  interval?: string;
 };
 
 export type MovieAggregateResponse = {
@@ -6136,23 +6137,24 @@ export type ReviewAggregateRequest = {
    */
   dateField?: ReviewAggregateRequestDateField;
   /**
+   * @description The start of the range, inclusive
    * @format date-time
    *
    * @example 2026-03-24T16:35:09.521Z
    */
   from?: string;
   /**
+   * @description The end of the range, exclusive
    * @format date-time
    *
    * @example 2026-03-24T16:35:09.521Z
    */
   to?: string;
   /**
-   * @minimum 1
-   * @example 3600 */
-  step?: number;
-  /** @example true */
-  safeIncrement?: boolean;
+   * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
+   * @example 1d
+   */
+  interval?: string;
 };
 
 export type ReviewAggregateResponse = {
@@ -6518,23 +6520,24 @@ export type UserAggregateRequest = {
    */
   dateField?: UserAggregateRequestDateField;
   /**
+   * @description The start of the range, inclusive
    * @format date-time
    *
    * @example 2026-03-24T16:35:09.521Z
    */
   from?: string;
   /**
+   * @description The end of the range, exclusive
    * @format date-time
    *
    * @example 2026-03-24T16:35:09.521Z
    */
   to?: string;
   /**
-   * @minimum 1
-   * @example 3600 */
-  step?: number;
-  /** @example true */
-  safeIncrement?: boolean;
+   * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
+   * @example 1d
+   */
+  interval?: string;
 };
 
 export type UserAggregateResponse = {
