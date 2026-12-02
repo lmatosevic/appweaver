@@ -7,13 +7,7 @@ import fastifyHelmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import fastifyMultipart from '@fastify/multipart';
 import { fastifyRequestContext } from '@fastify/request-context';
-import {
-  createLogger,
-  Database,
-  PLUGIN,
-  ROUTE,
-  textToBytes
-} from '@appweaver/common';
+import { createLogger, Database, PLUGIN, ROUTE } from '@appweaver/common';
 import {
   storageConfig,
   cacheConfig,
@@ -86,7 +80,7 @@ export function createServer(): Server {
       caseSensitive: false
     },
     trustProxy: serverConfig.TRUST_PROXY,
-    bodyLimit: textToBytes(serverConfig.BODY_MAX_SIZE),
+    bodyLimit: serverConfig.BODY_MAX_SIZE,
     logController: new LogController({
       disableRequestLogging: !serverConfig.REQUEST_LOGGING_ENABLED
     }),
@@ -109,7 +103,8 @@ export function createServer(): Server {
     methods: corsConfig.METHODS,
     allowedHeaders: corsConfig.ALLOWED_HEADERS,
     exposedHeaders: corsConfig.EXPOSED_HEADERS,
-    maxAge: corsConfig.MAX_AGE,
+    // In seconds, the unit of Access-Control-Max-Age
+    maxAge: Math.floor(corsConfig.MAX_AGE / 1000),
     credentials: corsConfig.CREDENTIALS
   });
 

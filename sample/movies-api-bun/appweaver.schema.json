@@ -118,11 +118,32 @@
               "default": false
             },
             "retention": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": "90d"
             },
             "retentionInterval": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
               "default": "1h"
             },
             "retentionWorker": {
@@ -130,7 +151,18 @@
               "default": true
             },
             "flushInterval": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1,
               "default": "1s"
             },
             "batchSize": {
@@ -194,8 +226,17 @@
                   "default": true
                 },
                 "retention": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration"
                 }
               }
             },
@@ -207,8 +248,17 @@
                   "default": true
                 },
                 "retention": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration"
                 }
               }
             },
@@ -220,8 +270,17 @@
                   "default": true
                 },
                 "retention": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration"
                 }
               }
             },
@@ -233,8 +292,17 @@
                   "default": false
                 },
                 "retention": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration"
                 }
               }
             },
@@ -246,8 +314,17 @@
                   "default": true
                 },
                 "retention": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration"
                 }
               }
             }
@@ -273,14 +350,44 @@
               "default": 1000
             },
             "maxSize": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size"
             },
             "defaultTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 5000
             },
             "evictionGracePeriod": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 1000
             },
             "evictionStrategy": {
@@ -357,8 +464,18 @@
               ]
             },
             "maxAge": {
-              "type": "integer",
-              "default": 86400
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": "1d"
             },
             "credentials": {
               "type": "boolean",
@@ -430,11 +547,31 @@
               "default": "./database/client"
             },
             "transactionMaxWait": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 2000
             },
             "transactionTimeout": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 5000
             },
             "aiDangerousActionsEnabled": {
@@ -454,9 +591,18 @@
               "default": []
             },
             "slowQueryThreshold": {
-              "type": "integer",
-              "default": 0,
-              "minimum": 0
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 0
             },
             "provider": {
               "type": "string",
@@ -542,7 +688,17 @@
               "default": "/health"
             },
             "cacheTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 3000
             }
           }
@@ -663,19 +819,52 @@
               "default": true
             },
             "rotateSize": {
-              "type": "string",
-              "default": "100M"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
+              "default": "100MB"
             },
             "rotateMaxSize": {
-              "type": "string",
-              "default": "5G"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
+              "default": "5GB"
             },
             "rotateMaxFiles": {
               "type": "integer",
               "default": 1000
             },
             "rotateInterval": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
               "default": "1d"
             },
             "rotateCompress": {
@@ -715,7 +904,17 @@
               "default": "auto"
             },
             "maxSize": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size"
             }
           }
         },
@@ -735,22 +934,52 @@
               "type": "integer",
               "default": 0
             },
-            "keepCompletedSeconds": {
-              "type": "integer"
+            "keepCompleted": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration"
             },
             "keepFailedCount": {
               "type": "integer",
               "default": 50
             },
-            "keepFailedSeconds": {
-              "type": "integer"
+            "keepFailed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration"
             },
             "retryAttempts": {
               "type": "integer",
               "default": 3
             },
             "retryBackoff": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 3000
             },
             "retryBackoffType": {
@@ -778,7 +1007,18 @@
               "default": 1000
             },
             "window": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1,
               "default": 60000
             },
             "allowList": {
@@ -828,19 +1068,48 @@
               "default": false
             },
             "ticketTtl": {
-              "type": "integer",
-              "default": 30000,
-              "minimum": 1000
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
+              "default": 30000
             },
             "heartbeatInterval": {
-              "type": "integer",
-              "default": 25000,
-              "minimum": 1000
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
+              "default": 25000
             },
             "connectionMaxAge": {
-              "type": "integer",
-              "default": 3600000,
-              "minimum": 0
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 3600000
             },
             "maxConnections": {
               "type": "integer",
@@ -863,11 +1132,33 @@
               "minimum": 1
             },
             "maxMessageSize": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
               "default": "64KB"
             },
             "sendBufferLimit": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
               "default": "1MB"
             },
             "messageRateLimit": {
@@ -876,44 +1167,135 @@
               "minimum": 0
             },
             "streamReplayLimit": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
               "default": "256KB"
             },
             "streamHighWaterMark": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
               "default": "64KB"
             },
             "streamLinger": {
-              "type": "integer",
-              "default": 10000,
-              "minimum": 0
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 10000
             },
             "streamRelayFlushInterval": {
-              "type": "integer",
-              "default": 20,
-              "minimum": 0
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 20
             },
             "streamRelayMaxBatch": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
               "default": "64KB"
             },
             "streamRelayHeartbeat": {
-              "type": "integer",
-              "default": 5000,
-              "minimum": 100
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 100
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 100,
+              "default": 5000
             },
             "streamInputWindow": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
               "default": "256KB"
             },
-            "streamInputMaxBytes": {
-              "type": "string",
+            "streamInputMaxSize": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
               "default": "10MB"
             },
             "shutdownGracePeriod": {
-              "type": "integer",
-              "default": 30000,
-              "minimum": 0
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 30000
             }
           }
         },
@@ -974,7 +1356,17 @@
               "minimum": 1
             },
             "bulkTransactionTimeout": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 5000
             },
             "bulkReturnRecords": {
@@ -1029,11 +1421,31 @@
               "default": "/auth"
             },
             "cacheTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 300000
             },
             "authOttTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 120000
             },
             "allowedRedirectHosts": {
@@ -1057,7 +1469,17 @@
                   "default": true
                 },
                 "verifyEmailOttTtl": {
-                  "type": "integer",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
                   "default": 7200000
                 },
                 "resetPasswordEnabled": {
@@ -1065,7 +1487,17 @@
                   "default": true
                 },
                 "resetPasswordOttTtl": {
-                  "type": "integer",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
                   "default": 1800000
                 },
                 "verifyPhoneEnabled": {
@@ -1073,7 +1505,17 @@
                   "default": true
                 },
                 "verifyPhoneOttTtl": {
-                  "type": "integer",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
                   "default": 600000
                 },
                 "2fa": {
@@ -1088,7 +1530,17 @@
                       "default": false
                     },
                     "ottTtl": {
-                      "type": "integer",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration",
                       "default": 300000
                     },
                     "methods": {
@@ -1177,7 +1629,17 @@
                           "minimum": 0
                         },
                         "setupTtl": {
-                          "type": "integer",
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                            }
+                          ],
+                          "unit": "duration",
                           "default": 600000
                         }
                       }
@@ -1198,7 +1660,17 @@
                   "default": "x-api-key"
                 },
                 "maxDuration": {
-                  "type": "integer"
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration"
                 },
                 "delimiter": {
                   "type": "string",
@@ -1245,12 +1717,34 @@
                   "default": true
                 },
                 "expiresIn": {
-                  "type": "integer",
-                  "default": 604800
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "7d"
                 },
                 "refreshExpiresIn": {
-                  "type": "integer",
-                  "default": 5184000
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "60d"
                 }
               }
             },
@@ -1258,7 +1752,17 @@
               "type": "object",
               "properties": {
                 "stateTtl": {
-                  "type": "integer",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
                   "default": 600000
                 },
                 "registrationEnabled": {
@@ -1295,8 +1799,19 @@
                       "type": "string"
                     },
                     "clientSecretExpiresIn": {
-                      "type": "integer",
-                      "default": 15552000
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1000
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration",
+                      "unitMinimum": 1000,
+                      "default": "180d"
                     },
                     "authorizationParams": {
                       "type": "object",
@@ -1672,12 +2187,34 @@
               "default": "/api"
             },
             "bodyMaxSize": {
-              "type": "string",
-              "default": "100M"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
+              "default": "100MB"
             },
             "jsonBodyMaxSize": {
-              "type": "string",
-              "default": "10M"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
+              "default": "10MB"
             },
             "staticEnabled": {
               "type": "boolean",
@@ -1699,7 +2236,17 @@
               "default": []
             },
             "staticMaxAge": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": "30d"
             },
             "staticAllowedHost": {
@@ -1757,9 +2304,19 @@
               "minimum": 1
             },
             "setupTimeout": {
-              "type": "integer",
-              "default": 60000,
-              "minimum": 1
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1,
+              "default": 60000
             }
           }
         },
@@ -1784,11 +2341,31 @@
               "default": "{name}-{hash}.{extension}"
             },
             "cacheTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 86400000
             },
             "urlTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 900000
             },
             "filesRoutePrefix": {
@@ -1812,11 +2389,32 @@
                   "default": 10
                 },
                 "maxAge": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000
                 },
                 "pruneInterval": {
-                  "type": "string",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
                   "default": "1h"
                 }
               }
@@ -2009,9 +2607,18 @@
               "default": true
             },
             "accessCacheTtl": {
-              "type": "integer",
-              "default": 0,
-              "minimum": 0
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 0
             },
             "provider": {
               "type": "string",
@@ -2021,11 +2628,32 @@
               "type": "object",
               "properties": {
                 "retention": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000
                 },
                 "retentionInterval": {
-                  "type": "string",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
                   "default": "1h"
                 },
                 "retentionWorker": {
@@ -2038,21 +2666,62 @@
               "type": "object",
               "properties": {
                 "chunkInterval": {
-                  "type": "string",
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
                   "default": "7d"
                 },
                 "compressAfter": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000
                 },
                 "retention": {
-                  "type": "string",
-                  "default": ""
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000
                 },
                 "setupTimeout": {
-                  "type": "integer",
-                  "default": 60000,
-                  "minimum": 1
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1,
+                  "default": 60000
                 }
               }
             }

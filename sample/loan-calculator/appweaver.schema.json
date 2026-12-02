@@ -130,14 +130,44 @@
               "default": 1000
             },
             "maxSize": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size"
             },
             "defaultTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 5000
             },
             "evictionGracePeriod": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 1000
             },
             "evictionStrategy": {
@@ -322,19 +352,52 @@
               "default": true
             },
             "rotateSize": {
-              "type": "string",
-              "default": "100M"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
+              "default": "100MB"
             },
             "rotateMaxSize": {
-              "type": "string",
-              "default": "5G"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size",
+              "unitMinimum": 1,
+              "default": "5GB"
             },
             "rotateMaxFiles": {
               "type": "integer",
               "default": 1000
             },
             "rotateInterval": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
               "default": "1d"
             },
             "rotateCompress": {
@@ -374,7 +437,17 @@
               "default": "auto"
             },
             "maxSize": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                }
+              ],
+              "unit": "size"
             }
           }
         },
@@ -394,22 +467,52 @@
               "type": "integer",
               "default": 0
             },
-            "keepCompletedSeconds": {
-              "type": "integer"
+            "keepCompleted": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration"
             },
             "keepFailedCount": {
               "type": "integer",
               "default": 50
             },
-            "keepFailedSeconds": {
-              "type": "integer"
+            "keepFailed": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration"
             },
             "retryAttempts": {
               "type": "integer",
               "default": 3
             },
             "retryBackoff": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 3000
             },
             "retryBackoffType": {
@@ -485,11 +588,31 @@
               "default": "{name}-{hash}.{extension}"
             },
             "cacheTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 86400000
             },
             "urlTtl": {
-              "type": "integer",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
               "default": 900000
             },
             "filesRoutePrefix": {
@@ -626,9 +749,18 @@
               "default": true
             },
             "accessCacheTtl": {
-              "type": "integer",
-              "default": 0,
-              "minimum": 0
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 0
             },
             "provider": {
               "type": "string",

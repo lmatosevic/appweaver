@@ -7,8 +7,7 @@ import {
   isAppweaverError,
   McpError,
   RealtimeAccess,
-  registerSchemaFormats,
-  textToBytes
+  registerSchemaFormats
 } from '@appweaver/common';
 import { setRequestScope } from '@appweaver/core';
 import { hasPermissions, hasRoles } from '@appweaver/data';
@@ -243,7 +242,7 @@ async function callTool(
 function toResult(tool: McpTool, value: unknown): McpToolResult {
   const text =
     typeof value === 'string' ? value : (JSON.stringify(value) ?? 'null');
-  const limit = textToBytes(mcpConfig.MAX_RESULT_SIZE);
+  const limit = mcpConfig.MAX_RESULT_SIZE;
   const size = Buffer.byteLength(text);
   if (size > limit) {
     throw new McpError(

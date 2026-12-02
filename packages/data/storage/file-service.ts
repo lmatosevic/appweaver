@@ -125,19 +125,11 @@ export class FileService implements OnReady, OnDestroy {
       return;
     }
 
-    const interval = parseDuration(fileVersionsConfig.PRUNE_INTERVAL);
-    if (!interval) {
-      throw new ConfigurationError(
-        ErrorCode.ConfigurationInvalid,
-        `File versions prune interval '${fileVersionsConfig.PRUNE_INTERVAL}' is not a duration, i.e. 1h`
-      );
-    }
-
     const run = () =>
       void this.pruneExpiredVersions().catch((error) =>
         logger.error(error, 'Cannot delete the expired file versions')
       );
-    this._pruneTimer = setInterval(run, interval * 1000);
+    this._pruneTimer = setInterval(run, fileVersionsConfig.PRUNE_INTERVAL);
     this._pruneTimer.unref();
     run();
   }

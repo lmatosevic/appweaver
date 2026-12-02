@@ -17,7 +17,7 @@ export const broadcastCommentary = createRealtimeAction({
   roles: catalogEditors,
   payload: Type.Object({ movieId: Type.String() }),
   response: Type.Object({ notes: Type.Integer() }),
-  input: { codec: 'json', chunk: commentaryNote, maxBytes: '1MB' },
+  input: { codec: 'json', chunk: commentaryNote, maxSize: '1MB' },
   handler: async ({ movieId }, { input }) => {
     // Fails with RESOURCE_NOT_FOUND before a stream is opened for nothing
     await injectService('Movie').find(movieId);

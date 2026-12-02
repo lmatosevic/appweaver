@@ -98,10 +98,6 @@ export class DatabaseTimeSeries extends TimeSeries {
 
     clearInterval(this._purgeTimer);
     this._purgeTimer = undefined;
-    const interval = seconds(
-      databaseSeriesConfig.RETENTION_INTERVAL,
-      'retention interval'
-    );
     if (
       this._retentions.length === 0 ||
       !databaseSeriesConfig.RETENTION_WORKER
@@ -113,7 +109,10 @@ export class DatabaseTimeSeries extends TimeSeries {
       void this.purge().catch((error) =>
         logger.error(error, 'Cannot delete the expired time series points')
       );
-    this._purgeTimer = setInterval(run, interval * 1000);
+    this._purgeTimer = setInterval(
+      run,
+      databaseSeriesConfig.RETENTION_INTERVAL
+    );
     this._purgeTimer.unref();
     run();
   }
@@ -212,9 +211,10 @@ export class DatabaseTimeSeries extends TimeSeries {
   }
 }
 
-/** The seconds of a duration, checked to be one of whole seconds. */
-function seconds(duration: string, option: string): number {
-  const value = parseDuration(duration);
+/** The seconds of a duration, a string or the milliseconds of the config, checked to be one of whole seconds. */
+function seconds(duration: string | number, option: string): number {
+  const value =
+    typeof duration === 'number' ? duration / 1000 : parseDuration(duration);
   if (!value || !Number.isInteger(value)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,

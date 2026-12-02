@@ -520,10 +520,11 @@ export class AuthService {
     // A token of the 2fa scope is never refreshed into the auth scope, so its refresh token keeps the 2fa scope and
     // the expiration of the access token
     const twoFactor = scope === AuthScope.TwoFA;
-    const expiresIn = jwtConfig.EXPIRES_IN;
+    // In seconds, as the signer takes them and the clients read them
+    const expiresIn = Math.round(jwtConfig.EXPIRES_IN / 1000);
     const refreshExpiresIn = twoFactor
       ? expiresIn
-      : jwtConfig.REFRESH_EXPIRES_IN;
+      : Math.round(jwtConfig.REFRESH_EXPIRES_IN / 1000);
 
     // The signer sets the `iat` claim, in seconds like the expiration
     const accessToken = server.jwt.sign(jwtPayload, { expiresIn });

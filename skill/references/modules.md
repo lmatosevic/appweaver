@@ -189,13 +189,13 @@ src/modules/gcs/
 ```ts
 // src/modules/gcs/config.ts
 import { Type } from 'typebox';
-import { defineConfig } from '@appweaver/common';
+import { defineConfig, Duration } from '@appweaver/common';
 
 export const gcsConfig = defineConfig('storage.gcs', {
   /** The bucket the files are stored in. */
   BUCKET: Type.String(),
-  /** The validity of a signed URL in milliseconds, unless the caller gives one. Default: `900000` (15 min). */
-  SIGNED_URL_TTL: Type.Integer({ default: 900_000 })
+  /** The validity of a signed URL, milliseconds or a duration string, unless the caller gives one. Default: `'15m'`. */
+  SIGNED_URL_TTL: Duration({ default: '15m' })
 });
 ```
 

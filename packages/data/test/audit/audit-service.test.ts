@@ -579,7 +579,7 @@ describe('audit-service', () => {
       configOverrides.AUDIT_FLUSH_INTERVAL = 'soon';
 
       expect(() => service.onReady()).toThrow(
-        "Audit log flush interval 'soon' is not a duration, i.e. 1h"
+        'AUDIT_FLUSH_INTERVAL: must be a duration, not "soon"'
       );
     });
   });

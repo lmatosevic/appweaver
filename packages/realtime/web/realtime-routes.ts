@@ -9,8 +9,7 @@ import {
   createLogger,
   ErrorCode,
   isAppweaverError,
-  RealtimeError,
-  textToBytes
+  RealtimeError
 } from '@appweaver/common';
 import {
   currentAuthSource,
@@ -108,7 +107,7 @@ export function registerRealtimeRoutes(): void {
 
     if (realtimeConfig.WEBSOCKET_ENABLED) {
       server.register(fastifyWebsocket, {
-        options: { maxPayload: textToBytes(realtimeConfig.MAX_MESSAGE_SIZE) }
+        options: { maxPayload: realtimeConfig.MAX_MESSAGE_SIZE }
       });
     }
   });

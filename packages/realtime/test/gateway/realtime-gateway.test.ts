@@ -1355,7 +1355,7 @@ describe('RealtimeGateway', () => {
               // Reads every chunk
             }
           },
-          { codec: 'text', maxBytes: '100B' }
+          { codec: 'text', maxSize: '100B' }
         );
         const connection = new FakeConnection();
         gateway.open(connection);

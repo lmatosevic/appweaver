@@ -21,8 +21,8 @@
       "host": "0.0.0.0",
       "listen": true,
       "apiPrefix": "/api",
-      "bodyMaxSize": "100M",
-      "jsonBodyMaxSize": "10M",
+      "bodyMaxSize": "100MB",
+      "jsonBodyMaxSize": "10MB",
       "staticEnabled": true,
       "staticDirPath": "./public",
       "staticRoutePrefix": "/public",
@@ -43,8 +43,8 @@
       },
       "path": "./logs",
       "rotate": true,
-      "rotateSize": "100M",
-      "rotateMaxSize": "5G",
+      "rotateSize": "100MB",
+      "rotateMaxSize": "5GB",
       "rotateMaxFiles": 1000,
       "rotateInterval": "1d",
       "rotateCompress": true,
@@ -79,7 +79,7 @@
       "methods": ["*"],
       "allowedHeaders": ["*"],
       "exposedHeaders": ["*"],
-      "maxAge": 86400,
+      "maxAge": "1d",
       "credentials": true
     },
     "resource": {
@@ -190,8 +190,8 @@
         "publicKeyPath": "./storage/__keys__/public.key",
         "privateKeyPath": "./storage/__keys__/private.key",
         "autoGenerateKeys": true,
-        "expiresIn": 604800,
-        "refreshExpiresIn": 5184000
+        "expiresIn": "7d",
+        "refreshExpiresIn": "60d"
       },
       "oauth2": {
         "stateTtl": 600000,
@@ -254,7 +254,7 @@
           "privateKeyPath": "./storage/__keys__/apple-auth-key.p8",
           "privateKey": "-----BEGIN PRIVATE KEY-----\nMIGTM49...MaterialPlaceholder\n-----END PRIVATE KEY-----",
           "clientSecret": "eyJhbGRkcifQ.eyJpc3MiOiJE...EXAMPLE_SIGNATURE_PLACEHOLDER",
-          "clientSecretExpiresIn": 15552000,
+          "clientSecretExpiresIn": "180d",
           "authorizationParams": {}
         },
         "microsoft": {
@@ -305,7 +305,6 @@
       "versions": {
         "enabled": false,
         "maxCount": 10,
-        "maxAge": "",
         "pruneInterval": "1h"
       }
     },
@@ -328,24 +327,19 @@
       "maxValueSize": 2048,
       "requestBody": false,
       "changes": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       },
       "auth": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       },
       "read": {
-        "enabled": false,
-        "retention": ""
+        "enabled": false
       },
       "write": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       },
       "custom": {
-        "enabled": true,
-        "retention": ""
+        "enabled": true
       }
     },
     "memory": {
@@ -393,14 +387,11 @@
       "accessCacheTtl": 0,
       "provider": "auto",
       "database": {
-        "retention": "",
         "retentionInterval": "1h",
         "retentionWorker": true
       },
       "timescale": {
         "chunkInterval": "7d",
-        "compressAfter": "",
-        "retention": "",
         "setupTimeout": 60000
       }
     },
@@ -447,7 +438,7 @@
       "streamRelayMaxBatch": "64KB",
       "streamRelayHeartbeat": 5000,
       "streamInputWindow": "256KB",
-      "streamInputMaxBytes": "10MB",
+      "streamInputMaxSize": "10MB",
       "shutdownGracePeriod": 30000
     },
     "mcp": {

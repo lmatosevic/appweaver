@@ -20,7 +20,7 @@ startup.
 | [2. The project config](#2-the-project-config)                              | V3-TOOL-01   | Every project                    | done    |
 | [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)         | V3-TOOL-05   | Every scaffolded project         | done    |
 | [4. TypeBox 1.x](#4-typebox-1x)                                             | V3-TOOL-06   | Schemas, config sections, routes | done    |
-| [5. Durations and sizes](#5-durations-and-sizes)                            | V3-CONV-01   | `appweaver.json`, `.env`         | pending |
+| [5. Durations and sizes](#5-durations-and-sizes)                            | V3-CONV-01   | `appweaver.json`, `.env`         | done    |
 | [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)         | V3-CONV-02   | `createRoutes`, bulk env flags   | pending |
 | [7. Maintenance jobs](#7-maintenance-jobs)                                  | V3-CONV-03   | Retention and pruning keys       | pending |
 | [8. Secure defaults](#8-secure-defaults)                                    | V3-CONV-04   | JWT, redirects, CORS, body size  | pending |
@@ -204,20 +204,56 @@ of `schema`, so leave the keywords out of the options. `appweaver.schema.json` w
 
 ## 5. Durations and sizes
 
-_pending_ (V3-CONV-01, D11): every duration key takes milliseconds or a unit string (`'200ms'`, `'15m'`, `'7d'`),
-every size key bytes or a unit string (`'64KB'`, `'5MB'`). The keys in seconds today change their meaning, with no
-compatibility mode:
+**What changed** (V3-CONV-01, D11, F17): every duration key takes an integer of milliseconds or a string with a unit
+(`'200ms'`, `'30s'`, `'15m'`, `'12h'`, `'7d'`, `'2w'`), every size key an integer of bytes or a string with a unit in
+powers of 1024 (`'64KB'`, `'5MB'`, `'1G'`). In `.env` a number without a unit is milliseconds or bytes. The code reads
+them as numbers, milliseconds and bytes, and a value that is neither fails the startup naming the key. The units leave
+the key names. The keys in seconds in 2.x change their meaning, with no compatibility mode:
 
-| Key                                         | 2.x                   | 3.0                                   |
-|---------------------------------------------|-----------------------|---------------------------------------|
-| `security.jwt.expiresIn`                    | seconds (`604800`)    | `'7d'` or `604800000`                 |
-| `security.jwt.refreshExpiresIn`             | seconds               | a duration                            |
-| `cors.maxAge`                               | seconds               | a duration                            |
-| `queue.keepCompletedSeconds`                | seconds               | `queue.keepCompleted`, a duration     |
-| `queue.keepFailedSeconds`                   | seconds               | `queue.keepFailed`, a duration        |
-| `security.oauth2.apple.clientSecretExpiresIn` | seconds             | a duration                            |
+| Key                                           | 2.x                        | 3.0                                       |
+| --------------------------------------------- | -------------------------- | ----------------------------------------- |
+| `security.jwt.expiresIn`                      | seconds (`604800`)         | `'7d'` or `604800000`                     |
+| `security.jwt.refreshExpiresIn`               | seconds (`5184000`)        | `'60d'` or `5184000000`                   |
+| `cors.maxAge`                                 | seconds (`86400`)          | `'1d'` or `86400000`                      |
+| `queue.keepCompletedSeconds`                  | seconds                    | `queue.keepCompleted`, a duration         |
+| `queue.keepFailedSeconds`                     | seconds                    | `queue.keepFailed`, a duration            |
+| `security.oauth2.apple.clientSecretExpiresIn` | seconds (`15552000`)       | `'180d'` or `15552000000`                 |
+| `realtime.streamInputMaxBytes`                | a size string              | `realtime.streamInputMaxSize`, a size     |
+| `replay.maxBytes` of `createStream`, `input.maxBytes` of `createRealtimeAction` | a size string | `maxSize`, bytes or a size string |
+| The retentions of `audit.*`, `timeseries.*` and `storage.versions.maxAge` | `''` when unset | left out when unset; `audit.retention: 0` keeps every entry |
 
-The TOTP `period` keeps its integer seconds (RFC 6238).
+The keys already taking milliseconds (the `*Ttl`, `*Timeout`, `*Interval` keys) or a size string keep their values,
+except `M` and `G` without a `B`, which still read as megabytes and gigabytes. The TOTP `period` keeps its integer
+seconds (RFC 6238), the only key in seconds. The `expiresIn` and `refreshExpiresIn` of the token responses stay in
+seconds, as OAuth 2.0 defines them.
+
+**Who is affected**: a project setting a key of the table, or reading one of these keys in its code (`jwtConfig.EXPIRES_IN`
+is now `604800000`, `serverConfig.BODY_MAX_SIZE` a number), or defining config keys of its own for durations and sizes.
+
+**Before**:
+
+```json
+{ "security": { "jwt": { "expiresIn": 900, "refreshExpiresIn": 2592000 } }, "queue": { "keepFailedSeconds": 604800 } }
+```
+
+```ts
+const limit = textToBytes(serverConfig.BODY_MAX_SIZE);
+defineConfig('reports', { TIMEOUT_MS: Type.Integer({ default: 30000 }) });
+```
+
+**After**:
+
+```json
+{ "security": { "jwt": { "expiresIn": "15m", "refreshExpiresIn": "30d" } }, "queue": { "keepFailed": "7d" } }
+```
+
+```ts
+const limit = serverConfig.BODY_MAX_SIZE; // bytes
+defineConfig('reports', { TIMEOUT: Duration({ default: '30s' }) }); // reportsConfig.TIMEOUT is 30000
+```
+
+**Steps**: rewrite the keys of the table in `appweaver.json` and `.env` with a unit (`'15m'`, `'7d'`), rename the
+`*Seconds` and `*MaxBytes` keys, remove the empty retentions, and run `weaver config check` for every environment.
 
 ## 6. Exposure: `actions` everywhere
 

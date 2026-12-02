@@ -3,6 +3,7 @@ import {
   ConfigurationError,
   DatabaseType,
   defineConfig,
+  Duration,
   ErrorCode,
   resolveDatabaseType
 } from '@appweaver/common';
@@ -23,9 +24,9 @@ export const spatialConfig = defineConfig('spatial', {
   MAX_CANDIDATES: Type.Integer({ default: 10000, minimum: 1 }),
   /** Maximum number of positions of a geometry, written or given to a spatial filter. Default: `10000`. */
   MAX_VERTICES: Type.Integer({ default: 10000, minimum: 1 }),
-  /** Maximum time in milliseconds the `postgis` provider takes to create its triggers and write the geometries
+  /** Maximum time, milliseconds or a duration string the `postgis` provider takes to create its triggers and write the geometries
    * missing at startup, raised for the first start on a large table. Default: `60000` (1 min). */
-  SETUP_TIMEOUT: Type.Integer({ default: 60000, minimum: 1 })
+  SETUP_TIMEOUT: Duration({ default: 60000, minimum: 1 })
 });
 
 /**

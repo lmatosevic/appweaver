@@ -484,8 +484,8 @@ describe('auth-service', () => {
 
       expect(tokens.accessToken).toBe('token-1');
       expect(tokens.refreshToken).toBe('token-2');
-      expect(tokens.expiresIn).toBe(jwtConfig.EXPIRES_IN);
-      expect(tokens.refreshExpiresIn).toBe(jwtConfig.REFRESH_EXPIRES_IN);
+      expect(tokens.expiresIn).toBe(jwtConfig.EXPIRES_IN / 1000);
+      expect(tokens.refreshExpiresIn).toBe(jwtConfig.REFRESH_EXPIRES_IN / 1000);
     });
 
     test('signs the access token with the auth scope', async () => {
@@ -528,8 +528,10 @@ describe('auth-service', () => {
 
       // The refresh route only takes the refresh scope, so it cannot skip the challenge
       expect(signedTokens[1].payload.scope).toBe(AuthScope.TwoFA);
-      expect(signedTokens[1].options.expiresIn).toBe(jwtConfig.EXPIRES_IN);
-      expect(tokens.refreshExpiresIn).toBe(jwtConfig.EXPIRES_IN);
+      expect(signedTokens[1].options.expiresIn).toBe(
+        jwtConfig.EXPIRES_IN / 1000
+      );
+      expect(tokens.refreshExpiresIn).toBe(jwtConfig.EXPIRES_IN / 1000);
     });
 
     test('ignores an unconfirmed 2FA method', async () => {

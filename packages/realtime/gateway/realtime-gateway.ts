@@ -12,7 +12,6 @@ import {
   RealtimeError,
   ResourceId,
   SpanKind,
-  textToBytes,
   telemetryEnabled,
   uuidv4,
   withSpan
@@ -111,7 +110,6 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   /** @internal */
   private readonly _counts = new Map<string, number>();
   /** @internal */
-  private _sendBufferLimit: [text: string, bytes: number] = ['', 0];
   /** @internal */
   private readonly _timers = new Map<string, NodeJS.Timeout>();
   /** @internal */
@@ -1405,7 +1403,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     if (connection.closed) {
       return;
     }
-    if (connection.bufferedAmount() > this.sendBufferLimit()) {
+    if (connection.bufferedAmount() > realtimeConfig.SEND_BUFFER_LIMIT) {
       realtimeMetrics.events(message.channel, 'dropped');
       logger.warn(
         { connectionId: connection.id },
@@ -1417,15 +1415,6 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     }
     connection.send(message);
     realtimeMetrics.events(message.channel, 'delivered');
-  }
-
-  /** @internal */
-  private sendBufferLimit(): number {
-    const text = realtimeConfig.SEND_BUFFER_LIMIT;
-    if (this._sendBufferLimit[0] !== text) {
-      this._sendBufferLimit = [text, textToBytes(text)];
-    }
-    return this._sendBufferLimit[1];
   }
 
   /** @internal */

@@ -164,7 +164,7 @@ time are rejected with a `400` error.
 | `STORAGE_PATH`               | `string`   | `'./storage'`                 | Root directory where files are stored                                                        |
 | `STORAGE_RESERVED_PATHS`     | `string[]` | `['__keys__']`                | Paths inside the storage root that files cannot use                                          |
 | `STORAGE_NAME_PATTERN`       | `string`   | `'{name}-{hash}.{extension}'` | Template for deriving the stored file name                                                   |
-| `STORAGE_CACHE_TTL`          | `int`      | `86400000`                    | Cache TTL for storage responses in milliseconds (24h), also the validity of a storage URL    |
+| `STORAGE_CACHE_TTL`          | duration   | `86400000`                    | Cache TTL for storage responses, milliseconds or a duration string (24h)                     |
 | `STORAGE_FILES_ROUTE_PREFIX` | `string`   | `/files`                      | URL prefix for file access routes.                                                           |
 | `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path |
 | `IMAGE_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`sharp` with `@appweaver/sharp`, otherwise none), `sharp`, `none`, or a module path  |

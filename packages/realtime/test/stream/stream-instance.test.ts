@@ -41,7 +41,7 @@ describe('stream-instance', () => {
           codec: 'json',
           chunk,
           mimeType: 'application/json',
-          replay: { from: 'sync', maxBytes: '1KB' },
+          replay: { from: 'sync', maxSize: '1KB' },
           onSlow: 'drop',
           coalesce: 10
         })
@@ -217,7 +217,7 @@ describe('stream-instance', () => {
     });
 
     test('resumes a subscriber from a sequence number', () => {
-      const instance = create({ replay: { from: 'none', maxBytes: '150B' } });
+      const instance = create({ replay: { from: 'none', maxSize: '150B' } });
       instance.write('a'.repeat(50));
       instance.write('b'.repeat(50));
       instance.write('c'.repeat(50));

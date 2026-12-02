@@ -1,5 +1,10 @@
 import { Type } from 'typebox';
-import { appConfig, defineConfig, QueryMethod } from '@appweaver/common';
+import {
+  appConfig,
+  defineConfig,
+  Duration,
+  QueryMethod
+} from '@appweaver/common';
 
 export const resourceConfig = defineConfig(
   'resource',
@@ -41,8 +46,8 @@ export const resourceConfig = defineConfig(
     /** Maximum number of items a bulk create, update, or delete request accepts, unless its route sets `maxItems`.
      * Default: `2000`. */
     BULK_MAX_ITEMS: Type.Integer({ default: 2000, minimum: 1 }),
-    /** Timeout in milliseconds of the transaction a bulk request runs in. Default: `5000`. */
-    BULK_TRANSACTION_TIMEOUT: Type.Integer({ default: 5000 }),
+    /** Timeout of the transaction a bulk request runs in, milliseconds or a duration string. Default: `5000`. */
+    BULK_TRANSACTION_TIMEOUT: Duration({ default: 5000 }),
     /** Respond to a bulk request with the records it applied, the same as their single routes, or only with
      * `{ success, count }` when `false`, unless its route sets `returnRecords`. Default: `true`. */
     BULK_RETURN_RECORDS: Type.Boolean({ default: true }),

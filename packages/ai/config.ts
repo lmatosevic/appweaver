@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { defineConfig } from '@appweaver/common';
+import { defineConfig, Duration } from '@appweaver/common';
 
 /** An endpoint of the `ai.endpoints` config: a server speaking the API of a driver. */
 export const aiEndpointSchema = Type.Object({
@@ -16,8 +16,8 @@ export const aiEndpointSchema = Type.Object({
   /** The capabilities of its models (`tools`, `json`, `json-schema`, `images`, `files`, `reasoning`, `embeddings`).
    * Default: the ones of the preset. */
   capabilities: Type.Optional(Type.Array(Type.String())),
-  /** The timeout of a request in milliseconds. Default: `ai.timeout`. */
-  timeout: Type.Optional(Type.Integer()),
+  /** The timeout of a request, milliseconds or a duration string. Default: `ai.timeout`. */
+  timeout: Type.Optional(Duration()),
   /** The retries of a failed request. Default: `ai.maxRetries`. */
   maxRetries: Type.Optional(Type.Integer())
 });
@@ -42,8 +42,8 @@ export const aiConfig = defineConfig('ai', {
   MAX_TOKENS: Type.Optional(Type.Integer()),
   /** The temperature of a call setting none. Default: the one of the model. */
   TEMPERATURE: Type.Optional(Type.Number()),
-  /** The timeout of a request to a model in milliseconds. Default: `120000`. */
-  TIMEOUT: Type.Integer({ default: 120000 }),
+  /** The timeout of a request to a model, milliseconds or a duration string. Default: `120000`. */
+  TIMEOUT: Duration({ default: 120000 }),
   /** The retries of a request failing with a rate limit, a timeout or a server error. Default: `2`. */
   MAX_RETRIES: Type.Integer({ default: 2 }),
   /** The maximum model calls of a call running tools. Default: `5`. */
@@ -56,6 +56,7 @@ export const aiConfig = defineConfig('ai', {
   HEALTH_CHECK_ENDPOINTS: Type.Array(Type.String(), { default: [] }),
   /** The jobs of the `ai` queue a worker runs at once. Default: `4`. */
   QUEUE_CONCURRENCY: Type.Integer({ default: 4 }),
-  /** The milliseconds the parts of a queued stream are batched for before they are published. Default: `50`. */
-  STREAM_FLUSH_INTERVAL: Type.Integer({ default: 50 })
+  /** How long the parts of a queued stream are batched for before they are published, milliseconds or a duration
+   * string. Default: `50`. */
+  STREAM_FLUSH_INTERVAL: Duration({ default: 50, minimum: 1 })
 });

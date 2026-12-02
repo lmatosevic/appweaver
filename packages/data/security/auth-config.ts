@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { defineConfig } from '@appweaver/common';
+import { defineConfig, Duration } from '@appweaver/common';
 
 export const passwordConfig = defineConfig('security.password', {
   /** Enable password-based authentication. Default: `true`. */
@@ -23,8 +23,8 @@ export const apiKeyConfig = defineConfig('security.apiKey', {
   ENABLED: Type.Boolean({ default: false }),
   /** Request the header name for the API key. Default: `'x-api-key'`. */
   HEADER_NAME: Type.String({ default: 'x-api-key' }),
-  /** Maximum API key validity duration in milliseconds. */
-  MAX_DURATION: Type.Optional(Type.Integer()),
+  /** Maximum API key validity duration, milliseconds or a duration string. */
+  MAX_DURATION: Type.Optional(Duration()),
   /** Prefix delimiter between key ID and secret value. Default: `'AK'`. */
   DELIMITER: Type.String({ default: 'AK' })
 });

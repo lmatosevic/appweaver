@@ -2,7 +2,7 @@ import { Type } from 'typebox';
 import { defineConfig, readRawConfig } from './define-config';
 import { loadPackageJson } from './config-loader';
 import { Environment, LogLevel, Runtime } from '../enums';
-import { resolveEnvironment } from '../utils';
+import { Duration, resolveEnvironment, Size } from '../utils';
 
 export const appConfig = defineConfig(
   'app',
@@ -87,14 +87,14 @@ export const logConfig = defineConfig('log', {
   PATH: Type.Optional(Type.String()),
   /** Enable log file rotation. Default: `true`. */
   ROTATE: Type.Boolean({ default: true }),
-  /** Maximum size per log file before rotation. Default: `'100M'`. */
-  ROTATE_SIZE: Type.String({ default: '100M' }),
-  /** Maximum total size of all log files. Default: `'5G'`. */
-  ROTATE_MAX_SIZE: Type.String({ default: '5G' }),
+  /** Maximum size per log file before rotation, bytes or a size string. Default: `'100MB'`. */
+  ROTATE_SIZE: Size({ default: '100MB', minimum: 1 }),
+  /** Maximum total size of all log files, bytes or a size string. Default: `'5GB'`. */
+  ROTATE_MAX_SIZE: Size({ default: '5GB', minimum: 1 }),
   /** Maximum number of rotated log files to keep. Default: `1000`. */
   ROTATE_MAX_FILES: Type.Integer({ default: 1000 }),
-  /** Rotation interval (e.g. `'1d'` for daily). Default: `'1d'`. */
-  ROTATE_INTERVAL: Type.String({ default: '1d' }),
+  /** Rotation interval, milliseconds or a duration string of whole seconds (`'1d'` for daily). Default: `'1d'`. */
+  ROTATE_INTERVAL: Duration({ default: '1d', minimum: 1000 }),
   /** Compress rotated log files with gzip. Default: `true`. */
   ROTATE_COMPRESS: Type.Boolean({ default: true }),
   /** Enable pretty-printed JSON logs. Default: `false`. */

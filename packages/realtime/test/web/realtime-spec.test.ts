@@ -48,7 +48,7 @@ describe('realtime-spec', () => {
       createRealtimeAction({
         name: 'voice',
         payload: Type.Object({}),
-        input: { codec: 'binary', mimeType: 'audio/webm', maxBytes: '1MB' },
+        input: { codec: 'binary', mimeType: 'audio/webm', maxSize: '1MB' },
         handler: () => undefined
       });
 

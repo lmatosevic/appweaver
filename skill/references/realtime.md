@@ -204,7 +204,7 @@ export const radio = createStream({
   codec: 'binary',
   mimeType: 'audio/mpeg',
   public: true,
-  replay: { from: 'sync', maxBytes: '512KB' }, // a new listener starts at the last frame boundary
+  replay: { from: 'sync', maxSize: '512KB' }, // a new listener starts at the last frame boundary
   onSlow: 'skip-to-sync' // a slow listener skips to the next frame boundary instead of being closed
 });
 
@@ -228,7 +228,7 @@ radio.open('jazz').write(frame, { sync: true }); // a chunk a listener can start
 | `public`, `roles`, `permissions` | Who may subscribe, see [Access](#access)                                                                      |
 | `resource`                       | `{ model, id? }`: the record of a key, a subscriber must be able to `find` it, see [Access](#access-of-the-streams) |
 | `subscribe`                      | `(user, params, key)`, false denies the subscription; it runs as the user                                     |
-| `replay`                         | `{ from, maxBytes }`: `all` the chunks kept (default), from the last `sync` one, or `none`; the bytes kept     |
+| `replay`                         | `{ from, maxSize }`: `all` the chunks kept (default), from the last `sync` one, or `none`; the bytes kept     |
 | `onSlow`                         | A subscriber over `realtime.sendBufferLimit`: `close` (default), `drop` its chunks, or `skip-to-sync`          |
 | `coalesce`                       | Milliseconds the `text` or `binary` chunks are merged for, `0` (default) for none                             |
 | `description`                    | Description in the OpenAPI document                                                                           |
@@ -252,7 +252,7 @@ model, read by the handler as `context.input`, an async iterable ending when the
 createRealtimeAction({
   name: 'voice.transcribe',
   payload: Type.Object({ language: Type.String() }),
-  input: { codec: 'binary', mimeType: 'audio/webm', maxBytes: '50MB' },
+  input: { codec: 'binary', mimeType: 'audio/webm', maxSize: '50MB' },
   stream: { codec: 'text' },
   async *handler({ language }, { input, signal }) {
     yield* stt.transcribe(input!, { language, signal });
@@ -264,7 +264,7 @@ createRealtimeAction({
   name: 'radio.broadcast',
   payload: Type.Object({ station: Type.String() }),
   roles: ['host'],
-  input: { codec: 'binary', mimeType: 'audio/mpeg', maxBytes: '1GB' },
+  input: { codec: 'binary', mimeType: 'audio/mpeg', maxSize: '1GB' },
   async handler({ station }, { input }) {
     const writer = radio.open(station);
     try {
@@ -285,7 +285,7 @@ createRealtimeAction({
 | `codec`    | `text` (default), `json` or `binary` (`Uint8Array` chunks)                                        |
 | `mimeType` | The media type of a `binary` input, told to the clients                                           |
 | `chunk`    | The TypeBox schema of the chunks of a `json` input, checked in every environment                  |
-| `maxBytes` | The bytes the client may send in all, `realtime.streamInputMaxBytes` by default (`413 REALTIME_INPUT_LIMIT`) |
+| `maxSize`  | The size the client may send in all, bytes or a size string, `realtime.streamInputMaxSize` by default (`413 REALTIME_INPUT_LIMIT`) |
 
 - An input is sent over the WebSocket only: over HTTP the call fails with `REALTIME_MESSAGE_INVALID`.
 - The access of the action is checked once when the call starts. The chunks pass no rate limit and no access check;

@@ -109,8 +109,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
       return;
     }
 
-    this._flushInterval =
-      seconds(auditConfig.FLUSH_INTERVAL, 'flush interval') * 1000;
+    this._flushInterval = auditConfig.FLUSH_INTERVAL;
     // Entries recorded before the service was ready
     this.scheduleFlush();
 
@@ -118,15 +117,11 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     if (retentions.size === 0 || !auditConfig.RETENTION_WORKER) {
       return;
     }
-    const purgeInterval = seconds(
-      auditConfig.RETENTION_INTERVAL,
-      'retention interval'
-    );
     const run = () =>
       void this.purge().catch((error) =>
         logger.error(error, 'Cannot delete the expired audit log entries')
       );
-    this._purgeTimer = setInterval(run, purgeInterval * 1000);
+    this._purgeTimer = setInterval(run, auditConfig.RETENTION_INTERVAL);
     this._purgeTimer.unref();
     run();
   }
@@ -533,11 +528,11 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     const retentions = new Map<number, AuditCategory[]>();
     for (const category of CATEGORIES) {
       const duration =
-        categoryConfig(category).RETENTION || auditConfig.RETENTION;
+        categoryConfig(category).RETENTION ?? auditConfig.RETENTION;
       if (!duration) {
         continue;
       }
-      const retention = seconds(duration, `retention of ${category}`);
+      const retention = Math.ceil(duration / 1000);
       retentions.set(retention, [
         ...(retentions.get(retention) ?? []),
         category
@@ -567,7 +562,7 @@ const CATEGORIES: AuditCategory[] = [
 /** The config section of a category. */
 function categoryConfig(category: AuditCategory): {
   ENABLED: boolean;
-  RETENTION: string;
+  RETENTION?: number;
 } {
   switch (category) {
     case 'auth':
@@ -581,17 +576,6 @@ function categoryConfig(category: AuditCategory): {
     case 'custom':
       return auditCustomConfig;
   }
-}
-
-function seconds(duration: string, name: string): number {
-  const value = parseDuration(duration);
-  if (!value) {
-    throw new ConfigurationError(
-      ErrorCode.ConfigurationInvalid,
-      `Audit log ${name} '${duration}' is not a duration, i.e. 1h`
-    );
-  }
-  return value;
 }
 
 function includes(names: string[], name: string): boolean {
