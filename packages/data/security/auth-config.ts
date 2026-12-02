@@ -4,7 +4,7 @@ import { defineConfig, Duration } from '@appweaver/common';
 export const passwordConfig = defineConfig('security.password', {
   /** Enable password-based authentication. Default: `true`. */
   ENABLED: Type.Boolean({ default: true }),
-  /** Minimum password length. Default: `8`. */
+  /** Minimum password length, 15 recommended when the password is the only factor (NIST SP 800-63B-4). Default: `8`. */
   MIN_LENGTH: Type.Integer({ default: 8 }),
   /** Maximum password length. Default: `100`. */
   MAX_LENGTH: Type.Integer({ default: 100 }),

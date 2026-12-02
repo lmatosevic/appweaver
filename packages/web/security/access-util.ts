@@ -1,4 +1,4 @@
-import { AuthScope, ValidationResult } from '@appweaver/common';
+import { appConfig, AuthScope, ValidationResult } from '@appweaver/common';
 import { accountConfig, securityConfig } from './security-config';
 
 /**
@@ -19,7 +19,7 @@ export function validateRedirectUrl(url: string): ValidationResult {
 
   const checkUrl = new URL(url);
 
-  const allowedHosts = securityConfig.ALLOWED_REDIRECT_HOSTS;
+  const allowedHosts = securityConfig.ALLOWED_REDIRECT_HOSTS ?? [appHost()];
   if (
     !allowedHosts.includes('*') &&
     !allowedHosts.includes(checkUrl.hostname)
@@ -34,6 +34,15 @@ export function validateRedirectUrl(url: string): ValidationResult {
     valid: true,
     message: 'URL is valid and allowed'
   };
+}
+
+/** The host of `app.hostname`, the one the redirects may lead to by default. */
+function appHost(): string {
+  try {
+    return new URL(appConfig.HOSTNAME).hostname;
+  } catch {
+    return appConfig.HOSTNAME;
+  }
 }
 
 /**

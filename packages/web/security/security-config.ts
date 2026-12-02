@@ -1,5 +1,11 @@
 import { Type } from 'typebox';
-import { defineConfig, Duration, TwoFactorMethodType } from '@appweaver/common';
+import {
+  appConfig,
+  defineConfig,
+  Duration,
+  isDevelopmentEnvironment,
+  TwoFactorMethodType
+} from '@appweaver/common';
 
 /** The authentication routes a bot check can be required on, opted in by `authRoutes` of reCAPTCHA or Turnstile. */
 export enum CaptchaAuthRoute {
@@ -18,10 +24,9 @@ export const securityConfig = defineConfig('security', {
   CACHE_TTL: Duration({ default: 300000 }),
   /** One-time token TTL for authentication, milliseconds or a duration string. Default: `120000` (2 min). */
   AUTH_OTT_TTL: Duration({ default: 120000 }),
-  /** Allowed hosts for post-authentication redirects. Default: `['*']`. */
-  ALLOWED_REDIRECT_HOSTS: Type.Array(Type.String(), {
-    default: ['*']
-  })
+  /** The hosts the redirects of the authentication and account routes may lead to, `['*']` for any. Default: the
+   * host of `app.hostname`. */
+  ALLOWED_REDIRECT_HOSTS: Type.Optional(Type.Array(Type.String()))
 });
 
 export const accountConfig = defineConfig('security.account', {
@@ -144,24 +149,38 @@ export const basicAuthConfig = defineConfig('security.basic', {
   PROXY_MODE: Type.Boolean({ default: false })
 });
 
-export const jwtConfig = defineConfig('security.jwt', {
-  /** HMAC secret for symmetric JWT signing (HS256). If set, RSA keys are not used. */
-  SECRET: Type.Optional(Type.String()),
-  /** Path to an RSA public key for JWT verification (RS256). Default: `'./storage/__keys__/public.key'`. */
-  PUBLIC_KEY_PATH: Type.String({
-    default: './storage/__keys__/public.key'
-  }),
-  /** Path to an RSA private key for JWT signing (RS256). Default: `'./storage/__keys__/private.key'`. */
-  PRIVATE_KEY_PATH: Type.String({
-    default: './storage/__keys__/private.key'
-  }),
-  /** Auto-generate RSA 2048-bit key pair if missing. Default: `true`. */
-  AUTO_GENERATE_KEYS: Type.Boolean({ default: true }),
-  /** Access token lifetime, milliseconds or a duration string of whole seconds (`'15m'`). Default: `'7d'`. */
-  EXPIRES_IN: Duration({ default: '7d', minimum: 1000 }),
-  /** Refresh token lifetime, milliseconds or a duration string of whole seconds (`'30d'`). Default: `'60d'`. */
-  REFRESH_EXPIRES_IN: Duration({ default: '60d', minimum: 1000 })
-});
+export const jwtConfig = defineConfig(
+  'security.jwt',
+  {
+    /** HMAC secret for symmetric JWT signing (HS256), at least 32 characters. If set, RSA keys are not used. */
+    SECRET: Type.Optional(Type.String({ minLength: 32, secret: true })),
+    /** Path to an RSA public key for JWT verification (RS256). Default: `'./storage/__keys__/public.key'`. */
+    PUBLIC_KEY_PATH: Type.String({
+      default: './storage/__keys__/public.key'
+    }),
+    /** Path to an RSA private key for JWT signing (RS256). Default: `'./storage/__keys__/private.key'`. */
+    PRIVATE_KEY_PATH: Type.String({
+      default: './storage/__keys__/private.key'
+    }),
+    /** Generate an RSA 2048-bit key pair when the key files are missing, which makes every instance sign with keys of
+     * its own: without it and without a `secret`, the application fails to start. Default: `true` in the `dev`,
+     * `local` and `test` environments, `false` otherwise. */
+    AUTO_GENERATE_KEYS: Type.Optional(Type.Boolean()),
+    /** Access token lifetime, milliseconds or a duration string of whole seconds. Default: `'15m'`. */
+    EXPIRES_IN: Duration({ default: '15m', minimum: 1000 }),
+    /** Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the
+     * refresh answers a new one, and a refresh token used again signs the user out of every session. Default:
+     * `'30d'`. */
+    REFRESH_EXPIRES_IN: Duration({ default: '30d', minimum: 1000 })
+  },
+  {
+    transform: (values) => ({
+      ...values,
+      AUTO_GENERATE_KEYS:
+        values.AUTO_GENERATE_KEYS ?? isDevelopmentEnvironment(appConfig.ENV)
+    })
+  }
+);
 
 export const oauth2Config = defineConfig('security.oauth2', {
   /** OAuth2 state parameter TTL, milliseconds or a duration string. Default: `600000` (10 min). */

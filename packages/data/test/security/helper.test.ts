@@ -27,7 +27,9 @@ import {
   resourceAuthService,
   scopeAuthUser,
   userPermissions,
+  registerPasswordCheck,
   updatePasswordHash,
+  validatePassword,
   validatePasswordComplexity
 } from '../../security/helper';
 
@@ -64,6 +66,27 @@ describe('helper', () => {
 
   afterAll(() => {
     resetContext();
+  });
+
+  describe('validatePassword', () => {
+    test('runs the registered checks after the complexity', async () => {
+      const breached = jest.fn(async (password: string) =>
+        password === 'Breached!Pass1' ? 'The password was breached' : undefined
+      );
+      registerPasswordCheck(breached);
+
+      await expect(validatePassword('Str0ng!Pass')).resolves.toMatchObject({
+        valid: true
+      });
+      await expect(validatePassword('Breached!Pass1')).resolves.toEqual({
+        valid: false,
+        message: 'The password was breached'
+      });
+      await expect(validatePassword('weak')).resolves.toMatchObject({
+        valid: false
+      });
+      expect(breached).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('validatePasswordComplexity', () => {

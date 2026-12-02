@@ -22,8 +22,8 @@ export const serverConfig = defineConfig('server', {
   /** Maximum request body size, i.e. of a multipart file upload, bytes or a size string. Default: `'100MB'`. */
   BODY_MAX_SIZE: Size({ default: '100MB', minimum: 1 }),
   /** Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string. Default:
-   * `'10MB'`. */
-  JSON_BODY_MAX_SIZE: Size({ default: '10MB', minimum: 1 }),
+   * `'1MB'`. */
+  JSON_BODY_MAX_SIZE: Size({ default: '1MB', minimum: 1 }),
   /** Enable serving static files from the disk. Default: `true`. */
   STATIC_ENABLED: Type.Boolean({ default: true }),
   /** Directory containing static files. Default: `'./public'`. */
@@ -75,7 +75,8 @@ export const swaggerConfig = defineConfig('swagger', {
 });
 
 export const corsConfig = defineConfig('cors', {
-  /** Allowed origins for CORS requests, where `'*'` allows any origin. Default: `['*']`. */
+  /** Allowed origins for CORS requests, where `'*'` allows any origin, logged as a warning at startup outside of the
+   * `dev`, `local` and `test` environments. Default: `['*']`. */
   ORIGIN: Type.Array(Type.String(), { default: ['*'] }),
   /** Allowed HTTP methods. Default: `['*']`. */
   METHODS: Type.Array(Type.String(), { default: ['*'] }),

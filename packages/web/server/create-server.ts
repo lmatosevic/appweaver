@@ -7,7 +7,14 @@ import fastifyHelmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import fastifyMultipart from '@fastify/multipart';
 import { fastifyRequestContext } from '@fastify/request-context';
-import { createLogger, Database, PLUGIN, ROUTE } from '@appweaver/common';
+import {
+  appConfig,
+  createLogger,
+  Database,
+  isDevelopmentEnvironment,
+  PLUGIN,
+  ROUTE
+} from '@appweaver/common';
 import {
   storageConfig,
   cacheConfig,
@@ -98,6 +105,15 @@ export function createServer(): Server {
   registerAuditHooks(server);
 
   // Register CORS rules
+  if (
+    corsConfig.ORIGIN.includes('*') &&
+    !isDevelopmentEnvironment(appConfig.ENV)
+  ) {
+    loggerInstance.warn(
+      { env: appConfig.ENV },
+      'CORS allows any origin: set cors.origin to the origins of the clients'
+    );
+  }
   server.register(fastifyCors, {
     // @fastify/cors matches a '*' inside a list literally, so it goes alone
     origin: corsConfig.ORIGIN.includes('*') ? '*' : corsConfig.ORIGIN,

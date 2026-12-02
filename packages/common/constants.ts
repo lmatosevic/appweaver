@@ -15,6 +15,7 @@ export const RESOURCE_POLICY_TYPE = 'Policy';
 
 export const MODEL = Symbol.for('appweaver.Model');
 export const MAINTENANCE_JOB = Symbol.for('appweaver.MaintenanceJob');
+export const PASSWORD_CHECK = Symbol.for('appweaver.PasswordCheck');
 export const ROUTE = Symbol.for('appweaver.Route');
 export const PLUGIN = Symbol.for('appweaver.Plugin');
 export const CONFIG = Symbol.for('appweaver.Config');

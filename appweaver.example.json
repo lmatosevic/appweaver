@@ -22,7 +22,7 @@
       "listen": true,
       "apiPrefix": "/api",
       "bodyMaxSize": "100MB",
-      "jsonBodyMaxSize": "10MB",
+      "jsonBodyMaxSize": "1MB",
       "staticEnabled": true,
       "staticDirPath": "./public",
       "staticRoutePrefix": "/public",
@@ -93,9 +93,9 @@
       "bulkMaxItems": 2000,
       "bulkTransactionTimeout": 5000,
       "bulkReturnRecords": true,
-      "filterMaxConditions": 1000,
-      "filterMaxDepth": 10,
-      "filterMaxListValues": 2000,
+      "filterMaxConditions": 100,
+      "filterMaxDepth": 5,
+      "filterMaxListValues": 1000,
       "countLimit": 10000,
       "maxOffset": 10000
     },
@@ -111,7 +111,7 @@
       "routePrefix": "/auth",
       "cacheTtl": 300000,
       "authOttTtl": 120000,
-      "allowedRedirectHosts": ["*"],
+      "allowedRedirectHosts": ["app.example.com"],
       "store": {
         "provider": "auto"
       },
@@ -186,9 +186,9 @@
         "secret": "GdvCFezoPIZdOAN3IQZR3JhaAZH6S6AJ",
         "publicKeyPath": "./storage/__keys__/public.key",
         "privateKeyPath": "./storage/__keys__/private.key",
-        "autoGenerateKeys": true,
-        "expiresIn": "7d",
-        "refreshExpiresIn": "60d"
+        "autoGenerateKeys": false,
+        "expiresIn": "15m",
+        "refreshExpiresIn": "30d"
       },
       "oauth2": {
         "stateTtl": 600000,

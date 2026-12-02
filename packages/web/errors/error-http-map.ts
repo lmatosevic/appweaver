@@ -134,6 +134,10 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
   },
   [ErrorCode.AuthInvalidToken]: { status: 401, title: 'Invalid token' },
   [ErrorCode.AuthTokenExpired]: { status: 401, title: 'Token expired' },
+  [ErrorCode.AuthRefreshTokenReused]: {
+    status: 401,
+    title: 'Refresh token used again'
+  },
   [ErrorCode.AuthForbidden]: { status: 403, title: 'Forbidden' },
   [ErrorCode.AuthScopeForbidden]: {
     status: 403,

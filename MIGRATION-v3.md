@@ -23,7 +23,7 @@ startup.
 | [5. Durations and sizes](#5-durations-and-sizes)                            | V3-CONV-01   | `appweaver.json`, `.env`         | done    |
 | [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)         | V3-CONV-02   | `createRoutes`, bulk env flags   | done    |
 | [7. Maintenance jobs](#7-maintenance-jobs)                                  | V3-CONV-03   | Retention and pruning keys       | done    |
-| [8. Secure defaults](#8-secure-defaults)                                    | V3-CONV-04   | JWT, redirects, CORS, body size  | pending |
+| [8. Secure defaults](#8-secure-defaults)                                    | V3-CONV-04   | JWT, redirects, CORS, body size  | done    |
 | [9. `database.keepTables`](#9-databasekeeptables)                           | V3-CONV-05   | `KEEP_DATABASE_TABLE` keys       | done    |
 | [10. Total count and offsets](#10-total-count-and-offsets)                  | V3-CONV-06   | `query` clients                  | done    |
 | [11. Aggregates](#11-aggregates)                                            | V3-CONV-07   | `aggregate` clients              | pending |
@@ -340,16 +340,50 @@ instances, the `redis` memory provider makes the lock shared, so one instance ru
 
 ## 8. Secure defaults
 
-_pending_ (V3-CONV-04, D5):
+**What changed** (V3-CONV-04, D5, F5, F6, F11, F38, F51): the defaults of the security keys are the ones a production
+deployment needs, and development keeps working without configuration.
 
-| Key                               | 2.x                  | 3.0                                                          |
-|-----------------------------------|----------------------|--------------------------------------------------------------|
-| `security.jwt.expiresIn`          | 7 days               | 15 minutes                                                   |
-| `security.jwt.refreshExpiresIn`   | 60 days              | 30 days, rotating, with reuse detection                      |
-| `security.jwt.autoGenerateKeys`   | `true`               | `true` in `dev` and `test` only, a startup failure otherwise |
-| `security.allowedRedirectHosts`   | `['*']`              | the host of `app.hostname`                                   |
-| `cors.origin`                     | `['*']`              | `['*']` with a warning in production                         |
-| `server.bodyMaxSize`              | `100M` (`10M` JSON since 2.10.1) | `1M` for JSON, uploads by their file fields' `maxSize` |
+| Key                               | 2.x       | 3.0                                                                       |
+|-----------------------------------|-----------|---------------------------------------------------------------------------|
+| `security.jwt.expiresIn`          | `7d`      | `15m`                                                                     |
+| `security.jwt.refreshExpiresIn`   | `60d`     | `30d`, a refresh token used once, a reused one signing the user out       |
+| `security.jwt.autoGenerateKeys`   | `true`    | `true` in `dev`, `local` and `test` only, a startup failure otherwise     |
+| `security.jwt.secret`             | any       | 32 characters or more                                                     |
+| `security.allowedRedirectHosts`   | `['*']`   | the host of `app.hostname`                                                |
+| `cors.origin`                     | `['*']`   | `['*']`, with a warning at startup outside development                    |
+| `server.jsonBodyMaxSize`          | `10MB`    | `1MB`, the uploads limited by the `maxSize` of their file fields          |
+| `resource.filterMaxConditions`    | `1000`    | `100`                                                                     |
+| `resource.filterMaxDepth`         | `10`      | `5`                                                                       |
+| `resource.filterMaxListValues`    | `2000`    | `1000`                                                                    |
+
+A refresh token carries an ID (`jti`): `POST /auth/refresh` takes it once, keeping it in the `Memory` provider until
+it expires, and answers a new pair. A refresh token presented again answers `401 AUTH_REFRESH_TOKEN_REUSED` and signs
+its user out of every session. Refresh tokens issued by 2.x carry no ID and are accepted until they expire.
+
+`registerPasswordCheck` of `@appweaver/data` adds a check of every new password, i.e. against breached passwords.
+
+**Who is affected**: every production deployment generating its JWT keys or relying on the defaults above, clients
+refreshing in parallel or keeping an older refresh token, clients redirected to another host than `app.hostname`, and
+clients sending JSON bodies over 1 MB or filters beyond the new limits.
+
+**Before**: a production instance starts without keys, generating a pair of its own; a token lives 7 days.
+
+**After**: it fails with `CONFIGURATION_INVALID` naming the key files, until one of them is set:
+
+```bash
+SECURITY_JWT_SECRET=$(openssl rand -base64 48)           # HS256, one secret for every instance
+# or the RS256 key pair, mounted at SECURITY_JWT_PUBLIC_KEY_PATH and SECURITY_JWT_PRIVATE_KEY_PATH
+```
+
+**Steps**:
+
+1. Provide the JWT keys or a secret of 32 characters or more in every environment besides `dev`, `local` and `test`
+   (`security.jwt.autoGenerateKeys: true` keeps the 2.x behavior of a single instance).
+2. Make the clients refresh the access token on `401` (every 15 minutes), keep only the last refresh token, and refresh
+   once at a time; select the `redis` memory provider with several instances, so the used IDs are shared.
+3. List the hosts of the clients in `security.allowedRedirectHosts` and the origins in `cors.origin`.
+4. Raise `server.jsonBodyMaxSize` or the filter limits only for the routes known to need it, and set the old values
+   to keep the 2.x limits.
 
 ## 9. `database.keepTables`
 

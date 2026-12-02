@@ -53,12 +53,23 @@ if `SECURITY_JWT_SECRET` is set.
 
 ### Key management
 
-- RSA 2048-bit key pair generated automatically if `SECURITY_JWT_AUTO_GENERATE_KEYS` is `true` and key files are missing
+- RSA 2048-bit key pair generated automatically when the key files are missing and `SECURITY_JWT_AUTO_GENERATE_KEYS`
+  is `true`, its default in the `dev`, `local` and `test` environments only: in production every instance would sign
+  with keys of its own, so without the keys or a secret the application fails to start with `CONFIGURATION_INVALID`
 - Keys stored at `SECURITY_JWT_PUBLIC_KEY_PATH` and `SECURITY_JWT_PRIVATE_KEY_PATH` (default: `./storage/__keys__/`)
 - Generated keys are written with owner-only permissions (`0600` for the private key, `0700` for its directory)
 - The default `STORAGE_RESERVED_PATHS` value (`['__keys__']`) makes the `__keys__` directory unusable by the file
   storage layer, so uploads can never overwrite the default key location
-- If `SECURITY_JWT_SECRET` is set, HMAC signing is used instead of RSA
+- If `SECURITY_JWT_SECRET` is set, HMAC signing is used instead of RSA; the secret takes 32 characters or more
+  (`openssl rand -base64 48`), a shorter one being brute-forced offline from any issued token
+
+### Token lifetimes and refresh rotation
+
+The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`).
+A refresh token carries an ID (`jti`) and is used once: `POST /auth/refresh` answers a new pair, and the ID of the
+used token is kept in the `Memory` provider until it expires (`redis` to share it between instances). A refresh token
+used again was copied, so the user is signed out of every session (`logoutAt`) and the refresh answers
+`401 AUTH_REFRESH_TOKEN_REUSED`. A client keeps the last refresh token it received, and refreshes once at a time.
 
 ### Token types and scopes
 
@@ -497,7 +508,7 @@ fetch('https://api.myapp.com/api/products/query', {
 ### Redirect URL validation
 
 All redirect URLs (for OAuth2, email verification, password reset) are validated against
-`SECURITY_ALLOWED_REDIRECT_HOSTS`. Set this to specific domains in production:
+`SECURITY_ALLOWED_REDIRECT_HOSTS`, by default the host of `APP_HOSTNAME` only. List the hosts of the clients:
 
 ```json
 {
@@ -512,7 +523,7 @@ All redirect URLs (for OAuth2, email verification, password reset) are validated
 }
 ```
 
-Default is `['*']` (all hosts allowed).
+`['*']` allows any host, an open redirect: keep it for development.
 
 ---
 
@@ -1031,6 +1042,28 @@ Password validation is configurable via `SECURITY_PASSWORD_*` properties:
 - Require a lowercase letter (default: true)
 - Require a digit (default: true)
 - Require special character (default: true)
+
+NIST SP 800-63B-4 recommends 15 characters when the password is the only factor and 8 with a second one (2FA).
+
+### Password checks
+
+`registerPasswordCheck` of `@appweaver/data` adds a check every new password (a sign-up, a change, a reset) passes
+after its complexity, i.e. against the breached passwords of Have I Been Pwned. A reason it returns rejects the password
+with `AUTH_PASSWORD_WEAK`, the reason as its message:
+
+```ts
+import { createHash } from 'node:crypto';
+import { registerPasswordCheck } from '@appweaver/data';
+
+registerPasswordCheck(async (password) => {
+  const hash = createHash('sha1').update(password).digest('hex').toUpperCase();
+  const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`);
+  const breached = (await response.text()).includes(`${hash.slice(5)}:`);
+  return breached ? 'The password appeared in a data breach' : undefined;
+});
+```
+
+`validatePassword` runs the complexity and the checks, for a flow of the application setting a password itself.
 
 ### Token invalidation on password change
 

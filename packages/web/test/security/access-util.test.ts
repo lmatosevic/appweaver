@@ -1,4 +1,4 @@
-import { AuthScope } from '@appweaver/common';
+import { AuthScope, configOverrides } from '@appweaver/common';
 import {
   checkScopeAccess,
   validateRedirectUrl
@@ -6,11 +6,23 @@ import {
 
 describe('access-util', () => {
   describe('validateRedirectUrl', () => {
-    test('accepts any host by default', () => {
-      expect(validateRedirectUrl('https://example.com/callback')).toEqual({
-        valid: true,
-        message: 'URL is valid and allowed'
-      });
+    test('accepts the host of the application by default', () => {
+      configOverrides.APP_HOSTNAME = 'https://app.example.com';
+      try {
+        expect(
+          validateRedirectUrl('https://app.example.com/callback').valid
+        ).toBe(true);
+        expect(validateRedirectUrl('https://example.com/callback')).toEqual({
+          valid: false,
+          message: "The URL hostname 'example.com' is not allowed"
+        });
+        configOverrides.APP_HOSTNAME = 'not a url';
+        expect(validateRedirectUrl('https://example.com/callback').valid).toBe(
+          false
+        );
+      } finally {
+        delete configOverrides.APP_HOSTNAME;
+      }
     });
 
     test('rejects a malformed URL', () => {

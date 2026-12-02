@@ -13,7 +13,7 @@ import {
 } from '@appweaver/common';
 import { accountConfig } from '../security-config';
 import { AuthService } from '../auth-service';
-import { hashPassword, validatePasswordComplexity } from '@appweaver/data';
+import { hashPassword, validatePassword } from '@appweaver/data';
 import { validateRedirectUrl } from '../access-util';
 import { inject, EmailService, SmsService } from '@appweaver/core';
 import { AuthOTTData, PhoneVerificationData } from '../../types/http-auth';
@@ -285,7 +285,7 @@ export class AccountService {
    *                     an existing password to reset.
    */
   public async resetPassword(token: string, password: string): Promise<string> {
-    const result = validatePasswordComplexity(password);
+    const result = await validatePassword(password);
     if (!result.valid) {
       throw new AuthError(ErrorCode.AuthPasswordWeak, result.message, {
         reason: result.message

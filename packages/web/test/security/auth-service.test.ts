@@ -5,14 +5,15 @@ import {
   AuthSource,
   AuthUser,
   CONFIG,
+  ErrorCode,
   Events,
+  Memory,
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
   RESOURCE_NAME,
   RESOURCE_SERVICE_TYPE,
   RESOURCE_TYPE,
-  SecurityStore,
-  ErrorCode
+  SecurityStore
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from '../../security/security-config';
 import { configOverrides } from '@appweaver/common';
@@ -34,6 +35,7 @@ import { AuthService } from '../../security/auth-service';
 import { OAuth2Service } from '../../security/oauth2/oauth2-service';
 import { resetContext } from '@appweaver/testing';
 import { prismaError } from '@appweaver/testing';
+import { InMemory } from '@appweaver/core/drivers';
 
 describe('auth-service', () => {
   let authUserService: any;
@@ -501,6 +503,8 @@ describe('auth-service', () => {
         username: 'user@test.com'
       });
       expect(signedTokens[1].payload.scope).toBe(AuthScope.Refresh);
+      expect(signedTokens[1].payload.jti).toEqual(expect.any(String));
+      expect(signedTokens[0].payload).not.toHaveProperty('jti');
     });
 
     test('issues a 2FA scoped token for a user with a 2FA method', async () => {
@@ -894,6 +898,59 @@ describe('auth-service', () => {
       });
       expect(signedTokens[1].payload.scope).toBe(AuthScope.Refresh);
       expect(tokens).not.toHaveProperty('twoFactorMethods');
+    });
+  });
+
+  describe('useRefreshToken', () => {
+    const payload = (jti?: string) => ({
+      scope: AuthScope.Refresh,
+      source: AuthSource.Password,
+      username: 'user@test.com',
+      sub: 1,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      jti
+    });
+
+    test('uses a refresh token once, signing the user out on a second use', async () => {
+      define(new InMemory(), Memory);
+
+      await expect(
+        service.useRefreshToken(payload('a'))
+      ).resolves.toBeUndefined();
+      expect(authUserService.update).not.toHaveBeenCalled();
+
+      await expect(service.useRefreshToken(payload('a'))).rejects.toMatchObject(
+        {
+          code: ErrorCode.AuthRefreshTokenReused
+        }
+      );
+      expect(authUserService.update).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ logoutAt: expect.any(Date) })
+      );
+      await expect(
+        service.useRefreshToken(payload('b'))
+      ).resolves.toBeUndefined();
+    });
+
+    test('lets a token without an ID through, or without a memory', async () => {
+      await expect(
+        service.useRefreshToken(payload('a'))
+      ).resolves.toBeUndefined();
+      define(new InMemory(), Memory);
+      await expect(service.useRefreshToken(payload())).resolves.toBeUndefined();
+    });
+
+    test('passes on an error of the memory', async () => {
+      define(
+        { lock: jest.fn().mockRejectedValue(new Error('Down')) },
+        Memory as any
+      );
+
+      await expect(service.useRefreshToken(payload('a'))).rejects.toThrow(
+        'Down'
+      );
     });
   });
 

@@ -13,6 +13,10 @@ export type JwtPayload = {
   username: string;
   sub: ResourceId;
   iat: number;
+  /** The expiration, in seconds */
+  exp?: number;
+  /** The ID of a refresh token, used once */
+  jti?: string;
 };
 
 export type AuthTokens = {

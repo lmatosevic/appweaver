@@ -95,10 +95,14 @@ export const refreshSchema = {
   tags: ['Auth'],
   security: [{ bearer: [] }],
   summary: 'Refresh identity token',
-  description: 'Refresh identity token',
+  description:
+    'Refresh identity token. A refresh token is used once: using it again signs the user out of every session',
   response: {
     200: createSchemaModel(AuthenticationResponse),
-    ...errorResponses(...authErrorCodes([AuthType.Jwt]))
+    ...errorResponses(
+      ...authErrorCodes([AuthType.Jwt]),
+      ErrorCode.AuthRefreshTokenReused
+    )
   }
 };
 

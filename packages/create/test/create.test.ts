@@ -383,7 +383,9 @@ describe('create', () => {
 
       const config = readJson('my-app', 'appweaver.json');
       expect(config.config.database.url).toBe('file:./data/my-app.db');
-      expect(read('my-app', '.env')).toBe('NODE_ENV=dev\n');
+      expect(read('my-app', '.env')).toBe(
+        'NODE_ENV=dev\n\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n'
+      );
 
       const pkg = readJson('my-app', 'package.json');
       expect(pkg.dependencies).toHaveProperty('@prisma/adapter-better-sqlite3');
@@ -440,7 +442,7 @@ describe('create', () => {
       );
       expect(read('my-app', '.env')).toBe(
         'NODE_ENV=dev\n\n# Secrets referenced by the ${VAR} placeholders of the appweaver.json files\n' +
-          'DB_PASSWORD=my-app\n'
+          'DB_PASSWORD=my-app\n\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n'
       );
 
       const pkg = readJson('my-app', 'package.json');

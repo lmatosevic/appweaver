@@ -374,7 +374,7 @@ See [logging](./logging.md) for the loggers and the levels per module.
 | `SERVER_LISTEN`                         | boolean  | `true`       | Listen when the app starts, `false` serves only `app.server.inject()` (e2e tests).                   |
 | `SERVER_API_PREFIX`                     | string   | `'/api'`     | Base path prefix for all API routes.                                                                 |
 | `SERVER_BODY_MAX_SIZE`                  | size     | `'100MB'`    | Maximum request body size, i.e. of a multipart file upload, bytes or a size string.                  |
-| `SERVER_JSON_BODY_MAX_SIZE`             | size     | `'10MB'`     | Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string.       |
+| `SERVER_JSON_BODY_MAX_SIZE`             | size     | `'1MB'`      | Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string.       |
 | `SERVER_STATIC_ENABLED`                 | boolean  | `true`       | Enable serving static files from disk.                                                               |
 | `SERVER_STATIC_DIR_PATH`                | string   | `'./public'` | Directory containing static files.                                                                   |
 | `SERVER_STATIC_ROUTE_PREFIX`            | string   | `'/public'`  | URL prefix for static file routes.                                                                   |
@@ -468,9 +468,9 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | `RESOURCE_BULK_MAX_ITEMS`           | integer | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                    |
 | `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.   |
 | `RESOURCE_BULK_RETURN_RECORDS`      | boolean | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.          |
-| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer | `1000`                                | Maximum conditions (field and operator keys) of a filter, nested filters included.      |
-| `RESOURCE_FILTER_MAX_DEPTH`         | integer | `10`                                  | Maximum nesting depth of a filter, every nested object or list counting as a level.     |
-| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer | `2000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                  |
+| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer | `100`                                 | Maximum conditions (field and operator keys) of a filter, nested filters included.      |
+| `RESOURCE_FILTER_MAX_DEPTH`         | integer | `5`                                   | Maximum nesting depth of a filter, every nested object or list counting as a level.     |
+| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                  |
 | `RESOURCE_COUNT_LIMIT`              | integer | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.       |
 | `RESOURCE_MAX_OFFSET`               | integer | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors). |
 
@@ -494,7 +494,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | `SECURITY_ROUTE_PREFIX`              | string   | `'/auth'` | Base path for authentication routes.                                                 |
 | `SECURITY_CACHE_TTL`                 | duration | `300000`  | Security cache TTL, milliseconds or a duration string.                               |
 | `SECURITY_AUTH_OTT_TTL`              | duration | `120000`  | One-time token TTL for authentication, milliseconds or a duration string.            |
-| `SECURITY_ALLOWED_REDIRECT_HOSTS`    | string[] | `['*']`   | Allowed hosts for post-authentication redirects.                                     |
+| `SECURITY_ALLOWED_REDIRECT_HOSTS`    | string[]? | host of `APP_HOSTNAME` | The hosts the redirects of the authentication and account routes may lead to, `*` for any. |
 | `SECURITY_STORE_PROVIDER`            | string   | `'auto'`  | `auto` (`database` with a database), `database`, `memory`, `none`, or a module path. |
 
 #### Password policy
@@ -502,7 +502,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | Property                       | Type    | Default | Description                             |
 |--------------------------------|---------|---------|-----------------------------------------|
 | `SECURITY_PASSWORD_ENABLED`    | boolean | `true`  | Enable password-based authentication.   |
-| `SECURITY_PASSWORD_MIN_LENGTH` | integer | `8`     | Minimum password length.                |
+| `SECURITY_PASSWORD_MIN_LENGTH` | integer | `8`     | Minimum password length, 15 recommended when the password is the only factor (NIST SP 800-63B-4). |
 | `SECURITY_PASSWORD_MAX_LENGTH` | integer | `100`   | Maximum password length.                |
 | `SECURITY_PASSWORD_UPPERCASE`  | boolean | `true`  | Require at least one uppercase letter.  |
 | `SECURITY_PASSWORD_LOWERCASE`  | boolean | `true`  | Require at least one lowercase letter.  |
@@ -586,12 +586,12 @@ See [security](./security.md#two-factor-authentication-2fa).
 
 | Property                          | Type    | Default                            | Description                                                                   |
 |-----------------------------------|---------|------------------------------------|-------------------------------------------------------------------------------|
-| `SECURITY_JWT_SECRET`             | string? | -                                  | HMAC secret for symmetric JWT signing (HS256). If set, RSA keys are not used. |
+| `SECURITY_JWT_SECRET`             | string? | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used. |
 | `SECURITY_JWT_PUBLIC_KEY_PATH`    | string  | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                          |
 | `SECURITY_JWT_PRIVATE_KEY_PATH`   | string  | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                              |
-| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean | `true`                             | Auto-generate RSA 2048-bit key pair if missing.                               |
-| `SECURITY_JWT_EXPIRES_IN`         | duration | `'7d'`                             | Access token lifetime, milliseconds or a duration string of whole seconds (`'15m'`). |
-| `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'60d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds (`'30d'`). |
+| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean? | `true` in `dev`, `local`, `test`   | Generate an RSA key pair when the key files are missing; without it and without a secret the application fails to start. |
+| `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.           |
+| `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'30d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the refresh answers a new one, and a refresh token used again signs the user out of every session. |
 
 #### OAuth2 general
 

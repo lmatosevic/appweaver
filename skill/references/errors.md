@@ -170,6 +170,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `AUTH_INVALID_HEADER`                | 401    | Invalid authorization header          |
 | `AUTH_INVALID_TOKEN`                 | 401    | Invalid token                         |
 | `AUTH_TOKEN_EXPIRED`                 | 401    | Token expired                         |
+| `AUTH_REFRESH_TOKEN_REUSED`          | 401    | Refresh token used again              |
 | `AUTH_FORBIDDEN`                     | 403    | Forbidden                             |
 | `AUTH_SCOPE_FORBIDDEN`               | 403    | Token scope forbidden                 |
 | `AUTH_USER_NOT_FOUND`                | 400    | User not found or disabled            |

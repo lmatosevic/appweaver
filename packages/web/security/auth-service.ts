@@ -1,19 +1,21 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
+  AuthError,
   AuthOTTPurpose,
   AuthScope,
   AuthSource,
   AuthUser,
   CONFIG,
+  ContextError,
+  createLogger,
   ErrorCode,
   Events,
-  createLogger,
+  LockError,
+  Memory,
   ResourceId,
   RouteConfig,
   SecurityStore,
-  uncapitalize,
-  AuthError,
-  ContextError
+  uncapitalize
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from './security-config';
 import {
@@ -24,7 +26,7 @@ import {
   hasRoles,
   needsRehash,
   resourceAuthService,
-  validatePasswordComplexity,
+  validatePassword,
   FileService,
   toDatabaseError,
   withoutPolicies,
@@ -286,7 +288,7 @@ export class AuthService {
       );
     }
 
-    const result = validatePasswordComplexity(newPassword);
+    const result = await validatePassword(newPassword);
     if (!result.valid) {
       throw new AuthError(ErrorCode.AuthPasswordWeak, result.message, {
         reason: result.message
@@ -528,8 +530,11 @@ export class AuthService {
 
     // The signer sets the `iat` claim, in seconds like the expiration
     const accessToken = server.jwt.sign(jwtPayload, { expiresIn });
+    // A refresh token carries an ID, so it is used once (`useRefreshToken`)
     const refreshToken = server.jwt.sign(
-      { ...jwtPayload, scope: twoFactor ? AuthScope.TwoFA : AuthScope.Refresh },
+      twoFactor
+        ? { ...jwtPayload, scope: AuthScope.TwoFA }
+        : { ...jwtPayload, scope: AuthScope.Refresh, jti: randomUUID() },
       { expiresIn: refreshExpiresIn }
     );
 
@@ -543,6 +548,40 @@ export class AuthService {
     return twoFactor
       ? { ...tokens, twoFactorMethods: effectiveTwoFactorMethods(authUser) }
       : tokens;
+  }
+
+  /**
+   * Uses a refresh token once: its ID is taken in the `Memory` provider until it expires, and a token used again signs
+   * its user out of every session, since it was copied. A token without an ID is let through.
+   *
+   * @param {JwtPayload} payload - The payload of the refresh token.
+   * @throws {AuthError} `AUTH_REFRESH_TOKEN_REUSED` for a token used already.
+   */
+  public async useRefreshToken(payload: JwtPayload): Promise<void> {
+    const memory = inject(Memory, false);
+    if (!payload.jti || !memory) {
+      return;
+    }
+    const remaining = (payload.exp ?? 0) * 1000 - Date.now();
+    try {
+      await memory.lock(`refresh:${payload.jti}`, {
+        expireMs: Math.max(remaining, 1000),
+        retryCount: 0
+      });
+    } catch (error) {
+      if (!(error instanceof LockError)) {
+        throw error;
+      }
+      logger.warn(
+        { id: payload.sub },
+        'A refresh token was used again, the sessions of the user are signed out'
+      );
+      await this.logout(payload.sub);
+      throw new AuthError(
+        ErrorCode.AuthRefreshTokenReused,
+        'The refresh token was used already'
+      );
+    }
   }
 
   /**
