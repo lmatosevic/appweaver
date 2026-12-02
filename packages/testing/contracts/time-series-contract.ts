@@ -87,6 +87,20 @@ export function testTimeSeriesContract(
       ]);
     });
 
+    test('places a point written late in time order', async () => {
+      await write([
+        { resourceId: ids[0], time: at(3), values: { temperature: 30 } }
+      ]);
+      await write([
+        { resourceId: ids[0], time: at(1), values: { temperature: 10 } }
+      ]);
+
+      const points = await store.query(model, { resourceIds: [ids[0]] });
+
+      expect(points.map((point) => point.time)).toEqual([at(1), at(3)]);
+      expect(points.map((point) => point.values.temperature)).toEqual([10, 30]);
+    });
+
     test('merges a point into the one stored at the same time', async () => {
       await write([
         {
