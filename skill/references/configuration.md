@@ -155,7 +155,7 @@ section, each with its environment variable and JSON path. `weaver config check`
 An application declares its own settings the same way, typed and validated, instead of reading untyped keys:
 
 ```ts
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 export const paymentConfig = defineConfig('payment', {

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { AuthType, defineConfig } from '@appweaver/common';
 
 export const mcpConfig = defineConfig('mcp', {

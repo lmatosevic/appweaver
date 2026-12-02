@@ -1,4 +1,4 @@
-import { Value } from '@sinclair/typebox/value';
+import { Value } from 'typebox/value';
 import { HealthCheckResult } from '@appweaver/common';
 import {
   AiEmbedRequest,
@@ -157,7 +157,7 @@ function lastUserText(messages: AiMessage[]): string {
 /** The default value of a schema, or an empty object for one TypeBox cannot create. */
 function createValue(schema: object): unknown {
   try {
-    return Value.Create(schema as never);
+    return Value.Create(schema as never) ?? {};
   } catch {
     return {};
   }

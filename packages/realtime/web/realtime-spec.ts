@@ -1,5 +1,5 @@
 import { RealtimeAccess } from '@appweaver/common';
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import { serverConfig } from '@appweaver/web/config';
 import { context } from '@appweaver/core/internal';
 import { realtimeActions } from '../action';

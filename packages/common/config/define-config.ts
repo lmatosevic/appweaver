@@ -1,8 +1,13 @@
-import { Static, TObject, TProperties, TSchema, Type } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { Static, TObject, TProperties, TSchema, Type } from 'typebox';
+import { Value } from 'typebox/value';
 import { CONFIG_NAME } from '../constants';
 import { ConfigurationError, ErrorCode } from '../errors';
-import { camelToSnakeCase, parseArray, snakeToCamelCase } from '../utils';
+import {
+  camelToSnakeCase,
+  parseArray,
+  SchemaNode,
+  snakeToCamelCase
+} from '../utils';
 import { parseEnvArray } from './env-array';
 import { ConfigEntry } from './config-loader';
 
@@ -135,7 +140,7 @@ export function defineConfig<P extends TProperties>(
   options: DefineConfigOptions<ConfigValues<P>> = {}
 ): Readonly<ConfigValues<P>> {
   const prefix = sectionPrefix(section);
-  const schema: TObject = Type.Object(properties) as TObject;
+  const schema: TObject = Type.Object(properties);
 
   for (const key of Object.keys(properties)) {
     const owner = keyOwners.get(prefix + key)?.section;
@@ -165,7 +170,12 @@ export function defineConfig<P extends TProperties>(
   }
 
   Object.freeze(result);
-  const definition = { section, prefix, schema, values: result };
+  const definition: ConfigSectionDefinition = {
+    section,
+    prefix,
+    schema,
+    values: result as Readonly<Record<string, unknown>>
+  };
   configSections.set(
     `${section}:${Object.keys(properties).join(',')}`,
     definition
@@ -221,20 +231,22 @@ function parseSection<V>(
     }
   }
 
-  let values: V;
-  try {
-    values = Value.Parse(schema, input) as V;
-  } catch {
-    // The defaults are applied first, so only the invalid values are named,
-    // each with its first error
-    const checked = Value.Convert(
-      schema,
-      Value.Default(schema, structuredClone(input))
-    );
+  // The defaults are applied first, so only the invalid values are named,
+  // each with its first error
+  const values = Value.Clean(
+    schema,
+    Value.Convert(schema, Value.Default(schema, structuredClone(input)))
+  ) as V;
+  if (!Value.Check(schema, values)) {
     const errors: string[] = [];
     const named = new Set<string>();
-    for (const error of Value.Errors(schema, checked)) {
-      const key = error.path.split('/')[1] ?? '';
+    for (const error of Value.Errors(schema, values)) {
+      const key =
+        error.instancePath.split('/')[1] ??
+        String(
+          (error.params as { requiredProperties?: string[] })
+            .requiredProperties?.[0] ?? ''
+        );
       if (named.has(key)) {
         continue;
       }
@@ -254,7 +266,7 @@ function parseSection<V>(
 }
 
 /** Reads the value of a key from the environment over the JSON files, converting an environment string. */
-function readSectionValue(key: string, property: TSchema): unknown {
+function readSectionValue(key: string, property: SchemaNode): unknown {
   const rawKey = `_${CONFIG_NAME}_${key}`;
   if (isRecord(property)) {
     return readRecordValue(rawKey, property);
@@ -371,9 +383,11 @@ function recordEntryName(name: string): string {
 }
 
 /** The properties of the objects of a record of objects, `undefined` for a record of other values. */
-function recordFields(property: TSchema): Record<string, TSchema> | undefined {
+function recordFields(
+  property: SchemaNode
+): Record<string, TSchema> | undefined {
   const value = Object.values(property.patternProperties ?? {})[0] as
-    | TSchema
+    | SchemaNode
     | undefined;
   return value?.type === 'object' && value.properties
     ? (value.properties as Record<string, TSchema>)
@@ -384,7 +398,7 @@ function recordFields(property: TSchema): Record<string, TSchema> | undefined {
 function readEnvString(
   key: string,
   value: unknown,
-  property: TSchema
+  property: SchemaNode
 ): unknown {
   if (typeof value !== 'string') {
     return value;
@@ -399,7 +413,7 @@ function readEnvString(
 }
 
 /** Tells whether a key is a TypeBox record, whose entries are flattened into keys of their own. */
-function isRecord(property: TSchema): boolean {
+function isRecord(property: SchemaNode): boolean {
   return property.type === 'object' && property.patternProperties !== undefined;
 }
 

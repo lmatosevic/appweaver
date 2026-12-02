@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
   ConfigurationError,
   DatabaseType,
@@ -16,10 +16,7 @@ export const spatialConfig = defineConfig('spatial', {
    * PostgreSQL, `database` otherwise), `postgis` (a PostGIS geometry column with a GiST index, PostgreSQL only) or
    * `database` (the bounding box columns narrow the records, the application matches them, on every database).
    * Changing it changes the generated schema. Default: `'auto'`. */
-  PROVIDER: Type.Enum(
-    { auto: 'auto', postgis: 'postgis', database: 'database' },
-    { default: 'auto' }
-  ),
+  PROVIDER: Type.Enum(['auto', 'postgis', 'database'], { default: 'auto' }),
   /** Maximum number of records a `_near`, `_within` or `_intersects` filter matches, a larger match failing with
    * `SPATIAL_TOO_MANY_CANDIDATES`. SQL Server takes at most `2000`, under its limit of parameters of a query.
    * Default: `10000`. */

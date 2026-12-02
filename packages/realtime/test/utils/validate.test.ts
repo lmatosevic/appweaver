@@ -1,4 +1,5 @@
-import { FormatRegistry, Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
+import { Format } from 'typebox/format';
 import { ErrorCode } from '@appweaver/common';
 import { validatePayload } from '../../utils/validate';
 
@@ -40,7 +41,7 @@ describe('validate', () => {
     });
 
     test('keeps a format the application registered', () => {
-      FormatRegistry.Set('hostname', (value) => value === 'local');
+      Format.Set('hostname', (value: string) => value === 'local');
       try {
         const schema = Type.String({ format: 'hostname' });
 
@@ -49,7 +50,7 @@ describe('validate', () => {
           expect.objectContaining({ code: ErrorCode.RealtimePayloadInvalid })
         );
       } finally {
-        FormatRegistry.Delete('hostname');
+        Format.Reset();
       }
     });
   });

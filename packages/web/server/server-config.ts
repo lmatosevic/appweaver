@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 /** The store of the rate limit counters. */

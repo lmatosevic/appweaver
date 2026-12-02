@@ -39,9 +39,9 @@
     "module": "./module.js"
   },
   "dependencies": {
-    "@sinclair/typebox": "0.34.49",
+    "flatted": "3.4.2",
     "ioredis": "5.11.1",
-    "flatted": "3.4.2"
+    "typebox": "1.4.7"
   },
   "peerDependencies": {
     "@appweaver/common": "^2.8.0",

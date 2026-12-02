@@ -1,4 +1,4 @@
-import { TSchema, Type } from '@sinclair/typebox';
+import { TSchema, Type } from 'typebox';
 import {
   GEO_FIELD_GEOMETRIES,
   GeoField,

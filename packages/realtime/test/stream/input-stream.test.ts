@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides, ErrorCode } from '@appweaver/common';
 import { InputStream, inputSettings } from '../../stream/input-stream';
 

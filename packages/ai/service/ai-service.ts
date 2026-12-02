@@ -1,5 +1,5 @@
-import { Static, TSchema, Type } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { Static, TSchema, Type } from 'typebox';
+import { Value } from 'typebox/value';
 import {
   AiError,
   ConfigurationError,

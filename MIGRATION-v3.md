@@ -19,7 +19,7 @@ startup.
 | [1. Before you start](#1-before-you-start)                                  | -            | Everyone                         | pending |
 | [2. The project config](#2-the-project-config)                              | V3-TOOL-01   | Every project                    | done    |
 | [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)         | V3-TOOL-05   | Every scaffolded project         | done    |
-| [4. TypeBox 1.x](#4-typebox-1x)                                             | V3-TOOL-06   | Schemas, config sections, routes | pending |
+| [4. TypeBox 1.x](#4-typebox-1x)                                             | V3-TOOL-06   | Schemas, config sections, routes | done    |
 | [5. Durations and sizes](#5-durations-and-sizes)                            | V3-CONV-01   | `appweaver.json`, `.env`         | pending |
 | [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)         | V3-CONV-02   | `createRoutes`, bulk env flags   | pending |
 | [7. Maintenance jobs](#7-maintenance-jobs)                                  | V3-CONV-03   | Retention and pruning keys       | pending |
@@ -138,8 +138,69 @@ carries their configs too. `weaver lint`, `weaver format` and `weaver test` run 
 
 ## 4. TypeBox 1.x
 
-_pending_ (V3-TOOL-06, D17): `@sinclair/typebox` 0.34 replaced by `typebox` 1.x in the schemas of the config sections,
-the models and the routes.
+**What changed** (V3-TOOL-06, D17, F27): `@sinclair/typebox` 0.34 is replaced by `typebox` 1.x, the version the Fastify
+type provider already inferred the route types with. The schemas of the config sections, the models and the routes
+are TypeBox 1 schemas, and the JSON Schema they produce is the same, so the OpenAPI document and the generated types
+do not change. `weaver generate --types` writes the types with an emitter of its own instead of `typebox-codegen`.
+
+**Who is affected**: every project, through its own schemas (`Type.Object(...)` of the routes, the config sections, the
+realtime channels, the MCP and AI tools), and its Jest config.
+
+**Before**:
+
+```ts
+import { Kind, Static, TSchema, Type, TypeGuard } from '@sinclair/typebox';
+import { TypeCompiler } from '@sinclair/typebox/compiler';
+import { FormatRegistry } from '@sinclair/typebox';
+
+const Body = Type.Composite([Base, Extra], { $id: 'Body' });
+schema.$id; // read off any schema
+const check = TypeCompiler.Compile(Body);
+for (const error of check.Errors(value)) console.log(error.path, error.message);
+FormatRegistry.Set('slug', (value) => /^[a-z-]+$/.test(value));
+```
+
+**After**:
+
+```ts
+import { Static, TSchema, Type } from 'typebox';
+import { Compile } from 'typebox/compile';
+import { Format } from 'typebox/format';
+import { Composite, schemaNode } from '@appweaver/common';
+
+const Body = Composite([Base, Extra], { $id: 'Body' });
+schemaNode(schema).$id; // TypeBox 1 types declare no JSON Schema keyword
+const check = Compile(Body);
+for (const error of check.Errors(value)) console.log(error.instancePath, error.message);
+Format.Set('slug', (value) => /^[a-z-]+$/.test(value));
+```
+
+| 0.34                                                    | 1.x                                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `@sinclair/typebox`, `/value`, `/compiler`              | `typebox`, `typebox/value`, `typebox/compile`                                    |
+| `Type.Composite(objects, options)`                      | `Composite(objects, options)` of `@appweaver/common`                             |
+| `schema.$id`, `schema.properties`, ... on a `TSchema`   | `schemaNode(schema).$id` (`SchemaNode` of `@appweaver/common`)                   |
+| `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`        | the `Type.Is*` guards (`Type.IsOptional`, `Type.IsUnion`, ...)                   |
+| `TypeCompiler.Compile`, `TypeCheck`                     | `Compile`, `Validator` of `typebox/compile`                                      |
+| `FormatRegistry`                                        | `Format` of `typebox/format` (`Set`, `Get`, `Has`, `Reset`)                      |
+| `Type.Date`, `DateType` of `@appweaver/common`          | removed: a date is `Type.String({ format: 'date-time' })` or `StringDate()`      |
+| `Type.Module(...).Import(name)`                         | `linkSchemas` of `@appweaver/common`, which keeps the references of the models   |
+| an error's `path`, `message` (`Expected integer`)       | `instancePath`, `message` (`must be integer`), at most eight errors by default   |
+| `Value.Parse` applying the defaults and conversions     | `Value.Default`, `Value.Convert` and `Value.Clean`, then `Value.Check`          |
+| `Type.Enum({ a: 'a' })` of an object literal            | `Type.Enum(['a', 'b'])`, typed by its values; a TypeScript `enum` still works    |
+| `removeComputedKeywords` of `@appweaver/common`         | removed: `linkSchemas` leaves no computed keyword                                |
+
+The options of a TypeBox type now override the keywords it builds: `Type.Array(items, { ...schema })` keeps the `items`
+of `schema`, so leave the keywords out of the options. `appweaver.schema.json` writes an enum as an `enum` list.
+
+**Steps**:
+
+1. Replace `@sinclair/typebox` with `typebox` 1.x in `package.json` (`weaver upgrade` does it with the companion
+   packages), and the imports as in the table.
+2. Jest without the preset of `@appweaver/tooling`: TypeBox 1 is an ES module, so add `mjs` to `moduleFileExtensions`,
+   transform `^.+\.(t|m?j)s$` with SWC and keep `typebox` out of `transformIgnorePatterns`
+   (`/node_modules/(?!(typebox)/)`). Bun and Node 24 load it as it is.
+3. Run `weaver generate` and `tsc`, and fix the reads of schema keywords `tsc` reports with `schemaNode`.
 
 ## 5. Durations and sizes
 

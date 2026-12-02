@@ -1,5 +1,10 @@
-import { TSchema } from '@sinclair/typebox';
-import { capitalize, isArray, isPlainObject } from '@appweaver/common';
+import { TSchema } from 'typebox';
+import {
+  capitalize,
+  isArray,
+  isPlainObject,
+  SchemaNode
+} from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
 
 const MAX_DEPTH = 8;
@@ -57,19 +62,19 @@ function project(
 }
 
 /** The properties of a model schema, the linked one of the TypeBox module of the models included. */
-function properties(schema: TSchema): Record<string, TSchema> {
-  const object: TSchema | undefined =
+function properties(schema: SchemaNode): Record<string, TSchema> {
+  const object: SchemaNode | undefined =
     schema.properties || !schema.$ref ? schema : schema.$defs?.[schema.$ref];
   return object?.properties ?? {};
 }
 
 /** The name of the model a relation property references, i.e. `User` of `{ $ref: 'UserSingle' }`. */
-function relatedModel(schema: TSchema): string | undefined {
+function relatedModel(schema: SchemaNode): string | undefined {
   const ref: string | undefined =
     schema.$ref ??
     schema.items?.$ref ??
-    schema.anyOf?.find((s: TSchema) => s.$ref)?.$ref ??
-    schema.anyOf?.find((s: TSchema) => s.items?.$ref)?.items?.$ref;
+    schema.anyOf?.find((s: SchemaNode) => s.$ref)?.$ref ??
+    schema.anyOf?.find((s: SchemaNode) => s.items?.$ref)?.items?.$ref;
 
   return ref?.replace(/(SingleNullable|Single|Multiple)$/, '');
 }

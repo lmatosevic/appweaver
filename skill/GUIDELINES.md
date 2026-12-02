@@ -206,7 +206,7 @@ export default createAuthService({
 ```ts
 // src/features/custom-route.ts
 import { registerRoute, Router } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerRoute(
   async function (router: Router) {
@@ -224,7 +224,7 @@ registerRoute(
 ```ts
 // src/features/custom-model.ts
 import { registerModel } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerModel(
   Type.Object(

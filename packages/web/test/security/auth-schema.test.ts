@@ -1,5 +1,5 @@
 import * as common from '@appweaver/common';
-import { AuthType, ErrorCode } from '@appweaver/common';
+import { AuthType, ErrorCode, schemaNode } from '@appweaver/common';
 import { apiKeyConfig } from '@appweaver/data';
 import {
   authErrorCodes,
@@ -107,7 +107,7 @@ describe('auth-schema', () => {
 
       expect(Object.keys(schema.properties)).toEqual(['x-captcha-token']);
       expect(schema.required).toEqual(['x-captcha-token']);
-      expect(schema.additionalProperties).toBe(true);
+      expect(schemaNode(schema).additionalProperties).toBe(true);
     });
   });
 
@@ -144,7 +144,7 @@ describe('auth-schema', () => {
         'x-recaptcha-token',
         'x-turnstile-token'
       ]);
-      expect(schema.additionalProperties).toBe(true);
+      expect(schemaNode(schema).additionalProperties).toBe(true);
     });
 
     test('declares no header without a bot check', () => {

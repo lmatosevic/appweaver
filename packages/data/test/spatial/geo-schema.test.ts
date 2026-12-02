@@ -1,5 +1,6 @@
-import { Value } from '@sinclair/typebox/value';
+import { Value } from 'typebox/value';
 import { geoFieldSchema, geometrySchema } from '../../spatial/geo-schema';
+import { schemaNode } from '@appweaver/common';
 
 const point = { type: 'Point', coordinates: [15.9, 45.8] };
 const line = {
@@ -38,7 +39,7 @@ describe('geo-schema', () => {
       expect(Value.Check(schema, point)).toBe(true);
       expect(Value.Check(schema, { lat: 45.8, lng: 15.9 })).toBe(false);
       expect(Value.Check(schema, null)).toBe(false);
-      expect(schema.description).toBe('Where');
+      expect(schemaNode(schema).description).toBe('Where');
 
       const any = geoFieldSchema({ type: 'geometry' });
       expect(Value.Check(any, point)).toBe(true);
@@ -66,7 +67,7 @@ describe('geo-schema', () => {
         );
         expect(Value.Check(schema, null)).toBe(true);
         expect(Value.Check(schema, point)).toBe(true);
-        expect(schema.hidden).toBe(true);
+        expect(schemaNode(schema).hidden).toBe(true);
       }
     });
   });

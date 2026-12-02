@@ -1,5 +1,5 @@
-import { TObject } from '@sinclair/typebox';
-import { createLogger } from '@appweaver/common';
+import { TObject } from 'typebox';
+import { createLogger, schemaNode } from '@appweaver/common';
 import { createSchemaModel } from '@appweaver/core';
 
 const logger = createLogger('server');
@@ -17,5 +17,5 @@ export function registerModel(schema: TObject, name?: string): void {
     addToServer: false
   });
 
-  logger.debug({ modelName: refType.$ref }, 'Registered model');
+  logger.debug({ modelName: schemaNode(refType).$ref }, 'Registered model');
 }

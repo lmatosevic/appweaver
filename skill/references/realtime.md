@@ -17,7 +17,7 @@ listeners still run once. The messages are JSON: the callbacks and the clients r
 
 ```ts
 // src/realtime/index.ts (an application file, loaded at startup; a module creates its channels in its `main` part)
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { createChannel } from '@appweaver/realtime';
 
 export const orderShipped = createChannel({
@@ -44,7 +44,7 @@ await orderShipped.publish({ orderId: 7, customerId: 1, carrier: 'DHL' }); // va
 The payloads and parameters of the channels and the payloads of the actions are validated with TypeBox, failing with
 `REALTIME_PAYLOAD_INVALID`. The string formats work as on the HTTP routes (`date-time`, `date`, `time`, `email`, `uri`,
 `uuid`, `ipv4`, `ipv6`, `hostname`), registered by `registerSchemaFormats` of `@appweaver/common` unless the
-application registered its own in the `FormatRegistry` of TypeBox:
+application registered its own with `Format.Set` of `typebox/format`:
 
 ```ts
 payload: Type.Object({ text: Type.String(), sentAt: Type.String({ format: 'date-time' }) })

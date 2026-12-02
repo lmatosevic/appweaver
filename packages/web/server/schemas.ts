@@ -1,19 +1,25 @@
 import fastifyPlugin from 'fastify-plugin';
-import { TObject } from '@sinclair/typebox';
-import { MODEL, Model, resourceModelProps } from '@appweaver/common';
+import { TObject } from 'typebox';
+import {
+  MODEL,
+  Model,
+  resourceModelProps,
+  SchemaNode,
+  schemaNode
+} from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { injectAll } from '@appweaver/core';
 import { PROBLEM_DETAILS_SCHEMA_NAME, problemDetailsSchema } from '../errors';
 import { Server } from '../types/server';
 
 export default fastifyPlugin((server: Server) => {
-  const usedSchemas = new Set<TObject>();
+  const usedSchemas = new Set<SchemaNode>();
 
   // Add all resource models schemas
   for (const model of context.resource.models.values()) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       const modelName = `${model.name}${suffix}`;
-      const modelSchema = model[property].$defs[modelName];
+      const modelSchema = schemaNode(model[property]).$defs[modelName];
       usedSchemas.add(modelSchema);
     }
   }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ResourceModel } from '@appweaver/common';
 
 // fkill (pulled in through the utils barrel) and prettier are ESM only
@@ -134,7 +134,7 @@ describe('generate-types', () => {
         User: model('User', Type.Object({ id: Type.Integer() }))
       });
 
-      expect(types).toContain('author?: (UserSingle | null)');
+      expect(types).toContain('author?: UserSingle | null;');
       expect(types).not.toContain('UserSingleNullable');
     });
 
@@ -148,7 +148,7 @@ describe('generate-types', () => {
         )
       });
 
-      expect(types).toContain(`status: ('draft' | 'published')`);
+      expect(types).toContain(`status: 'draft' | 'published';`);
     });
 
     test('keeps an optional enum optional', async () => {
@@ -164,8 +164,8 @@ describe('generate-types', () => {
         )
       });
 
-      expect(types).toContain(`status?: ('draft' | 'published')`);
-      expect(types).toContain(`kind: ('news' | 'blog')`);
+      expect(types).toContain(`status?: 'draft' | 'published';`);
+      expect(types).toContain(`kind: 'news' | 'blog';`);
     });
 
     test('keeps an optional date optional', async () => {
@@ -365,11 +365,11 @@ describe('generate-types', () => {
           .replace(/\s+/g, ' ');
       // Unformatted, since prettier is mocked
       expect(type('Store')).toContain(
-        'location: GeoPoint, area?: (GeoPolygon | null), shape: GeoGeometry'
+        'location: GeoPoint; area?: GeoPolygon | null; shape: GeoGeometry;'
       );
-      expect(type('StoreCreate')).toContain('location: (GeoPoint | GeoLatLng)');
+      expect(type('StoreCreate')).toContain('location: GeoPoint | GeoLatLng;');
       expect(type('StoreUpdate')).toContain(
-        'location?: (GeoPoint | GeoLatLng), area?: (GeoPolygon | null)'
+        'location?: GeoPoint | GeoLatLng; area?: GeoPolygon | null;'
       );
     });
 

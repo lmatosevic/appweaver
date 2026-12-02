@@ -1,9 +1,10 @@
 import Fastify, { RouteOptions } from 'fastify';
-import { TObject, Type } from '@sinclair/typebox';
+import { TObject, Type } from 'typebox';
 import {
   AuthType,
-  isArray,
+  Composite,
   createLogger,
+  isArray,
   ROUTE,
   RouteCacheConfig,
   RouteConfig
@@ -103,9 +104,9 @@ export function registerRoute(
           ...route.schema,
           security: config.public ? [] : authSchema(config.auth as AuthType[]),
           headers: route.schema?.headers
-            ? Type.Composite([
+            ? Composite([
                 captchaHeader,
-                Type.Composite([route.schema.headers as any])
+                Composite([route.schema.headers as any])
               ])
             : captchaHeader,
           response: mergeErrorResponses(
