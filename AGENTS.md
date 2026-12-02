@@ -963,6 +963,21 @@ when the `@appweaver/web` module is not installed or disabled.
 
 ---
 
+### `weaver routes`
+
+Print every route, realtime event and MCP tool of every model, with its access and cache, then the other routes.
+
+```
+weaver routes [--model <name>] [--json]
+```
+
+Creates the application without starting it (`routes/routes-command.ts`), reads the routes the server registered with
+their config (`HttpServer.routes()` of `@appweaver/web`, recorded by an `onRoute` hook, `server/route-registry.ts`) and
+the `events` and `mcp` of the routes config of every model (`routes/routes-report.ts`). Fails with a message when the
+`@appweaver/web` module is disabled.
+
+---
+
 ### `weaver run` (alias: `r`)
 
 Run a one-shot task with the application, by its name or its file, or list the tasks without one.

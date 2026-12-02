@@ -42,6 +42,7 @@ import { requestValidation } from './request-validation';
 import { referencedSerializer } from './response-serialization';
 import schemas from './schemas';
 import swagger from './swagger';
+import { trackRoutes } from './route-registry';
 
 /**
  * Creates and configures a new server instance.
@@ -177,6 +178,8 @@ export function createServer(): Server {
 
   // Keep the error responses out of the compiled serializers of every route
   server.addHook('onRoute', stashErrorResponses);
+  // The routes `weaver routes` lists
+  trackRoutes(server);
 
   // Register swagger documentation and UI. Must be registered after
   // loadResources and before any route registration

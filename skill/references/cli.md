@@ -20,6 +20,7 @@ weaver <command> [options]
 | `build`          | `b`   | Build the application                            |
 | `config`         | `cfg` | Inspect the configuration                        |
 | `openapi`        | `oa`  | Generate the OpenAPI specification               |
+| `routes`         |       | Print the routes, events and tools of the models |
 | `generate`       | `g`   | Generate the types and the schemas               |
 | `migrate`        | `mge` | Apply the pending database migrations            |
 | `migration`      | `mgn` | Create the migrations and reset the database     |
@@ -125,6 +126,32 @@ Generate the OpenAPI specification of the application.
 When `--format yaml` is used and `--output-path` is left at its default, the output path becomes `./openapi.yaml`.
 Missing output directories are created automatically. The command fails with a message when the `@appweaver/web`
 module is not installed or disabled (`APP_MODULES_DISABLED`).
+
+---
+
+## `weaver routes`
+
+```
+weaver routes [options]
+```
+
+Print every route, realtime event and MCP tool of every model, with who may use it (`public`, `authenticated`, or the
+roles, permissions and auth types it needs) and the cache of a cached route, then the other routes of the application
+and its modules. Creates the application without starting it, like `weaver openapi`.
+
+| Option           | Description                         | Default |
+|------------------|-------------------------------------|---------|
+| `--model <name>` | Print the ones of a model alone     | -       |
+| `--json`         | Print the report as JSON            | false   |
+
+```
+Post
+  GET    /api/posts/:id     find    public                 cache 60000 ms
+  POST   /api/posts/query   query   public
+  POST   /api/posts         create  roles Admin,Author
+  event  resource:Post.update  update  roles Admin
+  tool   post_query         query   public
+```
 
 ---
 
