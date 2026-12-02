@@ -78,11 +78,6 @@
         "enabled": true,
         "passwordEnabled": true
       }
-    },
-    "resource": {
-      "bulkCreateEnabled": true,
-      "bulkUpdateEnabled": true,
-      "bulkDeleteEnabled": true
     }
   },
   "environments": {

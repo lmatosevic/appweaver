@@ -62,8 +62,6 @@ export type TurnstileConfig = {
 export type CaptchaConfig = RecaptchaConfig & TurnstileConfig;
 
 export type RouteConfig = {
-  /** Remove this route from registration */
-  exclude?: boolean;
   /** Error codes the route responds with besides the ones of the framework, i.e. the ones a service hook throws,
    * listed in the error responses of its OpenAPI schema */
   errorCodes?: ErrorCode[];
@@ -125,7 +123,13 @@ export type BulkRouteConfig = RouteConfig & {
   returnRecords?: boolean;
 };
 
-export type SeriesWriteRouteConfig = RouteConfig & {
+/** The config of a route a model has for its file or time series fields, registered with them unless excluded. */
+export type ModelRouteConfig = RouteConfig & {
+  /** Leave this route out, though the model has the fields it serves */
+  exclude?: boolean;
+};
+
+export type SeriesWriteRouteConfig = ModelRouteConfig & {
   /** Maximum number of points a request accepts (default: `TIMESERIES_MAX_POINTS_PER_WRITE` config) */
   maxPoints?: number;
   /** Accept the `ingest=direct` query parameter, writing the points in the request instead of queueing them
@@ -192,11 +196,30 @@ export type ResourceMcpConfig = RealtimeAccess & {
   cache?: boolean | number;
 };
 
+/** An action of the resource routes of a model, registered when listed in its `actions`. */
+export type ResourceAction =
+  | 'find'
+  | 'query'
+  | 'aggregate'
+  | 'create'
+  | 'update'
+  | 'replace'
+  | 'delete'
+  | 'export'
+  | 'bulkCreate'
+  | 'bulkUpdate'
+  | 'bulkReplace'
+  | 'bulkDelete';
+
 export type ResourceRoutesConfig = {
   /** Resource model name */
   modelName: ModelName;
   /** URL path prefix for this resource */
   path?: string;
+  /** The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and
+   * `delete`, i.e. `['crud', 'export']` or `['find', 'query']`. The file and time series routes follow the fields of
+   * the model. Default: `['crud']` */
+  actions?: (ResourceAction | 'crud')[];
   /** Config applied to every route, unless the route sets the option itself.
    * Options a route does not support (i.e. caching on a write route) are skipped */
   defaults?: QueryRouteConfig;
@@ -218,37 +241,33 @@ export type ResourceRoutesConfig = {
   delete?: RouteConfig;
   /** Config for the export route */
   export?: RouteConfig;
-  /** Config for the file upload route */
-  fileUpload?: RouteConfig;
-  /** Config for the file delete route */
-  fileDelete?: RouteConfig;
+  /** Config for the file upload route, registered for a model with `files` */
+  fileUpload?: ModelRouteConfig;
+  /** Config for the file delete route, registered for a model with `files` */
+  fileDelete?: ModelRouteConfig;
   /** Config for the route listing the versions of a file (`GET /:id/file-versions`), registered with
    * `storage.versions.enabled` for a model with a versioned file field */
-  fileVersions?: RouteConfig;
+  fileVersions?: ModelRouteConfig;
   /** Config for the route deleting versions of files (`POST /:id/delete-file-versions`), registered with
    * `storage.versions.enabled` for a model with a versioned file field. Inherits the `fileDelete` config */
-  fileVersionDelete?: RouteConfig;
+  fileVersionDelete?: ModelRouteConfig;
   /** Config for the time series write routes, of one resource (`POST /:id/series`) and of many (`POST /series`).
    * Registered for a model with `series` fields */
   seriesWrite?: SeriesWriteRouteConfig;
   /** Config for the time series query routes, of one resource (`GET /:id/series`) and of many
    * (`POST /series/query`) */
-  seriesQuery?: RouteConfig;
+  seriesQuery?: ModelRouteConfig;
   /** Config for the time series delete route (`POST /:id/delete-series`) */
-  seriesDelete?: RouteConfig;
-  /** Config for the bulk create route, excluded unless
-   * `RESOURCE_BULK_CREATE_ENABLED` is set (or `exclude: false`) */
+  seriesDelete?: ModelRouteConfig;
+  /** Config for the bulk create route, registered with the `bulkCreate` action */
   bulkCreate?: BulkRouteConfig;
-  /** Config for the bulk update route (PATCH), excluded unless
-   * `RESOURCE_BULK_UPDATE_ENABLED` is set (or `exclude: false`). Inherits the
-   * `update` config, and the bulk replace route inherits it */
+  /** Config for the bulk update route (PATCH), registered with the `bulkUpdate` action. Inherits the `update`
+   * config, and the bulk replace route inherits it */
   bulkUpdate?: BulkRouteConfig;
-  /** Config for the bulk replace route (PUT), enabled along with the bulk
-   * update route. Inherits the `update`, `replace` and `bulkUpdate` config, in
-   * that order, which it overrides */
+  /** Config for the bulk replace route (PUT), registered with the `bulkReplace` action. Inherits the `update`,
+   * `replace` and `bulkUpdate` config, in that order, which it overrides */
   bulkReplace?: BulkRouteConfig;
-  /** Config for the bulk delete route, excluded unless
-   * `RESOURCE_BULK_DELETE_ENABLED` is set (or `exclude: false`) */
+  /** Config for the bulk delete route, registered with the `bulkDelete` action */
   bulkDelete?: BulkRouteConfig;
   /** The resource events exposed to the realtime connections of `@appweaver/realtime`, none unless set */
   events?: ResourceEventsConfig;

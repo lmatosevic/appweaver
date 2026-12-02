@@ -21,7 +21,7 @@ startup.
 | [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)         | V3-TOOL-05   | Every scaffolded project         | done    |
 | [4. TypeBox 1.x](#4-typebox-1x)                                             | V3-TOOL-06   | Schemas, config sections, routes | done    |
 | [5. Durations and sizes](#5-durations-and-sizes)                            | V3-CONV-01   | `appweaver.json`, `.env`         | done    |
-| [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)         | V3-CONV-02   | `createRoutes`, bulk env flags   | pending |
+| [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)         | V3-CONV-02   | `createRoutes`, bulk env flags   | done    |
 | [7. Maintenance jobs](#7-maintenance-jobs)                                  | V3-CONV-03   | Retention and pruning keys       | pending |
 | [8. Secure defaults](#8-secure-defaults)                                    | V3-CONV-04   | JWT, redirects, CORS, body size  | pending |
 | [9. `database.keepTables`](#9-databasekeeptables)                           | V3-CONV-05   | `KEEP_DATABASE_TABLE` keys       | done    |
@@ -257,8 +257,48 @@ defineConfig('reports', { TIMEOUT: Duration({ default: '30s' }) }); // reportsCo
 
 ## 6. Exposure: `actions` everywhere
 
-_pending_ (V3-CONV-02, D4): one `actions` list for REST, events and MCP; REST defaults to the CRUD actions, and
-`aggregate`, `export` and the bulk routes are listed when wanted; the `RESOURCE_BULK_*_ENABLED` flags are removed.
+**What changed** (V3-CONV-02, D4, F14): a model registers the routes of the actions its `createRoutes` lists in
+`actions`, the same syntax as the `actions` of its `events` and `mcp`. `crud` stands for `find`, `query`, `create`,
+`update`, `replace` and `delete`, the default. `aggregate`, `export` and the bulk routes (`bulkCreate`, `bulkUpdate`,
+`bulkReplace`, `bulkDelete`) are registered only when listed: exposure is code, never config. The file and time series
+routes follow the fields of the model, `exclude` still leaving one of them out. `weaver routes` prints the routes,
+events and tools of every model with their access and cache.
+
+Removed: the `exclude` option of the action routes, the `resource.bulkCreateEnabled`, `bulkUpdateEnabled` and
+`bulkDeleteEnabled` keys (`RESOURCE_BULK_*_ENABLED`), and the bulk replace route coming with the bulk update one.
+
+**Who is affected**: every model with routes whose clients call its `aggregate` or `export` route, or a bulk route, and
+every `createRoutes` setting `exclude` on an action.
+
+**Before**:
+
+```ts
+createRoutes({
+  modelName: 'Post',
+  delete: { exclude: true },
+  bulkCreate: { exclude: false, roles: ['Admin'] }
+}); // aggregate and export registered by default
+```
+
+```json
+{ "resource": { "bulkUpdateEnabled": true } }
+```
+
+**After**:
+
+```ts
+createRoutes({
+  modelName: 'Post',
+  actions: ['find', 'query', 'create', 'update', 'replace', 'aggregate', 'export', 'bulkCreate'],
+  bulkCreate: { roles: ['Admin'] }
+});
+```
+
+**Steps**: for every `createRoutes`, list in `actions` the actions its clients use: `['crud']` is the default,
+`['crud', 'aggregate', 'export']` keeps the routes of 2.x, a bulk action is added for each bulk route enabled by the
+config or by `exclude: false` (`bulkUpdate` and `bulkReplace` for the bulk updates); remove the `exclude` of the
+action routes and the `resource.bulk*Enabled` keys. Compare the output of `weaver routes` with the routes the
+clients call.
 
 ## 7. Maintenance jobs
 

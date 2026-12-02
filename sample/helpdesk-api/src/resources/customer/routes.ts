@@ -5,14 +5,12 @@ import { Role, staff } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Customer',
   path: '/customers',
+  actions: ['crud', 'export'],
   find: {
     roles: staff
   },
   query: {
     roles: staff
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: staff

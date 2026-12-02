@@ -1103,18 +1103,6 @@
               ],
               "default": "post"
             },
-            "bulkCreateEnabled": {
-              "type": "boolean",
-              "default": false
-            },
-            "bulkUpdateEnabled": {
-              "type": "boolean",
-              "default": false
-            },
-            "bulkDeleteEnabled": {
-              "type": "boolean",
-              "default": false
-            },
             "bulkMaxItems": {
               "type": "integer",
               "default": 2000,

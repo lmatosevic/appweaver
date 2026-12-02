@@ -37,12 +37,6 @@ export const resourceConfig = defineConfig(
     AGGREGATE_METHOD: Type.Enum(QueryMethod, {
       default: QueryMethod.Post
     }),
-    /** Register the bulk create route of every resource, unless its route sets `exclude`. Default: `false`. */
-    BULK_CREATE_ENABLED: Type.Boolean({ default: false }),
-    /** Register the bulk update routes of every resource, unless its route sets `exclude`. Default: `false`. */
-    BULK_UPDATE_ENABLED: Type.Boolean({ default: false }),
-    /** Register the bulk delete route of every resource, unless its route sets `exclude`. Default: `false`. */
-    BULK_DELETE_ENABLED: Type.Boolean({ default: false }),
     /** Maximum number of items a bulk create, update, or delete request accepts, unless its route sets `maxItems`.
      * Default: `2000`. */
     BULK_MAX_ITEMS: Type.Integer({ default: 2000, minimum: 1 }),

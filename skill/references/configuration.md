@@ -465,9 +465,6 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | `RESOURCE_GENERATED_TYPES_PATH`     | string  | `'<srcPath>/types/generated.ts'`      | Output path for generated TypeScript types.                                             |
 | `RESOURCE_QUERY_METHOD`             | enum    | `'post'`                              | Methods of the `query` routes: `post`, `get`, or `get-post`. Overridable per route.     |
 | `RESOURCE_AGGREGATE_METHOD`         | enum    | `'post'`                              | Methods of the `aggregate` routes: `post`, `get`, or `get-post`. Overridable per route. |
-| `RESOURCE_BULK_CREATE_ENABLED`      | boolean | `false`                               | Register `POST /bulk` of every resource, unless the route sets `exclude`.               |
-| `RESOURCE_BULK_UPDATE_ENABLED`      | boolean | `false`                               | Register `PATCH`/`PUT /bulk` of every resource, unless the route sets `exclude`.        |
-| `RESOURCE_BULK_DELETE_ENABLED`      | boolean | `false`                               | Register `DELETE /bulk` of every resource, unless the route sets `exclude`.             |
 | `RESOURCE_BULK_MAX_ITEMS`           | integer | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                    |
 | `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.   |
 | `RESOURCE_BULK_RETURN_RECORDS`      | boolean | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.          |

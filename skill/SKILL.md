@@ -516,9 +516,9 @@ The `afterUpdate` hook receives the updated resource along with the state it had
 
 #### Creating the resource routes
 
-Resource routes define which CRUD endpoints are exposed for a resource and how they behave: the base URL path,
-per-operation role and permission requirements, caching settings, rate-limiting, and which operations to include or
-exclude. The exported routes are registered automatically on application start and derive their request/response schemas
+Resource routes define which endpoints are exposed for a resource and how they behave: the base URL path, the actions
+registered (`actions`, the CRUD ones by default), per-action role and permission requirements, caching settings and
+rate-limiting. The exported routes are registered automatically on application start and derive their request/response schemas
 from the resource model.
 
 ```ts
@@ -527,6 +527,8 @@ import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'Product',
+  // Only the listed actions are registered, `crud` standing for find, query, create, update, replace and delete
+  actions: ['find', 'query', 'create', 'update', 'replace', 'export'],
   // Applied to every route, unless the route sets the option itself
   defaults: {
     roles: ['Admin', 'User']
@@ -544,12 +546,15 @@ export default createRoutes({
   },
   create: {
     permissions: ['product:create']
-  },
-  delete: {
-    exclude: true
   }
 });
 ```
+
+`actions` lists the routes of the resource: `crud` (the default) stands for `find`, `query`, `create`, `update`,
+`replace` and `delete`; `aggregate`, `export` and the bulk routes are registered only when listed, i.e.
+`actions: ['crud', 'aggregate', 'export']`. The file and time series routes follow the fields of the model (`exclude`
+leaves one out). The `events` and `mcp` of the routes list their actions the same way, none unless set.
+`weaver routes` prints every route, event and tool of every model, with its access and cache.
 
 The `method` option of `query` and `aggregate` (`post` by default, `get`, or `get-post`) registers a GET route taking
 the criteria as query parameters. The defaults come from the `RESOURCE_QUERY_METHOD` and `RESOURCE_AGGREGATE_METHOD`
@@ -557,12 +562,11 @@ config (see `references/resources.md`).
 
 The `update` config covers both `PATCH /:id` (partial update) and `PUT /:id` (full replace: required fields must be
 present, omitted ones reset to their `default` or `null`). The `replace` config inherits it and overrides it for
-`PUT /:id` only (i.e. `replace: { roles: ['Admin'] }` or `replace: { exclude: true }`). Likewise the `update`
+`PUT /:id` only (i.e. `replace: { roles: ['Admin'] }`; leave `replace` out of `actions` for `PATCH` alone). Likewise the `update`
 `omit`/`pick` of the model shapes the input of both routes, so they always accept the same fields.
 
-The bulk routes (`POST`, `PATCH`, `PUT`, `DELETE` on `/bulk`) are disabled by default. Enable them globally with
-`RESOURCE_BULK_*_ENABLED`, or per resource with `bulkCreate`/`bulkUpdate`/`bulkDelete: { exclude: false }`
-(`bulkUpdate` enables `PUT /bulk` too, which `bulkReplace` configures on its own). Each
+The bulk routes (`POST`, `PATCH`, `PUT`, `DELETE` on `/bulk`) are registered when `actions` lists `bulkCreate`,
+`bulkUpdate`, `bulkReplace` or `bulkDelete`; `bulkReplace` inherits the config of `bulkUpdate`. Each
 request runs all items in one transaction, all or none, and responds with the array of created, updated, or deleted
 records, like its single route, or only with `{ success, count }` when `RESOURCE_BULK_RETURN_RECORDS` or the route's
 `returnRecords` is `false` (see `references/resources.md`).

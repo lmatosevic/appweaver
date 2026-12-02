@@ -1,5 +1,6 @@
 import {
   ErrorCode,
+  ModelRouteConfig,
   ResourceError,
   ResourceId,
   RouteConfig,
@@ -40,8 +41,8 @@ type SeriesRouteSchemas = {
 
 type SeriesRouteConfigs = {
   seriesWrite?: SeriesWriteRouteConfig & object;
-  seriesQuery?: RouteConfig & object;
-  seriesDelete?: RouteConfig & object;
+  seriesQuery?: ModelRouteConfig & object;
+  seriesDelete?: ModelRouteConfig & object;
 };
 
 /** A point of a write request, its values beside its time. */

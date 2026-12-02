@@ -7,9 +7,10 @@ import {
   CaptchaConfig,
   ErrorCode,
   hasSeries,
+  ModelRouteConfig,
   QueryOptions,
-  ResourceId,
   QueryRouteConfig,
+  ResourceId,
   ResourceRoutesConfig,
   RouteCacheConfig,
   RouteConfig
@@ -28,6 +29,7 @@ import { createSchema } from './resource-schema';
 import { parseJsonParams, queryRouteMethods } from './utils/query-params-util';
 import {
   resolveRouteConfig,
+  resourceActions,
   ResourceRouteName
 } from './utils/route-config-util';
 import {
@@ -41,7 +43,7 @@ import { Server } from '../types/server';
 import { registerSeriesRoutes } from '../timeseries/series-routes';
 import { contentDisposition } from '../utils/http-util';
 
-type FullRouteConfig = RouteConfig &
+type FullRouteConfig = ModelRouteConfig &
   RouteCacheConfig &
   Pick<QueryRouteConfig, 'method'> & {
     resourceRouteName: ResourceRouteName;
@@ -57,8 +59,8 @@ type FullRouteConfig = RouteConfig &
 type IdParams = { id: ResourceId };
 
 /**
- * Creates the plugin registering the CRUD, query, aggregate, export, file, and bulk routes of a model, skipping the
- * excluded ones.
+ * Creates the plugin registering the routes of the actions of a model (`actions`, the CRUD ones by default) and the
+ * routes of its file fields, skipping the excluded ones.
  *
  * @param {string} name - The model name.
  * @param {Object} [routesConfig={}] - The config of each route.
@@ -68,6 +70,7 @@ export function resourceRoutes(
   name: string,
   routesConfig: Omit<ResourceRoutesConfig, 'modelName' | 'path'> = {}
 ): (server: Server) => void {
+  const actions = resourceActions(routesConfig);
   const routeConfig = (
     configName: ResourceRouteName
   ): FullRouteConfig | undefined => ({
@@ -176,7 +179,7 @@ export function resourceRoutes(
     const hasFiles = Object.keys(resourceModel.config.files ?? {}).length > 0;
 
     const findConfig = routeConfig('find');
-    if (!findConfig?.exclude) {
+    if (actions.has('find')) {
       server.get<{ Params: IdParams }>(
         '/:id',
         {
@@ -194,7 +197,7 @@ export function resourceRoutes(
 
     const queryConfig = routeConfig('query');
     const queryMethods = queryRouteMethods('query', queryConfig?.method);
-    if (!queryConfig?.exclude && queryMethods.post) {
+    if (actions.has('query') && queryMethods.post) {
       server.post(
         '/query',
         {
@@ -212,7 +215,7 @@ export function resourceRoutes(
       );
     }
 
-    if (!queryConfig?.exclude && queryMethods.get) {
+    if (actions.has('query') && queryMethods.get) {
       server.get<{ Querystring: Record<string, unknown> }>(
         '/query',
         {
@@ -237,7 +240,7 @@ export function resourceRoutes(
       'aggregate',
       aggregateConfig?.method
     );
-    if (!aggregateConfig?.exclude && aggregateMethods.post) {
+    if (actions.has('aggregate') && aggregateMethods.post) {
       server.post(
         '/aggregate',
         {
@@ -257,7 +260,7 @@ export function resourceRoutes(
       );
     }
 
-    if (!aggregateConfig?.exclude && aggregateMethods.get) {
+    if (actions.has('aggregate') && aggregateMethods.get) {
       server.get<{ Querystring: Record<string, unknown> }>(
         '/aggregate',
         {
@@ -280,7 +283,7 @@ export function resourceRoutes(
     }
 
     const createConfig = routeConfig('create');
-    if (!createConfig?.exclude) {
+    if (actions.has('create')) {
       server.post(
         '',
         {
@@ -299,7 +302,7 @@ export function resourceRoutes(
     // PATCH updates the given fields, while PUT replaces the whole resource,
     // its config inheriting the update one
     const updateConfig = routeConfig('update');
-    if (!updateConfig?.exclude) {
+    if (actions.has('update')) {
       server.patch<{ Params: IdParams }>(
         '/:id',
         {
@@ -319,7 +322,7 @@ export function resourceRoutes(
     }
 
     const replaceConfig = routeConfig('replace');
-    if (!replaceConfig?.exclude) {
+    if (actions.has('replace')) {
       server.put<{ Params: IdParams }>(
         '/:id',
         {
@@ -339,7 +342,7 @@ export function resourceRoutes(
     }
 
     const deleteConfig = routeConfig('delete');
-    if (!deleteConfig?.exclude) {
+    if (actions.has('delete')) {
       server.delete<{ Params: IdParams }>(
         '/:id',
         {
@@ -356,7 +359,7 @@ export function resourceRoutes(
     }
 
     const exportConfig = routeConfig('export');
-    if (!exportConfig?.exclude) {
+    if (actions.has('export')) {
       server.post(
         '/export',
         {
@@ -521,7 +524,7 @@ export function resourceRoutes(
         : { success: true, count };
 
     const bulkCreateConfig = routeConfig('bulkCreate');
-    if (!bulkCreateConfig?.exclude) {
+    if (actions.has('bulkCreate')) {
       server.post<{ Body: any[] }>(
         '/bulk',
         {
@@ -540,7 +543,7 @@ export function resourceRoutes(
     }
 
     const bulkUpdateConfig = routeConfig('bulkUpdate');
-    if (!bulkUpdateConfig?.exclude) {
+    if (actions.has('bulkUpdate')) {
       server.patch<{ Body: BulkItem<any>[] }>(
         '/bulk',
         {
@@ -557,7 +560,7 @@ export function resourceRoutes(
     }
 
     const bulkReplaceConfig = routeConfig('bulkReplace');
-    if (!bulkReplaceConfig?.exclude) {
+    if (actions.has('bulkReplace')) {
       server.put<{ Body: BulkItem<any>[] }>(
         '/bulk',
         {
@@ -574,7 +577,7 @@ export function resourceRoutes(
     }
 
     const bulkDeleteConfig = routeConfig('bulkDelete');
-    if (!bulkDeleteConfig?.exclude) {
+    if (actions.has('bulkDelete')) {
       server.delete<{ Body: ResourceId[] }>(
         '/bulk',
         {

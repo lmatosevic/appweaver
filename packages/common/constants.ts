@@ -21,3 +21,13 @@ export const CONFIG = Symbol.for('appweaver.Config');
 export const HEALTH_CHECK = Symbol.for('appweaver.HealthCheck');
 
 export const LIFECYCLE = Symbol.for('appweaver.Lifecycle');
+
+/** The actions of the resource routes of a model by default, `crud` of its `actions`. */
+export const CRUD_ACTIONS = [
+  'find',
+  'query',
+  'create',
+  'update',
+  'replace',
+  'delete'
+] as const;
