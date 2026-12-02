@@ -1781,7 +1781,7 @@ sets `additionalProperties` explicitly (see the custom route section of SKILL.md
 
 ```ts
 import { registerRoute, Router } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerRoute(
   async function (router: Router) {
@@ -1834,7 +1834,7 @@ Registers a custom TypeBox schema as a named model in the schema registry. Regis
 ```ts
 import { registerModel } from '@appweaver/web';
 import { Nullable } from '@appweaver/common';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerModel(
   Type.Object(

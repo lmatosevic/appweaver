@@ -1,18 +1,19 @@
-import { TSchema, Type } from '@sinclair/typebox';
+import { TSchema, Type } from 'typebox';
 import {
   AnyJson,
   AuthType,
   BulkRouteConfig,
   camelToSnakeCase,
   CaptchaConfig,
+  Composite,
   CONFIG_NAME,
   ErrorCode,
   hasGeo,
   hasSeries,
-  SeriesWriteRouteConfig,
   Nullable,
   plural,
   ResourceSchemaConfig,
+  SeriesWriteRouteConfig,
   StringDate
 } from '@appweaver/common';
 import {
@@ -223,14 +224,11 @@ export function createSchema(
     sort: querySortSchema(name)
   });
 
-  const queryRequest = Type.Composite(
-    [filterData, sortData, QueryRequestData],
-    {
-      $id: `${name}QueryRequest`
-    }
-  );
+  const queryRequest = Composite([filterData, sortData, QueryRequestData], {
+    $id: `${name}QueryRequest`
+  });
 
-  const queryResponse = Type.Composite(
+  const queryResponse = Composite(
     [
       QueryResponseData,
       Type.Object({
@@ -245,16 +243,16 @@ export function createSchema(
     dateField: aggregateDateFieldSchema(resourceModel)
   });
 
-  const aggregateRequest = Type.Composite(
+  const aggregateRequest = Composite(
     [filterData, selectData, AggregateRequestData],
     { $id: `${name}AggregateRequest` }
   );
 
-  const aggregateResponse = Type.Composite([AggregateResponseData], {
+  const aggregateResponse = Composite([AggregateResponseData], {
     $id: `${name}AggregateResponse`
   });
 
-  const exportRequest = Type.Composite([filterData, sortData], {
+  const exportRequest = Composite([filterData, sortData], {
     $id: `${name}ExportRequest`
   });
 
@@ -273,13 +271,9 @@ export function createSchema(
     )
   });
 
-  const queryParams = Type.Composite([
-    filterParam,
-    sortParam,
-    QueryRequestData
-  ]);
+  const queryParams = Composite([filterParam, sortParam, QueryRequestData]);
 
-  const aggregateParams = Type.Composite([
+  const aggregateParams = Composite([
     filterParam,
     Type.Object({
       select: JsonParam(

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { createAiTool } from '@appweaver/ai';
 import { injectService } from '@appweaver/core';
 import { Order } from '@/types';

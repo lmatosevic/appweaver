@@ -1,5 +1,5 @@
 import { APIConnectionTimeoutError } from 'openai';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { AiEndpoint, AiStreamPart } from '@appweaver/ai';
 import { configOverrides, createLogger, ErrorCode } from '@appweaver/common';
 import { testAiDriverContract } from '@appweaver/testing';

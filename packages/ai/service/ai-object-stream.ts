@@ -1,4 +1,4 @@
-import { Static, TSchema } from '@sinclair/typebox';
+import { Static, TSchema } from 'typebox';
 import { parsePartialJson } from '../utils/json-util';
 import { AiStream } from './ai-stream';
 import { AiObjectResult } from './prompt';

@@ -1,8 +1,9 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
   ErrorCode,
   Nullable,
   RouteSchema,
+  SchemaNode,
   StringDate
 } from '@appweaver/common';
 import { createSchemaModel, timeseriesConfig } from '@appweaver/core';
@@ -104,14 +105,16 @@ export function createSeriesSchemas(context: SeriesSchemaContext): {
 
   // An aggregate of a boolean field (avg, sum) is a number
   const outputValues = Object.fromEntries(
-    Object.entries(values).map(([field, schema]) => [
-      field,
-      schema.type === 'boolean'
-        ? Type.Optional(
-            Type.Union([Type.Boolean(), Type.Number(), Type.Null()])
-          )
-        : Type.Optional(Nullable(Type.Number()))
-    ])
+    Object.entries(values as Record<string, SchemaNode>).map(
+      ([field, schema]) => [
+        field,
+        schema.type === 'boolean'
+          ? Type.Optional(
+              Type.Union([Type.Boolean(), Type.Number(), Type.Null()])
+            )
+          : Type.Optional(Nullable(Type.Number()))
+      ]
+    )
   );
 
   const point = Type.Object(

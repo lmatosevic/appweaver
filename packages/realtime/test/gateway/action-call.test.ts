@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ActionCall } from '../../gateway/action-call';
 import { InputStream, inputSettings } from '../../stream/input-stream';
 import { StreamInstance, streamSettings } from '../../stream/stream-instance';

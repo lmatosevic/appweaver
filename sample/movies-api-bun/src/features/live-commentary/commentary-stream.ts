@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { createStream } from '@appweaver/realtime';
 
 /** A note of a commentary, at a moment of the movie. */

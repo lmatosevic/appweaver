@@ -25,7 +25,7 @@ jest.mock('@appweaver/data', () => {
   };
 });
 
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides, ErrorCode, Events, PubSub } from '@appweaver/common';
 import { currentAuthUser, define, inject } from '@appweaver/core';
 import { MemoryPubSub, NodeEvents } from '@appweaver/core/drivers';

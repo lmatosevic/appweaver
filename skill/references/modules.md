@@ -188,7 +188,7 @@ src/modules/gcs/
 
 ```ts
 // src/modules/gcs/config.ts
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 export const gcsConfig = defineConfig('storage.gcs', {

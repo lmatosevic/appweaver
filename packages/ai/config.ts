@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 /** An endpoint of the `ai.endpoints` config: a server speaking the API of a driver. */

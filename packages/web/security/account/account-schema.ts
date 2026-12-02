@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { AuthType, ErrorCode, StringEnum } from '@appweaver/common';
 import { errorResponses } from '../../errors';
 import {

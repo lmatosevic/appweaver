@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 
 /** The depth of the references a published schema inlines, a deeper one left open. */
 const MAX_DEPTH = 4;

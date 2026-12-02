@@ -653,7 +653,7 @@ describe('create', () => {
         '@appweaver/cli',
         '@appweaver/common',
         '@appweaver/core',
-        '@sinclair/typebox'
+        'typebox'
       ]);
       expect(scripts.generate).toBe('weaver generate --config-schema');
       expect(scripts).not.toHaveProperty('migrate');
