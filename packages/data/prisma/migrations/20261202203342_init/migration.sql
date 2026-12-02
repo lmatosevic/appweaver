@@ -128,6 +128,15 @@ CREATE TABLE "_seeders" (
 );
 
 -- CreateTable
+CREATE TABLE "_sql_migrations" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "checksum" TEXT NOT NULL,
+    "appliedAt" DATETIME NOT NULL,
+    "duration" INTEGER NOT NULL
+);
+
+-- CreateTable
 CREATE TABLE "File" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "name" TEXT NOT NULL,
@@ -200,6 +209,9 @@ CREATE UNIQUE INDEX "TwoFactorRecoveryCode_codeHash_key" ON "TwoFactorRecoveryCo
 
 -- CreateIndex
 CREATE UNIQUE INDEX "_seeders_seederName_key" ON "_seeders"("seederName");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "_sql_migrations_name_key" ON "_sql_migrations"("name");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "File_name_key" ON "File"("name");

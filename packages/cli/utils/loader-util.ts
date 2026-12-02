@@ -63,7 +63,7 @@ let loaderRegistered = false;
  * Registers the TypeScript loader of `tsx` once, so the `require` of the project's sources compiles them (to CommonJS,
  * with the `paths` of the project's `tsconfig.json`), without type checking.
  */
-async function registerTypeScriptLoader(): Promise<void> {
+export async function registerTypeScriptLoader(): Promise<void> {
   if (!loaderRegistered) {
     const { register } = await import('tsx/cjs/api');
     register();
@@ -185,7 +185,8 @@ export async function loadModels(
     const { pruneUnusedModels } = await import('@appweaver/data/internal');
     pruneUnusedModels(
       models,
-      modules.flatMap(({ module }) => module.seeders ?? [])
+      modules.flatMap(({ module }) => module.seeders ?? []),
+      modules.flatMap(({ module }) => module.sql ?? [])
     );
   }
 

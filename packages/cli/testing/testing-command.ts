@@ -13,6 +13,7 @@ import {
   seriesInDatabase,
   setAiDangerousActionConsent
 } from '../utils';
+import { runSqlMigrations } from '../migrate/sql-migrations';
 import { runTestsAction } from '../tooling/tooling-commands';
 
 /**
@@ -146,6 +147,10 @@ export function testingCommand(program: Command): void {
         console.error('Failed to generate new migration');
         process.exit(migrateStatus);
       }
+      const sqlStatus = await runSqlMigrations({ command: 'test setup' });
+      if (sqlStatus !== 0) {
+        process.exit(sqlStatus);
+      }
 
       console.log('Database initialized');
     });
@@ -195,6 +200,10 @@ export function testingCommand(program: Command): void {
         if (migrateStatus !== 0) {
           console.error('Failed to migrate database');
           process.exit(migrateStatus);
+        }
+        const sqlStatus = await runSqlMigrations({ command: 'test reset' });
+        if (sqlStatus !== 0) {
+          process.exit(sqlStatus);
         }
         console.log('Database reset');
       }

@@ -1266,13 +1266,18 @@ The framework models are generated only when used: `Role`, `Permission`, `ApiKey
 ### Run database migrations
 
 ```sh
-weaver migrate                        # run pending migrations, then set up the hypertables and geometry triggers
+weaver migrate                        # run pending migrations and SQL migrations, then set up the hypertables and geometry triggers
 weaver migrate --dry-run              # print the pending migrations and their SQL, without applying them
 weaver migration check                # check if the models need a new migration, print its SQL (exit code 1)
 weaver migration new <name>           # create a new migration
+weaver migration new <name> --sql     # create a SQL migration of database/sql (triggers, views, expression indexes)
 weaver migration reset                # reset database (prompts confirmation)
 weaver migration reset --yes --force  # force reset, skip confirmation
 ```
+
+The SQL Prisma does not generate goes into `database/sql/<version>_<name>[.<database>].sql` and the repeatable
+`functions/`, `views/` and `triggers/`, applied once by `weaver migrate` after the Prisma migrations (see
+[database.md](references/database.md#sql-migrations)).
 
 ### Seed the database
 

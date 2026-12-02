@@ -23,18 +23,98 @@ export const CHECK_UP_TO_DATE = 0;
 export const CHECK_MIGRATION_NEEDED = 1;
 export const CHECK_FAILED = 2;
 
+/** The difference of the models with the database: the SQL a new migration would run, or why it cannot be told. */
+type ModelsDiff =
+  | { status: 'failed' }
+  | { status: 'up-to-date' | 'needed'; sql: string; outdated: boolean };
+
 /**
  * Checks whether the resource models need a new migration, printing the SQL `weaver migration new` would create. The
  * Prisma schema is built from the models without writing it, so a schema file out of date with them is told apart,
- * then compared with the database, which must have every migration applied.
+ * then compared with the database, which must have every migration applied. A migration dropping a column or an index
+ * a SQL migration created fails the check.
  *
  * @param {CheckMigrationOptions} [options={}] - The model pattern and the pruning of the models.
  * @return {Promise<number>} `0` when no migration is needed, `1` when one is, `2` when the check cannot run, i.e. on
- * pending migrations or an unreachable database.
+ * pending migrations or an unreachable database, or when the migration would drop what a SQL migration created.
  */
 export async function checkMigration(
   options: CheckMigrationOptions = {}
 ): Promise<number> {
+  const diff = await diffModels(options);
+  if (diff.status === 'failed') {
+    return CHECK_FAILED;
+  }
+
+  const generate = diff.outdated ? 'weaver generate && ' : '';
+  if (diff.status === 'up-to-date') {
+    console.log('No migration needed, the database matches the models.');
+    if (diff.outdated) {
+      console.log(
+        'The Prisma schema is out of date with the models though, update it with "weaver generate".'
+      );
+    }
+    return CHECK_UP_TO_DATE;
+  }
+
+  console.log('A migration is needed, it would run:\n');
+  console.log(diff.sql);
+  if (!(await reportSqlDrops(diff.sql))) {
+    return CHECK_FAILED;
+  }
+  console.log(`\nCreate it with: ${generate}weaver migration new <name>`);
+  return CHECK_MIGRATION_NEEDED;
+}
+
+/**
+ * Fails when the migration the models need would drop a column or an index a SQL migration created, the check passing
+ * when the difference cannot be told, i.e. without a database.
+ *
+ * @param {CheckMigrationOptions} [options={}] - The model pattern and the pruning of the models.
+ * @return {Promise<number>} `0`, or `1` when the migration would drop one.
+ */
+export async function checkSqlDrops(
+  options: CheckMigrationOptions = {}
+): Promise<number> {
+  const diff = await diffModels(options, true);
+  if (diff.status !== 'needed') {
+    return 0;
+  }
+  return (await reportSqlDrops(diff.sql)) ? 0 : 1;
+}
+
+/** Prints the objects of the SQL migrations a script drops. @return Whether it drops none. */
+async function reportSqlDrops(sql: string): Promise<boolean> {
+  const { droppedSqlObjects, sqlCreatedObjects, sqlMigrationFiles } =
+    await importPackage<typeof import('@appweaver/data/internal')>(
+      '@appweaver/data/internal',
+      'migration'
+    );
+  const dropped = droppedSqlObjects(
+    sql,
+    sqlCreatedObjects(await sqlMigrationFiles())
+  );
+  if (dropped.length === 0) {
+    return true;
+  }
+  console.error(
+    `\nThe migration would drop the ${dropped.join(', ')} of the SQL migrations, which Prisma does not know: ` +
+      'declare it in the model (an index type, ops or where), or keep it with a trigger.'
+  );
+  return false;
+}
+
+/** The SQL the models need, from the Prisma schema built from them and the database. */
+async function diffModels(
+  options: CheckMigrationOptions,
+  quiet = false
+): Promise<ModelsDiff> {
+  const error = (message: string) => {
+    if (!quiet) {
+      console.error(message);
+    }
+    return { status: 'failed' } as const;
+  };
   const { databaseConfig, resourceConfig, spatialProvider } =
     await importPackage<typeof import('@appweaver/data/config')>(
       '@appweaver/data/config',
@@ -47,8 +127,7 @@ export async function checkMigration(
   );
   const relationErrors = validateRelations(models);
   if (relationErrors.length > 0) {
-    relationErrors.forEach((error) => console.error(error));
-    return CHECK_FAILED;
+    return error(relationErrors.join('\n'));
   }
 
   const schema = buildPrismaSchema(
@@ -67,18 +146,16 @@ export async function checkMigration(
     path.resolve(databaseConfig.MIGRATIONS_DIR_PATH)
   );
   if (plan.status === 'error') {
-    console.error(plan.output);
-    return CHECK_FAILED;
+    return error(plan.output);
   }
   // A project without a migration and a database needs its first one, any other database is compared once migrated
   const first = plan.status === 'pending' && plan.migrations.length === 0;
   if (plan.status === 'pending' && !first) {
     const count = plan.migrations.length;
-    console.error(
+    return error(
       `The database has ${count} pending migration${count === 1 ? '' : 's'}, ` +
         'run "weaver migrate" before checking for a new one.'
     );
-    return CHECK_FAILED;
   }
 
   const diff = await diffSchema(
@@ -86,25 +163,13 @@ export async function checkMigration(
     schema
   );
   if (diff.code !== 0 && diff.code !== 2) {
-    console.error(`${diff.stdout}\n${diff.stderr}`.trim());
-    return CHECK_FAILED;
+    return error(`${diff.stdout}\n${diff.stderr}`.trim());
   }
-
-  const generate = outdated ? 'weaver generate && ' : '';
-  if (diff.code === 0) {
-    console.log('No migration needed, the database matches the models.');
-    if (outdated) {
-      console.log(
-        'The Prisma schema is out of date with the models though, update it with "weaver generate".'
-      );
-    }
-    return CHECK_UP_TO_DATE;
-  }
-
-  console.log('A migration is needed, it would run:\n');
-  console.log(diff.stdout.trim());
-  console.log(`\nCreate it with: ${generate}weaver migration new <name>`);
-  return CHECK_MIGRATION_NEEDED;
+  return {
+    status: diff.code === 0 ? 'up-to-date' : 'needed',
+    sql: diff.stdout.trim(),
+    outdated
+  };
 }
 
 /**

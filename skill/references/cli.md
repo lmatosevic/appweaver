@@ -227,10 +227,14 @@ On PostgreSQL, it then sets up what the migrations do not hold, with the same UR
 up when it starts too, but only a user owning the tables can, so this lets the application connect as a user that only
 reads and writes the data. The setup loads the models of the build (`./dist/src`), so build before migrating.
 
-| Option       | Description                                                      | Default |
-| ------------ | ---------------------------------------------------------------- | ------- |
-| `--no-setup` | Skip the setup of the hypertables and the geometry triggers      | set up  |
-| `--dry-run`  | Print the pending migrations and their SQL without applying them | `false` |
+| Option            | Description                                                             | Default |
+|-------------------|-------------------------------------------------------------------------|---------|
+| `--no-setup`      | Skip the setup of the hypertables and the geometry triggers             | set up  |
+| `--fix-checksums` | Record the new checksum of a SQL migration changed after it was applied | `false` |
+| `--dry-run`       | Print the pending migrations and their SQL without applying them        | `false` |
+
+After the Prisma migrations it applies the SQL migrations of `database.sqlDirPath` and of the modules
+([database.md](./database.md#sql-migrations)), then sets up the database.
 
 `--dry-run` reads the pending migrations from `prisma migrate status` (Prisma has no dry run of `migrate deploy`) and
 prints the `migration.sql` of each one, without changing the database. It exits with an error when `weaver migrate`
@@ -267,7 +271,10 @@ Runs `prisma migrate dev --name <name>`: creates the migration of the model chan
 database. With `--create-only`, the migration is created without being applied, so its `migration.sql` can be edited
 first (custom SQL Prisma does not generate: a trigger, a view, an expression or partial index, an extension), then
 applied by `weaver migration new` again or `weaver migrate`. Prisma drops by the next migration what it can model but
-the Prisma schema does not declare (a column, a plain index), so only add objects Prisma cannot model this way.
+the Prisma schema does not declare (a column, a plain index), so only add objects Prisma cannot model this way, and
+prefer the SQL migrations for custom SQL: `weaver migration new <name> --sql [--database <type>]` creates
+`database/sql/<timestamp>_<name>[.<database>].sql` instead ([database.md](./database.md#sql-migrations)). The command
+fails before creating a Prisma migration that would drop a column or an index a SQL migration created.
 
 ### `weaver migration check`
 

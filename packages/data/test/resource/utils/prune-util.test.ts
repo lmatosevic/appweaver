@@ -28,6 +28,7 @@ const withFrameworkModels = (...models: ResourceModel[]) =>
       model('TwoFactorRecoveryCode'),
       model('File'),
       model('Seeder'),
+      model('SqlMigration'),
       ...models
     ].map((entry) => [entry.name, entry])
   );
@@ -35,11 +36,13 @@ const withFrameworkModels = (...models: ResourceModel[]) =>
 describe('prune-util', () => {
   afterEach(() => {
     delete configOverrides.DATABASE_SEEDERS_DIR_PATH;
+    delete configOverrides.DATABASE_SQL_DIR_PATH;
   });
 
   describe('pruneUnusedModels', () => {
     test('keeps the models of an application using them', () => {
       configOverrides.DATABASE_SEEDERS_DIR_PATH = __dirname;
+      configOverrides.DATABASE_SQL_DIR_PATH = __dirname;
       const models = withFrameworkModels(
         model('User', {}, true),
         model('Post', { files: { cover: {} } })
@@ -87,6 +90,25 @@ describe('prune-util', () => {
       expect(pruneUnusedModels(models, ['/billing/seeders'])).not.toContain(
         'Seeder'
       );
+    });
+
+    test('keeps the SqlMigration model for a SQL directory only', () => {
+      configOverrides.DATABASE_SQL_DIR_PATH = './missing/sql';
+      expect(
+        pruneUnusedModels(withFrameworkModels(model('User', {}, true)))
+      ).toContain('SqlMigration');
+      expect(
+        pruneUnusedModels(
+          withFrameworkModels(model('User', {}, true)),
+          [],
+          ['/billing/sql']
+        )
+      ).not.toContain('SqlMigration');
+
+      configOverrides.DATABASE_SQL_DIR_PATH = '.';
+      expect(
+        pruneUnusedModels(withFrameworkModels(model('User', {}, true)))
+      ).not.toContain('SqlMigration');
     });
   });
 });

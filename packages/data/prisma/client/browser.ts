@@ -73,6 +73,11 @@ export type TwoFactorRecoveryCode = Prisma.TwoFactorRecoveryCodeModel
  */
 export type Seeder = Prisma.SeederModel
 /**
+ * Model SqlMigration
+ * 
+ */
+export type SqlMigration = Prisma.SqlMigrationModel
+/**
  * Model File
  * 
  */

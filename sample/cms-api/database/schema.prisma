@@ -368,6 +368,16 @@ model Seeder {
   @@map("_seeders")
 }
 
+model SqlMigration {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  checksum  String
+  appliedAt DateTime
+  duration  Int
+
+  @@map("_sql_migrations")
+}
+
 model AuditLog {
   id         String  @id @default(uuid(7))
   category   String

@@ -7,6 +7,7 @@ export { default as trustedDevice } from './security/resources/trusted-device/mo
 export { default as role } from './security/resources/role/model';
 export { default as permission } from './security/resources/permission/model';
 export { default as seeder } from './seeder/resources/seeder/model';
+export { default as sqlMigration } from './sql-migration/resources/sql-migration/model';
 export { default as auditLog } from './audit/resources/audit-log/model';
 export { default as auditChange } from './audit/resources/audit-change/model';
 export { default as file } from './storage/resources/file/model';

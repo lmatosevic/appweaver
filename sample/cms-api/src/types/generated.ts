@@ -2083,6 +2083,17 @@ declare module '@appweaver/common' {
       service: IResourceService;
       relations: string;
     };
+    SqlMigration: {
+      model: any;
+      single: any;
+      multiple: any;
+      create: any;
+      update: any;
+      replace: any;
+      query: any;
+      service: IResourceService;
+      relations: string;
+    };
     AuditLog: {
       model: AuditLog;
       single: AuditLogSingle;

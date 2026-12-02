@@ -824,7 +824,7 @@ models of a module package whose declaration files already augment `ResourceRegi
 Apply pending database migrations (production / CI).
 
 ```
-weaver migrate [--no-setup] [--dry-run]
+weaver migrate [--no-setup] [--fix-checksums] [--dry-run]
 ```
 
 Executes `prisma migrate deploy` with `database.migrationUrl` (`migrationUrl()` of `@appweaver/data/config`, the `url`
@@ -832,7 +832,12 @@ of `prisma.config.ts`), or `database.url` when not set. On PostgreSQL it then ru
 `@appweaver/data/internal` with the same URL, setting up the TimescaleDB hypertables and the PostGIS geometry triggers,
 which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
 in place runs no DDL, and one finding them out of date fails with `CONFIGURATION_INVALID` (`isPrivilegeError`).
-`--no-setup` skips the setup.
+`--no-setup` skips the setup. Between the two it applies the SQL migrations (`cli/migrate/sql-migrations.ts`,
+`runSqlMigrations` of `@appweaver/data/internal`, `data/sql-migration/`): the files of `database.sqlDirPath` and of the
+`sql` directories of the module manifests, `<version>_<name>[.<database>].sql` and the repeatable `functions/`,
+`views/` and `triggers/`, recorded in the `SqlMigration` model (`_sql_migrations`, pruned without a directory), a
+versioned file changed after it was applied failing unless `--fix-checksums` (D22 of `PLAN-v3.md`). `weaver test
+setup|reset` and `weaver migration reset` apply them after the reset.
 
 Prisma has no dry run of `migrate deploy`, so `--dry-run` (`migrate/plan-migrations.ts`) parses the pending migrations
 from the output of `prisma migrate status` (all the migrations of `DATABASE_MIGRATIONS_DIR_PATH` on `P1003`, a database
@@ -852,10 +857,13 @@ Database migration commands for development.
 Create a new database migration.
 
 ```
-weaver migration new <name> [--create-only]
+weaver migration new <name> [--sql] [--database <type>] [--create-only]
 ```
 
-Executes `prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
+With `--sql`, creates the SQL migration `<timestamp>_<name>[.<database>].sql` in `database.sqlDirPath` instead.
+Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created
+(`checkSqlDrops` of `migration/check-migration.ts`, which `weaver migration check` runs too), then executes
+`prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
 applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
 
 #### `weaver migration check`

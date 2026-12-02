@@ -478,6 +478,10 @@
               "type": "string",
               "default": "./database/migrations"
             },
+            "sqlDirPath": {
+              "type": "string",
+              "default": "./database/sql"
+            },
             "seedersDirPath": {
               "type": "string",
               "default": "./database/seeders"

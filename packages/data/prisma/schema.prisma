@@ -175,6 +175,16 @@ model Seeder {
   @@map("_seeders")
 }
 
+model SqlMigration {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  checksum  String
+  appliedAt DateTime
+  duration  Int
+
+  @@map("_sql_migrations")
+}
+
 model File {
   id            Int       @id @default(autoincrement())
   name          String    @unique

@@ -7,6 +7,7 @@ import {
 } from '@appweaver/common';
 import { importPackage, runProcess } from '../utils';
 import { planMigrations, readMigrations } from './plan-migrations';
+import { runSqlMigrations } from './sql-migrations';
 
 /**
  * Registers the `migrate` command, applying the pending database migrations.
@@ -17,21 +18,35 @@ export function migrateCommand(program: Command): void {
   program
     .command('migrate')
     .description(
-      'Apply the pending database migrations, then set up the hypertables and the geometry triggers of the models.'
+      'Apply the pending database migrations and SQL migrations, then set up the hypertables and the geometry ' +
+        'triggers of the models.'
     )
     .option(
       '--no-setup',
       'Skip the setup of the hypertables and the geometry triggers, left to the application start.'
     )
     .option(
+      '--fix-checksums',
+      'Record the new checksum of a SQL migration changed after it was applied, instead of failing.'
+    )
+    .option(
       '--dry-run',
       'Print the pending migrations and their SQL without applying them.'
     )
     .action(async (_, command: Command) => {
+      const fixChecksums = !!command.getOptionValue('fixChecksums');
       if (command.getOptionValue('dryRun')) {
-        process.exit(await printMigrationPlan());
+        const code = await printMigrationPlan();
+        return process.exit(
+          code !== 0
+            ? code
+            : await runSqlMigrations({ dryRun: true, fixChecksums })
+        );
       }
-      const code = await runProcess('prisma', ['migrate', 'deploy']);
+      let code = await runProcess('prisma', ['migrate', 'deploy']);
+      if (code === 0) {
+        code = await runSqlMigrations({ fixChecksums });
+      }
       if (code !== 0 || !command.getOptionValue('setup')) {
         process.exit(code);
       }

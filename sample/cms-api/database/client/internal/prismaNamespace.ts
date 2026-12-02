@@ -412,6 +412,7 @@ export const ModelName = {
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
+  SqlMigration: 'SqlMigration',
   AuditLog: 'AuditLog',
   AuditChange: 'AuditChange',
   File: 'File'
@@ -430,7 +431,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "category" | "comment" | "page" | "post" | "tag" | "user" | "apiKey" | "connectedAccount" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "trustedDevice" | "role" | "permission" | "seeder" | "auditLog" | "auditChange" | "file"
+    modelProps: "category" | "comment" | "page" | "post" | "tag" | "user" | "apiKey" | "connectedAccount" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "trustedDevice" | "role" | "permission" | "seeder" | "sqlMigration" | "auditLog" | "auditChange" | "file"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1544,6 +1545,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SqlMigration: {
+      payload: Prisma.$SqlMigrationPayload<ExtArgs>
+      fields: Prisma.SqlMigrationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SqlMigrationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SqlMigrationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        findFirst: {
+          args: Prisma.SqlMigrationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SqlMigrationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        findMany: {
+          args: Prisma.SqlMigrationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>[]
+        }
+        create: {
+          args: Prisma.SqlMigrationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        createMany: {
+          args: Prisma.SqlMigrationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SqlMigrationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>[]
+        }
+        delete: {
+          args: Prisma.SqlMigrationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        update: {
+          args: Prisma.SqlMigrationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        deleteMany: {
+          args: Prisma.SqlMigrationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SqlMigrationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SqlMigrationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>[]
+        }
+        upsert: {
+          args: Prisma.SqlMigrationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SqlMigrationPayload>
+        }
+        aggregate: {
+          args: Prisma.SqlMigrationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSqlMigration>
+        }
+        groupBy: {
+          args: Prisma.SqlMigrationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SqlMigrationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SqlMigrationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SqlMigrationCountAggregateOutputType> | number
+        }
+      }
+    }
     AuditLog: {
       payload: Prisma.$AuditLogPayload<ExtArgs>
       fields: Prisma.AuditLogFieldRefs
@@ -2033,6 +2108,17 @@ export const SeederScalarFieldEnum = {
 export type SeederScalarFieldEnum = (typeof SeederScalarFieldEnum)[keyof typeof SeederScalarFieldEnum]
 
 
+export const SqlMigrationScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  checksum: 'checksum',
+  appliedAt: 'appliedAt',
+  duration: 'duration'
+} as const
+
+export type SqlMigrationScalarFieldEnum = (typeof SqlMigrationScalarFieldEnum)[keyof typeof SqlMigrationScalarFieldEnum]
+
+
 export const AuditLogScalarFieldEnum = {
   id: 'id',
   category: 'category',
@@ -2396,6 +2482,7 @@ export type GlobalOmitConfig = {
   role?: Prisma.RoleOmit
   permission?: Prisma.PermissionOmit
   seeder?: Prisma.SeederOmit
+  sqlMigration?: Prisma.SqlMigrationOmit
   auditLog?: Prisma.AuditLogOmit
   auditChange?: Prisma.AuditChangeOmit
   file?: Prisma.FileOmit

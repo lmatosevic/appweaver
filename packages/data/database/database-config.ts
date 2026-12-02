@@ -40,6 +40,11 @@ export const databaseConfig = defineConfig('database', {
   MIGRATIONS_DIR_PATH: Type.String({
     default: './database/migrations'
   }),
+  /** Path to the SQL migrations directory, applied by `weaver migrate` after the Prisma migrations. Default:
+   * `'./database/sql'`. */
+  SQL_DIR_PATH: Type.String({
+    default: './database/sql'
+  }),
   /** Path to the database seeders directory. Default: `'./database/seeders'`. */
   SEEDERS_DIR_PATH: Type.String({
     default: './database/seeders'
