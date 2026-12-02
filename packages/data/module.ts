@@ -96,7 +96,13 @@ export default defineModule({
     { load: () => import('./spatial/spatial-service'), requires: [Database] },
     { load: () => import('./audit/audit-service'), requires: [Database] }
   ],
-  setup: async (context) =>
-    (await import('./resource/load-data-resources')).loadDataResources(context),
+  setup: async (context) => {
+    (
+      await import('./maintenance/maintenance-jobs')
+    ).defineDataMaintenanceJobs();
+    await (
+      await import('./resource/load-data-resources')
+    ).loadDataResources(context);
+  },
   resources: () => import('./resources')
 });

@@ -8,12 +8,6 @@ export const auditConfig = defineConfig('audit', {
   /** How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a
    * category, `0` to keep them all. Default: `'90d'`. */
   RETENTION: Duration({ default: '90d' }),
-  /** How often the entries older than their retention are deleted, milliseconds or a duration string. Default:
-   * `'1h'`. */
-  RETENTION_INTERVAL: Duration({ default: '1h', minimum: 1000 }),
-  /** Delete the expired entries in this instance, `false` for the other instances of an application whose deletes run
-   * in one instance (or in a task calling `AuditService.purge`). Default: `true`. */
-  RETENTION_WORKER: Type.Boolean({ default: true }),
   /** How often the buffered entries are written to the database, milliseconds or a duration string. Default:
    * `'1s'`. */
   FLUSH_INTERVAL: Duration({ default: '1s', minimum: 1 }),

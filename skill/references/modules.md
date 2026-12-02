@@ -286,6 +286,42 @@ section of its contract, and only when the driver is selected, so the tests can 
 
 The same values as environment variables: `STORAGE_PROVIDER=gcs`, `STORAGE_GCS_BUCKET=app-files`.
 
+## Maintenance jobs
+
+The jobs keeping the data in shape run once per cluster on their schedule, registered with `defineMaintenanceJob` of
+`@appweaver/core` by the framework or by a module or the application:
+
+| Job                   | Module | Deletes                                                                                   | Schedule |
+|-----------------------|--------|-------------------------------------------------------------------------------------------|----------|
+| `auditRetention`      | data   | The audit log entries older than the retention of their category (`audit.retention`)      | `1h`     |
+| `timeseriesRetention` | data   | The time series points older than the retention of their model (the `database` provider)  | `1h`     |
+| `fileVersionsPrune`   | data   | The file versions older than the `maxAge` of their field                                  | `1h`     |
+| `oneTimeTokens`       | data   | The expired one-time tokens of the `database` security store                              | `1h`     |
+| `softDeletePurge`     | data   | The records soft deleted longer ago than the `softDelete.purgeAfter` of their model        | `1d`     |
+
+A job runs only when it applies (the audit log enabled with a retention, a model with a `purgeAfter`, ...), on a
+timer for an interval, or as a job of the `Scheduler` (`@appweaver/cron`) for a cron expression, and takes a lock of
+the `Memory` provider for its run, so with `redis` one instance runs it and the others skip it. Its deletes run in
+batches of `maintenance.batchSize` (`1000`). `maintenance.jobs.<name>.schedule` and `.enabled` change a job,
+`maintenance.enabled: false` turns them off in an instance, i.e. the API instances of a cluster running them from a
+Kubernetes cron job with `weaver run maintenance <name>` (`weaver run maintenance` lists them).
+
+```ts
+// src/main.ts or the main of a module
+import { defineMaintenanceJob } from '@appweaver/core';
+
+defineMaintenanceJob({
+  name: 'expiredInvites',
+  description: 'Deletes the invites expired a week ago.',
+  schedule: '0 4 * * *', // a cron expression, or an interval: '1h', 3_600_000
+  applies: () => invitesConfig.ENABLED,
+  run: async ({ now, batchSize }) => deleteExpiredInvites(now, batchSize) // the number of records removed
+});
+```
+
+A model removes its soft deleted records once deleted for a time with `softDelete: { purgeAfter: '90d' }`, the rows
+deleted directly, their related rows following the `onDelete` of the database.
+
 ## Package modules
 
 The `src/` directory of a package is what a local module is in `src/modules/<name>/`, so a local module that imports

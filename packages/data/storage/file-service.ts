@@ -12,10 +12,7 @@ import {
   isArray,
   isFunction,
   createLogger,
-  LIFECYCLE,
   makeHash,
-  OnDestroy,
-  OnReady,
   parseDuration,
   Resource,
   ResourceClient,
@@ -99,9 +96,7 @@ type FileContent = {
 /** The multipart field naming the file the next file of a file field replaces, `<field>:replace`. */
 export const FILE_REPLACE_SUFFIX = ':replace';
 
-export class FileService implements OnReady, OnDestroy {
-  static [LIFECYCLE] = true;
-
+export class FileService {
   /** @internal */
   private readonly _db = inject<PrismaDatabase>(Database as any);
   /** @internal */
@@ -110,33 +105,14 @@ export class FileService implements OnReady, OnDestroy {
   private readonly _cacheService = inject(CacheService);
   /** @internal */
   private readonly _imageProcessor = inject(ImageProcessor, false);
-  /** @internal */
-  private _pruneTimer?: NodeJS.Timeout;
-
   /**
-   * Starts deleting the file versions older than the `maxAge` of their field, at once and every
-   * `storage.versions.pruneInterval`, when a versioned file field has one.
+   * Whether a versioned file field keeps its versions for a `maxAge`, so the `fileVersionsPrune` maintenance job has
+   * something to do.
+   *
+   * @return {boolean} Whether the versions of a field expire.
    */
-  public onReady(): void {
-    clearInterval(this._pruneTimer);
-    this._pruneTimer = undefined;
-
-    if (!fileVersionsConfig.ENABLED || this.expiringFields().length === 0) {
-      return;
-    }
-
-    const run = () =>
-      void this.pruneExpiredVersions().catch((error) =>
-        logger.error(error, 'Cannot delete the expired file versions')
-      );
-    this._pruneTimer = setInterval(run, fileVersionsConfig.PRUNE_INTERVAL);
-    this._pruneTimer.unref();
-    run();
-  }
-
-  public onDestroy(): void {
-    clearInterval(this._pruneTimer);
-    this._pruneTimer = undefined;
+  public hasExpiringVersions(): boolean {
+    return fileVersionsConfig.ENABLED && this.expiringFields().length > 0;
   }
 
   /**

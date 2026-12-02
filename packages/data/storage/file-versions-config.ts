@@ -10,8 +10,5 @@ export const fileVersionsConfig = defineConfig('storage.versions', {
   MAX_COUNT: Type.Integer({ minimum: 0, default: 10 }),
   /** How long a version is kept once replaced, milliseconds or a duration string (`'30d'`), kept until `MAX_COUNT`
    * drops it when unset. */
-  MAX_AGE: Type.Optional(Duration({ minimum: 1000 })),
-  /** How often the versions older than their `MAX_AGE` are deleted, milliseconds or a duration string. Default:
-   * `'1h'`. */
-  PRUNE_INTERVAL: Duration({ default: '1h', minimum: 1000 })
+  MAX_AGE: Type.Optional(Duration({ minimum: 1000 }))
 });

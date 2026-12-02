@@ -20,14 +20,8 @@ export class DatabaseSecurityStore extends SecurityStore {
     ttl: number
   ): Promise<string> {
     const token = generateToken('bytes', 64);
-    const oneTimeTokens = this._db.client().oneTimeToken;
-
-    // Expired tokens are removed here, so they need no scheduled cleanup
-    await oneTimeTokens.deleteMany({
-      where: { expiresAt: { lt: new Date() } }
-    });
-
-    await oneTimeTokens.create({
+    // The expired tokens are deleted by the `oneTimeTokens` maintenance job
+    await this._db.client().oneTimeToken.create({
       data: {
         tokenHash: makeHash(token),
         purpose,
@@ -37,6 +31,39 @@ export class DatabaseSecurityStore extends SecurityStore {
     });
 
     return token;
+  }
+
+  /**
+   * Deletes the expired one-time tokens, in batches. Run by the `oneTimeTokens` maintenance job.
+   *
+   * @param {Date} [now=new Date()] - The time the tokens expired before.
+   * @param {number} [batchSize=1000] - The most tokens deleted at once.
+   * @return {Promise<number>} The number of tokens deleted.
+   */
+  public async deleteExpiredTokens(
+    now: Date = new Date(),
+    batchSize: number = 1000
+  ): Promise<number> {
+    const oneTimeTokens = this._db.client().oneTimeToken;
+    let count = 0;
+    for (;;) {
+      const expired: { id: number }[] = await oneTimeTokens.findMany({
+        where: { expiresAt: { lt: now } },
+        select: { id: true },
+        take: batchSize
+      });
+      if (expired.length === 0) {
+        break;
+      }
+      const deleted = await oneTimeTokens.deleteMany({
+        where: { id: { in: expired.map(({ id }) => id) } }
+      });
+      count += deleted.count;
+      if (expired.length < batchSize) {
+        break;
+      }
+    }
+    return count;
   }
 
   public async useOneTimeToken<T = any>(

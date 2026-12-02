@@ -540,6 +540,15 @@ export type ResourceModelConfig<
   /** Mark deleted records with the `deletedAt` and `deletedById` columns
    * instead of removing them. Soft deleted records are hidden from every read,
    * and the relations cascading on delete are soft deleted with them. Their
-   * files follow the `onResourceSoftDeleted` option of each file field. */
-  softDelete?: boolean;
+   * files follow the `onResourceSoftDeleted` option of each file field. With
+   * `purgeAfter`, the `softDeletePurge` maintenance job removes the records
+   * deleted longer ago */
+  softDelete?: boolean | SoftDeleteConfig;
+};
+
+/** The soft delete of a model, its records removed for good once deleted for `purgeAfter`. */
+export type SoftDeleteConfig = {
+  /** How long a soft deleted record is kept before the `softDeletePurge` maintenance job removes it, milliseconds or a
+   * duration string (`'30d'`). Default: kept */
+  purgeAfter?: number | string;
 };

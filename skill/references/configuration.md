@@ -745,7 +745,6 @@ fail until it is reachable again.
 | `STORAGE_VERSIONS_ENABLED`        | boolean | `false` | Keep the previous versions of the files when a file is uploaded again, and register the routes listing and deleting them. The `versions` of a file field overrides the limits, `false` turns it off for the field. |
 | `STORAGE_VERSIONS_MAX_COUNT`      | integer | `10`    | The most versions of a file kept, the current one included, `0` for no limit.                                                                                                                                      |
 | `STORAGE_VERSIONS_MAX_AGE`        | duration? | -       | How long a version is kept once replaced, milliseconds or a duration string (`'30d'`), kept until `MAX_COUNT` drops it when unset.                                                                                 |
-| `STORAGE_VERSIONS_PRUNE_INTERVAL` | duration | `'1h'`  | How often the versions older than their `MAX_AGE` are deleted, milliseconds or a duration string.                                                                                                                  |
 
 ### Image processing (IMAGE\_\*)
 
@@ -819,8 +818,6 @@ The `database` provider (`config.timeseries.database`), of `@appweaver/data`. Th
 | Property                                 | Type    | Default | Description                                                                                       |
 |------------------------------------------|---------|---------|---------------------------------------------------------------------------------------------------|
 | `TIMESERIES_DATABASE_RETENTION`          | duration? | -       | How long the `database` provider keeps the points, milliseconds or a duration string of whole seconds (`'365d'`), overridden by the `seriesOptions.retention` of a model, every point kept when unset. |
-| `TIMESERIES_DATABASE_RETENTION_INTERVAL` | duration | `'1h'`  | How often the `database` provider deletes the points older than their retention, milliseconds or a duration string. |
-| `TIMESERIES_DATABASE_RETENTION_WORKER`   | boolean | `true`  | Delete the expired points in this instance, `false` on the others when one instance deletes them. |
 
 #### TimescaleDB (TIMESERIES_TIMESCALE\_\*)
 
@@ -856,8 +853,6 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 |-----------------------------|----------|-------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `AUDIT_ENABLED`             | boolean  | `false`     | Record the requests and the changes of the records.                                                                                                                          |
 | `AUDIT_RETENTION`           | duration | `'90d'`     | How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a category, `0` to keep them all.                                |
-| `AUDIT_RETENTION_INTERVAL`  | duration | `'1h'`      | How often the entries older than their retention are deleted, milliseconds or a duration string.                                                                              |
-| `AUDIT_RETENTION_WORKER`    | boolean  | `true`      | Delete the expired entries in this instance, `false` for the other instances (or a task calling `AuditService.purge`).                                                        |
 | `AUDIT_FLUSH_INTERVAL`      | duration | `'1s'`      | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                                |
 | `AUDIT_BATCH_SIZE`          | integer  | `100`       | The buffered entries written at once without waiting for the flush interval.                                                                                                  |
 | `AUDIT_MAX_BUFFER`          | integer  | `10000`     | The most entries buffered while the database is unavailable, the new ones dropped beyond it.                                                                                  |
@@ -891,6 +886,18 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 | `QUEUE_RETRY_BACKOFF`          | duration | `3000`    | Initial backoff delay between retries, milliseconds or a duration string.                                     |
 | `QUEUE_RETRY_BACKOFF_TYPE`     | enum     | `'fixed'` | Retry backoff type. Values: `fixed`, `exponential`.                                                           |
 | `QUEUE_PROVIDER`               | string   | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path. |
+
+### Maintenance (MAINTENANCE\_\*)
+
+The jobs deleting the expired data (see the [maintenance jobs](./modules.md#maintenance-jobs)), each run once per
+cluster on its schedule.
+
+| Property                  | Type     | Default | Description                                                                                                                                                           |
+|---------------------------|----------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `MAINTENANCE_ENABLED`     | boolean  | `true`  | Run the maintenance jobs on their schedule in this instance, `false` for the instances leaving them to another one or to `weaver run maintenance`.                   |
+| `MAINTENANCE_BATCH_SIZE`  | integer  | `1000`  | The most records a delete of a job removes at once, so a purge never holds a long lock.                                                                               |
+| `MAINTENANCE_LOCK_TTL`    | duration | `'1h'`  | How long a run holds the lock keeping the other instances from running the job, released when it ends.                                                                |
+| `MAINTENANCE_JOBS`        | record   | `{}`    | The `schedule` (an interval, or a cron expression needing the `Scheduler`) and the `enabled` switch of each job by its name, i.e. `MAINTENANCE_JOBS_AUDIT_RETENTION_SCHEDULE=0 3 * * *`. |
 
 ### Scheduler (SCHEDULER\_\*)
 

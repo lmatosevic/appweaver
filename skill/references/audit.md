@@ -192,6 +192,7 @@ excluded. `sample/cms-api` exposes both models this way.
 
 ## Retention
 
-Every `audit.retentionInterval` the entries older than the retention of their category are deleted with their changes,
-in batches. `audit.retentionWorker: false` leaves the deletes to another instance, or to a task calling
-`AuditService.purge()`.
+The entries older than the retention of their category are deleted with their changes, in batches of
+`maintenance.batchSize`, by the `auditRetention` maintenance job, once per cluster every hour by default
+(`maintenance.jobs.auditRetention.schedule`, see the [maintenance jobs](./modules.md#maintenance-jobs)). `audit.retention:
+0` keeps every entry.

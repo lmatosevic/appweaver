@@ -36,6 +36,7 @@ import {
   ScalarField,
   SchemaNode,
   SeriesConfig,
+  softDeletePurgeAfter,
   StringDate,
   StringEnum,
   VirtualConfig
@@ -74,6 +75,7 @@ export function createModel<
   validateSeries(config);
   validateGeo(config);
   validateFileVersions(config);
+  validateSoftDelete(config);
   const resourceModel = buildModel(config);
 
   logger.debug({ modelName: resourceModel.name }, 'Created resource model');
@@ -169,6 +171,24 @@ function validateSeries(config: ResourceModelConfig): void {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,
       `Series option '${config.name}.ingest' is '${options.ingest}', not one of ${SERIES_INGESTS.join(', ')}`
+    );
+  }
+}
+
+/**
+ * Checks the `purgeAfter` of the soft delete of a model, a duration.
+ *
+ * @throws {ConfigurationError} For a `purgeAfter` that is not a duration.
+ */
+function validateSoftDelete(config: ResourceModelConfig): void {
+  const purgeAfter =
+    typeof config.softDelete === 'object'
+      ? config.softDelete.purgeAfter
+      : undefined;
+  if (purgeAfter !== undefined && softDeletePurgeAfter(config) === undefined) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Soft delete of '${config.name}' has the purgeAfter '${purgeAfter}', not a duration, i.e. 30d`
     );
   }
 }

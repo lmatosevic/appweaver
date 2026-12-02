@@ -1,0 +1,107 @@
+import {
+  Database,
+  MaintenanceJob,
+  SecurityStore,
+  TimeSeries
+} from '@appweaver/common';
+import { define, maintenanceJobs } from '@appweaver/core';
+import { createDatabaseStub, resetContext } from '@appweaver/testing';
+import { AuditService } from '../../audit/audit-service';
+import { createModel } from '../../factory/create-model';
+import { defineDataMaintenanceJobs } from '../../maintenance/maintenance-jobs';
+import { FileService } from '../../storage/file-service';
+
+describe('maintenance-jobs', () => {
+  const now = new Date('2026-12-01T00:00:00.000Z');
+  const context = { batchSize: 2, now };
+
+  let jobs: Record<string, MaintenanceJob>;
+
+  beforeEach(() => {
+    resetContext();
+    defineDataMaintenanceJobs();
+    jobs = Object.fromEntries(maintenanceJobs().map((job) => [job.name, job]));
+  });
+
+  describe('defineDataMaintenanceJobs', () => {
+    test('registers the jobs of the data module', () => {
+      expect(Object.keys(jobs)).toEqual([
+        'auditRetention',
+        'fileVersionsPrune',
+        'oneTimeTokens',
+        'softDeletePurge',
+        'timeseriesRetention'
+      ]);
+      for (const job of Object.values(jobs)) {
+        expect(job.applies!()).toBe(false);
+      }
+    });
+
+    test('deletes the expired audit log entries and file versions', async () => {
+      const audit = {
+        hasRetention: () => true,
+        purge: jest.fn(async () => 4)
+      };
+      const files = {
+        hasExpiringVersions: () => true,
+        pruneExpiredVersions: jest.fn(async () => 1)
+      };
+      define(audit, AuditService);
+      define(files, FileService);
+
+      expect(jobs.auditRetention.applies!()).toBe(true);
+      await expect(jobs.auditRetention.run(context)).resolves.toBe(4);
+      expect(audit.purge).toHaveBeenCalledWith(now, 2);
+      expect(jobs.fileVersionsPrune.applies!()).toBe(true);
+      await expect(jobs.fileVersionsPrune.run(context)).resolves.toBe(1);
+      expect(files.pruneExpiredVersions).toHaveBeenCalledWith(now);
+    });
+
+    test('deletes the expired points and tokens of the providers keeping them', async () => {
+      const series = {
+        hasRetention: () => true,
+        purge: jest.fn(async () => 7)
+      };
+      const tokens = { deleteExpiredTokens: jest.fn(async () => 5) };
+      define(series, TimeSeries);
+      define(tokens, SecurityStore);
+
+      expect(jobs.timeseriesRetention.applies!()).toBe(true);
+      await expect(jobs.timeseriesRetention.run(context)).resolves.toBe(7);
+      expect(jobs.oneTimeTokens.applies!()).toBe(true);
+      await expect(jobs.oneTimeTokens.run(context)).resolves.toBe(5);
+      expect(tokens.deleteExpiredTokens).toHaveBeenCalledWith(now, 2);
+    });
+
+    test('removes the records soft deleted before the purgeAfter of their model, in batches', async () => {
+      const db = createDatabaseStub(['Note']);
+      define(db.database, Database as any);
+      createModel({ name: 'Note', softDelete: { purgeAfter: '30d' } });
+      createModel({ name: 'Kept', softDelete: true });
+      let calls = 0;
+      db.setResult('Note', 'findMany', () =>
+        calls++ === 0 ? [{ id: 1 }, { id: 2 }] : [{ id: 3 }]
+      );
+      db.setResult('Note', 'deleteMany', (args: any) => ({
+        count: args.where.id.in.length
+      }));
+
+      expect(jobs.softDeletePurge.applies!()).toBe(true);
+      await expect(jobs.softDeletePurge.run(context)).resolves.toBe(3);
+      expect(db.lastQuery('findMany').args).toEqual({
+        where: { deletedAt: { lt: new Date('2026-11-01T00:00:00.000Z') } },
+        select: { id: true },
+        take: 2
+      });
+    });
+
+    test('removes nothing without a record to purge', async () => {
+      const db = createDatabaseStub(['Note']);
+      define(db.database, Database as any);
+      createModel({ name: 'Note', softDelete: { purgeAfter: 1000 } });
+      db.setResult('Note', 'findMany', []);
+
+      await expect(jobs.softDeletePurge.run(context)).resolves.toBe(0);
+    });
+  });
+});

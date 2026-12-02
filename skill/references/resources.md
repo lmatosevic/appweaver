@@ -53,7 +53,7 @@ function createModel(config: ResourceModelConfig, override ?: Partial<ResourceMo
 | `export`           | Record\<string, ExportField>   | no       | -                     | CSV export field configuration.                                     |
 | `index`            | string[] \| string[][]         | no       | -                     | Database index definitions (`-field` desc, `+field` asc).           |
 | `unique`           | string[] \| string[][]         | no       | -                     | Composite unique constraints, in the same shape as `index`.         |
-| `softDelete`       | boolean                        | no       | `false`               | Mark deleted records instead of removing them.                      |
+| `softDelete`       | boolean \| `{ purgeAfter }`     | no       | `false`               | Mark deleted records instead of removing them, `purgeAfter` (a duration) removing them once deleted for it. |
 
 The `geo` fields are described in [spatial.md](./spatial.md#declaring-geo-fields), the `series` fields and
 `seriesOptions` in [timeseries.md](./timeseries.md#declaring-series-fields).

@@ -301,18 +301,23 @@
       "provider": "auto",
       "versions": {
         "enabled": false,
-        "maxCount": 10,
-        "pruneInterval": "1h"
+        "maxCount": 10
       }
     },
     "image": {
       "provider": "auto"
     },
+    "maintenance": {
+      "enabled": true,
+      "batchSize": 1000,
+      "lockTtl": "1h",
+      "jobs": {
+        "auditRetention": { "schedule": "1h" }
+      }
+    },
     "audit": {
       "enabled": false,
       "retention": "90d",
-      "retentionInterval": "1h",
-      "retentionWorker": true,
       "flushInterval": "1s",
       "batchSize": 100,
       "maxBuffer": 10000,
@@ -383,10 +388,6 @@
       "queueWorker": true,
       "accessCacheTtl": 0,
       "provider": "auto",
-      "database": {
-        "retentionInterval": "1h",
-        "retentionWorker": true
-      },
       "timescale": {
         "chunkInterval": "7d",
         "setupTimeout": 60000

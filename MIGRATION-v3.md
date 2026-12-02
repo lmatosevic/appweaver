@@ -22,7 +22,7 @@ startup.
 | [4. TypeBox 1.x](#4-typebox-1x)                                             | V3-TOOL-06   | Schemas, config sections, routes | done    |
 | [5. Durations and sizes](#5-durations-and-sizes)                            | V3-CONV-01   | `appweaver.json`, `.env`         | done    |
 | [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)         | V3-CONV-02   | `createRoutes`, bulk env flags   | done    |
-| [7. Maintenance jobs](#7-maintenance-jobs)                                  | V3-CONV-03   | Retention and pruning keys       | pending |
+| [7. Maintenance jobs](#7-maintenance-jobs)                                  | V3-CONV-03   | Retention and pruning keys       | done    |
 | [8. Secure defaults](#8-secure-defaults)                                    | V3-CONV-04   | JWT, redirects, CORS, body size  | pending |
 | [9. `database.keepTables`](#9-databasekeeptables)                           | V3-CONV-05   | `KEEP_DATABASE_TABLE` keys       | done    |
 | [10. Total count and offsets](#10-total-count-and-offsets)                  | V3-CONV-06   | `query` clients                  | done    |
@@ -302,8 +302,41 @@ clients call.
 
 ## 7. Maintenance jobs
 
-_pending_ (V3-CONV-03, D9): `audit.retentionInterval`, `audit.retentionWorker`, `timeseries.database.retentionInterval`,
-`timeseries.database.retentionWorker` and `storage.versions.pruneInterval` replaced by `maintenance.jobs.<name>`.
+**What changed** (V3-CONV-03, D9, F16): the deletes keeping the data in shape are maintenance jobs of one registry
+(`defineMaintenanceJob` of `@appweaver/core`), each run once per cluster on its schedule under a lock of the `Memory`
+provider, its deletes in batches of `maintenance.batchSize`, instead of a timer in every instance: `auditRetention`,
+`timeseriesRetention`, `fileVersionsPrune`, and the new `oneTimeTokens` (the expired one-time tokens, which a new token
+no longer deletes) and `softDeletePurge` (the records of a model with `softDelete: { purgeAfter }`). `weaver run
+maintenance <name>` runs one once.
+
+| 2.x                                                                   | 3.0                                                          |
+| --------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `audit.retentionInterval`                                             | `maintenance.jobs.auditRetention.schedule`                   |
+| `timeseries.database.retentionInterval`                               | `maintenance.jobs.timeseriesRetention.schedule`              |
+| `storage.versions.pruneInterval`                                      | `maintenance.jobs.fileVersionsPrune.schedule`                |
+| `audit.retentionWorker: false`, `timeseries.database.retentionWorker: false` | `maintenance.enabled: false` in the instance, or `maintenance.jobs.<name>.enabled: false` |
+| `onReady` and `onDestroy` of `FileService`, the timer of `DatabaseTimeSeries.register` | removed: the jobs run `pruneExpiredVersions` and `purge` |
+
+**Who is affected**: a project setting one of these keys, or calling `AuditService.purge`,
+`DatabaseTimeSeries.purge` or `FileService.pruneExpiredVersions` from a task of its own.
+
+**Before**:
+
+```json
+{ "audit": { "retentionInterval": "6h", "retentionWorker": false } }
+```
+
+**After**:
+
+```json
+{ "maintenance": { "enabled": false, "jobs": { "auditRetention": { "schedule": "6h" } } } }
+```
+
+A schedule is an interval or a cron expression (`'0 3 * * *'`), the latter needing `@appweaver/cron`. With several
+instances, the `redis` memory provider makes the lock shared, so one instance runs a job.
+
+**Steps**: move the keys of the table under `maintenance`, replace a task running a purge with
+`weaver run maintenance <name>`, and run `weaver config check`.
 
 ## 8. Secure defaults
 

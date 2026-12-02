@@ -46,7 +46,6 @@ const logger = createLogger('audit');
 const AUDIT_MODELS = new Set(['AuditLog', 'AuditChange']);
 
 /** The ids of the expired entries deleted at once. */
-const PURGE_BATCH_SIZE = 1000;
 
 /** A row of the `AuditLog` table. */
 type AuditLogRow = Prisma.AuditLogCreateManyInput & { id: string };
@@ -88,7 +87,6 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
   /** @internal The flush interval in milliseconds, set once the service is ready. */
   private _flushInterval?: number;
   /** @internal */
-  private _purgeTimer?: NodeJS.Timeout;
   /** @internal */
   private _dropped = 0;
 
@@ -97,12 +95,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     return auditConfig.ENABLED;
   }
 
-  /**
-   * Starts writing the buffered entries `audit.flushInterval` after they are recorded, and deleting the expired ones
-   * at once and every `audit.retentionInterval`.
-   *
-   * @throws {ConfigurationError} `CONFIGURATION_INVALID` for an interval or a retention that is not a duration.
-   */
+  /** Starts writing the buffered entries `audit.flushInterval` after they are recorded. */
   public onReady(): void {
     this.stopTimers();
     if (!this.enabled) {
@@ -112,18 +105,15 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     this._flushInterval = auditConfig.FLUSH_INTERVAL;
     // Entries recorded before the service was ready
     this.scheduleFlush();
+  }
 
-    const retentions = this.retentions();
-    if (retentions.size === 0 || !auditConfig.RETENTION_WORKER) {
-      return;
-    }
-    const run = () =>
-      void this.purge().catch((error) =>
-        logger.error(error, 'Cannot delete the expired audit log entries')
-      );
-    this._purgeTimer = setInterval(run, auditConfig.RETENTION_INTERVAL);
-    this._purgeTimer.unref();
-    run();
+  /**
+   * Whether any category keeps its entries for a time, so the `auditRetention` maintenance job has something to do.
+   *
+   * @return {boolean} Whether the audit log is enabled with a retention.
+   */
+  public hasRetention(): boolean {
+    return this.enabled && this.retentions().size > 0;
   }
 
   /** Writes the entries buffered so far, before the services are destroyed. */
@@ -307,12 +297,17 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
   }
 
   /**
-   * Deletes the entries older than the retention of their category, with their changes.
+   * Deletes the entries older than the retention of their category, with their changes, in batches. Run by the
+   * `auditRetention` maintenance job.
    *
    * @param {Date} [now] - The time the retentions count back from.
+   * @param {number} [batchSize=1000] - The most entries deleted at once.
    * @return {Promise<number>} The number of entries deleted.
    */
-  public async purge(now: Date = new Date()): Promise<number> {
+  public async purge(
+    now: Date = new Date(),
+    batchSize: number = 1000
+  ): Promise<number> {
     const client = this._db.client();
     let count = 0;
     for (const [retention, categories] of this.retentions()) {
@@ -321,7 +316,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
         const expired: { id: string }[] = await client.auditLog.findMany({
           where: { category: { in: categories }, createdAt: { lt: before } },
           select: { id: true },
-          take: PURGE_BATCH_SIZE
+          take: batchSize
         });
         if (expired.length === 0) {
           break;
@@ -332,7 +327,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
           client.auditLog.deleteMany({ where: { id: { in: ids } } })
         ]);
         count += ids.length;
-        if (expired.length < PURGE_BATCH_SIZE) {
+        if (expired.length < batchSize) {
           break;
         }
       }
@@ -544,9 +539,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
   /** @internal */
   private stopTimers(): void {
     clearTimeout(this._flushTimer);
-    clearInterval(this._purgeTimer);
     this._flushTimer = undefined;
-    this._purgeTimer = undefined;
     this._flushInterval = undefined;
   }
 }

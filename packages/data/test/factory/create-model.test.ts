@@ -290,6 +290,15 @@ describe('create-model', () => {
       );
     });
 
+    test('rejects a purgeAfter of the soft delete that is not a duration', () => {
+      expect(() =>
+        createModel({ name: 'Note', softDelete: { purgeAfter: 'a month' } })
+      ).toThrow("has the purgeAfter 'a month', not a duration");
+      expect(() =>
+        createModel({ name: 'Memo', softDelete: { purgeAfter: '30d' } })
+      ).not.toThrow();
+    });
+
     test('builds the version delete input of the fields keeping versions', () => {
       const model = createModel({
         name: 'Document',

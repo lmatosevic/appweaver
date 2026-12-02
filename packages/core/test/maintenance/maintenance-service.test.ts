@@ -1,0 +1,201 @@
+import {
+  configOverrides,
+  ConfigurationError,
+  ErrorCode,
+  LockError,
+  Memory,
+  Scheduler
+} from '@appweaver/common';
+import { resetContext } from '@appweaver/testing';
+import { define } from '../../context';
+import {
+  defineMaintenanceJob,
+  maintenanceJobs
+} from '../../maintenance/define-maintenance-job';
+import { MaintenanceService } from '../../maintenance/maintenance-service';
+
+describe('maintenance-service', () => {
+  let service: MaintenanceService;
+
+  beforeEach(() => {
+    resetContext();
+    service = new MaintenanceService();
+  });
+
+  afterEach(async () => {
+    await service.onDestroy();
+    for (const key of Object.keys(configOverrides)) {
+      delete configOverrides[key];
+    }
+    jest.useRealTimers();
+  });
+
+  const job = (name: string, schedule: string | number = '1h') => {
+    const run = jest.fn(async () => 3);
+    defineMaintenanceJob({ name, schedule, run });
+    return run;
+  };
+
+  describe('defineMaintenanceJob', () => {
+    test('registers the jobs, listed by their name', () => {
+      job('zebra');
+      job('alpha');
+
+      expect(maintenanceJobs().map((entry) => entry.name)).toEqual([
+        'alpha',
+        'zebra'
+      ]);
+    });
+  });
+
+  describe('MaintenanceService', () => {
+    test('runs a job at once and on every interval, until destroyed', async () => {
+      jest.useFakeTimers();
+      const run = job('tokens', '10m');
+
+      service.onReady();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(run).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(10 * 60_000);
+      expect(run).toHaveBeenCalledTimes(2);
+
+      await service.onDestroy();
+      await jest.advanceTimersByTimeAsync(10 * 60_000);
+      expect(run).toHaveBeenCalledTimes(2);
+    });
+
+    test('takes the schedule and the switch of the config', async () => {
+      jest.useFakeTimers();
+      const tokens = job('tokens', '1h');
+      const audit = job('audit');
+      configOverrides.MAINTENANCE_JOBS = {
+        tokens: { schedule: '1m' },
+        audit: { enabled: false }
+      };
+
+      service.onReady();
+      await jest.advanceTimersByTimeAsync(60_000);
+
+      expect(tokens).toHaveBeenCalledTimes(2);
+      expect(audit).not.toHaveBeenCalled();
+      expect(service.activeJobs().map((entry) => entry.name)).toEqual([
+        'tokens'
+      ]);
+    });
+
+    test('runs nothing with maintenance disabled, or a job that does not apply', async () => {
+      const run = job('tokens');
+      defineMaintenanceJob({
+        name: 'idle',
+        schedule: '1h',
+        applies: () => false,
+        run: jest.fn()
+      });
+
+      service.onReady();
+      expect(service.activeJobs().map((entry) => entry.name)).toEqual([
+        'tokens'
+      ]);
+      await service.onDestroy();
+
+      configOverrides.MAINTENANCE_ENABLED = false;
+      run.mockClear();
+      service.onReady();
+      await Promise.resolve();
+      expect(run).not.toHaveBeenCalled();
+    });
+
+    test('schedules a cron job with the scheduler', async () => {
+      const scheduler = {
+        addJob: jest.fn(() => 'job-1'),
+        startJob: jest.fn(),
+        removeJob: jest.fn(async () => true)
+      };
+      define(scheduler, Scheduler);
+      const run = job('purge', '0 3 * * *');
+
+      service.onReady();
+      expect(scheduler.addJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'maintenance:purge',
+          cronTime: '0 3 * * *'
+        })
+      );
+      expect(scheduler.startJob).toHaveBeenCalledWith('job-1');
+
+      await (scheduler.addJob.mock.calls[0] as any)[0].onTick();
+      await Promise.resolve();
+      expect(run).toHaveBeenCalled();
+
+      await service.onDestroy();
+      expect(scheduler.removeJob).toHaveBeenCalledWith('job-1');
+    });
+
+    test('fails on a cron schedule without a scheduler, or an interval under a second', () => {
+      job('purge', '0 3 * * *');
+      expect(() => service.onReady()).toThrow(ConfigurationError);
+
+      resetContext();
+      job('busy', 500);
+      expect(() => service.onReady()).toThrow('is under a second');
+    });
+
+    test('runs a job holding its lock, and skips one another instance runs', async () => {
+      const release = jest.fn(async () => true);
+      const memory = {
+        lock: jest
+          .fn()
+          .mockResolvedValueOnce({ release })
+          .mockRejectedValueOnce(
+            new LockError(ErrorCode.LockNotAcquired, 'Locked')
+          )
+          .mockRejectedValueOnce(new Error('Down'))
+      };
+      define(memory, Memory);
+      const run = job('tokens');
+
+      const result = await service.run('tokens', new Date(0));
+      expect(result).toMatchObject({ job: 'tokens', ran: true, removed: 3 });
+      expect(run).toHaveBeenCalledWith({ batchSize: 1000, now: new Date(0) });
+      expect(memory.lock).toHaveBeenCalledWith('maintenance:tokens', {
+        expireMs: 3_600_000,
+        retryCount: 0
+      });
+      expect(release).toHaveBeenCalled();
+
+      await expect(service.run('tokens')).resolves.toMatchObject({
+        ran: false,
+        removed: 0
+      });
+      await expect(service.run('tokens')).rejects.toThrow('Down');
+    });
+
+    test('counts nothing for a job returning no count, and fails for an unknown one', async () => {
+      defineMaintenanceJob({ name: 'quiet', schedule: '1h', run: jest.fn() });
+
+      await expect(service.run('quiet')).resolves.toMatchObject({
+        removed: 0
+      });
+      await expect(service.run('loud')).rejects.toThrow(
+        'No maintenance job loud, one of quiet'
+      );
+    });
+
+    test('logs a failed run without stopping the schedule', async () => {
+      jest.useFakeTimers();
+      defineMaintenanceJob({
+        name: 'broken',
+        schedule: '1m',
+        run: jest.fn(async () => {
+          throw new Error('Broken');
+        })
+      });
+
+      service.onReady();
+      await jest.advanceTimersByTimeAsync(60_000);
+
+      expect(service.activeJobs()).toHaveLength(1);
+    });
+  });
+});
