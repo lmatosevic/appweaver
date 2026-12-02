@@ -2,6 +2,8 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
+> **Revision 25**: phase 7 started on `v3/phase-7-docs` (V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04 done, V3-DOC-02
+> in part; V3-DOC-01, V3-DOC-04 and V3-DOC-05 open), with the sizes of section 6.
 > **Revision 24**: phase 6 started on `v3/phase-6-performance` (V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07,
 > V3-PERF-10 done; V3-PERF-05, V3-PERF-08, V3-PERF-09 and V3-SAMPLE-02 open), with the measurements of section 6.
 > **Revision 23**: phase 4 started on `v3/phase-4-data-model` (V3-WEB-04, V3-DATA-04, V3-DATA-06, V3-DATA-03,
@@ -1569,6 +1571,18 @@ V3-CONV-07.
 | 7.5  | V3-DOC-05   | `MIGRATION-v3.md` complete: every breaking change with its before and after; `weaver upgrade` unchanged (versions and skill files) |
 | 7.6  | V3-DOC-01   | Comments cleanup, package by package                                                                    |
 
+**Implementation** on `v3/phase-7-docs` (pull request into `v3/phase-6-performance`), one commit per CR. The sizes are
+in characters, a token taken as four.
+
+| CR         | Result                                                                                                    |
+|------------|-----------------------------------------------------------------------------------------------------------|
+| V3-DOC-03  | `AGENTS.md` from 120 KB (~30k tokens) to 17 KB (~4.4k): the build, test and style rules, and a digest of the rules every change follows (config keys, errors, drivers, telemetry, framework models, scaffolding, commits). The design of the packages, the CLI reference, the samples and the release process move unchanged to `docs/contributing/architecture.md`, `cli.md`, `samples.md` and `releasing.md`, read on demand |
+| V3-CLI-04  | `--json` on every report command: `config print` (`{ environment, keys, errors }`), `config check` (`{ environment, valid, errors }`), `module list`, `run` without a task (`{ tasks, failed }`) and `doctor`; one line on stdout, the same exit code (`printJson` of `cli/utils/output-util.ts`) |
+| V3-CLI-02  | `weaver doctor [--no-database] [--json]`: the runtime, the `@appweaver/*` packages installed at one version, the `.env`, the config (creating the application), the generated types and Prisma schema against the model files, the pending migrations (`planMigrations`) and the skill files against `@appweaver/skill`; each `ok`, `warn` or `FAIL` with the command fixing it, exit 1 on a failure. Run on `cms-api`: every check passes but the missing `.env` |
+| V3-CLI-03  | `weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]`: the model (one scalar) and the routes (the `Admin` role) in `<sourcePath>/resources/<name>/`, the service and the policy (an anonymous call reads no record) on demand; the files of a resource generated in `cms-api` pass `weaver generate` and `tsc` |
+| V3-DOC-02  | First part: `SKILL.md` from 74 KB (~18k tokens) to 10 KB (~2.4k), an index (the layout, the workflow, the rules agents get wrong most, the reference of each task); its patterns and common tasks move unchanged to `references/patterns.md` and `references/workflow.md`. **Open**: `configuration.md` generated from the schema, which needs the doc comments of the keys in the schema (`weaver config schema` writes only the types and defaults today) |
+| V3-DOC-04, V3-DOC-05, V3-DOC-01 | **Open**: the agent benchmark (it needs the agent runs, before and after, outside this environment), the migration guide completed once the open CRs of phases 3 to 5 land (its sections stay `pending` for them), and the comments cleanup package by package |
+
 ### Phase 8: Release — see section 10.
 
 ---
@@ -1701,7 +1715,8 @@ phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v
 (the config cleanup, TypeScript staying 5.9), V3-TOOL-02, V3-TOOL-03, V3-TOOL-05, V3-TOOL-08, V3-SEC-06; V3-TOOL-06 open. **Done in phase 4** (`v3/phase-4-data-model`): V3-WEB-04, V3-DATA-04,
 V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
 (`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10. **Done in phase 6**
-(`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07, V3-PERF-10. Effort: S < 1 day, M days, L a week, XL more.
+(`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07, V3-PERF-10. **Done in phase 7**
+(`v3/phase-7-docs`): V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04, V3-DOC-02 (the first part). Effort: S < 1 day, M days, L a week, XL more.
 
 | ID            | Title                                                                    | Phase | Prio | Effort | Breaking       |
 |---------------|--------------------------------------------------------------------------|-------|------|--------|----------------|
