@@ -111,19 +111,17 @@ describe('generate-client', () => {
 
     test('adds a resource client for every resource path', () => {
       expect(client).toContain(
-        `public post = this.resourceClient<PostResourceModuleType, ['aggregate', 'export', 'deleteFiles', 'fileVersions', 'deleteFileVersions', 'bulkUpdate', 'bulkReplace', 'writeSeries', 'writeManySeries', 'querySeries', 'queryManySeries', 'deleteSeries']>('/api/posts')`
+        `public post = this.resourceClient<PostResourceModuleType, ['aggregate', 'export', 'deleteFiles', 'fileVersions', 'deleteFileVersions', 'bulkUpdate', 'bulkReplace']>('/api/posts')`
       );
       expect(client).toContain(`public user = this.resourceClient<`);
       expect(client).toContain(`>('/api/users')`);
     });
 
-    test('omits every unused resource operation', () => {
-      const userLine = client
-        .split('\n')
-        .find((line) => line.includes('public user ='))!;
-      expect(userLine).toContain(`'query'`);
-      expect(userLine).toContain(`'delete'`);
-      expect(userLine).not.toContain(`'find'`);
+    test('lists the used or the omitted operations, whichever is shorter, without the inapplicable ones', () => {
+      expect(client).toContain(
+        `public user = this.resourceClient<UserResourceModuleType, { only: ['find'] }>('/api/users')`
+      );
+      expect(client).not.toMatch(/public post = [^\n]*'writeSeries'/);
     });
 
     test('maps the bulk routes to the bulk operations', () => {
@@ -139,8 +137,8 @@ describe('generate-client', () => {
       const userLine = client
         .split('\n')
         .find((line) => line.includes('public user ='))!;
-      expect(userLine).toContain(`'update'`);
-      expect(userLine).toContain(`'replace'`);
+      expect(userLine).not.toContain(`'update'`);
+      expect(userLine).not.toContain(`'replace'`);
       expect(client).not.toMatch(/public post = [^\n]*'(update|replace)'/);
     });
 

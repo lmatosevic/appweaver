@@ -10,6 +10,14 @@ class TestClient extends FetchClient {
     aggregate: 'get'
   });
   public files = this.filesClient('/files');
+  public note = this.resourceClient<
+    { single: { id: number }; create: { title: string } },
+    { only: ['find', 'create', 'uploadFiles'] }
+  >('/api/notes');
+  public photo = this.resourceClient<
+    { single: { id: number }; files: { image: string }; seriesQuery: never },
+    ['delete']
+  >('/api/photos');
 }
 
 describe('base-client', () => {
@@ -36,6 +44,34 @@ describe('base-client', () => {
       lastRequest: () => requests[requests.length - 1]
     };
   };
+
+  describe('resourceClient', () => {
+    test('types only the selected operations the resource can have', () => {
+      const { client } = createClient();
+      type Note = keyof typeof client.note;
+      type Photo = keyof typeof client.photo;
+      const note: Note[] = ['find', 'create', 'basePath'];
+      const photo: Photo[] = ['find', 'uploadFiles', 'fileVersions'];
+      // @ts-expect-error A resource without files has no file operations
+      const noteFiles: Note = 'uploadFiles';
+      // @ts-expect-error An operation left out of the used ones
+      const noteQuery: Note = 'query';
+      // @ts-expect-error An omitted operation
+      const photoDelete: Photo = 'delete';
+      // @ts-expect-error A resource with a never series type has no series operations
+      const photoSeries: Photo = 'querySeries';
+
+      expect([
+        note,
+        photo,
+        noteFiles,
+        noteQuery,
+        photoDelete,
+        photoSeries
+      ]).toHaveLength(6);
+      expect(client.note.basePath).toBe('/api/notes');
+    });
+  });
 
   describe('constructor', () => {
     test('prepends the base url to the request path', async () => {

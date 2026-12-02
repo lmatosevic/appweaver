@@ -25,7 +25,8 @@ import {
   HealthInterface,
   HealthType,
   ResourceClient,
-  ResourceInterface,
+  ResourceOperationSelection,
+  SelectedResourceClient,
   ResourceMethods,
   ResourceType,
   TwoFactorClient,
@@ -107,14 +108,12 @@ export class AngularClient<
 
   protected resourceClient<
     Resource extends ResourceType,
-    OmitFields extends readonly (keyof ResourceInterface)[] = []
+    Selection extends ResourceOperationSelection = []
   >(
     resourcePath: string,
     methods?: ResourceMethods
-  ): ObservableMethods<
-    ClientResult<ResourceClient<Resource>, ResourceInterface, OmitFields>
-  > {
-    const instance = super.resourceClient<Resource, OmitFields>(
+  ): ObservableMethods<SelectedResourceClient<Resource, Selection>> {
+    const instance = super.resourceClient<Resource, Selection>(
       resourcePath,
       methods
     );

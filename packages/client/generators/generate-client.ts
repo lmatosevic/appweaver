@@ -16,14 +16,16 @@ import {
   HEALTH_OPERATIONS,
   PROBLEM_DETAILS_TITLE,
   REALTIME_MODULE_TYPE,
+  RESOURCE_FILE_OPERATIONS,
   RESOURCE_MODULE_TYPE,
   RESOURCE_OPERATIONS,
+  RESOURCE_SERIES_OPERATIONS,
   TWO_FACTOR_MODULE_TYPE,
   TWO_FACTOR_OPERATION_PATHS,
   TWO_FACTOR_OPERATIONS
 } from '../constants';
 
-type SchemaRoutes = {
+export type SchemaRoutes = {
   resource: Record<string, string[]>;
   resourceMethods: Record<string, Record<string, HttpMethod[]>>;
   auth: string[];
@@ -71,9 +73,10 @@ export async function generateClient(
   // Resolve the type import statement and types prefix
   const typeName = 'Type';
   const typePrefix = typesPath ? `${typeName}.` : '';
+  // The client re-exports the types of their own file, so they are imported from the client too
   const pathsTypeImport =
     typesPath && !noTypes
-      ? `import * as ${typeName} from '${typesPath}';\n`
+      ? `import * as ${typeName} from '${typesPath}';\n\nexport * from '${typesPath}';\n`
       : '';
   const pathsTypeGeneric = !noTypes ? `<${typePrefix}paths>` : '';
   const errorExports = generateErrorExports(
@@ -84,70 +87,7 @@ export async function generateClient(
   const config: RoutePathConfig = schemaObject[CONFIG_FIELD];
   const realtime = realtimeSpec(schemaObject);
 
-  const schemaRoutes: SchemaRoutes = {
-    resource: {},
-    resourceMethods: {},
-    auth: [],
-    account: [],
-    twoFactor: [],
-    health: [],
-    files: [],
-    custom: []
-  };
-
-  for (const [path, item] of Object.entries(schemaObject.paths || {})) {
-    // Skip object references
-    if ('$ref' in item) {
-      continue;
-    }
-
-    for (const [method, operation] of Object.entries(item) as [
-      HttpMethod,
-      OperationObject
-    ][]) {
-      // Pass only for valid HTTP methods
-      if (['servers', 'parameters'].includes(method)) {
-        continue;
-      }
-
-      const { type, operationName, resourceName } = routeDetails(
-        path,
-        method,
-        operation,
-        config
-      );
-
-      // Populate schema routes based on route details
-      if (type === 'resource') {
-        if (!resourceName) {
-          continue;
-        }
-        schemaRoutes.resource[resourceName] ??= [];
-        if (!schemaRoutes.resource[resourceName].includes(operationName)) {
-          schemaRoutes.resource[resourceName].push(operationName);
-        }
-        schemaRoutes.resourceMethods[resourceName] ??= {};
-        (schemaRoutes.resourceMethods[resourceName][operationName] ??= []).push(
-          method
-        );
-      } else if (type === 'custom') {
-        if (
-          path.startsWith(`${config.routePrefixes.auth}/login/`) ||
-          // The realtime routes are called by the realtime client
-          (realtime && path.startsWith(`${realtime.routePrefix}/`))
-        ) {
-          continue;
-        }
-        schemaRoutes.custom.push({
-          method,
-          path,
-          operationName
-        });
-      } else {
-        schemaRoutes[type].push(operationName);
-      }
-    }
-  }
+  const schemaRoutes = collectSchemaRoutes(schemaObject);
 
   const clientMethods: { name: string; expression: string }[] = [];
 
@@ -156,7 +96,9 @@ export async function generateClient(
   const makeGenericTypes = (
     moduleTypeName: string | undefined,
     operations: Record<string, string>,
-    usedOperations: string[]
+    usedOperations: string[],
+    inapplicable: readonly string[] = [],
+    selectUsed: boolean = false
   ): string => {
     if (noTypes) {
       return '';
@@ -168,13 +110,20 @@ export async function generateClient(
       genericTypes.push(`${typePrefix}${moduleTypeName}`);
     }
 
+    // The operations the module cannot have are left out by the types of the runtime library, so the
+    // shorter list of the used or the omitted operations is given
+    const quoted = (fields: string[]) =>
+      `[${fields.map((field) => "'" + field + "'").join(', ')}]`;
     const omittedFields = Object.keys(operations).filter(
-      (o) => !usedOperations.includes(o)
+      (o) => !usedOperations.includes(o) && !inapplicable.includes(o)
     );
-    if (omittedFields.length > 0) {
-      genericTypes.push(
-        `[${omittedFields.map((field) => "'" + field + "'").join(', ')}]`
-      );
+    const usedFields = Object.keys(operations).filter((o) =>
+      usedOperations.includes(o)
+    );
+    if (selectUsed && usedFields.length < omittedFields.length) {
+      genericTypes.push(`{ only: ${quoted(usedFields)} }`);
+    } else if (omittedFields.length > 0) {
+      genericTypes.push(quoted(omittedFields));
     }
 
     return genericTypes.length > 0 ? `<${genericTypes.join(', ')}>` : '';
@@ -270,7 +219,9 @@ export async function generateClient(
     const genericTypes = makeGenericTypes(
       `${name}${RESOURCE_MODULE_TYPE}`,
       RESOURCE_OPERATIONS,
-      operations
+      operations,
+      inapplicableOperations(schemaObject, name),
+      true
     );
 
     const methods = resourceMethods(schemaRoutes.resourceMethods[name]);
@@ -320,6 +271,107 @@ export async function generateClient(
         clientMethodContent,
         errorExports
       );
+}
+
+/**
+ * Sorts the routes of an OpenAPI schema into the operations of the module clients (auth, account, two-factor, health,
+ * files), of the resource clients, and the custom routes, the only ones called by their path.
+ *
+ * @param {OpenAPI3} schemaObject - The OpenAPI schema.
+ * @return {SchemaRoutes} The routes of the schema by client.
+ */
+export function collectSchemaRoutes(schemaObject: OpenAPI3): SchemaRoutes {
+  const config: RoutePathConfig = schemaObject[CONFIG_FIELD];
+  const realtime = realtimeSpec(schemaObject);
+
+  const schemaRoutes: SchemaRoutes = {
+    resource: {},
+    resourceMethods: {},
+    auth: [],
+    account: [],
+    twoFactor: [],
+    health: [],
+    files: [],
+    custom: []
+  };
+
+  for (const [path, item] of Object.entries(schemaObject.paths || {})) {
+    // Skip object references
+    if ('$ref' in item) {
+      continue;
+    }
+
+    for (const [method, operation] of Object.entries(item) as [
+      HttpMethod,
+      OperationObject
+    ][]) {
+      // Pass only for valid HTTP methods
+      if (['servers', 'parameters'].includes(method)) {
+        continue;
+      }
+
+      const { type, operationName, resourceName } = routeDetails(
+        path,
+        method,
+        operation,
+        config
+      );
+
+      // Populate schema routes based on route details
+      if (type === 'resource') {
+        if (!resourceName) {
+          continue;
+        }
+        schemaRoutes.resource[resourceName] ??= [];
+        if (!schemaRoutes.resource[resourceName].includes(operationName)) {
+          schemaRoutes.resource[resourceName].push(operationName);
+        }
+        schemaRoutes.resourceMethods[resourceName] ??= {};
+        (schemaRoutes.resourceMethods[resourceName][operationName] ??= []).push(
+          method
+        );
+      } else if (type === 'custom') {
+        if (
+          path.startsWith(`${config.routePrefixes.auth}/login/`) ||
+          // The realtime routes are called by the realtime client
+          (realtime && path.startsWith(`${realtime.routePrefix}/`))
+        ) {
+          continue;
+        }
+        schemaRoutes.custom.push({
+          method,
+          path,
+          operationName
+        });
+      } else {
+        schemaRoutes[type].push(operationName);
+      }
+    }
+  }
+
+  return schemaRoutes;
+}
+
+/**
+ * Lists the operations a resource cannot have: those of the files or the time series its model does not declare.
+ *
+ * @param {OpenAPI3} schemaObject - The OpenAPI schema.
+ * @param {string} name - The name of the resource.
+ * @return {string[]} The operations.
+ */
+function inapplicableOperations(
+  schemaObject: OpenAPI3,
+  name: string
+): string[] {
+  const titles = new Set(
+    Object.values(schemaObject.components?.schemas ?? {}).map(
+      (schema) => (schema as { title?: string }).title
+    )
+  );
+  return [
+    ...(titles.has(`${name}Files`) ? [] : RESOURCE_FILE_OPERATIONS),
+    ...(titles.has(`${name}SeriesQuery`) ? [] : RESOURCE_SERIES_OPERATIONS)
+  ];
 }
 
 function generateFetchClient(
@@ -487,7 +539,7 @@ function generateErrorExports(
 
   const routeErrorCode = [
     '/**',
-    " * The error codes a route of the API responds with, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`. Narrow a",
+    " * The error codes a custom route of the API responds with, i.e. `RouteErrorCode<'post', '/api/reports'>`. Narrow a",
     ' * caught error to them with `client.isRouteError(error, method, path)`.',
     ' */',
     `export type RouteErrorCode<Method extends string, Path extends keyof ${pathsType}> =`,
