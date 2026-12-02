@@ -330,6 +330,9 @@ Resource model defines all aspects of the domain model: database table fields, r
 data transfer objects. The exported model is used to construct Prisma schema, generate TypeScript types for all model
 variations, define schema for CRUD routes, and input/output arguments to resource service methods.
 
+`weaver resource new <name>` creates the `model.ts` and `routes.ts` of a new resource (`--service` and `--policy` add
+those files), to edit before `weaver generate`.
+
 ```ts
 // src/resources/product/model.ts
 import { createModel } from '@appweaver/data';

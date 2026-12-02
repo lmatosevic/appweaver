@@ -287,6 +287,20 @@ when the `@appweaver/web` module is not installed or disabled.
 
 ---
 
+### `weaver resource new`
+
+Create the files of a resource (`resource/resource-files.ts`), the same files the skill describes for a model.
+
+```
+weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+```
+
+`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase and the route
+path its plural, `pluralize`), and `writeResourceFiles` refuses an existing file. A change of the conventions of a
+resource (`createRoutes`, `createPolicy`) is reflected in its templates.
+
+---
+
 ### `weaver run` (alias: `r`)
 
 Run a one-shot task with the application, by its name or its file, or list the tasks without one.

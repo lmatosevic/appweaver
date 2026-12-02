@@ -24,6 +24,7 @@ weaver <command> [options]
 | `config`         | `cfg` | Inspect the configuration                        |
 | `doctor`         |       | Check the project and print what to fix          |
 | `openapi`        | `oa`  | Generate the OpenAPI specification               |
+| `resource new`   |       | Create the files of a new resource               |
 | `generate`       | `g`   | Generate the types and the schemas               |
 | `migrate`        | `mge` | Apply the pending database migrations            |
 | `migration`      | `mgn` | Create the migrations and reset the database     |
@@ -415,6 +416,26 @@ in the project in a warning.
 | `--verbose`    | Print verbose output                      | `false`   |
 
 ---
+
+## `weaver resource new`
+
+```
+weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+```
+
+Creates a resource in `<sourcePath>/resources/<name>/`, where the default patterns of `resource.modelPattern` and the
+others find it. The name is kebab-case and singular (`blog-post` is the `BlogPost` model, its routes under
+`/blog-posts`):
+
+| File         | Holds                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `model.ts`   | `createModel` with one `name` scalar to replace                                                                     |
+| `routes.ts`  | `createRoutes` with every route for the `Admin` role, left out with `--no-routes`                                   |
+| `service.ts` | `createService` with a `beforeCreate` hook, with `--service`                                                        |
+| `policy.ts`  | `createPolicy`: the admins read every record, a user the ones they created, an anonymous call none, with `--policy` |
+
+It refuses to overwrite an existing file and prints the next commands, `weaver generate` and
+`weaver migration new add_<name>`.
 
 ## `weaver run`
 
