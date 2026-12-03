@@ -167,6 +167,10 @@ come with `@appweaver/tooling`: never add ESLint, Prettier, Jest or SWC to the p
 Test files must use the **`.test.ts`** extension. Place unit tests in `test/unit/` and end-to-end tests in `test/e2e/`,
 naming each file after its module. Add or update tests whenever a feature is added or existing behaviour changes.
 
+On Node, the application of the e2e tests loads the compiled `dist`, not the sources: `npm run e2e` builds first (its
+`pree2e` script, `weaver build`), while `weaver test --e2e` or `jest` run directly test the last build. A project
+scaffolded before v3 adds `"pree2e": "weaver build"` to its scripts. Bun runs the sources.
+
 The e2e setup and teardown are wired automatically, but **each e2e test file must register the per-file database reset
 itself**, after the hook that stops the application:
 

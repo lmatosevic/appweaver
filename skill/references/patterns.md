@@ -569,6 +569,20 @@ export default createPolicy({
 `checkAccess` denies the action by returning `false`, `readRestrictions` returns extra filter conditions for the reads
 (or nothing to restrict none), and `writeRestrictions` returns data merged into the created or updated record.
 
+A record's creator is its `createdById`, an audit field every model has unless its `audit` leaves it out, set to the
+user of the request on create. Restricting a write to the creator (the route keeping the roles allowed to write):
+
+```ts
+// src/resources/book/policy.ts: editors update only the books they created, admins any book
+import { createPolicy, hasRole } from '@appweaver/data';
+
+export default createPolicy({
+  modelName: 'Book',
+  checkAccess: (user, resource, action) =>
+    action !== 'update' || (!!user && (hasRole(user, 'Admin') || resource.createdById === user.id))
+});
+```
+
 Policy and file policy callbacks may be `async`, and receive a `null` user for an unauthenticated request. The
 application's own calls outside of a request (jobs, seeders, tasks, tests) skip the policies, unless run as a user with
 `runAs(user, fn)`; inside a request, wrap trusted system code in `withoutPolicies(() => ...)`.

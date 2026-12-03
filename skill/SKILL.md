@@ -89,7 +89,11 @@ Every report command takes `--json` (`doctor`, `config print`, `config check`, `
 - The `totalCount` of a query is off unless asked (bounded by `resource.countLimit`), and a page deeper than
   `resource.maxOffset` uses the cursor.
 - Tests: `weaver test setup`, then each e2e file registers `afterAll(resetTestData, 10_000)` after stopping the
-  application; the e2e Jest config keeps `"maxWorkers": 1`.
+  application; the e2e Jest config keeps `"maxWorkers": 1`. Run them with `npm run e2e`, which builds first: on Node
+  the application loads the compiled `dist`.
+- The auth routes are at `/auth` (`POST /auth/login`), never under the `/api` of the resource routes.
+- A policy limiting writes to their creator compares `resource.createdById` with `user.id` in `checkAccess`
+  ([patterns.md](./references/patterns.md#creating-a-resource-policy)).
 
 ## References
 

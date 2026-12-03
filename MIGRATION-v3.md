@@ -128,6 +128,7 @@ carries their configs too. `weaver lint`, `weaver format` and `weaver test` run 
 {
   "scripts": {
     "test": "weaver test --coverage",
+    "pree2e": "weaver build",
     "e2e": "weaver test --e2e",
     "format": "weaver format",
     "lint": "weaver lint"
@@ -153,7 +154,8 @@ carries their configs too. `weaver lint`, `weaver format` and `weaver test` run 
 4. Replace the `transform`, `reporters` and `coverage*` keys of `jest.config.json` and `test/e2e/jest.e2e-config.json`
    with `"preset": "@appweaver/tooling"`, keeping `rootDir`, `moduleNameMapper`, `testMatch`, the global setup and
    `maxWorkers`; delete `swc.config.json`.
-5. Use the scripts above.
+5. Use the scripts above. `pree2e` builds before the end-to-end tests, since on Node the application they start loads
+   the compiled `dist` (a Bun project leaves it out).
 
 ## 4. TypeBox 1.x
 
