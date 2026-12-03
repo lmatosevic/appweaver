@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Command } from 'commander';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
   configOverrides,
   configSections,

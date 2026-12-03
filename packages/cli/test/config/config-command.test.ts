@@ -3,7 +3,7 @@ jest.mock('@appweaver/core', () => ({
 }));
 
 import { Command } from 'commander';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
   appConfig,
   configOverrides,
