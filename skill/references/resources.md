@@ -1197,7 +1197,7 @@ function createService(
 | `afterCreate`     | `(resource) => void`           | Hook called after creating a resource.                                                                                          |
 | `afterUpdate`     | `(resource, previous) => void` | Hook called after updating or replacing a resource, with the state the resource had before the update.                          |
 | `afterDelete`     | `(resource) => void`           | Hook called after deleting a resource.                                                                                          |
-| `textSearch`      | object \| function             | Prisma filter object or function `(input: string) => filter` for text search. Use `'{input}'` as placeholder in filter objects. |
+| `textSearch`      | object \| function             | The full-text index of fields (`{ mode: 'fts', fields }`), a Prisma filter object (`'{input}'` as the placeholder) or a function `(input: string) => filter`. |
 
 All hooks can be synchronous or return a `Promise`. Every operation also emits a resource event once committed,
 received with `onResourceEvent` ([events.md](./events.md)), and the service calls made inside `runTransaction` commit
@@ -1590,6 +1590,33 @@ const result = {
 ```
 
 ### Text search example
+
+The full-text mode matches the `searchText` of a query with the full-text index of the database, set up when the
+application starts and by `weaver migrate` (with the user of `database.migrationUrl`), like the PostGIS triggers. Use it
+beyond a few thousand records, where the `contains` of the object form reads every row (448 ms at 100k posts on SQLite):
+
+```ts
+export default createService({
+  modelName: 'Post',
+  textSearch: {
+    mode: 'fts',
+    fields: ['title', 'excerpt', 'content'],
+    language: 'english' // PostgreSQL text search configuration, SQL Server column language (default: simple)
+  }
+});
+```
+
+- Every word of the text (a run of letters and digits, at most 16, the rest of the text ignored) must match the start
+  of a word of one of the fields, case and diacritics ignored: `trail vele` matches "Walking the Velebit trail".
+- The query keeps the `resource.textSearchMaxMatches` (1,000) most relevant matches, then applies the rest of the
+  filter, the policy and the sort, so a count of a broad search stops there.
+- The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`), a GIN index of the
+  `to_tsvector` of the fields on PostgreSQL, a `FULLTEXT` index on MySQL (the words shorter than `innodb_ft_min_token_size`,
+  3 by default, and its stop words are not indexed), and a full-text index of the primary key on SQL Server, which
+  needs the Full-Text Search feature installed and fills the index in the background, a new record matching a moment
+  later. A change of the fields replaces the index when the application starts; on SQL Server a change of the
+  `language` alone is not detected, drop the index (`DROP FULLTEXT INDEX ON [Post]`) to have it created again.
+- The fields are string scalars of the model, not lists.
 
 Object form with placeholder, replaced by the searched text wherever it appears in a string value:
 

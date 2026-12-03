@@ -1258,7 +1258,7 @@ export abstract class ResourceService<
    * a query object that can be used to filter results.
    *
    * @param {string} searchText The text string used for searching resources.
-   * @return {Object} A query object that represents the conditions for the text
+   * @return {Object | Promise<Object>} A query object that represents the conditions for the text
    * search operation, using the native Prisma filter syntax. This will be used
    * by the database query methods to retrieve matching resources.
    */
@@ -1412,7 +1412,7 @@ export abstract class ResourceService<
   ): Promise<{ AND: any[] }> {
     assertFilterComplexity(filter, this._client.name);
     const restrictions = await this.applyReadRestrictions(action, filter);
-    const textSearch = this.extractTextSearchQuery(filter);
+    const textSearch = await this.extractTextSearchQuery(filter);
 
     // The conditions of the spatial fields are resolved first (see SpatialService),
     // collecting the distances of their `_near` operators
@@ -1611,14 +1611,14 @@ export abstract class ResourceService<
    *
    * @param {Object} filter The request filter object, possibly containing a
    * `searchText` property. The property is deleted from this object when present.
-   * @return {Object} The text search query for the extracted search text, or an
-   * empty object if the filter contains no search text.
+   * @return {Promise<Object>} The text search query for the extracted search
+   * text, or an empty object if the filter contains no search text.
    */
-  private extractTextSearchQuery(filter: any): any {
+  private async extractTextSearchQuery(filter: any): Promise<any> {
     if (filter.searchText) {
-      const searchQuery = this.textSearchQuery(filter.searchText);
+      const searchText = filter.searchText;
       delete filter.searchText;
-      return searchQuery;
+      return await this.textSearchQuery(searchText);
     }
     return {};
   }

@@ -14,6 +14,7 @@ import { define, CacheService } from '@appweaver/core';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { createModel } from '../../factory/create-model';
 import { createService } from '../../factory/create-service';
+import { FullTextService } from '../../search/full-text-service';
 import { withoutPolicies } from '../../utils/policy-util';
 import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
 import { linkModels } from '@appweaver/testing';
@@ -403,6 +404,22 @@ describe('create-service', () => {
 
       expect(db.lastQuery('findMany').args.where.AND).toContainEqual({
         title: { contains: 'news' }
+      });
+    });
+
+    test('matches the ids of the full-text search of a full-text mode', async () => {
+      const filter = jest.fn(async () => ({ id: { in: [3, 1] } }));
+      define({ filter }, FullTextService);
+      const Service = createService({
+        modelName: 'Post',
+        textSearch: { mode: 'fts', fields: ['title'] }
+      });
+
+      await new Service().query({ filter: { searchText: 'news' } });
+
+      expect(filter).toHaveBeenCalledWith('Post', 'news');
+      expect(db.lastQuery('findMany').args.where.AND).toContainEqual({
+        id: { in: [3, 1] }
       });
     });
 

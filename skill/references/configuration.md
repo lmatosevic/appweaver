@@ -499,6 +499,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer  | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                                 |
 | `RESOURCE_COUNT_LIMIT`              | integer  | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.                      |
 | `RESOURCE_MAX_OFFSET`               | integer  | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors).                |
+| `RESOURCE_TEXT_SEARCH_MAX_MATCHES`  | integer  | `1000`                                | Records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most relevant.    |
 | `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer  | `1000`                                | Periods an aggregate splits its range into by its `interval`, `400 RESOURCE_INVALID_AGGREGATE` beyond. |
 
 ### Data export (EXPORT\_\*)
