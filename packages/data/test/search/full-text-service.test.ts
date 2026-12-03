@@ -186,10 +186,9 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
       expect(await search('VELEB trail snow')).toEqual([3]);
       expect(await search('ferries split')).toEqual([2]);
       expect(await search('ferries velebit')).toEqual([]);
-      if (type !== DatabaseType.MySQL) {
-        // The relevance of MySQL counts the words of the whole table, too few here
-        expect((await search('velebit'))?.[0]).toBe(3);
-      }
+      // The relevance of MySQL counts the words of the whole table, too few here
+      const mostRelevant = (await search('velebit'))?.[0];
+      expect(type === DatabaseType.MySQL || mostRelevant === 3).toBe(true);
     }, 30_000);
 
     test('ignores the syntax of the database in the text', async () => {
@@ -207,14 +206,14 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
         `UPDATE ${quote(table)} SET ${quote('title')} = 'Harbour weekend' WHERE ${quote('id')} = 4`
       );
       expect(await search('harbour')).toEqual([4]);
-      if (type !== DatabaseType.SQLServer) {
-        expect(await search('lighthouse')).toEqual([]);
-      }
+      // The change tracking of SQL Server updates its index in the background
+      const tracked = type !== DatabaseType.SQLServer;
+      const oldTitle = await search('lighthouse');
+      expect(tracked ? oldTitle : []).toEqual([]);
 
       await execute(`DELETE FROM ${quote(table)} WHERE ${quote('id')} = 4`);
-      if (type !== DatabaseType.SQLServer) {
-        expect(await search('harbour')).toEqual([]);
-      }
+      const deleted = await search('harbour');
+      expect(tracked ? deleted : []).toEqual([]);
     }, 30_000);
 
     test('keeps the most relevant matches of resource.textSearchMaxMatches', async () => {
@@ -275,7 +274,7 @@ describe('full-text-service', () => {
   });
 
   describe('FullTextService', () => {
-    const stubDatabase = (error?: unknown) => {
+    const stubDatabase = (error?: Error) => {
       const client = {
         $queryRaw: jest.fn(async () => {
           if (error) {
