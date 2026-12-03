@@ -1,8 +1,7 @@
 # Migrating from Appweaver 2.x to 3.0
 
-> **Status**: skeleton (phase 0, V3-PROC-02). Each section is filled by the change request (CR) it belongs to, when its
-> pull request lands, with the exact before and after. A section still marked _pending_ describes a change that is
-> planned, not made: nothing below applies to 2.x yet. See `PLAN-v3.md` for the decisions behind each change.
+> **Status**: complete (V3-DOC-05): every breaking change of 3.0 with its before and after, each section written by the
+> change request (CR) it belongs to. See `PLAN-v3.md` for the decisions behind each change.
 
 3.0 is a clean switch: the renamed or changed keys, options, routes, error codes and types have **no alias and no
 compatibility mode**. The old names stop working in 3.0, and every one of them is listed here with its new name.
@@ -16,7 +15,7 @@ startup.
 
 | Section                                                                                                              | CR                         | Affects                                     | Status  |
 |----------------------------------------------------------------------------------------------------------------------|----------------------------|---------------------------------------------|---------|
-| [1. Before you start](#1-before-you-start)                                                                           | -                          | Everyone                                    | pending |
+| [1. Before you start](#1-before-you-start)                                                                           | -                          | Everyone                                    | done    |
 | [2. The project config](#2-the-project-config)                                                                       | V3-TOOL-01                 | Every project                               | done    |
 | [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)                                                  | V3-TOOL-05                 | Every scaffolded project                    | done    |
 | [4. TypeBox 1.x](#4-typebox-1x)                                                                                      | V3-TOOL-06                 | Schemas, config sections, routes            | done    |
@@ -47,9 +46,27 @@ Each section follows the same layout: **What changed**, **Who is affected**, **B
 
 ## 1. Before you start
 
-_pending_ (V3-DOC-05): upgrade to the latest 2.10.x first and fix every startup warning; run `weaver config check`
-for every deployed environment; back up the database. Then apply the sections below in order, running `weaver config
-check` and the tests after each one.
+1. **Upgrade to the latest 2.10.x first** and fix every warning the
+   application logs when it starts. 2.10.1 already carries the security fixes of section 19.
+2. **Check the config of every deployed environment** with `NODE_ENV=<env> weaver config check`, so the upgrade starts
+   from a valid config.
+3. **Back up the database**: 3.0 adds framework tables (the remembered devices of section 16b, the record of the SQL
+   migrations of `weaver migrate`), and a backup makes the upgrade reversible.
+4. **Upgrade the packages**: `weaver upgrade --target-version 3` bumps the `@appweaver/*` packages, their companion
+   packages (Prisma, TypeBox, TypeScript) and the skill files of the agent directories (`weaver skill sync`). It never
+   changes the code or the config of the project.
+5. **Apply the sections below in order**, running `weaver config check`, `weaver generate`, `tsc` and the tests after
+   each one. The TypeScript errors point at most of the code changes (sections 4, 6, 11, 12 and 17); the config
+   errors of `weaver config check` name each renamed or invalid key with its environment variable and JSON path
+   (sections 5, 7, 8, 9 and 12).
+6. **Create the migration of the new framework tables** with `weaver migration new upgrade_v3` and deploy it with
+   `weaver migrate`, which also applies the SQL migrations and sets up the full-text indexes, the PostGIS triggers and
+   the TimescaleDB hypertables with the user of `database.migrationUrl`.
+7. **Regenerate the clients** of the API (`weaver openapi`, then `weaver-client generate`, section 17): the routes,
+   the error codes and the types renamed in section 12 change the generated code.
+
+`weaver doctor` checks the result: the packages at one version, the config, the generated types and schema against the
+models, the pending migrations and the skill files.
 
 ## 2. The project config
 
