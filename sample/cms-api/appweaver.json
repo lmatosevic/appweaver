@@ -31,7 +31,7 @@
     },
     "memory": {
       "redis": {
-        "url": "redis://${REDIS_HOST:-localhost}:6379/0"
+        "url": "redis://${REDIS_HOST:-localhost}:${REDIS_PORT:-6379}/0"
       }
     },
     "healthCheck": {

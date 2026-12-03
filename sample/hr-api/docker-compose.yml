@@ -11,7 +11,7 @@ services:
       start_period: 10s
       start_interval: 5s
     ports:
-      - "127.0.0.1:1433:1433"
+      - "127.0.0.1:${DB_PORT:-1433}:1433"
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: "${DB_PASSWORD}"
@@ -33,6 +33,7 @@ services:
       - .env
     environment:
       DB_HOST: "sqlserver"
+      DB_PORT: "1433"
     command: [ "migrations" ]
     volumes:
       - ./storage:/usr/app/storage
@@ -53,6 +54,7 @@ services:
       - .env
     environment:
       DB_HOST: "sqlserver"
+      DB_PORT: "1433"
     command: [ "seed" ]
     volumes:
       - ./storage:/usr/app/storage
@@ -85,6 +87,7 @@ services:
       - .env
     environment:
       DB_HOST: "sqlserver"
+      DB_PORT: "1433"
     networks:
       - hr-api
 

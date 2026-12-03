@@ -10,7 +10,7 @@
       "port": 5004
     },
     "database": {
-      "url": "mysql://${DB_USER:-helpdesk-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:3306/${DB_NAME:-helpdesk-api}"
+      "url": "mysql://${DB_USER:-helpdesk-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:${DB_PORT:-3306}/${DB_NAME:-helpdesk-api}"
     },
     "memory": {
       "provider": "memory"
@@ -67,7 +67,7 @@
         "listen": false
       },
       "database": {
-        "url": "mysql://${DB_USER:-helpdesk-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:3306/${DB_NAME:-helpdesk-api}-test",
+        "url": "mysql://${DB_USER:-helpdesk-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:${DB_PORT:-3306}/${DB_NAME:-helpdesk-api}-test",
         "schemaPath": "./temp/database/schema.prisma",
         "migrationsDirPath": "./temp/database/migrations",
         "clientOutputDirPath": "./temp/database/client"
