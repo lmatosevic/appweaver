@@ -1593,7 +1593,7 @@ const result = {
 
 The full-text mode matches the `searchText` of a query with the full-text index of the database, set up when the
 application starts and by `weaver migrate` (with the user of `database.migrationUrl`), like the PostGIS triggers. Use it
-beyond a few thousand records, where the `contains` of the object form reads every row (448 ms at 100k posts on SQLite):
+beyond a few thousand records, where the `contains` of the object form reads every row (184 ms a query at 100k posts on SQLite, 7 ms with the index):
 
 ```ts
 export default createService({
