@@ -10,8 +10,7 @@
 > in part; V3-DOC-01, V3-DOC-04 and V3-DOC-05 open), with the sizes of section 6.
 > **Revision 24**: phases 2, 3 and 4 done (`v3/phase-2-toolchain`, `v3/phase-3-conventions`, `v3/phase-4-data-model`),
 > each phase merged into the next; the results of each CR are recorded in its phase below. Phase 6 started on
-> `v3/phase-6-performance` (V3-PERF-03, V3-PERF-04, V3-PERF-05, V3-PERF-06, V3-PERF-07, V3-PERF-10 done; V3-PERF-08,
-> V3-PERF-09 and V3-SAMPLE-02 open), with the measurements of section 6.
+> `v3/phase-6-performance` and done there (V3-PERF-03 to V3-PERF-10, V3-SAMPLE-02), with the measurements of section 6.
 > **Revision 23**: phase 4 started on `v3/phase-4-data-model` (V3-WEB-04, V3-DATA-04, V3-DATA-06, V3-DATA-03,
 > V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02 done; V3-DATA-02, V3-DATA-07, V3-DATA-08, V3-DATA-11 and
 > V3-WEB-03 open) and phase 5 on `v3/phase-5-modules` (V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10 done);
@@ -1584,7 +1583,9 @@ absolute numbers differ from the phase 0 machine; the comparisons below are runs
 | V3-PERF-10                                       | The miss of a cached route compresses the payload once in the negotiated encoding and stores it with the entry; the first hit in another encoding stores a variant under its own key (ending like the entry's, so the invalidation removes it), bound to the entry by an ID and expiring with it. `query-cached-gzip` (new scenario): 719 req/s against 845 uncompressed with 1 connection (-15%, both under 1 ms p50), 1,443 against 1,444 with 20: within the budget under load                                                                                                                                                                                                                                       |
 | Found                                            | The bot check of the auth routes replaced their `4xx`/`5xx` responses instead of merging them: `/auth/login` documented neither `AUTH_INVALID_CREDENTIALS` nor `AUTH_PASSWORD_DISABLED` (fixed, its own commit). The client of `movies-api-bun` is regenerated, with the v3 changes so far                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | V3-PERF-05                                       | `textSearch: { mode: 'fts', fields, language }`: the words of a `searchText` (letters and digits, each a prefix) matched with the full-text index of the database (an FTS5 table kept by triggers on SQLite, a GIN index of the `tsvector` on PostgreSQL, `FULLTEXT` on MySQL, the full-text index of the primary key on SQL Server), set up at the start and by `weaver migrate`, the `resource.textSearchMaxMatches` (1,000) most relevant kept. `query-text-search` (the posts of `cms-api` on it): 5.3 → 124.9 req/s, 184 → 7 ms p50, 19 ms p99 (1 conn.); 4.2 → 190.3 req/s (20). Tested on SQLite, PostgreSQL 16 and MariaDB 11.4; SQL Server only by its SQL (its image has no full-text search). The implicit many-to-many tables already have their indexes (`_AB_unique`, `_B_index`): `query-relation-filter` 83.9 req/s, 10 ms p50 |
-| V3-PERF-08, V3-PERF-09, V3-SAMPLE-02             | **Open**: the heap breakdown (121 MB idle, unchanged from E5), and the samples on PostgreSQL, MySQL and SQL Server, which need the Docker services of their compose files (not available in this environment)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| V3-PERF-08                                       | The idle heap of `cms-api` broken down (`probe --soak --keep-snapshots`, grouped by `summarizeSnapshot`): 39 MB of strings (the sources of the modules, the 4.3 MB base64 of the Prisma query compiler), 36 MB of plain objects, 18 MB of code. The duplicate found: every `registerRoute` built an Ajv instance on its temporary server, every model schema compiled in it and its 1.6 MB pool key kept for the life of the process (5 in `cms-api`); the temporary server now has no-op compilers, the routes being compiled by the server they are copied to. Idle heap 138 → 130 MB, RSS 258 → 243 MB. **Missed**: the -30% target; what is left is the libraries (Prisma, Fastify, BullMQ) and the schemas the routes need, an application with more `registerRoute` files saving more |
+| V3-PERF-09                                       | Every sample at 10k rows on its own database (Docker Compose, `--setup --teardown`, 1 and 20 connections, 5 s), 0 errors and 0 non-2xx in all of them; the reports are in `reports/load` and the budgets in the table below. Only `cms-api` has a phase 0 baseline (E2), its comparison is the table above; the other samples start their budgets here. Their database and Redis ports are read from `DB_PORT` and `REDIS_PORT`, so the run goes beside a local PostgreSQL or Redis |
+| V3-SAMPLE-02                                     | The scenarios of every sample run the queries of its policies: no case like F41 (a policy query without an index). The slowest at one connection are bounded by the database, not a missing index: the deep page of SQL Server (`OFFSET`, 86 ms), the `contains` text search of SQL Server and PostgreSQL (66 ms, 43 ms, the `fts` mode of V3-PERF-05 being opt-in) and the counts of 10k rows (19 to 42 ms). `query-cached` equals `query` in `helpdesk-api` and `vehicle-tracking-api`, whose list routes declare no cache |
 
 `cms-api` at 100k posts on the phase 6 code (`npm run samples:manage -- load cms-api -- --size 100k --connections 1,20`):
 
@@ -1607,6 +1608,20 @@ the differences are within the run-to-run variance of this container: `query` ra
 `query-deep-page` from 48 to 63 over eight runs alternating the builds of each commit of the phase (bisected, with the
 two builds swapping places between rounds), and `query-filter-sort` gave 173 in a rerun. `aggregate-year` waits for
 V3-CONV-07.
+
+Every sample at 10k rows, one connection: req/s and p50 per scenario. The budget of a scenario is 70% of its req/s
+here, the noise of two runs of the same container staying under 15%.
+
+| Sample (database)                    | find      | query     | query-count | query-deep-page | query-filter-sort | query-text-search | query-cached | aggregate-year | Other                                         |
+|--------------------------------------|-----------|-----------|-------------|-----------------|-------------------|-------------------|--------------|----------------|-----------------------------------------------|
+| `webshop-api` (PostgreSQL)           | 179, 5 ms | 106, 8 ms | 48, 19 ms   | 45, 22 ms       | 95, 9 ms          | 23, 43 ms         | 719, 1 ms    | 183, 4 ms      |                                               |
+| `helpdesk-api` (MySQL)               | 313, 2 ms | 72, 13 ms | 22, 42 ms   | 30, 32 ms       | 128, 7 ms         | 63, 14 ms         | 73, 13 ms    | 193, 4 ms      |                                               |
+| `hr-api` (SQL Server)                | 102, 8 ms | 64, 15 ms | 30, 32 ms   | 12, 86 ms       | 47, 20 ms         | 14, 66 ms         | 929, 0 ms    | 201, 4 ms      |                                               |
+| `inbox-processor` (SQLite)           | 1183, 0 ms | 244, 3 ms | 72, 12 ms  | 45, 22 ms       | 315, 2 ms         | 246, 3 ms         | 308, 2 ms    | 233, 3 ms      |                                               |
+| `movies-api-bun` (SQLite, libsql)    | 348, 2 ms | 63, 14 ms | 34, 26 ms   | 30, 32 ms       | 193, 4 ms         | 167, 5 ms         | 1272, 0 ms   | 253, 3 ms      | `query-relation-filter` 60, 14 ms             |
+| `vehicle-tracking-api` (PostGIS)     | 310, 2 ms | 65, 14 ms | 44, 21 ms   | 55, 17 ms       | 131, 6 ms         | -                 | 67, 13 ms    | 297, 2 ms      | `query-near` 93, 10 ms; `query-within-box` 138, 6 ms |
+
+`reports-worker` has no server: its probe and its health listener are its scenario.
 
 ### Phase 7: AI workflow, docs and migration
 
@@ -1766,8 +1781,9 @@ phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v
 V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
 (`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10, V3-MCP-01, V3-CLIENT-01..03,
 V3-QA-01 (the rest). **Done in phase 6** (`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-05, V3-PERF-06,
-V3-PERF-07, V3-PERF-10. **Done in phase 7** (`v3/phase-7-docs`): V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04, V3-DOC-02,
-V3-DOC-05, V3-DOC-01, V3-DOC-04 (the benchmark, not run). Effort: S < 1 day, M days, L a week, XL more.
+V3-PERF-07, V3-PERF-10, V3-PERF-08 (its target missed, explained), V3-PERF-09, V3-SAMPLE-02. **Done in phase 7**
+(`v3/phase-7-docs`): V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04, V3-DOC-02, V3-DOC-05, V3-DOC-01, V3-DOC-04 (the
+benchmark, not run). Effort: S < 1 day, M days, L a week, XL more.
 
 | ID           | Title                                                                                                                                    | Phase  | Prio             | Effort | Breaking             |     |          |
 |--------------|------------------------------------------------------------------------------------------------------------------------------------------|--------|------------------|--------|----------------------|-----|----------|

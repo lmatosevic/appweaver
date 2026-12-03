@@ -41,6 +41,10 @@ Every command the harness runs in a sample (Docker Compose, `weaver`, the applic
 end-to-end tests of the sample would then read. The empty values and `NODE_ENV` are left out. A sample with a `.env`
 reads its own.
 
+The samples publish their database and Redis on the host ports of `DB_PORT` and `REDIS_PORT`, which their URLs read
+too, so a run beside a local PostgreSQL or Redis sets other ports in the environment of the command:
+`REDIS_PORT=6380 DB_PORT=5434 npm run samples:manage -- load webshop-api -- --setup`.
+
 ## A sample definition
 
 `test/load/load.js` in the directory of the sample, exporting a function that receives the scenario helpers of the

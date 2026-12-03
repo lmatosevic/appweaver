@@ -51,12 +51,12 @@ export function registerRoute(
     logger: false,
     // The server the routes are copied to adds the HEAD route of a GET route
     // itself, a captured one would be declared twice
-    exposeHeadRoutes: false,
-    ajv: {
-      customOptions: { allowUnionTypes: true },
-      plugins: [(ajv): any => ajv.addKeyword('example').addKeyword('x-consume')]
-    }
+    exposeHeadRoutes: false
   });
+  // The routes are compiled by the server they are copied to: compiling them here too kept an Ajv instance per
+  // call, every schema of the application compiled in each, for the life of the process
+  tempServer.setValidatorCompiler(() => () => true);
+  tempServer.setSerializerCompiler(() => (data) => JSON.stringify(data));
 
   tempServer.addHook('onRoute', (routeOptions) => {
     routes.push(routeOptions);

@@ -135,8 +135,10 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   services) so it runs beside a local PostgreSQL.
 - Like a generated project, every sample configures its database and Redis URLs in `appweaver.json`, referencing the
   database password of `.env` (copied from `.env.example`) as `${DB_PASSWORD}`, and the hosts as
-  `${DB_HOST:-localhost}` and `${REDIS_HOST:-localhost}`, which the compose application services override. The database
-  name and user are `${DB_NAME:-<sample name>}` and `${DB_USER:-<sample name>}`, also in the compose database service.
+  `${DB_HOST:-localhost}` and `${REDIS_HOST:-localhost}`, and the ports as `${DB_PORT:-<port>}` and
+  `${REDIS_PORT:-6379}`, the host ports the compose services publish, which the compose application services override.
+  The database name and user are `${DB_NAME:-<sample name>}` and `${DB_USER:-<sample name>}`, also in the compose
+  database service.
   The MySQL sample mounts `database/mariadb-init.sh`, granting its user the shadow and the test databases.
   `vehicle-tracking-api` runs its migrations as the owner (`database.migrationUrl`, `${DB_MIGRATION_USER}` and
   `${DB_MIGRATION_PASSWORD}`) and the application as `${DB_USER}` (`database.url`), a user of the rows only, created by

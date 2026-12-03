@@ -143,8 +143,8 @@ read the part of a package before changing it. The rules below apply to every ch
   doc comment, and listed in the `config` of the module manifest. A new or changed key also updates
   `skill/references/configuration.md` (a row in the table of its section; `npm run docs:config` writes the types and
   defaults of every row from the schemas, which the CI checks), `appweaver.example.json` (camelCase, in the object of
-  its section) and `.env.example`, which the `config-examples` test of `packages/cli` checks. A new logger name goes into the `loggers`
-  of the manifest. Tests override a key with `configOverrides` by its flattened name.
+  its section) and `.env.example`, which the `config-examples` test of `packages/cli` checks. A new logger name goes
+  into the `loggers` of the manifest. Tests override a key with `configOverrides` by its flattened name.
 - **Errors**: code outside `web/errors` never throws an HTTP error, only a subclass of `AppweaverError` of
   `packages/common/errors/module-errors.ts`. A new code is added to `ErrorCode` (prefixed with its module), its details
   to `ErrorDetailsMap`, its status to `errorHttpMap` of `web/errors/error-http-map.ts`, to the `errorResponses` of the
