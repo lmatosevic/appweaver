@@ -38,7 +38,8 @@
     "postrelease": "git push --follow-tags",
     "samples:lock": "node tools/lock-samples.js",
     "samples:manage": "node tools/manage-samples.js",
-    "check:unused": "knip"
+    "check:unused": "knip",
+    "docs:config": "node tools/config-docs.js"
   },
   "dependencies": {
     "@fastify/ajv-compiler": "4.0.5",

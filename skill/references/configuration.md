@@ -336,7 +336,7 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 | `APP_DESCRIPTION`        | string?  | -                                  | Application description.                                                                                                    |
 | `APP_HOSTNAME`           | string   | `'http://localhost:{SERVER_PORT}'` | Application hostname URL.                                                                                                   |
 | `APP_TYPE_BASE`          | string   | `'urn:appweaver'`                  | Base of the type URIs of the application, i.e. `urn:appweaver:error:resource-not-found`. A URL base is joined with slashes. |
-| `APP_RUNTIME`            | string   | `'node'`                           | Application runtime. Autodetects Bun global module. Values: `node`, `bun`                                                   |
+| `APP_RUNTIME`            | enum     | `'node'`                           | Application runtime. Autodetects Bun global module. Values: `node`, `bun`                                                   |
 | `APP_VERSION`            | string   | `'unknown'`                        | Application version. Mapped from `npm_package_version`.                                                                     |
 | `APP_BUILD_PATH`         | string   | `'./dist'`                         | Path to compiled build artifacts.                                                                                           |
 | `APP_SOURCE_PATH`        | string   | `'./src'`                          | Path to the application source code. Used in other path variables with <srcPath> placeholder.                               |
@@ -395,14 +395,14 @@ the request runs on: Prisma takes no signal, and a SQLite query blocks the event
 
 ### Response compression (SERVER_COMPRESSION\_\*)
 
-| Property                                  | Type     | Default            | Description                                                                                                              |
-|-------------------------------------------|----------|--------------------|--------------------------------------------------------------------------------------------------------------------------|
-| `SERVER_COMPRESSION_ENABLED`              | boolean  | `true`             | Compress the responses, `false` when a reverse proxy or a CDN compresses them already.                                   |
-| `SERVER_COMPRESSION_THRESHOLD`            | size     | `'1KB'`            | The size from which a response is compressed, bytes or a size string.                                                    |
-| `SERVER_COMPRESSION_ENCODINGS`            | string[] | `['zstd', 'gzip']` | The encodings in the server's order of preference (`zstd`, `br`, `gzip`, `deflate`).                                     |
-| `SERVER_COMPRESSION_LEVELS`               | record   | `{}`               | The level of each encoding over `{ zstd: 3, br: 4, gzip: 6 }` (`gzip` also for `deflate`).                               |
-| `SERVER_COMPRESSION_SYNC_THRESHOLD`       | size?    | by the CPUs        | The size up to which a response is compressed on the event loop, larger ones in the thread pool, bytes or a size string. |
-| `SERVER_COMPRESSION_RESPECT_NO_TRANSFORM` | boolean  | `true`             | Send a response with `Cache-Control: no-transform` as it is.                                                             |
+| Property                                  | Type    | Default            | Description                                                                                                              |
+|-------------------------------------------|---------|--------------------|--------------------------------------------------------------------------------------------------------------------------|
+| `SERVER_COMPRESSION_ENABLED`              | boolean | `true`             | Compress the responses, `false` when a reverse proxy or a CDN compresses them already.                                   |
+| `SERVER_COMPRESSION_THRESHOLD`            | size    | `'1KB'`            | The size from which a response is compressed, bytes or a size string.                                                    |
+| `SERVER_COMPRESSION_ENCODINGS`            | enum[]  | `['zstd', 'gzip']` | The encodings in the server's order of preference (`zstd`, `br`, `gzip`, `deflate`).                                     |
+| `SERVER_COMPRESSION_LEVELS`               | record  | `{}`               | The level of each encoding over `{ zstd: 3, br: 4, gzip: 6 }` (`gzip` also for `deflate`).                               |
+| `SERVER_COMPRESSION_SYNC_THRESHOLD`       | size?   | by the CPUs        | The size up to which a response is compressed on the event loop, larger ones in the thread pool, bytes or a size string. |
+| `SERVER_COMPRESSION_RESPECT_NO_TRANSFORM` | boolean | `true`             | Send a response with `Cache-Control: no-transform` as it is.                                                             |
 
 A route overrides it with its `compress` option: `false`, or `{ threshold, encodings, levels }` over the config
 (`createRoutes({ defaults: { compress: { threshold: '4KB' } }, find: { compress: false } })`,
@@ -555,8 +555,8 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | `SECURITY_ACCOUNT_TWO_FACTOR_FORCED_SINCE`                 | string?   | -                          | When 2FA was forced (ISO date), the start of the grace period of the existing users.                          |
 | `SECURITY_ACCOUNT_TWO_FACTOR_RESET_ROLES`                  | string[]  | `['Admin']`                | The roles allowed to reset the 2FA of a user (`DELETE /two-factor/users/:id`).                                |
 | `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL`                | duration  | `300000`                   | 2FA challenge TTL, milliseconds or a duration string.                                                         |
-| `SECURITY_ACCOUNT_TWO_FACTOR_METHODS`                      | string[]  | `['Email', 'Sms', 'Totp']` | The methods users may enable, each available only with its service (see below).                               |
-| `SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD`               | string    | `'Email'`                  | The method of a forced user without one, used only with its verified channel.                                 |
+| `SECURITY_ACCOUNT_TWO_FACTOR_METHODS`                      | enum[]    | `['Email', 'Sms', 'Totp']` | The methods users may enable, each available only with its service (see below).                               |
+| `SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD`               | enum      | `'Email'`                  | The method of a forced user without one, used only with its verified channel.                                 |
 | `SECURITY_ACCOUNT_TWO_FACTOR_CODE_LENGTH`                  | integer   | `6`                        | Digits of the codes sent by email and SMS (4-10).                                                             |
 | `SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS`                 | integer   | `5`                        | Wrong codes of a challenge, revoked on the last one.                                                          |
 | `SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_ENABLED`      | boolean   | `false`                    | Let a user who passed 2FA on a device skip it there on the next sign-ins, with a device token.                |
@@ -581,24 +581,24 @@ See [security](./security.md#two-factor-authentication-2fa).
 
 #### reCAPTCHA
 
-| Property                         | Type     | Default                                             | Description                                                              |
-|----------------------------------|----------|-----------------------------------------------------|--------------------------------------------------------------------------|
-| `SECURITY_RECAPTCHA_ENABLED`     | boolean  | `false`                                             | Enable Google reCAPTCHA verification.                                    |
-| `SECURITY_RECAPTCHA_SECRET`      | string?  | -                                                   | Google reCAPTCHA secret key.                                             |
-| `SECURITY_RECAPTCHA_HEADER_NAME` | string   | `'x-recaptcha-token'`                               | Request header name for the reCAPTCHA token.                             |
-| `SECURITY_RECAPTCHA_MIN_SCORE`   | number   | `0.4`                                               | Minimum reCAPTCHA v3 score threshold (0-1).                              |
-| `SECURITY_RECAPTCHA_AUTH_ROUTES` | string[] | `[]`                                                | The auth routes requiring a token: `login`, `refresh`, `changePassword`. |
-| `SECURITY_RECAPTCHA_VERIFY_URL`  | string   | `'https://www.google.com/recaptcha/api/siteverify'` | Google reCAPTCHA verification endpoint URL.                              |
+| Property                         | Type    | Default                                             | Description                                                              |
+|----------------------------------|---------|-----------------------------------------------------|--------------------------------------------------------------------------|
+| `SECURITY_RECAPTCHA_ENABLED`     | boolean | `false`                                             | Enable Google reCAPTCHA verification.                                    |
+| `SECURITY_RECAPTCHA_SECRET`      | string? | -                                                   | Google reCAPTCHA secret key.                                             |
+| `SECURITY_RECAPTCHA_HEADER_NAME` | string  | `'x-recaptcha-token'`                               | Request header name for the reCAPTCHA token.                             |
+| `SECURITY_RECAPTCHA_MIN_SCORE`   | number  | `0.4`                                               | Minimum reCAPTCHA v3 score threshold (0-1).                              |
+| `SECURITY_RECAPTCHA_AUTH_ROUTES` | enum[]  | `[]`                                                | The auth routes requiring a token: `login`, `refresh`, `changePassword`. |
+| `SECURITY_RECAPTCHA_VERIFY_URL`  | string  | `'https://www.google.com/recaptcha/api/siteverify'` | Google reCAPTCHA verification endpoint URL.                              |
 
 #### Cloudflare Turnstile
 
-| Property                         | Type     | Default                                                       | Description                                                              |
-|----------------------------------|----------|---------------------------------------------------------------|--------------------------------------------------------------------------|
-| `SECURITY_TURNSTILE_ENABLED`     | boolean  | `false`                                                       | Enable Cloudflare Turnstile verification.                                |
-| `SECURITY_TURNSTILE_SECRET`      | string?  | -                                                             | Cloudflare Turnstile secret key.                                         |
-| `SECURITY_TURNSTILE_HEADER_NAME` | string   | `'x-turnstile-token'`                                         | Request header name for the Turnstile token.                             |
-| `SECURITY_TURNSTILE_AUTH_ROUTES` | string[] | `[]`                                                          | The auth routes requiring a token: `login`, `refresh`, `changePassword`. |
-| `SECURITY_TURNSTILE_VERIFY_URL`  | string   | `'https://challenges.cloudflare.com/turnstile/v0/siteverify'` | Turnstile verification endpoint URL.                                     |
+| Property                         | Type    | Default                                                       | Description                                                              |
+|----------------------------------|---------|---------------------------------------------------------------|--------------------------------------------------------------------------|
+| `SECURITY_TURNSTILE_ENABLED`     | boolean | `false`                                                       | Enable Cloudflare Turnstile verification.                                |
+| `SECURITY_TURNSTILE_SECRET`      | string? | -                                                             | Cloudflare Turnstile secret key.                                         |
+| `SECURITY_TURNSTILE_HEADER_NAME` | string  | `'x-turnstile-token'`                                         | Request header name for the Turnstile token.                             |
+| `SECURITY_TURNSTILE_AUTH_ROUTES` | enum[]  | `[]`                                                          | The auth routes requiring a token: `login`, `refresh`, `changePassword`. |
+| `SECURITY_TURNSTILE_VERIFY_URL`  | string  | `'https://challenges.cloudflare.com/turnstile/v0/siteverify'` | Turnstile verification endpoint URL.                                     |
 
 #### HTTP Basic authentication
 
@@ -746,7 +746,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 | `DATABASE_TYPE`                         | enum?    | -                            | Database type. Values: `sqlite`, `postgresql`, `mysql`, `sqlserver`.                                                               |
 | `DATABASE_URL`                          | string   | `''`                         | Database connection URL/DSN the application queries the data with.                                                                 |
 | `DATABASE_MIGRATION_URL`                | string   | `''`                         | Connection URL/DSN of the migrations and the `weaver migrate` setup, `''` for the URL.                                             |
-| `DATABASE_KEEP_TABLES`                  | array    | `[]`                         | Framework tables kept while their feature is off: `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod`, `AuditLog`.     |
+| `DATABASE_KEEP_TABLES`                  | enum[]   | `[]`                         | Framework tables kept while their feature is off: `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod`, `AuditLog`.     |
 | `DATABASE_SCHEMA_PATH`                  | string   | `'./database/schema.prisma'` | Path to Prisma schema file.                                                                                                        |
 | `DATABASE_MIGRATIONS_DIR_PATH`          | string   | `'./database/migrations'`    | Path to database migrations directory.                                                                                             |
 | `DATABASE_SEEDERS_DIR_PATH`             | string   | `'./database/seeders'`       | Path to database seeders directory.                                                                                                |
@@ -755,7 +755,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 | `DATABASE_TRANSACTION_MAX_WAIT`         | duration | `2000`                       | Max wait time for acquiring a transaction lock, milliseconds or a duration string.                                                 |
 | `DATABASE_TRANSACTION_TIMEOUT`          | duration | `5000`                       | Transaction timeout, milliseconds or a duration string.                                                                            |
 | `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` | boolean  | `true`                       | Allow an AI agent to run dangerous Prisma actions, i.e. reset (disable for production).                                            |
-| `DATABASE_LOG_EVENTS`                   | string[] | `[]`                         | List of database events to log. Values: `query`, `info`, `warn`, `error`                                                           |
+| `DATABASE_LOG_EVENTS`                   | enum[]   | `[]`                         | List of database events to log. Values: `query`, `info`, `warn`, `error`                                                           |
 | `DATABASE_SLOW_QUERY_THRESHOLD`         | duration | `0`                          | Duration from which a query is logged as a warning by the `database` logger, milliseconds or a duration string, `0` to disable it. |
 | `DATABASE_PROVIDER`                     | string   | `'auto'`                     | `auto` or `prisma`, or `none` for an application without a database.                                                               |
 
@@ -768,11 +768,11 @@ fail until it is reachable again.
 | Property                     | Type     | Default                       | Description                                                                                                                                                                                                                                                                               |
 |------------------------------|----------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `STORAGE_PATH`               | string   | `'./storage'`                 | Base directory for file storage.                                                                                                                                                                                                                                                          |
-| `STORAGE_RESERVED_PATHS`     | array    | `['__keys__']`                | Paths inside the storage directory that files can never be stored under. Each entry is a directory or a full file name relative to `STORAGE_PATH`, matched case-insensitively (no wildcards). Violations fail on startup for configured name patterns, and with a `400` error at runtime. |
+| `STORAGE_RESERVED_PATHS`     | string[] | `['__keys__']`                | Paths inside the storage directory that files can never be stored under. Each entry is a directory or a full file name relative to `STORAGE_PATH`, matched case-insensitively (no wildcards). Violations fail on startup for configured name patterns, and with a `400` error at runtime. |
 | `STORAGE_NAME_PATTERN`       | string   | `'{name}-{hash}.{extension}'` | File naming pattern for stored files.                                                                                                                                                                                                                                                     |
 | `STORAGE_CACHE_TTL`          | duration | `86400000`                    | File storage cache TTL, milliseconds or a duration string.                                                                                                                                                                                                                                |
 | `STORAGE_URL_TTL`            | duration | `900000`                      | How long the URL of a storage serving its files directly (i.e. a signed URL) is valid, milliseconds or a duration string.                                                                                                                                                                 |
-| `STORAGE_FILES_ROUTE_PREFIX` | string   | `/files`                      | URL prefix for file access routes.                                                                                                                                                                                                                                                        |
+| `STORAGE_FILES_ROUTE_PREFIX` | string   | `'/files'`                    | URL prefix for file access routes.                                                                                                                                                                                                                                                        |
 | `STORAGE_PROVIDER`           | string   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path.                                                                                                                                                                                             |
 
 ### File versions (STORAGE_VERSIONS\_\*)
@@ -893,7 +893,7 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 | `AUDIT_FLUSH_INTERVAL`    | duration  | `'1s'`      | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                  |
 | `AUDIT_BATCH_SIZE`        | integer   | `100`       | The buffered entries written at once without waiting for the flush interval.                                                                                    |
 | `AUDIT_MAX_BUFFER`        | integer   | `10000`     | The most entries buffered, the oldest ones dropped beyond it (`appweaver.audit.dropped`).                                                                       |
-| `AUDIT_WRITE_VIA`         | string    | `'direct'`  | How the batches are written: `direct` to the database, or `queue` as jobs of the `audit` queue.                                                                 |
+| `AUDIT_WRITE_VIA`         | enum      | `'direct'`  | How the batches are written: `direct` to the database, or `queue` as jobs of the `audit` queue.                                                                 |
 | `AUDIT_WRITE_WORKER`      | boolean   | `true`      | Write the batches of the `audit` queue in this instance (`audit.writeVia: 'queue'`).                                                                            |
 | `AUDIT_EXCLUDE_MODELS`    | string[]  | `[]`        | Models whose requests and changes are left out.                                                                                                                 |
 | `AUDIT_EXCLUDE_ACTIONS`   | string[]  | `[]`        | Actions left out, of every model (`find`, `export`, `auth.refresh`) or of one (`Post.update`).                                                                  |
@@ -1098,7 +1098,7 @@ With `@appweaver/opentelemetry`:
 | `TELEMETRY_SERVICE_NAME`           | string?  | `APP_NAME`        | Name of the service in the telemetry. The `OTEL_SERVICE_NAME` environment variable is used before `APP_NAME`.                                       |
 | `TELEMETRY_SERVICE_VERSION`        | string?  | `APP_VERSION`     | Version of the service in the telemetry.                                                                                                            |
 | `TELEMETRY_RESOURCE_ATTRIBUTES`    | string[] | `[]`              | Resource attributes as `name=value` entries, added to the ones of `OTEL_RESOURCE_ATTRIBUTES`.                                                       |
-| `TELEMETRY_EXPORTER`               | enum     | `'otlp'`          | `otlp`, `console` (prints the telemetry) or `none`. `'none'` in the `test` environment.                                                             |
+| `TELEMETRY_EXPORTER`               | enum?    | `'otlp'`          | `otlp`, `console` (prints the telemetry) or `none`. `'none'` in the `test` environment.                                                             |
 | `TELEMETRY_ENDPOINT`               | string?  | -                 | Base URL of the OTLP endpoint, the signal paths (`/v1/traces`, ...) are appended. Else `OTEL_EXPORTER_OTLP_ENDPOINT`, else `http://localhost:4318`. |
 | `TELEMETRY_HEADERS`                | string[] | `[]`              | Headers of the OTLP requests as `name=value` entries, i.e. the API key of the backend. Hidden by `weaver config print`.                             |
 | `TELEMETRY_PROTOCOL`               | enum     | `'http/protobuf'` | Encoding of the OTLP requests: `http/protobuf` or `http/json`.                                                                                      |
