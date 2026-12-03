@@ -1,6 +1,6 @@
 import {
   AuthError,
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthSource,
   configOverrides,
   CONFIG,
@@ -15,6 +15,7 @@ import {
   Database,
   SecurityStore
 } from '@appweaver/common';
+import { TrustedDeviceService } from '../../../security/two-factor/trusted-device-service';
 import {
   define,
   EmailService,
@@ -75,6 +76,7 @@ describe('two-factor-service', () => {
   } = {}): TwoFactorService {
     resetContext();
     define(authService, AuthService);
+    define(new TrustedDeviceService(), TrustedDeviceService);
     // Runs the function of a transaction right away
     define({ transaction: (fn: any) => fn({}) }, Database as any);
     define(securityStore, SecurityStore as any);
@@ -140,12 +142,14 @@ describe('two-factor-service', () => {
 
   const lastChallenge = () =>
     [...tokens.values()].findLast(
-      (token) => token.purpose === (AuthOTTPurpose.TwoFAVerification as string)
+      (token) =>
+        token.purpose === (OneTimeTokenPurpose.TwoFactorVerification as string)
     )!.data;
 
   beforeEach(() => {
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
-    configOverrides.SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY = ENCRYPTION_KEY;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY =
+      ENCRYPTION_KEY;
     rows = [];
     tokens = new Map();
     tokenCount = 0;
@@ -260,7 +264,7 @@ describe('two-factor-service', () => {
 
   afterEach(() => {
     for (const key of Object.keys(configOverrides)) {
-      if (key.startsWith('SECURITY_ACCOUNT_2FA')) {
+      if (key.startsWith('SECURITY_ACCOUNT_TWO_FACTOR')) {
         delete configOverrides[key];
       }
     }
@@ -276,7 +280,7 @@ describe('two-factor-service', () => {
     });
 
     test('leaves out the methods without their service', () => {
-      delete configOverrides.SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY;
+      delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY;
 
       expect(
         createService({ email: false, sms: false }).availableMethods()
@@ -284,13 +288,13 @@ describe('two-factor-service', () => {
     });
 
     test('offers only the configured methods, in their order', () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_METHODS = ['Totp', 'Email'];
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_METHODS = ['Totp', 'Email'];
 
       expect(service.availableMethods()).toEqual(['Totp', 'Email']);
     });
 
     test('offers no method with 2FA disabled', () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
 
       expect(service.availableMethods()).toEqual([]);
     });
@@ -318,7 +322,7 @@ describe('two-factor-service', () => {
       expect(lastChallenge()).toEqual({
         authUserId: 1,
         method: 'Email',
-        purpose: AuthOTTPurpose.Authentication,
+        purpose: OneTimeTokenPurpose.Authentication,
         authSource: AuthSource.Password,
         codeHash: makeHash(code),
         attempts: 0
@@ -368,7 +372,7 @@ describe('two-factor-service', () => {
     });
 
     test('challenges with the default method when 2FA is forced', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
 
       const challenge = await service.sendChallenge(currentUser());
 
@@ -385,9 +389,9 @@ describe('two-factor-service', () => {
     });
 
     test.each([
-      AuthOTTPurpose.EmailVerification,
-      AuthOTTPurpose.PasswordReset,
-      AuthOTTPurpose.PhoneVerification
+      OneTimeTokenPurpose.EmailVerification,
+      OneTimeTokenPurpose.PasswordReset,
+      OneTimeTokenPurpose.PhoneVerification
     ])('rejects the reserved purpose %p', async (purpose) => {
       addRow({ type: 'Email', confirmedAt: new Date() });
 
@@ -406,7 +410,7 @@ describe('two-factor-service', () => {
       await expect(
         service.sendChallenge(currentUser(), { method: 'Sms' })
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodUnavailable,
+        code: ErrorCode.AccountTwoFactorMethodUnavailable,
         details: { method: 'Sms', availableMethods: ['Email', 'Totp'] }
       });
     });
@@ -417,14 +421,14 @@ describe('two-factor-service', () => {
       await expect(
         service.sendChallenge(currentUser(), { method: 'Totp' })
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodNotEnabled,
+        code: ErrorCode.AccountTwoFactorMethodNotEnabled,
         details: { method: 'Totp', enabledMethods: ['Email'] }
       });
     });
 
     test('rejects a user without methods', async () => {
       await expect(service.sendChallenge(currentUser())).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodNotEnabled,
+        code: ErrorCode.AccountTwoFactorMethodNotEnabled,
         message: 'The user has no 2FA method enabled',
         details: { enabledMethods: [] }
       });
@@ -442,6 +446,46 @@ describe('two-factor-service', () => {
   });
 
   describe('verifyChallenge', () => {
+    test('asks the exchange to trust the device with rememberDevice', async () => {
+      const enabled = jest
+        .spyOn(TrustedDeviceService.prototype, 'enabled')
+        .mockReturnValue(true);
+      addRow({ type: 'Email', confirmedAt: new Date() });
+      await service.sendChallenge(currentUser());
+      const code = sendEmail.mock.calls[0][0].text.match(/\n\n(\d{6})\n\n/)[1];
+
+      await service.verifyChallenge(currentUser(), 'token-1', code, true);
+
+      expect(tokens.get('token-2')?.data).toMatchObject({
+        twoFactorVerified: true,
+        rememberDevice: true
+      });
+      enabled.mockRestore();
+    });
+
+    test('ignores rememberDevice while it is disabled', async () => {
+      addRow({ type: 'Email', confirmedAt: new Date() });
+      await service.sendChallenge(currentUser());
+      const code = sendEmail.mock.calls[0][0].text.match(/\n\n(\d{6})\n\n/)[1];
+
+      await service.verifyChallenge(currentUser(), 'token-1', code, true);
+
+      expect(tokens.get('token-2')?.data).not.toHaveProperty('rememberDevice');
+    });
+
+    test('forgets the trusted devices when the 2FA of the user changes', async () => {
+      const forgetAll = jest
+        .spyOn(TrustedDeviceService.prototype, 'forgetAll')
+        .mockResolvedValue(0);
+
+      await service.enableMethod(currentUser(), 'Email');
+      await service.resetTwoFactor(1);
+
+      expect(forgetAll).toHaveBeenNthCalledWith(1, 1);
+      expect(forgetAll).toHaveBeenNthCalledWith(2, 1);
+      forgetAll.mockRestore();
+    });
+
     test('issues the token of the purpose for the sent code', async () => {
       addRow({ type: 'Email', confirmedAt: new Date() });
       await service.sendChallenge(currentUser(), {
@@ -457,7 +501,7 @@ describe('two-factor-service', () => {
 
       expect(result).toEqual({ token: 'token-2', expiresIn: 120000 });
       expect(tokens.get('token-2')).toEqual({
-        purpose: AuthOTTPurpose.Authentication,
+        purpose: OneTimeTokenPurpose.Authentication,
         data: {
           authUserId: 1,
           authSource: AuthSource.OAuth2Github,
@@ -467,19 +511,21 @@ describe('two-factor-service', () => {
     });
 
     test('counts the wrong codes and revokes the challenge on the last one', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_MAX_ATTEMPTS = 2;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS = 2;
       addRow({ type: 'Email', confirmedAt: new Date() });
       await service.sendChallenge(currentUser());
 
       await expect(
         service.verifyChallenge(currentUser(), 'token-1', 'wrong')
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FACodeInvalid,
+        code: ErrorCode.AccountTwoFactorCodeInvalid,
         details: { attemptsLeft: 1 }
       });
       await expect(
         service.verifyChallenge(currentUser(), 'token-1', 'wrong')
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FATooManyAttempts });
+      ).rejects.toMatchObject({
+        code: ErrorCode.AccountTwoFactorTooManyAttempts
+      });
       expect(tokens.has('token-1')).toBe(false);
     });
 
@@ -508,7 +554,7 @@ describe('two-factor-service', () => {
       await service.sendChallenge(currentUser());
       await expect(
         service.verifyChallenge(currentUser(), 'token-3', code)
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FACodeInvalid });
+      ).rejects.toMatchObject({ code: ErrorCode.AccountTwoFactorCodeInvalid });
     });
 
     test('rejects a code of the app used by a concurrent verification', async () => {
@@ -525,7 +571,7 @@ describe('two-factor-service', () => {
           totpCode(secret, totpStep())
         )
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FACodeInvalid,
+        code: ErrorCode.AccountTwoFactorCodeInvalid,
         message: 'The code was already used'
       });
     });
@@ -534,7 +580,7 @@ describe('two-factor-service', () => {
       const secret = 'JBSWY3DPEHPK3PXP';
       addTotp(secret);
       await service.sendChallenge(currentUser());
-      configOverrides.SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY = 'other';
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY = 'other';
 
       await expect(
         service.verifyChallenge(
@@ -542,7 +588,7 @@ describe('two-factor-service', () => {
           'token-1',
           totpCode(secret, totpStep())
         )
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FACodeInvalid });
+      ).rejects.toMatchObject({ code: ErrorCode.AccountTwoFactorCodeInvalid });
     });
 
     test('rejects a code of the app without the TOTP method', async () => {
@@ -555,7 +601,7 @@ describe('two-factor-service', () => {
           'token-1',
           '123456'
         )
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FACodeInvalid });
+      ).rejects.toMatchObject({ code: ErrorCode.AccountTwoFactorCodeInvalid });
     });
   });
 
@@ -583,13 +629,17 @@ describe('two-factor-service', () => {
     test('rejects the TOTP method, enabled by its setup', async () => {
       await expect(
         service.enableMethod(currentUser(), 'Totp')
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FAMethodUnavailable });
+      ).rejects.toMatchObject({
+        code: ErrorCode.AccountTwoFactorMethodUnavailable
+      });
     });
 
     test('rejects a method the application does not offer', async () => {
       await expect(
         createService({ sms: false }).enableMethod(currentUser(), 'Sms')
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FAMethodUnavailable });
+      ).rejects.toMatchObject({
+        code: ErrorCode.AccountTwoFactorMethodUnavailable
+      });
     });
 
     test('rejects an enabled method', async () => {
@@ -598,7 +648,7 @@ describe('two-factor-service', () => {
       await expect(
         service.enableMethod(currentUser(), 'Email')
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodAlreadyEnabled
+        code: ErrorCode.AccountTwoFactorMethodAlreadyEnabled
       });
     });
 
@@ -623,7 +673,7 @@ describe('two-factor-service', () => {
 
   describe('setupTotp', () => {
     test('stores the encrypted secret of a pending method', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_TOTP_ISSUER = 'Acme';
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ISSUER = 'Acme';
 
       const setup = await service.setupTotp(currentUser());
 
@@ -651,15 +701,15 @@ describe('two-factor-service', () => {
       addTotp('JBSWY3DPEHPK3PXP');
 
       await expect(service.setupTotp(currentUser())).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodAlreadyEnabled
+        code: ErrorCode.AccountTwoFactorMethodAlreadyEnabled
       });
     });
 
     test('is unavailable without an encryption key', async () => {
-      delete configOverrides.SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY;
+      delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY;
 
       await expect(service.setupTotp(currentUser())).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodUnavailable
+        code: ErrorCode.AccountTwoFactorMethodUnavailable
       });
     });
   });
@@ -686,7 +736,7 @@ describe('two-factor-service', () => {
 
       await expect(
         service.confirmTotp(currentUser(), '000000')
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FACodeInvalid });
+      ).rejects.toMatchObject({ code: ErrorCode.AccountTwoFactorCodeInvalid });
     });
 
     test('rejects without a setup', async () => {
@@ -713,7 +763,7 @@ describe('two-factor-service', () => {
       await expect(
         service.confirmTotp(currentUser(), '000000')
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodAlreadyEnabled
+        code: ErrorCode.AccountTwoFactorMethodAlreadyEnabled
       });
     });
   });
@@ -743,7 +793,7 @@ describe('two-factor-service', () => {
         await expect(
           service.orderMethods(currentUser(), methods as any)
         ).rejects.toMatchObject({
-          code: ErrorCode.Account2FAMethodNotEnabled,
+          code: ErrorCode.AccountTwoFactorMethodNotEnabled,
           details: { enabledMethods: ['Email', 'Sms'] }
         });
       }
@@ -793,7 +843,9 @@ describe('two-factor-service', () => {
 
       await expect(
         service.disableMethod(currentUser(), 'Totp')
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FAMethodNotEnabled });
+      ).rejects.toMatchObject({
+        code: ErrorCode.AccountTwoFactorMethodNotEnabled
+      });
     });
   });
 
@@ -828,8 +880,8 @@ describe('two-factor-service', () => {
     });
 
     test('generates the configured count and length', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_COUNT = 3;
-      configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_LENGTH = 128;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_COUNT = 3;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_LENGTH = 128;
       addRow({ type: 'Email', confirmedAt: new Date() });
 
       const { codes } = await service.generateRecoveryCodes(currentUser());
@@ -857,19 +909,19 @@ describe('two-factor-service', () => {
       await expect(
         service.generateRecoveryCodes(currentUser())
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodNotEnabled,
+        code: ErrorCode.AccountTwoFactorMethodNotEnabled,
         details: { method: 'Recovery' }
       });
     });
 
     test('is unavailable with the recovery codes disabled', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_ENABLED = false;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED = false;
       addRow({ type: 'Email', confirmedAt: new Date() });
 
       await expect(
         service.generateRecoveryCodes(currentUser())
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodUnavailable,
+        code: ErrorCode.AccountTwoFactorMethodUnavailable,
         details: { method: 'Recovery' }
       });
     });
@@ -918,7 +970,7 @@ describe('two-factor-service', () => {
       });
       await expect(
         service.verifyChallenge(currentUser(), next.challengeId, codes[0])
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FACodeInvalid });
+      ).rejects.toMatchObject({ code: ErrorCode.AccountTwoFactorCodeInvalid });
     });
 
     test('emails the user about the used code', async () => {
@@ -952,7 +1004,7 @@ describe('two-factor-service', () => {
     });
 
     test('sends no email when the notification is off', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_NOTIFY_ON_USE = false;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_NOTIFY_ON_USE = false;
       const challenge = await service.sendChallenge(currentUser(), {
         method: 'Recovery'
       });
@@ -975,7 +1027,7 @@ describe('two-factor-service', () => {
       await expect(
         service.verifyChallenge(currentUser(), challenge.challengeId, codes[2])
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FACodeInvalid,
+        code: ErrorCode.AccountTwoFactorCodeInvalid,
         message: 'The code was already used'
       });
     });
@@ -992,7 +1044,7 @@ describe('two-factor-service', () => {
           'AAAA-AAAA-AAAA-AAAA'
         )
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FACodeInvalid,
+        code: ErrorCode.AccountTwoFactorCodeInvalid,
         details: { attemptsLeft: 4 }
       });
     });
@@ -1002,7 +1054,7 @@ describe('two-factor-service', () => {
 
       await expect(
         service.verifyChallenge(currentUser(), challenge.challengeId, codes[3])
-      ).rejects.toMatchObject({ code: ErrorCode.Account2FACodeInvalid });
+      ).rejects.toMatchObject({ code: ErrorCode.AccountTwoFactorCodeInvalid });
       expect(recoveryRows[3].usedAt).toBeNull();
     });
 
@@ -1012,7 +1064,7 @@ describe('two-factor-service', () => {
       await expect(
         service.sendChallenge(currentUser(), { method: 'Recovery' })
       ).rejects.toMatchObject({
-        code: ErrorCode.Account2FAMethodNotEnabled,
+        code: ErrorCode.AccountTwoFactorMethodNotEnabled,
         details: { method: 'Recovery' }
       });
     });

@@ -1,4 +1,4 @@
-import { Value } from '@sinclair/typebox/value';
+import { Value } from 'typebox/value';
 import {
   appConfig,
   AuthUser,
@@ -7,8 +7,7 @@ import {
   isAppweaverError,
   McpError,
   RealtimeAccess,
-  registerSchemaFormats,
-  textToBytes
+  registerSchemaFormats
 } from '@appweaver/common';
 import { setRequestScope } from '@appweaver/core';
 import { hasPermissions, hasRoles } from '@appweaver/data';
@@ -24,7 +23,16 @@ import { cachedToolCall } from './tool-cache';
 const logger = createLogger('mcp');
 
 /** The protocol versions the server speaks, the latest first. */
-export const MCP_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
+export const MCP_PROTOCOL_VERSIONS = [
+  '2026-07-28',
+  '2025-11-25',
+  '2025-06-18',
+  '2025-03-26'
+];
+
+/** The `_meta` key of the protocol version a request of a stateless client carries, without `initialize`. */
+export const MCP_META_PROTOCOL_VERSION =
+  'io.modelcontextprotocol/protocolVersion';
 
 /** A JSON-RPC message of a client. */
 type JsonRpcMessage = {
@@ -61,17 +69,21 @@ const descriptions = new WeakMap<McpTool, object>();
 
 /**
  * Handles a JSON-RPC message of an MCP client as the user of the request: `initialize`, `ping`, `tools/list` and
- * `tools/call`. A notification gets no response.
+ * `tools/call`. A notification gets no response. The server keeps no session, so a request may carry its protocol
+ * version in its `_meta` (`io.modelcontextprotocol/protocolVersion`, the stateless clients of 2026-07-28) or the
+ * `MCP-Protocol-Version` header instead of an `initialize`, an unsupported one refused with the supported versions.
  *
  * @param {unknown} message - The message.
  * @param {AuthUser | null} user - The user of the request, null when anonymous.
  * @param {AbortSignal} [signal] - Aborted when the request ends.
+ * @param {string} [protocolVersion] - The protocol version of the `MCP-Protocol-Version` header.
  * @return {Promise<JsonRpcResponse | undefined>} The response, undefined for a notification.
  */
 export async function handleMcpMessage(
   message: unknown,
   user: AuthUser | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  protocolVersion?: string
 ): Promise<JsonRpcResponse | undefined> {
   const request = (message ?? {}) as JsonRpcMessage;
   const id = request.id ?? null;
@@ -84,6 +96,17 @@ export async function handleMcpMessage(
   }
   if (request.id === undefined) {
     return undefined;
+  }
+  const version = request.params?._meta?.[MCP_META_PROTOCOL_VERSION] as unknown;
+  for (const requested of [version, protocolVersion]) {
+    if (requested !== undefined && !isSupportedVersion(requested)) {
+      return error(
+        id,
+        INVALID_PARAMS,
+        `Unsupported protocol version: ${JSON.stringify(requested)}`,
+        { supported: MCP_PROTOCOL_VERSIONS, requested }
+      );
+    }
   }
 
   switch (request.method) {
@@ -145,7 +168,16 @@ export function availableTools(user: AuthUser | null): McpTool[] {
   return [...tools.values()];
 }
 
-/** @internal */
+/**
+ * Whether the server speaks a protocol version.
+ *
+ * @param {unknown} version - The version a client asked for.
+ * @return {boolean} True when supported.
+ */
+export function isSupportedVersion(version: unknown): boolean {
+  return MCP_PROTOCOL_VERSIONS.includes(version as string);
+}
+
 function initialize(requested: unknown) {
   const protocolVersion = MCP_PROTOCOL_VERSIONS.includes(requested as string)
     ? (requested as string)
@@ -199,9 +231,9 @@ async function callTool(
       tool.input,
       Value.Default(tool.input, structuredClone(input))
     );
-    const errors = [...Value.Errors(tool.input, args)]
-      .slice(0, 10)
-      .map((item) => `${item.path || '/'}: ${item.message}`);
+    const errors = [...Value.Errors(tool.input, args)].map(
+      (item) => `${item.instancePath || '/'}: ${item.message}`
+    );
     if (errors.length) {
       throw new McpError(
         ErrorCode.McpInputInvalid,
@@ -243,7 +275,7 @@ async function callTool(
 function toResult(tool: McpTool, value: unknown): McpToolResult {
   const text =
     typeof value === 'string' ? value : (JSON.stringify(value) ?? 'null');
-  const limit = textToBytes(mcpConfig.MAX_RESULT_SIZE);
+  const limit = mcpConfig.MAX_RESULT_SIZE;
   const size = Buffer.byteLength(text);
   if (size > limit) {
     throw new McpError(
@@ -303,7 +335,12 @@ function result(id: string | number | null, value: unknown): JsonRpcResponse {
 function error(
   id: string | number | null,
   code: number,
-  message: string
+  message: string,
+  data?: unknown
 ): JsonRpcResponse {
-  return { jsonrpc: '2.0', id, error: { code, message } };
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: { code, message, ...(data === undefined ? {} : { data }) }
+  };
 }

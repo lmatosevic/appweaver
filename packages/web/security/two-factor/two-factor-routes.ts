@@ -2,6 +2,7 @@ import {
   AuthType,
   ConfigurationError,
   ErrorCode,
+  ResourceError,
   ResourceId,
   toResourceId,
   TwoFactorChallengeMethod,
@@ -12,10 +13,14 @@ import { currentAuthSource, inject } from '@appweaver/core';
 import { Server } from '../../types/server';
 import { recoveryCodesConfig, twoFactorConfig } from '../security-config';
 import { TwoFactorService } from './two-factor-service';
+import { TrustedDeviceService } from './trusted-device-service';
 import {
   twoFactorChallengeSchema,
+  twoFactorDevicesSchema,
   twoFactorDisableMethodSchema,
   twoFactorEnableMethodSchema,
+  twoFactorForgetDeviceSchema,
+  twoFactorForgetDevicesSchema,
   twoFactorMethodsSchema,
   twoFactorOrderMethodsSchema,
   twoFactorRecoveryCodesSchema,
@@ -26,7 +31,7 @@ import {
 } from './two-factor-schema';
 
 /**
- * Registers the two-factor authentication routes: the challenge and its verification of the `2fa` scope, and the
+ * Registers the two-factor authentication routes: the challenge and its verification of the `twoFactor` scope, and the
  * management of the methods and the recovery codes of the signed-in user. The TOTP setup is registered only with the
  * `Totp` method available, and the recovery codes only with their config enabled.
  *
@@ -78,7 +83,8 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
       const response = await twoFactorService.verifyChallenge(
         currentUser(),
         request.body.challengeId,
-        request.body.code
+        request.body.code,
+        request.body.rememberDevice
       );
 
       return reply.send(response);
@@ -106,7 +112,7 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
       const authUser = currentUser();
       const enabled = await twoFactorService.enableMethod(
         authUser,
-        request.body.method as TwoFactorMethodType
+        request.body.method
       );
 
       return reply.send({
@@ -125,7 +131,7 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
     async (request, reply) => {
       const enabled = await twoFactorService.orderMethods(
         currentUser(),
-        request.body.methods as TwoFactorMethodType[]
+        request.body.methods
       );
 
       return reply.send({
@@ -150,7 +156,7 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
     async (request, reply) => {
       const enabled = await twoFactorService.disableMethod(
         currentUser(),
-        request.params.method as TwoFactorMethodType,
+        request.params.method,
         request.body?.password
       );
 
@@ -216,6 +222,51 @@ export async function twoFactorRoutes(server: Server): Promise<void> {
     }
   );
 
+  const trustedDevices = inject(TrustedDeviceService);
+  if (trustedDevices.enabled()) {
+    trustedDevices.watchUsers();
+
+    server.get(
+      '/devices',
+      {
+        schema: twoFactorDevicesSchema,
+        onRequest: authenticate([AuthType.Jwt])
+      },
+      async (request, reply) =>
+        reply.send({ devices: await trustedDevices.list(currentUser()) })
+    );
+
+    server.delete(
+      '/devices/:id',
+      {
+        schema: twoFactorForgetDeviceSchema,
+        onRequest: authenticate([AuthType.Jwt])
+      },
+      async (request, reply) => {
+        if (!(await trustedDevices.forget(currentUser(), request.params.id))) {
+          throw new ResourceError(
+            ErrorCode.ResourceNotFound,
+            'Trusted device not found',
+            { model: 'TrustedDevice', id: request.params.id }
+          );
+        }
+        return reply.code(204).send(null);
+      }
+    );
+
+    server.delete(
+      '/devices',
+      {
+        schema: twoFactorForgetDevicesSchema,
+        onRequest: authenticate([AuthType.Jwt])
+      },
+      async (request, reply) => {
+        await trustedDevices.forgetAll(currentUser().id);
+        return reply.code(204).send(null);
+      }
+    );
+  }
+
   if (recoveryCodesConfig.ENABLED) {
     server.post(
       '/recovery-codes',
@@ -260,7 +311,7 @@ function assertForcedMethod(service: TwoFactorService): void {
     method === TwoFactorMethodType.Email ? 'a mailer' : 'an SMS sender';
   throw new ConfigurationError(
     ErrorCode.ConfigurationInvalid,
-    `2FA is forced with the default method ${method}, which needs ${missing} and security.account.2fa.methods ` +
+    `2FA is forced with the default method ${method}, which needs ${missing} and security.account.twoFactor.methods ` +
       `listing it`
   );
 }

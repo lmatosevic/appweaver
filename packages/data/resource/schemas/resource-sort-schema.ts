@@ -1,4 +1,4 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
   AuditFields,
   capitalize,
@@ -9,6 +9,7 @@ import {
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { createSchemaModel } from '@appweaver/core';
+import { relatedSchemaName, schemaModels } from './view-util';
 
 /**
  * Resolves the schema name the query sort object of a model is registered under.
@@ -65,9 +66,9 @@ export function buildQuerySortSchema(model: ResourceModel): TObject {
     properties[fieldName] = SortDirection();
   }
 
-  // A geo field is ordered by its distance from the point of its `_near`
+  // A spatial field is ordered by its distance from the point of its `_near`
   // filter, and by nothing else
-  for (const [fieldName, geo] of Object.entries(model.config.geo ?? {})) {
+  for (const [fieldName, geo] of Object.entries(model.config.spatial ?? {})) {
     if (geo.hidden) {
       continue;
     }
@@ -117,7 +118,7 @@ export function buildQuerySortSchema(model: ResourceModel): TObject {
  * cheap.
  */
 export function registerQuerySortSchemas(): void {
-  for (const model of context.resource.models.values()) {
+  for (const model of schemaModels()) {
     createSchemaModel(buildQuerySortSchema(model), {
       name: querySortName(model.name)
     });

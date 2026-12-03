@@ -11,7 +11,6 @@ import {
   SpanKind,
   startSpan,
   telemetryEnabled,
-  textToBytes,
   uuidv4
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
@@ -748,7 +747,7 @@ export class StreamHub implements OnReady, OnDestroy {
     const interval = realtimeConfig.STREAM_RELAY_FLUSH_INTERVAL;
     if (
       interval === 0 ||
-      relay.bytes >= textToBytes(realtimeConfig.STREAM_RELAY_MAX_BATCH)
+      relay.bytes >= realtimeConfig.STREAM_RELAY_MAX_BATCH
     ) {
       this.flushRelay(topic, instance);
     } else if (!relay.timer) {

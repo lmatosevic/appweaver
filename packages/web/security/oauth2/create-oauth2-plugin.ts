@@ -5,7 +5,7 @@ import oauthPlugin, {
   ProviderConfiguration
 } from '@fastify/oauth2';
 import {
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthSource,
   ConfigurationError,
   ErrorCode,
@@ -24,7 +24,7 @@ import { OAuth2Service } from './oauth2-service';
 import { validateRedirectUrl } from '../access-util';
 import { UserInfo } from '@appweaver/data';
 import {
-  AuthOTTData,
+  OneTimeTokenData,
   OAuth2StateData,
   OAuth2TokenSet,
   OAuth2UserInfoContext
@@ -189,7 +189,7 @@ export function createOAuth2Plugin(
         }
 
         return securityStore.generateOneTimeToken<OAuth2StateData>(
-          AuthOTTPurpose.OAuth2State,
+          OneTimeTokenPurpose.OAuth2State,
           { redirectToUrl },
           oauth2Config.STATE_TTL
         );
@@ -200,7 +200,7 @@ export function createOAuth2Plugin(
         request.oauth2State =
           await securityStore.useOneTimeToken<OAuth2StateData>(
             state,
-            AuthOTTPurpose.OAuth2State
+            OneTimeTokenPurpose.OAuth2State
           );
 
         return true;
@@ -259,8 +259,8 @@ export function createOAuth2Plugin(
 
       const stateData: OAuth2StateData = request.oauth2State;
 
-      const ott = await securityStore.generateOneTimeToken<AuthOTTData>(
-        AuthOTTPurpose.Authentication,
+      const ott = await securityStore.generateOneTimeToken<OneTimeTokenData>(
+        OneTimeTokenPurpose.Authentication,
         {
           authUserId: authUser.id,
           authSource,
@@ -270,7 +270,7 @@ export function createOAuth2Plugin(
           passwordRequired,
           emailVerified: userInfo.emailVerified === true
         },
-        securityConfig.AUTH_OTT_TTL
+        securityConfig.EXCHANGE_TOKEN_TTL
       );
 
       const separator = stateData.redirectToUrl.includes('?') ? '&' : '?';

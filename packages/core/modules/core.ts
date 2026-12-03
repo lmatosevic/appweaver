@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   Cache,
   defineModule,
@@ -19,6 +20,7 @@ import { cacheConfig } from '../cache/cache-config';
 import { eventsConfig } from '../events/events-config';
 import { healthConfig } from '../health/health-config';
 import { localeConfig } from '../locale/locale-config';
+import { maintenanceConfig } from '../maintenance/maintenance-config';
 import { mailerConfig } from '../mailer/mailer-config';
 import { memoryConfig } from '../memory/memory-config';
 import { pubsubConfig } from '../pubsub/pubsub-config';
@@ -33,6 +35,7 @@ import { timeseriesConfig } from '../timeseries/timeseries-config';
 /** The runtime every application has, with the in-process drivers the `auto` providers fall back to. */
 export default defineModule({
   name: '@appweaver/core',
+  tasks: path.join(__dirname, '../tasks'),
   config: [
     memoryConfig,
     cacheConfig,
@@ -48,6 +51,7 @@ export default defineModule({
     localeConfig,
     healthConfig,
     timeseriesConfig,
+    maintenanceConfig,
     telemetryConfig,
     telemetryInstrumentationsConfig
   ],
@@ -58,6 +62,7 @@ export default defineModule({
     'health',
     'locale',
     'mailer',
+    'maintenance',
     'pubsub',
     'queue',
     'sms',
@@ -156,6 +161,7 @@ export default defineModule({
     {
       load: () => import('../timeseries/time-series-service'),
       requires: [TimeSeries]
-    }
+    },
+    { load: () => import('../maintenance/maintenance-service') }
   ]
 });

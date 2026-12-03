@@ -161,6 +161,50 @@ weaver migrate
 
 The options of these commands are in [cli.md](./cli.md#weaver-generate).
 
+## SQL migrations
+
+The SQL Prisma does not generate (an expression, trigram or partial index, a trigger, a function, a view, a check
+constraint, an extension) goes into the SQL migrations of `database.sqlDirPath` (`./database/sql`), plain SQL files
+`weaver migrate` applies after the Prisma migrations, once, recorded in the `SqlMigration` framework model (the
+`_sql_migrations` table, in the Prisma schema only while the directory exists):
+
+```
+database/sql/
+  20261201_post_search.sql               # any database
+  20261201_post_search.postgresql.sql    # replaces the generic file on PostgreSQL
+  20261205_post_trgm.postgresql.sql      # PostgreSQL only, skipped on the others
+  functions/slugify.sql                  # repeatable: applied again whenever it changes
+  views/published_posts.sql
+  triggers/post_search.sql
+```
+
+```bash
+weaver migration new post_trgm --sql --database postgresql   # creates database/sql/<timestamp>_post_trgm.postgresql.sql
+weaver migrate --dry-run                                      # lists the pending Prisma and SQL migrations
+weaver migrate                                                # Prisma migrations, SQL migrations, database setup
+```
+
+- A versioned file is `<version>_<name>[.<database>].sql`, the database one of `sqlite`, `postgresql`, `mysql` or
+  `sqlserver` (any other suffix fails). For one version, the file of the current database is applied if there is
+  one, else the generic file, else nothing. Files run in version order, then the repeatable files of `functions/`,
+  `views/` and `triggers/` (write them with `CREATE OR REPLACE`, or `DROP ... IF EXISTS` first).
+- A file runs in a transaction (except on MySQL, which commits every DDL statement), unless its first line is
+  `-- appweaver:no-transaction` (`CREATE INDEX CONCURRENTLY`). It is split into statements at the semicolons outside
+  of the strings, the comments, the dollar quotes of PostgreSQL and the `BEGIN ... END` bodies, and into batches at
+  the `GO` lines on SQL Server. The `DELIMITER` command of the MySQL client is not supported.
+- A versioned file changed after it was applied fails `weaver migrate`: add a new file instead, or record the new
+  checksum with `weaver migrate --fix-checksums`.
+- `weaver test setup`, `weaver test reset` and `weaver migration reset` apply them after the reset, so the tests run
+  with them. They connect with the Prisma client of the build, so build before migrating, like the database setup.
+- A module ships its own in the `sql` directory of its manifest (`path.join(__dirname, 'sql')`), applied before the
+  application's, recorded under the module name (`billing/20261201_plans`).
+- Prisma does not know these objects: `weaver migration new` and `weaver migration check` fail when the next Prisma
+  migration would drop a column or an index a SQL file creates (`CREATE INDEX`, `ADD COLUMN`). Declare such an
+  object in the model, or keep it out of the tables Prisma manages.
+- `weaver generate` writes the repeatable `columns/generated.sql` and `indexes/generated.sql` from the generated
+  columns and the expression indexes of the models ([resources.md](./resources.md#generated-columns)); leave them to it.
+- A Docker image copies `database/sql` beside `database/migrations`.
+
 ---
 
 ## Configuration

@@ -16,6 +16,12 @@ for a notification, `405` for `GET` and `DELETE`. A request authenticates with t
 keys by default); without credentials it is refused with `401` unless `mcp.anonymousEnabled`, which shows only the
 `public` tools. A browser `Origin` not in `mcp.allowedOrigins` is refused with `MCP_ORIGIN_DENIED`.
 
+The server speaks the protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`. An older client
+negotiates one with `initialize`; a stateless client of `2026-07-28` skips it and sends the version with every request,
+in the `MCP-Protocol-Version` header or the `io.modelcontextprotocol/protocolVersion` key of the `_meta` of its params.
+An unsupported version is refused (`400` for the header, a JSON-RPC `-32602` error for the `_meta`), its `data` listing
+the supported versions.
+
 ```sh
 claude mcp add --transport http my-api http://localhost:3000/mcp --header "X-Api-Key: <key>"
 ```

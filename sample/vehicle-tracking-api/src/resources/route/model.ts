@@ -35,7 +35,7 @@ export default createModel({
       maximum: 5000
     }
   },
-  geo: {
+  spatial: {
     path: {
       type: 'lineString',
       description: 'The path, a GeoJSON line string of [lng, lat] positions'

@@ -7,18 +7,13 @@ import { apiKeyRoutesConfig } from '../../security-config';
 export default apiKeyConfig.ENABLED && apiKeyRoutesConfig.ROUTES_ENABLED
   ? createRoutes({
       modelName: 'ApiKey',
+      actions: ['crud'],
       defaults: {
         auth: [AuthType.Jwt]
       },
       // A key is given only roles and permissions its owner holds
       create: { errorCodes: [ErrorCode.AuthApiKeyPermissionDenied] },
       update: { errorCodes: [ErrorCode.AuthApiKeyPermissionDenied] },
-      replace: { errorCodes: [ErrorCode.AuthApiKeyPermissionDenied] },
-      aggregate: {
-        exclude: true
-      },
-      export: {
-        exclude: true
-      }
+      replace: { errorCodes: [ErrorCode.AuthApiKeyPermissionDenied] }
     })
   : undefined;

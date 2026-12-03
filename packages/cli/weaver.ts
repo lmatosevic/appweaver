@@ -41,6 +41,7 @@ import { migrateCommand } from './migrate';
 import { migrationCommand } from './migration';
 import { moduleCommand } from './module';
 import { openapiCommand } from './openapi';
+import { routesCommand } from './routes';
 import { runCommand } from './run';
 import { seedCommand } from './seed';
 import { skillCommand } from './skill';
@@ -77,6 +78,8 @@ migrationCommand(program);
 moduleCommand(program);
 
 openapiCommand(program);
+
+routesCommand(program);
 
 runCommand(program);
 

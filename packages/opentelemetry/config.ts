@@ -1,7 +1,8 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
   appConfig,
   defineConfig,
+  Duration,
   Environment,
   LogLevel
 } from '@appweaver/common';
@@ -44,8 +45,8 @@ export const openTelemetryConfig = defineConfig(
     HEADERS: Type.Array(Type.String(), { default: [], secret: true }),
     /** Encoding of the OTLP requests: `http/protobuf` or `http/json`. Default: `'http/protobuf'`. */
     PROTOCOL: Type.Enum(OtlpProtocol, { default: OtlpProtocol.Protobuf }),
-    /** Timeout of an export request in milliseconds. Default: `10000` (10 sec). */
-    TIMEOUT: Type.Integer({ default: 10_000, minimum: 1 })
+    /** Timeout of an export request, milliseconds or a duration string. Default: `10000` (10 sec). */
+    TIMEOUT: Duration({ default: 10_000, minimum: 1 })
   },
   {
     transform: (values) => ({
@@ -72,8 +73,8 @@ export const tracesConfig = defineConfig('telemetry.traces', {
 export const metricsConfig = defineConfig('telemetry.metrics', {
   /** Record and export the metrics. Default: `true`. */
   ENABLED: Type.Boolean({ default: true }),
-  /** Interval between two exports of the metrics in milliseconds. Default: `60000` (1 min). */
-  INTERVAL: Type.Integer({ default: 60_000, minimum: 1000 }),
+  /** Interval between two exports of the metrics, milliseconds or a duration string. Default: `60000` (1 min). */
+  INTERVAL: Duration({ default: 60_000, minimum: 1000 }),
   /** Full URL of the OTLP metrics endpoint, overriding `telemetry.endpoint` for the metrics. */
   ENDPOINT: Type.Optional(Type.String())
 });

@@ -10,12 +10,12 @@ import {
   TurnstileError
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
-import { define } from '@appweaver/core';
-import { createModel, FileService } from '@appweaver/data';
+import { define, injectModel } from '@appweaver/core';
+import { createModel, currentView, FileService } from '@appweaver/data';
 import { resourceRoutes } from '../../resource/resource-routes';
 import { errorHandler } from '../../errors/error-handler';
 import { ERROR_CODES_EXTENSION, ProblemDetailsSchema } from '../../errors';
-import { createSchema } from '../../resource/resource-schema';
+import { createSchema, viewModel } from '../../resource/resource-schema';
 import schemas from '../../server/schemas';
 import { resetContext } from '@appweaver/testing';
 import { linkModels } from '@appweaver/testing';
@@ -76,11 +76,33 @@ const postResponse = {
  * validation options of the application server, answering from a stub service
  * that records the options each route passed to it.
  */
+const BULK_ACTIONS = [
+  'bulkCreate',
+  'bulkUpdate',
+  'bulkReplace',
+  'bulkDelete'
+] as const;
+
 async function server(
   routesConfig: Omit<ResourceRoutesConfig, 'modelName' | 'path'> = {},
   swagger: boolean = false,
   denyAuth: boolean = false
 ): Promise<FastifyInstance> {
+  // The routes of 2.x by default, the bulk ones whose config the test sets too, the bulk replace one with the bulk
+  // update one
+  routesConfig = {
+    actions: [
+      'crud',
+      'aggregate',
+      'export',
+      ...BULK_ACTIONS.filter(
+        (action) =>
+          routesConfig[action] !== undefined ||
+          (action === 'bulkReplace' && routesConfig.bulkUpdate !== undefined)
+      )
+    ],
+    ...routesConfig
+  };
   const app = Fastify({
     logger: false,
     ...requestValidation(),
@@ -226,10 +248,89 @@ describe('resource-routes', () => {
     delete (common as any).configOverrides.RESOURCE_AGGREGATE_METHOD;
     delete (common as any).configOverrides.SECURITY_TURNSTILE_ENABLED;
     delete (common as any).configOverrides.RESOURCE_BULK_MAX_ITEMS;
-    delete (common as any).configOverrides.RESOURCE_BULK_CREATE_ENABLED;
-    delete (common as any).configOverrides.RESOURCE_BULK_UPDATE_ENABLED;
-    delete (common as any).configOverrides.RESOURCE_BULK_DELETE_ENABLED;
     delete (common as any).configOverrides.RESOURCE_BULK_RETURN_RECORDS;
+  });
+
+  describe('routes of a view', () => {
+    let calls: (string | undefined)[];
+
+    beforeEach(async () => {
+      resetContext();
+      createModel({
+        name: 'Post',
+        scalars: {
+          title: { type: 'string' },
+          views: { type: 'int' },
+          publishedAt: { type: 'dateTime' }
+        },
+        views: {
+          public: {
+            read: { omit: ['publishedAt'], audit: false },
+            write: { pick: ['views'] }
+          }
+        }
+      });
+      linkModels();
+      calls = [];
+      const record = (method: string) =>
+        jest.fn(async () => {
+          calls.push(`${method}:${currentView()}`);
+          return method === 'query' ? queryResponse : postResponse;
+        });
+      service = {
+        ...service,
+        query: record('query'),
+        update: record('update'),
+        find: record('find')
+      } as any;
+      context.resource.services.set('Post', service as any);
+      app = await server({
+        view: 'public',
+        actions: ['find', 'query', 'update']
+      });
+    });
+
+    test('answers the fields of the view, through it', async () => {
+      const response = await app!.inject({ method: 'GET', url: '/posts/1' });
+
+      expect(response.json()).toEqual({ id: 1, title: 'Title', views: 1 });
+      expect(calls).toEqual(['find:public']);
+    });
+
+    test('writes the fields of the view only', async () => {
+      const allowed = await app!.inject({
+        method: 'PATCH',
+        url: '/posts/1',
+        payload: { views: 2 }
+      });
+      const refused = await app!.inject({
+        method: 'PATCH',
+        url: '/posts/1',
+        payload: { title: 'Renamed' }
+      });
+
+      expect(allowed.statusCode).toBe(200);
+      expect(refused.statusCode).toBe(400);
+      expect(calls).toEqual(['update:public']);
+    });
+
+    test('filters by the fields the view reads only', async () => {
+      const allowed = await request('POST', '/posts/query', {
+        filter: { title: 'news' }
+      });
+      const refused = await request('POST', '/posts/query', {
+        filter: { publishedAt: { _gt: '2026-01-01' } }
+      });
+
+      expect(allowed.status).toBe(200);
+      expect(refused.status).toBe(400);
+    });
+
+    test('refuses a view the model does not declare', () => {
+      expect(() => viewModel(injectModel('Post'), 'admin')).toThrow(
+        "The model Post has no view 'admin', only public"
+      );
+    });
   });
 
   describe('resourceRoutes', () => {
@@ -304,10 +405,11 @@ describe('resource-routes', () => {
         ]);
       });
 
-      test('registers no route of an excluded resource route', async () => {
+      test('registers no route of an action left out', async () => {
         app = await server({
-          query: { method: 'get-post', exclude: true },
-          aggregate: { method: 'get-post', exclude: true }
+          actions: ['find', 'create', 'update', 'replace', 'delete'],
+          query: { method: 'get-post' },
+          aggregate: { method: 'get-post' }
         });
 
         expect(await reached()).toEqual([]);
@@ -340,11 +442,8 @@ describe('resource-routes', () => {
         ]);
       });
 
-      test('excludes every route the defaults exclude, unless included again', async () => {
-        app = await server({
-          defaults: { exclude: true },
-          query: { exclude: false }
-        });
+      test('registers the listed actions only', async () => {
+        app = await server({ actions: ['query'] });
 
         expect(await reached()).toEqual(['POST /query']);
         expect(await status('GET', '/posts/1')).toBe(404);
@@ -406,20 +505,21 @@ describe('resource-routes', () => {
         expect(await updateRoutes()).toEqual(['PUT', 'PATCH']);
       });
 
-      test('registers no route of an excluded update route', async () => {
-        app = await server({ update: { exclude: true } });
+      test('registers no update route without the update actions', async () => {
+        app = await server({ actions: ['find', 'query', 'create', 'delete'] });
 
         expect(await updateRoutes()).toEqual([]);
       });
 
-      test('excludes only the replace route, or registers it alone', async () => {
-        app = await server({ replace: { exclude: true } });
+      test('registers the update or the replace route alone', async () => {
+        app = await server({
+          actions: ['find', 'query', 'create', 'update', 'delete']
+        });
         expect(await updateRoutes()).toEqual(['PATCH']);
         await app.close();
 
         app = await server({
-          update: { exclude: true },
-          replace: { exclude: false }
+          actions: ['find', 'query', 'create', 'replace', 'delete']
         });
         expect(await updateRoutes()).toEqual(['PUT']);
       });
@@ -443,8 +543,34 @@ describe('resource-routes', () => {
         const { status } = await send('PATCH', { title: 'Patched' });
 
         expect(status).toBe(200);
-        expect(service.update).toHaveBeenCalledWith(1, { title: 'Patched' });
+        expect(service.update).toHaveBeenCalledWith(
+          1,
+          { title: 'Patched' },
+          {}
+        );
         expect(service.replace).not.toHaveBeenCalled();
+      });
+
+      test('passes If-Match to the update and answers the ETag', async () => {
+        app = await server();
+        service.update.mockResolvedValueOnce({
+          ...postResponse,
+          updatedAt: '2026-11-01T12:00:00.000Z'
+        });
+
+        const response = await app.inject({
+          method: 'PATCH',
+          url: '/posts/1',
+          payload: { title: 'Patched' },
+          headers: { 'if-match': '"2026-11-01T11:00:00.000Z"' }
+        });
+
+        expect(service.update).toHaveBeenCalledWith(
+          1,
+          { title: 'Patched' },
+          { ifMatch: '"2026-11-01T11:00:00.000Z"' }
+        );
+        expect(response.headers.etag).toBe('"2026-11-01T12:00:00.000Z"');
       });
 
       test('replaces the resource with PUT', async () => {
@@ -453,7 +579,7 @@ describe('resource-routes', () => {
         const { status } = await send('PUT', full);
 
         expect(status).toBe(200);
-        expect(service.replace).toHaveBeenCalledWith(1, full);
+        expect(service.replace).toHaveBeenCalledWith(1, full, {});
         expect(service.update).not.toHaveBeenCalled();
       });
 
@@ -486,7 +612,7 @@ describe('resource-routes', () => {
         );
       });
 
-      test('documents the spatial errors of a model with geo fields only', () => {
+      test('documents the spatial errors of a model with spatial fields only', () => {
         const codes = (route: any) =>
           Object.values(route.response['4xx'][ERROR_CODES_EXTENSION]).flat();
         const plain = createSchema('Post', {} as any, {} as any);
@@ -496,7 +622,7 @@ describe('resource-routes', () => {
 
         createModel({
           name: 'Store',
-          geo: { location: { type: 'point' } }
+          spatial: { location: { type: 'point' } }
         });
         linkModels();
         const schema = createSchema('Store', {} as any, {} as any);
@@ -554,7 +680,7 @@ describe('resource-routes', () => {
         return { status: response.statusCode, body: response.json() };
       };
 
-      const enabled = { exclude: false };
+      const enabled = {};
       const all = {
         bulkCreate: enabled,
         bulkUpdate: enabled,
@@ -562,7 +688,7 @@ describe('resource-routes', () => {
       };
 
       test('registers no bulk route by default', async () => {
-        app = await server();
+        app = await server({ actions: ['crud'] });
 
         expect((await send('POST', [full])).status).toBe(404);
         // The single routes take the path as an id, which fails validation
@@ -573,28 +699,14 @@ describe('resource-routes', () => {
         expect(service.bulkDelete).not.toHaveBeenCalled();
       });
 
-      test('registers the bulk routes the config enables', async () => {
-        (common as any).configOverrides.RESOURCE_BULK_CREATE_ENABLED = true;
-        (common as any).configOverrides.RESOURCE_BULK_DELETE_ENABLED = true;
-        app = await server();
+      test('registers the listed bulk routes', async () => {
+        app = await server({ actions: ['crud', 'bulkCreate', 'bulkDelete'] });
 
         expect((await send('POST', [full])).status).toBe(201);
         expect((await send('DELETE', [1])).status).toBe(200);
         // The bulk update routes stay disabled, so PATCH reaches PATCH /:id
         expect((await send('PATCH', [{ id: 1, data: {} }])).status).toBe(400);
         expect(service.bulkUpdate).not.toHaveBeenCalled();
-      });
-
-      test('prefers the exclude option of a bulk route over the config', async () => {
-        (common as any).configOverrides.RESOURCE_BULK_CREATE_ENABLED = true;
-        (common as any).configOverrides.RESOURCE_BULK_UPDATE_ENABLED = false;
-        app = await server({
-          bulkCreate: { exclude: true },
-          bulkUpdate: { exclude: false }
-        });
-
-        expect((await send('POST', [full])).status).toBe(404);
-        expect((await send('PATCH', [{ id: 1, data: {} }])).status).toBe(200);
       });
 
       test('creates every item, responding with the created records', async () => {
@@ -665,7 +777,7 @@ describe('resource-routes', () => {
         (common as any).configOverrides.RESOURCE_BULK_MAX_ITEMS = 2;
         app = await server({
           bulkCreate: enabled,
-          bulkDelete: { exclude: false, maxItems: 3 }
+          bulkDelete: { maxItems: 3 }
         });
 
         expect((await send('POST', [])).status).toBe(400);
@@ -694,7 +806,7 @@ describe('resource-routes', () => {
           {
             defaults: { public: true },
             bulkCreate: enabled,
-            bulkDelete: { exclude: false, roles: ['Admin'] }
+            bulkDelete: { roles: ['Admin'] }
           },
           false,
           true
@@ -723,7 +835,7 @@ describe('resource-routes', () => {
         app = await server(
           {
             delete: { public: true },
-            bulkDelete: { exclude: false, roles: ['Admin'] }
+            bulkDelete: { roles: ['Admin'] }
           },
           false,
           true
@@ -732,17 +844,16 @@ describe('resource-routes', () => {
         expect((await send('DELETE', [1])).status).toBe(401);
       });
 
-      test('excludes a bulk route whose single route is excluded', async () => {
-        (common as any).configOverrides.RESOURCE_BULK_CREATE_ENABLED = true;
-        app = await server({ create: { exclude: true } });
+      test('registers a bulk route without its single route', async () => {
+        app = await server({ actions: ['bulkCreate'] });
 
-        expect((await send('POST', [full])).status).toBe(404);
+        expect((await send('POST', [full])).status).toBe(201);
       });
 
       test('configures the bulk replace route apart from the bulk update one', async () => {
         app = await server(
           {
-            bulkUpdate: { exclude: false, public: true, maxItems: 3 },
+            bulkUpdate: { public: true, maxItems: 3 },
             bulkReplace: { maxItems: 1 }
           },
           false,
@@ -758,11 +869,8 @@ describe('resource-routes', () => {
         expect((await send('PUT', [items[0]])).status).toBe(200);
       });
 
-      test('excludes the bulk replace route alone', async () => {
-        app = await server({
-          bulkUpdate: enabled,
-          bulkReplace: { exclude: true }
-        });
+      test('registers the bulk update route without the bulk replace one', async () => {
+        app = await server({ actions: ['crud', 'bulkUpdate'] });
 
         expect((await send('PATCH', [{ id: 1, data: {} }])).status).toBe(200);
         // PUT reaches PUT /:id, whose id fails validation
@@ -817,7 +925,7 @@ describe('resource-routes', () => {
       test('prefers the returnRecords option of a bulk route over the config', async () => {
         (common as any).configOverrides.RESOURCE_BULK_RETURN_RECORDS = false;
         app = await server({
-          bulkCreate: { exclude: false, returnRecords: true },
+          bulkCreate: { returnRecords: true },
           bulkDelete: enabled
         });
 
@@ -826,13 +934,6 @@ describe('resource-routes', () => {
           success: true,
           count: 1
         });
-      });
-
-      test('excludes the bulk routes the route defaults exclude', async () => {
-        (common as any).configOverrides.RESOURCE_BULK_CREATE_ENABLED = true;
-        app = await server({ defaults: { exclude: true } });
-
-        expect((await send('POST', [full])).status).toBe(404);
       });
 
       test('documents the bulk operations', async () => {
@@ -869,7 +970,7 @@ describe('resource-routes', () => {
 
       test('documents the count response of a route returning no records', async () => {
         app = await server(
-          { ...all, bulkUpdate: { exclude: false, returnRecords: false } },
+          { ...all, bulkUpdate: { returnRecords: false } },
           true
         );
         const document = (app as any).swagger();
@@ -1147,8 +1248,7 @@ describe('resource-routes', () => {
             dateField: 'publishedAt',
             from: '2026-01-01T00:00:00.000Z',
             to: '2026-02-01T00:00:00.000Z',
-            step: '2',
-            safeIncrement: 'false'
+            interval: '1d'
           })}`
         );
 
@@ -1160,8 +1260,7 @@ describe('resource-routes', () => {
           dateField: 'publishedAt',
           from: '2026-01-01T00:00:00.000Z',
           to: '2026-02-01T00:00:00.000Z',
-          step: 2,
-          safeIncrement: false
+          interval: '1d'
         });
       });
 

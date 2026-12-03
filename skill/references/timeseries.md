@@ -106,20 +106,10 @@ module package of another store enabled). On PostgreSQL the SQL of the points na
 parameter of `database.url`, like the queries of Prisma, `public` without one.
 
 The points older than the retention of their model (`seriesOptions.retention`, otherwise
-`timeseries.database.retention`) are deleted when the application starts, then every
-`timeseries.database.retentionInterval` (`1h`), a single `DELETE` per model. Every instance runs them by default,
-which is safe, since a delete of the points already deleted deletes nothing, but repeats the work: run them in one
-instance only with `TIMESERIES_DATABASE_RETENTION_WORKER=false` on the others. The points then wait for that instance
-while it is down, and none is lost. Without any worker, a scheduled task deletes them instead:
-
-```ts
-import { TimeSeries } from '@appweaver/common';
-import { inject } from '@appweaver/core';
-import { DatabaseTimeSeries } from '@appweaver/data';
-
-// i.e. a `weaver run` task, or a cron job of a single instance
-const deleted = await inject<DatabaseTimeSeries>(TimeSeries as any).purge();
-```
+`timeseries.database.retention`) are deleted by the `timeseriesRetention` maintenance job, once per cluster every hour
+by default, a single `DELETE` per model (see the [maintenance jobs](./modules.md#maintenance-jobs)):
+`maintenance.jobs.timeseriesRetention.schedule` changes it, and `weaver run maintenance timeseriesRetention` runs it
+once.
 
 ### timescale
 

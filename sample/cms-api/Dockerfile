@@ -46,6 +46,7 @@ COPY --from=build /usr/app/locales /usr/app/locales
 # Copy Prisma config, database migrations, and schema file
 COPY --from=build /usr/app/prisma.config.ts /usr/app/prisma.config.ts
 COPY --from=build /usr/app/database/migrations /usr/app/database/migrations
+COPY --from=build /usr/app/database/sql /usr/app/database/sql
 COPY --from=build /usr/app/database/schema.prisma /usr/app/database/schema.prisma
 
 # Copy config file/s

@@ -110,6 +110,11 @@ export type Permission = Prisma.PermissionModel
  */
 export type Seeder = Prisma.SeederModel
 /**
+ * Model SqlMigration
+ * 
+ */
+export type SqlMigration = Prisma.SqlMigrationModel
+/**
  * Model File
  * 
  */

@@ -1,4 +1,4 @@
-import { geoDistance, GeoPosition } from '@appweaver/common';
+import { spatialDistance, GeoPosition } from '@appweaver/common';
 
 /** A path vertex is added once the vehicle moved this far from the last one, so the GPS jitter of a parked vehicle
  * adds no distance. */
@@ -11,7 +11,7 @@ export const MAX_PATH_VERTICES = 9_000;
 export function lineLength(positions: GeoPosition[]): number {
   let length = 0;
   for (let i = 1; i < positions.length; i++) {
-    length += geoDistance(positions[i - 1], positions[i]);
+    length += spatialDistance(positions[i - 1], positions[i]);
   }
   return length;
 }
@@ -30,7 +30,7 @@ export function extendPath(
     return { vertices: [position], added: 0 };
   }
 
-  const added = geoDistance(last, position);
+  const added = spatialDistance(last, position);
   if (added < MIN_VERTEX_METERS) {
     return { vertices, added: 0 };
   }
@@ -68,7 +68,7 @@ export function interpolateLine(
   let carried = 0;
   for (let i = 1; i < positions.length; i++) {
     const [from, to] = [positions[i - 1], positions[i]];
-    const length = geoDistance(from, to);
+    const length = spatialDistance(from, to);
     let at = step - carried;
     while (at < length) {
       const ratio = at / length;

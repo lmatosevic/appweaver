@@ -1,46 +1,51 @@
-import { Kind, TObject, TProperties, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TProperties, TSchema, Type } from 'typebox';
 import {
   AnyJson,
   AuditFields,
+  callerSource,
   capitalize,
+  Composite,
+  ConfigurationError,
   countFieldName,
+  createLogger,
+  distanceFieldName,
+  ErrorCode,
   FileField,
+  GEO_FIELD_GEOMETRIES,
   hasSoftDelete,
   IdField,
   InputType,
   isPlainObject,
   isRelationArray,
   isResourceAuthModel,
-  createLogger,
+  ModelViewConfig,
   Nullable,
   OperationConfig,
-  WriteOperation,
   OutputType,
+  parseDuration,
   pickProperties,
+  RelationConfig,
   RelationField,
+  RESOURCE_MODEL_EXTEND,
   RESOURCE_MODEL_RELINK,
   RESOURCE_MODEL_TYPE,
   RESOURCE_NAME,
+  RESOURCE_SOURCE,
   RESOURCE_TYPE,
+  ResourceMarks,
   ResourceModel,
-  RelationConfig,
   ResourceModelConfig,
   ScalarField,
+  schemaNode,
+  SchemaNode,
   SeriesConfig,
+  softDeletePurgeAfter,
+  spatialColumns,
+  SpatialConfig,
   StringDate,
   StringEnum,
   VirtualConfig,
-  ConfigurationError,
-  ErrorCode,
-  GEO_FIELD_GEOMETRIES,
-  GeoConfig,
-  geoColumns,
-  distanceFieldName,
-  parseDuration,
-  ResourceMarks,
-  callerSource,
-  RESOURCE_SOURCE,
-  RESOURCE_MODEL_EXTEND
+  WriteOperation
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { define } from '@appweaver/core';
@@ -49,7 +54,7 @@ import {
   idSchema as buildIdSchema,
   idValueSchema
 } from '../resource/model-schema';
-import { geoFieldSchema } from '../spatial/geo-schema';
+import { spatialFieldSchema } from '../spatial/spatial-schema';
 
 const logger = createLogger('resource');
 
@@ -74,7 +79,7 @@ export function createModel<
 ): ResourceModel {
   let config = normalizeRelations(modelConfig);
   validateModelConfig(config);
-  const resourceModel = buildModel(config);
+  const resourceModel = buildModelWithViews(config);
   resourceModel[RESOURCE_SOURCE] = callerSource(createModel);
 
   logger.debug({ modelName: resourceModel.name }, 'Created resource model');
@@ -85,7 +90,7 @@ export function createModel<
   // model, which may not be loaded yet. Loaders call this hook once every model
   // is registered, so those references resolve against their final id type.
   resourceModel[RESOURCE_MODEL_RELINK] = () => {
-    Object.assign(resourceModel, buildModel(config));
+    Object.assign(resourceModel, buildModelWithViews(config));
   };
   // An extension of extendModel, merged into the config before the models are linked
   resourceModel[RESOURCE_MODEL_EXTEND] = (
@@ -93,10 +98,143 @@ export function createModel<
   ) => {
     config = normalizeRelations(merge(config));
     validateModelConfig(config);
-    Object.assign(resourceModel, buildModel(config));
+    Object.assign(resourceModel, buildModelWithViews(config));
   };
 
   return resourceModel;
+}
+
+/** The model and the models of its views, the narrower schemas of each view built like those of the model. */
+function buildModelWithViews(config: ResourceModelConfig): ResourceModel {
+  const model = buildModel(config);
+  const views = Object.entries(config.views ?? {});
+  if (views.length > 0) {
+    model.views = Object.fromEntries(
+      views.map(([view, viewConfig]) => {
+        const viewModel = buildModel(viewModelConfig(config, view, viewConfig));
+        viewModel.view = view;
+        return [view, viewModel];
+      })
+    );
+  }
+  return model;
+}
+
+/**
+ * The config of the model of a view, `<Model><View>`: the fields the view reads picked from those the model reads,
+ * the ones it writes from those the model creates and updates, its relations and files narrowed the same way.
+ */
+function viewModelConfig(
+  config: ResourceModelConfig,
+  view: string,
+  viewConfig: ModelViewConfig
+): ResourceModelConfig {
+  const auditFields = [
+    ...Object.entries({
+      updatedAt: true,
+      createdAt: true,
+      createdById: true,
+      ...(config.audit ?? {})
+    })
+      .filter(([, included]) => included)
+      .map(([name]) => name)
+  ];
+  const fields = [
+    'id',
+    ...Object.keys(config.scalars ?? {}),
+    ...Object.keys(config.relations ?? {}),
+    ...Object.keys(config.files ?? {}),
+    ...Object.keys(config.virtual ?? {}),
+    ...Object.keys(config.spatial ?? {}),
+    ...auditFields
+  ];
+  const narrow = (
+    names: string[],
+    operation: OperationConfig | undefined,
+    part: string
+  ) => {
+    for (const name of [
+      ...(operation?.pick ?? []),
+      ...(operation?.omit ?? [])
+    ]) {
+      if (!fields.includes(name)) {
+        throw new ConfigurationError(
+          ErrorCode.ConfigurationInvalid,
+          `The ${part} of the view '${view}' of ${config.name} names '${name}', not a field of the model`
+        );
+      }
+    }
+    return names.filter(
+      (name) =>
+        (!operation?.pick || operation.pick.includes(name)) &&
+        !operation?.omit?.includes(name)
+    );
+  };
+
+  const readable = narrow(
+    narrow(fields, config.read, 'read'),
+    viewConfig.read,
+    'read'
+  ).filter(
+    (name) => viewConfig.read?.audit !== false || !auditFields.includes(name)
+  );
+  const creatable = narrow(
+    narrow(fields, config.create, 'create'),
+    viewConfig.write,
+    'write'
+  );
+  const updatable = narrow(
+    narrow(fields, config.update, 'update'),
+    viewConfig.write,
+    'write'
+  );
+  const operations = {
+    ...(config.update?.operations ?? {}),
+    ...(viewConfig.write?.operations ?? {})
+  } as Record<string, WriteOperation[]>;
+
+  const relations = Object.fromEntries(
+    Object.entries(config.relations ?? {})
+      .filter(
+        ([name]) =>
+          readable.includes(name) ||
+          creatable.includes(name) ||
+          updatable.includes(name)
+      )
+      .map(([name, relation]) => [
+        name,
+        {
+          ...relation,
+          ...(readable.includes(name)
+            ? {}
+            : { output: { ...relation.output, type: 'none' as const } }),
+          ...(creatable.includes(name) || updatable.includes(name)
+            ? {}
+            : { input: { ...relation.input, type: 'none' as const } })
+        }
+      ])
+  );
+  const files = Object.fromEntries(
+    Object.entries(config.files ?? {}).filter(([name]) =>
+      readable.includes(name)
+    )
+  );
+
+  return {
+    ...config,
+    name: `${capitalize(config.name)}${capitalize(view)}`,
+    views: undefined,
+    relations,
+    files,
+    read: { pick: readable },
+    create: { pick: creatable },
+    update: {
+      pick: updatable,
+      operations: Object.fromEntries(
+        Object.entries(operations).filter(([name]) => updatable.includes(name))
+      )
+    }
+  };
 }
 
 function validateModelConfig(config: ResourceModelConfig): void {
@@ -104,6 +242,7 @@ function validateModelConfig(config: ResourceModelConfig): void {
   validateGeo(config);
   validateFileVersions(config);
   validateWriteOperations(config);
+  validateSoftDelete(config);
 }
 
 /**
@@ -190,6 +329,24 @@ function validateSeries(config: ResourceModelConfig): void {
 }
 
 /**
+ * Checks the `purgeAfter` of the soft delete of a model, a duration.
+ *
+ * @throws {ConfigurationError} For a `purgeAfter` that is not a duration.
+ */
+function validateSoftDelete(config: ResourceModelConfig): void {
+  const purgeAfter =
+    typeof config.softDelete === 'object'
+      ? config.softDelete.purgeAfter
+      : undefined;
+  if (purgeAfter !== undefined && softDeletePurgeAfter(config) === undefined) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Soft delete of '${config.name}' has the purgeAfter '${purgeAfter}', not a duration, i.e. 30d`
+    );
+  }
+}
+
+/**
  * Checks the `versions` of the file fields of a model: a `maxCount` of zero or more, and a `maxAge` duration.
  *
  * @throws {ConfigurationError} For an invalid `maxCount` or `maxAge`.
@@ -216,10 +373,10 @@ function validateFileVersions(config: ResourceModelConfig): void {
 }
 
 /**
- * Checks the geo fields of a model: their types, and names taken by no other field of the model, nor by the columns
+ * Checks the spatial fields of a model: their types, and names taken by no other field of the model, nor by the columns
  * the field keeps beside its own (`<field>MinLng`, `<field>Geom`, ...) and its distance (`<field>Distance`).
  *
- * @throws {ConfigurationError} For a geo field with an unknown type or a name taken by another field.
+ * @throws {ConfigurationError} For a spatial field with an unknown type or a name taken by another field.
  */
 function validateGeo(config: ResourceModelConfig): void {
   const taken = new Set([
@@ -229,18 +386,18 @@ function validateGeo(config: ResourceModelConfig): void {
     ...Object.keys(config.files ?? {}),
     ...Object.keys(config.virtual ?? {})
   ]);
-  const geoFields = Object.keys(config.geo ?? {});
+  const geoFields = Object.keys(config.spatial ?? {});
 
-  for (const [field, geo] of Object.entries(config.geo ?? {})) {
+  for (const [field, geo] of Object.entries(config.spatial ?? {})) {
     if (!GEO_FIELD_GEOMETRIES[geo?.type]) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `Geo field '${config.name}.${field}' has the type '${geo?.type}', not one of ${Object.keys(GEO_FIELD_GEOMETRIES).join(', ')}`
+        `Spatial field '${config.name}.${field}' has the type '${geo?.type}', not one of ${Object.keys(GEO_FIELD_GEOMETRIES).join(', ')}`
       );
     }
     const names = [
       field,
-      ...Object.values(geoColumns(field)),
+      ...Object.values(spatialColumns(field)),
       distanceFieldName(field)
     ];
     const conflict = names.find(
@@ -249,7 +406,7 @@ function validateGeo(config: ResourceModelConfig): void {
     if (conflict || !/^[A-Za-z]\w*$/.test(field)) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `Geo field '${config.name}.${field}' must be an identifier taken by no other field` +
+        `Spatial field '${config.name}.${field}' must be an identifier taken by no other field` +
           (conflict ? `, but '${conflict}' is another field of the model` : '')
       );
     }
@@ -257,13 +414,16 @@ function validateGeo(config: ResourceModelConfig): void {
 }
 
 /**
- * The geo fields of a model, as their input values, or as their output ones, each field followed by its distance from
+ * The spatial fields of a model, as their input values, or as their output ones, each field followed by its distance from
  * the point of its `_near` filter, which a query filtering by it returns.
  */
-function buildGeoSchema(geo: GeoConfig = {}, input: boolean = false): TObject {
+function buildSpatialSchema(
+  spatial: SpatialConfig = {},
+  input: boolean = false
+): TObject {
   const properties: Record<string, TSchema> = {};
-  for (const [name, field] of Object.entries(geo)) {
-    properties[name] = geoFieldSchema(field, input);
+  for (const [name, field] of Object.entries(spatial)) {
+    properties[name] = spatialFieldSchema(field, input);
     if (!input && !field.hidden) {
       properties[distanceFieldName(name)] = Type.Optional(
         Type.Number({
@@ -276,13 +436,13 @@ function buildGeoSchema(geo: GeoConfig = {}, input: boolean = false): TObject {
   return Type.Object(properties);
 }
 
-/** The read restrictions of a model, the distance of a geo field left out or picked with its field. */
+/** The read restrictions of a model, the distance of a spatial field left out or picked with its field. */
 function readOperationConfig(
   config: ResourceModelConfig
 ): OperationConfig | undefined {
   const withDistances = (fields?: string[]) =>
     fields?.flatMap((field) =>
-      config.geo?.[field] ? [field, distanceFieldName(field)] : [field]
+      config.spatial?.[field] ? [field, distanceFieldName(field)] : [field]
     );
   return (
     config.read && {
@@ -324,10 +484,10 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
   const virtualSchema = buildScalarsSchema(config?.virtual);
   const filesSchema = buildFilesSchema(config?.files);
   const relationsSchema = buildRelationsSchema(config?.relations);
-  const geoSchema = buildGeoSchema(config?.geo);
-  const geoInputSchema = buildGeoSchema(config?.geo, true);
+  const geoSchema = buildSpatialSchema(config?.spatial);
+  const geoInputSchema = buildSpatialSchema(config?.spatial, true);
 
-  const readModel = Type.Composite(
+  const readModel = Composite(
     [
       idSchema,
       scalarsSchema,
@@ -342,28 +502,22 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
     }
   );
 
-  const virtualModel = Type.Composite([virtualSchema], {
+  const virtualModel = Composite([virtualSchema], {
     $id: `${name}Virtual`
   });
-  const relationsModel = Type.Composite([relationsSchema], {
+  const relationsModel = Composite([relationsSchema], {
     $id: `${name}Relations`
   });
-  const filesModel = Type.Composite([filesSchema], { $id: `${name}Files` });
+  const filesModel = Composite([filesSchema], { $id: `${name}Files` });
 
   const baseReadModel = omitOrPickScalars(
-    Type.Composite([
-      idSchema,
-      scalarsSchema,
-      geoSchema,
-      virtualSchema,
-      auditSchema
-    ]),
+    Composite([idSchema, scalarsSchema, geoSchema, virtualSchema, auditSchema]),
     readOperationConfig(config)
   );
 
   const createModel = omitOrPickScalars(
     resolveDefaultScalars(
-      Type.Composite([scalarsSchema, geoInputSchema, virtualSchema]),
+      Composite([scalarsSchema, geoInputSchema, virtualSchema]),
       config
     ),
     config.create
@@ -372,9 +526,7 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
   const updateModel = withWriteOperations(
     omitOrPickScalars(
       resolveDefaultScalars(
-        Type.Partial(
-          Type.Composite([scalarsSchema, geoInputSchema, virtualSchema])
-        ),
+        Type.Partial(Composite([scalarsSchema, geoInputSchema, virtualSchema])),
         config
       ),
       config.update
@@ -388,11 +540,7 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
   const replaceModel = withoutUnsetFields(
     omitOrPickScalars(
       resolveDefaultScalars(
-        Type.Composite([
-          scalarsSchema,
-          geoInputSchema,
-          Type.Partial(virtualSchema)
-        ]),
+        Composite([scalarsSchema, geoInputSchema, Type.Partial(virtualSchema)]),
         config
       ),
       config.update
@@ -650,7 +798,8 @@ function withWriteOperations(
         : Type.Integer({ minimum: 1 });
     const variants: TSchema[] = ops.map((op) =>
       op === 'set'
-        ? Type.Optional(field, false)
+        ? // The value itself, not optional inside the union
+          Type.Required(Type.Object({ value: field })).properties.value
         : Type.Object({ [op]: amount }, { additionalProperties: false })
     );
     type.properties[name] = Type.Optional(
@@ -668,7 +817,7 @@ function withoutUnsetFields(
   const unset = Object.entries(config.update?.operations ?? {})
     .filter(([, ops]) => !(ops as WriteOperation[]).includes('set'))
     .map(([name]) => name);
-  return unset.length > 0 ? Type.Composite([Type.Omit(type, unset)]) : type;
+  return unset.length > 0 ? Composite([Type.Omit(type, unset)]) : type;
 }
 
 function omitOrPickScalars(
@@ -683,7 +832,7 @@ function omitOrPickScalars(
     restrictedType = Type.Omit(type, operationConfig.omit);
   }
 
-  return Type.Composite([restrictedType]);
+  return Composite([restrictedType]);
 }
 
 function resolveDefaultScalars(
@@ -732,7 +881,14 @@ function buildRelationsSchema(
 function buildRelationSchema(relation: RelationField): TSchema {
   const modelName = capitalize(relation.model);
   const modelRefName = `${modelName}Single`;
-  const omit = relation.output?.omit ?? [];
+  // A relation bound to a view of the related model reads its narrower shape: the output of the model without the
+  // fields the view leaves out, known once the related model is loaded (the relink of the models)
+  const omit = [
+    ...(relation.output?.omit ?? []),
+    ...(relation.output?.view
+      ? viewOmittedFields(modelName, relation.output.view)
+      : [])
+  ];
   // Computed by the TypeBox module the models are linked with, the reference resolved
   let relationType: TSchema = omit.length
     ? Type.Omit(Type.Ref(modelRefName), omit)
@@ -745,6 +901,30 @@ function buildRelationSchema(relation: RelationField): TSchema {
   return relation.required === false
     ? Type.Optional(relationType)
     : relationType;
+}
+
+/** The fields of the output of a model a view of it leaves out, none while the model is not loaded. */
+function viewOmittedFields(modelName: string, view: string): string[] {
+  const related = context.resource.models.get(modelName);
+  if (!related) {
+    return [];
+  }
+  const viewModel = related.views?.[view];
+  if (!viewModel) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `A relation reads the view '${view}' of ${modelName}, which the model does not declare`
+    );
+  }
+  const readable = viewModel.config.read?.pick ?? [];
+  const output = schemaNode(related.readOneModel);
+  const properties =
+    output.properties ?? output.$defs?.[`${modelName}Single`]?.properties ?? {};
+  return Object.keys(properties).filter(
+    (field) =>
+      !readable.includes(field) &&
+      !readable.includes(field.replace(/Count$/, ''))
+  );
 }
 
 function buildOutputModels(
@@ -762,7 +942,7 @@ function buildOutputModels(
 
   const adjustedReadModel = removeHiddenFields(readModel);
 
-  const readOneModel = Type.Composite(
+  const readOneModel = Composite(
     [
       resolveOutputVirtualFields(adjustedReadModel, virtualConfig, 'single'),
       relationOutputProperties(relationsModel, relationsConfig, 'single'),
@@ -771,7 +951,7 @@ function buildOutputModels(
     { $id: `${config.name}Single` }
   );
 
-  const readManyModel = Type.Composite(
+  const readManyModel = Composite(
     [
       resolveOutputVirtualFields(adjustedReadModel, virtualConfig, 'multiple'),
       relationOutputProperties(relationsModel, relationsConfig, 'multiple'),
@@ -832,10 +1012,10 @@ function buildInputModels(
   // model's relation input: created without an id, or updated by its id.
   // Relations and files are excluded, so nested writes stay limited to the
   // model's own columns.
-  const relationCreateModel = Type.Composite([adjustedCreateModel], {
+  const relationCreateModel = Composite([adjustedCreateModel], {
     $id: `${config.name}RelationCreate`
   });
-  const relationUpdateModel = Type.Composite([idSchema, adjustedUpdateModel], {
+  const relationUpdateModel = Composite([idSchema, adjustedUpdateModel], {
     $id: `${config.name}RelationUpdate`
   });
 
@@ -854,7 +1034,7 @@ function buildInputModels(
     relationsConfig,
     'create'
   );
-  const createOneModel = Type.Composite(
+  const createOneModel = Composite(
     [adjustedCreateModel, relationCreateInputs],
     {
       $id: `${config.name}Create`
@@ -866,14 +1046,14 @@ function buildInputModels(
     relationsConfig,
     'update'
   );
-  const updateOneModel = Type.Composite(
+  const updateOneModel = Composite(
     [adjustedUpdateModel, Type.Partial(relationUpdateInputs)],
     { $id: `${config.name}Update` }
   );
 
   // The required relations are required, while the optional ones a
   // replacement leaves out stay untouched
-  const replaceOneModel = Type.Composite(
+  const replaceOneModel = Composite(
     [adjustedReplaceModel, relationUpdateInputs],
     { $id: `${config.name}Replace` }
   );
@@ -893,10 +1073,9 @@ function buildFileInputModels(config: ResourceModelConfig): {
   fileVersionDeleteModel: TObject;
 } {
   const fileConfig = config.files ?? {};
-  const FileUpload = Type.Unsafe({
+  const FileUpload = Type.Unsafe<string>({
     type: 'string',
-    format: 'binary',
-    [Kind]: 'String'
+    format: 'binary'
   });
   const FileDelete = Type.String({ example: 'image_123.png' });
 
@@ -950,7 +1129,11 @@ function relationInputProperties<T extends TObject>(
   inputType?: InputType
 ): TObject {
   const relationInputType = (key: string) => {
-    const { type, ...options } = object.properties[key];
+    const {
+      type,
+      items: _items,
+      ...options
+    } = object.properties[key] as SchemaNode;
 
     const config = relationConfig?.[key];
     if (config && shouldSkipInputField(config.input?.type, inputType)) {
@@ -1017,7 +1200,7 @@ function relationOutputProperties<T extends TObject>(
   outputType?: OutputType
 ): TObject {
   const relationOutputType = (key: string) => {
-    let schema: TSchema = object.properties[key];
+    let schema = object.properties[key] as SchemaNode;
 
     const config = relationConfig?.[key];
     if (config) {
@@ -1062,7 +1245,7 @@ function relationOutputProperties<T extends TObject>(
   });
 }
 
-function nullableOutputSchema(schema: TSchema): TSchema {
+function nullableOutputSchema(schema: SchemaNode): TSchema {
   const modelRef = schema.$ref;
   return modelRef ? Type.Ref(`${modelRef}Nullable`) : Nullable(schema);
 }
@@ -1070,7 +1253,9 @@ function nullableOutputSchema(schema: TSchema): TSchema {
 function removeHiddenFields(schema: TObject): TObject {
   const properties: Record<string, TSchema> = {};
 
-  for (const [name, field] of Object.entries(schema.properties)) {
+  for (const [name, field] of Object.entries(
+    schema.properties as Record<string, SchemaNode>
+  )) {
     if (!field.hidden) {
       properties[name] = field;
     }

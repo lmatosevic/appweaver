@@ -1,7 +1,7 @@
-import * as common from '@appweaver/common';
 import {
   mergeRouteDefaults,
   resolveRouteConfig,
+  resourceActions,
   routeAccess
 } from '../../../resource/utils/route-config-util';
 
@@ -90,22 +90,9 @@ describe('route-config-util', () => {
         )
       ).toEqual({ turnstileAction: 'signup', recaptcha: true });
     });
-
-    test('excludes every route the defaults exclude, unless included again', () => {
-      expect(mergeRouteDefaults('delete', { exclude: true })).toEqual({
-        exclude: true
-      });
-      expect(
-        mergeRouteDefaults('find', { exclude: true }, { exclude: false })
-      ).toEqual({ exclude: false });
-    });
   });
 
   describe('resolveRouteConfig', () => {
-    afterEach(() => {
-      delete (common as any).configOverrides.RESOURCE_BULK_UPDATE_ENABLED;
-    });
-
     test('applies the defaults and the own config of a route', () => {
       expect(
         resolveRouteConfig('create', {
@@ -140,41 +127,25 @@ describe('route-config-util', () => {
       );
     });
 
-    test('excludes the replace route along with the update one, unless included again', () => {
-      expect(
-        resolveRouteConfig('replace', { update: { exclude: true } }).exclude
-      ).toBe(true);
-      expect(
-        resolveRouteConfig('replace', {
-          update: { exclude: true },
-          replace: { exclude: false }
-        }).exclude
-      ).toBe(false);
-      expect(
-        resolveRouteConfig('update', { replace: { exclude: true } }).exclude
-      ).toBeUndefined();
-    });
-
     test('inherits the update, replace and bulk update config, in that order, on the bulk replace route', () => {
       expect(
         resolveRouteConfig('bulkReplace', {
           update: { roles: ['User'], rateLimit: false },
           replace: { roles: ['Editor'], recaptcha: true },
-          bulkUpdate: { exclude: false, maxItems: 10 },
+          bulkUpdate: { maxItems: 10 },
           bulkReplace: { returnRecords: false }
         })
       ).toEqual({
         roles: ['Editor'],
         rateLimit: false,
         recaptcha: true,
-        exclude: false,
         maxItems: 10,
         returnRecords: false
       });
       expect(
         resolveRouteConfig('bulkReplace', {
           replace: { roles: ['Editor'] },
-          bulkUpdate: { exclude: false, roles: ['Admin'] }
+          bulkUpdate: { roles: ['Admin'] }
         }).roles
       ).toEqual(['Admin']);
     });
@@ -184,55 +155,28 @@ describe('route-config-util', () => {
         resolveRouteConfig('bulkUpdate', {
           update: { roles: ['User'] },
           replace: { roles: ['Admin'] },
-          bulkUpdate: { exclude: false }
+          bulkUpdate: { maxItems: 5 }
         })
-      ).toEqual({ roles: ['User'], exclude: false });
+      ).toEqual({ roles: ['User'], maxItems: 5 });
     });
+  });
 
-    test('enables the bulk update and replace routes by the same config switch', () => {
-      expect(resolveRouteConfig('bulkUpdate').exclude).toBe(true);
-      expect(resolveRouteConfig('bulkReplace').exclude).toBe(true);
-
-      (common as any).configOverrides.RESOURCE_BULK_UPDATE_ENABLED = true;
-
-      expect(resolveRouteConfig('bulkUpdate').exclude).toBe(false);
-      expect(resolveRouteConfig('bulkReplace').exclude).toBe(false);
-    });
-
-    test('prefers the exclude option of the bulk routes over the config switch', () => {
-      expect(
-        resolveRouteConfig('bulkReplace', { bulkUpdate: { exclude: false } })
-          .exclude
-      ).toBe(false);
-
-      (common as any).configOverrides.RESOURCE_BULK_UPDATE_ENABLED = true;
-
-      expect(
-        resolveRouteConfig('bulkReplace', { bulkUpdate: { exclude: true } })
-          .exclude
-      ).toBe(true);
-      expect(
-        resolveRouteConfig('bulkReplace', {
-          bulkUpdate: { exclude: true },
-          bulkReplace: { exclude: false }
-        }).exclude
-      ).toBe(false);
-      expect(
-        resolveRouteConfig('bulkUpdate', { bulkReplace: { exclude: true } })
-          .exclude
-      ).toBe(false);
-    });
-
-    test('excludes the bulk replace route along with the replace one', () => {
-      (common as any).configOverrides.RESOURCE_BULK_UPDATE_ENABLED = true;
-
-      expect(
-        resolveRouteConfig('bulkReplace', { replace: { exclude: true } })
-          .exclude
-      ).toBe(true);
-      expect(
-        resolveRouteConfig('bulkUpdate', { replace: { exclude: true } }).exclude
-      ).toBe(false);
+  describe('resourceActions', () => {
+    test('reads the actions, crud standing for the CRUD ones, which are the default', () => {
+      expect([...resourceActions()]).toEqual([
+        'find',
+        'query',
+        'create',
+        'update',
+        'replace',
+        'delete'
+      ]);
+      expect([...resourceActions({ actions: ['crud', 'export'] })]).toContain(
+        'export'
+      );
+      expect([...resourceActions({ actions: ['find', 'bulkCreate'] })]).toEqual(
+        ['find', 'bulkCreate']
+      );
     });
   });
 

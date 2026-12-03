@@ -1,4 +1,4 @@
-import { GeoFilterOperators, GeoGeometry } from './geo';
+import { SpatialFilterOperators, GeoGeometry } from './geo';
 
 /** A primitive value that can be compared inside a query filter. */
 export type FilterScalar = string | number | boolean | Date;
@@ -86,11 +86,11 @@ export type RelationId<T> = T extends { id: infer I } ? I : number;
  * by equality, a list of values by inclusion (or as an inclusive `[min, max]`
  * range for numeric and date fields), a bare value or list on a relation
  * matches by id, a nested object filters the related model recursively, and a
- * geo field takes the spatial operators.
+ * spatial field takes the spatial operators.
  */
 export type FilterValue<V> =
   NonNullable<V> extends GeoGeometry
-    ? GeoFilterOperators | null
+    ? SpatialFilterOperators | null
     : NonNullable<V> extends Array<infer E>
       ? NonNullable<E> extends object
         ?

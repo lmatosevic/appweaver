@@ -9,7 +9,7 @@ import {
   verifyEmailSchema,
   verifyPhoneSchema
 } from './account-schema';
-import { AccountService, VerificationType } from './account-service';
+import { AccountService } from './account-service';
 import { EmailService, inject, SmsService } from '@appweaver/core';
 import { Server } from '../../types/server';
 
@@ -51,7 +51,7 @@ export function accountRoutes(server: Server): void {
         const message = await accountService.sendEmailVerification(
           authUser,
           request.body.redirectToUrl,
-          request.body.verificationType as VerificationType
+          request.body.verificationType
         );
 
         return reply.send({ message });

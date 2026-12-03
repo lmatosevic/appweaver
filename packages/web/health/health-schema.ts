@@ -1,6 +1,7 @@
-import { TSchema, Type } from '@sinclair/typebox';
+import { TSchema, Type } from 'typebox';
 import {
   AuthType,
+  Composite,
   HealthCheckStatus,
   RouteSchema,
   StringDate,
@@ -59,7 +60,7 @@ export function createHealthCheckSchema(serviceNames: string[]): RouteSchema {
   }
 
   const healthCheckResponse = createSchemaModel(
-    Type.Composite(
+    Composite(
       [
         HealthCheckCommonData,
         Type.Object({ checks: Type.Object(healthChecks) })

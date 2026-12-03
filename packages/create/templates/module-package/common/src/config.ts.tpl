@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 /** The config of the module, read from config.{{CONFIG_SECTION}} and the {{CONFIG_PREFIX}}* variables. */

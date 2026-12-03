@@ -149,6 +149,25 @@ describe('File versions', () => {
       expect(missing.json().code).toBe('FILE_VERSION_NOT_FOUND');
     });
 
+    test('keeps a unicode file name, served under its UTF-8 name', async () => {
+      const comment = await seedComment();
+      const name = 'résumé 日本.txt';
+
+      const uploaded = (
+        await upload(`comments/${comment.id}`, [
+          { name: 'attachment', fileName: name, value: 'unicode' }
+        ])
+      ).json().attachment;
+      const served = await download(uploaded.url);
+
+      expect(uploaded.originalName).toBe(name);
+      expect(served.body).toBe('unicode');
+      // The stored name, with its hash, in UTF-8 and with an ASCII fallback
+      expect(served.headers['content-disposition']).toMatch(
+        /^inline; filename="resume __-\w+\.txt"; filename\*=UTF-8''r%C3%A9sum%C3%A9%20%E6%97%A5%E6%9C%AC-\w+\.txt$/
+      );
+    });
+
     test('lists the versions of a file, newest first', async () => {
       const comment = await seedComment();
       await upload(`comments/${comment.id}`, [attachment('first')]);

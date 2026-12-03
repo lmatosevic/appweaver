@@ -36,7 +36,7 @@ export default createModel({
       default: true
     }
   },
-  geo: {
+  spatial: {
     area: {
       type: 'polygon',
       description: 'The area, a GeoJSON polygon of [lng, lat] positions',

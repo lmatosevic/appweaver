@@ -1,4 +1,4 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import { IdField, idFieldType, Nullable, StringDate } from '@appweaver/common';
 
 // Maximum length of a string primary key, sized for the longest value the

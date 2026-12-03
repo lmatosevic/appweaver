@@ -44,7 +44,7 @@
     "module": "./module.js"
   },
   "dependencies": {
-    "@sinclair/typebox": "0.34.49"
+    "typebox": "1.4.7"
   },
   "peerDependencies": {
     "@appweaver/common": "^2.8.0",

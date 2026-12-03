@@ -444,7 +444,7 @@ describe('createAppleClientSecret', () => {
       const { createAppleClientSecret } = await loadUtil({
         ...signingEnv,
         SECURITY_OAUTH2_APPLE_PRIVATE_KEY_PATH: keyPath,
-        SECURITY_OAUTH2_APPLE_CLIENT_SECRET_EXPIRES_IN: '3600'
+        SECURITY_OAUTH2_APPLE_CLIENT_SECRET_EXPIRES_IN: '1h'
       });
 
       const [, payload] = createAppleClientSecret().split('.');

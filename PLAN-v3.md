@@ -2,8 +2,12 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
-> **Revision 24**: phase 6 started on `v3/phase-6-performance` (V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07,
-> V3-PERF-10 done; V3-PERF-05, V3-PERF-08, V3-PERF-09 and V3-SAMPLE-02 open), with the measurements of section 6.
+> **Revision 25**: phase 5 done (`v3/phase-5-modules`): V3-MCP-01, V3-CLIENT-01..03 and the rest of V3-QA-01, merged
+> into `v3/phase-6-performance`.
+> **Revision 24**: phases 2, 3 and 4 done (`v3/phase-2-toolchain`, `v3/phase-3-conventions`, `v3/phase-4-data-model`),
+> each phase merged into the next; the results of each CR are recorded in its phase below. Phase 6 started on
+> `v3/phase-6-performance` (V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07, V3-PERF-10 done; V3-PERF-05, V3-PERF-08,
+> V3-PERF-09 and V3-SAMPLE-02 open), with the measurements of section 6.
 > **Revision 23**: phase 4 started on `v3/phase-4-data-model` (V3-WEB-04, V3-DATA-04, V3-DATA-06, V3-DATA-03,
 > V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02 done; V3-DATA-02, V3-DATA-07, V3-DATA-08, V3-DATA-11 and
 > V3-WEB-03 open) and phase 5 on `v3/phase-5-modules` (V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10 done);
@@ -104,16 +108,16 @@ Every phase runs in three stages, each ending with a review:
 
 **Change request format**
 
-| Field      | Content                                                                    |
-|------------|----------------------------------------------------------------------------|
-| ID         | `V3-<AREA>-<nn>`, e.g. `V3-DATA-03`                                        |
-| Problem    | What is wrong or missing, with the evidence (section 3 or `file:line`)     |
-| Proposal   | The change, and the alternatives considered                                |
-| Do nothing | What happens if we skip it                                                 |
-| Breaking   | Yes or no, who is affected, the migration step                             |
-| Priority   | P0 (security or data loss), P1 (v3 scope), P2 (nice to have)              |
-| Effort     | S (< 1 day), M (days), L (a week), XL (more)                               |
-| Status     | `proposed`, `approved`, `rejected`, `deferred`, `in progress` or `done`    |
+| Field      | Content                                                                 |
+|------------|-------------------------------------------------------------------------|
+| ID         | `V3-<AREA>-<nn>`, e.g. `V3-DATA-03`                                     |
+| Problem    | What is wrong or missing, with the evidence (section 3 or `file:line`)  |
+| Proposal   | The change, and the alternatives considered                             |
+| Do nothing | What happens if we skip it                                              |
+| Breaking   | Yes or no, who is affected, the migration step                          |
+| Priority   | P0 (security or data loss), P1 (v3 scope), P2 (nice to have)            |
+| Effort     | S (< 1 day), M (days), L (a week), XL (more)                            |
+| Status     | `proposed`, `approved`, `rejected`, `deferred`, `in progress` or `done` |
 
 **Definition of done** of a CR: branch coverage kept at 80% or more (today 89%), `format:check`, `lint` and
 `check:circular` passing, `skill/` updated, config examples updated (`appweaver.example.json`, `.env.example`,
@@ -155,14 +159,14 @@ scenarios it touches rerun, docs.appweaver.co updated.
 
 ### E1. Build and test baseline
 
-| Measure                                  | Result                                                    |
-|------------------------------------------|-----------------------------------------------------------|
-| `npm ci`                                 | 34 s                                                      |
-| `npm run build` (TypeScript 5.9.3)       | 15 s, of which `tsc -b packages` 13.6 s                   |
-| `npm test` (Jest 30 + SWC, coverage)     | 60 s; 312 suites, 4,872 tests (5 skipped), all passing    |
-| `jest` without coverage                  | 33 s                                                      |
-| Coverage                                 | 93.1% statements, 89.0% branches                          |
-| `tsc --noEmit` of the whole repository   | 11.8 s                                                    |
+| Measure                                | Result                                                 |
+|----------------------------------------|--------------------------------------------------------|
+| `npm ci`                               | 34 s                                                   |
+| `npm run build` (TypeScript 5.9.3)     | 15 s, of which `tsc -b packages` 13.6 s                |
+| `npm test` (Jest 30 + SWC, coverage)   | 60 s; 312 suites, 4,872 tests (5 skipped), all passing |
+| `jest` without coverage                | 33 s                                                   |
+| Coverage                               | 93.1% statements, 89.0% branches                       |
+| `tsc --noEmit` of the whole repository | 11.8 s                                                 |
 
 ### E2. Load test of the `cms-api` posts at 10k and 100k records
 
@@ -171,31 +175,31 @@ routes never answers, except in `queryCached`. `find` reads a random post.
 
 **100k posts, one connection (the latency of a single request)**
 
-| Scenario                                    | Req/s | p50     | p97.5  |
-|---------------------------------------------|-------|---------|--------|
-| `find` by ID                                | 188   | 4 ms    | 10 ms  |
-| `query`, first page, with the total count   | 15    | 64 ms   | 112 ms |
-| `query`, first page, `totalCount: false`    | 175   | 4 ms    | 12 ms  |
-| `query`, random deep page (offset)          | 6     | 176 ms  | 264 ms |
-| `query`, `status` + `category`, `-publishedAt` | 23 | 41 ms   | 53 ms  |
-| `query`, `searchText` (`contains` on 3 text columns) | 2 | 448 ms | 536 ms |
-| `query`, `tags: { _some: { id } }`          | 9     | 106 ms  | 137 ms |
-| `query`, cached                             | 1,003 | 0 ms    | 1 ms   |
-| `aggregate`, one year (13 periods)          | 2     | 380 ms  | 485 ms |
+| Scenario                                             | Req/s | p50    | p97.5  |
+|------------------------------------------------------|-------|--------|--------|
+| `find` by ID                                         | 188   | 4 ms   | 10 ms  |
+| `query`, first page, with the total count            | 15    | 64 ms  | 112 ms |
+| `query`, first page, `totalCount: false`             | 175   | 4 ms   | 12 ms  |
+| `query`, random deep page (offset)                   | 6     | 176 ms | 264 ms |
+| `query`, `status` + `category`, `-publishedAt`       | 23    | 41 ms  | 53 ms  |
+| `query`, `searchText` (`contains` on 3 text columns) | 2     | 448 ms | 536 ms |
+| `query`, `tags: { _some: { id } }`                   | 9     | 106 ms | 137 ms |
+| `query`, cached                                      | 1,003 | 0 ms   | 1 ms   |
+| `aggregate`, one year (13 periods)                   | 2     | 380 ms | 485 ms |
 
 **20 connections**
 
-| Scenario                     | 10k: req/s, p50, p99   | 100k: req/s, p50, p99           |
-|------------------------------|------------------------|---------------------------------|
-| `find`                       | 299, 59 ms, 147 ms     | 281, 64 ms, 129 ms              |
-| `query` with the count       | 97, 190 ms, 424 ms     | 14, 1,119 ms, 3,983 ms          |
-| `query` without the count    | 277, 64 ms, 137 ms     | 211, 66 ms, 153 ms              |
-| Deep page                    | 69, 274 ms, 614 ms     | 6, 2,692 ms, 9,847 ms           |
-| Filter and sort              | 159, 117 ms, 248 ms    | 23, 611 ms, 2,277 ms            |
-| Text search                  | 31, 591 ms, 1,671 ms   | 2, 4,169 ms, 10 timeouts        |
-| Relation filter              | 71, 264 ms, 559 ms     | 0, 16 timeouts (> 10 s)         |
-| Cached                       | 1,719, 7 ms, 41 ms     | 10, 1,083 ms (see below)        |
-| `aggregate`, one year        | n/a                    | 2, 4,886 ms, 9 timeouts         |
+| Scenario                  | 10k: req/s, p50, p99 | 100k: req/s, p50, p99    |
+|---------------------------|----------------------|--------------------------|
+| `find`                    | 299, 59 ms, 147 ms   | 281, 64 ms, 129 ms       |
+| `query` with the count    | 97, 190 ms, 424 ms   | 14, 1,119 ms, 3,983 ms   |
+| `query` without the count | 277, 64 ms, 137 ms   | 211, 66 ms, 153 ms       |
+| Deep page                 | 69, 274 ms, 614 ms   | 6, 2,692 ms, 9,847 ms    |
+| Filter and sort           | 159, 117 ms, 248 ms  | 23, 611 ms, 2,277 ms     |
+| Text search               | 31, 591 ms, 1,671 ms | 2, 4,169 ms, 10 timeouts |
+| Relation filter           | 71, 264 ms, 559 ms   | 0, 16 timeouts (> 10 s)  |
+| Cached                    | 1,719, 7 ms, 41 ms   | 10, 1,083 ms (see below) |
+| `aggregate`, one year     | n/a                  | 2, 4,886 ms, 9 timeouts  |
 
 **What it shows**
 
@@ -216,26 +220,26 @@ routes never answers, except in `queryCached`. `find` reads a random post.
 
 ### E3. CPU profile of the query path (10k posts, `query` with and without the count)
 
-| Share of the samples | Where                                                                                  |
-|----------------------|----------------------------------------------------------------------------------------|
-| 33%                  | SQLite I/O (`performIO` of the adapter 26.8%, `prepare` 4.8%, better-sqlite3)          |
-| 17%                  | Idle                                                                                   |
-| 10.6%                | `@prisma/client` (the query compiler and interpreter)                                  |
-| ~11%                 | Appweaver: `data` 5.7%, `common` 2.8%, `web` 1.6%, `core` 1.0%                          |
+| Share of the samples | Where                                                                                                                                                                                                                              |
+|----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 33%                  | SQLite I/O (`performIO` of the adapter 26.8%, `prepare` 4.8%, better-sqlite3)                                                                                                                                                      |
+| 17%                  | Idle                                                                                                                                                                                                                               |
+| 10.6%                | `@prisma/client` (the query compiler and interpreter)                                                                                                                                                                              |
+| ~11%                 | Appweaver: `data` 5.7%, `common` 2.8%, `web` 1.6%, `core` 1.0%                                                                                                                                                                     |
 | ~6%                  | `projectVirtualFields` alone (`data/utils/virtual-util.ts:21`), re-resolving the schema properties of every key of every record with `extractSchemaProperties`, recursively; ~8% with `hideDeletedRelations` and `projectResource` |
-| ~3%                  | `flatted.stringify` in `RedisMemory.set`, serializing every cached response, although the payload is already a string |
-| ~3%                  | `fast-json-stringify`, Ajv compilation at startup                                       |
+| ~3%                  | `flatted.stringify` in `RedisMemory.set`, serializing every cached response, although the payload is already a string                                                                                                              |
+| ~3%                  | `fast-json-stringify`, Ajv compilation at startup                                                                                                                                                                                  |
 
 The framework itself is not the bottleneck on SQLite (the database is), but the projection is the largest framework
 cost, and it is avoidable: the projection plan of a model can be compiled once.
 
 ### E4. Audit log overhead (`cms-api`, which also audits the reads; 10 connections, 8 s, 100k posts)
 
-| Scenario       | Audit off: req/s, p99 | Audit on: req/s, p99 | Difference            |
-|----------------|-----------------------|----------------------|-----------------------|
-| `find`         | 299, 60 ms            | 240, 108 ms          | -20% throughput, p99 x1.8 |
-| `query`        | 362, 51 ms            | 250, 90 ms           | -31% throughput, p99 x1.8 |
-| `create`       | 251, 66 ms            | 204, 118 ms          | -19% throughput, p99 x1.8 |
+| Scenario | Audit off: req/s, p99 | Audit on: req/s, p99 | Difference                |
+|----------|-----------------------|----------------------|---------------------------|
+| `find`   | 299, 60 ms            | 240, 108 ms          | -20% throughput, p99 x1.8 |
+| `query`  | 362, 51 ms            | 250, 90 ms           | -31% throughput, p99 x1.8 |
+| `create` | 251, 66 ms            | 204, 118 ms          | -19% throughput, p99 x1.8 |
 
 The hooks of `web/audit/audit-hooks.ts` cost ~3% of the CPU; the rest is the batched inserts of the flush, which on
 SQLite run synchronously on the event loop and show as p99 spikes. A second profiled run gave 295 req/s for `query`
@@ -243,12 +247,12 @@ with the audit on, so the variance is high; the real target is measured on Postg
 
 ### E5. Idle cost and memory
 
-| Measure                                        | Result                                                     |
-|------------------------------------------------|------------------------------------------------------------|
-| RSS after startup                              | 443 MB                                                     |
-| Heap used / total after startup                | 119 MB / 289 MB                                            |
-| Heap and RSS of the packages alone (`require`) | 32 MB / 120 MB (`@appweaver/common` takes 285 ms to load)   |
-| RSS under load                                 | ~990 MB, flat over three consecutive runs (high-water mark, no leak) |
+| Measure                                        | Result                                                                                                                     |
+|------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| RSS after startup                              | 443 MB                                                                                                                     |
+| Heap used / total after startup                | 119 MB / 289 MB                                                                                                            |
+| Heap and RSS of the packages alone (`require`) | 32 MB / 120 MB (`@appweaver/common` takes 285 ms to load)                                                                  |
+| RSS under load                                 | ~990 MB, flat over three consecutive runs (high-water mark, no leak)                                                       |
 | Timer wake-ups in 60 s of idle                 | 60 from the audit flush (`data/audit/audit-service.ts:111`, every second), 8 BullMQ lock extender, 2 BullMQ worker, 1 cron |
 
 So ~87 MB of the idle heap is built at setup (the TypeBox module of every model, the Ajv validators and
@@ -257,14 +261,14 @@ snapshot in phase 6.
 
 ### E6. TypeScript 6 and 7
 
-| Run                                          | Result                                                                          |
-|----------------------------------------------|---------------------------------------------------------------------------------|
-| TypeScript 6.0.3, `tsc --noEmit`             | 1 error: `baseUrl` is deprecated (TS5101)                                       |
-| TypeScript 7.0.2, `tsc --noEmit`             | 3.3 s (TS 5.9: 11.8 s), after 3 config changes: remove `baseUrl`, list `types` explicitly (`["node", "jest", "bun"]`), set `typeRoots`; then 2 errors |
-| TypeScript 7.0.2, `tsc -b packages`          | 2.9 s (TS 5.9: 13.6 s, x4.7), the same errors plus `moduleResolution: node10` removed (`packages/client/tsconfig.cjs.json`) |
-| The 2 errors                                 | `openapi-typescript` has no `astToString` (it needs the compiler API), `WebSocket.send` typing in `client/clients/modules/realtime-client.ts:722` |
-| `require('typescript')` of 7.0.2             | exports only `version`, `versionMajorMinor` and `unstable/*`: **no compiler API** |
-| `noImplicitAny: true` (currently `false`)    | 108 errors in the sources (data 67, common 13, client 13, web 11, core 2, redis 1, ai 1), 11 in tests |
+| Run                                       | Result                                                                                                                                                |
+|-------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| TypeScript 6.0.3, `tsc --noEmit`          | 1 error: `baseUrl` is deprecated (TS5101)                                                                                                             |
+| TypeScript 7.0.2, `tsc --noEmit`          | 3.3 s (TS 5.9: 11.8 s), after 3 config changes: remove `baseUrl`, list `types` explicitly (`["node", "jest", "bun"]`), set `typeRoots`; then 2 errors |
+| TypeScript 7.0.2, `tsc -b packages`       | 2.9 s (TS 5.9: 13.6 s, x4.7), the same errors plus `moduleResolution: node10` removed (`packages/client/tsconfig.cjs.json`)                           |
+| The 2 errors                              | `openapi-typescript` has no `astToString` (it needs the compiler API), `WebSocket.send` typing in `client/clients/modules/realtime-client.ts:722`     |
+| `require('typescript')` of 7.0.2          | exports only `version`, `versionMajorMinor` and `unstable/*`: **no compiler API**                                                                     |
+| `noImplicitAny: true` (currently `false`) | 108 errors in the sources (data 67, common 13, client 13, web 11, core 2, redis 1, ai 1), 11 in tests                                                 |
 
 Consequence: with TypeScript 7 as the `typescript` package, these break: `ts-node` (`cli/utils/loader-util.ts:5`,
 which `weaver generate` uses to load the models), `@sinclair/typebox-codegen` (`cli/generate/generate-types.ts`), the
@@ -273,23 +277,23 @@ typescript-eslint 8.74 (`typescript >=4.8.4 <6.1.0`, or the 7.1 beta through `@t
 
 ### E7. Vitest instead of Jest
 
-| Run                                                  | Result                                                         |
-|------------------------------------------------------|----------------------------------------------------------------|
-| Usage of Jest APIs in tests                          | `jest.fn` 447, `jest.spyOn` 151, `jest.mock` 72, `jest.requireActual` 55, `jest.resetModules` 34, `jest.isolateModules` 4 |
-| Vitest 5.1.1, `core` only, `globalThis.jest = vi`    | 567 / 570 pass; 7.4 s isolated (Jest: 4.0 s), 2.4 s with `isolate: false` |
-| The 3 failures                                       | the framework `require()`s provider and module files at runtime (`common/utils/module-util.ts`), which Vitest does not transform |
-| Whole suite                                          | 45 to 47 of 312 files fail (`jest.isolateModules`, `process.chdir` unsupported in worker threads, runtime `require` of `.ts`, mock differences); 126 s isolated, 73 s not isolated, against **33 s for Jest** |
-| Incident                                             | tests relying on `process.chdir()` into a temporary project (`cli` module and upgrade tests) ran a real `npm install` **in the repository root** under Vitest, changing `package.json` and the lockfile (restored) |
+| Run                                               | Result                                                                                                                                                                                                             |
+|---------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Usage of Jest APIs in tests                       | `jest.fn` 447, `jest.spyOn` 151, `jest.mock` 72, `jest.requireActual` 55, `jest.resetModules` 34, `jest.isolateModules` 4                                                                                          |
+| Vitest 5.1.1, `core` only, `globalThis.jest = vi` | 567 / 570 pass; 7.4 s isolated (Jest: 4.0 s), 2.4 s with `isolate: false`                                                                                                                                          |
+| The 3 failures                                    | the framework `require()`s provider and module files at runtime (`common/utils/module-util.ts`), which Vitest does not transform                                                                                   |
+| Whole suite                                       | 45 to 47 of 312 files fail (`jest.isolateModules`, `process.chdir` unsupported in worker threads, runtime `require` of `.ts`, mock differences); 126 s isolated, 73 s not isolated, against **33 s for Jest**      |
+| Incident                                          | tests relying on `process.chdir()` into a temporary project (`cli` module and upgrade tests) ran a real `npm install` **in the repository root** under Vitest, changing `package.json` and the lockfile (restored) |
 
 ### E8. Generated client (`sample/movies-api-bun/client/generated/movies-client.ts`, 7,425 lines)
 
-| Part                                             | Lines  | Share |
-|--------------------------------------------------|--------|-------|
-| `paths` (from `openapi-typescript`)              | 3,117  | 42%   |
-| Exported aliases (`GenreQueryFilter`, `GenreSingle`, ... 136 types) | 3,372 | 45% |
-| `components`                                     | 753    | 10%   |
-| The client class and helpers                     | 169    | 2%    |
-| Of all of it, doc comment lines                  | 2,156  | 29%   |
+| Part                                                                | Lines | Share |
+|---------------------------------------------------------------------|-------|-------|
+| `paths` (from `openapi-typescript`)                                 | 3,117 | 42%   |
+| Exported aliases (`GenreQueryFilter`, `GenreSingle`, ... 136 types) | 3,372 | 45%   |
+| `components`                                                        | 753   | 10%   |
+| The client class and helpers                                        | 169   | 2%    |
+| Of all of it, doc comment lines                                     | 2,156 | 29%   |
 
 `genre` (no files, no series) lists 13 omitted operations, `writeSeries` and `uploadFiles` among them
 (`client/generators/generate-client.ts:171`), where its 6 used ones would be shorter, and the inapplicable ones should
@@ -313,43 +317,43 @@ origin string, and CORS stopped matching at all.
 
 ### E11. Security probes (anonymous requests to the running sample)
 
-| Probe                                                                                     | Result                                       |
-|-------------------------------------------------------------------------------------------|----------------------------------------------|
-| `POST /api/posts/query` with no credentials                                               | returns `Draft` posts with their `content`: the public routes of the reference sample have no read restriction |
-| The same response                                                                         | carries `createdById` and the `updatedAt`, `createdAt` and `createdById` of the author |
-| Filter `author.passwordHash` (a `hidden` field)                                           | rejected (`VALIDATION_FAILED`), correct      |
-| Filter `author.email _like 'admin@%'`, a field the relation `output.omit`s                | 103,666 results; `'nobody@%'` gives 0: **the omitted email is an oracle**, guessable character by character |
-| One 7.9 MB body: `filter._or` with 300k conditions (the body limit is `100M`)             | the **whole server froze for 19.5 s** (other requests waited 19.5 s), then answered `500 DATABASE_OPERATION_FAILED` |
-| Code review                                                                               | `security.allowedRedirectHosts` defaults to `['*']` (open redirect, `web/security/security-config.ts:22`); JWT keys are generated per instance when missing, in every environment (`AUTO_GENERATE_KEYS: true`), so instances without a shared volume reject each other's tokens and every redeploy logs everyone out; Swagger UI on by default in production; CSV export without formula escaping (`data/utils/export-util.ts`); the `ApiKey` policy dereferences `user!` (`data/security/resources/api-key/policy.ts`) |
+| Probe                                                                         | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+|-------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `POST /api/posts/query` with no credentials                                   | returns `Draft` posts with their `content`: the public routes of the reference sample have no read restriction                                                                                                                                                                                                                                                                                                                                                                                                          |
+| The same response                                                             | carries `createdById` and the `updatedAt`, `createdAt` and `createdById` of the author                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Filter `author.passwordHash` (a `hidden` field)                               | rejected (`VALIDATION_FAILED`), correct                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Filter `author.email _like 'admin@%'`, a field the relation `output.omit`s    | 103,666 results; `'nobody@%'` gives 0: **the omitted email is an oracle**, guessable character by character                                                                                                                                                                                                                                                                                                                                                                                                             |
+| One 7.9 MB body: `filter._or` with 300k conditions (the body limit is `100M`) | the **whole server froze for 19.5 s** (other requests waited 19.5 s), then answered `500 DATABASE_OPERATION_FAILED`                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Code review                                                                   | `security.allowedRedirectHosts` defaults to `['*']` (open redirect, `web/security/security-config.ts:22`); JWT keys are generated per instance when missing, in every environment (`AUTO_GENERATE_KEYS: true`), so instances without a shared volume reject each other's tokens and every redeploy logs everyone out; Swagger UI on by default in production; CSV export without formula escaping (`data/utils/export-util.ts`); the `ApiKey` policy dereferences `user!` (`data/security/resources/api-key/policy.ts`) |
 
 ### E12. Ecosystem status (npm registry and specifications, 2026-11-24)
 
-| Item                      | Status                                                                                                      |
-|---------------------------|-------------------------------------------------------------------------------------------------------------|
-| TypeScript                | `latest` 7.0.2 (2026-07-08), 6.0.3 (2026-04-16), `beta` 7.1.0-beta                                          |
-| Prisma                    | **8.0.0-rc.35** carries the `latest` tag of `prisma` (2026-11-23), `@prisma/client` `latest` is 7.10.1. GA was expected in October 2026 and slipped. Needs Node 22.18+ and TypeScript 5.9+; `.take`/`.skip` become `.limit`/`.offset`, the legacy `@db.*` attributes are removed, the date types change, each RC ships an upgrade recipe. Our surface: 5 `take`/`skip`, 9 `@db.*` in the schema generator, 29 raw SQL calls, 5 Prisma error codes |
-| Vitest                    | 5.1.1                                                                                                       |
-| TypeBox                   | `typebox` 1.4.7; **the repository holds two copies**: `typebox@1.3.0`, pulled by `@fastify/type-provider-typebox` 6.x (peer `typebox ^1.1.14`), and `@sinclair/typebox@0.34.49`, which builds every schema of the framework |
-| ESLint                    | 10.15.0 (`typescript-eslint` 8.74 supports it)                                                              |
-| Fastify                   | 5.12.8, 6.0.0-alpha.6                                                                                       |
-| MCP                       | **2026-07-28** is the current specification: stateless core, no `initialize` handshake, no `Mcp-Session-Id`, the protocol version and capabilities in `_meta` of every request, `iss` validation in the OAuth flow, Roots, Sampling and Logging deprecated. `@appweaver/mcp` supports `2025-11-25` and older (`mcp/server/mcp-server.ts:27`) |
-| `npm audit --omit=dev`    | 5 (3 high: `prisma` -> `@prisma/config` -> `effect` ReDoS; 2 moderate: `generate-api-key` -> `uuid`)        |
+| Item                   | Status                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+|------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| TypeScript             | `latest` 7.0.2 (2026-07-08), 6.0.3 (2026-04-16), `beta` 7.1.0-beta                                                                                                                                                                                                                                                                                                                                                                                |
+| Prisma                 | **8.0.0-rc.35** carries the `latest` tag of `prisma` (2026-11-23), `@prisma/client` `latest` is 7.10.1. GA was expected in October 2026 and slipped. Needs Node 22.18+ and TypeScript 5.9+; `.take`/`.skip` become `.limit`/`.offset`, the legacy `@db.*` attributes are removed, the date types change, each RC ships an upgrade recipe. Our surface: 5 `take`/`skip`, 9 `@db.*` in the schema generator, 29 raw SQL calls, 5 Prisma error codes |
+| Vitest                 | 5.1.1                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| TypeBox                | `typebox` 1.4.7; **the repository holds two copies**: `typebox@1.3.0`, pulled by `@fastify/type-provider-typebox` 6.x (peer `typebox ^1.1.14`), and `@sinclair/typebox@0.34.49`, which builds every schema of the framework                                                                                                                                                                                                                       |
+| ESLint                 | 10.15.0 (`typescript-eslint` 8.74 supports it)                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Fastify                | 5.12.8, 6.0.0-alpha.6                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| MCP                    | **2026-07-28** is the current specification: stateless core, no `initialize` handshake, no `Mcp-Session-Id`, the protocol version and capabilities in `_meta` of every request, `iss` validation in the OAuth flow, Roots, Sampling and Logging deprecated. `@appweaver/mcp` supports `2025-11-25` and older (`mcp/server/mcp-server.ts:27`)                                                                                                      |
+| `npm audit --omit=dev` | 5 (3 high: `prisma` -> `@prisma/config` -> `effect` ReDoS; 2 moderate: `generate-api-key` -> `uuid`)                                                                                                                                                                                                                                                                                                                                              |
 
 ### E13. Sizes and debt
 
-| Package       | Lines  | Comment lines | `any` | Largest file                                     |
-|---------------|--------|---------------|-------|--------------------------------------------------|
-| `data`        | 17,594 | 18%           | 211   | `resource/resource-service.ts` (1,723)           |
-| `web`         | 14,252 | 14%           | 69    | `security/two-factor/two-factor-service.ts` (1,111) |
-| `common`      | 9,790  | 32%           | 58    | `utils/geo-util.ts` (720)                        |
-| `core`        | 7,374  | 17%           | 9     | `timeseries/time-series-service.ts` (659)        |
-| `client`      | 7,320  | 22%           | 56    | `clients/modules/realtime-client.ts` (1,612)     |
-| `realtime`    | 6,024  | 17%           | 1     | `gateway/realtime-gateway.ts` (1,795)            |
-| `cli`         | 5,621  | 15%           | 11    | `generate/generate-prisma-schema.ts` (1,388)     |
-| `create`      | 3,513  | 12%           | 2     | `scaffold/apply-modules.ts` (998)                |
-| `ai`          | 2,985  | 19%           | 1     | `service/ai-service.ts` (1,045)                  |
-| `mcp`         | 2,356  | 11%           | 4     | `web/oauth-routes.ts` (754)                      |
-| Others        | 5,163  | 2-16%         | 27    | `testing/contracts/time-series-contract.ts` (300) |
+| Package    | Lines  | Comment lines | `any` | Largest file                                        |
+|------------|--------|---------------|-------|-----------------------------------------------------|
+| `data`     | 17,594 | 18%           | 211   | `resource/resource-service.ts` (1,723)              |
+| `web`      | 14,252 | 14%           | 69    | `security/two-factor/two-factor-service.ts` (1,111) |
+| `common`   | 9,790  | 32%           | 58    | `utils/geo-util.ts` (720)                           |
+| `core`     | 7,374  | 17%           | 9     | `timeseries/time-series-service.ts` (659)           |
+| `client`   | 7,320  | 22%           | 56    | `clients/modules/realtime-client.ts` (1,612)        |
+| `realtime` | 6,024  | 17%           | 1     | `gateway/realtime-gateway.ts` (1,795)               |
+| `cli`      | 5,621  | 15%           | 11    | `generate/generate-prisma-schema.ts` (1,388)        |
+| `create`   | 3,513  | 12%           | 2     | `scaffold/apply-modules.ts` (998)                   |
+| `ai`       | 2,985  | 19%           | 1     | `service/ai-service.ts` (1,045)                     |
+| `mcp`      | 2,356  | 11%           | 4     | `web/oauth-routes.ts` (754)                         |
+| Others     | 5,163  | 2-16%         | 27    | `testing/contracts/time-series-contract.ts` (300)   |
 
 Agent context: `AGENTS.md` ~28k tokens (loaded in every session in this repository), `skill/SKILL.md` ~18k,
 `skill/GUIDELINES.md` ~4k, `skill/references/*` ~169k (`configuration.md` alone ~34k, `resources.md` ~26k).
@@ -365,14 +369,14 @@ Config units, counted: ~40 time keys in integer milliseconds, 7 in integer secon
 **Prisma 7.10**: a migration created with `prisma migrate dev --create-only`, its `migration.sql` replaced by hand, then
 applied, then `prisma migrate dev` run again with no change of the schema:
 
-| Object created by the hand-written SQL                                   | Next `migrate dev`                                  |
-|--------------------------------------------------------------------------|-----------------------------------------------------|
-| `CREATE EXTENSION pg_trgm`                                               | kept                                                |
-| Expression index `ON "Post" (lower("title"))`                            | kept                                                |
-| Partial index `ON "Post" ("id") WHERE "status" = 'Published'`            | kept                                                |
-| Function and `BEFORE INSERT OR UPDATE` trigger                           | kept                                                |
-| View                                                                     | kept                                                |
-| Trigram index `USING GIN ("title" gin_trgm_ops)`                         | **dropped** (`DROP INDEX`), silently, in a new migration |
+| Object created by the hand-written SQL                                                  | Next `migrate dev`                                                       |
+|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| `CREATE EXTENSION pg_trgm`                                                              | kept                                                                     |
+| Expression index `ON "Post" (lower("title"))`                                           | kept                                                                     |
+| Partial index `ON "Post" ("id") WHERE "status" = 'Published'`                           | kept                                                                     |
+| Function and `BEFORE INSERT OR UPDATE` trigger                                          | kept                                                                     |
+| View                                                                                    | kept                                                                     |
+| Trigram index `USING GIN ("title" gin_trgm_ops)`                                        | **dropped** (`DROP INDEX`), silently, in a new migration                 |
 | Generated column `"search" tsvector GENERATED ALWAYS AS (...) STORED` and its GIN index | **dropped** (`DROP COLUMN`, `DROP INDEX`), with only a data-loss warning |
 
 Prisma 7 plans a migration by diffing the schema against a shadow database the migrations were replayed into, so
@@ -417,17 +421,17 @@ options, and a per-route `compress` route option (`false` or an object merged ov
 
 Measured with autocannon in the same process (20 connections, 5 s), so the numbers are relative:
 
-| JSON payload     | Encoding                 | Bytes   | Req/s  | p99    | Event loop delay p99 |
-|------------------|--------------------------|---------|--------|--------|----------------------|
-| 2 KB (3 items)   | none                     | 2,216   | 50,614 | 1 ms   | 1.6 ms               |
-|                  | gzip (synchronous)       | 235     | 19,964 | 5 ms   | 5.3 ms               |
-|                  | gzip, streams only       | 235     | 5,406  | 15 ms  | 5.6 ms               |
-|                  | brotli (quality 4)       | 204     | 11,404 | 7 ms   | 4.9 ms               |
-|                  | zstd                     | 217     | 12,050 | 7 ms   | 5.7 ms               |
-| 220 KB (300 items) | none                   | 221,981 | 2,716  | 13 ms  | 7.8 ms               |
-|                  | gzip (streamed)          | 3,531   | 2,001  | 23 ms  | 9.2 ms               |
-|                  | brotli (quality 4)       | 1,507   | 897    | 38 ms  | 11.3 ms              |
-|                  | zstd                     | 1,486   | 1,963  | 22 ms  | 9.2 ms               |
+| JSON payload       | Encoding           | Bytes   | Req/s  | p99   | Event loop delay p99 |
+|--------------------|--------------------|---------|--------|-------|----------------------|
+| 2 KB (3 items)     | none               | 2,216   | 50,614 | 1 ms  | 1.6 ms               |
+|                    | gzip (synchronous) | 235     | 19,964 | 5 ms  | 5.3 ms               |
+|                    | gzip, streams only | 235     | 5,406  | 15 ms | 5.6 ms               |
+|                    | brotli (quality 4) | 204     | 11,404 | 7 ms  | 4.9 ms               |
+|                    | zstd               | 217     | 12,050 | 7 ms  | 5.7 ms               |
+| 220 KB (300 items) | none               | 221,981 | 2,716  | 13 ms | 7.8 ms               |
+|                    | gzip (streamed)    | 3,531   | 2,001  | 23 ms | 9.2 ms               |
+|                    | brotli (quality 4) | 1,507   | 897    | 38 ms | 11.3 ms              |
+|                    | zstd               | 1,486   | 1,963  | 22 ms | 9.2 ms               |
 
 - Small payloads: the synchronous path is ~4 times faster than streaming them, and blocks the loop for microseconds.
 - Large payloads: the streamed compression leaves the event loop delay close to the uncompressed one; zstd is as fast as
@@ -445,69 +449,69 @@ Measured with autocannon in the same process (20 connections, 5 s), so the numbe
 Every finding is confirmed (C) by a test or a measurement of section 3, or read (R) in the code. Severity: critical,
 high, medium, low, or a design or performance finding.
 
-| #   | Finding                                                                                                   | Kind        | Sev.   | Evidence | CR          |
-|-----|-----------------------------------------------------------------------------------------------------------|-------------|--------|----------|-------------|
-| F1  | Unbounded filters and a 100 MB JSON body: one anonymous request freezes the server                        | Security    | High   | C, E11   | V3-SEC-01   |
-| F2  | A field omitted by a relation's `output.omit` can still be filtered on: an oracle                         | Security    | High   | C, E11   | V3-SEC-02   |
-| F3  | The response cache replays per-request headers (CORS origin)                                              | Bug         | Medium | C, E10   | V3-SEC-03   |
-| F4  | Reference sample: drafts readable anonymously, a write on every read                                      | Sample      | Medium | C, E2, E11 | V3-SAMPLE-01 |
-| F5  | `allowedRedirectHosts` defaults to `['*']`                                                                | Security    | Medium | R        | V3-CONV-04  |
-| F6  | JWT keys generated per instance in production                                                             | Security    | Medium | R        | V3-CONV-04  |
-| F7  | CSV export without formula escaping; arrays never joined (`isArray && isString` cannot hold)              | Security, bug | Medium | R      | V3-SEC-04   |
-| F8  | An OAuth-only account can be linked by another provider reporting the same, possibly unverified, email    | Security    | To verify | R     | V3-SEC-05   |
-| F9  | App model named like a framework model: silently inconsistent                                             | Bug         | Medium | C, E9    | V3-DATA-01  |
-| F10 | Audit fields (`createdById`) in every response, anonymous ones included                                   | Default     | Low    | C, E11   | Kept by default, removable (D5, revision 16) |
-| F11 | Access token valid 7 days by default                                                                      | Default     | Medium | R        | V3-CONV-04  |
-| F12 | Forced 2FA without enrolment: an unverified email or a missing phone locks the user out or adds nothing   | Design      | Medium | R        | V3-WEB-02   |
-| F13 | Field visibility is static per model; per-audience projection is spread over `read`, relation `output.omit`, `mcp.exclude` and `export` | Design | - | R | V3-DATA-02 |
-| F14 | Exposure defaults differ per surface; `export` and `aggregate` on for every model                         | Design      | -      | R        | V3-CONV-02  |
-| F15 | Authenticated cached reads are keyed per user                                                             | Design      | -      | R        | V3-WEB-01   |
-| F16 | Maintenance jobs are timers in every instance, no lock, no scheduler                                      | Design      | -      | R, E5    | V3-CONV-03  |
-| F17 | Three time units and three size formats in the config                                                     | Consistency | -      | R, E13   | V3-CONV-01  |
-| F18 | Five `KEEP_DATABASE_TABLE` keys                                                                           | Consistency | -      | R        | V3-CONV-05  |
-| F19 | The total count is on by default and costs x16 at 100k                                                    | Performance | -      | C, E2    | V3-CONV-06  |
-| F20 | `aggregate` runs one query per period, and covers 7 days without `from`/`to`                              | Performance, default | - | C, E2 | V3-CONV-07 |
-| F21 | Projection walks the schemas for every record (~6-8% CPU)                                                 | Performance | -      | C, E3    | V3-PERF-03  |
-| F22 | `flatted` serializes every cached response (~3% CPU)                                                      | Performance | -      | C, E3    | V3-WEB-01   |
-| F23 | SQLite statements block the event loop; no server-side query timeout                                      | Performance | -      | C, E2    | V3-PERF-07  |
-| F24 | `contains` text search scans (448 ms at 100k), relation filters 106 ms                                    | Performance | -      | C, E2    | V3-PERF-05  |
-| F25 | Audit costs 19-31% throughput on SQLite and doubles p99                                                   | Performance | -      | C, E4    | V3-DATA-05  |
-| F26 | The audit flush timer wakes every second while idle                                                       | Idle        | -      | C, E5    | V3-DATA-05  |
-| F27 | Two TypeBox copies; the Fastify type provider infers with TypeBox 1 over 0.34 schemas                     | Dependency  | -      | C, E12   | V3-TOOL-06  |
-| F28 | MCP server behind the current specification (2026-07-28)                                                  | Protocol    | -      | R, E12   | V3-MCP-01   |
-| F29 | `ts-node` (unmaintained since 2023) loads the models; it and other tools need the TypeScript API          | Toolchain   | -      | C, E6    | V3-TOOL-03  |
-| F30 | `noImplicitAny: false` despite `strict`; 108 implicit `any`                                               | Type safety | -      | C, E6    | V3-TOOL-01  |
-| F31 | Decorator compiler flags without decorators; `baseUrl` deprecated                                         | Toolchain   | -      | C, E6    | V3-TOOL-01  |
-| F32 | Tests changing the process directory can run `npm install` in the repository                              | Test safety | -      | C, E7    | V3-QA-02    |
-| F33 | Generated client: 45% aliases, 42% `paths`, 29% comments; inapplicable operations listed                  | Size        | -      | C, E8    | V3-CLIENT-01..03 |
-| F34 | `SKILL.md` ~18k tokens, `configuration.md` ~34k, `AGENTS.md` ~28k                                          | AI workflow | -      | C, E13   | V3-DOC-02, 03 |
-| F35 | `generate-api-key` pulls a vulnerable `uuid`; `prisma` pulls a vulnerable `effect`                        | Dependency  | Low    | C, E12   | V3-SEC-06   |
-| F36 | A JSON array in an array env variable is silently one string                                              | Config      | Low    | C, E10   | V3-COMMON-01 |
-| F37 | `data/utils/file-util.ts:145` reads the `SERVER_BODY_MAX_SIZE` of web from data                          | Layering    | Low    | R        | V3-SEC-01   |
-| F38 | Swagger UI on in production by default                                                                    | Default     | Low    | R        | Kept, documented (decision 2) |
-| F39 | A policy receives `null` for an anonymous request and for the application's own calls alike (jobs, seeders, tests), so it cannot restrict the first without the second; the `cms-api` fix reads `currentRequestScope()?.source` | Design | Medium | C | V3-DATA-06 |
-| F40 | Two `cms-api` e2e tests of the 2FA (phone verification, method order) fail on `main` too               | Test        | Low    | C        | V3-QA-03    |
-| F42 | No supported way to add SQL that Prisma does not generate: `weaver migration new` applies at once (no `--create-only`), and what Prisma can model but the schema does not declare (a generated column, a trigram index) is dropped by the next migration | Design | Medium | C, E14 | V3-DATA-07 |
-| F43 | Prisma 8 has no SQL Server library (RC targets: PostgreSQL, SQLite, MySQL, MariaDB); Appweaver supports SQL Server (`hr-api`) | Platform | High | C, E14 | None (D16) |
-| F44 | Prisma 8 migrations are TypeScript ES modules; Appweaver projects are CommonJS (D13) | Platform | Medium | C, E14 | None (D16) |
-| F45 | Abbreviations of the framework's own in the public API: `geo` (model key, 7 exported types, 6 functions), `2fa` (config section, routes, JWT scope, 5 error codes) beside `twoFactor` everywhere in the code, `OTT` (5 config keys, 2 exported types), `SEP` (`export.csvAddSepRow`), the confusable CLI aliases `mge` and `mgn` | Consistency | Low | R | V3-CONV-08 |
-| F41 | The `cms-api` listing had no index for the restricted public query: 7 req/s at 100k until one was added; the sample indexes are not checked against the queries their policies build | Sample | Low | C | V3-SAMPLE-02 |
-| F46 | A shutdown after a busy period never ends: BullMQ drops the blocking connection of a worker when a blocking command outlives its timeout (an event loop blocked by synchronous SQLite does it), and `Worker.close()` never resolves while that connection reconnects; `weaver run` hung after a 30 s task, a `SIGTERM` waits for the `SIGKILL` | Bug | High | C, phase 0 seeder | V3-BUG-02 (done) |
-| F47 | An upload keeps the type its client declared, and the file routes served it inline from the origin of the API under a policy allowing the scripts of that origin: an uploaded HTML page or SVG image runs a script there; a `Content-Disposition` of a name outside Latin-1 answered `500` | Security | Medium | R, test | V3-SEC-07a (done) |
-| F48 | The OAuth2 avatar download fetched the URL of the profile (which a user sets at a custom issuer or a self-managed GitLab) from any scheme and host, following redirects, without a timeout or a size limit, and stored the answer as the avatar the user reads: a server-side request forgery | Security | Medium | R, test | V3-SEC-07b (done) |
-| F49 | `weaver run` silences every log of the application and of its task (the CLI forces the level `silent`), so a task run by a cron job of Kubernetes leaves no log | Operations | Medium | C | V3-CLI-07 |
-| F50 | The wrong-code counter of a code challenge (2FA, phone verification) is a read-modify-write of the one-time token: parallel guesses all read the same count, bounded only by the 12 requests a minute of the route | Security | Low | R | V3-WEB-05 |
-| F51 | `security.jwt.secret` has no minimum length: a short HS256 secret is brute-forced offline from any issued token | Security | Medium | R | V3-CONV-04 |
-| F52 | `FileService.download` named a redirect after the first directory of the file name instead of its base name | Bug | Low | R, test | V3-BUG-03 (done) |
-| F53 | The type of an upload is the one its client declared; a file field without `mimeType` accepts any | Security | Low (after F47) | R | V3-DATA-10 |
-| F54 | The avatar guard of F48 checks the address literals only: a host name resolving to a private address passes | Security | Low | R | V3-WEB-06 |
-| F55 | No optimistic concurrency: of two concurrent updates of a field, the last one wins silently (edge case suite) | Design | - | C | V3-DATA-11 |
-| F56 | knip (phase 0): 2 unused files, 12 unused exports and 3 exported types used only in their own file, the driver adapters of the root reported unused (false positives: the samples run on them), `@hapi/wreck` unlisted in a test | Debt | Low | C | V3-TOOL-00 (done: the barrel removed, knip configured, `check:unused` blocking) |
-| F57 | An included relation (`output.type: 'always'` or `'single'`) applies the soft delete of the related model but not the `readRestrictions` of its policy: the rows a policy hides from a user are read through another model including them (`mapRelationInclusions` of `data/resource/utils/relation-util.ts`) | Security, design | Medium | R | V3-DATA-12 |
-| F58 | `MemoryQueue` scheduled its next pass even after a pass with nothing to do: an application on the in-process queue (every project without BullMQ) ran 900 to 1,700 timer callbacks a second while idle (`helpdesk-api`, `hr-api`) | Performance, idle | High | C, phase 0 probe | V3-PERF-06b (done) |
-| F59 | `_ilike` set the insensitive mode of Prisma, which only PostgreSQL has: on SQLite, MySQL and SQL Server the query answered `500` | Bug | Medium | C, edge cases | V3-BUG-04 (done) |
-| F60 | `JobResults.wait` (the `*AndWait` of the SMS and email services, `generateQueued`) waits forever when the `PubSub` cannot subscribe or the result never comes; the cause of F40, a request hanging instead of failing | Robustness | Medium | C | V3-CORE-01 |
-| F61 | `randomString` (the API keys) drew from `chance` through `generate-api-key`, a Mersenne Twister that is not cryptographically secure | Security | High | C | V3-SEC-06 |
+| #   | Finding                                                                                                                                                                                                                                                                                                                                        | Kind                 | Sev.            | Evidence          | CR                                                                              |
+|-----|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------|-----------------|-------------------|---------------------------------------------------------------------------------|
+| F1  | Unbounded filters and a 100 MB JSON body: one anonymous request freezes the server                                                                                                                                                                                                                                                             | Security             | High            | C, E11            | V3-SEC-01                                                                       |
+| F2  | A field omitted by a relation's `output.omit` can still be filtered on: an oracle                                                                                                                                                                                                                                                              | Security             | High            | C, E11            | V3-SEC-02                                                                       |
+| F3  | The response cache replays per-request headers (CORS origin)                                                                                                                                                                                                                                                                                   | Bug                  | Medium          | C, E10            | V3-SEC-03                                                                       |
+| F4  | Reference sample: drafts readable anonymously, a write on every read                                                                                                                                                                                                                                                                           | Sample               | Medium          | C, E2, E11        | V3-SAMPLE-01                                                                    |
+| F5  | `allowedRedirectHosts` defaults to `['*']`                                                                                                                                                                                                                                                                                                     | Security             | Medium          | R                 | V3-CONV-04                                                                      |
+| F6  | JWT keys generated per instance in production                                                                                                                                                                                                                                                                                                  | Security             | Medium          | R                 | V3-CONV-04                                                                      |
+| F7  | CSV export without formula escaping; arrays never joined (`isArray && isString` cannot hold)                                                                                                                                                                                                                                                   | Security, bug        | Medium          | R                 | V3-SEC-04                                                                       |
+| F8  | An OAuth-only account can be linked by another provider reporting the same, possibly unverified, email                                                                                                                                                                                                                                         | Security             | To verify       | R                 | V3-SEC-05                                                                       |
+| F9  | App model named like a framework model: silently inconsistent                                                                                                                                                                                                                                                                                  | Bug                  | Medium          | C, E9             | V3-DATA-01                                                                      |
+| F10 | Audit fields (`createdById`) in every response, anonymous ones included                                                                                                                                                                                                                                                                        | Default              | Low             | C, E11            | Kept by default, removable (D5, revision 16)                                    |
+| F11 | Access token valid 7 days by default                                                                                                                                                                                                                                                                                                           | Default              | Medium          | R                 | V3-CONV-04                                                                      |
+| F12 | Forced 2FA without enrolment: an unverified email or a missing phone locks the user out or adds nothing                                                                                                                                                                                                                                        | Design               | Medium          | R                 | V3-WEB-02                                                                       |
+| F13 | Field visibility is static per model; per-audience projection is spread over `read`, relation `output.omit`, `mcp.exclude` and `export`                                                                                                                                                                                                        | Design               | -               | R                 | V3-DATA-02                                                                      |
+| F14 | Exposure defaults differ per surface; `export` and `aggregate` on for every model                                                                                                                                                                                                                                                              | Design               | -               | R                 | V3-CONV-02                                                                      |
+| F15 | Authenticated cached reads are keyed per user                                                                                                                                                                                                                                                                                                  | Design               | -               | R                 | V3-WEB-01                                                                       |
+| F16 | Maintenance jobs are timers in every instance, no lock, no scheduler                                                                                                                                                                                                                                                                           | Design               | -               | R, E5             | V3-CONV-03                                                                      |
+| F17 | Three time units and three size formats in the config                                                                                                                                                                                                                                                                                          | Consistency          | -               | R, E13            | V3-CONV-01                                                                      |
+| F18 | Five `KEEP_DATABASE_TABLE` keys                                                                                                                                                                                                                                                                                                                | Consistency          | -               | R                 | V3-CONV-05                                                                      |
+| F19 | The total count is on by default and costs x16 at 100k                                                                                                                                                                                                                                                                                         | Performance          | -               | C, E2             | V3-CONV-06                                                                      |
+| F20 | `aggregate` runs one query per period, and covers 7 days without `from`/`to`                                                                                                                                                                                                                                                                   | Performance, default | -               | C, E2             | V3-CONV-07                                                                      |
+| F21 | Projection walks the schemas for every record (~6-8% CPU)                                                                                                                                                                                                                                                                                      | Performance          | -               | C, E3             | V3-PERF-03                                                                      |
+| F22 | `flatted` serializes every cached response (~3% CPU)                                                                                                                                                                                                                                                                                           | Performance          | -               | C, E3             | V3-WEB-01                                                                       |
+| F23 | SQLite statements block the event loop; no server-side query timeout                                                                                                                                                                                                                                                                           | Performance          | -               | C, E2             | V3-PERF-07                                                                      |
+| F24 | `contains` text search scans (448 ms at 100k), relation filters 106 ms                                                                                                                                                                                                                                                                         | Performance          | -               | C, E2             | V3-PERF-05                                                                      |
+| F25 | Audit costs 19-31% throughput on SQLite and doubles p99                                                                                                                                                                                                                                                                                        | Performance          | -               | C, E4             | V3-DATA-05                                                                      |
+| F26 | The audit flush timer wakes every second while idle                                                                                                                                                                                                                                                                                            | Idle                 | -               | C, E5             | V3-DATA-05                                                                      |
+| F27 | Two TypeBox copies; the Fastify type provider infers with TypeBox 1 over 0.34 schemas                                                                                                                                                                                                                                                          | Dependency           | -               | C, E12            | V3-TOOL-06                                                                      |
+| F28 | MCP server behind the current specification (2026-07-28)                                                                                                                                                                                                                                                                                       | Protocol             | -               | R, E12            | V3-MCP-01                                                                       |
+| F29 | `ts-node` (unmaintained since 2023) loads the models; it and other tools need the TypeScript API                                                                                                                                                                                                                                               | Toolchain            | -               | C, E6             | V3-TOOL-03                                                                      |
+| F30 | `noImplicitAny: false` despite `strict`; 108 implicit `any`                                                                                                                                                                                                                                                                                    | Type safety          | -               | C, E6             | V3-TOOL-01                                                                      |
+| F31 | Decorator compiler flags without decorators; `baseUrl` deprecated                                                                                                                                                                                                                                                                              | Toolchain            | -               | C, E6             | V3-TOOL-01                                                                      |
+| F32 | Tests changing the process directory can run `npm install` in the repository                                                                                                                                                                                                                                                                   | Test safety          | -               | C, E7             | V3-QA-02                                                                        |
+| F33 | Generated client: 45% aliases, 42% `paths`, 29% comments; inapplicable operations listed                                                                                                                                                                                                                                                       | Size                 | -               | C, E8             | V3-CLIENT-01..03                                                                |
+| F34 | `SKILL.md` ~18k tokens, `configuration.md` ~34k, `AGENTS.md` ~28k                                                                                                                                                                                                                                                                              | AI workflow          | -               | C, E13            | V3-DOC-02, 03                                                                   |
+| F35 | `generate-api-key` pulls a vulnerable `uuid`; `prisma` pulls a vulnerable `effect`                                                                                                                                                                                                                                                             | Dependency           | Low             | C, E12            | V3-SEC-06                                                                       |
+| F36 | A JSON array in an array env variable is silently one string                                                                                                                                                                                                                                                                                   | Config               | Low             | C, E10            | V3-COMMON-01                                                                    |
+| F37 | `data/utils/file-util.ts:145` reads the `SERVER_BODY_MAX_SIZE` of web from data                                                                                                                                                                                                                                                                | Layering             | Low             | R                 | V3-SEC-01                                                                       |
+| F38 | Swagger UI on in production by default                                                                                                                                                                                                                                                                                                         | Default              | Low             | R                 | Kept, documented (decision 2)                                                   |
+| F39 | A policy receives `null` for an anonymous request and for the application's own calls alike (jobs, seeders, tests), so it cannot restrict the first without the second; the `cms-api` fix reads `currentRequestScope()?.source`                                                                                                                | Design               | Medium          | C                 | V3-DATA-06                                                                      |
+| F40 | Two `cms-api` e2e tests of the 2FA (phone verification, method order) fail on `main` too                                                                                                                                                                                                                                                       | Test                 | Low             | C                 | V3-QA-03                                                                        |
+| F42 | No supported way to add SQL that Prisma does not generate: `weaver migration new` applies at once (no `--create-only`), and what Prisma can model but the schema does not declare (a generated column, a trigram index) is dropped by the next migration                                                                                       | Design               | Medium          | C, E14            | V3-DATA-07                                                                      |
+| F43 | Prisma 8 has no SQL Server library (RC targets: PostgreSQL, SQLite, MySQL, MariaDB); Appweaver supports SQL Server (`hr-api`)                                                                                                                                                                                                                  | Platform             | High            | C, E14            | None (D16)                                                                      |
+| F44 | Prisma 8 migrations are TypeScript ES modules; Appweaver projects are CommonJS (D13)                                                                                                                                                                                                                                                           | Platform             | Medium          | C, E14            | None (D16)                                                                      |
+| F45 | Abbreviations of the framework's own in the public API: `geo` (model key, 7 exported types, 6 functions), `2fa` (config section, routes, JWT scope, 5 error codes) beside `twoFactor` everywhere in the code, `OTT` (5 config keys, 2 exported types), `SEP` (`export.csvAddSepRow`), the confusable CLI aliases `mge` and `mgn`               | Consistency          | Low             | R                 | V3-CONV-08                                                                      |
+| F41 | The `cms-api` listing had no index for the restricted public query: 7 req/s at 100k until one was added; the sample indexes are not checked against the queries their policies build                                                                                                                                                           | Sample               | Low             | C                 | V3-SAMPLE-02                                                                    |
+| F46 | A shutdown after a busy period never ends: BullMQ drops the blocking connection of a worker when a blocking command outlives its timeout (an event loop blocked by synchronous SQLite does it), and `Worker.close()` never resolves while that connection reconnects; `weaver run` hung after a 30 s task, a `SIGTERM` waits for the `SIGKILL` | Bug                  | High            | C, phase 0 seeder | V3-BUG-02 (done)                                                                |
+| F47 | An upload keeps the type its client declared, and the file routes served it inline from the origin of the API under a policy allowing the scripts of that origin: an uploaded HTML page or SVG image runs a script there; a `Content-Disposition` of a name outside Latin-1 answered `500`                                                     | Security             | Medium          | R, test           | V3-SEC-07a (done)                                                               |
+| F48 | The OAuth2 avatar download fetched the URL of the profile (which a user sets at a custom issuer or a self-managed GitLab) from any scheme and host, following redirects, without a timeout or a size limit, and stored the answer as the avatar the user reads: a server-side request forgery                                                  | Security             | Medium          | R, test           | V3-SEC-07b (done)                                                               |
+| F49 | `weaver run` silences every log of the application and of its task (the CLI forces the level `silent`), so a task run by a cron job of Kubernetes leaves no log                                                                                                                                                                                | Operations           | Medium          | C                 | V3-CLI-07                                                                       |
+| F50 | The wrong-code counter of a code challenge (2FA, phone verification) is a read-modify-write of the one-time token: parallel guesses all read the same count, bounded only by the 12 requests a minute of the route                                                                                                                             | Security             | Low             | R                 | V3-WEB-05                                                                       |
+| F51 | `security.jwt.secret` has no minimum length: a short HS256 secret is brute-forced offline from any issued token                                                                                                                                                                                                                                | Security             | Medium          | R                 | V3-CONV-04                                                                      |
+| F52 | `FileService.download` named a redirect after the first directory of the file name instead of its base name                                                                                                                                                                                                                                    | Bug                  | Low             | R, test           | V3-BUG-03 (done)                                                                |
+| F53 | The type of an upload is the one its client declared; a file field without `mimeType` accepts any                                                                                                                                                                                                                                              | Security             | Low (after F47) | R                 | V3-DATA-10                                                                      |
+| F54 | The avatar guard of F48 checks the address literals only: a host name resolving to a private address passes                                                                                                                                                                                                                                    | Security             | Low             | R                 | V3-WEB-06                                                                       |
+| F55 | No optimistic concurrency: of two concurrent updates of a field, the last one wins silently (edge case suite)                                                                                                                                                                                                                                  | Design               | -               | C                 | V3-DATA-11                                                                      |
+| F56 | knip (phase 0): 2 unused files, 12 unused exports and 3 exported types used only in their own file, the driver adapters of the root reported unused (false positives: the samples run on them), `@hapi/wreck` unlisted in a test                                                                                                               | Debt                 | Low             | C                 | V3-TOOL-00 (done: the barrel removed, knip configured, `check:unused` blocking) |
+| F57 | An included relation (`output.type: 'always'` or `'single'`) applies the soft delete of the related model but not the `readRestrictions` of its policy: the rows a policy hides from a user are read through another model including them (`mapRelationInclusions` of `data/resource/utils/relation-util.ts`)                                  | Security, design     | Medium          | R                 | V3-DATA-12                                                                      |
+| F58 | `MemoryQueue` scheduled its next pass even after a pass with nothing to do: an application on the in-process queue (every project without BullMQ) ran 900 to 1,700 timer callbacks a second while idle (`helpdesk-api`, `hr-api`)                                                                                                              | Performance, idle    | High            | C, phase 0 probe  | V3-PERF-06b (done)                                                              |
+| F59 | `_ilike` set the insensitive mode of Prisma, which only PostgreSQL has: on SQLite, MySQL and SQL Server the query answered `500`                                                                                                                                                                                                               | Bug                  | Medium          | C, edge cases     | V3-BUG-04 (done)                                                                |
+| F60 | `JobResults.wait` (the `*AndWait` of the SMS and email services, `generateQueued`) waits forever when the `PubSub` cannot subscribe or the result never comes; the cause of F40, a request hanging instead of failing                                                                                                                          | Robustness           | Medium          | C                 | V3-CORE-01                                                                      |
+| F61 | `randomString` (the API keys) drew from `chance` through `generate-api-key`, a Mersenne Twister that is not cryptographically secure                                                                                                                                                                                                           | Security             | High            | C                 | V3-SEC-06                                                                       |
 
 ---
 
@@ -638,22 +642,22 @@ createRoutes({
 
 ### D5. Secure and realistic defaults — **decided, the table below**
 
-| Key                                                | Today           | v3                                            | Why                     |
-|----------------------------------------------------|-----------------|-----------------------------------------------|-------------------------|
-| Audit fields in responses                          | shown           | shown (decided, revision 16); left out where a response should not carry them: per model (`read.omit`, as the framework's `Role` does), per view (`read.audit: false`, D1) or per relation (`output.omit`) | F10 |
-| `security.jwt.expiresIn` / `refreshExpiresIn`      | 7 d / 60 d      | 15 min / 30 d, refresh rotation with reuse detection (decided: short-lived tokens refreshed regularly) | F11 |
-| `security.jwt.autoGenerateKeys`                    | `true`          | `true` in `dev` and `test` only; otherwise fail at startup without keys or a secret | F6 |
-| `security.allowedRedirectHosts`                    | `['*']`         | the host of `app.hostname`                     | F5                     |
-| `cors.origin`                                      | `['*']`         | `['*']` in `dev` and `test`; a warning at startup in production while `*` | Realistic |
-| `swagger.enabled`                                  | `true`          | `true` (decided: kept on in every environment; a production deployment turns it off with `swagger.enabled: false`, documented) | F38 |
-| `server.bodyMaxSize`                               | `100M`, every route | `1M` for JSON; uploads by the file fields' `maxSize` | F1          |
-| Filter complexity                                  | unbounded       | `resource.filter.maxConditions: 100`, `maxDepth: 5`, `maxListValues: 1000` (SQL Server takes 2,100 parameters) | F1 |
-| `query` `totalCount`                               | `true`          | `false`, and bounded (D10); a client asks `totalCount: true` on its first page for the number of pages, and not on the next ones | F19 |
-| `aggregate` without `from`/`to`                    | last 7 days     | the whole range of the filter, `interval` required for periods | F20     |
-| `export`, `aggregate`, bulk routes                 | on / env flags  | listed in `actions`                            | D4                     |
-| `security.account.2fa.forced`                      | boolean, `Email` fallback | see D6                               | F12                    |
-| Password `minLength`                               | 8               | 8, documenting 15 when the password is the only factor (NIST SP 800-63B-4), plus a breached-password hook | Realistic |
-| `security.jwt.secret` length                       | any             | at least 32 bytes, a startup failure otherwise | F51                    |
+| Key                                           | Today                     | v3                                                                                                                                                                                                         | Why       |
+|-----------------------------------------------|---------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|
+| Audit fields in responses                     | shown                     | shown (decided, revision 16); left out where a response should not carry them: per model (`read.omit`, as the framework's `Role` does), per view (`read.audit: false`, D1) or per relation (`output.omit`) | F10       |
+| `security.jwt.expiresIn` / `refreshExpiresIn` | 7 d / 60 d                | 15 min / 30 d, refresh rotation with reuse detection (decided: short-lived tokens refreshed regularly)                                                                                                     | F11       |
+| `security.jwt.autoGenerateKeys`               | `true`                    | `true` in `dev` and `test` only; otherwise fail at startup without keys or a secret                                                                                                                        | F6        |
+| `security.allowedRedirectHosts`               | `['*']`                   | the host of `app.hostname`                                                                                                                                                                                 | F5        |
+| `cors.origin`                                 | `['*']`                   | `['*']` in `dev` and `test`; a warning at startup in production while `*`                                                                                                                                  | Realistic |
+| `swagger.enabled`                             | `true`                    | `true` (decided: kept on in every environment; a production deployment turns it off with `swagger.enabled: false`, documented)                                                                             | F38       |
+| `server.bodyMaxSize`                          | `100M`, every route       | `1M` for JSON; uploads by the file fields' `maxSize`                                                                                                                                                       | F1        |
+| Filter complexity                             | unbounded                 | `resource.filter.maxConditions: 100`, `maxDepth: 5`, `maxListValues: 1000` (SQL Server takes 2,100 parameters)                                                                                             | F1        |
+| `query` `totalCount`                          | `true`                    | `false`, and bounded (D10); a client asks `totalCount: true` on its first page for the number of pages, and not on the next ones                                                                           | F19       |
+| `aggregate` without `from`/`to`               | last 7 days               | the whole range of the filter, `interval` required for periods                                                                                                                                             | F20       |
+| `export`, `aggregate`, bulk routes            | on / env flags            | listed in `actions`                                                                                                                                                                                        | D4        |
+| `security.account.2fa.forced`                 | boolean, `Email` fallback | see D6                                                                                                                                                                                                     | F12       |
+| Password `minLength`                          | 8                         | 8, documenting 15 when the password is the only factor (NIST SP 800-63B-4), plus a breached-password hook                                                                                                  | Realistic |
+| `security.jwt.secret` length                  | any                       | at least 32 bytes, a startup failure otherwise                                                                                                                                                             | F51       |
 
 ### D6. Forced 2FA lifecycle — **decided: an enrolment step instead of a silent fallback**
 
@@ -978,21 +982,21 @@ config, the routes and the errors while the code says `twoFactor` (`TwoFactorSer
 **Renamed** (a clean switch, revision 18: the old names stop working in v3, with no alias; `MIGRATION-v3.md` lists each
 one with its new name):
 
-| Today                                                                                   | v3                                                                                                   |
-|-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| Model key `geo: { location: { type: 'point' } }`                                        | `spatial: { location: { type: 'point' } }` (decided, revision 10)                                    |
+| Today                                                                                                         | v3                                                                                                                                        |
+|---------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| Model key `geo: { location: { type: 'point' } }`                                                              | `spatial: { location: { type: 'point' } }` (decided, revision 10)                                                                         |
 | `GeoConfig`, `GeoField`, `GeoFieldType`, `GeoFilterOperators`, `GeoConditionSchema`, `GeoColumns`, `GeoModel` | `SpatialConfig`, `SpatialField`, `SpatialFieldType`, `SpatialFilterOperators`, `SpatialConditionSchema`, `SpatialColumns`, `SpatialModel` |
-| `geoColumns`, `geoFieldSchema`, `geoStorage`, `geoDistance`, `geoModelOf`, `hasGeo`     | `spatialColumns`, `spatialFieldSchema`, `spatialStorage`, `spatialDistance`, `spatialModelOf`, `hasSpatialFields` |
-| Config section `security.account.2fa` (`SECURITY_ACCOUNT_2FA_*`), `.2fa.totp`           | `security.account.twoFactor` (`SECURITY_ACCOUNT_TWO_FACTOR_*`), `.twoFactor.totp`                    |
-| Routes `/auth/account/2fa/*`                                                            | `/auth/account/two-factor/*` (the old paths removed)                                                 |
-| JWT scope `2fa`, `AuthScope.TwoFA`, `AuthOTTPurpose.TwoFAVerification` (`2faVerification`) | `twoFactor`, `AuthScope.TwoFactor`, `OneTimeTokenPurpose.TwoFactorVerification`                  |
-| Error codes `ACCOUNT_2FA_*` (5)                                                         | `ACCOUNT_TWO_FACTOR_*`                                                                               |
-| `security.authOttTtl`                                                                   | `security.exchangeTokenTtl` (the one-time token of `/exchange-token`)                               |
-| `security.account.verifyEmailOttTtl`, `resetPasswordOttTtl`, `verifyPhoneOttTtl`        | `verifyEmailTokenTtl`, `resetPasswordTokenTtl`, `verifyPhoneCodeTtl`                                 |
-| `security.account.2fa.ottTtl`                                                           | `security.account.twoFactor.challengeTtl`                                                            |
-| Types `AuthOTTData`, `AuthOTTPurpose`                                                   | `OneTimeTokenData`, `OneTimeTokenPurpose`                                                            |
-| `export.csvAddSepRow`                                                                   | `export.csvAddSeparatorRow`                                                                          |
-| CLI aliases `mge` (`migrate`) and `mgn` (`migration`), one letter apart                 | removed; the other aliases (`g`, `b`, `s`, `r`, `sd`, `cfg`, `oa`, `mod`, `up`, `t`) stay as shortcuts of full names |
+| `geoColumns`, `geoFieldSchema`, `geoStorage`, `geoDistance`, `geoModelOf`, `hasGeo`                           | `spatialColumns`, `spatialFieldSchema`, `spatialStorage`, `spatialDistance`, `spatialModelOf`, `hasSpatialFields`                         |
+| Config section `security.account.2fa` (`SECURITY_ACCOUNT_2FA_*`), `.2fa.totp`                                 | `security.account.twoFactor` (`SECURITY_ACCOUNT_TWO_FACTOR_*`), `.twoFactor.totp`                                                         |
+| Routes `/auth/account/2fa/*`                                                                                  | `/auth/account/two-factor/*` (the old paths removed)                                                                                      |
+| JWT scope `2fa`, `AuthScope.TwoFA`, `AuthOTTPurpose.TwoFAVerification` (`2faVerification`)                    | `twoFactor`, `AuthScope.TwoFactor`, `OneTimeTokenPurpose.TwoFactorVerification`                                                           |
+| Error codes `ACCOUNT_2FA_*` (5)                                                                               | `ACCOUNT_TWO_FACTOR_*`                                                                                                                    |
+| `security.authOttTtl`                                                                                         | `security.exchangeTokenTtl` (the one-time token of `/exchange-token`)                                                                     |
+| `security.account.verifyEmailOttTtl`, `resetPasswordOttTtl`, `verifyPhoneOttTtl`                              | `verifyEmailTokenTtl`, `resetPasswordTokenTtl`, `verifyPhoneCodeTtl`                                                                      |
+| `security.account.2fa.ottTtl`                                                                                 | `security.account.twoFactor.challengeTtl`                                                                                                 |
+| Types `AuthOTTData`, `AuthOTTPurpose`                                                                         | `OneTimeTokenData`, `OneTimeTokenPurpose`                                                                                                 |
+| `export.csvAddSepRow`                                                                                         | `export.csvAddSeparatorRow`                                                                                                               |
+| CLI aliases `mge` (`migrate`) and `mgn` (`migration`), one letter apart                                       | removed; the other aliases (`g`, `b`, `s`, `r`, `sd`, `cfg`, `oa`, `mod`, `up`, `t`) stay as shortcuts of full names                      |
 
 **Why `spatial` rather than `geometry`** (decided, revision 10): the config section, the service and the engines are already
 named `spatial` (`spatial.provider`, `SpatialService`, `PostgisSpatialEngine`, `skill/references/spatial.md`), and
@@ -1026,14 +1030,14 @@ microseconds, which is faster than handing them to any thread.
 
 **Config** (`server.compression`, sizes with the `Size` type of D11):
 
-| Key               | Default                 | Meaning                                                                                   |
-|-------------------|-------------------------|-------------------------------------------------------------------------------------------|
-| `enabled`         | `true`                  | Off when a reverse proxy or a CDN compresses already (documented)                         |
-| `threshold`       | `'1KB'`                 | Smaller responses are sent as they are                                                    |
-| `encodings`       | `['zstd', 'gzip']`      | In the server's order of preference, among those the client accepts; `br` and `deflate` opt-in (brotli is half as fast, E15) |
-| `levels`          | `{ zstd: 3, gzip: 6, br: 4 }` | The level of each encoding                                                          |
-| `syncThreshold`   | the plugin's (by cores) | Responses up to it are compressed on the event loop; to set for a container under one CPU  |
-| `respectNoTransform` | `true`               | A response with `Cache-Control: no-transform` is never compressed                         |
+| Key                  | Default                       | Meaning                                                                                                                      |
+|----------------------|-------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| `enabled`            | `true`                        | Off when a reverse proxy or a CDN compresses already (documented)                                                            |
+| `threshold`          | `'1KB'`                       | Smaller responses are sent as they are                                                                                       |
+| `encodings`          | `['zstd', 'gzip']`            | In the server's order of preference, among those the client accepts; `br` and `deflate` opt-in (brotli is half as fast, E15) |
+| `levels`             | `{ zstd: 3, gzip: 6, br: 4 }` | The level of each encoding                                                                                                   |
+| `syncThreshold`      | the plugin's (by cores)       | Responses up to it are compressed on the event loop; to set for a container under one CPU                                    |
+| `respectNoTransform` | `true`                        | A response with `Cache-Control: no-transform` is never compressed                                                            |
 
 The compressible content types are the plugin's (`mime-db`), so images, videos and archives are never compressed again.
 
@@ -1075,32 +1079,32 @@ CSV export streamed), the config examples, the skill and a load scenario with co
 
 ### D21. Other decisions
 
-| Topic                                         | Decision                                                                                     |
-|-----------------------------------------------|----------------------------------------------------------------------------------------------|
-| OAuth2 providers as one record                | **Rejected**: nine near-identical sections, but each carries its URLs and defaults; churn without gain |
-| Merging the small driver packages             | **Rejected**: each isolates a heavy dependency (`sharp`, `nodemailer`, ...)                  |
-| Node engine                                   | Keep `>= 24.7`                                                                               |
-| `generate-api-key`                            | Replace with `node:crypto` (F35)                                                             |
-| Atomic write operations                       | `increment` / `decrement` of numeric fields in the update input, allowed per field and view (D1) |
-| SQLite in production                          | Supported, documented as single-instance with the event loop caveat (F23); `server.requestTimeout` added; PostgreSQL recommended beyond it |
-| Comments                                      | Keep the JSDoc of the public API; remove comments restating the code and history notes; no ratio target |
-| Samples                                       | Keep all nine (decided), more may come for other use cases; fix `cms-api` (F4) and use it as the showcase of views (D1)                   |
+| Topic                             | Decision                                                                                                                                   |
+|-----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| OAuth2 providers as one record    | **Rejected**: nine near-identical sections, but each carries its URLs and defaults; churn without gain                                     |
+| Merging the small driver packages | **Rejected**: each isolates a heavy dependency (`sharp`, `nodemailer`, ...)                                                                |
+| Node engine                       | Keep `>= 24.7`                                                                                                                             |
+| `generate-api-key`                | Replace with `node:crypto` (F35)                                                                                                           |
+| Atomic write operations           | `increment` / `decrement` of numeric fields in the update input, allowed per field and view (D1)                                           |
+| SQLite in production              | Supported, documented as single-instance with the event loop caveat (F23); `server.requestTimeout` added; PostgreSQL recommended beyond it |
+| Comments                          | Keep the JSDoc of the public API; remove comments restating the code and history notes; no ratio target                                    |
+| Samples                           | Keep all nine (decided), more may come for other use cases; fix `cms-api` (F4) and use it as the showcase of views (D1)                    |
 
 ---
 
 ## 6. Phases and stages
 
-| Phase | Name                          | Output                                                                    | Gate                                                  |
-|-------|-------------------------------|---------------------------------------------------------------------------|-------------------------------------------------------|
-| 0     | Preparation                   | Migration guide, load-test harness, baselines            | Baselines of every sample recorded                    |
-| 1     | Security fixes and audit      | 2.10.1 (released) for F1-F4, F7, F9; per-module findings                  | Register reviewed, CRs ordered                        |
-| 2     | Toolchain and platform        | `noImplicitAny`, `tsx`, tooling package, TypeBox 1, skill package         | CI green, samples and scaffolds build |
-| 3     | Conventions and defaults      | Durations, exposure, maintenance jobs, secure defaults, query defaults    | Conventions applied in every package                  |
-| 4     | Data model and API design     | Views, `extend*`, cache scopes, audit, forced 2FA                         | Each RFC approved before its code                     |
-| 5     | Module-by-module              | The remaining approved CRs, in the order of section 7                     | Per module                                            |
-| 6     | Performance                   | Projection, counts, aggregates, FTS, idle, all databases and samples      | Budgets met or explained                              |
-| 7     | AI workflow, docs, migration  | Skill, AGENTS.md, CLI aids, docs site, migration guide                    | Docs and samples on v3                                |
-| 8     | Release                       | The Release workflow run once on `main`: `3.0.0`                          | Samples and every module combination run on it        |
+| Phase | Name                         | Output                                                                 | Gate                                           |
+|-------|------------------------------|------------------------------------------------------------------------|------------------------------------------------|
+| 0     | Preparation                  | Migration guide, load-test harness, baselines                          | Baselines of every sample recorded             |
+| 1     | Security fixes and audit     | 2.10.1 (released) for F1-F4, F7, F9; per-module findings               | Register reviewed, CRs ordered                 |
+| 2     | Toolchain and platform       | `noImplicitAny`, `tsx`, tooling package, TypeBox 1, skill package      | CI green, samples and scaffolds build          |
+| 3     | Conventions and defaults     | Durations, exposure, maintenance jobs, secure defaults, query defaults | Conventions applied in every package           |
+| 4     | Data model and API design    | Views, `extend*`, cache scopes, audit, forced 2FA                      | Each RFC approved before its code              |
+| 5     | Module-by-module             | The remaining approved CRs, in the order of section 7                  | Per module                                     |
+| 6     | Performance                  | Projection, counts, aggregates, FTS, idle, all databases and samples   | Budgets met or explained                       |
+| 7     | AI workflow, docs, migration | Skill, AGENTS.md, CLI aids, docs site, migration guide                 | Docs and samples on v3                         |
+| 8     | Release                      | The Release workflow run once on `main`: `3.0.0`                       | Samples and every module combination run on it |
 
 **Order**: security first (it ships to 2.x users), then the toolchain (every later pull request runs on it), then the
 conventions (the features adopt them), then the design work, then performance against the final design.
@@ -1110,14 +1114,14 @@ to 8 is merged before phase 2, so nothing is written twice against the old toolc
 
 ### Phase 0: Preparation (no behavior change)
 
-| Step | CR          | Work                                                                                                   |
-|------|-------------|--------------------------------------------------------------------------------------------------------|
-| 0.1  | V3-PROC-01  | The stacked phase branches and pull requests (section 2); no change to `release.config.js`             |
-| 0.2  | V3-PROC-02  | `MIGRATION-v3.md` skeleton, one section per breaking CR                                                |
-| 0.3  | V3-PERF-01  | `tools/load/`: the seeder (10k, 100k, 1M rows per model shape), the scenarios of E2, autocannon, a JSON report; the `load`, `probe` and `load-summary` operations of `npm run samples:manage`, the definitions in the samples (`test/load/load.js`) |
-| 0.4  | V3-PERF-01  | Baselines of every sample on its own database (PostgreSQL, MySQL, SQL Server, SQLite, libsql on Bun), with Docker; recorded in this file |
-| 0.5  | V3-PERF-02  | `tools/load/probe.js`: timer wake-ups and memory of an idle application (E5), heap snapshot diff after a soak |
-| 0.6  | V3-TOOL-00  | `knip` (unused exports, files, dependencies) and `osv-scanner` as non-blocking CI jobs                  |
+| Step | CR         | Work                                                                                                                                                                                                                                                |
+|------|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 0.1  | V3-PROC-01 | The stacked phase branches and pull requests (section 2); no change to `release.config.js`                                                                                                                                                          |
+| 0.2  | V3-PROC-02 | `MIGRATION-v3.md` skeleton, one section per breaking CR                                                                                                                                                                                             |
+| 0.3  | V3-PERF-01 | `tools/load/`: the seeder (10k, 100k, 1M rows per model shape), the scenarios of E2, autocannon, a JSON report; the `load`, `probe` and `load-summary` operations of `npm run samples:manage`, the definitions in the samples (`test/load/load.js`) |
+| 0.4  | V3-PERF-01 | Baselines of every sample on its own database (PostgreSQL, MySQL, SQL Server, SQLite, libsql on Bun), with Docker; recorded in this file                                                                                                            |
+| 0.5  | V3-PERF-02 | `tools/load/probe.js`: timer wake-ups and memory of an idle application (E5), heap snapshot diff after a soak                                                                                                                                       |
+| 0.6  | V3-TOOL-00 | `knip` (unused exports, files, dependencies) and `osv-scanner` as non-blocking CI jobs                                                                                                                                                              |
 
 **Gate 0**: the numbers of every sample recorded; the harness reviewed.
 
@@ -1276,31 +1280,31 @@ commits, merged as `bed401b`), with `@fastify/static` 10.1.12 (`1af4c5a`) and th
 4,896 tests, 89.1% branch coverage), and the `cms-api` e2e suite as on 2.10.0 (see F40). Verified on the running sample
 at 100k posts:
 
-| Probe (E2, E10, E11)                                   | 2.10.0                         | The branch                               |
-|--------------------------------------------------------|--------------------------------|------------------------------------------|
-| 7.9 MB filter of 300k conditions                       | server frozen 19.5 s, then 500 | `400 RESOURCE_FILTER_TOO_COMPLEX` in 0.16 s, others served at once |
-| 12 MB JSON body                                        | parsed                         | `413` in 3 ms                            |
-| Filter or sort on `author.email` (relation-omitted)    | an oracle (103,666 vs 0)       | `400`                                    |
-| Anonymous query of the drafts                          | drafts with their content      | none                                     |
-| Cached query from a second CORS origin                 | the first origin's header      | its own origin                           |
-| `projectVirtualFields` share of the CPU of a query     | ~6%                            | 0.2%                                     |
-| Anonymous listing (`query` without the count)          | 211 req/s (every post)         | 296 req/s (published only, with the new `(status, createdAt, id)` index; 7 req/s without it) |
-| Audit flush wake-ups in 60 s of idle                   | 60                             | 0                                        |
+| Probe (E2, E10, E11)                                | 2.10.0                         | The branch                                                                                   |
+|-----------------------------------------------------|--------------------------------|----------------------------------------------------------------------------------------------|
+| 7.9 MB filter of 300k conditions                    | server frozen 19.5 s, then 500 | `400 RESOURCE_FILTER_TOO_COMPLEX` in 0.16 s, others served at once                           |
+| 12 MB JSON body                                     | parsed                         | `413` in 3 ms                                                                                |
+| Filter or sort on `author.email` (relation-omitted) | an oracle (103,666 vs 0)       | `400`                                                                                        |
+| Anonymous query of the drafts                       | drafts with their content      | none                                                                                         |
+| Cached query from a second CORS origin              | the first origin's header      | its own origin                                                                               |
+| `projectVirtualFields` share of the CPU of a query  | ~6%                            | 0.2%                                                                                         |
+| Anonymous listing (`query` without the count)       | 211 req/s (every post)         | 296 req/s (published only, with the new `(status, createdAt, id)` index; 7 req/s without it) |
+| Audit flush wake-ups in 60 s of idle                | 60                             | 0                                                                                            |
 
 Deviations from the stage as planned: the JSON body limit defaults to `10M` in 2.x (`1M` stays the v3 default of D5),
 F37 is left to phase 3, and V3-BUG-01 became a fix rather than a warning: `define` already warned about a duplicate
 name, the loader was what kept the other definition.
 
-| CR           | Fix                                                                                                    |
-|--------------|--------------------------------------------------------------------------------------------------------|
+| CR           | Fix                                                                                                                                                                                                                                 |
+|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | V3-SEC-01    | Filter limits (`maxConditions`, `maxDepth`, `maxListValues`) with a `400 RESOURCE_FILTER_TOO_COMPLEX`; a JSON body limit separate from the upload limit (keeping `100M` for multipart in 2.x); `data` reading a web key fixed (F37) |
-| V3-SEC-02    | The filter and sort schemas of a relation leave out the fields of its `output.omit`                    |
-| V3-SEC-03    | The cache stores an allow list of headers                                                              |
-| V3-SEC-04    | CSV formula escaping (`=`, `+`, `-`, `@`, tab, carriage return prefixed with `'`), the array join bug  |
-| V3-SAMPLE-01 | `cms-api`: anonymous reads restricted to published posts, the view count moved off the read path      |
-| V3-BUG-01    | The loader keeps the definition the context holds (the context already warned about a duplicate name) |
-| V3-PERF-03a  | The related models of the projection resolved once per model (part of V3-PERF-03)                     |
-| V3-PERF-06a  | The audit flush timer runs only while entries are buffered (part of V3-PERF-06)                        |
+| V3-SEC-02    | The filter and sort schemas of a relation leave out the fields of its `output.omit`                                                                                                                                                 |
+| V3-SEC-03    | The cache stores an allow list of headers                                                                                                                                                                                           |
+| V3-SEC-04    | CSV formula escaping (`=`, `+`, `-`, `@`, tab, carriage return prefixed with `'`), the array join bug                                                                                                                               |
+| V3-SAMPLE-01 | `cms-api`: anonymous reads restricted to published posts, the view count moved off the read path                                                                                                                                    |
+| V3-BUG-01    | The loader keeps the definition the context holds (the context already warned about a duplicate name)                                                                                                                               |
+| V3-PERF-03a  | The related models of the projection resolved once per model (part of V3-PERF-03)                                                                                                                                                   |
+| V3-PERF-06a  | The audit flush timer runs only while entries are buffered (part of V3-PERF-06)                                                                                                                                                     |
 
 **Stage 1b: read-only review**, every package through the checklist of section 7, in its order. Findings go into the
 register (section 4) and become CRs. Specific items:
@@ -1328,92 +1332,92 @@ register (section 4) and become CRs. Specific items:
 
 **Stage 1b: done** on `v3/phase-1-review` (pull request into `v3/phase-0-preparation`), one commit per CR:
 
-| CR           | Result                                                                                                  |
-|--------------|---------------------------------------------------------------------------------------------------------|
-| V3-SEC-05    | F8 confirmed and fixed: every provider reports `emailVerified` (Google, Apple, LinkedIn and custom issuers by their claims, GitLab by `confirmed_at`, GitHub, Facebook and X always, Microsoft never); a provider account links to a user without a password only by a verified address (`403 OAUTH2_EMAIL_UNVERIFIED`), and a sign-in marks the email verified only when the provider did. Breaking for the `extractUserInfo` of an application's own provider (`MIGRATION-v3.md` 18) |
-| V3-SEC-07a   | F47 fixed: every uploaded file but a PDF served with a sandboxing CSP; the `Content-Disposition` of the files and the CSV export built per RFC 6266 |
-| V3-SEC-07b   | F48 fixed: the avatar fetched over HTTPS only, never from a local host or a private address literal, through at most 3 checked redirects (the token never sent to a redirect), within 10 s and 5 MB, a raster image only; F54 left for phase 5 |
-| V3-BUG-02    | F46 fixed in `@appweaver/bullmq`, found by the phase 0 seeder; the baselines of phase 0 ran with this fix, which only changes the shutdown |
-| V3-BUG-03    | F52 fixed                                                                                               |
-| V3-BUG-04    | F59, found by the edge cases, fixed: `_ilike` sets the insensitive mode on PostgreSQL only, the other databases compare with their collation |
-| V3-PERF-06b  | F58, found by the probe of phase 0, fixed: the memory queue schedules a pass only for a job, a worker or a delay, and after a pass that started jobs |
-| V3-QA-01     | First part: `sample/cms-api/test/e2e/edge-cases.test.ts` on SQLite. Concurrent creates of a unique value: one `201`, the others `409 DATABASE_UNIQUE_VIOLATION`, none `500`. Two concurrent updates of a field: the last write wins silently (F55); of two fields: both kept. Ties of a sort: paged without a duplicate or a gap (the `id` tie-breaker). `null` and `''` told apart, `_exists` matching `''`. A date with an offset compared by its instant. `_like` insensitive to the ASCII case on SQLite; `_ilike` answered `500` (F59, fixed). A removed role and a disabled user denied at once. A refresh token accepted twice (F11). The other edge cases of the list stay for phase 5, per package, on every database |
-| V3-QA-02     | The installs of `weaver module` and `weaver upgrade` run with the explicit `cwd` of their project; `jest.setup.js` fails a test spawning a package install inside the repository |
-| V3-QA-03     | F40 explained and fixed: the `test` environment of the `redis` module of `@appweaver/create`, and of `cms-api`, `inbox-processor` and `webshop-api`, left the pub/sub on `auto` (Redis), so without a Redis running the SMS of the phone verification waited for its job result forever (F60), failing the 2FA tests after it; it is set to `memory`. The 25 e2e files of `cms-api` pass without Redis (they need the secrets of a `.env`: reCAPTCHA, the OAuth2 clients, the TOTP key) |
-| V3-CLI-06    | `weaver migration new --create-only`                                                                     |
+| CR          | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+|-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| V3-SEC-05   | F8 confirmed and fixed: every provider reports `emailVerified` (Google, Apple, LinkedIn and custom issuers by their claims, GitLab by `confirmed_at`, GitHub, Facebook and X always, Microsoft never); a provider account links to a user without a password only by a verified address (`403 OAUTH2_EMAIL_UNVERIFIED`), and a sign-in marks the email verified only when the provider did. Breaking for the `extractUserInfo` of an application's own provider (`MIGRATION-v3.md` 18)                                                                                                                                                                                                                                         |
+| V3-SEC-07a  | F47 fixed: every uploaded file but a PDF served with a sandboxing CSP; the `Content-Disposition` of the files and the CSV export built per RFC 6266                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| V3-SEC-07b  | F48 fixed: the avatar fetched over HTTPS only, never from a local host or a private address literal, through at most 3 checked redirects (the token never sent to a redirect), within 10 s and 5 MB, a raster image only; F54 left for phase 5                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| V3-BUG-02   | F46 fixed in `@appweaver/bullmq`, found by the phase 0 seeder; the baselines of phase 0 ran with this fix, which only changes the shutdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| V3-BUG-03   | F52 fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| V3-BUG-04   | F59, found by the edge cases, fixed: `_ilike` sets the insensitive mode on PostgreSQL only, the other databases compare with their collation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| V3-PERF-06b | F58, found by the probe of phase 0, fixed: the memory queue schedules a pass only for a job, a worker or a delay, and after a pass that started jobs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| V3-QA-01    | First part: `sample/cms-api/test/e2e/edge-cases.test.ts` on SQLite. Concurrent creates of a unique value: one `201`, the others `409 DATABASE_UNIQUE_VIOLATION`, none `500`. Two concurrent updates of a field: the last write wins silently (F55); of two fields: both kept. Ties of a sort: paged without a duplicate or a gap (the `id` tie-breaker). `null` and `''` told apart, `_exists` matching `''`. A date with an offset compared by its instant. `_like` insensitive to the ASCII case on SQLite; `_ilike` answered `500` (F59, fixed). A removed role and a disabled user denied at once. A refresh token accepted twice (F11). The other edge cases of the list stay for phase 5, per package, on every database |
+| V3-QA-02    | The installs of `weaver module` and `weaver upgrade` run with the explicit `cwd` of their project; `jest.setup.js` fails a test spawning a package install inside the repository                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| V3-QA-03    | F40 explained and fixed: the `test` environment of the `redis` module of `@appweaver/create`, and of `cms-api`, `inbox-processor` and `webshop-api`, left the pub/sub on `auto` (Redis), so without a Redis running the SMS of the phone verification waited for its job result forever (F60), failing the 2FA tests after it; it is set to `memory`. The 25 e2e files of `cms-api` pass without Redis (they need the secrets of a `.env`: reCAPTCHA, the OAuth2 clients, the TOTP key)                                                                                                                                                                                                                                        |
+| V3-CLI-06   | `weaver migration new --create-only`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 The checklist, item by item (R: read in the code, T: covered by a test):
 
-| Item                                                                                  | Result                                     |
-|---------------------------------------------------------------------------------------|--------------------------------------------|
-| Counts and aggregates honor `readRestrictions` (`queryConditions` of every read)      | OK (R)                                     |
-| An included relation honors the policy of its model                                   | F57 → V3-DATA-12 (phase 4, with views)     |
-| Input: JSON bodies (`secure-json-parse` of Fastify), `_like` matched in memory without a regular expression (no ReDoS) | OK (R) |
-| JWT: the algorithm follows the key (RS256 keys, HS for a secret); secret length       | F51 → V3-CONV-04                           |
-| Refresh tokens: stateless, revoked by `logoutAt` only, reusable                       | Known (F11, D5) → V3-CONV-04 (T)           |
-| One-time tokens: stored hashed, single use by an atomic delete                        | OK (R)                                     |
-| Code challenges: the wrong-code counter                                               | F50 → V3-WEB-05                            |
-| TOTP: a code used once per step, by an atomic `lastUsedStep` update                  | OK (R)                                     |
-| A password change or reset revokes the sessions (`logoutAt`)                          | OK (R)                                     |
-| OAuth2: state single use, PKCE per provider, redirect allow list                      | OK, the allow list default is F5           |
-| OAuth2: `email_verified`                                                              | F8 → V3-SEC-05 (fixed, T)                  |
-| MCP OAuth: PKCE `S256` required, exact redirect URI, signed client IDs, `iss`         | OK (R)                                     |
-| Files: path traversal (two barriers of `resolveStoragePath`)                          | OK (R)                                     |
-| Files: content sniffing, inline serving                                               | F47 → V3-SEC-07a (fixed, T), F53           |
-| `sharp`: the default `limitInputPixels` (268 million pixels) applies                  | OK (R)                                     |
-| Outbound: the OAuth2 avatar                                                           | F48 → V3-SEC-07b (fixed, T), F54           |
-| Outbound: the AI endpoints and `weaver-client generate <url>` come from the config and the command line, not from users | OK (R) |
-| Output: Handlebars escapes (the `raw` mode for the text templates only, `cdata` escaped) | OK (R)                                  |
-| Output: problem details of a 5xx in production without the details and the messages of unknown errors | OK (R)                      |
-| Realtime: one-time tickets, connection, subscription, message size and rate limits; no `Origin` check, harmless since a connection authenticates by its ticket, never by a cookie | OK (R) |
-| Abuse: login, 2FA, account and MCP routes rate limited; `export` and `aggregate` only by the global limit | Known (F14) → V3-CONV-02 |
-| Shutdown after a busy period                                                          | F46 → V3-BUG-02 (fixed, T)                 |
-| Idle cost of the in-process queue                                                     | F58 → V3-PERF-06b (fixed, T)               |
-| Logs of a task                                                                        | F49 → V3-CLI-07                            |
+| Item                                                                                                                                                                              | Result                                 |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|
+| Counts and aggregates honor `readRestrictions` (`queryConditions` of every read)                                                                                                  | OK (R)                                 |
+| An included relation honors the policy of its model                                                                                                                               | F57 → V3-DATA-12 (phase 4, with views) |
+| Input: JSON bodies (`secure-json-parse` of Fastify), `_like` matched in memory without a regular expression (no ReDoS)                                                            | OK (R)                                 |
+| JWT: the algorithm follows the key (RS256 keys, HS for a secret); secret length                                                                                                   | F51 → V3-CONV-04                       |
+| Refresh tokens: stateless, revoked by `logoutAt` only, reusable                                                                                                                   | Known (F11, D5) → V3-CONV-04 (T)       |
+| One-time tokens: stored hashed, single use by an atomic delete                                                                                                                    | OK (R)                                 |
+| Code challenges: the wrong-code counter                                                                                                                                           | F50 → V3-WEB-05                        |
+| TOTP: a code used once per step, by an atomic `lastUsedStep` update                                                                                                               | OK (R)                                 |
+| A password change or reset revokes the sessions (`logoutAt`)                                                                                                                      | OK (R)                                 |
+| OAuth2: state single use, PKCE per provider, redirect allow list                                                                                                                  | OK, the allow list default is F5       |
+| OAuth2: `email_verified`                                                                                                                                                          | F8 → V3-SEC-05 (fixed, T)              |
+| MCP OAuth: PKCE `S256` required, exact redirect URI, signed client IDs, `iss`                                                                                                     | OK (R)                                 |
+| Files: path traversal (two barriers of `resolveStoragePath`)                                                                                                                      | OK (R)                                 |
+| Files: content sniffing, inline serving                                                                                                                                           | F47 → V3-SEC-07a (fixed, T), F53       |
+| `sharp`: the default `limitInputPixels` (268 million pixels) applies                                                                                                              | OK (R)                                 |
+| Outbound: the OAuth2 avatar                                                                                                                                                       | F48 → V3-SEC-07b (fixed, T), F54       |
+| Outbound: the AI endpoints and `weaver-client generate <url>` come from the config and the command line, not from users                                                           | OK (R)                                 |
+| Output: Handlebars escapes (the `raw` mode for the text templates only, `cdata` escaped)                                                                                          | OK (R)                                 |
+| Output: problem details of a 5xx in production without the details and the messages of unknown errors                                                                             | OK (R)                                 |
+| Realtime: one-time tickets, connection, subscription, message size and rate limits; no `Origin` check, harmless since a connection authenticates by its ticket, never by a cookie | OK (R)                                 |
+| Abuse: login, 2FA, account and MCP routes rate limited; `export` and `aggregate` only by the global limit                                                                         | Known (F14) → V3-CONV-02               |
+| Shutdown after a busy period                                                                                                                                                      | F46 → V3-BUG-02 (fixed, T)             |
+| Idle cost of the in-process queue                                                                                                                                                 | F58 → V3-PERF-06b (fixed, T)           |
+| Logs of a task                                                                                                                                                                    | F49 → V3-CLI-07                        |
 
 **Gate 1**: the register reviewed, every CR approved, rejected or deferred, and ordered.
 
 ### Phase 2: Toolchain and platform
 
-| Step | CR          | Work                                                                                                    |
-|------|-------------|---------------------------------------------------------------------------------------------------------|
+| Step | CR  | Work |
+|------|-----|------|
 **Entry**: phase 1 closed. TypeScript 5.9, Prisma on the latest 7.x.
 
-| Step | CR          | Work                                                                                                    |
-|------|-------------|---------------------------------------------------------------------------------------------------------|
-| 2.1  | V3-TOOL-02  | Tool check on the TypeScript 7.1 beta: typescript-eslint, `openapi-typescript`, `typebox-codegen`, madge (D12); its result kept v3 on 5.9 |
-| 2.2  | V3-TOOL-01  | Decorator flags removed, `noImplicitAny: true` (108 fixes), on TypeScript 5.9                           |
-| 2.3  | V3-TOOL-03  | `ts-node` replaced by `tsx` in `cli/utils/loader-util.ts`                                               |
-| 2.4  | V3-TOOL-06  | TypeBox 1.x everywhere, one copy; `typebox-codegen` replaced if it cannot follow                        |
-| 2.5  | V3-TOOL-05  | `@appweaver/tooling` (ESLint 10, Prettier, Jest + SWC configs), `weaver lint|format|test`, the scaffold templates on it |
-| 2.6  | V3-TOOL-08  | `@appweaver/skill` and `weaver skill sync`                                                              |
-| 2.7  | V3-SEC-06   | `generate-api-key` replaced; `npm audit` triaged (the `effect` advisory comes with Prisma 7's `@prisma/config`) |
+| Step | CR         | Work                                                                                                                                      |        |                                     |
+|------|------------|-------------------------------------------------------------------------------------------------------------------------------------------|--------|-------------------------------------|
+| 2.1  | V3-TOOL-02 | Tool check on the TypeScript 7.1 beta: typescript-eslint, `openapi-typescript`, `typebox-codegen`, madge (D12); its result kept v3 on 5.9 |        |                                     |
+| 2.2  | V3-TOOL-01 | Decorator flags removed, `noImplicitAny: true` (108 fixes), on TypeScript 5.9                                                             |        |                                     |
+| 2.3  | V3-TOOL-03 | `ts-node` replaced by `tsx` in `cli/utils/loader-util.ts`                                                                                 |        |                                     |
+| 2.4  | V3-TOOL-06 | TypeBox 1.x everywhere, one copy; `typebox-codegen` replaced if it cannot follow                                                          |        |                                     |
+| 2.5  | V3-TOOL-05 | `@appweaver/tooling` (ESLint 10, Prettier, Jest + SWC configs), `weaver lint                                                              | format | test`, the scaffold templates on it |
+| 2.6  | V3-TOOL-08 | `@appweaver/skill` and `weaver skill sync`                                                                                                |        |                                     |
+| 2.7  | V3-SEC-06  | `generate-api-key` replaced; `npm audit` triaged (the `effect` advisory comes with Prisma 7's `@prisma/config`)                           |        |                                     |
 
 **Gate 2**: CI green on TypeScript 5.9 and Prisma 7, its duration compared to E1, every
 sample and every scaffold combination building and passing its e2e tests on its database.
 
 **Implementation** on `v3/phase-2-toolchain` (pull request into `v3/phase-1-review`), one commit per CR:
 
-| CR           | Result                                                                                                  |
-|--------------|---------------------------------------------------------------------------------------------------------|
-| V3-TOOL-02   | The tool check on `7.1.0-beta` below: typescript-eslint, `openapi-typescript`, madge and `typebox-codegen` are not ready for it, so v3 stays on 5.9 (revision 22) |
-| V3-TOOL-01   | The decorator flags removed and `noImplicitAny` on (the symbol marks typed as `ResourceMarks`), for the monorepo, the samples and the scaffolds; `MIGRATION-v3.md` 2. The 7.1 beta was built and tested in this phase, then reverted with its config changes (revision 22) |
-| V3-TOOL-03   | `tsx` (its CommonJS `register`) loads the models of `weaver generate`; the output of `cms-api` and `webshop-api` unchanged |
-| V3-SEC-06    | `generateToken` on `node:crypto`, found weaker than F35 said (F61); `npm audit --omit=dev` clean with `effect` 3.22.5 overridden in the monorepo, the rest in the dev tools only (Jest, autocannon, semantic-release) |
-| V3-TOOL-08   | `@appweaver/skill` (`packages/skill`, the `skill/` of the repository), `weaver skill sync`, run by `weaver upgrade`; a scaffolded project with an agent depends on it; `MIGRATION-v3.md` 21 |
-| V3-TOOL-05   | `@appweaver/tooling` (ESLint 10, typescript-eslint 8.74, Prettier, Jest, SWC, jest-junit) with `eslintConfig`, the Prettier config and the Jest preset; `weaver lint`, `weaver format`, `weaver test` (`bun test` on Bun); the scaffolds and the module packages on it, a scaffolded project installed from the packed packages and its lint, format, unit and e2e tests and build run; the monorepo on ESLint 10; `MIGRATION-v3.md` 3 |
-| V3-TOOL-06   | **Open**, see below                                                                                     |
+| CR         | Result                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+|------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| V3-TOOL-02 | The tool check on `7.1.0-beta` below: typescript-eslint, `openapi-typescript`, madge and `typebox-codegen` are not ready for it, so v3 stays on 5.9 (revision 22)                                                                                                                                                                                                                                                                      |
+| V3-TOOL-01 | The decorator flags removed and `noImplicitAny` on (the symbol marks typed as `ResourceMarks`), for the monorepo, the samples and the scaffolds; `MIGRATION-v3.md` 2. The 7.1 beta was built and tested in this phase, then reverted with its config changes (revision 22)                                                                                                                                                             |
+| V3-TOOL-03 | `tsx` (its CommonJS `register`) loads the models of `weaver generate`; the output of `cms-api` and `webshop-api` unchanged                                                                                                                                                                                                                                                                                                             |
+| V3-SEC-06  | `generateToken` on `node:crypto`, found weaker than F35 said (F61); `npm audit --omit=dev` clean with `effect` 3.22.5 overridden in the monorepo, the rest in the dev tools only (Jest, autocannon, semantic-release)                                                                                                                                                                                                                  |
+| V3-TOOL-08 | `@appweaver/skill` (`packages/skill`, the `skill/` of the repository), `weaver skill sync`, run by `weaver upgrade`; a scaffolded project with an agent depends on it; `MIGRATION-v3.md` 21                                                                                                                                                                                                                                            |
+| V3-TOOL-05 | `@appweaver/tooling` (ESLint 10, typescript-eslint 8.74, Prettier, Jest, SWC, jest-junit) with `eslintConfig`, the Prettier config and the Jest preset; `weaver lint`, `weaver format`, `weaver test` (`bun test` on Bun); the scaffolds and the module packages on it, a scaffolded project installed from the packed packages and its lint, format, unit and e2e tests and build run; the monorepo on ESLint 10; `MIGRATION-v3.md` 3 |
+| V3-TOOL-06 | `typebox` 1.4.7 everywhere, one copy; `typebox-codegen` replaced by an emitter of `weaver generate`; the output of every sample unchanged (below); `MIGRATION-v3.md` 4                                                                                                                                                                                                                                                                 |
 
 The tool check (V3-TOOL-02, D12), kept as the evidence of revision 22:
 
-| Tool                       | On TypeScript 7.1.0-beta                                                                              |
-|----------------------------|-------------------------------------------------------------------------------------------------------|
-| typescript-eslint 8.74     | The classic backend needs `typescript <6.1`: it runs on the 5.9 copy (the root, the nested one of `@appweaver/tooling`). Its tsgo backend is experimental and needs TypeScript 6.0 beside `@typescript/native` |
-| `openapi-typescript` 7.13  | Needs the compiler API (`ts.factory`, the printer): `@appweaver/client` keeps `typescript` 5.9.3 as its dependency, nested in a project on 7.1. TypeScript 7 rejects its CommonJS declarations (`export =` beside named exports), so the client types its values by the ESM ones |
-| `typebox-codegen` 0.11     | `ModelToTypeScript` runs without the compiler API (checked with 7.1 at the root of a project); replaced in V3-TOOL-06 anyway |
-| madge 8                    | Runs on the 5.9 copy                                                                                  |
-| `tsc-watch` 7.2            | Runs the `typescript/bin/tsc` of the project, 7.1, and parses its output (`weaver start --watch`)      |
-| `tsx`, `tsc-alias`, knip   | Need no TypeScript                                                                                    |
+| Tool                      | On TypeScript 7.1.0-beta                                                                                                                                                                                                                                                         |
+|---------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| typescript-eslint 8.74    | The classic backend needs `typescript <6.1`: it runs on the 5.9 copy (the root, the nested one of `@appweaver/tooling`). Its tsgo backend is experimental and needs TypeScript 6.0 beside `@typescript/native`                                                                   |
+| `openapi-typescript` 7.13 | Needs the compiler API (`ts.factory`, the printer): `@appweaver/client` keeps `typescript` 5.9.3 as its dependency, nested in a project on 7.1. TypeScript 7 rejects its CommonJS declarations (`export =` beside named exports), so the client types its values by the ESM ones |
+| `typebox-codegen` 0.11    | `ModelToTypeScript` runs without the compiler API (checked with 7.1 at the root of a project); replaced in V3-TOOL-06 anyway                                                                                                                                                     |
+| madge 8                   | Runs on the 5.9 copy                                                                                                                                                                                                                                                             |
+| `tsc-watch` 7.2           | Runs the `typescript/bin/tsc` of the project, 7.1, and parses its output (`weaver start --watch`)                                                                                                                                                                                |
+| `tsx`, `tsc-alias`, knip  | Need no TypeScript                                                                                                                                                                                                                                                               |
 
 What running the beta needed, all reverted (revision 22): the compiler as the `@typescript/native` alias with the
 classic 5.9 as `typescript` (a peer of `openapi-typescript`, madge and `typebox-codegen` is `^5`, and npm cannot nest a
@@ -1426,70 +1430,106 @@ repository in 1.0 s (11.8 s), the gain left for after v3.
 On 5.9, after the phase: `npm test` 48 s (60 s in E1; 324 suites, 4,983 tests, 89.2% of the branches), the full lint
 under ESLint 10 72 s.
 
-**V3-TOOL-06 (TypeBox 1.x), open**: a spike replacing the imports gave 199 type errors: `Type.Composite` is gone from
-`Type` (29 uses, `Type.Evaluate(Type.Intersect(...))` instead), `TSchema` has no index signature (`$id`, `type`,
-`properties` read in 141 places), `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`, `FormatRegistry` and
-`TypeCompiler` are replaced by `~kind`, the `Type.Is*` guards, `typebox/format` and `typebox/compile`, `Type.Date` is
-gone. TypeBox 1 is ESM only: Node 24 loads it with `require(esm)`, Jest needs the `.mjs` files transformed by SWC.
-`typebox-codegen` reads the `Kind` symbols of 0.x, so `weaver generate --types` needs its own emitter of the registry
-types. The value functions take a context first and report errors in the ajv form, which the config errors print.
-Left as the last step of the phase, on this branch, before gate 2.
+**V3-TOOL-06 (TypeBox 1.x), done**, after the spike recorded here: replacing the imports gave 199 type errors:
+`Type.Composite` is gone from `Type` (29 uses), `TSchema` has no index signature (`$id`, `type`, `properties` read in
+141 places), `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`, `FormatRegistry` and `TypeCompiler` are replaced by
+`~kind`, the `Type.Is*` guards, `typebox/format` and `typebox/compile`, `Type.Date` is gone. The implementation:
+
+| Change                   | How                                                                                                                                                                                                                                                                                                                                                                                                     |
+|--------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `Type.Composite`         | `Composite` of `@appweaver/common`: `Type.Evaluate(Type.Intersect(...))` rebuilt with the given options only, as 0.34 did                                                                                                                                                                                                                                                                               |
+| The keywords of a schema | `SchemaNode` (`TSchema & Record<string, any>`) and `schemaNode()` of `@appweaver/common`, typed where the framework reads them; no module augmentation of TypeBox                                                                                                                                                                                                                                       |
+| `Type.Module`            | TypeBox 1 inlines every reference a module can resolve, which would inline every model into every other in the OpenAPI document and the serializers. `linkSchemas` of `@appweaver/common` keeps the 0.34 shape (`{ $defs, $ref }`, the references kept) and evaluates the `Omit`, `Pick`, `Partial` and `Required` of a reference, which TypeBox 1 defers; `removeComputedKeywords` is no longer needed |
+| `typebox-codegen`        | `cli/generate/schema-to-typescript.ts`, a JSON Schema to TypeScript emitter of the shapes the models produce, after `linkSchemas`                                                                                                                                                                                                                                                                       |
+| `Value.Parse`            | Corrects nothing unless `correctiveParse` is set: the config sections run `Default`, `Convert`, `Clean`, then `Check`                                                                                                                                                                                                                                                                                   |
+| Errors                   | `instancePath` instead of `path`, the ajv messages (`must be integer`), at most 8 (`maxErrors` of TypeBox, a DoS guard kept)                                                                                                                                                                                                                                                                            |
+| Formats                  | TypeBox 1 checks the standard formats itself; `registerSchemaFormats` replaces them with those of the HTTP routes unless an application set its own                                                                                                                                                                                                                                                     |
+| Options                  | The options of a type now override the keywords it builds (`Type.Array(items, { ...schema })` kept the old `items`): the relation inputs leave them out                                                                                                                                                                                                                                                 |
+| Jest                     | TypeBox 1 is ESM only: the monorepo, the samples and the Jest preset of `@appweaver/tooling` compile its `.mjs` with SWC; Node 24 and Bun load it as it is                                                                                                                                                                                                                                              |
+
+Verified: `npm test` (324 suites, 4,983 tests, 89.1% of the branches), `test:typecheck`, lint, format, the circular and
+unused checks; `weaver generate` of every sample writes the same types and Prisma schema as on 0.34, and `weaver openapi`
+of `cms-api` and `webshop-api` the same document (compared key by key against a build of the branch before the change);
+the unit tests of every sample, the end-to-end tests of `cms-api`, `inbox-processor`, `loan-calculator`,
+`reports-worker` and `movies-api-bun` pass. `appweaver.schema.json` writes an enum as an `enum` list. The first test of
+the `cms-api` edge cases timed out at 5 s on the branch before the change too (the schemas of the routes compiled by
+its first requests): its timeout is raised.
 
 ### Phase 3: Conventions and defaults
 
-| Step | CR          | Work                                                                                                    |
-|------|-------------|---------------------------------------------------------------------------------------------------------|
-| 3.1  | V3-CONV-01  | `Duration` and `Size` types on every duration and size key, the units out of the key names             |
-| 3.2  | V3-CONV-02  | `actions` on REST, events and MCP; the bulk flags removed; `weaver routes`                              |
-| 3.3  | V3-CONV-03  | The maintenance job registry, locks, `maintenance.*`, batched deletes                                   |
-| 3.4  | V3-CONV-04  | The defaults table of D5                                                                                |
-| 3.5  | V3-CONV-05  | `database.keepTables`                                                                                   |
-| 3.6  | V3-CONV-06  | `totalCount` default and bounded count, `maxOffset`                                                     |
-| 3.7  | V3-CONV-07  | `aggregate` in one `GROUP BY`, no implicit 7-day window                                                 |
-| 3.8  | V3-COMMON-01 | Array env values: a JSON array accepted, anything ambiguous rejected                                   |
-| 3.9  | V3-CONV-08  | Full names instead of abbreviations (D23), a clean switch without aliases                              |
+| Step | CR           | Work                                                                                       |
+|------|--------------|--------------------------------------------------------------------------------------------|
+| 3.1  | V3-CONV-01   | `Duration` and `Size` types on every duration and size key, the units out of the key names |
+| 3.2  | V3-CONV-02   | `actions` on REST, events and MCP; the bulk flags removed; `weaver routes`                 |
+| 3.3  | V3-CONV-03   | The maintenance job registry, locks, `maintenance.*`, batched deletes                      |
+| 3.4  | V3-CONV-04   | The defaults table of D5                                                                   |
+| 3.5  | V3-CONV-05   | `database.keepTables`                                                                      |
+| 3.6  | V3-CONV-06   | `totalCount` default and bounded count, `maxOffset`                                        |
+| 3.7  | V3-CONV-07   | `aggregate` in one `GROUP BY`, no implicit 7-day window                                    |
+| 3.8  | V3-COMMON-01 | Array env values: a JSON array accepted, anything ambiguous rejected                       |
+| 3.9  | V3-CONV-08   | Full names instead of abbreviations (D23), a clean switch without aliases                  |
 
 **Gate 3**: every package on the conventions; `MIGRATION-v3.md` covers each change.
+
+**Done** on `v3/phase-3-conventions`, one commit per CR, `MIGRATION-v3.md` sections 5 to 12 and 20b written with each.
+Deviations from the steps above:
+
+| CR         | Deviation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| V3-CONV-02 | `weaver routes` (V3-CLI-01) landed with it, reading the routes the server registered (`HttpServer.routes()`)                                                                                                                                                                                                                                                                                                                                                                                                  |
+| V3-CONV-04 | The refresh tokens carry an ID used once through a lock of the `Memory` provider, a reused one signing its user out (`AUTH_REFRESH_TOKEN_REUSED`); `registerPasswordCheck` adds the breached password check of the application, no HIBP client in the framework                                                                                                                                                                                                                                               |
+| V3-CONV-07 | The periods are split by a `CASE` over their starts (two levels, groups of the square root of the periods), not by a date truncation per database: it keeps the periods of any start, month and DST included, and runs the same on the four databases. A `where` is compiled to SQL for the scalar conditions; a relation, JSON or list filter falls back to one Prisma aggregation per period. `step` and `safeIncrement` gave way to `interval` (`'1d'`), `resource.aggregateMaxPeriods` bounds the periods |
+| V3-CONV-08 | The local variables named `geo` and the database names (the `_geo_sync` triggers, the `*Geom` columns) are kept, so an upgraded database needs no migration                                                                                                                                                                                                                                                                                                                                                   |
+
+Verified: `npm test` (335 suites, 5,135 tests), lint, format, the circular and unused checks; the aggregate statement
+answers like the Prisma aggregations on SQLite for seven filters and ranges (`aggregate-sql-util.test.ts`); the
+two-factor and query end-to-end tests of `cms-api`.
 
 ### Phase 4: Data model and API design
 
 Each item starts with an RFC section in this file (the API, the merge and composition rules, the generated types, the
 OpenAPI output, the migration), approved before its code.
 
-| Step | CR          | Work                                                                                                    |
-|------|-------------|---------------------------------------------------------------------------------------------------------|
-| 4.1  | V3-DATA-01  | `extendModel`, `extendService`, `extendPolicy`, `extendRoutes`; duplicates fail                         |
-| 4.2  | V3-DATA-02  | Views: model, routes (registry keyed by model and view), policies, relations, MCP, events, export, filters limited to the view, generated types and client |
-| 4.3  | V3-DATA-03  | `increment` / `decrement` write operations                                                              |
-| 4.4  | V3-DATA-04  | Framework models: optional audit routes, the ApiKey policy without `user!`                              |
-| 4.5  | V3-DATA-05  | Audit off the hot path (D8)                                                                             |
-| 4.6  | V3-WEB-01   | Cache scopes (D7)                                                                                       |
-| 4.7  | V3-WEB-02   | Forced 2FA lifecycle (D6)                                                                               |
-| 4.7b | V3-WEB-03   | Remembered 2FA devices (D6b), with V3-WEB-02                                                            |
-| 4.8  | V3-DATA-07  | SQL migration layer (D22), with `weaver migrate`, `weaver test setup|reset` and `weaver migration reset` |
-| 4.9  | V3-DATA-08  | Index options and generated fields in the model (D22 C), after V3-DATA-07                               |
-| 4.10 | V3-WEB-04   | Response compression (D24): `server.compression`, the `compress` route option, the exclusions         |
+| Step | CR         | Work                                                                                                                                                       |                                     |
+|------|------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|
+| 4.1  | V3-DATA-01 | `extendModel`, `extendService`, `extendPolicy`, `extendRoutes`; duplicates fail                                                                            |                                     |
+| 4.2  | V3-DATA-02 | Views: model, routes (registry keyed by model and view), policies, relations, MCP, events, export, filters limited to the view, generated types and client |                                     |
+| 4.3  | V3-DATA-03 | `increment` / `decrement` write operations                                                                                                                 |                                     |
+| 4.4  | V3-DATA-04 | Framework models: optional audit routes, the ApiKey policy without `user!`                                                                                 |                                     |
+| 4.5  | V3-DATA-05 | Audit off the hot path (D8)                                                                                                                                |                                     |
+| 4.6  | V3-WEB-01  | Cache scopes (D7)                                                                                                                                          |                                     |
+| 4.7  | V3-WEB-02  | Forced 2FA lifecycle (D6)                                                                                                                                  |                                     |
+| 4.7b | V3-WEB-03  | Remembered 2FA devices (D6b), with V3-WEB-02                                                                                                               |                                     |
+| 4.8  | V3-DATA-07 | SQL migration layer (D22), with `weaver migrate`, `weaver test setup                                                                                       | reset` and `weaver migration reset` |
+| 4.9  | V3-DATA-08 | Index options and generated fields in the model (D22 C), after V3-DATA-07                                                                                  |                                     |
+| 4.10 | V3-WEB-04  | Response compression (D24): `server.compression`, the `compress` route option, the exclusions                                                              |                                     |
 
 **Gate 4**: `cms-api` rewritten on views and `extend*` as the showcase; the samples and the scaffolds on the new APIs.
 
 **Implementation** on `v3/phase-4-data-model` (pull request into `v3/phase-3-conventions`), one commit per CR. Each
 item's RFC is the API it shipped with, recorded here; the deviations from the decisions are marked.
 
-| CR         | Result                                                                                                  |
-|------------|---------------------------------------------------------------------------------------------------------|
-| V3-WEB-04  | `@fastify/compress` 9.3.0, `server.compression` (`enabled`, `threshold`, `encodings`, `levels`, `syncThreshold`, `respectNoTransform`), the `compress` route option of `createRoutes` and `registerRoute`; the routes under `security.routePrefix` and `security.account.routePrefix`, the MCP OAuth routes, the MCP endpoint and the realtime routes uncompressed; the request bodies never decompressed. `threshold` and `syncThreshold` are size strings until V3-CONV-01 |
-| V3-DATA-04 | `audit.routes.enabled` (off) and `audit.routes.roles` (`Admin`): read-only `/audit-logs` and `/audit-changes` (`find`, `query`), with the service and the append-only policy of the models; the ApiKey policy denies an anonymous call instead of `user!` |
-| V3-DATA-06 | A call outside of an auth context (neither a request nor `runAs`) is the application's own and skips the policies, `isSystemCall()` of core; `runTestsAsAnonymous()` of `@appweaver/testing` for the tests of the policies; `cms-api` drops its request scope check. `MIGRATION-v3.md` 14 |
-| V3-DATA-03 | `update.operations` of the model (`set`, `increment`, `decrement`) per numeric scalar, `{ field: { increment: n } }` in the update input, a field without `set` left out of the replacement. The view variant comes with V3-DATA-02 |
-| V3-DATA-12 | The included relations and their counts read through the `readRestrictions` (the `query` action) of the related model's policy, a hidden single relation `null` (matched in memory, or one query per related model). `checkAccess` is not called on the included records. `MIGRATION-v3.md` 14b |
-| V3-WEB-01  | One `cache` route option, `true` or `{ scope, ttl, key, skipInvalidation, modelName, relations }`; the `shared` scope refused at startup when a policy read through has `readRestrictions` or `checkAccess`; the `public` scope refused on an authenticated route. The JSON storage instead of flatted was measured (133 µs against 169 µs for 34 KB) and left to phase 6. `MIGRATION-v3.md` 15 |
-| V3-DATA-05 | The diff computed when the batch is written; the buffer drops its oldest entries (`appweaver.audit.dropped`, `appweaver.audit.written`, the `audit` switch of `telemetry.instrumentations`); `audit.writeVia: 'queue'` and `audit.writeWorker`. The acceptance budget is measured in phase 6 |
-| V3-DATA-01 | A duplicate definition fails with `CONTEXT_DEFINITION_DUPLICATE` naming both files; `extendModel`, `extendService`, `extendPolicy` (data) and `extendRoutes` (web), applied once every resource is loaded. Deviation: without a service, policy or routes to extend, the extension creates them. `createAuthModel` keeps its API. `MIGRATION-v3.md` 13 |
-| V3-WEB-02  | The `enroll` scope, `forcedRoles`, `gracePeriod` with `forcedSince`, the default method only with its verified channel, `DELETE /2fa/users/:id` (`resetRoles`), the startup check. Deviations: `forced` stays a boolean beside `forcedRoles`, since a union key cannot be flattened into the env; the recovery codes are not issued on the first method (the route of D6 5. exists already); after enrolling, the client signs in again. `MIGRATION-v3.md` 16 |
-| V3-WEB-03, V3-DATA-02, V3-DATA-07, V3-DATA-08, V3-DATA-11 | **Open**: the remembered devices need the `TrustedDevice` model (a regeneration of the framework schema and the samples' databases); the views, the SQL migration layer, the index options and `If-Match` are the next steps of the phase |
+| CR         | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| V3-WEB-04  | `@fastify/compress` 9.3.0, `server.compression` (`enabled`, `threshold`, `encodings`, `levels`, `syncThreshold`, `respectNoTransform`), the `compress` route option of `createRoutes` and `registerRoute`; the routes under `security.routePrefix` and `security.account.routePrefix`, the MCP OAuth routes, the MCP endpoint and the realtime routes uncompressed; the request bodies never decompressed. `threshold` and `syncThreshold` are size strings until V3-CONV-01                                                                                                                                                                                                 |
+| V3-DATA-04 | `audit.routes.enabled` (off) and `audit.routes.roles` (`Admin`): read-only `/audit-logs` and `/audit-changes` (`find`, `query`), with the service and the append-only policy of the models; the ApiKey policy denies an anonymous call instead of `user!`                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| V3-DATA-06 | A call outside of an auth context (neither a request nor `runAs`) is the application's own and skips the policies, `isSystemCall()` of core; `runTestsAsAnonymous()` of `@appweaver/testing` for the tests of the policies; `cms-api` drops its request scope check. `MIGRATION-v3.md` 14                                                                                                                                                                                                                                                                                                                                                                                    |
+| V3-DATA-03 | `update.operations` of the model (`set`, `increment`, `decrement`) per numeric scalar, `{ field: { increment: n } }` in the update input, a field without `set` left out of the replacement. The view variant comes with V3-DATA-02                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| V3-DATA-12 | The included relations and their counts read through the `readRestrictions` (the `query` action) of the related model's policy, a hidden single relation `null` (matched in memory, or one query per related model). `checkAccess` is not called on the included records. `MIGRATION-v3.md` 14b                                                                                                                                                                                                                                                                                                                                                                              |
+| V3-WEB-01  | One `cache` route option, `true` or `{ scope, ttl, key, skipInvalidation, modelName, relations }`; the `shared` scope refused at startup when a policy read through has `readRestrictions` or `checkAccess`; the `public` scope refused on an authenticated route. The JSON storage instead of flatted was measured (133 µs against 169 µs for 34 KB) and left to phase 6. `MIGRATION-v3.md` 15                                                                                                                                                                                                                                                                              |
+| V3-DATA-05 | The diff computed when the batch is written; the buffer drops its oldest entries (`appweaver.audit.dropped`, `appweaver.audit.written`, the `audit` switch of `telemetry.instrumentations`); `audit.writeVia: 'queue'` and `audit.writeWorker`. The acceptance budget is measured in phase 6                                                                                                                                                                                                                                                                                                                                                                                 |
+| V3-DATA-01 | A duplicate definition fails with `CONTEXT_DEFINITION_DUPLICATE` naming both files; `extendModel`, `extendService`, `extendPolicy` (data) and `extendRoutes` (web), applied once every resource is loaded. Deviation: without a service, policy or routes to extend, the extension creates them. `createAuthModel` keeps its API. `MIGRATION-v3.md` 13                                                                                                                                                                                                                                                                                                                       |
+| V3-WEB-02  | The `enroll` scope, `forcedRoles`, `gracePeriod` with `forcedSince`, the default method only with its verified channel, `DELETE /2fa/users/:id` (`resetRoles`), the startup check. Deviations: `forced` stays a boolean beside `forcedRoles`, since a union key cannot be flattened into the env; the recovery codes are not issued on the first method (the route of D6 5. exists already); after enrolling, the client signs in again. `MIGRATION-v3.md` 16                                                                                                                                                                                                                |
+| V3-WEB-03  | `security.account.twoFactor.rememberDevice` (`enabled`, `ttl`, `maxDevices`, `rotate`), the `TrustedDevice` model (with the 2FA models), `verify { rememberDevice }`, the `deviceToken` of `/exchange-token` and of a skipped `login`, `/two-factor/devices`, `TrustedDeviceService`. A device is no longer trusted after `logoutAt` moves (logout, password change and reset), and is forgotten on a method change, a 2FA reset or the user disabled. Deviation: the audit log records the device events as the requests of their routes, no entry of their own. `MIGRATION-v3.md` 16b                                                                                      |
+| V3-DATA-11 | `ETag` (the quoted `updatedAt`) on the single-record responses, `If-Match` on `PATCH`, `PUT` and `DELETE /:id` and `ifMatch` of `update`, `replace` and `delete`: `412 RESOURCE_PRECONDITION_FAILED`, the read `updatedAt` in the condition of the write. Opt-in: a request without it writes as before                                                                                                                                                                                                                                                                                                                                                                      |
+| V3-DATA-07 | `database.sqlDirPath` (`./database/sql`), versioned and repeatable (`functions/`, `columns/`, `indexes/`, `views/`, `triggers/`) files per database, the `SqlMigration` model (`_sql_migrations`), `weaver migrate [--fix-checksums]`, `weaver migration new --sql [--database]`, applied by `test setup`, `test reset` and `migration reset`, the `sql` of the module manifests, and the drop guard of `migration new` and `migration check`. The client of the build applies them, so a project builds before migrating                                                                                                                                                    |
+| V3-DATA-08 | Index definitions (`fields`, `type`, `ops`, `where`, `name`, `expression`), the expression indexes in the generated `indexes/generated.sql`. Generated columns as a `generatedColumns` key, not a scalar type (they never reach the API): the generated `columns/generated.sql` adds them, and `weaver generate` declares them once the database has them, with the expression read back by `prisma db pull`, which E14 showed Prisma needs verbatim; an index of the column is declared by its name. PostgreSQL only. `webshop-api` searches its products by one                                                                                                            |
+| V3-DATA-02 | `views` of the model (`read` with `audit`, `write` with `operations`), the schemas and types of a view, `createRoutes({ view })`, `createPolicy({ view })` composed with the model's (`runInView`, `currentView`), a relation `output.view`, the MCP tools of the routes of a view. Deviations: a relation through a view is the output of the model minus the fields the view leaves out (the `omit` mechanism), so the serializer of a nullable relation stays a reference; the resource events of a view stay on the routes of the model (`events` is refused on a view), a second bridge of the gateway left for later. `cms-api` serves its public posts through a view |
 
-The `cms-api` end-to-end suite passes on SQLite (25 files, 180 tests, with dummy `.env` secrets); its string id test
-now pins a published post, the draft one included as `null` for an anonymous read (V3-DATA-12).
+The `cms-api` end-to-end suite passes on SQLite (26 files, 185 tests, with dummy `.env` secrets); its string id test
+now pins a published post, the draft one included as `null` for an anonymous read (V3-DATA-12). After the merge of
+phase 3: `npm test` (352 suites, 5,297 tests), the end-to-end suites of `cms-api` (SQLite), `webshop-api`
+(PostgreSQL with TimescaleDB), `helpdesk-api` (MariaDB) and `movies-api-bun` pass.
 
 ### Phase 5: Module-by-module
 
@@ -1499,27 +1539,31 @@ ticked.
 **Implementation** on `v3/phase-5-modules` (pull request into `v3/phase-4-data-model`), one commit per CR, the CRs of
 phase 1b first:
 
-| CR          | Result                                                                                                   |
-|-------------|----------------------------------------------------------------------------------------------------------|
-| V3-CORE-01  | `JobResults.wait` bounded by `queue.waitTimeout` (30 s) or its `timeout` option, the subscription included, failing with the new `QUEUE_JOB_TIMEOUT` (504); a subscription that never came is attempted again by the next call |
-| V3-CLI-07   | `weaver run <task>` leaves the framework logs to `log.level` and `log.levels`; the other commands and the task list stay silent |
-| V3-WEB-05   | The database security store writes a failed validation only over the state it read (its expiration moved back a millisecond as the version) and validates again over a concurrent one; the memory store validates under a lock of the `Memory`. Every wrong code of parallel guesses is counted |
-| V3-WEB-06   | The avatar download resolves the host itself, refuses it when any address is private, and connects to the checked address (an undici `Agent` with its `lookup`, `undici` 7.30.2 as Node 24 bundles), so a second resolution cannot rebind it |
-| V3-DATA-10  | The type of an upload read from its first 512 bytes (images, PDF, archives, media, executables, HTML and SVG): a contradicting content rejected with `FILE_UNSUPPORTED_TYPE`, `application/octet-stream` taking the content's type, a container keeping its declared name, a content without a signature its declared type |
-| V3-MCP-01, V3-CLIENT-01..03 | **Open**, with the package reviews of section 7 (gate 5 per package) |
+| CR           | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| V3-CORE-01   | `JobResults.wait` bounded by `queue.waitTimeout` (30 s) or its `timeout` option, the subscription included, failing with the new `QUEUE_JOB_TIMEOUT` (504); a subscription that never came is attempted again by the next call                                                                                                                                                                                                                                                                                                                                                                                                |
+| V3-CLI-07    | `weaver run <task>` leaves the framework logs to `log.level` and `log.levels`; the other commands and the task list stay silent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| V3-WEB-05    | The database security store writes a failed validation only over the state it read (its expiration moved back a millisecond as the version) and validates again over a concurrent one; the memory store validates under a lock of the `Memory`. Every wrong code of parallel guesses is counted                                                                                                                                                                                                                                                                                                                               |
+| V3-WEB-06    | The avatar download resolves the host itself, refuses it when any address is private, and connects to the checked address (an undici `Agent` with its `lookup`, `undici` 7.30.2 as Node 24 bundles), so a second resolution cannot rebind it                                                                                                                                                                                                                                                                                                                                                                                  |
+| V3-DATA-10   | The type of an upload read from its first 512 bytes (images, PDF, archives, media, executables, HTML and SVG): a contradicting content rejected with `FILE_UNSUPPORTED_TYPE`, `application/octet-stream` taking the content's type, a container keeping its declared name, a content without a signature its declared type                                                                                                                                                                                                                                                                                                    |
+| V3-MCP-01    | The protocol `2026-07-28` beside `2025-11-25`, `2025-06-18` and `2025-03-26`: a stateless client sends its version with every request, in the `MCP-Protocol-Version` header (`400` when unsupported) or the `io.modelcontextprotocol/protocolVersion` key of `_meta` (a JSON-RPC `-32602` error listing the supported versions), without `initialize`, which older clients keep. `iss` was already sent and advertised (RFC 9207)                                                                                                                                                                                             |
+| V3-CLIENT-01 | The types in their own file by default (`client.types.ts`, `<output>.types.ts`), re-exported by the client; a single file when `--types-path` is the output path                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| V3-CLIENT-02 | A resource client lists its omitted operations, or its used ones (`{ only: [...] }`) when shorter; the file and time series operations of a model without them are left out by `InapplicableOperations` of the library, the module type holding only the kinds of types the resource has                                                                                                                                                                                                                                                                                                                                      |
+| V3-CLIENT-03 | The types of a resource equal to another one derived from it (`Replace` and `RelationCreate` as `Create`, `Update` as `Partial<Create>`, `Multiple` as `Single` or `Omit<Single, ...>`, `ExportRequest` as `Pick<QueryRequest, ...>`), `paths` keeping the custom routes only and the error codes of the others (`routeErrors`, the shared sets named once), doc comments opt-in (`--comments`). `movies-client.ts`: 7,429 lines to 2,276 (143 + 2,133); the 129 shared types and the 69 `RouteErrorCode`s mutually assignable to the old ones; the type check of the sample examples 0.32 s to 0.28 s, 11,867 types to 5,826 |
+| V3-QA-01     | The rest of the edge cases, each with a test where none existed: a deleted role in use, a unicode file name kept and served in UTF-8, a time series point written late (the contract suite of every driver). Already covered: the bulk rollback, the cascades of a deleted user, the soft deleted relations, the failed upload removing its stored files, the antimeridian, the refresh reuse. Left out: `in` lists beyond 2,100 on SQL Server and `SIGTERM` during a transaction, which need the database servers and the process harness of phase 6                                                                         |
 
 ### Phase 6: Performance
 
-| Step | CR          | Work                                                                         | Target (SQLite 100k unless noted)           |
-|------|-------------|------------------------------------------------------------------------------|---------------------------------------------|
-| 6.1  | V3-PERF-03  | Projection compiled once per model and view, one pass per record             | `projectVirtualFields` out of the top 20 functions |
-| 6.2  | V3-PERF-04  | The find+count `$transaction` measured and dropped where it only adds cost; bounded count | `query` with count < 15 ms     |
-| 6.3  | V3-PERF-05  | Full-text search mode; relation filter SQL and the indexes of implicit many-to-many tables | text search < 20 ms with FTS     |
-| 6.4  | V3-PERF-06  | Timers only while there is work; bounded collections                         | 0 wake-ups in 60 s of idle from the framework |
-| 6.5  | V3-PERF-07  | `server.requestTimeout`; SQLite production guidance                          | documented                                  |
-| 6.6  | V3-PERF-08  | Idle heap broken down (heap snapshot), duplicated schemas removed            | idle heap -30% (from 119 MB)                |
-| 6.7  | V3-PERF-09  | Every sample's scenario on its own database, against phase 0                 | no regression; budgets per scenario         |
-| 6.8  | V3-PERF-10  | Cached responses stored compressed, one variant per negotiated encoding (D24) | the cached scenario of E2 compressed within 10% of uncompressed |
+| Step | CR         | Work                                                                                       | Target (SQLite 100k unless noted)                               |
+|------|------------|--------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| 6.1  | V3-PERF-03 | Projection compiled once per model and view, one pass per record                           | `projectVirtualFields` out of the top 20 functions              |
+| 6.2  | V3-PERF-04 | The find+count `$transaction` measured and dropped where it only adds cost; bounded count  | `query` with count < 15 ms                                      |
+| 6.3  | V3-PERF-05 | Full-text search mode; relation filter SQL and the indexes of implicit many-to-many tables | text search < 20 ms with FTS                                    |
+| 6.4  | V3-PERF-06 | Timers only while there is work; bounded collections                                       | 0 wake-ups in 60 s of idle from the framework                   |
+| 6.5  | V3-PERF-07 | `server.requestTimeout`; SQLite production guidance                                        | documented                                                      |
+| 6.6  | V3-PERF-08 | Idle heap broken down (heap snapshot), duplicated schemas removed                          | idle heap -30% (from 119 MB)                                    |
+| 6.7  | V3-PERF-09 | Every sample's scenario on its own database, against phase 0                               | no regression; budgets per scenario                             |
+| 6.8  | V3-PERF-10 | Cached responses stored compressed, one variant per negotiated encoding (D24)              | the cached scenario of E2 compressed within 10% of uncompressed |
 
 **Gate 6**: the budgets met or each miss explained in this file.
 
@@ -1527,15 +1571,15 @@ phase 1b first:
 a 4 vCPU container (Node 24.22.3, SQLite through `better-sqlite3`, a local Redis 7 and PostgreSQL 16, no Docker), so the
 absolute numbers differ from the phase 0 machine; the comparisons below are runs of the same container.
 
-| CR          | Result                                                                                                   |
-|-------------|----------------------------------------------------------------------------------------------------------|
-| V3-PERF-03  | A projection plan per model (its virtual values, its relation and file fields), compiled on first use and keyed by the linked schema; one pass per record replaces the soft delete pass and the virtual pass (`projectReadRecord`, `hideDeletedRelations` removed). A post with an author, a category and two tags: 5.4-6.0 µs down to 1.6 µs a record (micro-benchmark, 100 records a page). The nested records are projected before the virtual fields of their parent. The CPU profile of the target is left to the views (V3-DATA-02), which change the plan again |
-| V3-PERF-04  | Measured at 100k posts: the batch `$transaction` around the page and the count costs 0.1 ms on PostgreSQL against two parallel queries, and nothing beyond the noise on SQLite, so it stays (the page and the count stay consistent). The real cost was the bounded count: Prisma orders a count with a `take` by id, so SQLite read every match and sorted it (139 ms); counted in the order of the page, it stops at the limit along the index of the sort (23 ms; 2 ms either way on PostgreSQL). `query-count`: 6.3 → 34.6 req/s (1 connection), 4.8 → 38 (20). **Miss**: the target of 15 ms; the scenario's `title <> random` filter reads every row it counts (27 ms p50), the same count without it takes 18 ms |
-| V3-PERF-06  | The probe of `cms-api` (60 s idle): 0 wake-ups from the framework, against 60 from the audit flush in E5 (V3-DATA-05 starts its timer with the first entry). The 13 left are BullMQ's lock renewal (8, every `lockRenewTime / 2`, always on), its stalled check (2), the cron job of the sample (1) and Node (2): BullMQ internals needed for the recovery of a stalled job, not changed. The bounded collections review is left to the module reviews of phase 5 |
-| V3-PERF-07  | `server.requestTimeout` (60 s, `0` for none) on the `handlerTimeout` of Fastify 5.12, answering `503 REQUEST_TIMEOUT` and aborting `request.signal`; `server.transferTimeout` (an hour) for the file downloads, uploads, exports and static files; the `timeout` route option. The work is not cancelled (Prisma takes no signal, a SQLite query blocks until it ends), which the new "SQLite in production" section of `skill/references/database.md` explains with the numbers of `cms-api`. `MIGRATION-v3.md` 20 |
-| V3-PERF-10  | The miss of a cached route compresses the payload once in the negotiated encoding and stores it with the entry; the first hit in another encoding stores a variant under its own key (ending like the entry's, so the invalidation removes it), bound to the entry by an ID and expiring with it. `query-cached-gzip` (new scenario): 719 req/s against 845 uncompressed with 1 connection (-15%, both under 1 ms p50), 1,443 against 1,444 with 20: within the budget under load |
-| Found      | The bot check of the auth routes replaced their `4xx`/`5xx` responses instead of merging them: `/auth/login` documented neither `AUTH_INVALID_CREDENTIALS` nor `AUTH_PASSWORD_DISABLED` (fixed, its own commit). The client of `movies-api-bun` is regenerated, with the v3 changes so far |
-| V3-PERF-05, V3-PERF-08, V3-PERF-09, V3-SAMPLE-02 | **Open**: the full-text mode and the many-to-many indexes (`query-text-search` stays at 5 req/s, 184 ms), the heap breakdown (121 MB idle, unchanged from E5), and the samples on PostgreSQL, MySQL and SQL Server, which need the Docker services of their compose files (not available in this environment) |
+| CR                                               | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+|--------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| V3-PERF-03                                       | A projection plan per model (its virtual values, its relation and file fields), compiled on first use and keyed by the linked schema; one pass per record replaces the soft delete pass and the virtual pass (`projectReadRecord`, `hideDeletedRelations` removed). A post with an author, a category and two tags: 5.4-6.0 µs down to 1.6 µs a record (micro-benchmark, 100 records a page). The nested records are projected before the virtual fields of their parent. The CPU profile of the target is left to the views (V3-DATA-02), which change the plan again                                                                                                                                                  |
+| V3-PERF-04                                       | Measured at 100k posts: the batch `$transaction` around the page and the count costs 0.1 ms on PostgreSQL against two parallel queries, and nothing beyond the noise on SQLite, so it stays (the page and the count stay consistent). The real cost was the bounded count: Prisma orders a count with a `take` by id, so SQLite read every match and sorted it (139 ms); counted in the order of the page, it stops at the limit along the index of the sort (23 ms; 2 ms either way on PostgreSQL). `query-count`: 6.3 → 34.6 req/s (1 connection), 4.8 → 38 (20). **Miss**: the target of 15 ms; the scenario's `title <> random` filter reads every row it counts (27 ms p50), the same count without it takes 18 ms |
+| V3-PERF-06                                       | The probe of `cms-api` (60 s idle): 0 wake-ups from the framework, against 60 from the audit flush in E5 (V3-DATA-05 starts its timer with the first entry). The 13 left are BullMQ's lock renewal (8, every `lockRenewTime / 2`, always on), its stalled check (2), the cron job of the sample (1) and Node (2): BullMQ internals needed for the recovery of a stalled job, not changed. The bounded collections review is left to the module reviews of phase 5                                                                                                                                                                                                                                                       |
+| V3-PERF-07                                       | `server.requestTimeout` (60 s, `0` for none) on the `handlerTimeout` of Fastify 5.12, answering `503 REQUEST_TIMEOUT` and aborting `request.signal`; `server.transferTimeout` (an hour) for the file downloads, uploads, exports and static files; the `timeout` route option. The work is not cancelled (Prisma takes no signal, a SQLite query blocks until it ends), which the new "SQLite in production" section of `skill/references/database.md` explains with the numbers of `cms-api`. `MIGRATION-v3.md` 20                                                                                                                                                                                                     |
+| V3-PERF-10                                       | The miss of a cached route compresses the payload once in the negotiated encoding and stores it with the entry; the first hit in another encoding stores a variant under its own key (ending like the entry's, so the invalidation removes it), bound to the entry by an ID and expiring with it. `query-cached-gzip` (new scenario): 719 req/s against 845 uncompressed with 1 connection (-15%, both under 1 ms p50), 1,443 against 1,444 with 20: within the budget under load                                                                                                                                                                                                                                       |
+| Found                                            | The bot check of the auth routes replaced their `4xx`/`5xx` responses instead of merging them: `/auth/login` documented neither `AUTH_INVALID_CREDENTIALS` nor `AUTH_PASSWORD_DISABLED` (fixed, its own commit). The client of `movies-api-bun` is regenerated, with the v3 changes so far                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| V3-PERF-05, V3-PERF-08, V3-PERF-09, V3-SAMPLE-02 | **Open**: the full-text mode and the many-to-many indexes (`query-text-search` stays at 5 req/s, 184 ms), the heap breakdown (121 MB idle, unchanged from E5), and the samples on PostgreSQL, MySQL and SQL Server, which need the Docker services of their compose files (not available in this environment)                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 `cms-api` at 100k posts on the phase 6 code (`npm run samples:manage -- load cms-api -- --size 100k --connections 1,20`):
 
@@ -1560,14 +1604,14 @@ V3-CONV-07.
 
 ### Phase 7: AI workflow, docs and migration
 
-| Step | CR          | Work                                                                                                    |
-|------|-------------|---------------------------------------------------------------------------------------------------------|
-| 7.1  | V3-DOC-02   | `SKILL.md` < 5k tokens; the references split per module; `configuration.md` generated from the schema |
-| 7.2  | V3-DOC-03   | `AGENTS.md` < 8k tokens; details in `docs/contributing/*.md`                                            |
-| 7.3  | V3-DOC-04   | Agent benchmark: fixed tasks on a scaffolded project (a model with relations and routes, a view, a role and its policy, a maintenance job, a realtime channel, an MCP tool), counting turns, tokens and errors, before and after |
-| 7.4  | V3-CLI-02..04 | `weaver doctor`, `weaver resource new`, `--json` output                                               |
-| 7.5  | V3-DOC-05   | `MIGRATION-v3.md` complete: every breaking change with its before and after; `weaver upgrade` unchanged (versions and skill files) |
-| 7.6  | V3-DOC-01   | Comments cleanup, package by package                                                                    |
+| Step | CR            | Work                                                                                                                                                                                                                             |
+|------|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 7.1  | V3-DOC-02     | `SKILL.md` < 5k tokens; the references split per module; `configuration.md` generated from the schema                                                                                                                            |
+| 7.2  | V3-DOC-03     | `AGENTS.md` < 8k tokens; details in `docs/contributing/*.md`                                                                                                                                                                     |
+| 7.3  | V3-DOC-04     | Agent benchmark: fixed tasks on a scaffolded project (a model with relations and routes, a view, a role and its policy, a maintenance job, a realtime channel, an MCP tool), counting turns, tokens and errors, before and after |
+| 7.4  | V3-CLI-02..04 | `weaver doctor`, `weaver resource new`, `--json` output                                                                                                                                                                          |
+| 7.5  | V3-DOC-05     | `MIGRATION-v3.md` complete: every breaking change with its before and after; `weaver upgrade` unchanged (versions and skill files)                                                                                               |
+| 7.6  | V3-DOC-01     | Comments cleanup, package by package                                                                                                                                                                                             |
 
 ### Phase 8: Release — see section 10.
 
@@ -1700,91 +1744,92 @@ V3-PROC-01, V3-PROC-02, V3-PERF-01, V3-PERF-02, V3-TOOL-00. **Done in phase 1** 
 phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v3/phase-2-toolchain`): V3-TOOL-01
 (the config cleanup, TypeScript staying 5.9), V3-TOOL-02, V3-TOOL-03, V3-TOOL-05, V3-TOOL-08, V3-SEC-06; V3-TOOL-06 open. **Done in phase 4** (`v3/phase-4-data-model`): V3-WEB-04, V3-DATA-04,
 V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
-(`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10. **Done in phase 6**
-(`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07, V3-PERF-10. Effort: S < 1 day, M days, L a week, XL more.
+(`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10, V3-MCP-01, V3-CLIENT-01..03,
+V3-QA-01 (the rest). **Done in phase 6** (`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07,
+V3-PERF-10. Effort: S < 1 day, M days, L a week, XL more.
 
-| ID            | Title                                                                    | Phase | Prio | Effort | Breaking       |
-|---------------|--------------------------------------------------------------------------|-------|------|--------|----------------|
-| V3-PROC-01    | Stacked phase pull requests into `main` (section 2)                     | 0     | P1   | S      | No             |
-| V3-PROC-02    | `MIGRATION-v3.md`                                                        | 0     | P1   | S      | No             |
-| V3-PERF-01    | Load-test harness and baselines of every sample                          | 0     | P1   | M      | No             |
-| V3-PERF-02    | Idle and memory probe, soak test                                         | 0     | P1   | S      | No             |
-| V3-TOOL-00    | `knip` and `osv-scanner` in CI                                           | 0     | P2   | S      | No             |
-| V3-SEC-01     | Filter complexity limits, JSON body limit (F1, F37)                      | 1     | P0   | M      | 2.x: no; v3 defaults |
-| V3-SEC-02     | Relation `output.omit` fields not filterable (F2)                        | 1     | P0   | S      | Rejects such filters |
-| V3-SEC-03     | Cached responses replay only allowed headers (F3)                        | 1     | P0   | S      | No             |
-| V3-SEC-04     | CSV formula escaping, array join (F7)                                    | 1     | P0   | S      | No             |
-| V3-SAMPLE-01  | `cms-api`: published posts only, no write on read (F4)                   | 1     | P0   | S      | Sample only    |
-| V3-BUG-01     | The loader follows the context's definitions (F9)                        | 1     | P1   | S      | No             |
-| V3-SEC-05     | OAuth providers: `email_verified` everywhere (F8)                        | 1     | P1   | S      | Maybe          |
-| V3-SEC-07     | Findings of the security checklist, one CR each                          | 1     | -    | -      | Per finding    |
-| V3-QA-01      | Edge case suite                                                          | 1     | P1   | L      | Per finding    |
-| V3-QA-02      | Tests never install packages in the repository (F32)                     | 1     | P1   | S      | No             |
-| V3-QA-03      | The two failing `cms-api` 2FA e2e tests (F40)                            | 1     | P1   | S      | No             |
-| V3-SAMPLE-02  | Query plans of every sample's policies checked by the load scenarios (F41) | 6   | P2   | S      | No             |
-| V3-TOOL-01    | Config cleanup, `noImplicitAny` (F30, F31); TypeScript stays 5.9         | 2     | P1   | M      | Projects       |
-| V3-TOOL-02    | Tool check on TypeScript 7.1 (kept v3 on 5.9)                            | 2     | P1   | S      | No             |
-| V3-TOOL-03    | `tsx` instead of `ts-node` (F29)                                         | 2     | P1   | S      | No             |
-| V3-TOOL-05    | `@appweaver/tooling`, `weaver lint|format|test`, ESLint 10               | 2     | P1   | M      | Projects       |
-| V3-TOOL-06    | TypeBox 1.x (F27)                                                        | 2     | P1   | L      | Yes            |
-| V3-TOOL-08    | `@appweaver/skill`, `weaver skill sync`                                  | 2     | P1   | M      | No             |
-| V3-SEC-06     | `generate-api-key` replaced, audit triage (F35)                          | 2     | P2   | S      | No             |
-| V3-CONV-01    | `Duration` and `Size` (F17)                                              | 3     | P1   | L      | Yes            |
-| V3-CONV-02    | `actions` everywhere, bulk flags removed, `weaver routes` (F14)          | 3     | P1   | M      | Yes            |
-| V3-CONV-03    | Maintenance job registry (F16)                                           | 3     | P1   | M      | Yes (keys)     |
-| V3-CONV-04    | Secure defaults (F5, F6, F11, F38, F51)                                  | 3     | P1   | M      | Yes            |
-| V3-CONV-05    | `database.keepTables` (F18)                                              | 3     | P2   | S      | Yes            |
-| V3-CONV-06    | `totalCount` default, bounded count, `maxOffset` (F19)                   | 3     | P1   | S      | Yes            |
-| V3-CONV-07    | `aggregate` in one `GROUP BY`, no implicit window (F20)                  | 3     | P1   | M      | Yes            |
-| V3-CONV-08    | Full names: `geo` to `spatial`, `2fa` to `twoFactor`, `OTT`, `SEP`, CLI aliases (D23, F45) | 3 | P1 | M | Yes |
-| V3-COMMON-01  | Array env values (F36)                                                   | 3     | P2   | S      | No             |
-| V3-DATA-01    | `extend*`, duplicates fail (F9)                                          | 4     | P1   | L      | Duplicates fail |
-| V3-DATA-02    | Model views (F13, F2)                                                    | 4     | P1   | XL     | No (additive)  |
-| V3-DATA-03    | `increment` / `decrement`                                                | 4     | P1   | M      | No             |
-| V3-DATA-04    | Framework models: audit routes, ApiKey policy                            | 4     | P2   | S      | No             |
-| V3-DATA-05    | Audit off the hot path (F25, F26)                                        | 4     | P1   | M      | No             |
-| V3-DATA-07    | SQL migration layer: `database/sql`, per-database variants, repeatable files, `SqlMigration` tracking, module SQL, drop guard (D22, F42) | 4 | P1 | L | No (additive) |
-| V3-DATA-08    | Index `type`/`ops`/`where`/expression and generated fields in the model (D22 C) | 4 | P2 | M | No |
-| V3-CLI-06     | `weaver migration new --create-only` (D22 A; also a 2.x minor)           | 1     | P2   | S      | No             |
-| V3-BUG-02     | A BullMQ worker reconnecting its blocking connection is closed with force (F46) | 1 | P0   | S      | No             |
-| V3-SEC-07a    | Uploaded files served with a sandboxing CSP, RFC 6266 file names (F47)   | 1     | P0   | S      | No             |
-| V3-SEC-07b    | OAuth2 avatar fetched from public HTTPS URLs only, within limits (F48)    | 1     | P0   | S      | No             |
-| V3-BUG-03     | The redirect of a download named after the file (F52)                    | 1     | P2   | S      | No             |
-| V3-CLI-07     | `weaver run` logs like the application (F49)                             | 5     | P1   | S      | No             |
-| V3-WEB-05     | An atomic wrong-code counter of the code challenges (F50)                | 5     | P2   | S      | No             |
-| V3-WEB-06     | The avatar guard resolves the host and pins the checked address (F54)    | 5     | P2   | S      | No             |
-| V3-DATA-10    | The type of an upload read from its first bytes (F53)                    | 5     | P2   | M      | Maybe          |
-| V3-DATA-11    | Optimistic concurrency: `If-Match` with `updatedAt` on the updates (F55) | 4     | P2   | M      | No (opt-in)    |
-| V3-DATA-12    | Included relations filtered by the read restrictions of their policy, with views (F57) | 4 | P1 | M  | Yes (fewer rows) |
-| V3-PERF-06b   | The memory queue idle without a timer (F58)                              | 1     | P0   | S      | No             |
-| V3-BUG-04     | `_ilike` on every database (F59)                                         | 1     | P1   | S      | No             |
-| V3-CORE-01    | A timeout on `JobResults.wait` and the pub/sub subscription (F60)        | 5     | P1   | S      | No             |
-| V3-DATA-06    | A system context for the application's own calls, distinct from anonymous (F39) | 4 | P1 | M      | Yes            |
-| V3-WEB-01     | Cache scopes, key once, JSON storage (F15, F22)                          | 4     | P1   | M      | Yes (config)   |
-| V3-WEB-02     | Forced 2FA lifecycle (F12)                                               | 4     | P1   | L      | Yes            |
-| V3-WEB-03     | Remembered 2FA devices, opt-in (D6b)                                     | 4     | P1   | M      | No (additive)  |
-| V3-WEB-04     | Response compression, global config and per route (D24, E15)             | 4     | P1   | S      | No (additive)  |
-| V3-MCP-01     | MCP 2026-07-28 (F28)                                                     | 5     | P1   | M      | No             |
-| V3-CLI-01     | `weaver routes`                                                          | 3     | P1   | S      | No             |
-| V3-CLI-02     | `weaver doctor`                                                          | 7     | P2   | M      | No             |
-| V3-CLI-03     | `weaver resource new`                                                    | 7     | P2   | M      | No             |
-| V3-CLI-04     | `--json` output                                                          | 7     | P2   | S      | No             |
-| V3-CLIENT-01  | Types in their own file by default                                       | 5     | P1   | S      | Yes            |
-| V3-CLIENT-02  | Used or omitted operations, inapplicable ones dropped                    | 5     | P1   | S      | No             |
-| V3-CLIENT-03  | Generic resource types, comments opt-in, < 3,500 lines                   | 5     | P1   | M      | Maybe          |
-| V3-PERF-03    | Compiled projection (F21)                                                | 6     | P1   | M      | No             |
-| V3-PERF-04    | The find+count transaction measured, dropped where it only adds cost     | 6     | P1   | S      | No             |
-| V3-PERF-05    | Full-text search mode, relation filter (F24)                             | 6     | P2   | L      | No             |
-| V3-PERF-06    | Timers only while working, bounded collections                           | 6     | P1   | M      | No             |
-| V3-PERF-07    | `server.requestTimeout`, SQLite guidance (F23)                           | 6     | P1   | S      | No             |
-| V3-PERF-08    | Idle heap reduction                                                      | 6     | P2   | M      | No             |
-| V3-PERF-09    | All samples on their databases against phase 0                           | 6     | P1   | M      | No             |
-| V3-PERF-10    | Compressed variants in the response cache (D24)                          | 6     | P2   | S      | No             |
-| V3-DOC-01     | Comments and dead code                                                   | 7     | P2   | M      | No             |
-| V3-DOC-02     | Skill under 5k tokens, generated configuration reference                 | 7     | P1   | M      | No             |
-| V3-DOC-03     | `AGENTS.md` under 8k tokens                                              | 7     | P1   | S      | No             |
-| V3-DOC-04     | Agent benchmark                                                          | 7     | P2   | M      | No             |
-| V3-DOC-05     | Migration guide, every breaking change with its before and after         | 7     | P1   | M      | No             |
+| ID           | Title                                                                                                                                    | Phase  | Prio             | Effort | Breaking             |     |          |
+|--------------|------------------------------------------------------------------------------------------------------------------------------------------|--------|------------------|--------|----------------------|-----|----------|
+| V3-PROC-01   | Stacked phase pull requests into `main` (section 2)                                                                                      | 0      | P1               | S      | No                   |     |          |
+| V3-PROC-02   | `MIGRATION-v3.md`                                                                                                                        | 0      | P1               | S      | No                   |     |          |
+| V3-PERF-01   | Load-test harness and baselines of every sample                                                                                          | 0      | P1               | M      | No                   |     |          |
+| V3-PERF-02   | Idle and memory probe, soak test                                                                                                         | 0      | P1               | S      | No                   |     |          |
+| V3-TOOL-00   | `knip` and `osv-scanner` in CI                                                                                                           | 0      | P2               | S      | No                   |     |          |
+| V3-SEC-01    | Filter complexity limits, JSON body limit (F1, F37)                                                                                      | 1      | P0               | M      | 2.x: no; v3 defaults |     |          |
+| V3-SEC-02    | Relation `output.omit` fields not filterable (F2)                                                                                        | 1      | P0               | S      | Rejects such filters |     |          |
+| V3-SEC-03    | Cached responses replay only allowed headers (F3)                                                                                        | 1      | P0               | S      | No                   |     |          |
+| V3-SEC-04    | CSV formula escaping, array join (F7)                                                                                                    | 1      | P0               | S      | No                   |     |          |
+| V3-SAMPLE-01 | `cms-api`: published posts only, no write on read (F4)                                                                                   | 1      | P0               | S      | Sample only          |     |          |
+| V3-BUG-01    | The loader follows the context's definitions (F9)                                                                                        | 1      | P1               | S      | No                   |     |          |
+| V3-SEC-05    | OAuth providers: `email_verified` everywhere (F8)                                                                                        | 1      | P1               | S      | Maybe                |     |          |
+| V3-SEC-07    | Findings of the security checklist, one CR each                                                                                          | 1      | -                | -      | Per finding          |     |          |
+| V3-QA-01     | Edge case suite                                                                                                                          | 1      | P1               | L      | Per finding          |     |          |
+| V3-QA-02     | Tests never install packages in the repository (F32)                                                                                     | 1      | P1               | S      | No                   |     |          |
+| V3-QA-03     | The two failing `cms-api` 2FA e2e tests (F40)                                                                                            | 1      | P1               | S      | No                   |     |          |
+| V3-SAMPLE-02 | Query plans of every sample's policies checked by the load scenarios (F41)                                                               | 6      | P2               | S      | No                   |     |          |
+| V3-TOOL-01   | Config cleanup, `noImplicitAny` (F30, F31); TypeScript stays 5.9                                                                         | 2      | P1               | M      | Projects             |     |          |
+| V3-TOOL-02   | Tool check on TypeScript 7.1 (kept v3 on 5.9)                                                                                            | 2      | P1               | S      | No                   |     |          |
+| V3-TOOL-03   | `tsx` instead of `ts-node` (F29)                                                                                                         | 2      | P1               | S      | No                   |     |          |
+| V3-TOOL-05   | `@appweaver/tooling`, `weaver lint                                                                                                       | format | test`, ESLint 10 | 2      | P1                   | M   | Projects |
+| V3-TOOL-06   | TypeBox 1.x (F27)                                                                                                                        | 2      | P1               | L      | Yes                  |     |          |
+| V3-TOOL-08   | `@appweaver/skill`, `weaver skill sync`                                                                                                  | 2      | P1               | M      | No                   |     |          |
+| V3-SEC-06    | `generate-api-key` replaced, audit triage (F35)                                                                                          | 2      | P2               | S      | No                   |     |          |
+| V3-CONV-01   | `Duration` and `Size` (F17)                                                                                                              | 3      | P1               | L      | Yes                  |     |          |
+| V3-CONV-02   | `actions` everywhere, bulk flags removed, `weaver routes` (F14)                                                                          | 3      | P1               | M      | Yes                  |     |          |
+| V3-CONV-03   | Maintenance job registry (F16)                                                                                                           | 3      | P1               | M      | Yes (keys)           |     |          |
+| V3-CONV-04   | Secure defaults (F5, F6, F11, F38, F51)                                                                                                  | 3      | P1               | M      | Yes                  |     |          |
+| V3-CONV-05   | `database.keepTables` (F18)                                                                                                              | 3      | P2               | S      | Yes                  |     |          |
+| V3-CONV-06   | `totalCount` default, bounded count, `maxOffset` (F19)                                                                                   | 3      | P1               | S      | Yes                  |     |          |
+| V3-CONV-07   | `aggregate` in one `GROUP BY`, no implicit window (F20)                                                                                  | 3      | P1               | M      | Yes                  |     |          |
+| V3-CONV-08   | Full names: `geo` to `spatial`, `2fa` to `twoFactor`, `OTT`, `SEP`, CLI aliases (D23, F45)                                               | 3      | P1               | M      | Yes                  |     |          |
+| V3-COMMON-01 | Array env values (F36)                                                                                                                   | 3      | P2               | S      | No                   |     |          |
+| V3-DATA-01   | `extend*`, duplicates fail (F9)                                                                                                          | 4      | P1               | L      | Duplicates fail      |     |          |
+| V3-DATA-02   | Model views (F13, F2)                                                                                                                    | 4      | P1               | XL     | No (additive)        |     |          |
+| V3-DATA-03   | `increment` / `decrement`                                                                                                                | 4      | P1               | M      | No                   |     |          |
+| V3-DATA-04   | Framework models: audit routes, ApiKey policy                                                                                            | 4      | P2               | S      | No                   |     |          |
+| V3-DATA-05   | Audit off the hot path (F25, F26)                                                                                                        | 4      | P1               | M      | No                   |     |          |
+| V3-DATA-07   | SQL migration layer: `database/sql`, per-database variants, repeatable files, `SqlMigration` tracking, module SQL, drop guard (D22, F42) | 4      | P1               | L      | No (additive)        |     |          |
+| V3-DATA-08   | Index `type`/`ops`/`where`/expression and generated fields in the model (D22 C)                                                          | 4      | P2               | M      | No                   |     |          |
+| V3-CLI-06    | `weaver migration new --create-only` (D22 A; also a 2.x minor)                                                                           | 1      | P2               | S      | No                   |     |          |
+| V3-BUG-02    | A BullMQ worker reconnecting its blocking connection is closed with force (F46)                                                          | 1      | P0               | S      | No                   |     |          |
+| V3-SEC-07a   | Uploaded files served with a sandboxing CSP, RFC 6266 file names (F47)                                                                   | 1      | P0               | S      | No                   |     |          |
+| V3-SEC-07b   | OAuth2 avatar fetched from public HTTPS URLs only, within limits (F48)                                                                   | 1      | P0               | S      | No                   |     |          |
+| V3-BUG-03    | The redirect of a download named after the file (F52)                                                                                    | 1      | P2               | S      | No                   |     |          |
+| V3-CLI-07    | `weaver run` logs like the application (F49)                                                                                             | 5      | P1               | S      | No                   |     |          |
+| V3-WEB-05    | An atomic wrong-code counter of the code challenges (F50)                                                                                | 5      | P2               | S      | No                   |     |          |
+| V3-WEB-06    | The avatar guard resolves the host and pins the checked address (F54)                                                                    | 5      | P2               | S      | No                   |     |          |
+| V3-DATA-10   | The type of an upload read from its first bytes (F53)                                                                                    | 5      | P2               | M      | Maybe                |     |          |
+| V3-DATA-11   | Optimistic concurrency: `If-Match` with `updatedAt` on the updates (F55)                                                                 | 4      | P2               | M      | No (opt-in)          |     |          |
+| V3-DATA-12   | Included relations filtered by the read restrictions of their policy, with views (F57)                                                   | 4      | P1               | M      | Yes (fewer rows)     |     |          |
+| V3-PERF-06b  | The memory queue idle without a timer (F58)                                                                                              | 1      | P0               | S      | No                   |     |          |
+| V3-BUG-04    | `_ilike` on every database (F59)                                                                                                         | 1      | P1               | S      | No                   |     |          |
+| V3-CORE-01   | A timeout on `JobResults.wait` and the pub/sub subscription (F60)                                                                        | 5      | P1               | S      | No                   |     |          |
+| V3-DATA-06   | A system context for the application's own calls, distinct from anonymous (F39)                                                          | 4      | P1               | M      | Yes                  |     |          |
+| V3-WEB-01    | Cache scopes, key once, JSON storage (F15, F22)                                                                                          | 4      | P1               | M      | Yes (config)         |     |          |
+| V3-WEB-02    | Forced 2FA lifecycle (F12)                                                                                                               | 4      | P1               | L      | Yes                  |     |          |
+| V3-WEB-03    | Remembered 2FA devices, opt-in (D6b)                                                                                                     | 4      | P1               | M      | No (additive)        |     |          |
+| V3-WEB-04    | Response compression, global config and per route (D24, E15)                                                                             | 4      | P1               | S      | No (additive)        |     |          |
+| V3-MCP-01    | MCP 2026-07-28 (F28)                                                                                                                     | 5      | P1               | M      | No                   |     |          |
+| V3-CLI-01    | `weaver routes`                                                                                                                          | 3      | P1               | S      | No                   |     |          |
+| V3-CLI-02    | `weaver doctor`                                                                                                                          | 7      | P2               | M      | No                   |     |          |
+| V3-CLI-03    | `weaver resource new`                                                                                                                    | 7      | P2               | M      | No                   |     |          |
+| V3-CLI-04    | `--json` output                                                                                                                          | 7      | P2               | S      | No                   |     |          |
+| V3-CLIENT-01 | Types in their own file by default                                                                                                       | 5      | P1               | S      | Yes                  |     |          |
+| V3-CLIENT-02 | Used or omitted operations, inapplicable ones dropped                                                                                    | 5      | P1               | S      | No                   |     |          |
+| V3-CLIENT-03 | Generic resource types, comments opt-in, < 3,500 lines                                                                                   | 5      | P1               | M      | Maybe                |     |          |
+| V3-PERF-03   | Compiled projection (F21)                                                                                                                | 6      | P1               | M      | No                   |     |          |
+| V3-PERF-04   | The find+count transaction measured, dropped where it only adds cost                                                                     | 6      | P1               | S      | No                   |     |          |
+| V3-PERF-05   | Full-text search mode, relation filter (F24)                                                                                             | 6      | P2               | L      | No                   |     |          |
+| V3-PERF-06   | Timers only while working, bounded collections                                                                                           | 6      | P1               | M      | No                   |     |          |
+| V3-PERF-07   | `server.requestTimeout`, SQLite guidance (F23)                                                                                           | 6      | P1               | S      | No                   |     |          |
+| V3-PERF-08   | Idle heap reduction                                                                                                                      | 6      | P2               | M      | No                   |     |          |
+| V3-PERF-09   | All samples on their databases against phase 0                                                                                           | 6      | P1               | M      | No                   |     |          |
+| V3-PERF-10   | Compressed variants in the response cache (D24)                                                                                          | 6      | P2               | S      | No                   |     |          |
+| V3-DOC-01    | Comments and dead code                                                                                                                   | 7      | P2               | M      | No                   |     |          |
+| V3-DOC-02    | Skill under 5k tokens, generated configuration reference                                                                                 | 7      | P1               | M      | No                   |     |          |
+| V3-DOC-03    | `AGENTS.md` under 8k tokens                                                                                                              | 7      | P1               | S      | No                   |     |          |
+| V3-DOC-04    | Agent benchmark                                                                                                                          | 7      | P2               | M      | No                   |     |          |
+| V3-DOC-05    | Migration guide, every breaking change with its before and after                                                                         | 7      | P1               | M      | No                   |     |          |
 
 ---
 

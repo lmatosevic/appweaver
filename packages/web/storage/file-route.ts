@@ -1,5 +1,5 @@
 import { FastifyReply } from 'fastify';
-import { Static } from '@sinclair/typebox';
+import { Static } from 'typebox';
 
 import { storageConfig, inject } from '@appweaver/core';
 import { FileService, FileStream } from '@appweaver/data';

@@ -1,11 +1,11 @@
-# Geo fields and spatial queries
+# Spatial fields and spatial queries
 
-The `geo` section of a resource model declares fields holding geometries: the location of a store, the delivery area
-of a restaurant, the route of a delivery. A geo field is read and written like a scalar, as a GeoJSON geometry (RFC
+The `spatial` section of a resource model declares fields holding geometries: the location of a store, the delivery area
+of a restaurant, the route of a delivery. A spatial field is read and written like a scalar, as a GeoJSON geometry (RFC
 7946, WGS 84 longitude and latitude), and filtered with the operators `_near`, `_within`, `_withinBox` and
 `_intersects`, in every route and `ResourceService` method taking a filter.
 
-## Declaring geo fields
+## Declaring spatial fields
 
 ```ts
 import { createModel } from '@appweaver/data';
@@ -15,7 +15,7 @@ export default createModel({
   scalars: {
     name: { type: 'string', maxLength: 255 }
   },
-  geo: {
+  spatial: {
     location: { type: 'point', description: 'Where the store is' },
     deliveryArea: { type: 'polygon', required: false },
     route: { type: 'lineString', required: false, index: false }
@@ -23,16 +23,16 @@ export default createModel({
 });
 ```
 
-| Geo field option | Description                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `type`           | `point`, `multiPoint`, `lineString`, `multiLineString`, `polygon`, `multiPolygon`, or `geometry` (any) |
-| `required`       | Required on creation, `false` makes it nullable (default: `true`, like a scalar)                       |
-| `hidden`         | Left out of the API input and output, the filters and the sorts                                        |
-| `index`          | Index the field for the spatial queries (default: `true`)                                              |
-| `description`    | The description of the field in the OpenAPI specification                                              |
-| `example`        | The example of the field in the OpenAPI specification                                                  |
+| Spatial field option | Description                                                                                            |
+|----------------------|--------------------------------------------------------------------------------------------------------|
+| `type`               | `point`, `multiPoint`, `lineString`, `multiLineString`, `polygon`, `multiPolygon`, or `geometry` (any) |
+| `required`           | Required on creation, `false` makes it nullable (default: `true`, like a scalar)                       |
+| `hidden`             | Left out of the API input and output, the filters and the sorts                                        |
+| `index`              | Index the field for the spatial queries (default: `true`)                                              |
+| `description`        | The description of the field in the OpenAPI specification                                              |
+| `example`            | The example of the field in the OpenAPI specification                                                  |
 
-A geo field takes no name of another field of the model, nor of the names derived from its own: its columns
+A spatial field takes no name of another field of the model, nor of the names derived from its own: its columns
 (`<field>MinLng`, `<field>MinLat`, `<field>MaxLng`, `<field>MaxLat`, `<field>Geom`) and its `<field>Distance`. Its name
 can be used in the `omit` and `pick` of the `read`, `create` and `update` options. After adding or changing a geo
 field, run `weaver generate` and `weaver migration new <name>`.
@@ -58,12 +58,12 @@ A value is a GeoJSON geometry of the type of the field, its positions `[lng, lat
 
 ## Spatial filters
 
-The operators of a geo field combine with every other filter ([resources.md](./resources.md#query-filters)), in the
+The operators of a spatial field combine with every other filter ([resources.md](./resources.md#query-filters)), in the
 logical operators (`_and`, `_or`, `_not`, `_nor`) and in the filters of the relations. Distances are in meters, measured
 on a sphere of the mean radius of the Earth.
 
 | Operator      | Value                                  | Matches the geometries                                     |
-| ------------- | -------------------------------------- | ---------------------------------------------------------- |
+|---------------|----------------------------------------|------------------------------------------------------------|
 | `_near`       | `{ point, maxDistance, minDistance? }` | Within `maxDistance` of the point (and from `minDistance`) |
 | `_within`     | A GeoJSON `Polygon` or `MultiPolygon`  | Covered by it, its boundary included                       |
 | `_withinBox`  | `[minLng, minLat, maxLng, maxLat]`     | Covered by the box                                         |
@@ -110,7 +110,7 @@ A record matched by a `_near` operator on the top level of the filter carries it
 `<field>Distance` (`locationDistance`), an optional number of the response and of the generated types. It is left out
 with its field by the `read` options and for a hidden field.
 
-Sorting by a geo field (`sort: 'location'`, `'-location'` or `{ location: 'desc' }`) orders the records by that
+Sorting by a spatial field (`sort: 'location'`, `'-location'` or `{ location: 'desc' }`) orders the records by that
 distance, nearest first, the ties by id. It takes no other sort field, and without a `_near` filter on the field it
 fails with `RESOURCE_INVALID_SORT`. The pages, the cursors and the total count work as on any other sort.
 
@@ -129,10 +129,10 @@ fails with `RESOURCE_INVALID_SORT`. The pages, the cursors and the total count w
 
 ## Storage and providers
 
-Every geo field is stored in three or four columns, on every database:
+Every spatial field is stored in three or four columns, on every database:
 
 | Column                     | Holds                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------- |
+|----------------------------|------------------------------------------------------------------------------------|
 | `<field>`                  | The GeoJSON (`Json`, a `NVARCHAR(MAX)` serialized by the data layer on SQL Server) |
 | `<field>MinLng` … `MaxLat` | Its bounding box, four nullable floats with an index on the minimums               |
 | `<field>Geom`              | With the `postgis` provider, a `geometry(<Type>, 4326)` with a GiST index          |
@@ -144,7 +144,7 @@ The `spatial.provider` config selects how `_near`, `_within` and `_intersects` a
 schema, so run `weaver generate` and create a migration after changing it.
 
 | Provider   | Databases  | Matches with                                                                                    |
-| ---------- | ---------- | ----------------------------------------------------------------------------------------------- |
+|------------|------------|-------------------------------------------------------------------------------------------------|
 | `postgis`  | PostgreSQL | The functions of PostGIS on the geometry column (`ST_DWithin`, `ST_CoveredBy`, `ST_Intersects`) |
 | `database` | All        | The bounding box narrows the records in the database, the application matches each geometry     |
 
@@ -156,23 +156,23 @@ preview feature of Prisma), so the first migration runs `CREATE EXTENSION IF NOT
 server with PostGIS installed, i.e. the `postgis/postgis` Docker image (or `timescale/timescaledb-ha`, which has both
 TimescaleDB and PostGIS). The geometry column is written by the trigger `<table>_geo_sync` of its table, on an insert
 and on an update changing the GeoJSON, so a write with plain SQL keeps it in line too. `SpatialService` creates the
-trigger at startup when it is missing or the geo fields of the model changed, and then writes the geometries missing,
+trigger at startup when it is missing or the spatial fields of the model changed, and then writes the geometries missing,
 within `spatial.setupTimeout`. A start with the triggers in place changes nothing in the database. `weaver migrate`
 sets the triggers up too, after the migrations, as the user of `database.migrationUrl`.
 
-- The trigger is not part of the Prisma schema, so it causes no migration drift, and a migration can drop a geo field
+- The trigger is not part of the Prisma schema, so it causes no migration drift, and a migration can drop a spatial field
   before the next start replaces it.
 - Setting a trigger up needs the right to create functions and to own the table. With an application user that can
   only read and write the data (see [database](./database.md#separate-migration-and-application-users)), `weaver
 migrate` sets them up, and a start finding a trigger out of date fails with `CONFIGURATION_INVALID`, asking to run
   `weaver migrate`.
-- A model that lost its geo fields, or a switch to the `database` provider, leaves a trigger doing nothing: drop it
+- A model that lost its spatial fields, or a switch to the `database` provider, leaves a trigger doing nothing: drop it
   with `DROP FUNCTION "<table>_geo_sync" CASCADE`.
 
 ## Configuration
 
 | Key                     | Env                      | Default | Description                                                    |
-| ----------------------- | ------------------------ | ------- | -------------------------------------------------------------- |
+|-------------------------|--------------------------|---------|----------------------------------------------------------------|
 | `spatial.provider`      | `SPATIAL_PROVIDER`       | `auto`  | `auto`, `postgis` or `database`                                |
 | `spatial.maxCandidates` | `SPATIAL_MAX_CANDIDATES` | `10000` | Maximum records a `_near`, `_within` or `_intersects` matches  |
 | `spatial.maxVertices`   | `SPATIAL_MAX_VERTICES`   | `10000` | Maximum positions of a geometry, written or in a filter        |
@@ -182,7 +182,7 @@ migrate` sets them up, and a start finding a trigger out of date fails with `CON
 
 `SpatialService` of `@appweaver/data` finds the records of a model matching a condition, nearest first for a `near`
 one (`match`). The helpers of `@appweaver/common` work on GeoJSON values: `normalizeGeometry`, `geometryBox`,
-`geoDistance` (haversine, meters), `geometryDistance`, `geometryCoveredBy` and `geometryIntersects`.
+`spatialDistance` (haversine, meters), `geometryDistance`, `geometryCoveredBy` and `geometryIntersects`.
 
 ```ts
 import { inject } from '@appweaver/core';

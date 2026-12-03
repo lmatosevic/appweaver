@@ -4,8 +4,8 @@ import {
   distanceBoxes,
   distanceFieldName,
   EARTH_RADIUS,
-  geoColumns,
-  geoDistance,
+  spatialColumns,
+  spatialDistance,
   geometryBox,
   geometryCoveredBy,
   geometryDistance,
@@ -13,7 +13,7 @@ import {
   geometryPositions,
   GeoGeometry,
   GeoPolygon,
-  hasGeo,
+  hasSpatialFields,
   matchSpatialCondition,
   normalizeBox,
   normalizeGeometry,
@@ -38,9 +38,9 @@ const line = (...coordinates: [number, number][]): GeoGeometry => ({
 });
 
 describe('geo-util', () => {
-  describe('geoColumns', () => {
-    test('names the columns kept beside a geo field', () => {
-      expect(geoColumns('location')).toEqual({
+  describe('spatialColumns', () => {
+    test('names the columns kept beside a spatial field', () => {
+      expect(spatialColumns('location')).toEqual({
         minLng: 'locationMinLng',
         minLat: 'locationMinLat',
         maxLng: 'locationMaxLng',
@@ -51,18 +51,21 @@ describe('geo-util', () => {
   });
 
   describe('distanceFieldName', () => {
-    test('names the distance of a geo field', () => {
+    test('names the distance of a spatial field', () => {
       expect(distanceFieldName('location')).toBe('locationDistance');
     });
   });
 
-  describe('hasGeo', () => {
-    test('checks for at least one geo field', () => {
-      expect(hasGeo(undefined)).toBe(false);
-      expect(hasGeo({ name: 'Store' })).toBe(false);
-      expect(hasGeo({ name: 'Store', geo: {} })).toBe(false);
+  describe('hasSpatialFields', () => {
+    test('checks for at least one spatial field', () => {
+      expect(hasSpatialFields(undefined)).toBe(false);
+      expect(hasSpatialFields({ name: 'Store' })).toBe(false);
+      expect(hasSpatialFields({ name: 'Store', spatial: {} })).toBe(false);
       expect(
-        hasGeo({ name: 'Store', geo: { location: { type: 'point' } } })
+        hasSpatialFields({
+          name: 'Store',
+          spatial: { location: { type: 'point' } }
+        })
       ).toBe(true);
     });
   });
@@ -275,27 +278,26 @@ describe('geo-util', () => {
     });
   });
 
-  describe('geoDistance / distanceBoxes', () => {
+  describe('spatialDistance / distanceBoxes', () => {
     test('measures the great circle distance', () => {
       // A degree of latitude is a 360th of the circumference
-      expect(geoDistance([0, 0], [0, 1])).toBeCloseTo(
+      expect(spatialDistance([0, 0], [0, 1])).toBeCloseTo(
         (2 * Math.PI * EARTH_RADIUS) / 360,
         3
       );
-      expect(geoDistance([15.9819, 45.815], [16.4402, 43.5081])).toBeCloseTo(
-        258_928,
-        -3
-      );
+      expect(
+        spatialDistance([15.9819, 45.815], [16.4402, 43.5081])
+      ).toBeCloseTo(258_928, -3);
     });
 
     test('bounds the area within a distance of a point', () => {
       const boxes = distanceBoxes([10, 45], 10_000);
       expect(boxes).toHaveLength(1);
       const [minLng, minLat, maxLng, maxLat] = boxes[0];
-      expect(geoDistance([10, 45], [10, maxLat])).toBeCloseTo(10_000, 0);
-      expect(geoDistance([10, 45], [10, minLat])).toBeCloseTo(10_000, 0);
+      expect(spatialDistance([10, 45], [10, maxLat])).toBeCloseTo(10_000, 0);
+      expect(spatialDistance([10, 45], [10, minLat])).toBeCloseTo(10_000, 0);
       expect(maxLng - 10).toBeCloseTo(10 - minLng, 9);
-      expect(geoDistance([10, 45], [maxLng, 45])).toBeGreaterThan(10_000);
+      expect(spatialDistance([10, 45], [maxLng, 45])).toBeGreaterThan(10_000);
     });
 
     test('covers every longitude near a pole', () => {
@@ -321,16 +323,16 @@ describe('geo-util', () => {
   describe('geometryDistance', () => {
     test('measures from a point to the nearest point of a geometry', () => {
       expect(geometryDistance(point(0, 1), [0, 0])).toBeCloseTo(
-        geoDistance([0, 0], [0, 1]),
+        spatialDistance([0, 0], [0, 1]),
         6
       );
       expect(geometryDistance(square(0, 0, 1, 1), [0.5, 0.5])).toBe(0);
       expect(geometryDistance(line([-1, 1], [1, 1]), [0, 0])).toBeCloseTo(
-        geoDistance([0, 0], [0, 1]),
+        spatialDistance([0, 0], [0, 1]),
         -1
       );
       expect(geometryDistance(line([0, 0], [0, 0]), [0, 1])).toBeCloseTo(
-        geoDistance([0, 0], [0, 1]),
+        spatialDistance([0, 0], [0, 1]),
         6
       );
     });
@@ -338,7 +340,7 @@ describe('geo-util', () => {
     test('measures to a line on the other side of the antimeridian', () => {
       expect(
         geometryDistance(line([-179.9, -1], [-179.9, 1]), [179.9, 0])
-      ).toBeCloseTo(geoDistance([179.9, 0], [-179.9, 0]), 0);
+      ).toBeCloseTo(spatialDistance([179.9, 0], [-179.9, 0]), 0);
     });
   });
 
@@ -441,7 +443,7 @@ describe('geo-util', () => {
         maxDistance: 200_000
       });
       expect(matchSpatialCondition(point(0, 1), near)).toBeCloseTo(
-        geoDistance([0, 0], [0, 1]),
+        spatialDistance([0, 0], [0, 1]),
         6
       );
       expect(matchSpatialCondition(point(0, 2), near)).toBe(false);

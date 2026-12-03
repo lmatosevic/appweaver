@@ -1,8 +1,10 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
-  defineConfig,
   CacheEvictionStrategy,
-  CacheInvalidationStrategy
+  CacheInvalidationStrategy,
+  defineConfig,
+  Duration,
+  Size
 } from '@appweaver/common';
 
 export const cacheConfig = defineConfig('cache', {
@@ -14,12 +16,12 @@ export const cacheConfig = defineConfig('cache', {
   KEY_PREFIX: Type.String({ default: 'cache:' }),
   /** Maximum number of items in the cache. Default: `1000`. */
   MAX_ITEMS: Type.Integer({ default: 1000 }),
-  /** Maximum size used by the cache. */
-  MAX_SIZE: Type.Optional(Type.String()),
-  /** Default time-to-live for cache entries in milliseconds. Default: `5000` (5 sec). */
-  DEFAULT_TTL: Type.Integer({ default: 5000 }),
-  /** Grace period before evicting expired items in milliseconds. Default: `1000` (1 sec). */
-  EVICTION_GRACE_PERIOD: Type.Integer({ default: 1000 }),
+  /** Maximum size used by the cache, bytes or a size string (`'64MB'`). Unlimited when unset. */
+  MAX_SIZE: Type.Optional(Size()),
+  /** Default time-to-live of the cache entries, milliseconds or a duration string. Default: `5000` (5 sec). */
+  DEFAULT_TTL: Duration({ default: 5000 }),
+  /** Grace period before evicting the expired items, milliseconds or a duration string. Default: `1000` (1 sec). */
+  EVICTION_GRACE_PERIOD: Duration({ default: 1000 }),
   /** Eviction strategy. Values: `LRU`, `LFU`, `FIFO`. Default: `'LRU'`. */
   EVICTION_STRATEGY: Type.Enum(CacheEvictionStrategy, {
     default: CacheEvictionStrategy.LRU

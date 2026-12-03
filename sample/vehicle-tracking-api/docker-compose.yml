@@ -1,6 +1,6 @@
 services:
   postgres:
-    # TimescaleDB with PostGIS, for the time series and the geo fields
+    # TimescaleDB with PostGIS, for the time series and the spatial fields
     image: timescale/timescaledb-ha:pg18.6-ts2.32.0
     container_name: vehicle-tracking-api-postgres
     restart: unless-stopped

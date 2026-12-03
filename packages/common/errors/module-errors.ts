@@ -157,7 +157,7 @@ export class TimeSeriesError<
   public readonly module = 'timeseries';
 }
 
-/** An error of a geo field, i.e. an invalid geometry or spatial filter. */
+/** An error of a spatial field, i.e. an invalid geometry or spatial filter. */
 export class SpatialError<
   C extends ModuleErrorCode<'SPATIAL'> = ModuleErrorCode<'SPATIAL'>
 > extends AppweaverError<C> {

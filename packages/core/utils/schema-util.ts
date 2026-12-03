@@ -1,5 +1,5 @@
-import { TObject, Type } from '@sinclair/typebox';
-import { MODEL, Model } from '@appweaver/common';
+import { TObject, Type } from 'typebox';
+import { MODEL, Model, schemaNode } from '@appweaver/common';
 import { context } from '../context';
 import { define, injectCreated } from '../context';
 
@@ -25,8 +25,8 @@ export function createSchemaModel<T extends TObject>(
 
   const name =
     config.name ??
-    schema.$id ??
-    schema.title ??
+    schemaNode(schema).$id ??
+    schemaNode(schema).title ??
     `Object${existingModels.length}`;
 
   const reference = Type.Ref(name) as unknown as T;

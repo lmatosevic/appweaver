@@ -125,7 +125,7 @@ const likePattern = (pattern: any): Record<string, any> => {
 
 /**
  * The database conditions a filter field was resolved into ahead of the
- * mapping, i.e. the ids matching the spatial operators of a geo field, added
+ * mapping, i.e. the ids matching the spatial operators of a spatial field, added
  * to the conditions of the level of the filter holding the field.
  */
 export class ResolvedFilterConditions {

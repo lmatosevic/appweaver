@@ -7,6 +7,7 @@ import {
 import { Application, inject } from '@appweaver/core';
 import { Server } from '../types/server';
 import { createServer } from './create-server';
+import { RegisteredRoute, registeredRoutes } from './route-registry';
 import { serverConfig } from './server-config';
 
 const logger = createLogger('server');
@@ -64,6 +65,16 @@ export class HttpServer implements OnReady, OnShutdown {
     }
 
     return JSON.stringify(document, null, 4);
+  }
+
+  /**
+   * The routes of the server, once every plugin registered them, with their config.
+   *
+   * @return {Promise<RegisteredRoute[]>} The routes, in their order of registration.
+   */
+  public async routes(): Promise<RegisteredRoute[]> {
+    await this.instance.ready();
+    return registeredRoutes(this.instance);
   }
 }
 

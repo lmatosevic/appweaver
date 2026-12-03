@@ -73,7 +73,7 @@ each library it uses (never the library itself):
 
 ```sh
 npm install @appweaver/core @appweaver/common @appweaver/data @appweaver/web @appweaver/cli
-npm install @prisma/client prisma @sinclair/typebox @prisma/adapter-pg  # the driver adapter of your database
+npm install @prisma/client prisma typebox @prisma/adapter-pg  # the driver adapter of your database
 npm install -D typescript
 npm install @appweaver/redis @appweaver/bullmq @appweaver/nodemailer  # optional drivers
 ```
@@ -283,7 +283,7 @@ being a dependency of the project, and a driver is selected by its `provider` ke
 The database module, built on Prisma: the factory functions of the resources (`createModel`, `createService`,
 `createPolicy`), the resource services, the auth data model (`createAuthModel`, `createAuthService`, roles,
 permissions, API keys), `FileService`, the seeders, the CSV export, the `database` and `timescale` (TimescaleDB)
-stores of the time series fields (`series`) of the models, and their geo fields (`geo`), queried with PostGIS on
+stores of the time series fields (`series`) of the models, and their spatial fields (`spatial`), queried with PostGIS on
 PostgreSQL.
 
 Only the model is required: a service needs the model, routes need the service, and an optional policy needs only

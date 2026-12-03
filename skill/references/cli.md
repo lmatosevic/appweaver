@@ -20,9 +20,10 @@ weaver <command> [options]
 | `build`          | `b`   | Build the application                            |
 | `config`         | `cfg` | Inspect the configuration                        |
 | `openapi`        | `oa`  | Generate the OpenAPI specification               |
+| `routes`         |       | Print the routes, events and tools of the models |
 | `generate`       | `g`   | Generate the types and the schemas               |
-| `migrate`        | `mge` | Apply the pending database migrations            |
-| `migration`      | `mgn` | Create the migrations and reset the database     |
+| `migrate`        | -     | Apply the pending database migrations            |
+| `migration`      | -     | Create the migrations and reset the database     |
 | `module`         | `mod` | Manage the modules of the project                |
 | `run`            | `r`   | Run a one-shot task, or list the tasks           |
 | `seed`           | `sd`  | Seed the database                                |
@@ -128,6 +129,32 @@ module is not installed or disabled (`APP_MODULES_DISABLED`).
 
 ---
 
+## `weaver routes`
+
+```
+weaver routes [options]
+```
+
+Print every route, realtime event and MCP tool of every model, with who may use it (`public`, `authenticated`, or the
+roles, permissions and auth types it needs) and the cache of a cached route, then the other routes of the application
+and its modules. Creates the application without starting it, like `weaver openapi`.
+
+| Option           | Description                         | Default |
+|------------------|-------------------------------------|---------|
+| `--model <name>` | Print the ones of a model alone     | -       |
+| `--json`         | Print the report as JSON            | false   |
+
+```
+Post
+  GET    /api/posts/:id     find    public                 cache 60000 ms
+  POST   /api/posts/query   query   public
+  POST   /api/posts         create  roles Admin,Author
+  event  resource:Post.update  update  roles Admin
+  tool   post_query         query   public
+```
+
+---
+
 ## `weaver generate`
 
 ```
@@ -166,7 +193,7 @@ A model with `series` fields gets the `<Model>Series` table of its points in the
 module path, or `auto` with a module package of another store enabled. `weaver test setup` follows the
 provider of the `test` environment.
 
-A `geo` field gets its GeoJSON and bounding box columns, and with the `postgis` provider of `spatial.provider` (the
+A spatial field gets its GeoJSON and bounding box columns, and with the `postgis` provider of `spatial.provider` (the
 default on PostgreSQL) its PostGIS geometry column, a GiST index and the `postgis` extension of the datasource (see
 [spatial](./spatial.md)). The types use the geometry types of `@appweaver/common`, i.e. `GeoPoint`.
 
@@ -188,7 +215,7 @@ the config sections the enabled modules list in their manifests, so rerun it aft
 ## `weaver migrate`
 
 ```
-weaver migrate|mge [options]
+weaver migrate [options]
 ```
 
 Apply all pending database migrations (`prisma migrate deploy`). It creates no migration and never prompts, which
@@ -200,10 +227,14 @@ On PostgreSQL, it then sets up what the migrations do not hold, with the same UR
 up when it starts too, but only a user owning the tables can, so this lets the application connect as a user that only
 reads and writes the data. The setup loads the models of the build (`./dist/src`), so build before migrating.
 
-| Option       | Description                                                      | Default |
-| ------------ | ---------------------------------------------------------------- | ------- |
-| `--no-setup` | Skip the setup of the hypertables and the geometry triggers      | set up  |
-| `--dry-run`  | Print the pending migrations and their SQL without applying them | `false` |
+| Option            | Description                                                             | Default |
+|-------------------|-------------------------------------------------------------------------|---------|
+| `--no-setup`      | Skip the setup of the hypertables and the geometry triggers             | set up  |
+| `--fix-checksums` | Record the new checksum of a SQL migration changed after it was applied | `false` |
+| `--dry-run`       | Print the pending migrations and their SQL without applying them        | `false` |
+
+After the Prisma migrations it applies the SQL migrations of `database.sqlDirPath` and of the modules
+([database.md](./database.md#sql-migrations)), then sets up the database.
 
 `--dry-run` reads the pending migrations from `prisma migrate status` (Prisma has no dry run of `migrate deploy`) and
 prints the `migration.sql` of each one, without changing the database. It exits with an error when `weaver migrate`
@@ -220,7 +251,7 @@ NODE_ENV=prod weaver migrate --dry-run
 ## `weaver migration`
 
 ```
-weaver migration|mgn [options] [command]
+weaver migration [options] [command]
 ```
 
 Create and check the database migrations, and reset the database. They are development commands, run against the
@@ -240,7 +271,10 @@ Runs `prisma migrate dev --name <name>`: creates the migration of the model chan
 database. With `--create-only`, the migration is created without being applied, so its `migration.sql` can be edited
 first (custom SQL Prisma does not generate: a trigger, a view, an expression or partial index, an extension), then
 applied by `weaver migration new` again or `weaver migrate`. Prisma drops by the next migration what it can model but
-the Prisma schema does not declare (a column, a plain index), so only add objects Prisma cannot model this way.
+the Prisma schema does not declare (a column, a plain index), so only add objects Prisma cannot model this way, and
+prefer the SQL migrations for custom SQL: `weaver migration new <name> --sql [--database <type>]` creates
+`database/sql/<timestamp>_<name>[.<database>].sql` instead ([database.md](./database.md#sql-migrations)). The command
+fails before creating a Prisma migration that would drop a column or an index a SQL migration created.
 
 ### `weaver migration check`
 

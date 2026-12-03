@@ -102,9 +102,10 @@ describe('Edge cases', () => {
         expect(response.body.code).toBe('DATABASE_UNIQUE_VIOLATION');
       }
       expect(await tags.client.count()).toBe(1);
-    });
+      // The first requests of the file compile the schemas of their routes
+    }, 20_000);
 
-    // A lost update: v3 adds no optimistic locking (If-Match) yet, the last write wins
+    // A lost update without If-Match: the last write wins
     test('applies two concurrent updates of one field, the last write winning', async () => {
       const { auth } = await signIn('edge-update@example.com');
       const post = await createPost({ slug: 'concurrent' });
@@ -118,6 +119,29 @@ describe('Edge cases', () => {
       expect(responses.map((response) => response.status)).toEqual([200, 200]);
       const stored = await posts.client.findUnique({ where: { id: post.id } });
       expect(['First title', 'Second title']).toContain(stored.title);
+    });
+
+    test('rejects the update of a version changed since with If-Match', async () => {
+      const { auth } = await signIn('edge-if-match@example.com');
+      const post = await createPost({ slug: 'if-match' });
+      const version = `"${new Date(post.updatedAt).toISOString()}"`;
+
+      const responses = await Promise.all(
+        ['First title', 'Second title'].map((title) =>
+          request(
+            'PATCH',
+            `/api/posts/${post.id}`,
+            { title },
+            { ...auth, 'if-match': version }
+          )
+        )
+      );
+
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        200, 412
+      ]);
+      const failed = responses.find((response) => response.status === 412)!;
+      expect(failed.body.code).toBe('RESOURCE_PRECONDITION_FAILED');
     });
 
     test('keeps both concurrent updates of different fields', async () => {
@@ -234,6 +258,22 @@ describe('Edge cases', () => {
       ).toBe(403);
     });
 
+    test('keeps a user whose role is deleted, without the role', async () => {
+      const { id, auth } = await signIn('edge-deleted-role@example.com', [
+        'Admin',
+        'EdgeDeleted'
+      ]);
+
+      await inject<any>(Database)
+        .client()
+        .role.delete({ where: { name: 'EdgeDeleted' } });
+
+      const me = await request('GET', '/auth/me', undefined, auth);
+      expect(me.status).toBe(200);
+      const user = await users.find(id, { include: { roles: true } });
+      expect(user.roles.map((role: any) => role.name)).toEqual(['Admin']);
+    });
+
     test('rejects the token of a disabled user', async () => {
       const { id, auth } = await signIn('edge-disabled@example.com');
 
@@ -245,7 +285,7 @@ describe('Edge cases', () => {
     });
 
     // No rotation yet: v3 makes the refresh tokens rotate with reuse detection (D5, V3-CONV-04)
-    test('accepts a refresh token twice', async () => {
+    test('rejects a refresh token used twice', async () => {
       const { tokens } = await signIn('edge-refresh@example.com');
       const refresh = () =>
         request('POST', '/auth/refresh', undefined, {
@@ -253,7 +293,9 @@ describe('Edge cases', () => {
         });
 
       expect((await refresh()).status).toBe(200);
-      expect((await refresh()).status).toBe(200);
+      const reused = await refresh();
+      expect(reused.status).toBe(401);
+      expect(reused.body.code).toBe('AUTH_REFRESH_TOKEN_REUSED');
     });
   });
 });

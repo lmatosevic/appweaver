@@ -11,7 +11,7 @@ const overrides = configOverrides;
 
 afterEach(() => {
   for (const key of Object.keys(overrides)) {
-    if (key.startsWith('SECURITY_ACCOUNT_2FA_')) {
+    if (key.startsWith('SECURITY_ACCOUNT_TWO_FACTOR_')) {
       delete overrides[key];
     }
   }
@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe('effectiveTwoFactorMethods', () => {
   beforeEach(() => {
-    overrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
   });
 
   test('should return the methods of the user', () => {
@@ -33,8 +33,8 @@ describe('effectiveTwoFactorMethods', () => {
   });
 
   test('should return the default method when forced, for a user with its verified channel', () => {
-    overrides.SECURITY_ACCOUNT_2FA_FORCED = true;
-    overrides.SECURITY_ACCOUNT_2FA_DEFAULT_METHOD = 'Sms';
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD = 'Sms';
 
     expect(
       effectiveTwoFactorMethods(
@@ -52,7 +52,7 @@ describe('effectiveTwoFactorMethods', () => {
   });
 
   test('should never send the codes of the default method to an unverified address', () => {
-    overrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
 
     expect(
       effectiveTwoFactorMethods(authUser({ verifiedEmail: true }))
@@ -63,8 +63,8 @@ describe('effectiveTwoFactorMethods', () => {
   });
 
   test('should return no methods with 2FA disabled', () => {
-    overrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
-    overrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
 
     expect(
       effectiveTwoFactorMethods(authUser({ twoFactorMethods: ['Totp'] }))
@@ -78,8 +78,8 @@ describe('twoFactorStatus', () => {
     authUser({ verifiedEmail: false, createdAt } as never);
 
   beforeEach(() => {
-    overrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
-    overrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
   });
 
   test('requires a forced user without a method or a verified channel to enrol', () => {
@@ -90,7 +90,7 @@ describe('twoFactorStatus', () => {
   });
 
   test('lets a forced user sign in fully during the grace period, from the account creation', () => {
-    overrides.SECURITY_ACCOUNT_2FA_GRACE_PERIOD = '7d';
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_GRACE_PERIOD = '7d';
 
     expect(twoFactorStatus(unverified(), now)).toEqual({
       methods: [],
@@ -103,8 +103,9 @@ describe('twoFactorStatus', () => {
   });
 
   test('counts the grace period from forcedSince for the existing users', () => {
-    overrides.SECURITY_ACCOUNT_2FA_GRACE_PERIOD = '7d';
-    overrides.SECURITY_ACCOUNT_2FA_FORCED_SINCE = '2026-11-30T00:00:00.000Z';
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_GRACE_PERIOD = '7d';
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED_SINCE =
+      '2026-11-30T00:00:00.000Z';
 
     expect(
       twoFactorStatus(unverified('2025-01-01T00:00:00.000Z'), now).enrollBy
@@ -112,7 +113,7 @@ describe('twoFactorStatus', () => {
   });
 
   test('never enrols a user 2FA is not forced for', () => {
-    overrides.SECURITY_ACCOUNT_2FA_FORCED = false;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = false;
 
     expect(twoFactorStatus(unverified(), now)).toEqual({
       methods: [],
@@ -123,7 +124,7 @@ describe('twoFactorStatus', () => {
 
 describe('isTwoFactorForced', () => {
   beforeEach(() => {
-    overrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
   });
 
   test('forces every user without forcedRoles', () => {
@@ -131,7 +132,7 @@ describe('isTwoFactorForced', () => {
   });
 
   test('forces the users of the forcedRoles only', () => {
-    overrides.SECURITY_ACCOUNT_2FA_FORCED_ROLES = ['Admin'];
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED_ROLES = ['Admin'];
 
     expect(
       isTwoFactorForced(authUser({ roles: [{ name: 'Admin' }] } as never))
@@ -144,7 +145,7 @@ describe('isTwoFactorForced', () => {
 
 describe('isTwoFactorRequired', () => {
   beforeEach(() => {
-    overrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
   });
 
   test('should require 2FA for a user with a method', () => {
@@ -154,7 +155,7 @@ describe('isTwoFactorRequired', () => {
   });
 
   test('should require 2FA of a user with a verified email when forced', () => {
-    overrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+    overrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
 
     expect(isTwoFactorRequired(authUser({ verifiedEmail: true }))).toBe(true);
   });

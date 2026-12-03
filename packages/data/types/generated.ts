@@ -24,6 +24,7 @@ export type AuditChangeSingle = {
   action: string;
   diff: any;
   createdAt: Date;
+  auditLog?: AuditLogSingle;
 };
 
 export type AuditChangeMultiple = {
@@ -33,6 +34,7 @@ export type AuditChangeMultiple = {
   action: string;
   diff: any;
   createdAt: Date;
+  auditLog?: AuditLogSingle;
 };
 
 export type AuditChangeCreate = {
@@ -673,6 +675,77 @@ export type RoleResourceService = IResourceService<
   RoleUpdate,
   RoleQuery,
   RoleReplace
+>;
+
+export type TrustedDevice = {
+  id: number;
+  tokenHash: string;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+  createdAt: Date;
+};
+
+export type TrustedDeviceSingle = {
+  id: number;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+  createdAt: Date;
+};
+
+export type TrustedDeviceMultiple = {
+  id: number;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+  createdAt: Date;
+};
+
+export type TrustedDeviceCreate = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+};
+
+export type TrustedDeviceUpdate = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt?: Date;
+};
+
+export type TrustedDeviceReplace = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+};
+
+export type TrustedDeviceRelationCreate = {
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt: Date;
+};
+
+export type TrustedDeviceRelationUpdate = {
+  id: number;
+  label?: string | null;
+  lastUsedAt?: Date | null;
+  expiresAt?: Date;
+};
+
+export type TrustedDeviceQuery = QueryFilter<TrustedDevice>;
+
+export type TrustedDeviceSort = QuerySort<TrustedDeviceMultiple>;
+
+export type TrustedDeviceAggregate = AggregateSelect<TrustedDevice>;
+
+export type TrustedDeviceResourceService = IResourceService<
+  TrustedDevice,
+  TrustedDeviceMultiple,
+  TrustedDeviceCreate,
+  TrustedDeviceUpdate,
+  TrustedDeviceQuery,
+  TrustedDeviceReplace
 >;
 
 export type TwoFactorMethod = {

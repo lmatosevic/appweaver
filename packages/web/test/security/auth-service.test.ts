@@ -1,18 +1,20 @@
 import { argon2Sync, randomBytes } from 'node:crypto';
+import { TrustedDeviceService } from '../../security/two-factor/trusted-device-service';
 import {
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthScope,
   AuthSource,
   AuthUser,
   CONFIG,
+  ErrorCode,
   Events,
+  Memory,
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
   RESOURCE_NAME,
   RESOURCE_SERVICE_TYPE,
   RESOURCE_TYPE,
-  SecurityStore,
-  ErrorCode
+  SecurityStore
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from '../../security/security-config';
 import { configOverrides } from '@appweaver/common';
@@ -34,6 +36,7 @@ import { AuthService } from '../../security/auth-service';
 import { OAuth2Service } from '../../security/oauth2/oauth2-service';
 import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
 import { prismaError } from '@appweaver/testing';
+import { InMemory } from '@appweaver/core/drivers';
 
 // The policies apply to the calls of a request, not to the application's own calls
 runTestsAsAnonymous();
@@ -85,7 +88,7 @@ describe('auth-service', () => {
 
   beforeEach(() => {
     resetContext();
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
 
     authUserService = {
       modelName: 'User',
@@ -152,6 +155,7 @@ describe('auth-service', () => {
 
     // exchangeToken delegates the OAuth2 account linking to it
     define(new OAuth2Service(), OAuth2Service);
+    define(new TrustedDeviceService(), TrustedDeviceService);
 
     signedTokens = [];
     define(
@@ -173,8 +177,8 @@ describe('auth-service', () => {
   });
 
   afterEach(() => {
-    delete configOverrides.SECURITY_ACCOUNT_2FA_FORCED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_ENABLED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
   });
 
   afterAll(() => {
@@ -479,6 +483,107 @@ describe('auth-service', () => {
   });
 
   describe('login', () => {
+    describe('with a trusted device', () => {
+      let devices: Record<string, jest.Mock>;
+
+      beforeEach(async () => {
+        devices = {
+          enabled: jest.fn().mockReturnValue(true),
+          use: jest.fn().mockResolvedValue({
+            deviceToken: 'rotated',
+            deviceTokenExpiresIn: 2_592_000
+          }),
+          trust: jest.fn().mockResolvedValue({
+            deviceToken: 'trusted',
+            deviceTokenExpiresIn: 2_592_000
+          })
+        };
+        define(devices as any, TrustedDeviceService, 'override');
+        service = new AuthService();
+        const passwordHash = await hashPassword('Str0ng!Pass');
+        authUserService.single.mockResolvedValue(user({ passwordHash }));
+        useTwoFactorMethods([
+          { type: 'Totp', priority: 0, confirmedAt: new Date() }
+        ]);
+      });
+
+      test('skips 2FA, answering the rotated device token', async () => {
+        const tokens = await service.login('user@test.com', 'Str0ng!Pass', {
+          deviceToken: 'device',
+          label: 'Firefox'
+        });
+
+        expect(devices.use).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 1 }),
+          'device',
+          'Firefox'
+        );
+        expect(signedTokens[0].payload.scope).toBe(AuthScope.Auth);
+        expect(tokens).toMatchObject({
+          deviceToken: 'rotated',
+          deviceTokenExpiresIn: 2_592_000
+        });
+      });
+
+      test('asks for 2FA when the device token does not skip it', async () => {
+        devices.use.mockResolvedValue(null);
+
+        const tokens = await service.login('user@test.com', 'Str0ng!Pass', {
+          deviceToken: 'unknown'
+        });
+
+        expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
+        expect(tokens).not.toHaveProperty('deviceToken');
+      });
+
+      test('never checks a device of a user without 2FA', async () => {
+        useTwoFactorMethods([]);
+
+        await service.login('user@test.com', 'Str0ng!Pass', {
+          deviceToken: 'device'
+        });
+
+        expect(devices.use).not.toHaveBeenCalled();
+      });
+
+      test('trusts the device of a passed challenge asking for it', async () => {
+        securityStore.useOneTimeToken.mockResolvedValue({
+          authUserId: 1,
+          authSource: AuthSource.Password,
+          twoFactorVerified: true,
+          rememberDevice: true
+        });
+        authUserService.find.mockResolvedValue(user());
+
+        const tokens = await service.exchangeToken('ott-token', undefined, {
+          label: 'Firefox'
+        });
+
+        expect(devices.trust).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 1 }),
+          'Firefox'
+        );
+        expect(tokens.deviceToken).toBe('trusted');
+      });
+
+      test('skips 2FA of an OAuth2 sign-in on a trusted device', async () => {
+        securityStore.useOneTimeToken.mockResolvedValue({
+          authUserId: 1,
+          authSource: AuthSource.OAuth2Google
+        });
+        authUserService.find.mockResolvedValue(user());
+
+        const tokens = await service.exchangeToken('ott-token', undefined, {
+          deviceToken: 'device'
+        });
+
+        expect(signedTokens[0].payload).toMatchObject({
+          scope: AuthScope.Auth,
+          source: AuthSource.OAuth2Google
+        });
+        expect(tokens.deviceToken).toBe('rotated');
+      });
+    });
     test('returns the access and refresh tokens', async () => {
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(user({ passwordHash }));
@@ -487,8 +592,8 @@ describe('auth-service', () => {
 
       expect(tokens.accessToken).toBe('token-1');
       expect(tokens.refreshToken).toBe('token-2');
-      expect(tokens.expiresIn).toBe(jwtConfig.EXPIRES_IN);
-      expect(tokens.refreshExpiresIn).toBe(jwtConfig.REFRESH_EXPIRES_IN);
+      expect(tokens.expiresIn).toBe(jwtConfig.EXPIRES_IN / 1000);
+      expect(tokens.refreshExpiresIn).toBe(jwtConfig.REFRESH_EXPIRES_IN / 1000);
     });
 
     test('signs the access token with the auth scope', async () => {
@@ -504,6 +609,8 @@ describe('auth-service', () => {
         username: 'user@test.com'
       });
       expect(signedTokens[1].payload.scope).toBe(AuthScope.Refresh);
+      expect(signedTokens[1].payload.jti).toEqual(expect.any(String));
+      expect(signedTokens[0].payload).not.toHaveProperty('jti');
     });
 
     test('issues a 2FA scoped token for a user with a 2FA method', async () => {
@@ -516,7 +623,7 @@ describe('auth-service', () => {
 
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
-      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFA);
+      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       expect(tokens.twoFactorMethods).toEqual(['Totp', 'Email']);
     });
 
@@ -530,9 +637,11 @@ describe('auth-service', () => {
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
       // The refresh route only takes the refresh scope, so it cannot skip the challenge
-      expect(signedTokens[1].payload.scope).toBe(AuthScope.TwoFA);
-      expect(signedTokens[1].options.expiresIn).toBe(jwtConfig.EXPIRES_IN);
-      expect(tokens.refreshExpiresIn).toBe(jwtConfig.EXPIRES_IN);
+      expect(signedTokens[1].payload.scope).toBe(AuthScope.TwoFactor);
+      expect(signedTokens[1].options.expiresIn).toBe(
+        jwtConfig.EXPIRES_IN / 1000
+      );
+      expect(tokens.refreshExpiresIn).toBe(jwtConfig.EXPIRES_IN / 1000);
     });
 
     test('ignores an unconfirmed 2FA method', async () => {
@@ -547,7 +656,7 @@ describe('auth-service', () => {
     });
 
     test('issues a 2FA scoped token with the default method when forced', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(
         user({ passwordHash, verifiedEmail: true })
@@ -555,12 +664,12 @@ describe('auth-service', () => {
 
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
-      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFA);
+      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       expect(tokens.twoFactorMethods).toEqual(['Email']);
     });
 
     test('issues the tokens of the enroll scope to a forced user without a verified email', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(
         user({ passwordHash, verifiedEmail: false })
@@ -575,8 +684,8 @@ describe('auth-service', () => {
     });
 
     test('issues full tokens with the end of the grace period of a forced user', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
-      configOverrides.SECURITY_ACCOUNT_2FA_GRACE_PERIOD = '7d';
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_GRACE_PERIOD = '7d';
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(
         user({
@@ -590,11 +699,11 @@ describe('auth-service', () => {
 
       expect(signedTokens[0].payload.scope).toBe(AuthScope.Auth);
       expect(tokens.enrollBy).toEqual(expect.any(String));
-      delete configOverrides.SECURITY_ACCOUNT_2FA_GRACE_PERIOD;
+      delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_GRACE_PERIOD;
     });
 
     test('issues regular tokens with 2FA disabled', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(
         user({ passwordHash, twoFactorMethods: ['Email'] })
@@ -671,7 +780,7 @@ describe('auth-service', () => {
       const tokens = await service.exchangeToken('ott-token');
 
       expect(signedTokens[0].payload).toMatchObject({
-        scope: AuthScope.TwoFA,
+        scope: AuthScope.TwoFactor,
         source: AuthSource.OAuth2Google
       });
       expect(tokens.twoFactorMethods).toEqual(['Sms']);
@@ -707,7 +816,7 @@ describe('auth-service', () => {
 
       expect(securityStore.useOneTimeToken).toHaveBeenCalledWith(
         'ott-token',
-        AuthOTTPurpose.Authentication
+        OneTimeTokenPurpose.Authentication
       );
       expect(tokens.accessToken).toBe('token-1');
       expect(signedTokens[0].payload.source).toBe(AuthSource.OAuth2Google);
@@ -931,6 +1040,59 @@ describe('auth-service', () => {
       });
       expect(signedTokens[1].payload.scope).toBe(AuthScope.Refresh);
       expect(tokens).not.toHaveProperty('twoFactorMethods');
+    });
+  });
+
+  describe('useRefreshToken', () => {
+    const payload = (jti?: string) => ({
+      scope: AuthScope.Refresh,
+      source: AuthSource.Password,
+      username: 'user@test.com',
+      sub: 1,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      jti
+    });
+
+    test('uses a refresh token once, signing the user out on a second use', async () => {
+      define(new InMemory(), Memory);
+
+      await expect(
+        service.useRefreshToken(payload('a'))
+      ).resolves.toBeUndefined();
+      expect(authUserService.update).not.toHaveBeenCalled();
+
+      await expect(service.useRefreshToken(payload('a'))).rejects.toMatchObject(
+        {
+          code: ErrorCode.AuthRefreshTokenReused
+        }
+      );
+      expect(authUserService.update).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ logoutAt: expect.any(Date) })
+      );
+      await expect(
+        service.useRefreshToken(payload('b'))
+      ).resolves.toBeUndefined();
+    });
+
+    test('lets a token without an ID through, or without a memory', async () => {
+      await expect(
+        service.useRefreshToken(payload('a'))
+      ).resolves.toBeUndefined();
+      define(new InMemory(), Memory);
+      await expect(service.useRefreshToken(payload())).resolves.toBeUndefined();
+    });
+
+    test('passes on an error of the memory', async () => {
+      define(
+        { lock: jest.fn().mockRejectedValue(new Error('Down')) },
+        Memory as any
+      );
+
+      await expect(service.useRefreshToken(payload('a'))).rejects.toThrow(
+        'Down'
+      );
     });
   });
 

@@ -20,7 +20,7 @@ export class TwoFactorClient<TwoFactor extends TwoFactorType>
   }
 
   /**
-   * Sends a 2FA challenge to the signed-in user, with the token of the `2fa` scope the login returned: a code by email
+   * Sends a 2FA challenge to the signed-in user, with the token of the `twoFactor` scope the login returned: a code by email
    * or SMS, or none for the authenticator app.
    *
    * @param {Object} request - The method, the default one of the user when missing, and the purpose of the challenge.
@@ -169,5 +169,47 @@ export class TwoFactorClient<TwoFactor extends TwoFactorType>
       ...options,
       body: request
     });
+  }
+
+  /**
+   * Lists the devices the signed-in user passed 2FA on and trusts (`rememberDevice`).
+   *
+   * @param {RequestOptions} options - Additional request options.
+   * @return The trusted devices, the last trusted first.
+   */
+  public async listDevices(
+    options: RequestOptions = {}
+  ): Promise<TwoFactor['devicesResponse']> {
+    return this.sendRequest('get', `${this.basePath}/devices`, options);
+  }
+
+  /**
+   * Forgets a trusted device of the signed-in user, who passes 2FA on it again.
+   *
+   * @param {string | number} id - The id of the device.
+   * @param {RequestOptions} options - Additional request options.
+   */
+  public async forgetDevice(
+    id: string | number,
+    options: RequestOptions = {}
+  ): Promise<void> {
+    return this.sendRequest('delete', `${this.basePath}/devices/{id}`, {
+      ...options,
+      params: {
+        ...(options.params ?? {}),
+        path: {
+          id
+        }
+      }
+    });
+  }
+
+  /**
+   * Forgets every trusted device of the signed-in user.
+   *
+   * @param {RequestOptions} options - Additional request options.
+   */
+  public async forgetAllDevices(options: RequestOptions = {}): Promise<void> {
+    return this.sendRequest('delete', `${this.basePath}/devices`, options);
   }
 }

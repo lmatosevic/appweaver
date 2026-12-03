@@ -862,7 +862,6 @@ describe('file-service versions', () => {
   afterEach(() => {
     afterRestore?.();
     afterRestore = undefined;
-    service.onDestroy();
     for (const key of Object.keys(configOverrides)) {
       delete configOverrides[key];
     }
@@ -1123,55 +1122,16 @@ describe('file-service versions', () => {
       });
     });
 
-    test('runs the expired versions deletes every prune interval', async () => {
-      jest.useFakeTimers();
+    test('tells whether a versioned field expires its versions', () => {
+      expect(service.hasExpiringVersions()).toBe(false);
+
       setFiles({
         avatar: { mimeType: 'text/plain', versions: { maxAge: '1d' } }
       });
-      const prune = jest
-        .spyOn(service, 'pruneExpiredVersions')
-        .mockResolvedValue(0);
+      expect(service.hasExpiringVersions()).toBe(true);
 
-      service.onReady();
-      jest.advanceTimersByTime(3_600_000);
-
-      expect(prune).toHaveBeenCalledTimes(2);
-
-      service.onDestroy();
-      jest.advanceTimersByTime(3_600_000);
-      expect(prune).toHaveBeenCalledTimes(2);
-    });
-
-    test('logs a failed run of the expired versions deletes', async () => {
-      setFiles({
-        avatar: { mimeType: 'text/plain', versions: { maxAge: '1d' } }
-      });
-      const prune = jest
-        .spyOn(service, 'pruneExpiredVersions')
-        .mockRejectedValue(new Error('Database down'));
-
-      service.onReady();
-      await Promise.resolve();
-
-      expect(prune).toHaveBeenCalledTimes(1);
-    });
-
-    test('runs no deletes without a max age or with versions disabled', () => {
-      const prune = jest.spyOn(service, 'pruneExpiredVersions');
-
-      service.onReady();
       configOverrides.STORAGE_VERSIONS_ENABLED = false;
-      configOverrides.STORAGE_VERSIONS_MAX_AGE = '1d';
-      service.onReady();
-
-      expect(prune).not.toHaveBeenCalled();
-    });
-
-    test('rejects a prune interval that is not a duration', () => {
-      configOverrides.STORAGE_VERSIONS_MAX_AGE = '1d';
-      configOverrides.STORAGE_VERSIONS_PRUNE_INTERVAL = 'hourly';
-
-      expect(() => service.onReady()).toThrow(ConfigurationError);
+      expect(service.hasExpiringVersions()).toBe(false);
     });
 
     test('fails the lookup of the expired versions on a database error', async () => {

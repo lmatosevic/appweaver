@@ -38,6 +38,9 @@ weaver openapi --output-path ./openapi.json
 weaver-client generate ./openapi.json --output-path ./src/generated/client.ts
 ```
 
+The command writes the client (`client.ts`) and its types (`client.types.ts`), the client re-exporting the types;
+`--comments` keeps the descriptions of the schema as doc comments.
+
 ```ts
 import { createClient } from './src/generated/client';
 

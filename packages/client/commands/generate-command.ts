@@ -43,7 +43,7 @@ export function generateCommand(program: Command): void {
     )
     .option(
       '--types-path <path>',
-      'Output path of the TypeScript types. (default: the output path)'
+      'Output path of the TypeScript types, the output path for a single file. (default: the output path ending with .types.ts)'
     )
     .option(
       '--client-path <path>',
@@ -63,13 +63,19 @@ export function generateCommand(program: Command): void {
       '--no-types',
       'Generate an untyped client class, without the TypeScript types.'
     )
+    .option(
+      '--comments',
+      'Keep the descriptions and the constraints of the schema as doc comments of the types.'
+    )
     .action(async (schemaPath: string, _, command: Command) => {
       const outputPath = command.getOptionValue('outputPath');
-      const typesPath = command.getOptionValue('typesPath') || outputPath;
+      const typesOnly = command.getOptionValue('typesOnly');
+      const typesPath =
+        command.getOptionValue('typesPath') ||
+        (typesOnly ? outputPath : typesPathOf(outputPath));
       const clientPath = command.getOptionValue('clientPath') || outputPath;
       const clientName = command.getOptionValue('clientName');
       const framework = command.getOptionValue('framework');
-      const typesOnly = command.getOptionValue('typesOnly');
       const clientOnly = command.getOptionValue('clientOnly');
       const noTypes = !command.getOptionValue('types');
       const cwd = process.cwd();
@@ -79,7 +85,8 @@ export function generateCommand(program: Command): void {
 
       if (!clientOnly && !noTypes) {
         const typesContent = await generateTypes(schemaObject, {
-          declaration: typesPath.endsWith('.d.ts')
+          declaration: typesPath.endsWith('.d.ts'),
+          comments: !!command.getOptionValue('comments')
         });
         await formatAndWriteFile(
           typesPath,
@@ -112,6 +119,18 @@ export function generateCommand(program: Command): void {
         console.log(`Generated client to ${path.relative(cwd, clientPath)}`);
       }
     });
+}
+
+/**
+ * Returns the default path of the types of a client: its path ending with `.types.ts` (`client.ts` →
+ * `client.types.ts`).
+ *
+ * @param {string} outputPath - The output path of the client.
+ * @return {string} The path of the types.
+ */
+export function typesPathOf(outputPath: string): string {
+  const extension = /(\.d)?\.[cm]?ts$/.exec(outputPath)?.[0] ?? '';
+  return `${outputPath.slice(0, outputPath.length - extension.length)}.types${extension || '.ts'}`;
 }
 
 async function formatAndWriteFile(

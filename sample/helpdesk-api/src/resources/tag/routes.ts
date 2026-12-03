@@ -5,14 +5,12 @@ import { Role, staff } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Tag',
   path: '/tags',
+  actions: ['crud'],
   find: {
     roles: staff
   },
   query: {
     roles: staff
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: staff
@@ -22,8 +20,5 @@ export default createRoutes({
   },
   delete: {
     roles: [Role.Admin]
-  },
-  export: {
-    exclude: true
   }
 });

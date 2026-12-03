@@ -16,12 +16,13 @@ jest.mock('@fastify/ajv-compiler', () => {
 });
 
 import Fastify, { FastifyInstance } from 'fastify';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
   closeSchema,
   relevantErrors,
   requestValidation
 } from '../../server/request-validation';
+import { schemaNode } from '@appweaver/common';
 
 /** Creates a validation error the way the verbose validator reports it. */
 const ajvError = (
@@ -85,8 +86,10 @@ describe('request-validation', () => {
         })
       );
 
-      expect(closed.additionalProperties).toBe(false);
-      expect(closed.properties.list.items.additionalProperties).toBe(false);
+      expect(schemaNode(closed).additionalProperties).toBe(false);
+      expect(
+        schemaNode(closed.properties.list.items).additionalProperties
+      ).toBe(false);
       expect(
         (closed.properties.either.anyOf[0] as any).additionalProperties
       ).toBe(false);

@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides, createLogger } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import { createMcpTool } from '../../tools/create-tool';
@@ -50,7 +50,7 @@ describe('mcp-routes', () => {
       });
       await expect(
         client.request('initialize', { protocolVersion: '1999-01-01' })
-      ).resolves.toMatchObject({ protocolVersion: '2025-11-25' });
+      ).resolves.toMatchObject({ protocolVersion: '2026-07-28' });
       await expect(client.request('ping')).resolves.toEqual({});
     });
 
@@ -97,6 +97,30 @@ describe('mcp-routes', () => {
       });
 
       expect(response.statusCode).toBe(202);
+    });
+
+    test('serves a stateless client by its protocol version header, refusing an unsupported one', async () => {
+      const { server } = await start(user);
+      const send = (version: string) =>
+        server.inject({
+          method: 'POST',
+          url: '/mcp',
+          headers: {
+            authorization: `Bearer ${JSON.stringify(user)}`,
+            'mcp-protocol-version': version
+          },
+          payload: { jsonrpc: '2.0', id: 1, method: 'ping' }
+        });
+
+      const served = await send('2026-07-28');
+      const refused = await send('1999-01-01');
+
+      expect(served.json()).toEqual({ jsonrpc: '2.0', id: 1, result: {} });
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json().error).toMatchObject({
+        code: -32600,
+        data: { requested: '1999-01-01' }
+      });
     });
 
     test('opens no stream and keeps no session', async () => {

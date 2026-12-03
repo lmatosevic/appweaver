@@ -71,17 +71,18 @@ describe('check-migration', () => {
       expect(planMigrations).toHaveBeenCalledWith(path.join(dir, 'migrations'));
     });
 
-    test('builds the schema with the storage of the geo fields', async () => {
+    test('builds the schema with the storage of the spatial fields', async () => {
       await checkMigration();
       expect(buildPrismaSchema.mock.calls[0].slice(3)).toEqual([
         true,
-        'database'
+        'database',
+        {}
       ]);
 
       configOverrides.DATABASE_TYPE = 'postgresql';
       loadModels.mockResolvedValue({
         models: {
-          Store: { config: { geo: { location: { type: 'point' } } } }
+          Store: { config: { spatial: { location: { type: 'point' } } } }
         },
         modules: []
       });

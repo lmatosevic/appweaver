@@ -1,6 +1,7 @@
 {
   "moduleFileExtensions": [
     "js",
+    "mjs",
     "json",
     "ts"
   ],
@@ -10,12 +11,12 @@
     "**/test/e2e/**/*.test.ts"
   ],
   "transform": {
-    "^.+\\.(t|j)s$": [
+    "^.+\\.(t|m?j)s$": [
       "@swc/jest"
     ]
   },
   "transformIgnorePatterns": [
-    "/node_modules/(?!(content-disposition|cookie|@fastify/cookie)/)"
+    "/node_modules/(?!(content-disposition|cookie|@fastify/cookie|typebox)/)"
   ],
   "moduleNameMapper": {
     "^@/(.*)$": "<rootDir>/src/$1",

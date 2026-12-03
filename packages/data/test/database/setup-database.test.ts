@@ -62,9 +62,9 @@ describe('setup-database', () => {
     }
   });
 
-  const defineModels = (series: unknown[], geo: unknown[]) => {
+  const defineModels = (series: unknown[], spatial: unknown[]) => {
     define({ models: () => series }, TimeSeriesService);
-    define({ models: () => geo }, SpatialService);
+    define({ models: () => spatial }, SpatialService);
   };
 
   describe('setupDatabase', () => {
@@ -128,7 +128,7 @@ describe('setup-database', () => {
       expect(disconnect).not.toHaveBeenCalled();
     });
 
-    test('skips the series of another store and the geo fields of the database engine', async () => {
+    test('skips the series of another store and the spatial fields of the database engine', async () => {
       configOverrides.SPATIAL_PROVIDER = 'database';
       define({}, TimeSeries);
       defineModels([contractSeriesModel], [geoModel]);

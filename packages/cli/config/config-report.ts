@@ -1,9 +1,10 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import {
   ConfigSectionDefinition,
-  configSource,
   ConfigSource,
-  isSecretName
+  configSource,
+  isSecretName,
+  SchemaNode
 } from '@appweaver/common';
 
 /** A key of the config, with its value and where the value comes from. */
@@ -66,10 +67,10 @@ export function readConfigReport(sections: Iterable<ConfigSectionDefinition>): {
  */
 export function redactRecordSecrets(
   value: unknown,
-  property: TSchema
+  property: SchemaNode
 ): unknown {
   const fields = Object.values(property.patternProperties ?? {})[0] as
-    | TSchema
+    | SchemaNode
     | undefined;
   if (!fields?.properties || !value || typeof value !== 'object') {
     return value;

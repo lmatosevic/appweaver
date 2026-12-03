@@ -20,6 +20,7 @@ import {
   turnstileConfig,
   apiKeyRoutesConfig,
   recoveryCodesConfig,
+  rememberDeviceConfig,
   totpConfig,
   twoFactorConfig
 } from './security/security-config';
@@ -49,6 +50,7 @@ export default defineModule({
     twoFactorConfig,
     totpConfig,
     recoveryCodesConfig,
+    rememberDeviceConfig,
     recaptchaConfig,
     turnstileConfig,
     apiKeyRoutesConfig,
@@ -70,6 +72,10 @@ export default defineModule({
   ],
   loggers: ['resource', 'security', 'server', 'template'],
   services: [
+    {
+      load: () => import('./security/two-factor/trusted-device-service'),
+      requires: [Database]
+    },
     { load: () => import('./security/auth-service'), requires: [Database] },
     {
       load: () => import('./security/two-factor/two-factor-service'),

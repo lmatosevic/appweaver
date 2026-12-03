@@ -1,19 +1,20 @@
-import { TSchema, Type } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import {
   capitalize,
-  RESOURCE_NAME,
+  createLogger,
   findFilesByPattern,
   importModule,
   IResourceService,
   isResourceModel,
   isResourcePolicy,
   isResourceService,
-  createLogger,
+  linkSchemas,
+  relinkResourceModels,
+  RESOURCE_NAME,
   ResourceModel,
   resourceModelProps,
   ResourcePolicyConfig,
-  relinkResourceModels,
-  removeComputedKeywords
+  withViews
 } from '@appweaver/common';
 import { resourceConfig } from './resource-config';
 import { validateFileNamePatterns } from '../utils/file-util';
@@ -137,21 +138,20 @@ async function loadModels(
 
   // Map model variants to schemas using their corresponding suffixes
   const resourceModels: Record<string, TSchema> = {};
-  for (const model of Object.values(models)) {
+  for (const model of withViews(Object.values(models))) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       resourceModels[`${model.name}${suffix}`] = model[property];
     }
   }
 
-  // Resolve all model references through the TypeBox module system
-  const module = Type.Module(resourceModels);
+  // Link the model references, each schema holding every other one
+  const linked = linkSchemas(resourceModels);
 
-  // Apply resolved models back to the resource schema definitions
-  for (const model of Object.values(models)) {
+  // Apply the linked models back to the resource schema definitions
+  for (const model of withViews(Object.values(models))) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
-      const schemaKey = `${model.name}${suffix}`;
-      const importedModel = removeComputedKeywords(module.Import(schemaKey));
-      (model as unknown as Record<string, TSchema>)[property] = importedModel;
+      (model as unknown as Record<string, TSchema>)[property] =
+        linked[`${model.name}${suffix}`];
     }
   }
 

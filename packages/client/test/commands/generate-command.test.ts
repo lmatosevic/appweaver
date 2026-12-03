@@ -9,9 +9,12 @@ jest.mock('prettier', () => ({
   default: { format: jest.fn(), resolveConfig: jest.fn() }
 }));
 
+import prettier from 'prettier';
 import { Command } from 'commander';
 import { cliConventionViolations } from '@appweaver/testing';
 import { generateCommand, parseSchema, relativePathFrom } from '../../commands';
+import { typesPathOf } from '../../commands/generate-command';
+import { createOpenApiSchema } from '../fixtures/openapi-schema';
 
 describe('generate-command', () => {
   describe('generateCommand', () => {
@@ -38,11 +41,81 @@ describe('generate-command', () => {
       ['--client-path', 'clientPath'],
       ['--client-name', 'clientName'],
       ['--types-only', 'typesOnly'],
-      ['--client-only', 'clientOnly']
+      ['--client-only', 'clientOnly'],
+      ['--comments', 'comments']
     ])('reads %s as the %s option', (flag, attribute) => {
       const option = generate().options.find((o) => o.long === flag);
 
       expect(option?.attributeName()).toBe(attribute);
+    });
+
+    describe('action', () => {
+      let dir: string;
+
+      beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'weaver-client-'));
+        fs.writeFileSync(
+          path.join(dir, 'openapi.json'),
+          JSON.stringify(createOpenApiSchema())
+        );
+        jest.mocked(prettier.format).mockImplementation(async (c) => c);
+        jest.spyOn(console, 'log').mockImplementation();
+      });
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+        fs.rmSync(dir, { recursive: true, force: true });
+      });
+
+      const run = async (...args: string[]) => {
+        const program = new Command('weaver-client');
+        generateCommand(program);
+        await program.parseAsync(
+          ['generate', path.join(dir, 'openapi.json'), ...args],
+          { from: 'user' }
+        );
+      };
+      const read = (name: string) =>
+        fs.readFileSync(path.join(dir, name), 'utf8');
+
+      test('writes the types into their own file the client re-exports', async () => {
+        await run('-o', path.join(dir, 'client.ts'));
+
+        expect(read('client.ts')).toContain(
+          "import * as Type from './client.types';"
+        );
+        expect(read('client.ts')).toContain("export * from './client.types';");
+        expect(read('client.types.ts')).toContain('export type paths');
+        expect(read('client.types.ts')).not.toContain('/**');
+      });
+
+      test('writes a single file of the types path given as the output path, with the comments', async () => {
+        const output = path.join(dir, 'client.ts');
+        await run('-o', output, '--types-path', output, '--comments');
+
+        expect(fs.existsSync(path.join(dir, 'client.types.ts'))).toBe(false);
+        expect(read('client.ts')).toContain('export type paths');
+        expect(read('client.ts')).toContain('export class');
+        expect(read('client.ts')).toContain('/**');
+      });
+
+      test('writes the types alone to the output path', async () => {
+        await run('-o', path.join(dir, 'api.ts'), '--types-only');
+
+        expect(read('api.ts')).toContain('export type paths');
+        expect(read('api.ts')).not.toContain('export class');
+      });
+    });
+  });
+
+  describe('typesPathOf', () => {
+    test.each([
+      ['./generated/client.ts', './generated/client.types.ts'],
+      ['client.d.ts', 'client.types.d.ts'],
+      ['client.mts', 'client.types.mts'],
+      ['client', 'client.types.ts']
+    ])('names the types of %s %s', (output, types) => {
+      expect(typesPathOf(output)).toBe(types);
     });
   });
 

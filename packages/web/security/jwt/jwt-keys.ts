@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { generateKeyPair } from 'node:crypto';
+import { ConfigurationError, ErrorCode } from '@appweaver/common';
 
 /** Permissions of the directory holding the security keys (owner only). */
 const KEYS_DIR_MODE = 0o700;
@@ -31,7 +32,12 @@ export async function ensureSecurityKeys(
     return true;
   } catch (e) {
     if (!generateIfNotExists) {
-      throw e;
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The JWT keys ${publicKeyPath} and ${privateKeyPath} are missing: set security.jwt.secret, provide the keys, or set security.jwt.autoGenerateKeys for a single instance`,
+        {},
+        { cause: e }
+      );
     }
     await generateSecurityKeys(publicKeyPath, privateKeyPath);
     return false;

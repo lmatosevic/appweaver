@@ -4,10 +4,5 @@ import { createRoutes } from '@appweaver/web';
 export default createRoutes({
   modelName: 'Address',
   path: '/addresses',
-  aggregate: {
-    exclude: true
-  },
-  export: {
-    exclude: true
-  }
+  actions: ['crud']
 });
