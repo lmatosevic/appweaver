@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@fastify/websocket": "11.3.6",
-    "@sinclair/typebox": "0.34.49",
+    "typebox": "1.4.7",
     "ws": "8.22.1"
   },
   "peerDependencies": {

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { glob } from 'glob';
 import {
-  hasGeo,
+  hasSpatialFields,
   isResourceModel,
   relinkResourceModels,
   ResourceModel,
@@ -63,7 +63,7 @@ let loaderRegistered = false;
  * Registers the TypeScript loader of `tsx` once, so the `require` of the project's sources compiles them (to CommonJS,
  * with the `paths` of the project's `tsconfig.json`), without type checking.
  */
-async function registerTypeScriptLoader(): Promise<void> {
+export async function registerTypeScriptLoader(): Promise<void> {
   if (!loaderRegistered) {
     const { register } = await import('tsx/cjs/api');
     register();
@@ -185,7 +185,8 @@ export async function loadModels(
     const { pruneUnusedModels } = await import('@appweaver/data/internal');
     pruneUnusedModels(
       models,
-      modules.flatMap(({ module }) => module.seeders ?? [])
+      modules.flatMap(({ module }) => module.seeders ?? []),
+      modules.flatMap(({ module }) => module.sql ?? [])
     );
   }
 
@@ -271,18 +272,18 @@ export function seriesInDatabase(modules: EnabledModule[]): boolean {
 }
 
 /**
- * Resolves how the geo fields of the models are stored in the Prisma schema, reading the spatial provider only for
- * models declaring some, so a project without geo fields never fails on its `spatial.provider`.
+ * Resolves how the spatial fields of the models are stored in the Prisma schema, reading the spatial provider only for
+ * models declaring some, so a project without spatial fields never fails on its `spatial.provider`.
  *
  * @param {Record<string, ResourceModel>} models - The resource models by their names.
  * @param {Function} provider - Resolves the spatial provider, `spatialProvider` of `@appweaver/data/config`.
  * @return {'postgis' | 'database'} `postgis` for a PostGIS geometry column beside the bounding box columns.
  */
-export function geoStorage<T extends 'postgis' | 'database'>(
+export function spatialStorage<T extends 'postgis' | 'database'>(
   models: Record<string, ResourceModel>,
   provider: () => T
 ): T | 'database' {
-  return Object.values(models).some((model) => hasGeo(model.config))
+  return Object.values(models).some((model) => hasSpatialFields(model.config))
     ? provider()
     : 'database';
 }

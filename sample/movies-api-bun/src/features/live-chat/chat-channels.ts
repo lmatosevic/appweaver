@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { createChannel } from '@appweaver/realtime';
 
 const movieChatParams = Type.Object({

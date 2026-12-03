@@ -5,9 +5,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'EmployeeDocument',
   path: '/documents',
-  aggregate: {
-    exclude: true
-  },
+  actions: ['crud'],
   create: {
     permissions: [Permission.DocumentManage]
   },
@@ -16,9 +14,6 @@ export default createRoutes({
   },
   delete: {
     permissions: [Permission.DocumentManage]
-  },
-  export: {
-    exclude: true
   },
   fileUpload: {
     permissions: [Permission.DocumentManage]

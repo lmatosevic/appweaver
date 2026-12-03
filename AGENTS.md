@@ -185,7 +185,7 @@ samples:manage -- <operation> [samples...]` runs an operation in every sample (`
   ([docs/contributing/releasing.md](./docs/contributing/releasing.md)). The commit prefix sets the version:
 
 | Prefix                                            | Version bump |
-| ------------------------------------------------- | ------------ |
+|---------------------------------------------------|--------------|
 | `fix:`                                            | patch        |
 | `feat:`                                           | minor        |
 | `feat!:` / `BREAKING CHANGE` footer               | major        |

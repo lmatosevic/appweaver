@@ -21,7 +21,7 @@ weaver build [options]
 ```
 
 | Option                 | Description                     | Default               |
-| ---------------------- | ------------------------------- | --------------------- |
+|------------------------|---------------------------------|-----------------------|
 | `-p, --project <path>` | TypeScript project config file. | `tsconfig.build.json` |
 
 1. Removes the build directory (`APP_BUILD_PATH`, `./dist` by default).
@@ -45,7 +45,7 @@ weaver config check
 #### `weaver config schema`
 
 | Option                     | Description                    | Default                   |
-| -------------------------- | ------------------------------ | ------------------------- |
+|----------------------------|--------------------------------|---------------------------|
 | `-o, --output-path <path>` | Output path of the JSON Schema | `./appweaver.schema.json` |
 
 Writes the JSON Schema of `appweaver.json` (`config/config-schema.ts`): every key under its camelCase name in the
@@ -102,7 +102,7 @@ weaver generate [options]
 ```
 
 | Option                        | Description                                        | Default                   |
-| ----------------------------- | -------------------------------------------------- | ------------------------- |
+|-------------------------------|----------------------------------------------------|---------------------------|
 | `--types`                     | Generate the TypeScript types                      | —                         |
 | `--prisma-schema`             | Generate the Prisma schema (and client)            | —                         |
 | `--config-schema`             | Generate the JSON Schema of `appweaver.json`       | —                         |
@@ -137,12 +137,12 @@ models of a module package whose declaration files already augment `ResourceRegi
 
 ---
 
-### `weaver migrate` (alias: `mge`)
+### `weaver migrate`
 
 Apply pending database migrations (production / CI).
 
 ```
-weaver migrate [--no-setup] [--dry-run]
+weaver migrate [--no-setup] [--fix-checksums] [--dry-run]
 ```
 
 Executes `prisma migrate deploy` with `database.migrationUrl` (`migrationUrl()` of `@appweaver/data/config`, the `url`
@@ -150,7 +150,12 @@ of `prisma.config.ts`), or `database.url` when not set. On PostgreSQL it then ru
 `@appweaver/data/internal` with the same URL, setting up the TimescaleDB hypertables and the PostGIS geometry triggers,
 which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
 in place runs no DDL, and one finding them out of date fails with `CONFIGURATION_INVALID` (`isPrivilegeError`).
-`--no-setup` skips the setup.
+`--no-setup` skips the setup. Between the two it applies the SQL migrations (`cli/migrate/sql-migrations.ts`,
+`runSqlMigrations` of `@appweaver/data/internal`, `data/sql-migration/`): the files of `database.sqlDirPath` and of the
+`sql` directories of the module manifests, `<version>_<name>[.<database>].sql` and the repeatable `functions/`,
+`views/` and `triggers/`, recorded in the `SqlMigration` model (`_sql_migrations`, pruned without a directory), a
+versioned file changed after it was applied failing unless `--fix-checksums` (D22 of `PLAN-v3.md`). `weaver test
+setup|reset` and `weaver migration reset` apply them after the reset.
 
 Prisma has no dry run of `migrate deploy`, so `--dry-run` (`migrate/plan-migrations.ts`) parses the pending migrations
 from the output of `prisma migrate status` (all the migrations of `DATABASE_MIGRATIONS_DIR_PATH` on `P1003`, a database
@@ -161,7 +166,7 @@ in the debug log of the status (`DEBUG=prisma:migrate:status`), and relies on th
 
 ---
 
-### `weaver migration` (alias: `mgn`)
+### `weaver migration`
 
 Database migration commands for development.
 
@@ -170,10 +175,13 @@ Database migration commands for development.
 Create a new database migration.
 
 ```
-weaver migration new <name> [--create-only]
+weaver migration new <name> [--sql] [--database <type>] [--create-only]
 ```
 
-Executes `prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
+With `--sql`, creates the SQL migration `<timestamp>_<name>[.<database>].sql` in `database.sqlDirPath` instead.
+Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created
+(`checkSqlDrops` of `migration/check-migration.ts`, which `weaver migration check` runs too), then executes
+`prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
 applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
 
 #### `weaver migration check`
@@ -185,7 +193,7 @@ weaver migration check [options]
 ```
 
 | Option                      | Description                        | Default     |
-| --------------------------- | ---------------------------------- | ----------- |
+|-----------------------------|------------------------------------|-------------|
 | `--model-pattern <pattern>` | Glob of the model files            | from config |
 | `--no-prune`                | Keep the framework models not used | pruned      |
 
@@ -207,7 +215,7 @@ weaver migration reset [options]
 ```
 
 | Option        | Description                                  | Default |
-| ------------- | -------------------------------------------- | ------- |
+|---------------|----------------------------------------------|---------|
 | `-y, --yes`   | Skip the confirmation prompt                 | false   |
 | `-f, --force` | Force reset for non-development environments | false   |
 
@@ -233,7 +241,7 @@ weaver module remove <modules...> [options] (alias: rm)
 ```
 
 | Option              | Description                                                  | Default   |
-| ------------------- | ------------------------------------------------------------ | --------- |
+|---------------------|--------------------------------------------------------------|-----------|
 | `--database <type>` | `add` only: the database of the `data` module                | `sqlite`  |
 | `--no-install`      | Skip the installation of the dependencies                    | installed |
 | `--dry-run`         | Print the file changes without applying them                 | false     |
@@ -278,7 +286,7 @@ weaver openapi [options]
 ```
 
 | Option                     | Description                                    | Default          |
-| -------------------------- | ---------------------------------------------- | ---------------- |
+|----------------------------|------------------------------------------------|------------------|
 | `-o, --output-path <path>` | Output path of the OpenAPI specification       | `./openapi.json` |
 | `--format <format>`        | Format of the specification (`json` or `yaml`) | `json`           |
 
@@ -298,6 +306,21 @@ weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
 `resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase and the route
 path its plural, `pluralize`), and `writeResourceFiles` refuses an existing file. A change of the conventions of a
 resource (`createRoutes`, `createPolicy`) is reflected in its templates.
+
+---
+
+### `weaver routes`
+
+Print every route, realtime event and MCP tool of every model, with its access and cache, then the other routes.
+
+```
+weaver routes [--model <name>] [--json]
+```
+
+Creates the application without starting it (`routes/routes-command.ts`), reads the routes the server registered with
+their config (`HttpServer.routes()` of `@appweaver/web`, recorded by an `onRoute` hook, `server/route-registry.ts`) and
+the `events` and `mcp` of the routes config of every model (`routes/routes-report.ts`). Fails with a message when the
+`@appweaver/web` module is disabled.
 
 ---
 
@@ -343,7 +366,7 @@ weaver seed [options]
 ```
 
 | Option                 | Description                                                | Default               |
-| ---------------------- | ---------------------------------------------------------- | --------------------- |
+|------------------------|------------------------------------------------------------|-----------------------|
 | `--build-project`      | Build the project before seeding                           | false                 |
 | `-p, --project <path>` | TypeScript project config file used by `--build-project`   | `tsconfig.build.json` |
 | `--seeders-dir <dir>`  | Seeders directory                                          | from config           |
@@ -369,7 +392,7 @@ weaver start [options]
 ```
 
 | Option                 | Description                                          | Default               |
-| ---------------------- | ---------------------------------------------------- | --------------------- |
+|------------------------|------------------------------------------------------|-----------------------|
 | `-w, --watch`          | Watch mode — recompiles and restarts on file changes | false                 |
 | `-p, --project <path>` | TypeScript project config file used in watch mode    | `tsconfig.build.json` |
 
@@ -410,7 +433,7 @@ weaver test setup [options]
 ```
 
 | Option                        | Description                    | Default     |
-| ----------------------------- | ------------------------------ | ----------- |
+|-------------------------------|--------------------------------|-------------|
 | `--temp-dir <dir>`            | Temporary directory            | `./temp`    |
 | `--model-pattern <pattern>`   | Glob of the model files        | from config |
 | `--prisma-schema-path <path>` | Prisma schema output path      | from config |
@@ -431,7 +454,7 @@ weaver test reset [options]
 ```
 
 | Option             | Description         | Default  |
-| ------------------ | ------------------- | -------- |
+|--------------------|---------------------|----------|
 | `--database`       | Reset database      | —        |
 | `--storage`        | Reset file storage  | —        |
 | `--temp-dir <dir>` | Temporary directory | `./temp` |
@@ -450,7 +473,7 @@ weaver test teardown [options]
 ```
 
 | Option             | Description         | Default  |
-| ------------------ | ------------------- | -------- |
+|--------------------|---------------------|----------|
 | `--temp-dir <dir>` | Temporary directory | `./temp` |
 | `--verbose`        | Verbose output      | false    |
 
@@ -484,11 +507,11 @@ weaver upgrade [packages...] [options]
 ```
 
 | Argument      | Description                                                                                                              | Default                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+|---------------|--------------------------------------------------------------------------------------------------------------------------|---------------------------------------|
 | `[packages…]` | One or more package names to upgrade (e.g. `@appweaver/core @appweaver/cli`). Only `@appweaver/*` packages are upgraded. | All installed `@appweaver/*` packages |
 
 | Option                       | Description                                                                           | Default  |
-| ---------------------------- | ------------------------------------------------------------------------------------- | -------- |
+|------------------------------|---------------------------------------------------------------------------------------|----------|
 | `--no-companions`            | Skip upgrading the companion packages (Prisma and its adapters, TypeBox, TypeScript). | upgraded |
 | `--tooling`                  | Also upgrade the tooling packages (ESLint, Jest, SWC, Prettier…).                     | false    |
 | `--no-skill`                 | Skip upgrading AI agent skill files in agent directories (`.claude`, `.agents`, …).   | upgraded |
@@ -522,15 +545,22 @@ weaver-client generate <schema-path> [options]
 `C:\api\openapi.json`), or a URL (`http://`, `https://`, `file://`). The schema may be JSON or YAML.
 
 | Option                     | Description                                                                                  | Default                   |
-| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------------- |
+|----------------------------|----------------------------------------------------------------------------------------------|---------------------------|
 | `--types-only`             | Generate TypeScript types only, skip client class generation                                 | false                     |
 | `--client-only`            | Generate the client class only, skip TypeScript types generation                             | false                     |
-| `-o, --output-path <path>` | Output path for both types and client (used when `--types-path`/`--client-path` are omitted) | `./generated/client.ts`   |
-| `--types-path <path>`      | Output path for generated TypeScript types only                                              | same as `--output-path`   |
+| `-o, --output-path <path>` | Output path of the client (and of the types with `--types-only`)                             | `./generated/client.ts`   |
+| `--types-path <path>`      | Output path of the types, the output path for a single file                                  | `<output>.types.ts`       |
 | `--client-path <path>`     | Output path for generated client class only                                                  | same as `--output-path`   |
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
 | `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
+| `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
+
+The client and its types are written to two files by default (`client.ts`, `client.types.ts`), the client re-exporting
+the types. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`; the types
+of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single, ...>`, `utils/derive-util.ts`);
+a resource client lists its omitted or its used operations (`{ only: [...] }`), whichever is shorter, and the file and
+time series operations of a model without them are left out by `InapplicableOperations` of the runtime.
 
 **Example:**
 
@@ -572,7 +602,7 @@ const users = await client.user.query({ filter: { enabled: true } });
 **Runtime client authentication strategies:**
 
 | Strategy   | Config shape                                       | Notes                                     |
-| ---------- | -------------------------------------------------- | ----------------------------------------- |
+|------------|----------------------------------------------------|-------------------------------------------|
 | JWT Bearer | `{ jwt: string \| JwtAuthConfig \| AuthFn }`       | Optional refresh token support            |
 | API Key    | `{ apiKey: string \| ApiKeyAuthConfig \| AuthFn }` | Configurable header (default `X-Api-Key`) |
 | HTTP Basic | `{ basic: string \| BasicAuthConfig \| AuthFn }`   | Base64-encodes username:password          |
@@ -580,7 +610,7 @@ const users = await client.user.query({ filter: { enabled: true } });
 **Generated module clients and their operations:**
 
 | Client            | Key operations                                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ResourceClient`  | `find`, `query`, `aggregate`, `create`, `update`, `replace`, `delete`, `export`, `uploadFiles`, `deleteFiles`, `bulkCreate`, `bulkUpdate`, `bulkReplace`, `bulkDelete` |
 | `AuthClient`      | `login`, `logout`, `refresh`, `changePassword`, `exchangeToken`, `me`                                                                                                  |
 | `AccountClient`   | `sendVerifyEmail`, `verifyEmail`, `verifyEmailRedirect`, `sendResetPassword`, `resetPassword`, `sendVerifyPhone`, `verifyPhone`                                        |

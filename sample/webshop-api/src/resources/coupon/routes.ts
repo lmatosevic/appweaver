@@ -7,6 +7,7 @@ const admin = { roles: [Role.Admin] };
 export default createRoutes({
   modelName: 'Coupon',
   path: '/coupons',
+  actions: ['crud', 'aggregate', 'export'],
   find: admin,
   query: admin,
   aggregate: admin,

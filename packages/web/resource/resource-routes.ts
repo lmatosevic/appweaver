@@ -1,4 +1,4 @@
-import { FastifyRequest } from 'fastify';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import {
   AggregateOptions,
   AuthType,
@@ -7,27 +7,32 @@ import {
   CaptchaConfig,
   ErrorCode,
   hasSeries,
+  ModelRouteConfig,
   QueryOptions,
-  ResourceId,
   QueryRouteConfig,
+  ResourceId,
   ResourceRoutesConfig,
   RouteCacheConfig,
-  RouteConfig
+  RouteConfig,
+  WriteOptions
 } from '@appweaver/common';
 import {
+  aggregateFiles,
   assertFilterComplexity,
-  resourceConfig,
+  ExportService,
   FileService,
   FileVersionDelete,
-  ExportService,
-  aggregateFiles,
   hasFileVersioning,
-  maxFileSize
+  maxFileSize,
+  resourceConfig,
+  resourceETag,
+  runInView
 } from '@appweaver/data';
-import { createSchema } from './resource-schema';
+import { createSchema, viewModel } from './resource-schema';
 import { parseJsonParams, queryRouteMethods } from './utils/query-params-util';
 import {
   resolveRouteConfig,
+  resourceActions,
   ResourceRouteName
 } from './utils/route-config-util';
 import {
@@ -46,7 +51,7 @@ import { assertSharedCache } from '../cache/shared-cache';
 
 const READ_ROUTES: ResourceRouteName[] = ['find', 'query', 'aggregate'];
 
-type FullRouteConfig = RouteConfig &
+type FullRouteConfig = ModelRouteConfig &
   RouteCacheConfig &
   Pick<QueryRouteConfig, 'method'> & {
     resourceRouteName: ResourceRouteName;
@@ -62,8 +67,8 @@ type FullRouteConfig = RouteConfig &
 type IdParams = { id: ResourceId };
 
 /**
- * Creates the plugin registering the CRUD, query, aggregate, export, file, and bulk routes of a model, skipping the
- * excluded ones.
+ * Creates the plugin registering the routes of the actions of a model (`actions`, the CRUD ones by default) and the
+ * routes of its file fields, skipping the excluded ones.
  *
  * @param {string} name - The model name.
  * @param {Object} [routesConfig={}] - The config of each route.
@@ -73,6 +78,8 @@ export function resourceRoutes(
   name: string,
   routesConfig: Omit<ResourceRoutesConfig, 'modelName' | 'path'> = {}
 ): (server: Server) => void {
+  const actions = resourceActions(routesConfig);
+  const view = routesConfig.view;
   const routeConfig = (
     configName: ResourceRouteName
   ): FullRouteConfig | undefined => {
@@ -173,11 +180,15 @@ export function resourceRoutes(
       {
         maxPoints: routeConfig('seriesWrite')?.maxPoints,
         allowDirect: routeConfig('seriesWrite')?.allowDirect
-      }
+      },
+      view
     );
 
-    const service = injectService(name);
-    const resourceModel = injectModel(name);
+    // The calls of the routes of a view run through it, so its policy applies beside the one of the model
+    const service = viewService(injectService(name), view);
+    const resourceModel = view
+      ? viewModel(injectModel(name), view)
+      : injectModel(name);
 
     const routeAuth = (config: RouteConfig | undefined) =>
       [
@@ -189,7 +200,7 @@ export function resourceRoutes(
     const hasFiles = Object.keys(resourceModel.config.files ?? {}).length > 0;
 
     const findConfig = routeConfig('find');
-    if (!findConfig?.exclude) {
+    if (actions.has('find')) {
       server.get<{ Params: IdParams }>(
         '/:id',
         {
@@ -200,14 +211,14 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.find(request.params.id);
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
 
     const queryConfig = routeConfig('query');
     const queryMethods = queryRouteMethods('query', queryConfig?.method);
-    if (!queryConfig?.exclude && queryMethods.post) {
+    if (actions.has('query') && queryMethods.post) {
       server.post(
         '/query',
         {
@@ -225,7 +236,7 @@ export function resourceRoutes(
       );
     }
 
-    if (!queryConfig?.exclude && queryMethods.get) {
+    if (actions.has('query') && queryMethods.get) {
       server.get<{ Querystring: Record<string, unknown> }>(
         '/query',
         {
@@ -250,7 +261,7 @@ export function resourceRoutes(
       'aggregate',
       aggregateConfig?.method
     );
-    if (!aggregateConfig?.exclude && aggregateMethods.post) {
+    if (actions.has('aggregate') && aggregateMethods.post) {
       server.post(
         '/aggregate',
         {
@@ -270,7 +281,7 @@ export function resourceRoutes(
       );
     }
 
-    if (!aggregateConfig?.exclude && aggregateMethods.get) {
+    if (actions.has('aggregate') && aggregateMethods.get) {
       server.get<{ Querystring: Record<string, unknown> }>(
         '/aggregate',
         {
@@ -293,7 +304,7 @@ export function resourceRoutes(
     }
 
     const createConfig = routeConfig('create');
-    if (!createConfig?.exclude) {
+    if (actions.has('create')) {
       server.post(
         '',
         {
@@ -304,7 +315,7 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.create(request.body as any);
 
-          return reply.status(201).send(response);
+          return sendVersioned(reply.status(201), response);
         }
       );
     }
@@ -312,7 +323,7 @@ export function resourceRoutes(
     // PATCH updates the given fields, while PUT replaces the whole resource,
     // its config inheriting the update one
     const updateConfig = routeConfig('update');
-    if (!updateConfig?.exclude) {
+    if (actions.has('update')) {
       server.patch<{ Params: IdParams }>(
         '/:id',
         {
@@ -323,16 +334,17 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.update(
             request.params.id,
-            request.body as any
+            request.body as any,
+            writeOptions(request)
           );
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
 
     const replaceConfig = routeConfig('replace');
-    if (!replaceConfig?.exclude) {
+    if (actions.has('replace')) {
       server.put<{ Params: IdParams }>(
         '/:id',
         {
@@ -343,16 +355,17 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.replace(
             request.params.id,
-            request.body as any
+            request.body as any,
+            writeOptions(request)
           );
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
 
     const deleteConfig = routeConfig('delete');
-    if (!deleteConfig?.exclude) {
+    if (actions.has('delete')) {
       server.delete<{ Params: IdParams }>(
         '/:id',
         {
@@ -361,7 +374,10 @@ export function resourceRoutes(
           config: deleteConfig
         },
         async (request, reply) => {
-          const response = await service.delete(request.params.id);
+          const response = await service.delete(
+            request.params.id,
+            writeOptions(request)
+          );
 
           return reply.send(response);
         }
@@ -369,7 +385,7 @@ export function resourceRoutes(
     }
 
     const exportConfig = routeConfig('export');
-    if (!exportConfig?.exclude) {
+    if (actions.has('export')) {
       server.post(
         '/export',
         {
@@ -534,7 +550,7 @@ export function resourceRoutes(
         : { success: true, count };
 
     const bulkCreateConfig = routeConfig('bulkCreate');
-    if (!bulkCreateConfig?.exclude) {
+    if (actions.has('bulkCreate')) {
       server.post<{ Body: any[] }>(
         '/bulk',
         {
@@ -553,7 +569,7 @@ export function resourceRoutes(
     }
 
     const bulkUpdateConfig = routeConfig('bulkUpdate');
-    if (!bulkUpdateConfig?.exclude) {
+    if (actions.has('bulkUpdate')) {
       server.patch<{ Body: BulkItem<any>[] }>(
         '/bulk',
         {
@@ -570,7 +586,7 @@ export function resourceRoutes(
     }
 
     const bulkReplaceConfig = routeConfig('bulkReplace');
-    if (!bulkReplaceConfig?.exclude) {
+    if (actions.has('bulkReplace')) {
       server.put<{ Body: BulkItem<any>[] }>(
         '/bulk',
         {
@@ -587,7 +603,7 @@ export function resourceRoutes(
     }
 
     const bulkDeleteConfig = routeConfig('bulkDelete');
-    if (!bulkDeleteConfig?.exclude) {
+    if (actions.has('bulkDelete')) {
       server.delete<{ Body: ResourceId[] }>(
         '/bulk',
         {
@@ -607,4 +623,35 @@ export function resourceRoutes(
       );
     }
   };
+}
+
+/** The `If-Match` header of a write, the version of the resource it is based on. */
+function writeOptions(request: FastifyRequest): WriteOptions {
+  const ifMatch = request.headers['if-match'];
+  return ifMatch ? { ifMatch } : {};
+}
+
+/** Sends a resource with its version as the `ETag`, which a write sends back as `If-Match`. */
+function sendVersioned(reply: FastifyReply, resource: unknown): FastifyReply {
+  const tag = resourceETag(resource);
+  if (tag) {
+    void reply.header('etag', tag);
+  }
+  return reply.send(resource);
+}
+
+/** A service whose calls run through a view (`runInView`), the service itself without one. */
+function viewService<T extends object>(service: T, view?: string): T {
+  if (!view) {
+    return service;
+  }
+  return new Proxy(service, {
+    get: (target, property, receiver) => {
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function'
+        ? (...args: unknown[]) =>
+            runInView(view, () => value.apply(target, args))
+        : value;
+    }
+  });
 }

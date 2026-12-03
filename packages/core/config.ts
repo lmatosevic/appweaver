@@ -4,6 +4,7 @@ export * from './events/events-config';
 export * from './health/health-config';
 export * from './locale/locale-config';
 export * from './mailer/mailer-config';
+export * from './maintenance/maintenance-config';
 export * from './memory/memory-config';
 export * from './pubsub/pubsub-config';
 export * from './queue/queue-config';

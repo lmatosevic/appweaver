@@ -25,6 +25,7 @@ jest.mock('../../resource/resource-loader', () => ({
 }));
 
 import { setupDatabase } from '../../database/setup-database';
+import { FullTextService } from '../../search/full-text-service';
 import { PostgisSpatialEngine } from '../../spatial/spatial-engine';
 import { SpatialService } from '../../spatial/spatial-service';
 import { TimescaleTimeSeries } from '../../timeseries/timescale-time-series';
@@ -62,9 +63,9 @@ describe('setup-database', () => {
     }
   });
 
-  const defineModels = (series: unknown[], geo: unknown[]) => {
+  const defineModels = (series: unknown[], spatial: unknown[]) => {
     define({ models: () => series }, TimeSeriesService);
-    define({ models: () => geo }, SpatialService);
+    define({ models: () => spatial }, SpatialService);
   };
 
   describe('setupDatabase', () => {
@@ -115,6 +116,20 @@ describe('setup-database', () => {
       expect(disconnect).toHaveBeenCalled();
     });
 
+    test('sets up the full-text indexes', async () => {
+      defineModels([], []);
+      const textModel = { name: 'Post', table: 'Post', fields: ['title'] };
+      const setup = jest.fn(async () => ['Post']);
+      define({ models: () => [textModel], setup }, FullTextService);
+
+      await expect(
+        setupDatabase({ scanPath: 'packages/data' })
+      ).resolves.toMatchObject({ built: true, parts: ['full-text indexes'] });
+
+      expect(setup).toHaveBeenCalledWith([textModel]);
+      expect(disconnect).toHaveBeenCalled();
+    });
+
     test('sets up nothing without models needing it, without connecting', async () => {
       define(new TimescaleTimeSeries(), TimeSeries);
       defineModels([], []);
@@ -128,7 +143,7 @@ describe('setup-database', () => {
       expect(disconnect).not.toHaveBeenCalled();
     });
 
-    test('skips the series of another store and the geo fields of the database engine', async () => {
+    test('skips the series of another store and the spatial fields of the database engine', async () => {
       configOverrides.SPATIAL_PROVIDER = 'database';
       define({}, TimeSeries);
       defineModels([contractSeriesModel], [geoModel]);

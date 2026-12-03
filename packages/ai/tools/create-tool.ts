@@ -1,4 +1,4 @@
-import { Static, TSchema } from '@sinclair/typebox';
+import { Static, TSchema } from 'typebox';
 import { ConfigurationError, createLogger, ErrorCode } from '@appweaver/common';
 import { define, injectAll } from '@appweaver/core';
 import { AiMessage, AiToolCall } from '../types';

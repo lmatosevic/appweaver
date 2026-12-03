@@ -4,12 +4,7 @@ import { createRoutes } from '@appweaver/web';
 export default createRoutes({
   modelName: 'WatchlistEntry',
   path: '/watchlist',
-  aggregate: {
-    exclude: true
-  },
-  export: {
-    exclude: true
-  },
+  actions: ['crud'],
   // Keeps the watchlist of a member in sync across their devices. The events
   // need an account, and the read restrictions of the policy deliver each one
   // to the owner of the entry only.

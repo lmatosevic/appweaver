@@ -17,7 +17,7 @@ listeners still run once. The messages are JSON: the callbacks and the clients r
 
 ```ts
 // src/realtime/index.ts (an application file, loaded at startup; a module creates its channels in its `main` part)
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { createChannel } from '@appweaver/realtime';
 
 export const orderShipped = createChannel({
@@ -43,7 +43,7 @@ await orderShipped.publish({ orderId: 7, customerId: 1, carrier: 'DHL' }); // va
 ```
 
 | Option                           | Description                                                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------- |
+|----------------------------------|-------------------------------------------------------------------------------------------|
 | `name`                           | `[a-zA-Z0-9][\w.:-]*`, unique, never starting with `resource:`                            |
 | `payload`, `params`              | TypeBox schemas of the payloads and of the subscription parameters                        |
 | `public`, `roles`, `permissions` | Who may subscribe, see [Access](#access)                                                  |
@@ -53,7 +53,7 @@ await orderShipped.publish({ orderId: 7, customerId: 1, carrier: 'DHL' }); // va
 The payloads and parameters of the channels and the payloads of the actions are validated with TypeBox, failing with
 `REALTIME_PAYLOAD_INVALID`. The string formats work as on the HTTP routes (`date-time`, `date`, `time`, `email`, `uri`,
 `uuid`, `ipv4`, `ipv6`, `hostname`), registered by `registerSchemaFormats` of `@appweaver/common` unless the
-application registered its own in the `FormatRegistry` of TypeBox:
+application registered its own with `Format.Set` of `typebox/format`:
 
 ```ts
 payload: Type.Object({
@@ -232,7 +232,7 @@ export const radio = createStream({
   codec: 'binary',
   mimeType: 'audio/mpeg',
   public: true,
-  replay: { from: 'sync', maxBytes: '512KB' }, // a new listener starts at the last frame boundary
+  replay: { from: 'sync', maxSize: '512KB' }, // a new listener starts at the last frame boundary
   onSlow: 'skip-to-sync' // a slow listener skips to the next frame boundary instead of being closed
 });
 
@@ -247,7 +247,7 @@ radio.open('jazz').write(frame, { sync: true }); // a chunk a listener can start
 ```
 
 | Option                           | Description                                                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+|----------------------------------|---------------------------------------------------------------------------------------------------------------------|
 | `name`                           | `[a-zA-Z0-9][\w.:-]*`, unique, subscribed to as the channel `stream:<name>`                                         |
 | `codec`                          | `text` (default), `json` or `binary`                                                                                |
 | `mimeType`                       | The media type of a `binary` stream, told to the clients                                                            |
@@ -256,7 +256,7 @@ radio.open('jazz').write(frame, { sync: true }); // a chunk a listener can start
 | `public`, `roles`, `permissions` | Who may subscribe, see [Access](#access)                                                                            |
 | `resource`                       | `{ model, id? }`: the record of a key, a subscriber must be able to `find` it, see [Access](#access-of-the-streams) |
 | `subscribe`                      | `(user, params, key)`, false denies the subscription; it runs as the user                                           |
-| `replay`                         | `{ from, maxBytes }`: `all` the chunks kept (default), from the last `sync` one, or `none`; the bytes kept          |
+| `replay`                         | `{ from, maxSize }`: `all` the chunks kept (default), from the last `sync` one, or `none`; the bytes kept           |
 | `onSlow`                         | A subscriber over `realtime.sendBufferLimit`: `close` (default), `drop` its chunks, or `skip-to-sync`               |
 | `coalesce`                       | Milliseconds the `text` or `binary` chunks are merged for, `0` (default) for none                                   |
 | `description`                    | Description in the OpenAPI document                                                                                 |
@@ -280,7 +280,7 @@ model, read by the handler as `context.input`, an async iterable ending when the
 createRealtimeAction({
   name: 'voice.transcribe',
   payload: Type.Object({ language: Type.String() }),
-  input: { codec: 'binary', mimeType: 'audio/webm', maxBytes: '50MB' },
+  input: { codec: 'binary', mimeType: 'audio/webm', maxSize: '50MB' },
   stream: { codec: 'text' },
   async *handler({ language }, { input, signal }) {
     yield* stt.transcribe(input!, { language, signal });
@@ -292,7 +292,7 @@ createRealtimeAction({
   name: 'radio.broadcast',
   payload: Type.Object({ station: Type.String() }),
   roles: ['host'],
-  input: { codec: 'binary', mimeType: 'audio/mpeg', maxBytes: '1GB' },
+  input: { codec: 'binary', mimeType: 'audio/mpeg', maxSize: '1GB' },
   async handler({ station }, { input }) {
     const writer = radio.open(station);
     try {
@@ -308,12 +308,12 @@ createRealtimeAction({
 });
 ```
 
-| Option     | Description                                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| `codec`    | `text` (default), `json` or `binary` (`Uint8Array` chunks)                                                   |
-| `mimeType` | The media type of a `binary` input, told to the clients                                                      |
-| `chunk`    | The TypeBox schema of the chunks of a `json` input, checked in every environment                             |
-| `maxBytes` | The bytes the client may send in all, `realtime.streamInputMaxBytes` by default (`413 REALTIME_INPUT_LIMIT`) |
+| Option     | Description                                                                                                                        |
+|------------|------------------------------------------------------------------------------------------------------------------------------------|
+| `codec`    | `text` (default), `json` or `binary` (`Uint8Array` chunks)                                                                         |
+| `mimeType` | The media type of a `binary` input, told to the clients                                                                            |
+| `chunk`    | The TypeBox schema of the chunks of a `json` input, checked in every environment                                                   |
+| `maxSize`  | The size the client may send in all, bytes or a size string, `realtime.streamInputMaxSize` by default (`413 REALTIME_INPUT_LIMIT`) |
 
 - An input is sent over the WebSocket only: over HTTP the call fails with `REALTIME_MESSAGE_INVALID`.
 - The access of the action is checked once when the call starts. The chunks pass no rate limit and no access check;
@@ -332,7 +332,7 @@ createRealtimeAction({
 ### Costs
 
 | Per chunk      | Streams                                                                    |
-| -------------- | -------------------------------------------------------------------------- |
+|----------------|----------------------------------------------------------------------------|
 | Access checks  | None (once per subscription)                                               |
 | Encoding       | One `JSON.stringify`, shared by every subscriber                           |
 | Pub/sub, Redis | None locally; one publish per batch only while another instance subscribes |
@@ -404,7 +404,7 @@ the user does not (a member removed from a room) applies at the next subscriptio
 A change of a user reaches their connections and their calls on every instance, over the WebSocket and HTTP alike:
 
 | Change                                 | Subscriptions to streams                           | Calls (streaming actions, inputs)                                        |
-| -------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------ |
+|----------------------------------------|----------------------------------------------------|--------------------------------------------------------------------------|
 | Logout (`logoutAt`, a password change) | Their connections closed (`4401`), no reconnection | Ended at once with `REALTIME_ACTION_DENIED`, never left to linger        |
 | Disabling, deletion                    | The same                                           | The same                                                                 |
 | Other roles or permissions             | Checked again, the lost ones removed with an error | Ended with `REALTIME_ACTION_DENIED` when the action is no longer allowed |
@@ -430,7 +430,7 @@ the readiness answers `503`, then the realtime part of the instance drains befor
    (`30000`), ends the rest with `REALTIME_SHUTTING_DOWN`, and closes what remains with `1001`.
 
 | Part                                 | On a rolling update                                                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+|--------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Channels, resource events            | Subscribed again on another instance; the events published during the reconnection are lost                                                                              |
 | Streams of a key (`createStream`)    | Subscribed again, a stream of a surviving instance resumed from its last chunk; the producer of a stream on the stopping instance stops with it (`REALTIME_STREAM_LOST`) |
 | Streaming actions over the WebSocket | Resumed on another instance, relayed from the draining one until they end, within the grace period                                                                       |
@@ -450,7 +450,7 @@ with the user but never their password hash). The user is loaded again when the 
 deleted, disabled or logged out since.
 
 | Route                                              | Description                                                                                                    |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+|----------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
 | `POST <api>/realtime/ticket`                       | `{ ticket, expiresIn }`, any authentication                                                                    |
 | `GET <api>/realtime/ws?ticket=`                    | The WebSocket, described by the `x-appweaver-realtime` extension                                               |
 | `GET <api>/realtime/events?ticket=&subscriptions=` | The SSE stream of the subscriptions of the query, a JSON array; a change reopens it                            |
@@ -474,7 +474,7 @@ error. A change the auth model does not see, i.e. the permissions of a role, app
 Every message is a JSON object: a WebSocket text frame, or the `data` of an SSE event whose `id` is the `eventId`.
 
 | Client → server (WebSocket)                                                   | Answer                                                             |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+|-------------------------------------------------------------------------------|--------------------------------------------------------------------|
 | `{ type: 'subscribe', id, channel, params?, filter? }`                        | `{ type: 'subscribed', id }`                                       |
 | `{ type: 'subscribe', id, channel: 'stream:<name>', key?, params?, resume? }` | `{ type: 'subscribed', id }`, then the streams                     |
 | `{ type: 'unsubscribe', id }`                                                 | `{ type: 'unsubscribed', id }`                                     |
@@ -499,7 +499,7 @@ receives the same encoded frame: `{ type: 'chunk', sid, seq, data, sync? }` (`da
 `resume: { streamId, seq }`, from the chunks kept.
 
 | Close code | Meaning                                          |
-| ---------- | ------------------------------------------------ |
+|------------|--------------------------------------------------|
 | `1001`     | The server shuts down                            |
 | `1012`     | The server restarts, reconnect at once elsewhere |
 | `1008`     | A binary message                                 |

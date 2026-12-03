@@ -1,5 +1,11 @@
-import { Type } from '@sinclair/typebox';
-import { defineConfig, TwoFactorMethodType } from '@appweaver/common';
+import { Type } from 'typebox';
+import {
+  appConfig,
+  defineConfig,
+  Duration,
+  isDevelopmentEnvironment,
+  TwoFactorMethodType
+} from '@appweaver/common';
 
 /** The authentication routes a bot check can be required on, opted in by `authRoutes` of reCAPTCHA or Turnstile. */
 export enum CaptchaAuthRoute {
@@ -14,14 +20,13 @@ export enum CaptchaAuthRoute {
 export const securityConfig = defineConfig('security', {
   /** Base path for authentication routes. Default: `'/auth'`. */
   ROUTE_PREFIX: Type.String({ default: '/auth' }),
-  /** Security cache TTL in milliseconds. Default: `300000` (5 min). */
-  CACHE_TTL: Type.Integer({ default: 300000 }),
-  /** One-time token TTL for authentication in milliseconds. Default: `120000` (2 min). */
-  AUTH_OTT_TTL: Type.Integer({ default: 120000 }),
-  /** Allowed hosts for post-authentication redirects. Default: `['*']`. */
-  ALLOWED_REDIRECT_HOSTS: Type.Array(Type.String(), {
-    default: ['*']
-  })
+  /** Security cache TTL, milliseconds or a duration string. Default: `300000` (5 min). */
+  CACHE_TTL: Duration({ default: 300000 }),
+  /** One-time token TTL for authentication, milliseconds or a duration string. Default: `120000` (2 min). */
+  EXCHANGE_TOKEN_TTL: Duration({ default: 120000 }),
+  /** The hosts the redirects of the authentication and account routes may lead to, `['*']` for any. Default: the
+   * host of `app.hostname`. */
+  ALLOWED_REDIRECT_HOSTS: Type.Optional(Type.Array(Type.String()))
 });
 
 export const accountConfig = defineConfig('security.account', {
@@ -29,19 +34,19 @@ export const accountConfig = defineConfig('security.account', {
   ROUTE_PREFIX: Type.String({ default: '/auth/account' }),
   /** Enable email verification flow. Default: `true`. */
   VERIFY_EMAIL_ENABLED: Type.Boolean({ default: true }),
-  /** Email verification token TTL in milliseconds. Default: `7200000` (2 hours). */
-  VERIFY_EMAIL_OTT_TTL: Type.Integer({ default: 7200000 }),
+  /** Email verification token TTL, milliseconds or a duration string. Default: `7200000` (2 hours). */
+  VERIFY_EMAIL_TOKEN_TTL: Duration({ default: 7200000 }),
   /** Enable password reset flow. Default: `true`. */
   RESET_PASSWORD_ENABLED: Type.Boolean({ default: true }),
-  /** Password reset token TTL in milliseconds. Default: `1800000` (30 min). */
-  RESET_PASSWORD_OTT_TTL: Type.Integer({ default: 1800000 }),
+  /** Password reset token TTL, milliseconds or a duration string. Default: `1800000` (30 min). */
+  RESET_PASSWORD_TOKEN_TTL: Duration({ default: 1800000 }),
   /** Enable phone number verification by an SMS code, which needs an SMS sender. Default: `true`. */
   VERIFY_PHONE_ENABLED: Type.Boolean({ default: true }),
-  /** Phone verification code TTL in milliseconds. Default: `600000` (10 min). */
-  VERIFY_PHONE_OTT_TTL: Type.Integer({ default: 600000 })
+  /** Phone verification code TTL, milliseconds or a duration string. Default: `600000` (10 min). */
+  VERIFY_PHONE_CODE_TTL: Duration({ default: 600000 })
 });
 
-export const twoFactorConfig = defineConfig('security.account.2fa', {
+export const twoFactorConfig = defineConfig('security.account.twoFactor', {
   /** Enable two-factor authentication, its routes and its models. Default: `false`. */
   ENABLED: Type.Boolean({ default: false }),
   /** Force 2FA for every user (or for the `forcedRoles`): a user without a method of their own verifies with the
@@ -51,15 +56,16 @@ export const twoFactorConfig = defineConfig('security.account.2fa', {
   /** The roles 2FA is forced for, empty for every user. Default: `[]`. */
   FORCED_ROLES: Type.Array(Type.String(), { default: [] }),
   /** How long a forced user without a method still signs in fully, told to enrol by the `enrollBy` of the tokens,
-   * counted from the creation of the account or `forcedSince`, the later; empty for none. Default: `''`. */
-  GRACE_PERIOD: Type.String({ default: '' }),
+   * counted from the creation of the account or `forcedSince`, the later, milliseconds or a duration string; none
+   * without it. */
+  GRACE_PERIOD: Type.Optional(Duration({ minimum: 1 })),
   /** When 2FA was forced, an ISO date, so the existing users get the `gracePeriod` from it. */
   FORCED_SINCE: Type.Optional(Type.String()),
-  /** The roles allowed to reset the 2FA of a user (`DELETE /2fa/users/:id`), who lost every method. Default:
+  /** The roles allowed to reset the 2FA of a user (`DELETE /two-factor/users/:id`), who lost every method. Default:
    * `['Admin']`. */
   RESET_ROLES: Type.Array(Type.String(), { default: ['Admin'] }),
-  /** 2FA challenge TTL in milliseconds. Default: `300000` (5 min). */
-  OTT_TTL: Type.Integer({ default: 300000 }),
+  /** 2FA challenge TTL, milliseconds or a duration string. Default: `300000` (5 min). */
+  CHALLENGE_TTL: Duration({ default: 300000 }),
   /** The methods users may enable, of `Email`, `Sms` and `Totp`. A method is available only with its service: a
    * mailer for `Email`, an SMS sender for `Sms`, and the `totp.encryptionKey` for `Totp`. Default:
    * `['Email', 'Sms', 'Totp']`. */
@@ -78,7 +84,7 @@ export const twoFactorConfig = defineConfig('security.account.2fa', {
 });
 
 export const recoveryCodesConfig = defineConfig(
-  'security.account.2fa.recoveryCodes',
+  'security.account.twoFactor.recoveryCodes',
   {
     /** Enable the recovery codes, used once each instead of a 2FA code. Default: `true`. */
     ENABLED: Type.Boolean({ default: true }),
@@ -91,7 +97,23 @@ export const recoveryCodesConfig = defineConfig(
   }
 );
 
-export const totpConfig = defineConfig('security.account.2fa.totp', {
+export const rememberDeviceConfig = defineConfig(
+  'security.account.twoFactor.rememberDevice',
+  {
+    /** Let a user who passed 2FA on a device skip it there on the next sign-ins, with a device token. Default:
+     * `false`. */
+    ENABLED: Type.Boolean({ default: false }),
+    /** How long a device stays trusted, milliseconds or a duration string. Default: `'30d'`. */
+    TTL: Duration({ default: '30d', minimum: 1000 }),
+    /** The most trusted devices of a user, the oldest forgotten beyond it. Default: `10`. */
+    MAX_DEVICES: Type.Integer({ default: 10, minimum: 1 }),
+    /** Replace the device token on every sign-in it skips 2FA for, so a stolen copy stops working once the device
+     * signs in again. Default: `true`. */
+    ROTATE: Type.Boolean({ default: true })
+  }
+);
+
+export const totpConfig = defineConfig('security.account.twoFactor.totp', {
   /** Issuer the authenticator apps show the account under. Defaults to the `app.name` config. */
   ISSUER: Type.Optional(Type.String()),
   /** Secret the TOTP secrets are encrypted with in the database, required by the `Totp` method. Changing it makes
@@ -103,8 +125,8 @@ export const totpConfig = defineConfig('security.account.2fa.totp', {
   PERIOD: Type.Integer({ default: 30, minimum: 1 }),
   /** Time steps before and after the current one whose codes are accepted, for a clock drift. Default: `1`. */
   WINDOW: Type.Integer({ default: 1, minimum: 0 }),
-  /** Time to confirm a TOTP setup with its first code in milliseconds. Default: `600000` (10 min). */
-  SETUP_TTL: Type.Integer({ default: 600000 })
+  /** Time to confirm a TOTP setup with its first code, milliseconds or a duration string. Default: `600000` (10 min). */
+  SETUP_TTL: Duration({ default: 600000 })
 });
 
 export const recaptchaConfig = defineConfig('security.recaptcha', {
@@ -156,28 +178,42 @@ export const basicAuthConfig = defineConfig('security.basic', {
   PROXY_MODE: Type.Boolean({ default: false })
 });
 
-export const jwtConfig = defineConfig('security.jwt', {
-  /** HMAC secret for symmetric JWT signing (HS256). If set, RSA keys are not used. */
-  SECRET: Type.Optional(Type.String()),
-  /** Path to an RSA public key for JWT verification (RS256). Default: `'./storage/__keys__/public.key'`. */
-  PUBLIC_KEY_PATH: Type.String({
-    default: './storage/__keys__/public.key'
-  }),
-  /** Path to an RSA private key for JWT signing (RS256). Default: `'./storage/__keys__/private.key'`. */
-  PRIVATE_KEY_PATH: Type.String({
-    default: './storage/__keys__/private.key'
-  }),
-  /** Auto-generate RSA 2048-bit key pair if missing. Default: `true`. */
-  AUTO_GENERATE_KEYS: Type.Boolean({ default: true }),
-  /** Access token expiration in seconds. Default: `604800` (7 days). */
-  EXPIRES_IN: Type.Integer({ default: 604800 }),
-  /** Refresh token expiration in seconds. Default: `5184000` (60 days). */
-  REFRESH_EXPIRES_IN: Type.Integer({ default: 5184000 })
-});
+export const jwtConfig = defineConfig(
+  'security.jwt',
+  {
+    /** HMAC secret for symmetric JWT signing (HS256), at least 32 characters. If set, RSA keys are not used. */
+    SECRET: Type.Optional(Type.String({ minLength: 32, secret: true })),
+    /** Path to an RSA public key for JWT verification (RS256). Default: `'./storage/__keys__/public.key'`. */
+    PUBLIC_KEY_PATH: Type.String({
+      default: './storage/__keys__/public.key'
+    }),
+    /** Path to an RSA private key for JWT signing (RS256). Default: `'./storage/__keys__/private.key'`. */
+    PRIVATE_KEY_PATH: Type.String({
+      default: './storage/__keys__/private.key'
+    }),
+    /** Generate an RSA 2048-bit key pair when the key files are missing, which makes every instance sign with keys of
+     * its own: without it and without a `secret`, the application fails to start. Default: `true` in the `dev`,
+     * `local` and `test` environments, `false` otherwise. */
+    AUTO_GENERATE_KEYS: Type.Optional(Type.Boolean()),
+    /** Access token lifetime, milliseconds or a duration string of whole seconds. Default: `'15m'`. */
+    EXPIRES_IN: Duration({ default: '15m', minimum: 1000 }),
+    /** Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the
+     * refresh answers a new one, and a refresh token used again signs the user out of every session. Default:
+     * `'30d'`. */
+    REFRESH_EXPIRES_IN: Duration({ default: '30d', minimum: 1000 })
+  },
+  {
+    transform: (values) => ({
+      ...values,
+      AUTO_GENERATE_KEYS:
+        values.AUTO_GENERATE_KEYS ?? isDevelopmentEnvironment(appConfig.ENV)
+    })
+  }
+);
 
 export const oauth2Config = defineConfig('security.oauth2', {
-  /** OAuth2 state parameter TTL in milliseconds. Default: `600000` (10 min). */
-  STATE_TTL: Type.Integer({ default: 600000 }),
+  /** OAuth2 state parameter TTL, milliseconds or a duration string. Default: `600000` (10 min). */
+  STATE_TTL: Duration({ default: 600000 }),
   /** Allow registering new users via OAuth2 login. When `false`, only already existing users (matched by email) can
    * log in via OAuth2. Default: `true`. */
   REGISTRATION_ENABLED: Type.Boolean({ default: true }),
@@ -314,11 +350,9 @@ export const oauth2AppleConfig = defineConfig('security.oauth2.apple', {
   PRIVATE_KEY: Type.Optional(Type.String()),
   /** Path to the Apple `.p8` private key file, used to generate the client secret. */
   PRIVATE_KEY_PATH: Type.Optional(Type.String()),
-  /** Lifetime in seconds of the generated Apple client secret. Apple rejects anything above `15777000` (6 months).
-   * Default: `15552000` (180 days). */
-  CLIENT_SECRET_EXPIRES_IN: Type.Integer({
-    default: 15552000
-  }),
+  /** Lifetime of the generated Apple client secret, milliseconds or a duration string. Apple rejects anything above
+   * six months (`15777000000`). Default: `'180d'`. */
+  CLIENT_SECRET_EXPIRES_IN: Duration({ default: '180d', minimum: 1000 }),
   /** Extra query parameters of the Apple authorization request. Default: `{}`. */
   AUTHORIZATION_PARAMS: Type.Record(Type.String(), Type.String(), {
     default: {}

@@ -43,8 +43,8 @@ export function matchesCodeHash(
 
 /**
  * Builds the validation of a one-time token holding a code challenge of a user, counting the wrong codes. A wrong
- * code fails with `ACCOUNT_2FA_CODE_INVALID` and the attempts left, the last allowed one revokes the challenge with
- * `ACCOUNT_2FA_TOO_MANY_ATTEMPTS`, and a challenge of another user fails with `AUTH_INVALID_TOKEN`, keeping it.
+ * code fails with `ACCOUNT_TWO_FACTOR_CODE_INVALID` and the attempts left, the last allowed one revokes the challenge with
+ * `ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS`, and a challenge of another user fails with `AUTH_INVALID_TOKEN`, keeping it.
  *
  * @param {ResourceId} authUserId - The user entering the code.
  * @param {Function} matches - Checks the entered code against the challenge.
@@ -78,7 +78,7 @@ export function codeChallengeValidator<T extends CodeChallengeData>(
         message: 'Too many wrong codes',
         revoke: true,
         error: new AccountError(
-          ErrorCode.Account2FATooManyAttempts,
+          ErrorCode.AccountTwoFactorTooManyAttempts,
           'Too many wrong codes, request a new one',
           { maxAttempts }
         )
@@ -90,7 +90,7 @@ export function codeChallengeValidator<T extends CodeChallengeData>(
       message: 'Invalid code provided',
       data: { ...data, attempts },
       error: new AccountError(
-        ErrorCode.Account2FACodeInvalid,
+        ErrorCode.AccountTwoFactorCodeInvalid,
         'Invalid code provided',
         { attemptsLeft: maxAttempts - attempts }
       )

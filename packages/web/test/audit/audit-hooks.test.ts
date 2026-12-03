@@ -90,7 +90,7 @@ describe('audit-hooks', () => {
         id: 1
       });
     });
-    server.post('/auth/account/2fa/verify', async () => ({}));
+    server.post('/auth/account/two-factor/verify', async () => ({}));
     server.post('/auth/token', async () => {
       // As a successful sign-in does
       setRequestScope({ userId: 7 });
@@ -225,7 +225,10 @@ describe('audit-hooks', () => {
       url: '/auth/login',
       payload: { email: 'user@test.com', password: 'Secret1!' }
     });
-    await server.inject({ method: 'POST', url: '/auth/account/2fa/verify' });
+    await server.inject({
+      method: 'POST',
+      url: '/auth/account/two-factor/verify'
+    });
 
     const logs = await written('AuditLog');
     expect(logs[0]).toMatchObject({
@@ -235,7 +238,7 @@ describe('audit-hooks', () => {
       errorCode: ErrorCode.ResourceNotFound
     });
     expect(logs[0]).not.toHaveProperty('userId');
-    expect(logs[1]).toMatchObject({ action: 'auth.account.2fa.verify' });
+    expect(logs[1]).toMatchObject({ action: 'auth.account.two-factor.verify' });
   });
 
   test('records the user a sign-in names, the request being anonymous', async () => {

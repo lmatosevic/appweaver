@@ -88,6 +88,16 @@ CREATE TABLE "Role" (
 );
 
 -- CreateTable
+CREATE TABLE "TrustedDevice" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "tokenHash" TEXT NOT NULL,
+    "label" TEXT,
+    "lastUsedAt" DATETIME,
+    "expiresAt" DATETIME NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateTable
 CREATE TABLE "TwoFactorMethod" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "type" TEXT NOT NULL,
@@ -115,6 +125,15 @@ CREATE TABLE "_seeders" (
     "startedAt" DATETIME NOT NULL,
     "finishedAt" DATETIME NOT NULL,
     "logs" TEXT
+);
+
+-- CreateTable
+CREATE TABLE "_sql_migrations" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "checksum" TEXT NOT NULL,
+    "appliedAt" DATETIME NOT NULL,
+    "duration" INTEGER NOT NULL
 );
 
 -- CreateTable
@@ -183,10 +202,16 @@ CREATE UNIQUE INDEX "Permission_name_key" ON "Permission"("name");
 CREATE UNIQUE INDEX "Role_name_key" ON "Role"("name");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "TrustedDevice_tokenHash_key" ON "TrustedDevice"("tokenHash");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "TwoFactorRecoveryCode_codeHash_key" ON "TwoFactorRecoveryCode"("codeHash");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "_seeders_seederName_key" ON "_seeders"("seederName");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "_sql_migrations_name_key" ON "_sql_migrations"("name");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "File_name_key" ON "File"("name");

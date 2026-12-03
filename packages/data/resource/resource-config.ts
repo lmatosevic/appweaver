@@ -1,5 +1,10 @@
-import { Type } from '@sinclair/typebox';
-import { appConfig, defineConfig, QueryMethod } from '@appweaver/common';
+import { Type } from 'typebox';
+import {
+  appConfig,
+  defineConfig,
+  Duration,
+  QueryMethod
+} from '@appweaver/common';
 
 export const resourceConfig = defineConfig(
   'resource',
@@ -32,33 +37,33 @@ export const resourceConfig = defineConfig(
     AGGREGATE_METHOD: Type.Enum(QueryMethod, {
       default: QueryMethod.Post
     }),
-    /** Register the bulk create route of every resource, unless its route sets `exclude`. Default: `false`. */
-    BULK_CREATE_ENABLED: Type.Boolean({ default: false }),
-    /** Register the bulk update routes of every resource, unless its route sets `exclude`. Default: `false`. */
-    BULK_UPDATE_ENABLED: Type.Boolean({ default: false }),
-    /** Register the bulk delete route of every resource, unless its route sets `exclude`. Default: `false`. */
-    BULK_DELETE_ENABLED: Type.Boolean({ default: false }),
     /** Maximum number of items a bulk create, update, or delete request accepts, unless its route sets `maxItems`.
      * Default: `2000`. */
     BULK_MAX_ITEMS: Type.Integer({ default: 2000, minimum: 1 }),
-    /** Timeout in milliseconds of the transaction a bulk request runs in. Default: `5000`. */
-    BULK_TRANSACTION_TIMEOUT: Type.Integer({ default: 5000 }),
+    /** Timeout of the transaction a bulk request runs in, milliseconds or a duration string. Default: `5000`. */
+    BULK_TRANSACTION_TIMEOUT: Duration({ default: 5000 }),
     /** Respond to a bulk request with the records it applied, the same as their single routes, or only with
      * `{ success, count }` when `false`, unless its route sets `returnRecords`. Default: `true`. */
     BULK_RETURN_RECORDS: Type.Boolean({ default: true }),
     /** Maximum number of conditions (the fields and operators) a filter holds, its nested filters included. Default:
-     * `1000`. */
-    FILTER_MAX_CONDITIONS: Type.Integer({ default: 1000, minimum: 1 }),
-    /** Maximum nesting depth of a filter, every nested object or list counting as a level. Default: `10`. */
-    FILTER_MAX_DEPTH: Type.Integer({ default: 10, minimum: 1 }),
-    /** Maximum number of values of a list in a filter, i.e. of an `_in` list. Default: `2000`. */
-    FILTER_MAX_LIST_VALUES: Type.Integer({ default: 2000, minimum: 1 }),
+     * `100`. */
+    FILTER_MAX_CONDITIONS: Type.Integer({ default: 100, minimum: 1 }),
+    /** Maximum nesting depth of a filter, every nested object or list counting as a level. Default: `5`. */
+    FILTER_MAX_DEPTH: Type.Integer({ default: 5, minimum: 1 }),
+    /** Maximum number of values of a list in a filter, i.e. of an `_in` list, under the 2,100 parameters of a query of
+     * SQL Server. Default: `1000`. */
+    FILTER_MAX_LIST_VALUES: Type.Integer({ default: 1000, minimum: 1 }),
     /** Maximum number of records the total count of a query counts, beyond which it answers this number with
      * `totalCountExact: false`. Default: `10000`. */
     COUNT_LIMIT: Type.Integer({ default: 10000, minimum: 1 }),
     /** Maximum number of records an offset page (`page`) skips, a deeper page being read with the cursors. Default:
      * `10000`. */
-    MAX_OFFSET: Type.Integer({ default: 10000, minimum: 0 })
+    MAX_OFFSET: Type.Integer({ default: 10000, minimum: 0 }),
+    /** Maximum number of records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most
+     * relevant ones, under the 2,100 parameters of a query of SQL Server. Default: `1000`. */
+    TEXT_SEARCH_MAX_MATCHES: Type.Integer({ default: 1000, minimum: 1 }),
+    /** Maximum number of periods an aggregate splits its range into by its `interval`. Default: `1000`. */
+    AGGREGATE_MAX_PERIODS: Type.Integer({ default: 1000, minimum: 1 })
   },
   {
     // The path patterns are relative to the source directory of the application

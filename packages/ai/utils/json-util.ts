@@ -1,5 +1,5 @@
-import { TSchema } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { TSchema } from 'typebox';
+import { Value } from 'typebox/value';
 import { registerSchemaFormats } from '@appweaver/common';
 
 /** The characters a partial JSON is trimmed by at most, looking for a prefix that completes into a valid value. */
@@ -65,18 +65,13 @@ export function parsePartialJson(text: string): unknown {
  *
  * @param {TSchema} schema - The schema.
  * @param {unknown} value - The value.
- * @return {string[]} The first ten errors, empty for a valid value.
+ * @return {string[]} The first errors (TypeBox reports at most eight), empty for a valid value.
  */
 export function schemaErrors(schema: TSchema, value: unknown): string[] {
   registerSchemaFormats();
-  const errors: string[] = [];
-  for (const error of Value.Errors(schema, value)) {
-    errors.push(`${error.path || '/'}: ${error.message}`);
-    if (errors.length === 10) {
-      break;
-    }
-  }
-  return errors;
+  return Value.Errors(schema, value).map(
+    (error) => `${error.instancePath || '/'}: ${error.message}`
+  );
 }
 
 /** Closes the open strings, arrays and objects of a JSON prefix, `undefined` for one ending where no value can. */

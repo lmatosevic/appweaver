@@ -59,7 +59,7 @@ and then deep-merges the **environment-specific** overrides chosen by the `NODE_
 to highest precedence:
 
 | Source                                  | Loaded when                                                 |
-| --------------------------------------- | ----------------------------------------------------------- |
+|-----------------------------------------|-------------------------------------------------------------|
 | `appweaver.json` → `config`             | Always (base configuration)                                 |
 | `appweaver.json` → `environments.<env>` | `NODE_ENV` resolves to `<env>` (`development` → `dev`, ...) |
 | `appweaver.<env>.json` → `config`       | The file exists (optional, i.e. mounted in a container)     |
@@ -112,7 +112,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
 `README.md`. They follow the `cms-api` workflow above, with the differences listed here.
 
 | Sample                        | Runtime | Database             | Showcases                                                                                                                                                                                                                                                                                                 |
-| ----------------------------- | ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-------------------------------|---------|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `sample/webshop-api`          | Node    | PostgreSQL + Redis   | Transactional checkout, BullMQ payment worker on a resource event, API key partner, localized order emails, product price and stock time series in a TimescaleDB hypertable, OpenTelemetry traces across the request and the payment job (Jaeger), an AI support assistant with tools on Ollama or OpenAI |
 | `sample/hr-api`               | Node    | SQL Server           | `Employee` auth model with UUIDv7 ids, permission based access, team policies, soft delete cascades                                                                                                                                                                                                       |
 | `sample/helpdesk-api`         | Node    | MySQL (MariaDB)      | Non-auth customers connected by email, auto-assignment, SLA escalation job, SMS 2FA of the admin, team workload time series with a retention                                                                                                                                                              |
@@ -120,7 +120,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
 | `sample/inbox-processor`      | Node    | SQLite + Redis       | A file and API fed BullMQ pipeline with retries, a local module with a watcher service and routes                                                                                                                                                                                                         |
 | `sample/reports-worker`       | Node    | SQLite               | No server: daily reports by cron, archive job, CSV import and report tasks, the health listener                                                                                                                                                                                                           |
 | `sample/loan-calculator`      | Node    | —                    | Core only (no data, no web): a local module, its config, a cached calculator service, `weaver run` tasks                                                                                                                                                                                                  |
-| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Geo fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                    |
+| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Spatial fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                |
 
 - `reports-worker` (`--add scheduler docker --exclude web`) and `loan-calculator` (`--exclude data web`) show the
   applications without a

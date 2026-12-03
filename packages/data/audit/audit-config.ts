@@ -1,20 +1,16 @@
-import { Type } from '@sinclair/typebox';
-import { defineConfig } from '@appweaver/common';
+import { Type } from 'typebox';
+import { defineConfig, Duration } from '@appweaver/common';
 
 export const auditConfig = defineConfig('audit', {
   /** Record the requests and the changes of the records in the `AuditLog` and `AuditChange` tables. Default:
    * `false`. */
   ENABLED: Type.Boolean({ default: false }),
-  /** How long the entries are kept, a duration (`90d`), overridden by the `retention` of a category, empty to keep
-   * them all. Default: `'90d'`. */
-  RETENTION: Type.String({ default: '90d' }),
-  /** How often the entries older than their retention are deleted, a duration. Default: `'1h'`. */
-  RETENTION_INTERVAL: Type.String({ default: '1h' }),
-  /** Delete the expired entries in this instance, `false` for the other instances of an application whose deletes run
-   * in one instance (or in a task calling `AuditService.purge`). Default: `true`. */
-  RETENTION_WORKER: Type.Boolean({ default: true }),
-  /** How often the buffered entries are written to the database, a duration. Default: `'1s'`. */
-  FLUSH_INTERVAL: Type.String({ default: '1s' }),
+  /** How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a
+   * category, `0` to keep them all. Default: `'90d'`. */
+  RETENTION: Duration({ default: '90d' }),
+  /** How often the buffered entries are written to the database, milliseconds or a duration string. Default:
+   * `'1s'`. */
+  FLUSH_INTERVAL: Duration({ default: '1s', minimum: 1 }),
   /** The number of buffered entries written at once without waiting for the flush interval. Default: `100`. */
   BATCH_SIZE: Type.Integer({ minimum: 1, default: 100 }),
   /** The most entries buffered, i.e. while the database is unavailable, the oldest ones dropped beyond it, counted in
@@ -46,40 +42,40 @@ export const auditChangesConfig = defineConfig('audit.changes', {
   /** Record the changed fields of the records created, updated and deleted through the resource services, in the
    * `AuditChange` table. Default: `true`. */
   ENABLED: Type.Boolean({ default: true }),
-  /** How long the entries of the changes made outside of a request (jobs, tasks) are kept, a duration, empty for
-   * `audit.retention`. Default: `''`. */
-  RETENTION: Type.String({ default: '' })
+  /** How long the entries of the changes made outside of a request (jobs, tasks) are kept, milliseconds or a duration
+   * string, `audit.retention` when unset. */
+  RETENTION: Type.Optional(Duration())
 });
 
 export const auditAuthConfig = defineConfig('audit.auth', {
   /** Record the requests of the authentication and account routes (`/auth`), failed ones included. Default:
    * `true`. */
   ENABLED: Type.Boolean({ default: true }),
-  /** How long the entries are kept, a duration, empty for `audit.retention`. Default: `''`. */
-  RETENTION: Type.String({ default: '' })
+  /** How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset. */
+  RETENTION: Type.Optional(Duration())
 });
 
 export const auditReadConfig = defineConfig('audit.read', {
   /** Record the reading requests: the `find`, `query`, `aggregate` and `export` routes and the `GET` routes.
    * Default: `false`. */
   ENABLED: Type.Boolean({ default: false }),
-  /** How long the entries are kept, a duration, empty for `audit.retention`. Default: `''`. */
-  RETENTION: Type.String({ default: '' })
+  /** How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset. */
+  RETENTION: Type.Optional(Duration())
 });
 
 export const auditWriteConfig = defineConfig('audit.write', {
   /** Record the writing requests: the create, update, delete, bulk and file routes and the routes of the other
    * methods. Default: `true`. */
   ENABLED: Type.Boolean({ default: true }),
-  /** How long the entries are kept, a duration, empty for `audit.retention`. Default: `''`. */
-  RETENTION: Type.String({ default: '' })
+  /** How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset. */
+  RETENTION: Type.Optional(Duration())
 });
 
 export const auditCustomConfig = defineConfig('audit.custom', {
   /** Record the entries the application adds with `AuditService.record`. Default: `true`. */
   ENABLED: Type.Boolean({ default: true }),
-  /** How long the entries are kept, a duration, empty for `audit.retention`. Default: `''`. */
-  RETENTION: Type.String({ default: '' })
+  /** How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset. */
+  RETENTION: Type.Optional(Duration())
 });
 
 export const auditRoutesConfig = defineConfig('audit.routes', {

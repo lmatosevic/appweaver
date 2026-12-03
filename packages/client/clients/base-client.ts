@@ -33,7 +33,8 @@ import {
   RealtimeTransport,
   RealtimeType,
   ResourceClient,
-  ResourceInterface,
+  ResourceOperationSelection,
+  SelectedResourceClient,
   ResourceMethods,
   ResourceType,
   TwoFactorClient,
@@ -474,17 +475,17 @@ export abstract class BaseClient<
    * @param {string} resourcePath - The API path or endpoint for the resource.
    * @param {ResourceMethods} [methods] - The query and aggregate HTTP methods (default: POST).
    * @template Resource - The type of the resource being managed.
-   * @template OmitFields - An optional array of resource interface fields to omit.
+   * @template Selection - The operations to omit, or the ones to keep (`{ only: [...] }`).
    * @return {ResourceClient} A ResourceClient instance for interacting with the specified resource.
    */
   protected resourceClient<
     Resource extends ResourceType,
-    OmitFields extends readonly (keyof ResourceInterface)[] = []
+    Selection extends ResourceOperationSelection = []
   >(
     resourcePath: string,
     methods?: ResourceMethods
   ): ClientResultMethods<
-    ClientResult<ResourceClient<Resource>, ResourceInterface, OmitFields>,
+    SelectedResourceClient<Resource, Selection>,
     UseObservable
   > {
     const resource = new ResourceClient<Resource>(

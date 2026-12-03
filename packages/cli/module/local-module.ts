@@ -48,8 +48,7 @@ export default defineModule({
   main: () => import('./main')
 });
 `,
-    [path.join(directory, 'config.ts')]:
-      `import { Type } from '@sinclair/typebox';
+    [path.join(directory, 'config.ts')]: `import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 /** The config of the ${name} module, read from config.${section} and the ${section.replace(/[A-Z]/g, (c) => '_' + c).toUpperCase()}_* variables. */

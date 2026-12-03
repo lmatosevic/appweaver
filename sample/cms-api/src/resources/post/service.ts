@@ -7,17 +7,9 @@ export default createService({
       data.publishedAt = new Date();
     }
   },
+  // The words of the title, the excerpt and the content, matched with the full-text index of the database
   textSearch: {
-    OR: {
-      title: {
-        contains: '{input}'
-      },
-      excerpt: {
-        contains: '{input}'
-      },
-      content: {
-        contains: '{input}'
-      }
-    }
+    mode: 'fts',
+    fields: ['title', 'excerpt', 'content']
   }
 });

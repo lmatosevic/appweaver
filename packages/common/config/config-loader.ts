@@ -2,8 +2,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { config as dotenvConfig } from 'dotenv';
 import { expand as dotenvExpand } from 'dotenv-expand';
-import { TObject } from '@sinclair/typebox';
-import { camelToSnakeCase, isPlainObject, resolveEnvironment } from '../utils';
+import { TObject } from 'typebox';
+import {
+  camelToSnakeCase,
+  isPlainObject,
+  resolveEnvironment,
+  SchemaNode
+} from '../utils';
 import { parseEnvArray } from './env-array';
 import { CONFIG_NAME } from '../constants';
 import { ConfigurationError, ErrorCode } from '../errors';
@@ -25,6 +30,7 @@ export type ConfigEntry = {
  * from which environment variables are loaded. Values can be strings or arrays based on the schema specifications.
  */
 export function loadConfigFromEnv(schema: TObject): ConfigEntry {
+  const properties = schema.properties as Record<string, SchemaNode>;
   const config: Record<string, any> = {};
   const files: string[] = [];
 
@@ -67,14 +73,14 @@ export function loadConfigFromEnv(schema: TObject): ConfigEntry {
     let name = variables[i][0];
     const value = variables[i][1];
 
-    const mapToProp = Object.entries(schema.properties).find(
+    const mapToProp = Object.entries(properties).find(
       ([_, v]) => v.mapFrom === name
     );
     if (mapToProp) {
       name = mapToProp[0];
     }
 
-    const schemaProp = schema.properties[name];
+    const schemaProp = properties[name];
     if (!schemaProp) {
       config[`_${CONFIG_NAME}_${name}`] = value;
       continue;
@@ -205,6 +211,7 @@ function parseConfig(
   section: unknown
 ): Record<string, string | string[]> {
   const config: Record<string, any> = {};
+  const properties = schema.properties as Record<string, SchemaNode>;
 
   const variables = recurseConfig(
     (section ?? {}) as Map<string, string | string[]>,
@@ -213,7 +220,7 @@ function parseConfig(
 
   for (const [name, rawValue] of Object.entries(variables)) {
     const value = expandValue(rawValue);
-    const schemaProp = schema.properties[name];
+    const schemaProp = properties[name];
     if (!schemaProp) {
       config[`_${CONFIG_NAME}_${name}`] = value;
       continue;

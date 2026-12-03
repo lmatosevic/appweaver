@@ -1,11 +1,12 @@
-import { Kind, OptionalKind, Type } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { Type } from 'typebox';
+import { Value } from 'typebox/value';
 import {
   AnyJson,
-  DateType,
+  Composite,
   EnumType,
   Nullable,
   NullType,
+  schemaNode as node,
   StringDate,
   StringEnum
 } from '../../utils/schema-util';
@@ -14,9 +15,10 @@ describe('schema-util', () => {
   describe('StringEnum', () => {
     test('builds a string schema with the object values as the enum', () => {
       const schema = StringEnum({ Draft: 'draft', Published: 'published' });
-      expect(schema.type).toBe('string');
-      expect(schema['enum']).toEqual(['draft', 'published']);
-      expect(schema[Kind]).toBe('String');
+      expect(node(schema).type).toBe('string');
+      expect(node(schema).enum).toEqual(['draft', 'published']);
+      expect(Value.Check(schema, 'draft')).toBe(true);
+      expect(Value.Check(schema, 'archived')).toBe(false);
     });
 
     test('supports a real enum as the source', () => {
@@ -24,7 +26,7 @@ describe('schema-util', () => {
         On = 'on',
         Off = 'off'
       }
-      expect(StringEnum(Status)['enum']).toEqual(['on', 'off']);
+      expect(node(StringEnum(Status)).enum).toEqual(['on', 'off']);
     });
 
     test('merges additional string options', () => {
@@ -32,27 +34,26 @@ describe('schema-util', () => {
         { A: 'a' },
         { description: 'status', default: 'a' }
       );
-      expect(schema['description']).toBe('status');
-      expect(schema['default']).toBe('a');
+      expect(node(schema).description).toBe('status');
+      expect(node(schema).default).toBe('a');
     });
 
     test('produces an empty enum for an empty object', () => {
-      expect(StringEnum({})['enum']).toEqual([]);
+      expect(node(StringEnum({})).enum).toEqual([]);
     });
   });
 
   describe('StringDate', () => {
     test('builds a date-time formatted string schema', () => {
       const schema = StringDate();
-      expect(schema.type).toBe('string');
-      expect(schema['format']).toBe('date-time');
-      expect(schema[Kind]).toBe('String');
-      expect(schema['example']).toBeDefined();
+      expect(node(schema).type).toBe('string');
+      expect(node(schema).format).toBe('date-time');
+      expect(node(schema).example).toBeDefined();
     });
 
     test('allows overriding the defaults', () => {
       const schema = StringDate({ example: '2020-01-01T00:00:00.000Z' });
-      expect(schema['example']).toBe('2020-01-01T00:00:00.000Z');
+      expect(node(schema).example).toBe('2020-01-01T00:00:00.000Z');
     });
   });
 
@@ -66,11 +67,11 @@ describe('schema-util', () => {
     });
 
     test('uses an empty object as the default example', () => {
-      expect(AnyJson()['example']).toEqual({});
+      expect(node(AnyJson()).example).toEqual({});
     });
 
     test('allows overriding the example', () => {
-      expect(AnyJson({ example: { key: 'value' } })['example']).toEqual({
+      expect(node(AnyJson({ example: { key: 'value' } })).example).toEqual({
         key: 'value'
       });
     });
@@ -79,43 +80,43 @@ describe('schema-util', () => {
   describe('Nullable', () => {
     test('marks a plain schema as optional and nullable', () => {
       const schema = Nullable(Type.String());
-      expect(schema[OptionalKind]).toBe('Optional');
-      expect(schema['nullable']).toBe(true);
-      expect(schema['type']).toBe('string');
+      expect(Type.IsOptional(schema)).toBe(true);
+      expect(node(schema).nullable).toBe(true);
+      expect(node(schema).type).toBe('string');
     });
 
     test('keeps the original schema options', () => {
       const schema = Nullable(Type.String({ maxLength: 10 }));
-      expect(schema['maxLength']).toBe(10);
+      expect(node(schema).maxLength).toBe(10);
     });
 
     test('builds a union for a union schema', () => {
       const schema = Nullable(Type.Union([Type.String(), Type.Number()]));
-      expect(schema['anyOf']).toHaveLength(2);
+      expect(node(schema).anyOf).toHaveLength(2);
       expect(Value.Check(schema, null)).toBe(true);
       expect(Value.Check(schema, 'text')).toBe(true);
     });
 
     test('builds a union for an any schema', () => {
       const schema = Nullable(Type.Any());
-      expect(schema['anyOf']).toBeDefined();
+      expect(node(schema).anyOf).toBeDefined();
     });
 
     test('keeps a wrapped schema hidden', () => {
-      expect(Nullable(Type.Any({ hidden: true }))['hidden']).toBe(true);
-      expect(Nullable(Type.String({ hidden: true }))['hidden']).toBe(true);
-      expect(Nullable(Type.Any())['hidden']).toBeUndefined();
+      expect(node(Nullable(Type.Any({ hidden: true }))).hidden).toBe(true);
+      expect(node(Nullable(Type.String({ hidden: true }))).hidden).toBe(true);
+      expect(node(Nullable(Type.Any())).hidden).toBeUndefined();
     });
 
     test('builds a union for a ref schema', () => {
       const schema = Nullable(Type.Ref('User'));
-      expect(schema['anyOf']).toBeDefined();
+      expect(node(schema).anyOf).toBeDefined();
     });
 
     test('does not mutate the wrapped schema', () => {
       const inner = Type.String();
       Nullable(inner);
-      expect(inner['nullable']).toBeUndefined();
+      expect(node(inner).nullable).toBeUndefined();
     });
   });
 
@@ -133,21 +134,32 @@ describe('schema-util', () => {
     });
   });
 
-  describe('DateType', () => {
-    test('builds a date schema with the date-time format by default', () => {
-      const schema = DateType();
-      expect(schema['format']).toBe('date-time');
-      expect(Value.Check(schema, new Date())).toBe(true);
-    });
-
-    test('allows overriding the format', () => {
-      expect(DateType({ format: 'date' })['format']).toBe('date');
-    });
-
-    test('keeps additional options', () => {
-      expect(DateType({ description: 'created' })['description']).toBe(
-        'created'
+  describe('Composite', () => {
+    test('merges the properties of the objects with the given options only', () => {
+      const schema = Composite(
+        [
+          Type.Object(
+            { a: Type.String(), b: Type.Optional(Type.Number()) },
+            { $id: 'A', additionalProperties: false }
+          ),
+          Type.Object({ c: Type.Boolean() })
+        ],
+        { $id: 'C' }
       );
+
+      expect(node(schema).$id).toBe('C');
+      expect(node(schema).additionalProperties).toBeUndefined();
+      expect(Object.keys(node(schema).properties)).toEqual(['a', 'b', 'c']);
+      expect(node(schema).required).toEqual(['a', 'c']);
+      expect(Value.Check(schema, { a: 'x', c: true })).toBe(true);
+    });
+
+    test('drops the options of a single object', () => {
+      const schema = Composite([
+        Type.Object({ a: Type.String() }, { additionalProperties: false })
+      ]);
+
+      expect(node(schema).additionalProperties).toBeUndefined();
     });
   });
 
@@ -160,7 +172,7 @@ describe('schema-util', () => {
     });
 
     test('is optional', () => {
-      expect(NullType(Type.String())[OptionalKind]).toBe('Optional');
+      expect(Type.IsOptional(NullType(Type.String()))).toBe(true);
     });
 
     test('works with object schemas', () => {

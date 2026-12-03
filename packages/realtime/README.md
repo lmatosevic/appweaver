@@ -45,7 +45,7 @@ or `weaver module add realtime` in a project created with `@appweaver/create`.
 ## Usage
 
 ```ts
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { createChannel, createRealtimeAction } from '@appweaver/realtime';
 
 export const orderShipped = createChannel({

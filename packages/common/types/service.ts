@@ -40,16 +40,22 @@ export type AggregateOptions<T = any, S = AggregateSelect<T>, Q = any> = {
   select: S;
   /** The query filter, typed by `QueryFilter` */
   filter?: Q;
-  /** The date field the range is applied on (default: `createdAt`) */
+  /** The date field of the range and the periods (default: `createdAt`) */
   dateField?: string;
-  /** The ISO date string of the range start (default: seven days before the range end) */
+  /** The ISO date string of the range start, inclusive (default: none, or the earliest record with an `interval`) */
   from?: string;
-  /** The ISO date string of the range end (default: now) */
+  /** The ISO date string of the range end, exclusive (default: none, or after the latest record with an `interval`) */
   to?: string;
-  /** The size of a single period in units of the automatically selected time unit */
-  step?: number;
-  /** Whether the period increments stay consistent across daylight saving time changes (default: `true`) */
-  safeIncrement?: boolean;
+  /** The length of a period, an amount and a unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (i.e. `'1d'`); without it,
+   * only the total is aggregated */
+  interval?: string;
+};
+
+/** The options of a write of one resource. */
+export type WriteOptions = {
+  /** The version of the resource the write is based on, its `updatedAt` (a `Date`, an ISO string or the `ETag` of a
+   * response, `*` for any): a resource changed since fails with `RESOURCE_PRECONDITION_FAILED` */
+  ifMatch?: Date | string;
 };
 
 /** An item of a bulk update or replacement: the id of the resource and its data. */
@@ -99,6 +105,17 @@ export type ResourceServiceConfig<T = any, C = any, U = any> = {
   afterUpdate?: (resource: T, previous: T) => ServiceHookResponse;
   /** Hook called after deleting a resource */
   afterDelete?: (resource: T) => ServiceHookResponse;
-  /** Prisma filter or factory for full-text search */
-  textSearch?: any | ((input: string) => any);
+  /** The text search of the `searchText` of a query filter: a full-text index of the fields (`{ mode: 'fts' }`), or a
+   * Prisma filter, its `'{input}'` replaced with the text, or a function building one */
+  textSearch?: FullTextSearchConfig | any | ((input: string) => any);
+};
+
+/** The full-text index of the text fields of a model, matching the words of a `searchText`. */
+export type FullTextSearchConfig = {
+  /** Matches the text with the full-text index of the database (FTS5, `tsvector`, `FULLTEXT`, SQL Server full-text) */
+  mode: 'fts';
+  /** The text fields indexed */
+  fields: string[];
+  /** The text search configuration of PostgreSQL (default: `simple`), and the language of the columns on SQL Server */
+  language?: string;
 };

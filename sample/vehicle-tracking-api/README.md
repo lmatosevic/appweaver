@@ -5,18 +5,18 @@
 The backend of a delivery fleet in Zagreb: trackers report the position and the readings of each vehicle through a
 telematics gateway. The API keeps the live map, records the trips with the path they drove, raises alerts against the
 geofences and the planned routes, and stores every reading as a time series. It runs on PostgreSQL with PostGIS for
-the geo fields and TimescaleDB for the readings, both in the `timescale/timescaledb-ha` image.
+the spatial fields and TimescaleDB for the readings, both in the `timescale/timescaledb-ha` image.
 
 ## What it showcases
 
 | Feature                                                                                                          | Where                                                                                                                                                |
 |------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Geo fields** of every type: a point (`position`), a polygon (`area`), a line string (`path`)                    | [`vehicle`](src/resources/vehicle/model.ts), [`geofence`](src/resources/geofence/model.ts), [`route`](src/resources/route/model.ts), [`trip`](src/resources/trip/model.ts) |
+| **Spatial fields** of every type: a point (`position`), a polygon (`area`), a line string (`path`)                    | [`vehicle`](src/resources/vehicle/model.ts), [`geofence`](src/resources/geofence/model.ts), [`route`](src/resources/route/model.ts), [`trip`](src/resources/trip/model.ts) |
 | The `postgis` spatial provider: `geometry` columns with GiST indexes, written by a trigger                        | [`appweaver.json`](appweaver.json), [`database/migrations/`](database/migrations)                                                                     |
 | `_intersects` with a point: the geofences a vehicle is in, on every ping                                         | [`features/telemetry/ingest.ts`](src/features/telemetry/ingest.ts)                                                                                    |
 | `_near` with the distance sort, and a relation filter: the nearest free vehicles, with an arrival estimate       | [`features/fleet/nearest-vehicles-route.ts`](src/features/fleet/nearest-vehicles-route.ts)                                                            |
 | `_within` a polygon, and `_intersects` with a line string: the vehicles in a geofence, the trips through it       | [`features/fleet/geofence-routes.ts`](src/features/fleet/geofence-routes.ts)                                                                          |
-| The geo helpers of `@appweaver/common`: `geoDistance`, `geometryDistance` (off the route), a path built per ping | [`features/telemetry/geometry.ts`](src/features/telemetry/geometry.ts)                                                                                |
+| The spatial helpers of `@appweaver/common`: `spatialDistance`, `geometryDistance` (off the route), a path built per ping | [`features/telemetry/geometry.ts`](src/features/telemetry/geometry.ts)                                                                                |
 | **Time series** of the readings (speed, fuel, engine temperature, battery, odometer, ignition) in a hypertable   | [`resources/vehicle/model.ts`](src/resources/vehicle/model.ts)                                                                                        |
 | A trip report aggregating the series over the trip (`avg`, `max`, `min`, `first`, `last`, buckets)              | [`features/trips/trip-summary-route.ts`](src/features/trips/trip-summary-route.ts)                                                                    |
 | **API key** authentication of a machine client, the telematics gateway, with a rate limit                        | [`features/telemetry/telemetry-route.ts`](src/features/telemetry/telemetry-route.ts)                                                                  |
@@ -69,7 +69,7 @@ creates the tables, the `postgis` and `timescaledb` extensions, the hypertable o
 triggers, while the application connects as `DB_USER` (`database.url`), which
 [`database/postgres-init.sh`](database/postgres-init.sh) creates when the container initializes its volume, allowed
 only to read and write the rows of the tables. The application container gets no password of the owner. Run
-`npm run migrate` again after a change of the geo or the series fields, since the application cannot replace a trigger
+`npm run migrate` again after a change of the spatial or the series fields, since the application cannot replace a trigger
 or a hypertable itself, and fails to start, asking for it, when one is out of date. The end-to-end tests run as the
 owner.
 

@@ -81,6 +81,23 @@ export const RESOURCE_OPERATIONS = {
   deleteSeries: 'post'
 } as const;
 
+/** The operations of the files of a resource, which a model without files cannot have. */
+export const RESOURCE_FILE_OPERATIONS = [
+  'uploadFiles',
+  'deleteFiles',
+  'fileVersions',
+  'deleteFileVersions'
+] as const;
+
+/** The operations of the time series of a resource, which a model without series cannot have. */
+export const RESOURCE_SERIES_OPERATIONS = [
+  'writeSeries',
+  'writeManySeries',
+  'querySeries',
+  'queryManySeries',
+  'deleteSeries'
+] as const;
+
 /** Expected type keys for a resource used for type inference. */
 export const RESOURCE_TYPES = [
   'single',
@@ -170,7 +187,10 @@ export const TWO_FACTOR_OPERATIONS = {
   disableMethod: 'delete',
   setupTotp: 'post',
   confirmTotp: 'post',
-  generateRecoveryCodes: 'post'
+  generateRecoveryCodes: 'post',
+  listDevices: 'get',
+  forgetDevice: 'delete',
+  forgetAllDevices: 'delete'
 } as const;
 
 /** The paths of the two-factor authentication operations whose name is not their path, relative to the 2FA prefix,
@@ -184,7 +204,10 @@ export const TWO_FACTOR_OPERATION_PATHS: Partial<
   disableMethod: 'methods',
   setupTotp: 'totp/setup',
   confirmTotp: 'totp/confirm',
-  generateRecoveryCodes: 'recovery-codes'
+  generateRecoveryCodes: 'recovery-codes',
+  listDevices: 'devices',
+  forgetDevice: 'devices',
+  forgetAllDevices: 'devices'
 };
 
 /** Expected type keys for the two-factor authentication module. */
@@ -200,7 +223,8 @@ export const TWO_FACTOR_TYPES = [
   'totpSetupResponse',
   'totpConfirmRequest',
   'recoveryCodesRequest',
-  'recoveryCodesResponse'
+  'recoveryCodesResponse',
+  'devicesResponse'
 ] as const;
 
 /** Type name used when generating the TypeScript module type for the health module. */

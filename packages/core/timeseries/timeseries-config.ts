@@ -1,5 +1,5 @@
-import { Type } from '@sinclair/typebox';
-import { defineConfig } from '@appweaver/common';
+import { Type } from 'typebox';
+import { defineConfig, Duration } from '@appweaver/common';
 
 export const timeseriesConfig = defineConfig('timeseries', {
   /** How the points are written: `direct` in the request, `queue` by a queue worker, or `auto` on a queue only when
@@ -24,9 +24,9 @@ export const timeseriesConfig = defineConfig('timeseries', {
   /** Run the worker writing the queued points in this instance, `false` for an instance only queueing them.
    * Default: `true`. */
   QUEUE_WORKER: Type.Boolean({ default: true }),
-  /** How long the routes keep the result of the access check of a resource, in milliseconds, so a frequent writer is
-   * not checked on every request, `0` to check every request. Default: `0`. */
-  ACCESS_CACHE_TTL: Type.Integer({ default: 0, minimum: 0 }),
+  /** How long the routes keep the result of the access check of a resource, milliseconds or a duration string, so a
+   * frequent writer is not checked on every request, `0` to check every request. Default: `0`. */
+  ACCESS_CACHE_TTL: Duration({ default: 0 }),
   /** Time series provider: `auto` (the driver of an enabled module, otherwise `database` with `@appweaver/data`),
    * `database`, `timescale`, `memory`, `none`, or the module path of an implementation. Default: `'auto'`. */
   PROVIDER: Type.String({ default: 'auto' })

@@ -1,22 +1,23 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
+  AuthError,
   AuthSource,
   AuthUser,
+  config,
   ErrorCode,
-  Permission,
   IResourceService,
   isResourceAuthModel,
   isResourceAuthService,
+  PASSWORD_CHECK,
+  Permission,
   RESOURCE_NAME,
   ResourceModel,
-  ValidationResult,
-  AuthError,
-  config
+  ValidationResult
 } from '@appweaver/common';
 import { passwordConfig } from './auth-config';
 import { keepsTable } from '../database/database-config';
 import { context } from '@appweaver/core/internal';
-import { injectService } from '@appweaver/core';
+import { define, injectAll, injectService } from '@appweaver/core';
 
 type Argon2Params = { m: number; t: number; p: number };
 
@@ -155,7 +156,7 @@ export async function updatePasswordHash(
       );
     }
 
-    const result = validatePasswordComplexity(password);
+    const result = await validatePassword(password);
     if (!result.valid) {
       throw new AuthError(ErrorCode.AuthPasswordWeak, result.message, {
         reason: result.message
@@ -168,6 +169,49 @@ export async function updatePasswordHash(
     }
   }
   delete (authUser as { password?: string }).password;
+}
+
+/** A check of a new password beside its complexity, i.e. against the breached passwords, returning why it rejects it. */
+export type PasswordCheck = (
+  password: string
+) => Promise<string | undefined> | string | undefined;
+
+/**
+ * Registers a check of every new password (a sign-up, a change, a reset) run after its complexity, i.e. against the
+ * breached passwords of Have I Been Pwned. A check returning a reason rejects the password with `AUTH_PASSWORD_WEAK`.
+ *
+ * @example
+ * registerPasswordCheck(async (password) =>
+ *   (await isBreached(password)) ? 'The password appeared in a data breach' : undefined
+ * );
+ *
+ * @param {PasswordCheck} check - The check.
+ */
+export function registerPasswordCheck(check: PasswordCheck): void {
+  // In an object, since the context instantiates a function it holds
+  define({ check }, PASSWORD_CHECK, 'append');
+}
+
+/**
+ * Validates a new password: its complexity, then the checks of `registerPasswordCheck`.
+ *
+ * @param {string} password - The password.
+ * @return {Promise<ValidationResult>} Whether it is valid, with the reason of a rejection.
+ */
+export async function validatePassword(
+  password: string
+): Promise<ValidationResult> {
+  const complexity = validatePasswordComplexity(password);
+  if (!complexity.valid) {
+    return complexity;
+  }
+  for (const { check } of injectAll<{ check: PasswordCheck }>(PASSWORD_CHECK)) {
+    const reason = await check(password);
+    if (reason) {
+      return { valid: false, message: reason };
+    }
+  }
+  return complexity;
 }
 
 /**
@@ -250,7 +294,7 @@ export function isOAuth2Enabled(): boolean {
 export function isTwoFactorEnabled(): boolean {
   // Read by the flattened key, since the 2FA config belongs to the web module
   return (
-    config.bool('SECURITY_ACCOUNT_2FA_ENABLED', false) ||
+    config.bool('SECURITY_ACCOUNT_TWO_FACTOR_ENABLED', false) ||
     keepsTable('TwoFactorMethod')
   );
 }

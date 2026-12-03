@@ -11,7 +11,7 @@ features are configurable and can be enabled/disabled independently.
 Appweaver supports four authentication methods that can be used independently or combined:
 
 | Method       | Config flag                | Header/mechanism                     |
-| ------------ | -------------------------- | ------------------------------------ |
+|--------------|----------------------------|--------------------------------------|
 | JWT (Bearer) | Always enabled             | `Authorization: Bearer <token>`      |
 | HTTP Basic   | `SECURITY_BASIC_ENABLED`   | `Authorization: Basic <base64>`      |
 | API Key      | `SECURITY_API_KEY_ENABLED` | `x-api-key: <id><delimiter><secret>` |
@@ -52,26 +52,37 @@ if `SECURITY_JWT_SECRET` is set.
 
 ### Key management
 
-- RSA 2048-bit key pair generated automatically if `SECURITY_JWT_AUTO_GENERATE_KEYS` is `true` and key files are missing
+- RSA 2048-bit key pair generated automatically when the key files are missing and `SECURITY_JWT_AUTO_GENERATE_KEYS`
+  is `true`, its default in the `dev`, `local` and `test` environments only: in production every instance would sign
+  with keys of its own, so without the keys or a secret the application fails to start with `CONFIGURATION_INVALID`
 - Keys stored at `SECURITY_JWT_PUBLIC_KEY_PATH` and `SECURITY_JWT_PRIVATE_KEY_PATH` (default: `./storage/__keys__/`)
 - Generated keys are written with owner-only permissions (`0600` for the private key, `0700` for its directory)
 - The default `STORAGE_RESERVED_PATHS` value (`['__keys__']`) makes the `__keys__` directory unusable by the file
   storage layer, so uploads can never overwrite the default key location
-- If `SECURITY_JWT_SECRET` is set, HMAC signing is used instead of RSA
+- If `SECURITY_JWT_SECRET` is set, HMAC signing is used instead of RSA; the secret takes 32 characters or more
+  (`openssl rand -base64 48`), a shorter one being brute-forced offline from any issued token
+
+### Token lifetimes and refresh rotation
+
+The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`).
+A refresh token carries an ID (`jti`) and is used once: `POST /auth/refresh` answers a new pair, and the ID of the
+used token is kept in the `Memory` provider until it expires (`redis` to share it between instances). A refresh token
+used again was copied, so the user is signed out of every session (`logoutAt`) and the refresh answers
+`401 AUTH_REFRESH_TOKEN_REUSED`. A client keeps the last refresh token it received, and refreshes once at a time.
 
 ### Token types and scopes
 
-| Scope     | Purpose               | Access                                                                      |
-| --------- | --------------------- | --------------------------------------------------------------------------- |
-| `Auth`    | Full API access       | All routes except `/refresh`, `/2fa/challenge`, `/2fa/verify`               |
-| `Refresh` | Token renewal only    | Only `POST /auth/refresh`                                                   |
-| `TwoFA`   | 2FA verification only | Only `POST /auth/account/2fa/challenge` and `POST /auth/account/2fa/verify` |
+| Scope       | Purpose               | Access                                                                                    |
+|-------------|-----------------------|-------------------------------------------------------------------------------------------|
+| `Auth`      | Full API access       | All routes except `/refresh`, `/two-factor/challenge`, `/two-factor/verify`               |
+| `Refresh`   | Token renewal only    | Only `POST /auth/refresh`                                                                 |
+| `TwoFactor` | 2FA verification only | Only `POST /auth/account/two-factor/challenge` and `POST /auth/account/two-factor/verify` |
 
 ### JWT payload
 
 ```json
 {
-  "scope": "auth | refresh | 2fa",
+  "scope": "auth | refresh | twoFactor",
   "source": "password | apiKey | basic | oauth2Google | oauth2Facebook | oauth2X | oauth2Github | oauth2Gitlab | oauth2Linkedin | oauth2Apple | oauth2Microsoft | oauth2Custom",
   "username": "User email (e.g. admin@example.com)",
   "sub": "User ID (e.g. 123)",
@@ -95,7 +106,7 @@ On every authenticated request, the server:
 ### Auth routes
 
 | Method | Path                    | Auth                | Description                                                                                                 |
-| ------ | ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
+|--------|-------------------------|---------------------|-------------------------------------------------------------------------------------------------------------|
 | `POST` | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |
 | `POST` | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window.                                   |
 | `POST` | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
@@ -177,7 +188,7 @@ Default delimiter is `AK`, so a key looks like: `42AKa1b2c3d4e5f6...`
 ### API key model
 
 | Field         | Type          | Description                                          |
-| ------------- | ------------- | ---------------------------------------------------- |
+|---------------|---------------|------------------------------------------------------|
 | `id`          | int           | Auto-generated ID.                                   |
 | `key`         | string        | Whole at creation only, then masked (`a1b2...e5f6`). |
 | `keyHash`     | string        | SHA256 hash of the key (stored, hidden from API).    |
@@ -311,7 +322,7 @@ Every provider is disabled by default and enabled with `SECURITY_OAUTH2_<NAME>_E
 with the provider.
 
 | `<name>`    | Scopes                                    | User info source                            |
-| ----------- | ----------------------------------------- | ------------------------------------------- |
+|-------------|-------------------------------------------|---------------------------------------------|
 | `google`    | `profile`, `email`                        | `googleapis.com/oauth2/v2/userinfo`         |
 | `facebook`  | `public_profile`, `email`                 | `graph.facebook.com/me`                     |
 | `x`         | `users.read`, `tweet.read`                | `api.x.com/2/users/me`                      |
@@ -368,7 +379,7 @@ the provider verified the address (`UserInfo.emailVerified`), or the provider ac
 otherwise the callback fails with `403 OAUTH2_EMAIL_UNVERIFIED`. The providers report it as follows:
 
 | Provider                | `emailVerified`                                                        |
-| ----------------------- | ---------------------------------------------------------------------- |
+|-------------------------|------------------------------------------------------------------------|
 | Google                  | `verified_email` (v2 user info) or `email_verified` (OpenID Connect)   |
 | Apple, LinkedIn, custom | the `email_verified` claim (`true` or `"true"`), unverified without it |
 | GitLab                  | `confirmed_at` of the user                                             |
@@ -496,7 +507,7 @@ fetch('https://api.myapp.com/api/products/query', {
 ### Redirect URL validation
 
 All redirect URLs (for OAuth2, email verification, password reset) are validated against
-`SECURITY_ALLOWED_REDIRECT_HOSTS`. Set this to specific domains in production:
+`SECURITY_ALLOWED_REDIRECT_HOSTS`, by default the host of `APP_HOSTNAME` only. List the hosts of the clients:
 
 ```json
 {
@@ -508,7 +519,7 @@ All redirect URLs (for OAuth2, email verification, password reset) are validated
 }
 ```
 
-Default is `['*']` (all hosts allowed).
+`['*']` allows any host, an open redirect: keep it for development.
 
 ---
 
@@ -589,11 +600,11 @@ const source = currentAuthSource(); // 'Password' | 'OAuth2Google' | 'ApiKey' | 
 When enabled, 2FA adds a second verification step to a sign-in, by a password or by OAuth2. A user enables any of
 three methods, each one once:
 
-| Method  | The code                                                                                          | Available with                                 |
-| ------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `Email` | Sent by email (`emails/two-factor-code` template), to a verified email address                    | A mailer (`@appweaver/nodemailer`, or `json`)  |
-| `Sms`   | Sent by SMS (`sms.twoFactorCode` translation), to a verified phone number                         | An SMS sender (`@appweaver/twilio`, or `json`) |
-| `Totp`  | Generated by an authenticator app (TOTP of RFC 6238, Google Authenticator, Authy, 1Password, ...) | `security.account.2fa.totp.encryptionKey`      |
+| Method  | The code                                                                                          | Available with                                  |
+|---------|---------------------------------------------------------------------------------------------------|-------------------------------------------------|
+| `Email` | Sent by email (`emails/two-factor-code` template), to a verified email address                    | A mailer (`@appweaver/nodemailer`, or `json`)   |
+| `Sms`   | Sent by SMS (`sms.twoFactorCode` translation), to a verified phone number                         | An SMS sender (`@appweaver/twilio`, or `json`)  |
+| `Totp`  | Generated by an authenticator app (TOTP of RFC 6238, Google Authenticator, Authy, 1Password, ...) | `security.account.twoFactor.totp.encryptionKey` |
 
 The methods of a user are ordered, the first one being their default, and the `TwoFactorMethodType` enum of
 `@appweaver/common` names them. The auth user carries the confirmed ones as `authUser.twoFactorMethods`, i.e.
@@ -607,12 +618,12 @@ linked to the auth model and deleted with it, and managed by the 2FA routes only
   "config": {
     "security": {
       "account": {
-        "2fa": {
+        "twoFactor": {
           "enabled": true,
           "forced": false,
           "forcedRoles": [],
           "gracePeriod": "7d",
-          "ottTtl": 300000,
+          "challengeTtl": 300000,
           "methods": ["Email", "Sms", "Totp"],
           "defaultMethod": "Email",
           "codeLength": 6,
@@ -632,13 +643,13 @@ linked to the auth model and deleted with it, and managed by the 2FA routes only
   `TwoFactorRecoveryCode` models exist only with it
 - `forced` - Require 2FA of every user (or of the `forcedRoles`); see [forced 2FA](#forced-2fa) below
 - `methods` - The methods users may enable, offered only with their service (see the table above)
-- `maxAttempts` - Wrong codes of a challenge, revoked on the last one (`ACCOUNT_2FA_TOO_MANY_ATTEMPTS`)
+- `maxAttempts` - Wrong codes of a challenge, revoked on the last one (`ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS`)
 - `totp.encryptionKey` - Encrypts the TOTP secrets in the database (AES-256-GCM); changing it makes the enabled TOTP
   methods unusable
 
 A user with a method, or every user when 2FA is forced, is challenged on every sign-in. A user whose methods became
 unavailable (i.e. the SMS sender was removed) is still challenged, so 2FA never turns off on its own, and their
-challenge fails with `ACCOUNT_2FA_METHOD_UNAVAILABLE` until the method is available again.
+challenge fails with `ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE` until the method is available again.
 
 ### Forced 2FA
 
@@ -655,24 +666,24 @@ With `forced` (and `forcedRoles` for some roles only), a user without a method o
 
 The startup fails when the `defaultMethod` has no service (no mailer for `Email`, no SMS sender for `Sms`). An
 administrator (`resetRoles`, `['Admin']`) resets the 2FA of a user who lost every method with
-`DELETE /auth/account/2fa/users/:id`. API keys stay outside 2FA, basic auth refuses a user with 2FA or to enrol, and
+`DELETE /auth/account/two-factor/users/:id`. API keys stay outside 2FA, basic auth refuses a user with 2FA or to enrol, and
 the MCP sign-in refuses a user to enrol.
 
 ### Sign-in flow with 2FA
 
 ```
 1. POST /auth/login { username, password }            (or the OAuth2 sign-in, then POST /auth/exchange-token)
-   -> 2FA required: tokens of the 2fa scope, with the methods of the user { accessToken, ..., twoFactorMethods }
+   -> 2FA required: tokens of the twoFactor scope, with the methods of the user { accessToken, ..., twoFactorMethods }
    -> 2FA not required: tokens of the auth scope (full access)
 
-2. POST /auth/account/2fa/challenge { method?, purpose? }      (with the token of the 2fa scope)
+2. POST /auth/account/two-factor/challenge { method?, purpose? }      (with the token of the twoFactor scope)
    -> Without a method, the default one of the user (the first of twoFactorMethods), 'Recovery' for a recovery code
    -> email / sms: sends a code; totp: waits for the code of the authenticator app
    -> Returns { challengeId, expiresIn, method, destination, methods }
       (destination: the masked address or number, i.e. "+385*******67", null for totp)
 
-3. POST /auth/account/2fa/verify { challengeId, code }      (with the token of the 2fa scope)
-   -> A wrong code: ACCOUNT_2FA_CODE_INVALID with details.attemptsLeft
+3. POST /auth/account/two-factor/verify { challengeId, code }      (with the token of the twoFactor scope)
+   -> A wrong code: ACCOUNT_TWO_FACTOR_CODE_INVALID with details.attemptsLeft
    -> Returns { token } (one-time authentication token)
 
 4. POST /auth/exchange-token { token }
@@ -680,15 +691,15 @@ the MCP sign-in refuses a user to enrol.
 ```
 
 Changing the password (`POST /auth/change-password`) returns the tokens of the `auth` scope, since the user passed 2FA
-to call it. The refresh token of the tokens of the `2fa` scope keeps that scope and the expiration of the access token,
+to call it. The refresh token of the tokens of the `twoFactor` scope keeps that scope and the expiration of the access token,
 so `/auth/refresh` never turns them into the tokens of the `auth` scope without the challenge.
 
-The challenge fails with `ACCOUNT_2FA_METHOD_UNAVAILABLE` for a method the application does not offer, and with
-`ACCOUNT_2FA_METHOD_NOT_ENABLED` (`details.enabledMethods`) for one the user has not enabled. A challenge belongs to the
+The challenge fails with `ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE` for a method the application does not offer, and with
+`ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED` (`details.enabledMethods`) for one the user has not enabled. A challenge belongs to the
 user it was sent to, and a TOTP code is accepted once, a later code of the same time step being rejected. The `purpose`
 of a challenge (`authentication` by default) is the purpose of the one-time token it issues, so an application can
 verify a sensitive action with 2FA and consume the token itself; the purposes of the framework's own tokens
-(`emailVerification`, `passwordReset`, `phoneVerification`, `2faVerification`) are rejected with `VALIDATION_FAILED`.
+(`emailVerification`, `passwordReset`, `phoneVerification`, `twoFactorVerification`) are rejected with `VALIDATION_FAILED`.
 
 ### Managing the methods
 
@@ -696,13 +707,13 @@ The routes below take the token of the auth scope. Each one answering with the m
 `{ enabled, available }`, the enabled methods of the user in their order and the ones they may enable.
 
 ```
-GET    /auth/account/2fa/methods                       -> { enabled: ['Totp'], available: ['Email', 'Sms', 'Totp'] }
-POST   /auth/account/2fa/methods { method: 'Email' }   -> enables Email (needs a verified email address) or Sms
+GET    /auth/account/two-factor/methods                       -> { enabled: ['Totp'], available: ['Email', 'Sms', 'Totp'] }
+POST   /auth/account/two-factor/methods { method: 'Email' }   -> enables Email (needs a verified email address) or Sms
                                                           (needs a verified phone number), as the last method
-POST   /auth/account/2fa/totp/setup                    -> { secret, otpauthUrl, expiresIn }, show otpauthUrl as a QR code
-POST   /auth/account/2fa/totp/confirm { code }         -> enables totp with a first code of the app, within setupTtl
-PUT    /auth/account/2fa/methods/order { methods }     -> every enabled method in the new order, the first is the default
-DELETE /auth/account/2fa/methods/:method { password }  -> disables a method, the password required when the user has one
+POST   /auth/account/two-factor/totp/setup                    -> { secret, otpauthUrl, expiresIn }, show otpauthUrl as a QR code
+POST   /auth/account/two-factor/totp/confirm { code }         -> enables totp with a first code of the app, within setupTtl
+PUT    /auth/account/two-factor/methods/order { methods }     -> every enabled method in the new order, the first is the default
+DELETE /auth/account/two-factor/methods/:method { password }  -> disables a method, the password required when the user has one
 ```
 
 `TwoFactorService` of `@appweaver/web` does the same in code: `availableMethods`, `listMethods`, `sendChallenge`,
@@ -716,7 +727,7 @@ Recovery codes stand in for the 2FA methods of a user who lost them, i.e. a lost
 groups of four (`7G2K-QX9M-4TZB-8HRW`, Crockford Base32 without `I`, `L`, `O` and `U`):
 
 ```
-POST /auth/account/2fa/recovery-codes { password }   -> { codes: [...], generatedAt }, shown only this once
+POST /auth/account/two-factor/recovery-codes { password }   -> { codes: [...], generatedAt }, shown only this once
 ```
 
 The password is required when the user has one, and a new set replaces the previous one. Only the SHA-256 of each code
@@ -724,8 +735,8 @@ is stored, in the `TwoFactorRecoveryCode` framework model, since the randomness 
 A code signs the user in once, by the challenge of the `Recovery` method, which sends nothing:
 
 ```
-1. POST /auth/account/2fa/challenge { method: 'Recovery' }       (with the token of the 2fa scope)
-2. POST /auth/account/2fa/verify { challengeId, code: '7g2k qx9m 4tzb 8hrw' }   (case, spaces and hyphens ignored)
+1. POST /auth/account/two-factor/challenge { method: 'Recovery' }       (with the token of the twoFactor scope)
+2. POST /auth/account/two-factor/verify { challengeId, code: '7g2k qx9m 4tzb 8hrw' }   (case, spaces and hyphens ignored)
 3. POST /auth/exchange-token { token }
 ```
 
@@ -733,9 +744,49 @@ A used code is never accepted again, also by a concurrent verification, and a wr
 `maxAttempts` of the challenge. The user is emailed about every used code (`emails/recovery-code-used`), unless
 `recoveryCodes.notifyOnUse` is off, and a failing email never fails the sign-in. `Recovery` is a challenge method only,
 never one of the enabled methods, so it is not ordered and never the default; a challenge for it fails with
-`ACCOUNT_2FA_METHOD_NOT_ENABLED` without an unused code. Disabling the last method deletes the codes, and
+`ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED` without an unused code. Disabling the last method deletes the codes, and
 `TwoFactorService.resetTwoFactor(authUserId)` removes every method and code of a user, i.e. for an administrator helping
 a user who lost them all.
+
+### Remembered devices
+
+With `security.account.twoFactor.rememberDevice.enabled` (off by default), a user who passed 2FA on a device may skip
+it there on the next sign-ins. The verification asks for it, and the exchange answers a device token the client keeps
+(i.e. in its secure storage) and sends with every sign-in:
+
+```
+1. POST /auth/account/two-factor/verify { challengeId, code, rememberDevice: true }   -> { token }
+2. POST /auth/exchange-token { token }          -> { accessToken, ..., deviceToken, deviceTokenExpiresIn }
+3. POST /auth/login { username, password, deviceToken }   -> tokens of the auth scope, and a new deviceToken
+```
+
+A valid token of that user skips the challenge of `POST /auth/login` and of the exchange of an OAuth2 sign-in
+(`POST /auth/exchange-token { token, deviceToken }`), answering the tokens of the `auth` scope. With `rotate` (the
+default) a new device token replaces the one sent, so a stolen copy stops working once the device signs in again; the
+client stores the last one. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
+
+| Key                                   | Default | Meaning                                                        |
+|---------------------------------------|---------|----------------------------------------------------------------|
+| `rememberDevice.enabled`              | `false` | Issue and accept the device tokens                             |
+| `rememberDevice.ttl`                  | `30d`   | How long a device stays trusted                                |
+| `rememberDevice.maxDevices`           | `10`    | The most devices of a user, the oldest forgotten beyond it     |
+| `rememberDevice.rotate`               | `true`  | Replace the token on every sign-in it skips 2FA for            |
+
+Only the SHA-256 of a token is stored, in the `TrustedDevice` framework model (with the 2FA models, kept by
+`database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A device is no longer
+trusted after a logout of every session, a password change or reset (the `logoutAt` of the user), and every device of a
+user is forgotten when a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. The
+device is identified by its token alone, never fingerprinted. A remembered device never skips the enrolment of a forced
+user, basic auth still refuses 2FA users, and the MCP sign-in page keeps asking for the code. The user lists and
+forgets their devices:
+
+```
+GET    /auth/account/two-factor/devices        -> { devices: [{ id, label, createdAt, lastUsedAt, expiresAt }] }
+DELETE /auth/account/two-factor/devices/:id    -> 204, 404 for a device of someone else
+DELETE /auth/account/two-factor/devices        -> 204
+```
+
+`TrustedDeviceService` (`trust`, `use`, `list`, `forget`, `forgetAll`) does the same in code.
 
 ### Phone verification
 
@@ -758,22 +809,26 @@ the user, enabled again for the new number. The routes are registered only with 
 
 ### 2FA routes
 
-| Method   | Path                                | Auth             | Rate limit | Description                                        |
-| -------- | ----------------------------------- | ---------------- | ---------- | -------------------------------------------------- |
-| `POST`   | `/auth/account/2fa/challenge`       | JWT (2fa scope)  | 10/15min   | Send a 2FA challenge by a method.                  |
-| `POST`   | `/auth/account/2fa/verify`          | JWT (2fa scope)  | 12/window  | Verify a code, returns the OTT for token exchange. |
-| `GET`    | `/auth/account/2fa/methods`         | JWT (auth scope) | -          | List the enabled and the available methods.        |
-| `POST`   | `/auth/account/2fa/methods`         | JWT (auth scope) | -          | Enable the email or SMS method.                    |
-| `PUT`    | `/auth/account/2fa/methods/order`   | JWT (auth scope) | -          | Order the methods, the first is the default.       |
-| `DELETE` | `/auth/account/2fa/methods/:method` | JWT (auth scope) | 12/window  | Disable a method, with the password.               |
-| `POST`   | `/auth/account/2fa/totp/setup`      | JWT (auth scope) | -          | Start the setup of an authenticator app.           |
-| `POST`   | `/auth/account/2fa/totp/confirm`    | JWT (auth scope) | 12/window  | Confirm the setup with a first code.               |
-| `POST`   | `/auth/account/2fa/recovery-codes`  | JWT (auth scope) | 12/window  | Generate the recovery codes, with the password.    |
-| `POST`   | `/auth/account/send-verify-phone`   | JWT (auth scope) | 5/15min    | Send a phone verification code by SMS.             |
-| `POST`   | `/auth/account/verify-phone`        | JWT (auth scope) | 12/window  | Verify the phone number.                           |
+| Method   | Path                                       | Auth             | Rate limit | Description                                        |
+|----------|--------------------------------------------|------------------|------------|----------------------------------------------------|
+| `POST`   | `/auth/account/two-factor/challenge`       | JWT (twoFactor)  | 10/15min   | Send a 2FA challenge by a method.                  |
+| `POST`   | `/auth/account/two-factor/verify`          | JWT (twoFactor)  | 12/window  | Verify a code, returns the OTT for token exchange. |
+| `GET`    | `/auth/account/two-factor/methods`         | JWT (auth scope) | -          | List the enabled and the available methods.        |
+| `POST`   | `/auth/account/two-factor/methods`         | JWT (auth scope) | -          | Enable the email or SMS method.                    |
+| `PUT`    | `/auth/account/two-factor/methods/order`   | JWT (auth scope) | -          | Order the methods, the first is the default.       |
+| `DELETE` | `/auth/account/two-factor/methods/:method` | JWT (auth scope) | 12/window  | Disable a method, with the password.               |
+| `POST`   | `/auth/account/two-factor/totp/setup`      | JWT (auth scope) | -          | Start the setup of an authenticator app.           |
+| `POST`   | `/auth/account/two-factor/totp/confirm`    | JWT (auth scope) | 12/window  | Confirm the setup with a first code.               |
+| `POST`   | `/auth/account/two-factor/recovery-codes`  | JWT (auth scope) | 12/window  | Generate the recovery codes, with the password.    |
+| `GET`    | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | List the trusted devices.                          |
+| `DELETE` | `/auth/account/two-factor/devices/:id`     | JWT (auth scope) | -          | Forget a trusted device.                           |
+| `DELETE` | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | Forget every trusted device.                       |
+| `POST`   | `/auth/account/send-verify-phone`          | JWT (auth scope) | 5/15min    | Send a phone verification code by SMS.             |
+| `POST`   | `/auth/account/verify-phone`               | JWT (auth scope) | 12/window  | Verify the phone number.                           |
 
-The 2FA routes are registered only with `security.account.2fa.enabled`, the TOTP setup only with the `Totp` method
-available (its `encryptionKey` set), and the recovery codes only with `recoveryCodes.enabled`. The phone verification
+The 2FA routes are registered only with `security.account.twoFactor.enabled`, the TOTP setup only with the `Totp` method
+available (its `encryptionKey` set), the recovery codes only with `recoveryCodes.enabled`, and the devices only with
+`rememberDevice.enabled`. The phone verification
 routes need an SMS sender, whether 2FA is enabled or not.
 
 ---
@@ -907,7 +962,7 @@ described in [mailer.md](./mailer.md#account-emails).
 ### Email verification
 
 | Method | Path                                  | Auth   | Description                                                                                                                      |
-| ------ | ------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+|--------|---------------------------------------|--------|----------------------------------------------------------------------------------------------------------------------------------|
 | `POST` | `/auth/account/send-verify-email`     | JWT    | Send verification email. Takes `redirectToUrl` and optional `verificationType` (`'auto'` or `'manual'`). Rate limited: 10/15min. |
 | `POST` | `/auth/account/verify-email`          | Public | Verify email with token from body. Rate limited: 12/window.                                                                      |
 | `GET`  | `/auth/account/verify-email-redirect` | Public | Auto-verify and redirect. Token from query param. Redirects to `{redirectToUrl}?status=ok\|error&message=...`.                   |
@@ -920,7 +975,7 @@ described in [mailer.md](./mailer.md#account-emails).
 ### Password reset
 
 | Method | Path                                | Auth   | Bot check | Description                                                                           |
-| ------ | ----------------------------------- | ------ | --------- | ------------------------------------------------------------------------------------- |
+|--------|-------------------------------------|--------|-----------|---------------------------------------------------------------------------------------|
 | `POST` | `/auth/account/send-reset-password` | Public | Yes       | Send password reset email. Takes `email` and `redirectToUrl`. Rate limited: 10/15min. |
 | `POST` | `/auth/account/reset-password`      | Public | Yes       | Reset password with token and new password. Rate limited: 12/window.                  |
 
@@ -945,14 +1000,14 @@ time-limited.
 
 ### Purposes
 
-| Purpose             | TTL config                                        | Used for                              |
-| ------------------- | ------------------------------------------------- | ------------------------------------- |
-| `Authentication`    | `SECURITY_AUTH_OTT_TTL` (120s)                    | OAuth2 token exchange, 2FA completion |
-| `EmailVerification` | `SECURITY_ACCOUNT_VERIFY_EMAIL_OTT_TTL` (2h)      | Email verification links              |
-| `PasswordReset`     | `SECURITY_ACCOUNT_RESET_PASSWORD_OTT_TTL` (30min) | Password reset links                  |
-| `TwoFAVerification` | `SECURITY_ACCOUNT_2FA_OTT_TTL` (5min)             | 2FA challenges                        |
-| `PhoneVerification` | `SECURITY_ACCOUNT_VERIFY_PHONE_OTT_TTL` (10min)   | Phone verification codes              |
-| `OAuth2State`       | `SECURITY_OAUTH2_STATE_TTL` (10min)               | CSRF protection in OAuth2 flow        |
+| Purpose                 | TTL config                                          | Used for                              |
+|-------------------------|-----------------------------------------------------|---------------------------------------|
+| `Authentication`        | `SECURITY_EXCHANGE_TOKEN_TTL` (120s)                | OAuth2 token exchange, 2FA completion |
+| `EmailVerification`     | `SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL` (2h)      | Email verification links              |
+| `PasswordReset`         | `SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL` (30min) | Password reset links                  |
+| `TwoFactorVerification` | `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL` (5min)  | 2FA challenges                        |
+| `PhoneVerification`     | `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL` (10min)    | Phone verification codes              |
+| `OAuth2State`           | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | CSRF protection in OAuth2 flow        |
 
 ### Storage
 
@@ -975,7 +1030,7 @@ Both stores behave the same way:
   are rejected with `401`.
 - A token failing the content validation is kept, so it can be used again until it expires, unless the validation
   replaces its data or revokes it (`TokenValidationResult`): a wrong 2FA or phone verification code counts against
-  the `SECURITY_ACCOUNT_2FA_MAX_ATTEMPTS` of its challenge, and the last one revokes it.
+  the `SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS` of its challenge, and the last one revokes it.
 - Expired tokens are rejected. The database store deletes them whenever a new token is created, the memory expires them
   on its own.
 
@@ -987,7 +1042,7 @@ The security module automatically adds the following fields to the user model. `
 `verifiedPhone` are never accepted as input of the resource routes:
 
 | Field           | Type             | Default | Description                                                         |
-| --------------- | ---------------- | ------- | ------------------------------------------------------------------- |
+|-----------------|------------------|---------|---------------------------------------------------------------------|
 | `email`         | string (unique)  | -       | User's email address.                                               |
 | `passwordHash`  | string? (hidden) | -       | Argon2id password hash (never exposed in API).                      |
 | `verifiedEmail` | boolean          | `false` | Whether the user's email is verified.                               |
@@ -1016,7 +1071,7 @@ export default createAuthModel({
 **Relations:**
 
 | Relation                 | Type                    | Description                                                                      |
-| ------------------------ | ----------------------- | -------------------------------------------------------------------------------- |
+|--------------------------|-------------------------|----------------------------------------------------------------------------------|
 | `roles`                  | Role[]                  | Assigned roles with nested permissions (always included in output).              |
 | `apiKeys`                | ApiKey[]                | User's API keys (if API key auth is enabled).                                    |
 | `twoFactorMethods`       | TwoFactorMethod[]       | The 2FA methods (if 2FA is enabled), managed by the 2FA routes, never in output. |
@@ -1048,6 +1103,28 @@ Password validation is configurable via `SECURITY_PASSWORD_*` properties:
 - Require a digit (default: true)
 - Require special character (default: true)
 
+NIST SP 800-63B-4 recommends 15 characters when the password is the only factor and 8 with a second one (2FA).
+
+### Password checks
+
+`registerPasswordCheck` of `@appweaver/data` adds a check every new password (a sign-up, a change, a reset) passes
+after its complexity, i.e. against the breached passwords of Have I Been Pwned. A reason it returns rejects the password
+with `AUTH_PASSWORD_WEAK`, the reason as its message:
+
+```ts
+import { createHash } from 'node:crypto';
+import { registerPasswordCheck } from '@appweaver/data';
+
+registerPasswordCheck(async (password) => {
+  const hash = createHash('sha1').update(password).digest('hex').toUpperCase();
+  const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`);
+  const breached = (await response.text()).includes(`${hash.slice(5)}:`);
+  return breached ? 'The password appeared in a data breach' : undefined;
+});
+```
+
+`validatePassword` runs the complexity and the checks, for a flow of the application setting a password itself.
+
 ### Token invalidation on password change
 
 Both `change-password` and `reset-password` set `logoutAt` to the current timestamp, which invalidates all existing JWT
@@ -1057,20 +1134,20 @@ tokens across all devices. The `change-password` endpoint returns new tokens so 
 
 ## Rate limiting on security routes
 
-| Endpoint                                   | Limit             |
-| ------------------------------------------ | ----------------- |
-| `POST /auth/login`                         | 12 per window     |
-| `POST /auth/refresh`                       | 12 per window     |
-| `POST /auth/change-password`               | 12 per window     |
-| `POST /auth/exchange-token`                | 12 per window     |
-| `POST /auth/account/send-verify-email`     | 10 per 15 minutes |
-| `POST /auth/account/verify-email`          | 12 per window     |
-| `POST /auth/account/send-reset-password`   | 10 per 15 minutes |
-| `POST /auth/account/reset-password`        | 12 per window     |
-| `POST /auth/account/send-verify-phone`     | 5 per 15 minutes  |
-| `POST /auth/account/verify-phone`          | 12 per window     |
-| `POST /auth/account/2fa/challenge`         | 10 per 15 minutes |
-| `POST /auth/account/2fa/verify`            | 12 per window     |
-| `POST /auth/account/2fa/totp/confirm`      | 12 per window     |
-| `DELETE /auth/account/2fa/methods/:method` | 12 per window     |
-| `POST /auth/account/2fa/recovery-codes`    | 12 per window     |
+| Endpoint                                          | Limit             |
+|---------------------------------------------------|-------------------|
+| `POST /auth/login`                                | 12 per window     |
+| `POST /auth/refresh`                              | 12 per window     |
+| `POST /auth/change-password`                      | 12 per window     |
+| `POST /auth/exchange-token`                       | 12 per window     |
+| `POST /auth/account/send-verify-email`            | 10 per 15 minutes |
+| `POST /auth/account/verify-email`                 | 12 per window     |
+| `POST /auth/account/send-reset-password`          | 10 per 15 minutes |
+| `POST /auth/account/reset-password`               | 12 per window     |
+| `POST /auth/account/send-verify-phone`            | 5 per 15 minutes  |
+| `POST /auth/account/verify-phone`                 | 12 per window     |
+| `POST /auth/account/two-factor/challenge`         | 10 per 15 minutes |
+| `POST /auth/account/two-factor/verify`            | 12 per window     |
+| `POST /auth/account/two-factor/totp/confirm`      | 12 per window     |
+| `DELETE /auth/account/two-factor/methods/:method` | 12 per window     |
+| `POST /auth/account/two-factor/recovery-codes`    | 12 per window     |

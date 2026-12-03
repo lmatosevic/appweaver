@@ -42,7 +42,7 @@ export default createModel({
       required: false
     }
   },
-  geo: {
+  spatial: {
     position: {
       type: 'point',
       required: false

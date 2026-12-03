@@ -49,7 +49,7 @@ const FIELD_MAPS = [
   'relations',
   'files',
   'virtual',
-  'geo',
+  'spatial',
   'series'
 ] as const;
 

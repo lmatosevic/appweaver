@@ -32,7 +32,7 @@ weaver-client <command>
 ```
 
 | Command     | Alias | Description                                     |
-| ----------- | ----- | ----------------------------------------------- |
+|-------------|-------|-------------------------------------------------|
 | `generate`  | `g`   | Generate TypeScript types and/or a client class |
 | `--version` | `-v`  | Output package version                          |
 | `--help`    | `-h`  | Output usage information                        |
@@ -50,27 +50,29 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 **Arguments:**
 
 | Argument        | Description                                                                                                                                                                                                                |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `<schema-path>` | Path to the OpenAPI schema. Accepts a relative or absolute file path (including a Windows drive path such as `C:\api\openapi.json`) or a URL (`http://`, `https://`, `file://`). JSON and YAML formats are both supported. |
 
 **Options:**
 
 | Option                     | Description                                                                                  | Default                   |
-| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------------- |
+|----------------------------|----------------------------------------------------------------------------------------------|---------------------------|
 | `--types-only`             | Generate TypeScript types only, skip client class generation                                 | `false`                   |
 | `--client-only`            | Generate client class only, skip TypeScript types generation                                 | `false`                   |
-| `-o, --output-path <path>` | Output path for both types and client (used when `--types-path`/`--client-path` are not set) | `./generated/client.ts`   |
-| `--types-path <path>`      | Output path for generated TypeScript types only                                              | same as `--output-path`   |
+| `-o, --output-path <path>` | Output path of the client (and of the types with `--types-only`)                             | `./generated/client.ts`   |
+| `--types-path <path>`      | Output path of the types, the output path for a single file                                  | `<output>.types.ts`       |
 | `--client-path <path>`     | Output path for generated client class only                                                  | same as `--output-path`   |
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
 | `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
+| `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
 
 **Generation process:**
 
 1. Reads and parses the schema (JSON or YAML, local or remote).
-2. Generates TypeScript interfaces via `openapi-typescript`, enriching them with JSDoc validation tags (`@minLength`,
-   `@maxLength`, `@minimum`, `@maximum`, `@pattern`, `@format`).
+2. Generates TypeScript interfaces via `openapi-typescript`. With `--comments`, they keep the descriptions of the schema
+   and JSDoc validation tags (`@minLength`, `@maxLength`, `@minimum`, `@maximum`, `@pattern`, `@format`); without it,
+   the default, no doc comment is written.
 3. Deduplicates union types and extracts inline schemas to named exported types, including the ones carrying a
    description (i.e. `PostQuerySort`).
 4. Hoists the schemas the document repeats inline into a shared definition each, so the generated types declare them
@@ -80,17 +82,27 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 5. Emits every enum as a constant object plus a type alias of its values, so both the member (`SortDirection.asc`) and
    the plain literal (`'asc'`) are accepted wherever the enum is used. When the types are written to a declaration file
    (`.d.ts`), the constant is declared rather than initialized, since such a file carries no runtime values.
-6. Classifies all API paths into route groups: resources, auth, account, health, files, and custom.
-7. Emits a typed client class extending `FetchClient<Paths>` with a getter for each route group. Resources with
-   unsupported operations are excluded at compile time using `Omit`.
-8. Formats all output with Prettier.
-9. Writes files with an autogenerated header comment.
+6. Classifies all API paths into route groups: resources, auth, account, health, files, and custom. `paths` keeps the
+   custom routes only, the module and resource clients typing their requests by their module types; the other routes
+   keep their error codes in `routeErrors`, so `RouteErrorCode` and `isRouteError` type every route.
+7. Derives the types of a resource that equal another one instead of declaring them again: `Replace` and
+   `RelationCreate` as `Create`, `Update` as `Partial<Create>`, `Multiple` as `Single` or `Omit<Single, ...>`, and
+   `ExportRequest` as `Pick<QueryRequest, 'filter' | 'sort'>`.
+8. Emits a typed client class extending `FetchClient<Paths>` with a property for each route group. A resource lists its
+   omitted operations, or its used ones (`{ only: [...] }`) when shorter, and the operations its model cannot have
+   (files, time series) are left out by the types of the library.
+9. Formats all output with Prettier.
+10. Writes the client and the types (`client.ts` and `client.types.ts` by default), the client re-exporting the types,
+    each with an autogenerated header comment.
 
 **Examples:**
 
 ```bash
-# Generate types + client from a local OpenAPI file (single output file)
+# Generate the client and its types from a local OpenAPI file (client.ts and client.types.ts)
 weaver-client generate ./openapi.json --output-path ./src/generated/client.ts
+
+# Generate the client and its types into a single file, with the doc comments
+weaver-client generate ./openapi.json -o ./src/generated/client.ts --types-path ./src/generated/client.ts --comments
 
 # Generate types + client from a running server
 weaver-client generate http://localhost:3000/openapi.json --output-path ./src/generated/client.ts
@@ -135,19 +147,22 @@ const users = await client.user.query({ filter: { enabled: true } });
 
 ## Generated output
 
-Running `weaver-client generate` produces one or two files depending on the options used.
+Running `weaver-client generate` produces the client and its types in two files by default (`client.ts` and
+`client.types.ts`), the client re-exporting the types, so every type is imported from the client.
 
 ### Types file
 
 Contains all TypeScript interfaces and type aliases derived from the OpenAPI schema. The key export is the `paths`
-namespace used to parameterise `FetchClient`. Module-level types (`AuthModuleType`, `AccountModuleType`,
-`HealthModuleType`, per-resource `*ResourceModuleType`) are also exported and consumed by the client class.
+type used to parameterise `FetchClient`, holding the custom routes and the error codes of the other ones
+(`routeErrors`). Module-level types (`AuthModuleType`, `AccountModuleType`, `HealthModuleType`, per-resource
+`*ResourceModuleType`, holding only the kinds of types the resource has) are also exported and consumed by the client
+class.
 
 Every schema definition becomes an exported type named after it, so the request and response shapes can be referenced
 directly. The per-resource module type holds the same types under the keys the `ResourceClient` methods use:
 
 ```ts
-import { PostQuerySort, SortDirection } from './generated/schema';
+import { PostQuerySort, SortDirection } from './generated/client';
 
 const sort: PostQuerySort = {
   createdAt: SortDirection.desc,
@@ -198,7 +213,9 @@ export type PostQueryFilter = {
 // Generated by Appweaver. Please do not edit this file manually.
 
 import { ClientConfig, FetchClient } from '@appweaver/client';
-import * as Type from './schema';
+import * as Type from './client.types';
+
+export * from './client.types';
 
 export class CMSAPIClient extends FetchClient<Type.paths> {
   public auth = this.authClient<Type.AuthModuleType>('/auth');
@@ -212,8 +229,14 @@ export class CMSAPIClient extends FetchClient<Type.paths> {
   // Resource with some operations excluded (compile-time Omit)
   public apiKey = this.resourceClient<
     Type.ApiKeyResourceModuleType,
-    ['aggregate', 'export', 'uploadFiles', 'deleteFiles']
+    ['aggregate', 'export']
   >('/api/api-keys');
+
+  // Resource with only a few operations, listed instead of the omitted ones
+  public role = this.resourceClient<
+    Type.RoleResourceModuleType,
+    { only: ['find', 'query'] }
+  >('/api/roles');
 
   public post = this.resourceClient<Type.PostResourceModuleType, ['delete']>(
     '/api/posts'
@@ -231,9 +254,10 @@ export function createClient(config: ClientConfig): CMSAPIClient {
 }
 ```
 
-The generated second type argument to `resourceClient` (e.g., `['aggregate', 'export', 'uploadFiles', 'deleteFiles']`)
-removes those methods from the returned `ResourceClient` at the TypeScript level, preventing accidental calls to
-operations not exposed by the API.
+The generated second type argument to `resourceClient` (e.g., `['aggregate', 'export']`, or `{ only: ['find', 'query'] }`)
+removes the omitted methods from the returned `ResourceClient` at the TypeScript level, preventing accidental calls to
+operations not exposed by the API. The file and time series methods of a resource whose module type has no `files` or
+`seriesQuery` are removed without being listed.
 
 When a `query` or `aggregate` route is GET-only, the generator passes `{ query: 'get' }` (or `aggregate`), and the
 client sends the request as query parameters. With both methods available, it uses POST.
@@ -383,7 +407,7 @@ Exposes CRUD and file operations for a single resource endpoint. The `filter` an
 `export` take the syntax of [resources.md](./resources.md#query-filters).
 
 | Method                                       | HTTP                                         | Description                                                      |
-| -------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
+|----------------------------------------------|----------------------------------------------|------------------------------------------------------------------|
 | `find(id, options?)`                         | `GET /{resource}/{id}`                       | Fetch a single record by ID                                      |
 | `query(request, options?)`                   | `POST /{resource}/query`                     | Filter, sort, and paginate the collection                        |
 | `aggregate(request, options?)`               | `POST /{resource}/aggregate`                 | Aggregation query (count, sum, avg, etc.)                        |
@@ -491,7 +515,7 @@ await client.post.deleteFileVersions(1, {
 The routes of [security.md](./security.md#auth-routes).
 
 | Method                              | HTTP                         | Description                                 |
-| ----------------------------------- | ---------------------------- | ------------------------------------------- |
+|-------------------------------------|------------------------------|---------------------------------------------|
 | `login(request, options?)`          | `POST /auth/login`           | Authenticate with credentials               |
 | `logout(options?)`                  | `POST /auth/logout`          | Invalidate the current session              |
 | `refresh(options?)`                 | `POST /auth/refresh`         | Renew access token                          |
@@ -514,7 +538,7 @@ The routes of [security.md](./security.md#account-management) and its
 [phone verification](./security.md#phone-verification).
 
 | Method                                 | HTTP                                      | Description                        |
-| -------------------------------------- | ----------------------------------------- | ---------------------------------- |
+|----------------------------------------|-------------------------------------------|------------------------------------|
 | `sendVerifyEmail(request, options?)`   | `POST /auth/account/send-verify-email`    | Send email verification link       |
 | `verifyEmail(request, options?)`       | `POST /auth/account/verify-email`         | Verify email with token            |
 | `verifyEmailRedirect(token, options?)` | `GET /auth/account/verify-email-redirect` | Handle redirect-based verification |
@@ -532,21 +556,24 @@ await client.account.resetPassword({ token: 'abc123', password: 'newpass' });
 
 ### `TwoFactorClient`
 
-The two-factor authentication, under the `/2fa` path of the account routes (`twoFactor` of the
+The two-factor authentication, under the `/two-factor` path of the account routes (`twoFactor` of the
 `x-appweaver-config.routePrefixes` of the schema), described in
 [security.md](./security.md#two-factor-authentication-2fa).
 
-| Method                                      | HTTP                                        | Description                                  |
-| ------------------------------------------- | ------------------------------------------- | -------------------------------------------- |
-| `challenge(request?, options?)`             | `POST /auth/account/2fa/challenge`          | Send a challenge by a method, or the default |
-| `verify(request, options?)`                 | `POST /auth/account/2fa/verify`             | Verify a code, returns the token to exchange |
-| `listMethods(options?)`                     | `GET /auth/account/2fa/methods`             | List the enabled and the available methods   |
-| `enableMethod(request, options?)`           | `POST /auth/account/2fa/methods`            | Enable the email or SMS method               |
-| `orderMethods(request, options?)`           | `PUT /auth/account/2fa/methods/order`       | Order the methods, the first is the default  |
-| `disableMethod(method, request?, options?)` | `DELETE /auth/account/2fa/methods/{method}` | Disable a method, with the password          |
-| `setupTotp(options?)`                       | `POST /auth/account/2fa/totp/setup`         | Start the setup of an authenticator app      |
-| `confirmTotp(request, options?)`            | `POST /auth/account/2fa/totp/confirm`       | Confirm the setup with a code of the app     |
-| `generateRecoveryCodes(request?, options?)` | `POST /auth/account/2fa/recovery-codes`     | Generate the recovery codes, shown once      |
+| Method                                      | HTTP                                               | Description                                  |
+|---------------------------------------------|----------------------------------------------------|----------------------------------------------|
+| `challenge(request?, options?)`             | `POST /auth/account/two-factor/challenge`          | Send a challenge by a method, or the default |
+| `verify(request, options?)`                 | `POST /auth/account/two-factor/verify`             | Verify a code, returns the token to exchange |
+| `listMethods(options?)`                     | `GET /auth/account/two-factor/methods`             | List the enabled and the available methods   |
+| `enableMethod(request, options?)`           | `POST /auth/account/two-factor/methods`            | Enable the email or SMS method               |
+| `orderMethods(request, options?)`           | `PUT /auth/account/two-factor/methods/order`       | Order the methods, the first is the default  |
+| `disableMethod(method, request?, options?)` | `DELETE /auth/account/two-factor/methods/{method}` | Disable a method, with the password          |
+| `setupTotp(options?)`                       | `POST /auth/account/two-factor/totp/setup`         | Start the setup of an authenticator app      |
+| `confirmTotp(request, options?)`            | `POST /auth/account/two-factor/totp/confirm`       | Confirm the setup with a code of the app     |
+| `generateRecoveryCodes(request?, options?)` | `POST /auth/account/two-factor/recovery-codes`     | Generate the recovery codes, shown once      |
+| `listDevices(options?)`                     | `GET /auth/account/two-factor/devices`             | List the trusted devices (`rememberDevice`)  |
+| `forgetDevice(id, options?)`                | `DELETE /auth/account/two-factor/devices/{id}`     | Forget a trusted device                      |
+| `forgetAllDevices(options?)`                | `DELETE /auth/account/two-factor/devices`          | Forget every trusted device                  |
 
 ```ts
 const session = await client.auth.login({
@@ -554,7 +581,7 @@ const session = await client.auth.login({
   password: 'secret'
 });
 if (session.twoFactorMethods) {
-  // The tokens of the 2fa scope, used by the challenge and its verification only
+  // The tokens of the twoFactor scope, used by the challenge and its verification only
   const { challengeId } = await client.twoFactor.challenge({ method: 'Totp' });
   const { token } = await client.twoFactor.verify({
     challengeId,
@@ -567,7 +594,7 @@ if (session.twoFactorMethods) {
 ### `HealthClient`
 
 | Method            | HTTP                | Description                                                   |
-| ----------------- | ------------------- | ------------------------------------------------------------- |
+|-------------------|---------------------|---------------------------------------------------------------|
 | `check(options?)` | `GET /health`       | Health check status, the body of its 503 when a check is down |
 | `ready(options?)` | `GET /health/ready` | Readiness probe, `{ ready: false }` on its 503                |
 
@@ -578,7 +605,7 @@ const status = await client.health.check();
 ### `FilesClient`
 
 | Method                      | HTTP                  | Description               |
-| --------------------------- | --------------------- | ------------------------- |
+|-----------------------------|-----------------------|---------------------------|
 | `public(path, options?)`    | `GET /files/{path}`   | Download a public file    |
 | `protected(path, options?)` | `GET /files/p/{path}` | Download a protected file |
 
@@ -598,7 +625,7 @@ and within a random part of `reconnectDelay` on a server restarting (`1012`, a r
 of its calls on the new instance.
 
 | Method                                                | Description                                                                                                                                                    |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|-------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `subscribe(channel, handler, params?)`                | `handler(payload, { eventId, channel })`; returns `{ id, ready, unsubscribe }`                                                                                 |
 | `on(model, handler, { action?, filter? })`            | Resource events, `handler({ model, action, current, previous? })`                                                                                              |
 | `observe(channel, params?)`                           | An observable of the payloads, for `from(...)` of RxJS                                                                                                         |
@@ -666,7 +693,7 @@ body. It exposes file metadata as properties and provides helper methods to cons
 **Properties:**
 
 | Property    | Type                | Description                                                     |
-| ----------- | ------------------- | --------------------------------------------------------------- |
+|-------------|---------------------|-----------------------------------------------------------------|
 | `stream`    | `ReadableStream`    | Readable stream of the file content                             |
 | `fileName`  | `string`            | File name extracted from the `Content-Disposition` header       |
 | `type`      | `string`            | MIME type from the `Content-Type` header                        |
@@ -678,7 +705,7 @@ body. It exposes file metadata as properties and provides helper methods to cons
 **Methods:**
 
 | Method                   | Returns                | Description                                                           |
-| ------------------------ | ---------------------- | --------------------------------------------------------------------- |
+|--------------------------|------------------------|-----------------------------------------------------------------------|
 | `buffer()`               | `Promise<ArrayBuffer>` | Raw binary content as an `ArrayBuffer`                                |
 | `blob()`                 | `Promise<Blob>`        | Content wrapped in a `Blob` with the correct MIME type                |
 | `text(encoding: string)` | `Promise<string>`      | Content decoded to string using specified encoding (default is UTF-8) |
@@ -802,11 +829,11 @@ try {
 A plain `instanceof` check types `err.code` as `any`. The generated file exports the error types of the API to type it:
 
 | Export                         | Description                                                                                                                                          |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+|--------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ErrorCode`                    | Constant and union of every framework and application error code of the API, its keys PascalCase as on the server, i.e. `ErrorCode.ResourceNotFound` |
 | `ApiError`                     | `ClientError<ErrorCode>`                                                                                                                             |
 | `isApiError(err)`              | Narrows a caught error to `ApiError`, so `err.is()` accepts the error codes of the API only                                                          |
-| `RouteErrorCode<Method, Path>` | The error codes a route documents, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`                                                                   |
+| `RouteErrorCode<Method, Path>` | The error codes a route documents, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`, a module or resource route read from `routeErrors`                 |
 
 `client.isRouteError(err, method, path)` narrows a caught error further, to the codes of the route the request was sent
 to. It checks the route the error was thrown for, so it is true for the error of a request of that route only (a

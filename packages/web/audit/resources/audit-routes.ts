@@ -10,16 +10,7 @@ function auditRoutes(modelName: 'AuditLog' | 'AuditChange') {
       // Reading the audit log is not recorded in it
       audit: false
     },
-    create: { exclude: true },
-    update: { exclude: true },
-    replace: { exclude: true },
-    delete: { exclude: true },
-    aggregate: { exclude: true },
-    export: { exclude: true },
-    bulkCreate: { exclude: true },
-    bulkUpdate: { exclude: true },
-    bulkReplace: { exclude: true },
-    bulkDelete: { exclude: true }
+    actions: ['find', 'query']
   });
 }
 

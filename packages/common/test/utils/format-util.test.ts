@@ -1,5 +1,6 @@
-import { FormatRegistry, Type } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { Type } from 'typebox';
+import { Format } from 'typebox/format';
+import { Value } from 'typebox/value';
 import { registerSchemaFormats, schemaFormats } from '../../utils';
 
 describe('format-util', () => {
@@ -44,28 +45,30 @@ describe('format-util', () => {
 
   describe('registerSchemaFormats', () => {
     afterEach(() => {
-      FormatRegistry.Clear();
+      Format.Reset();
     });
 
-    test('registers every format for TypeBox', () => {
-      FormatRegistry.Clear();
+    test('replaces the formats of TypeBox and adds the missing ones', () => {
+      Format.Reset();
       const schema = Type.String({ format: 'date-time' });
 
-      expect(Value.Check(schema, '2026-11-17T10:30:00Z')).toBe(false);
+      expect(Format.Has('binary')).toBe(false);
       registerSchemaFormats();
 
-      expect(Object.keys(schemaFormats).every(FormatRegistry.Has)).toBe(true);
-      expect(Value.Check(schema, '2026-11-17T10:30:00Z')).toBe(true);
+      for (const [name, check] of Object.entries(schemaFormats)) {
+        expect(Format.Get(name)).toBe(check);
+      }
+      expect(Value.Check(schema, '2026-11-17 10:30:00Z')).toBe(true);
       expect(Value.Check(schema, 'yesterday')).toBe(false);
     });
 
     test('keeps a format registered already', () => {
       const check = (value: string) => value.endsWith('.test');
-      FormatRegistry.Set('email', check);
+      Format.Set('email', check);
 
       registerSchemaFormats();
 
-      expect(FormatRegistry.Get('email')).toBe(check);
+      expect(Format.Get('email')).toBe(check);
     });
   });
 });

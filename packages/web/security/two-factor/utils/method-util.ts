@@ -1,8 +1,4 @@
-import {
-  AuthUser,
-  parseDuration,
-  TwoFactorMethodType
-} from '@appweaver/common';
+import { AuthUser, TwoFactorMethodType } from '@appweaver/common';
 import { hasRole } from '@appweaver/data';
 import { twoFactorConfig } from '../../security-config';
 
@@ -68,7 +64,7 @@ export function effectiveTwoFactorMethods(
  * own.
  *
  * @param {AuthUser} authUser - The user, with their `twoFactorMethods`.
- * @return {boolean} Whether the sign-in issues the tokens of the `2fa` scope.
+ * @return {boolean} Whether the sign-in issues the tokens of the `twoFactor` scope.
  */
 export function isTwoFactorRequired(authUser: AuthUser): boolean {
   return effectiveTwoFactorMethods(authUser).length > 0;
@@ -100,9 +96,8 @@ function hasVerifiedChannel(
 
 /** The end of the grace period of a user, from the creation of their account or `forcedSince`, the later. */
 function graceEnd(authUser: AuthUser): Date | undefined {
-  const grace = twoFactorConfig.GRACE_PERIOD
-    ? parseDuration(twoFactorConfig.GRACE_PERIOD)
-    : undefined;
+  // Milliseconds, converted when the config loads
+  const grace = twoFactorConfig.GRACE_PERIOD;
   if (!grace) {
     return undefined;
   }
@@ -116,5 +111,5 @@ function graceEnd(authUser: AuthUser): Date | undefined {
   if (starts.length === 0) {
     return undefined;
   }
-  return new Date(Math.max(...starts) + grace * 1000);
+  return new Date(Math.max(...starts) + grace);
 }

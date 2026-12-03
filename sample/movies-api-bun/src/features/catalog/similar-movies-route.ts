@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ErrorCode, ResourceError } from '@appweaver/common';
 import { errorResponses, registerRoute } from '@appweaver/web';
 import { injectService } from '@appweaver/core';

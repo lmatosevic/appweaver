@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import { AuthUser, RealtimeAccess } from '@appweaver/common';
 
 /** What the handler of a tool receives besides its arguments. */

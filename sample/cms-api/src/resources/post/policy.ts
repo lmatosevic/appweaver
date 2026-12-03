@@ -32,3 +32,10 @@ export default createPolicy({
     }
   }
 });
+
+// The public view serves the published posts only, whoever asks
+export const publicPostPolicy = createPolicy({
+  modelName: 'Post',
+  view: 'public',
+  readRestrictions: () => ({ status: 'Published' })
+});

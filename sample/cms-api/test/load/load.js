@@ -125,7 +125,7 @@ module.exports = () => ({
     },
     {
       name: 'query-text-search',
-      description: '`query`, `searchText` (`contains` on 3 text columns)',
+      description: '`query`, `searchText` (the full-text index of 3 text columns)',
       method: 'POST',
       path: '/api/posts/query',
       body: (c) => ({ filter: { searchText: `${c.random.word()} ${c.random.token()}`.slice(0, 12) }, totalCount: false })

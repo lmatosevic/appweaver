@@ -1,10 +1,11 @@
 import path from 'node:path';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
   ConfigurationError,
-  defineConfig,
   DatabaseEvent,
   DatabaseType,
+  defineConfig,
+  Duration,
   ErrorCode,
   resolveDatabaseType
 } from '@appweaver/common';
@@ -18,7 +19,8 @@ export const databaseConfig = defineConfig('database', {
    * i.e. a user owning the tables, or a direct connection beside the pooled one of `URL`. Default: `''` (the `URL`). */
   MIGRATION_URL: Type.String({ default: '' }),
   /** The framework models whose tables are kept while their feature is off, so a migration does not drop them:
-   * `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod` (with `TwoFactorRecoveryCode`) and `AuditLog`
+   * `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod` (with `TwoFactorRecoveryCode` and
+   * `TrustedDevice`) and `AuditLog`
    * (with `AuditChange`). Default: `[]`. */
   KEEP_TABLES: Type.Array(
     Type.Union([
@@ -38,6 +40,11 @@ export const databaseConfig = defineConfig('database', {
   MIGRATIONS_DIR_PATH: Type.String({
     default: './database/migrations'
   }),
+  /** Path to the SQL migrations directory, applied by `weaver migrate` after the Prisma migrations. Default:
+   * `'./database/sql'`. */
+  SQL_DIR_PATH: Type.String({
+    default: './database/sql'
+  }),
   /** Path to the database seeders directory. Default: `'./database/seeders'`. */
   SEEDERS_DIR_PATH: Type.String({
     default: './database/seeders'
@@ -46,10 +53,10 @@ export const databaseConfig = defineConfig('database', {
   CLIENT_OUTPUT_DIR_PATH: Type.String({
     default: './database/client'
   }),
-  /** Max wait time for acquiring a transaction lock in milliseconds. Default: `2000` (2 sec). */
-  TRANSACTION_MAX_WAIT: Type.Integer({ default: 2000 }),
-  /** Transaction timeout in milliseconds. Default: `5000` (5 sec). */
-  TRANSACTION_TIMEOUT: Type.Integer({ default: 5000 }),
+  /** Max wait time for acquiring a transaction lock, milliseconds or a duration string. Default: `2000` (2 sec). */
+  TRANSACTION_MAX_WAIT: Duration({ default: 2000 }),
+  /** Transaction timeout, milliseconds or a duration string. Default: `5000` (5 sec). */
+  TRANSACTION_TIMEOUT: Duration({ default: 5000 }),
   /** Allow an AI agent to run dangerous Prisma actions, such as a database reset. Disable it in production.
    * Default: `true`. */
   AI_DANGEROUS_ACTIONS_ENABLED: Type.Boolean({ default: true }),
@@ -57,9 +64,9 @@ export const databaseConfig = defineConfig('database', {
   LOG_EVENTS: Type.Array(Type.Enum(DatabaseEvent), {
     default: []
   }),
-  /** Duration in milliseconds from which a query is logged as a warning by the `database` logger, `0` to disable it.
-   * Default: `0`. */
-  SLOW_QUERY_THRESHOLD: Type.Integer({ default: 0, minimum: 0 }),
+  /** Duration from which a query is logged as a warning by the `database` logger, milliseconds or a duration string,
+   * `0` to disable it. Default: `0`. */
+  SLOW_QUERY_THRESHOLD: Duration({ default: 0, minimum: 0 }),
   /** Database provider: `auto` or `prisma`, or `none` for an application without a database. Default: `'auto'`. */
   PROVIDER: Type.String({ default: 'auto' })
 });

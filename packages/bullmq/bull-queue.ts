@@ -127,11 +127,11 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
       defaultJobOptions: {
         removeOnComplete: {
           count: queueConfig.KEEP_COMPLETED_COUNT,
-          age: queueConfig.KEEP_COMPLETED_SECONDS
+          age: seconds(queueConfig.KEEP_COMPLETED)
         },
         removeOnFail: {
           count: queueConfig.KEEP_FAILED_COUNT,
-          age: queueConfig.KEEP_FAILED_SECONDS
+          age: seconds(queueConfig.KEEP_FAILED)
         },
         attempts: queueConfig.RETRY_ATTEMPTS,
         backoff: {
@@ -557,4 +557,9 @@ function jobTraceContext(job: Job): TraceCarrier | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The seconds BullMQ keeps a finished job for, from the milliseconds of the config. */
+function seconds(ms?: number): number | undefined {
+  return ms === undefined ? undefined : Math.ceil(ms / 1000);
 }

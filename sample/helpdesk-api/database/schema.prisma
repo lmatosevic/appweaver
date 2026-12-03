@@ -188,6 +188,7 @@ model User {
   apiKeys                ApiKey[]                @relation("UserApiKeysApiKey")
   twoFactorMethods       TwoFactorMethod[]       @relation("UserTwoFactorMethodsTwoFactorMethod")
   twoFactorRecoveryCodes TwoFactorRecoveryCode[] @relation("UserTwoFactorRecoveryCodesTwoFactorRecoveryCode")
+  trustedDevices         TrustedDevice[]         @relation("UserTrustedDevicesTrustedDevice")
 
   /// Ownership models referenced with createdById column
   createdCannedResponses CannedResponse[] @relation("CannedResponseCreatedByUser")
@@ -280,6 +281,23 @@ model TwoFactorRecoveryCode {
 
   /// Related columns
   user   User @relation("UserTwoFactorRecoveryCodesTwoFactorRecoveryCode", fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  /// Audit columns
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model TrustedDevice {
+  id         Int       @id @default(autoincrement())
+  tokenHash  String    @unique @db.VarChar(64)
+  label      String?   @db.VarChar(200)
+  lastUsedAt DateTime?
+  expiresAt  DateTime
+
+  /// Related columns
+  user   User @relation("UserTrustedDevicesTrustedDevice", fields: [userId], references: [id], onDelete: Cascade)
   userId Int
 
   /// Audit columns

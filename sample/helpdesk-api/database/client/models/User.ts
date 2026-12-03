@@ -303,6 +303,7 @@ export type UserWhereInput = {
   apiKeys?: Prisma.ApiKeyListRelationFilter
   twoFactorMethods?: Prisma.TwoFactorMethodListRelationFilter
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeListRelationFilter
+  trustedDevices?: Prisma.TrustedDeviceListRelationFilter
   createdCannedResponses?: Prisma.CannedResponseListRelationFilter
   createdCustomers?: Prisma.CustomerListRelationFilter
   createdSlaPolicies?: Prisma.SlaPolicyListRelationFilter
@@ -341,6 +342,7 @@ export type UserOrderByWithRelationInput = {
   apiKeys?: Prisma.ApiKeyOrderByRelationAggregateInput
   twoFactorMethods?: Prisma.TwoFactorMethodOrderByRelationAggregateInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeOrderByRelationAggregateInput
+  trustedDevices?: Prisma.TrustedDeviceOrderByRelationAggregateInput
   createdCannedResponses?: Prisma.CannedResponseOrderByRelationAggregateInput
   createdCustomers?: Prisma.CustomerOrderByRelationAggregateInput
   createdSlaPolicies?: Prisma.SlaPolicyOrderByRelationAggregateInput
@@ -383,6 +385,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   apiKeys?: Prisma.ApiKeyListRelationFilter
   twoFactorMethods?: Prisma.TwoFactorMethodListRelationFilter
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeListRelationFilter
+  trustedDevices?: Prisma.TrustedDeviceListRelationFilter
   createdCannedResponses?: Prisma.CannedResponseListRelationFilter
   createdCustomers?: Prisma.CustomerListRelationFilter
   createdSlaPolicies?: Prisma.SlaPolicyListRelationFilter
@@ -460,6 +463,7 @@ export type UserCreateInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -497,6 +501,7 @@ export type UserUncheckedCreateInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -531,6 +536,7 @@ export type UserUpdateInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -568,6 +574,7 @@ export type UserUncheckedUpdateInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1022,6 +1029,20 @@ export type UserUpdateOneRequiredWithoutTwoFactorRecoveryCodesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutTwoFactorRecoveryCodesInput, Prisma.UserUpdateWithoutTwoFactorRecoveryCodesInput>, Prisma.UserUncheckedUpdateWithoutTwoFactorRecoveryCodesInput>
 }
 
+export type UserCreateNestedOneWithoutTrustedDevicesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutTrustedDevicesInput, Prisma.UserUncheckedCreateWithoutTrustedDevicesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutTrustedDevicesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutTrustedDevicesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutTrustedDevicesInput, Prisma.UserUncheckedCreateWithoutTrustedDevicesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutTrustedDevicesInput
+  upsert?: Prisma.UserUpsertWithoutTrustedDevicesInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutTrustedDevicesInput, Prisma.UserUpdateWithoutTrustedDevicesInput>, Prisma.UserUncheckedUpdateWithoutTrustedDevicesInput>
+}
+
 export type UserCreateNestedManyWithoutRolesInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutRolesInput, Prisma.UserUncheckedCreateWithoutRolesInput> | Prisma.UserCreateWithoutRolesInput[] | Prisma.UserUncheckedCreateWithoutRolesInput[]
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutRolesInput | Prisma.UserCreateOrConnectWithoutRolesInput[]
@@ -1143,6 +1164,7 @@ export type UserCreateWithoutCreatedCannedResponsesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
   createdTags?: Prisma.TagCreateNestedManyWithoutCreatedByInput
@@ -1179,6 +1201,7 @@ export type UserUncheckedCreateWithoutCreatedCannedResponsesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
   createdTags?: Prisma.TagUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1228,6 +1251,7 @@ export type UserUpdateWithoutCreatedCannedResponsesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
   createdTags?: Prisma.TagUpdateManyWithoutCreatedByNestedInput
@@ -1264,6 +1288,7 @@ export type UserUncheckedUpdateWithoutCreatedCannedResponsesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
   createdTags?: Prisma.TagUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1297,6 +1322,7 @@ export type UserCreateWithoutCreatedCustomersInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
   createdTags?: Prisma.TagCreateNestedManyWithoutCreatedByInput
@@ -1333,6 +1359,7 @@ export type UserUncheckedCreateWithoutCreatedCustomersInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
   createdTags?: Prisma.TagUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1382,6 +1409,7 @@ export type UserUpdateWithoutCreatedCustomersInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
   createdTags?: Prisma.TagUpdateManyWithoutCreatedByNestedInput
@@ -1418,6 +1446,7 @@ export type UserUncheckedUpdateWithoutCreatedCustomersInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
   createdTags?: Prisma.TagUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1451,6 +1480,7 @@ export type UserCreateWithoutCreatedSlaPoliciesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdTags?: Prisma.TagCreateNestedManyWithoutCreatedByInput
@@ -1487,6 +1517,7 @@ export type UserUncheckedCreateWithoutCreatedSlaPoliciesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdTags?: Prisma.TagUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1536,6 +1567,7 @@ export type UserUpdateWithoutCreatedSlaPoliciesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdTags?: Prisma.TagUpdateManyWithoutCreatedByNestedInput
@@ -1572,6 +1604,7 @@ export type UserUncheckedUpdateWithoutCreatedSlaPoliciesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdTags?: Prisma.TagUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1605,6 +1638,7 @@ export type UserCreateWithoutCreatedTagsInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -1641,6 +1675,7 @@ export type UserUncheckedCreateWithoutCreatedTagsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1690,6 +1725,7 @@ export type UserUpdateWithoutCreatedTagsInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -1726,6 +1762,7 @@ export type UserUncheckedUpdateWithoutCreatedTagsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1758,6 +1795,7 @@ export type UserCreateWithoutTeamInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -1794,6 +1832,7 @@ export type UserUncheckedCreateWithoutTeamInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1838,6 +1877,7 @@ export type UserCreateWithoutCreatedTeamsInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -1874,6 +1914,7 @@ export type UserUncheckedCreateWithoutCreatedTeamsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1959,6 +2000,7 @@ export type UserUpdateWithoutCreatedTeamsInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -1995,6 +2037,7 @@ export type UserUncheckedUpdateWithoutCreatedTeamsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2027,6 +2070,7 @@ export type UserCreateWithoutMessagesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -2063,6 +2107,7 @@ export type UserUncheckedCreateWithoutMessagesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2102,6 +2147,7 @@ export type UserCreateWithoutCreatedTicketMessagesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -2138,6 +2184,7 @@ export type UserUncheckedCreateWithoutCreatedTicketMessagesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2186,6 +2233,7 @@ export type UserUpdateWithoutMessagesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -2222,6 +2270,7 @@ export type UserUncheckedUpdateWithoutMessagesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2267,6 +2316,7 @@ export type UserUpdateWithoutCreatedTicketMessagesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -2303,6 +2353,7 @@ export type UserUncheckedUpdateWithoutCreatedTicketMessagesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2335,6 +2386,7 @@ export type UserCreateWithoutAssignedTicketsInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -2371,6 +2423,7 @@ export type UserUncheckedCreateWithoutAssignedTicketsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2410,6 +2463,7 @@ export type UserCreateWithoutCreatedTicketsInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -2446,6 +2500,7 @@ export type UserUncheckedCreateWithoutCreatedTicketsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2494,6 +2549,7 @@ export type UserUpdateWithoutAssignedTicketsInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -2530,6 +2586,7 @@ export type UserUncheckedUpdateWithoutAssignedTicketsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2575,6 +2632,7 @@ export type UserUpdateWithoutCreatedTicketsInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -2611,6 +2669,7 @@ export type UserUncheckedUpdateWithoutCreatedTicketsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2644,6 +2703,7 @@ export type UserCreateWithoutCreatedByInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -2679,6 +2739,7 @@ export type UserUncheckedCreateWithoutCreatedByInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2723,6 +2784,7 @@ export type UserCreateWithoutCreatedUsersInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -2759,6 +2821,7 @@ export type UserUncheckedCreateWithoutCreatedUsersInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2824,6 +2887,7 @@ export type UserUpdateWithoutCreatedUsersInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -2860,6 +2924,7 @@ export type UserUncheckedUpdateWithoutCreatedUsersInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2892,6 +2957,7 @@ export type UserCreateWithoutApiKeysInput = {
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -2928,6 +2994,7 @@ export type UserUncheckedCreateWithoutApiKeysInput = {
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2967,6 +3034,7 @@ export type UserCreateWithoutCreatedApiKeysInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -3003,6 +3071,7 @@ export type UserUncheckedCreateWithoutCreatedApiKeysInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -3051,6 +3120,7 @@ export type UserUpdateWithoutApiKeysInput = {
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -3087,6 +3157,7 @@ export type UserUncheckedUpdateWithoutApiKeysInput = {
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3132,6 +3203,7 @@ export type UserUpdateWithoutCreatedApiKeysInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -3168,6 +3240,7 @@ export type UserUncheckedUpdateWithoutCreatedApiKeysInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3200,6 +3273,7 @@ export type UserCreateWithoutTwoFactorMethodsInput = {
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -3236,6 +3310,7 @@ export type UserUncheckedCreateWithoutTwoFactorMethodsInput = {
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -3285,6 +3360,7 @@ export type UserUpdateWithoutTwoFactorMethodsInput = {
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -3321,6 +3397,7 @@ export type UserUncheckedUpdateWithoutTwoFactorMethodsInput = {
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3354,6 +3431,7 @@ export type UserCreateWithoutTwoFactorRecoveryCodesInput = {
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -3390,6 +3468,7 @@ export type UserUncheckedCreateWithoutTwoFactorRecoveryCodesInput = {
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -3439,6 +3518,7 @@ export type UserUpdateWithoutTwoFactorRecoveryCodesInput = {
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -3475,6 +3555,165 @@ export type UserUncheckedUpdateWithoutTwoFactorRecoveryCodesInput = {
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
+  createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTags?: Prisma.TagUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTeams?: Prisma.TeamUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTicketMessages?: Prisma.TicketMessageUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTickets?: Prisma.TicketUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdUsers?: Prisma.UserUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdApiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  deletedFiles?: Prisma.FileUncheckedUpdateManyWithoutDeletedByNestedInput
+}
+
+export type UserCreateWithoutTrustedDevicesInput = {
+  name: string
+  email: string
+  available?: boolean
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  team?: Prisma.TeamCreateNestedOneWithoutMembersInput
+  assignedTickets?: Prisma.TicketCreateNestedManyWithoutAssigneeInput
+  messages?: Prisma.TicketMessageCreateNestedManyWithoutAuthorInput
+  roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
+  twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
+  twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
+  createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
+  createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
+  createdTags?: Prisma.TagCreateNestedManyWithoutCreatedByInput
+  createdTeams?: Prisma.TeamCreateNestedManyWithoutCreatedByInput
+  createdTicketMessages?: Prisma.TicketMessageCreateNestedManyWithoutCreatedByInput
+  createdTickets?: Prisma.TicketCreateNestedManyWithoutCreatedByInput
+  createdUsers?: Prisma.UserCreateNestedManyWithoutCreatedByInput
+  createdApiKeys?: Prisma.ApiKeyCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  deletedFiles?: Prisma.FileCreateNestedManyWithoutDeletedByInput
+  createdBy?: Prisma.UserCreateNestedOneWithoutCreatedUsersInput
+}
+
+export type UserUncheckedCreateWithoutTrustedDevicesInput = {
+  id?: number
+  name: string
+  email: string
+  available?: boolean
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  teamId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  assignedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutAssigneeInput
+  messages?: Prisma.TicketMessageUncheckedCreateNestedManyWithoutAuthorInput
+  roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
+  twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
+  twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
+  createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
+  createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTags?: Prisma.TagUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTeams?: Prisma.TeamUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTicketMessages?: Prisma.TicketMessageUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutCreatedByInput
+  createdUsers?: Prisma.UserUncheckedCreateNestedManyWithoutCreatedByInput
+  createdApiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  deletedFiles?: Prisma.FileUncheckedCreateNestedManyWithoutDeletedByInput
+}
+
+export type UserCreateOrConnectWithoutTrustedDevicesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutTrustedDevicesInput, Prisma.UserUncheckedCreateWithoutTrustedDevicesInput>
+}
+
+export type UserUpsertWithoutTrustedDevicesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutTrustedDevicesInput, Prisma.UserUncheckedUpdateWithoutTrustedDevicesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutTrustedDevicesInput, Prisma.UserUncheckedCreateWithoutTrustedDevicesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutTrustedDevicesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutTrustedDevicesInput, Prisma.UserUncheckedUpdateWithoutTrustedDevicesInput>
+}
+
+export type UserUpdateWithoutTrustedDevicesInput = {
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  available?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  team?: Prisma.TeamUpdateOneWithoutMembersNestedInput
+  assignedTickets?: Prisma.TicketUpdateManyWithoutAssigneeNestedInput
+  messages?: Prisma.TicketMessageUpdateManyWithoutAuthorNestedInput
+  roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
+  twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
+  twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
+  createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
+  createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
+  createdTags?: Prisma.TagUpdateManyWithoutCreatedByNestedInput
+  createdTeams?: Prisma.TeamUpdateManyWithoutCreatedByNestedInput
+  createdTicketMessages?: Prisma.TicketMessageUpdateManyWithoutCreatedByNestedInput
+  createdTickets?: Prisma.TicketUpdateManyWithoutCreatedByNestedInput
+  createdUsers?: Prisma.UserUpdateManyWithoutCreatedByNestedInput
+  createdApiKeys?: Prisma.ApiKeyUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  deletedFiles?: Prisma.FileUpdateManyWithoutDeletedByNestedInput
+  createdBy?: Prisma.UserUpdateOneWithoutCreatedUsersNestedInput
+}
+
+export type UserUncheckedUpdateWithoutTrustedDevicesInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  available?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  teamId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  assignedTickets?: Prisma.TicketUncheckedUpdateManyWithoutAssigneeNestedInput
+  messages?: Prisma.TicketMessageUncheckedUpdateManyWithoutAuthorNestedInput
+  roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
+  twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
+  twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3508,6 +3747,7 @@ export type UserCreateWithoutRolesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -3544,6 +3784,7 @@ export type UserUncheckedCreateWithoutRolesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -3583,6 +3824,7 @@ export type UserCreateWithoutCreatedRolesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -3619,6 +3861,7 @@ export type UserUncheckedCreateWithoutCreatedRolesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -3684,6 +3927,7 @@ export type UserUpdateWithoutCreatedRolesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -3720,6 +3964,7 @@ export type UserUncheckedUpdateWithoutCreatedRolesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3753,6 +3998,7 @@ export type UserCreateWithoutCreatedPermissionsInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -3789,6 +4035,7 @@ export type UserUncheckedCreateWithoutCreatedPermissionsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -3838,6 +4085,7 @@ export type UserUpdateWithoutCreatedPermissionsInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -3874,6 +4122,7 @@ export type UserUncheckedUpdateWithoutCreatedPermissionsInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3907,6 +4156,7 @@ export type UserCreateWithoutCreatedFilesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -3943,6 +4193,7 @@ export type UserUncheckedCreateWithoutCreatedFilesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -3981,6 +4232,7 @@ export type UserCreateWithoutDeletedFilesInput = {
   apiKeys?: Prisma.ApiKeyCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyCreateNestedManyWithoutCreatedByInput
@@ -4017,6 +4269,7 @@ export type UserUncheckedCreateWithoutDeletedFilesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedCreateNestedManyWithoutUserInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedCreateNestedManyWithoutUserInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedCreateNestedManyWithoutUserInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedCreateNestedManyWithoutCreatedByInput
   createdCustomers?: Prisma.CustomerUncheckedCreateNestedManyWithoutCreatedByInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedCreateNestedManyWithoutCreatedByInput
@@ -4066,6 +4319,7 @@ export type UserUpdateWithoutCreatedFilesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -4102,6 +4356,7 @@ export type UserUncheckedUpdateWithoutCreatedFilesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -4146,6 +4401,7 @@ export type UserUpdateWithoutDeletedFilesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -4182,6 +4438,7 @@ export type UserUncheckedUpdateWithoutDeletedFilesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -4230,6 +4487,7 @@ export type UserUpdateWithoutTeamInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -4266,6 +4524,7 @@ export type UserUncheckedUpdateWithoutTeamInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -4332,6 +4591,7 @@ export type UserUpdateWithoutCreatedByInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -4367,6 +4627,7 @@ export type UserUncheckedUpdateWithoutCreatedByInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -4416,6 +4677,7 @@ export type UserUpdateWithoutRolesInput = {
   apiKeys?: Prisma.ApiKeyUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUpdateManyWithoutCreatedByNestedInput
@@ -4452,6 +4714,7 @@ export type UserUncheckedUpdateWithoutRolesInput = {
   apiKeys?: Prisma.ApiKeyUncheckedUpdateManyWithoutUserNestedInput
   twoFactorMethods?: Prisma.TwoFactorMethodUncheckedUpdateManyWithoutUserNestedInput
   twoFactorRecoveryCodes?: Prisma.TwoFactorRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+  trustedDevices?: Prisma.TrustedDeviceUncheckedUpdateManyWithoutUserNestedInput
   createdCannedResponses?: Prisma.CannedResponseUncheckedUpdateManyWithoutCreatedByNestedInput
   createdCustomers?: Prisma.CustomerUncheckedUpdateManyWithoutCreatedByNestedInput
   createdSlaPolicies?: Prisma.SlaPolicyUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -4496,6 +4759,7 @@ export type UserCountOutputType = {
   apiKeys: number
   twoFactorMethods: number
   twoFactorRecoveryCodes: number
+  trustedDevices: number
   createdCannedResponses: number
   createdCustomers: number
   createdSlaPolicies: number
@@ -4518,6 +4782,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   apiKeys?: boolean | UserCountOutputTypeCountApiKeysArgs
   twoFactorMethods?: boolean | UserCountOutputTypeCountTwoFactorMethodsArgs
   twoFactorRecoveryCodes?: boolean | UserCountOutputTypeCountTwoFactorRecoveryCodesArgs
+  trustedDevices?: boolean | UserCountOutputTypeCountTrustedDevicesArgs
   createdCannedResponses?: boolean | UserCountOutputTypeCountCreatedCannedResponsesArgs
   createdCustomers?: boolean | UserCountOutputTypeCountCreatedCustomersArgs
   createdSlaPolicies?: boolean | UserCountOutputTypeCountCreatedSlaPoliciesArgs
@@ -4583,6 +4848,13 @@ export type UserCountOutputTypeCountTwoFactorMethodsArgs<ExtArgs extends runtime
  */
 export type UserCountOutputTypeCountTwoFactorRecoveryCodesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.TwoFactorRecoveryCodeWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountTrustedDevicesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.TrustedDeviceWhereInput
 }
 
 /**
@@ -4699,6 +4971,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   apiKeys?: boolean | Prisma.User$apiKeysArgs<ExtArgs>
   twoFactorMethods?: boolean | Prisma.User$twoFactorMethodsArgs<ExtArgs>
   twoFactorRecoveryCodes?: boolean | Prisma.User$twoFactorRecoveryCodesArgs<ExtArgs>
+  trustedDevices?: boolean | Prisma.User$trustedDevicesArgs<ExtArgs>
   createdCannedResponses?: boolean | Prisma.User$createdCannedResponsesArgs<ExtArgs>
   createdCustomers?: boolean | Prisma.User$createdCustomersArgs<ExtArgs>
   createdSlaPolicies?: boolean | Prisma.User$createdSlaPoliciesArgs<ExtArgs>
@@ -4744,6 +5017,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   apiKeys?: boolean | Prisma.User$apiKeysArgs<ExtArgs>
   twoFactorMethods?: boolean | Prisma.User$twoFactorMethodsArgs<ExtArgs>
   twoFactorRecoveryCodes?: boolean | Prisma.User$twoFactorRecoveryCodesArgs<ExtArgs>
+  trustedDevices?: boolean | Prisma.User$trustedDevicesArgs<ExtArgs>
   createdCannedResponses?: boolean | Prisma.User$createdCannedResponsesArgs<ExtArgs>
   createdCustomers?: boolean | Prisma.User$createdCustomersArgs<ExtArgs>
   createdSlaPolicies?: boolean | Prisma.User$createdSlaPoliciesArgs<ExtArgs>
@@ -4774,6 +5048,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     apiKeys: Prisma.$ApiKeyPayload<ExtArgs>[]
     twoFactorMethods: Prisma.$TwoFactorMethodPayload<ExtArgs>[]
     twoFactorRecoveryCodes: Prisma.$TwoFactorRecoveryCodePayload<ExtArgs>[]
+    trustedDevices: Prisma.$TrustedDevicePayload<ExtArgs>[]
     /**
      * Ownership models referenced with createdById column
      */
@@ -5160,6 +5435,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   apiKeys<T extends Prisma.User$apiKeysArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$apiKeysArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ApiKeyPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   twoFactorMethods<T extends Prisma.User$twoFactorMethodsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$twoFactorMethodsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TwoFactorMethodPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   twoFactorRecoveryCodes<T extends Prisma.User$twoFactorRecoveryCodesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$twoFactorRecoveryCodesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TwoFactorRecoveryCodePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  trustedDevices<T extends Prisma.User$trustedDevicesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$trustedDevicesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TrustedDevicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdCannedResponses<T extends Prisma.User$createdCannedResponsesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdCannedResponsesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CannedResponsePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdCustomers<T extends Prisma.User$createdCustomersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdCustomersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CustomerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdSlaPolicies<T extends Prisma.User$createdSlaPoliciesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdSlaPoliciesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SlaPolicyPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -5725,6 +6001,30 @@ export type User$twoFactorRecoveryCodesArgs<ExtArgs extends runtime.Types.Extens
   take?: number
   skip?: number
   distinct?: Prisma.TwoFactorRecoveryCodeScalarFieldEnum | Prisma.TwoFactorRecoveryCodeScalarFieldEnum[]
+}
+
+/**
+ * User.trustedDevices
+ */
+export type User$trustedDevicesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TrustedDevice
+   */
+  select?: Prisma.TrustedDeviceSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the TrustedDevice
+   */
+  omit?: Prisma.TrustedDeviceOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TrustedDeviceInclude<ExtArgs> | null
+  where?: Prisma.TrustedDeviceWhereInput
+  orderBy?: Prisma.TrustedDeviceOrderByWithRelationInput | Prisma.TrustedDeviceOrderByWithRelationInput[]
+  cursor?: Prisma.TrustedDeviceWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.TrustedDeviceScalarFieldEnum | Prisma.TrustedDeviceScalarFieldEnum[]
 }
 
 /**

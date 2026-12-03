@@ -414,7 +414,7 @@ describe('export-service', () => {
         {
           name: 'Post',
           scalars: { title: { type: 'string' } },
-          geo: { place: { type: 'point', required: false } }
+          spatial: { place: { type: 'point', required: false } }
         },
         true
       );

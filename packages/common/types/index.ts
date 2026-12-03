@@ -15,3 +15,4 @@ export * from './series';
 export * from './service';
 export * from './sort';
 export * from './transaction';
+export * from './maintenance';

@@ -4,12 +4,13 @@ import {
   AggregateResponse,
   AggregateSelect,
   AggregateSelected,
+  callerSource,
   capitalize,
   CONFIG,
+  createLogger,
   Ctor,
   isFunction,
   isPlainObject,
-  createLogger,
   ModelName,
   QueryFilter,
   QueryOptions,
@@ -18,18 +19,19 @@ import {
   Resource,
   RESOURCE_NAME,
   RESOURCE_SERVICE_TYPE,
+  RESOURCE_SOURCE,
   RESOURCE_TYPE,
   ResourceData,
   ResourceEvent,
   ResourceId,
-  ResourceServiceConfig,
   ResourceMarks,
-  callerSource,
-  RESOURCE_SOURCE
+  ResourceServiceConfig,
+  WriteOptions
 } from '@appweaver/common';
-import { define, injectPolicy, currentAuthUser } from '@appweaver/core';
+import { define, inject, injectPolicy, currentAuthUser } from '@appweaver/core';
 import { ResourceService } from '../resource/resource-service';
 import { bindTextSearch } from '../resource/utils/text-search-util';
+import { FullTextService, isFullTextSearch } from '../search/full-text-service';
 
 const logger = createLogger('resource');
 
@@ -111,25 +113,17 @@ export function createService<
       return result;
     }
 
-    async update(id: ResourceId, data: any): Promise<any> {
+    async update(
+      id: ResourceId,
+      data: any,
+      options?: WriteOptions
+    ): Promise<any> {
       await config.beforeUpdate?.(id, data);
-
-      const { previous, current } = await this.updateWithPrevious(id, data);
-
-      await config.afterUpdate?.(current, previous);
-
-      return current;
-    }
-
-    async replace(id: ResourceId, data: any): Promise<any> {
-      // The hooks receive the whole replacement, the reset fields included
-      const replacement = this.replacementData(data);
-
-      await config.beforeUpdate?.(id, replacement);
 
       const { previous, current } = await this.updateWithPrevious(
         id,
-        replacement
+        data,
+        options
       );
 
       await config.afterUpdate?.(current, previous);
@@ -137,10 +131,31 @@ export function createService<
       return current;
     }
 
-    async delete(id: ResourceId): Promise<any> {
+    async replace(
+      id: ResourceId,
+      data: any,
+      options?: WriteOptions
+    ): Promise<any> {
+      // The hooks receive the whole replacement, the reset fields included
+      const replacement = this.replacementData(data);
+
+      await config.beforeUpdate?.(id, replacement);
+
+      const { previous, current } = await this.updateWithPrevious(
+        id,
+        replacement,
+        options
+      );
+
+      await config.afterUpdate?.(current, previous);
+
+      return current;
+    }
+
+    async delete(id: ResourceId, options?: WriteOptions): Promise<any> {
       await config.beforeDelete?.(id);
 
-      const result = await super.delete(id);
+      const result = await super.delete(id, options);
 
       await config.afterDelete?.(result);
 
@@ -148,6 +163,10 @@ export function createService<
     }
 
     protected textSearchQuery(searchText: string): any {
+      if (isFullTextSearch(config.textSearch)) {
+        return inject(FullTextService).filter(name, searchText);
+      }
+
       if (isFunction(config.textSearch)) {
         return config.textSearch(searchText);
       }

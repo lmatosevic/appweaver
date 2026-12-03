@@ -379,7 +379,15 @@ index: ['-createdAt', ['status', '-createdAt']];
 ```
 
 Foreign key columns are indexed automatically, unless an explicit index already leads with them. `unique` takes the
-same shape as `index` for composite unique constraints, i.e. `unique: [['provider', 'providerAccountId']]`.
+same shape as `index` for composite unique constraints, i.e. `unique: [['provider', 'providerAccountId']]`. An entry
+can be a definition with a `type` and `ops` (PostgreSQL), a `where` (partial index) or an `expression`, and
+`generatedColumns` declares the columns PostgreSQL computes, i.e. a `tsvector` for a full-text search; both are
+described in [resources.md](./resources.md#index-config).
+
+`views` declares named projections of a model for one audience (`public: { read: { omit: ['seo'], audit: false },
+write: { pick: ['viewCount'] } }`), bound by `createRoutes({ modelName, view })`, `createPolicy({ modelName, view })`
+(composed with the policy of the model), a relation `output: { view: 'public' }` and the MCP tools of the routes; see
+[resources.md](./resources.md#views).
 
 Set `softDelete: true` to keep deleted records in the database, marked by the `deletedAt` and `deletedById` columns,
 instead of removing them. Soft deleted records are hidden from every read, so the API behaves exactly as after a real
@@ -412,15 +420,15 @@ seriesOptions: { ingest: 'queue', retention: '365d', compressAfter: '30d' }
 
 See [timeseries.md](./timeseries.md) for the stores, the ingestion, the routes, the policies and the service.
 
-The `geo` section declares fields holding GeoJSON geometries (`point`, `multiPoint`, `lineString`, `multiLineString`,
+The `spatial` section declares fields holding GeoJSON geometries (`point`, `multiPoint`, `lineString`, `multiLineString`,
 `polygon`, `multiPolygon`, `geometry`), written and read like scalars (a point also as `{ lat, lng }`), and filtered
 with the operators `_near` (meters), `_within`, `_withinBox`, `_intersects` and `_exists`. A record matched by `_near`
-carries its distance as `<field>Distance`, and sorting by the geo field orders by it. `_near`, `_within` and
+carries its distance as `<field>Distance`, and sorting by the spatial field orders by it. `_near`, `_within` and
 `_intersects` are matched by PostGIS on PostgreSQL (`spatial.provider: postgis`, the default there, needing PostGIS on
 the server) and by the application on every other database (`database`):
 
 ```ts
-geo: {
+spatial: {
   location: { type: 'point' },
   deliveryArea: { type: 'polygon', required: false }
 }
@@ -454,6 +462,10 @@ export default createService({
 });
 ```
 
+Beyond a few thousand records, use the full-text mode, `textSearch: { mode: 'fts', fields: ['title', 'content'] }`:
+the words of the text are matched with the full-text index of the database, which the application sets up when it
+starts and `weaver migrate` creates (see [resources.md](./resources.md#text-search-example)).
+
 The types `weaver generate` emits register every model by name, so the factories and `injectService` infer the model
 types from the model name alone: the hooks of `createService({ modelName: 'Product' })` receive `Product`,
 `ProductCreate`, and `ProductUpdate` values, and a misspelled model name fails to compile. Never pass the types as
@@ -475,9 +487,9 @@ The `afterUpdate` hook receives the updated resource along with the state it had
 
 ### Creating the resource routes
 
-Resource routes define which CRUD endpoints are exposed for a resource and how they behave: the base URL path,
-per-operation role and permission requirements, caching settings, rate-limiting, and which operations to include or
-exclude. The exported routes are registered automatically on application start and derive their request/response schemas
+Resource routes define which endpoints are exposed for a resource and how they behave: the base URL path, the actions
+registered (`actions`, the CRUD ones by default), per-action role and permission requirements, caching settings and
+rate-limiting. The exported routes are registered automatically on application start and derive their request/response schemas
 from the resource model.
 
 ```ts
@@ -486,6 +498,8 @@ import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'Product',
+  // Only the listed actions are registered, `crud` standing for find, query, create, update, replace and delete
+  actions: ['find', 'query', 'create', 'update', 'replace', 'export'],
   // Applied to every route, unless the route sets the option itself
   defaults: {
     roles: ['Admin', 'User']
@@ -503,12 +517,15 @@ export default createRoutes({
   },
   create: {
     permissions: ['product:create']
-  },
-  delete: {
-    exclude: true
   }
 });
 ```
+
+`actions` lists the routes of the resource: `crud` (the default) stands for `find`, `query`, `create`, `update`,
+`replace` and `delete`; `aggregate`, `export` and the bulk routes are registered only when listed, i.e.
+`actions: ['crud', 'aggregate', 'export']`. The file and time series routes follow the fields of the model (`exclude`
+leaves one out). The `events` and `mcp` of the routes list their actions the same way, none unless set.
+`weaver routes` prints every route, event and tool of every model, with its access and cache.
 
 The `method` option of `query` and `aggregate` (`post` by default, `get`, or `get-post`) registers a GET route taking
 the criteria as query parameters. The defaults come from the `RESOURCE_QUERY_METHOD` and `RESOURCE_AGGREGATE_METHOD`
@@ -516,12 +533,11 @@ config (see `references/resources.md`).
 
 The `update` config covers both `PATCH /:id` (partial update) and `PUT /:id` (full replace: required fields must be
 present, omitted ones reset to their `default` or `null`). The `replace` config inherits it and overrides it for
-`PUT /:id` only (i.e. `replace: { roles: ['Admin'] }` or `replace: { exclude: true }`). Likewise the `update`
+`PUT /:id` only (i.e. `replace: { roles: ['Admin'] }`; leave `replace` out of `actions` for `PATCH` alone). Likewise the `update`
 `omit`/`pick` of the model shapes the input of both routes, so they always accept the same fields.
 
-The bulk routes (`POST`, `PATCH`, `PUT`, `DELETE` on `/bulk`) are disabled by default. Enable them globally with
-`RESOURCE_BULK_*_ENABLED`, or per resource with `bulkCreate`/`bulkUpdate`/`bulkDelete: { exclude: false }`
-(`bulkUpdate` enables `PUT /bulk` too, which `bulkReplace` configures on its own). Each
+The bulk routes (`POST`, `PATCH`, `PUT`, `DELETE` on `/bulk`) are registered when `actions` lists `bulkCreate`,
+`bulkUpdate`, `bulkReplace` or `bulkDelete`; `bulkReplace` inherits the config of `bulkUpdate`. Each
 request runs all items in one transaction, all or none, and responds with the array of created, updated, or deleted
 records, like its single route, or only with `{ success, count }` when `RESOURCE_BULK_RETURN_RECORDS` or the route's
 `returnRecords` is `false` (see `references/resources.md`).
@@ -628,14 +644,16 @@ scaffolded with `web` lets only the `Admin` role create, update, delete, and cha
 signs new users up with the `User` role. A policy on the auth model applies only to the API routes: the framework's own
 sign-up, logout, password change, and 2FA flows run with `withoutPolicies`, so a policy never blocks them.
 
-Two-factor authentication, off by default (`SECURITY_ACCOUNT_2FA_ENABLED`), offers three methods per user, `Email` and `Sms` codes and an authenticator app (`Totp`),
-each enabled, ordered and disabled by the user with the `/auth/account/2fa` routes; the first one is their default. A
-sign-in of a user with a method (or of every user with `SECURITY_ACCOUNT_2FA_FORCED`) returns the tokens of the `2fa`
-scope with `twoFactorMethods`, passed by `POST /auth/account/2fa/challenge { method? }` and
-`POST /auth/account/2fa/verify { challengeId, code }`, then `POST /auth/exchange-token`. The SMS method needs a phone
+Two-factor authentication, off by default (`SECURITY_ACCOUNT_TWO_FACTOR_ENABLED`), offers three methods per user, `Email` and `Sms` codes and an authenticator app (`Totp`),
+each enabled, ordered and disabled by the user with the `/auth/account/two-factor` routes; the first one is their default. A
+sign-in of a user with a method (or of every user with `SECURITY_ACCOUNT_TWO_FACTOR_FORCED`) returns the tokens of the `twoFactor`
+scope with `twoFactorMethods`, passed by `POST /auth/account/two-factor/challenge { method? }` and
+`POST /auth/account/two-factor/verify { challengeId, code }`, then `POST /auth/exchange-token`. The SMS method needs a phone
 number verified with `/auth/account/send-verify-phone` and an SMS sender (`@appweaver/twilio`), the TOTP method the
-`SECURITY_ACCOUNT_2FA_TOTP_ENCRYPTION_KEY`. A user who lost their methods signs in once per code with the recovery codes
-of `POST /auth/account/2fa/recovery-codes` (challenge `method: 'Recovery'`). A route that needs a missing feature is not
+`SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`. A user who lost their methods signs in once per code with the recovery codes
+of `POST /auth/account/two-factor/recovery-codes` (challenge `method: 'Recovery'`). With
+`SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_ENABLED`, `verify { rememberDevice: true }` makes the exchange answer a
+`deviceToken`, sent with the next `login` (or OAuth2 exchange) to skip 2FA on that device. A route that needs a missing feature is not
 registered, so the OpenAPI spec lists only the usable ones: the email verification and password reset need a mailer,
 the phone verification an SMS sender, the 2FA routes 2FA enabled, and `/auth/exchange-token` an OAuth2 provider or 2FA. See
 [security.md](./security.md#two-factor-authentication-2fa).
@@ -711,10 +729,20 @@ with a `<Model>Sort`
 alias emitted per model and validated over HTTP against a generated `<Model>QuerySort` JSON schema. The default is
 `-createdAt`, and every sort is terminated with the primary key so paging stays deterministic.
 
+## Optimistic concurrency
+
+The single-record responses carry an `ETag` (the quoted `updatedAt`); sending it, or the `updatedAt` read, as
+`If-Match` on `PATCH`, `PUT` or `DELETE /:id` (`update(id, data, { ifMatch })` in code) fails a write of a record
+changed since with `412 RESOURCE_PRECONDITION_FAILED`. See
+[resources.md](./resources.md#optimistic-concurrency-if-match).
+
 ## Aggregating
 
 `aggregate` takes a single options object, the same shape as the `POST /aggregate` body: `select`, `filter`,
-`dateField` (default `createdAt`), `from`, `to`, `step`, and `safeIncrement`. The required `select` holds the operators
+`dateField` (default `createdAt`), `from` (inclusive), `to` (exclusive), and `interval`. Without `from` and `to` the
+whole filter is aggregated; without `interval` only the `total`, `items` being empty. An `interval` is an amount and a
+unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (`'1d'`), its periods starting at `from` or at the earliest record
+(truncated to the unit), at most `resource.aggregateMaxPeriods` (1000). The required `select` holds the operators
 to apply per field. Only the numeric fields (`count`, `sum`, `avg`, `min`, `max`, `first`, `last`), the date fields (all
 but `sum` and `avg`), and the numeric `id` and audit fields of the model can be aggregated:
 
@@ -726,13 +754,15 @@ await injectService('Post').aggregate({
   },
   dateField: 'createdAt',
   from: '2026-01-01T00:00:00.000Z',
-  to: '2026-01-08T00:00:00.000Z'
+  to: '2026-01-08T00:00:00.000Z',
+  interval: '1d'
 });
 ```
 
-`first` and `last` take the value held by the earliest and the latest record of a period, ordered by the aggregated
-`dateField` (ties broken by `id`). The database cannot aggregate them, so each period requesting them costs up to two
-additional queries, skipped for the periods holding no record.
+The aggregate runs in one SQL statement grouping the records by period. A filter it cannot express in SQL (a relation,
+JSON or list filter) runs one Prisma aggregation per period instead, in a transaction. `first` and `last` take the
+value held by the earliest and the latest record of a period, ordered by the aggregated `dateField` (ties broken by
+`id`).
 
 Any other field (string, boolean, enum, JSON, array, hidden, virtual, or a relation), an operator its type does not
 support, an empty selection, or a `dateField` that is not a date field is rejected with a `RESOURCE_INVALID_AGGREGATE`
@@ -761,8 +791,12 @@ Turnstile). When a custom route's 2xx response schema references resource output
 `<Name>Multiple` — directly or nested inside custom schemas), virtual field values (e.g. `File.url`) are projected onto
 the response payload automatically before serialization.
 
-Route and model schemas are written with [TypeBox](https://github.com/sinclairzx81/typebox) (`@sinclair/typebox`), a
+Route and model schemas are written with [TypeBox](https://github.com/sinclairzx81/typebox) 1.x (`typebox`), a
 dependency of every scaffolded project at the version the framework uses, which `weaver upgrade` keeps in step.
+TypeBox 1.x has no `Type.Composite`: merge object schemas with `Composite` of `@appweaver/common`. Its types declare
+no JSON Schema keyword, so read one through `schemaNode(schema).$id` (`SchemaNode`). It ships ES modules only: the
+Jest preset of `@appweaver/tooling` compiles them, and a project's own Jest config transforms `.mjs` and keeps `typebox`
+out of `transformIgnorePatterns`.
 
 Request validation is strict: a `body`, `querystring` or `params` property the route schema does not declare is
 rejected with `VALIDATION_FAILED` (`rule: "additionalProperties"`, `message: "is not allowed"`), never silently dropped.
@@ -773,7 +807,7 @@ schemas) stay open, and `headers` are never closed.
 ```ts
 // src/plugins/custom-route.ts
 import { registerRoute, Router } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerRoute(
   async function (router: Router) {
@@ -1054,7 +1088,7 @@ Registered models are added to the schema registry and can be referenced by `$re
 ```ts
 // src/plugins/custom-model.ts
 import { registerModel } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerModel(
   Type.Object(

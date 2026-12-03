@@ -54,9 +54,10 @@ if (logConfig.PATH && enabled) {
     streams.push(
       createStream(`${logName}.log`, {
         path: logConfig.PATH,
-        interval: logConfig.ROTATE_INTERVAL as `${number}M`,
-        size: logConfig.ROTATE_SIZE as `${number}M`,
-        maxSize: logConfig.ROTATE_MAX_SIZE as `${number}M`,
+        // rotating-file-stream checks that the hours and minutes divide a day
+        interval: rotationInterval(logConfig.ROTATE_INTERVAL) as `${number}d`,
+        size: `${logConfig.ROTATE_SIZE}B`,
+        maxSize: `${logConfig.ROTATE_MAX_SIZE}B`,
         maxFiles: logConfig.ROTATE_MAX_FILES,
         compress: logConfig.ROTATE_COMPRESS ? 'gzip' : false
       })
@@ -168,3 +169,15 @@ export {
   unusedLogLevels,
   addLogDestination
 };
+
+/** The interval of rotating-file-stream, in the largest unit dividing the milliseconds, at least a second. */
+function rotationInterval(ms: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1000));
+  if (seconds % 86_400 === 0) {
+    return `${seconds / 86_400}d`;
+  }
+  if (seconds % 3_600 === 0) {
+    return `${seconds / 3_600}h`;
+  }
+  return seconds % 60 === 0 ? `${seconds / 60}m` : `${seconds}s`;
+}

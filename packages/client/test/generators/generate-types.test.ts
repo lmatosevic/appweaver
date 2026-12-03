@@ -5,15 +5,46 @@ import { createRealtimeOpenApiSchema } from '../fixtures/realtime-spec';
 describe('generate-types', () => {
   describe('generateTypes', () => {
     let types: string;
+    let commented: string;
 
     beforeAll(async () => {
       types = await generateTypes(createOpenApiSchema());
+      commented = await generateTypes(createOpenApiSchema(), {
+        comments: true
+      });
     });
 
-    test('generates the OpenAPI paths type', () => {
-      expect(types).toContain('export type paths = {');
-      expect(types).toContain('"/api/posts/{id}"');
-      expect(types).toContain('"/auth/login"');
+    test('generates the paths type of the custom routes only', () => {
+      expect(types).toContain('"/api/publish-posts"');
+      expect(types).not.toMatch(/"\/api\/posts\/\{id\}": \{\s*parameters/);
+      expect(types).toContain('export type paths = routeErrors & {');
+    });
+
+    test('keeps the error codes of the module and the resource routes', () => {
+      const errors = extractType(types, 'routeErrors');
+      expect(errors).toContain("'/api/posts/{id}': {");
+      expect(errors).toMatch(
+        /get: \{ errors: (RouteErrors\d+|'[A-Z_]+'|never) \}/
+      );
+    });
+
+    test('keeps a path whole when one of its routes is a custom one', async () => {
+      const schema: any = createOpenApiSchema();
+      schema.paths['/api/posts/{id}'].post = {
+        responses: { 200: { description: 'Custom' } }
+      };
+
+      const generated = await generateTypes(schema);
+
+      expect(generated).toMatch(/"\/api\/posts\/\{id\}": \{\s*parameters/);
+      expect(extractType(generated, 'routeErrors')).not.toContain(
+        "'/api/posts/{id}'"
+      );
+    });
+
+    test('keeps the doc comments only when asked', () => {
+      expect(types).not.toContain('/**');
+      expect(commented).toContain('/**');
     });
 
     test('extracts schema definitions into named exported types', () => {
@@ -26,7 +57,9 @@ describe('generate-types', () => {
     test('extracts schema definitions carrying a description', () => {
       expect(types).toContain('export type PostQuerySort = {');
       expect(types).toContain('export type UserQuerySort = {');
-      expect(types).toContain('@description Query sort for the Post resource');
+      expect(commented).toContain(
+        '@description Query sort for the Post resource'
+      );
     });
 
     test('replaces the schema definition bodies with references', () => {
@@ -40,19 +73,14 @@ describe('generate-types', () => {
       expect(types).not.toContain('components["schemas"]["def-1"]');
     });
 
-    test('references extracted types from the path operations', () => {
-      expect(types).toContain('"application/json": LoginRequest;');
-      expect(types).toContain('"application/json": AuthenticationResponse;');
-    });
-
     test('adds validation JSDoc tags from the schema constraints', () => {
-      expect(types).toContain('@minLength 3');
-      expect(types).toContain('@maxLength 100');
-      expect(types).toContain('@minimum 1');
-      expect(types).toContain('@maximum 1000');
-      expect(types).toContain('@pattern ^.{8,}$');
-      expect(types).toContain('@format date-time');
-      expect(types).toContain('@format email');
+      expect(commented).toContain('@minLength 3');
+      expect(commented).toContain('@maxLength 100');
+      expect(commented).toContain('@minimum 1');
+      expect(commented).toContain('@maximum 1000');
+      expect(commented).toContain('@pattern ^.{8,}$');
+      expect(commented).toContain('@format date-time');
+      expect(commented).toContain('@format email');
     });
 
     test('keeps a property carrying a schema default optional', () => {
@@ -109,7 +137,7 @@ describe('generate-types', () => {
     });
 
     test('keeps the description of every filtered field', () => {
-      const filter = extractType(types, 'PostQueryFilter');
+      const filter = extractType(commented, 'PostQueryFilter');
       expect(filter).toContain('@description Filter by the record id');
       expect(filter).toContain('@description Filter by the title field');
       expect(filter).toContain('@description Filter by the author relation');
@@ -187,13 +215,13 @@ describe('generate-types', () => {
       expect(post).toContain('queryRequest: PostQueryRequest');
       expect(post).toContain('queryResponse: PostQueryResponse');
       expect(post).toContain('fileUpload: PostFileUpload');
-      expect(post).toContain('aggregateRequest: never');
+      expect(post).not.toContain('aggregateRequest');
 
       expect(post).toContain('querySort: PostQuerySort');
 
       const user = moduleType(types, 'UserResourceModuleType');
       expect(user).toContain('single: UserSingle');
-      expect(user).toContain('create: never');
+      expect(user).not.toContain('create');
     });
 
     test('builds no module type for the inline relation data types', async () => {

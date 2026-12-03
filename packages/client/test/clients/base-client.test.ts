@@ -10,6 +10,14 @@ class TestClient extends FetchClient {
     aggregate: 'get'
   });
   public files = this.filesClient('/files');
+  public note = this.resourceClient<
+    { single: { id: number }; create: { title: string } },
+    { only: ['find', 'create', 'uploadFiles'] }
+  >('/api/notes');
+  public photo = this.resourceClient<
+    { single: { id: number }; files: { image: string }; seriesQuery: never },
+    ['delete']
+  >('/api/photos');
 }
 
 describe('base-client', () => {
@@ -36,6 +44,34 @@ describe('base-client', () => {
       lastRequest: () => requests[requests.length - 1]
     };
   };
+
+  describe('resourceClient', () => {
+    test('types only the selected operations the resource can have', () => {
+      const { client } = createClient();
+      type Note = keyof typeof client.note;
+      type Photo = keyof typeof client.photo;
+      const note: Note[] = ['find', 'create', 'basePath'];
+      const photo: Photo[] = ['find', 'uploadFiles', 'fileVersions'];
+      // @ts-expect-error A resource without files has no file operations
+      const noteFiles: Note = 'uploadFiles';
+      // @ts-expect-error An operation left out of the used ones
+      const noteQuery: Note = 'query';
+      // @ts-expect-error An omitted operation
+      const photoDelete: Photo = 'delete';
+      // @ts-expect-error A resource with a never series type has no series operations
+      const photoSeries: Photo = 'querySeries';
+
+      expect([
+        note,
+        photo,
+        noteFiles,
+        noteQuery,
+        photoDelete,
+        photoSeries
+      ]).toHaveLength(6);
+      expect(client.note.basePath).toBe('/api/notes');
+    });
+  });
 
   describe('constructor', () => {
     test('prepends the base url to the request path', async () => {
@@ -357,7 +393,10 @@ describe('base-client', () => {
     test('sends a GET aggregate with the selection as a JSON query parameter', async () => {
       const { client, lastRequest } = createClient();
 
-      await client.tag.aggregate({ select: { id: { count: true } }, step: 2 });
+      await client.tag.aggregate({
+        select: { id: { count: true } },
+        interval: '1d'
+      });
 
       const url = new URL(lastRequest().url);
       expect(lastRequest().method).toBe('GET');
@@ -365,7 +404,7 @@ describe('base-client', () => {
       expect(JSON.parse(url.searchParams.get('select')!)).toEqual({
         id: { count: true }
       });
-      expect(url.searchParams.get('step')).toBe('2');
+      expect(url.searchParams.get('interval')).toBe('1d');
     });
 
     test('keeps sending the query of a POST resource in the body', async () => {

@@ -62,9 +62,11 @@ export const ModelName = {
   OneTimeToken: 'OneTimeToken',
   TwoFactorMethod: 'TwoFactorMethod',
   TwoFactorRecoveryCode: 'TwoFactorRecoveryCode',
+  TrustedDevice: 'TrustedDevice',
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
+  SqlMigration: 'SqlMigration',
   AuditLog: 'AuditLog',
   AuditChange: 'AuditChange',
   File: 'File'
@@ -267,6 +269,19 @@ export const TwoFactorRecoveryCodeScalarFieldEnum = {
 export type TwoFactorRecoveryCodeScalarFieldEnum = (typeof TwoFactorRecoveryCodeScalarFieldEnum)[keyof typeof TwoFactorRecoveryCodeScalarFieldEnum]
 
 
+export const TrustedDeviceScalarFieldEnum = {
+  id: 'id',
+  tokenHash: 'tokenHash',
+  label: 'label',
+  lastUsedAt: 'lastUsedAt',
+  expiresAt: 'expiresAt',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type TrustedDeviceScalarFieldEnum = (typeof TrustedDeviceScalarFieldEnum)[keyof typeof TrustedDeviceScalarFieldEnum]
+
+
 export const RoleScalarFieldEnum = {
   id: 'id',
   name: 'name',
@@ -299,6 +314,17 @@ export const SeederScalarFieldEnum = {
 } as const
 
 export type SeederScalarFieldEnum = (typeof SeederScalarFieldEnum)[keyof typeof SeederScalarFieldEnum]
+
+
+export const SqlMigrationScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  checksum: 'checksum',
+  appliedAt: 'appliedAt',
+  duration: 'duration'
+} as const
+
+export type SqlMigrationScalarFieldEnum = (typeof SqlMigrationScalarFieldEnum)[keyof typeof SqlMigrationScalarFieldEnum]
 
 
 export const AuditLogScalarFieldEnum = {

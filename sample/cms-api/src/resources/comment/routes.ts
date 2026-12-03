@@ -3,14 +3,12 @@ import { createRoutes } from '@appweaver/web';
 export default createRoutes({
   modelName: 'Comment',
   path: '/comments',
+  actions: ['crud', 'export'],
   find: {
     public: true
   },
   query: {
     public: true
-  },
-  aggregate: {
-    exclude: true
   },
   // Open to readers who are not signed in, so rate limited by IP
   create: {

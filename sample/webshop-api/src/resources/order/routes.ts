@@ -6,6 +6,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Order',
   path: '/orders',
+  actions: ['find', 'query', 'aggregate', 'update', 'replace', 'export'],
   find: {
     auth: ['jwt', 'apiKey']
   },
@@ -16,14 +17,8 @@ export default createRoutes({
   aggregate: {
     roles: [Role.Admin]
   },
-  create: {
-    exclude: true
-  },
   update: {
     roles: [Role.Admin]
-  },
-  delete: {
-    exclude: true
   },
   export: {
     roles: [Role.Admin]

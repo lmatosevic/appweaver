@@ -100,6 +100,11 @@ export type TwoFactorMethod = Prisma.TwoFactorMethodModel
  */
 export type TwoFactorRecoveryCode = Prisma.TwoFactorRecoveryCodeModel
 /**
+ * Model TrustedDevice
+ * 
+ */
+export type TrustedDevice = Prisma.TrustedDeviceModel
+/**
  * Model Role
  * 
  */

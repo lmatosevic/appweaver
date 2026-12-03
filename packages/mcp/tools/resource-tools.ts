@@ -1,11 +1,15 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
+  AGGREGATE_INTERVAL_PATTERN,
   camelToSnakeCase,
+  ConfigurationError,
+  ErrorCode,
   RealtimeAccess,
   ResourceMcpAction,
   ResourceMcpConfig,
   ResourceModel,
   ResourceRoutesConfig,
+  SchemaNode,
   StringEnum
 } from '@appweaver/common';
 import { injectModel, injectService } from '@appweaver/core';
@@ -13,7 +17,8 @@ import { context } from '@appweaver/core/internal';
 import {
   AggregateDateSchema,
   AggregateNumericSchema,
-  projectRecord
+  projectRecord,
+  runInView
 } from '@appweaver/data';
 import { routeAccess } from '@appweaver/web';
 import { mcpConfig } from '../config';
@@ -57,12 +62,28 @@ function buildTools(routes: ResourceRoutesConfig): McpTool[] | undefined {
   if (!config) {
     return [];
   }
-  const model = injectModel(routes.modelName, false);
-  if (!model) {
+  const base = injectModel(routes.modelName, false);
+  if (!base) {
     return undefined;
   }
+  // The tools of the routes of a view read and write its narrower shape, through its policy
+  const model = routes.view ? base.views?.[routes.view] : base;
+  if (!model) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The MCP tools of ${base.name} name the view '${routes.view}', which the model does not declare`
+    );
+  }
   return [...mcpActions(routes)].map(([action, { access, description }]) =>
-    resourceTool(model, config, action, access, description)
+    resourceTool(
+      model,
+      config,
+      action,
+      access,
+      description,
+      base.name,
+      routes.view
+    )
   );
 }
 
@@ -95,9 +116,11 @@ function resourceTool(
   config: ResourceMcpConfig,
   action: ResourceMcpAction,
   access: RealtimeAccess,
-  description?: string
+  description?: string,
+  modelName: string = model.name,
+  view?: string
 ): McpTool {
-  const service = () => injectService(model.name as never) as any;
+  const service = () => injectService(modelName as never) as any;
   const project = (record: unknown) => projectResult(model, record, config);
   const id = idSchema(model);
   const visible = fields(model, config.exclude);
@@ -113,12 +136,12 @@ function resourceTool(
     readOnly: READ_ACTIONS.has(action),
     destructive: action === 'update' || action === 'delete',
     access,
-    call,
+    call: (...args) => runInView(view, () => call(...args)),
     cache:
       READ_ACTIONS.has(action) && config.cache !== false
         ? {
             ttl: typeof config.cache === 'number' ? config.cache : undefined,
-            modelName: model.name
+            modelName
           }
         : undefined
   });
@@ -154,17 +177,31 @@ function resourceTool(
     }
     case 'aggregate':
       return tool(
-        `Aggregates the ${model.name} records over a date range, optionally in steps`,
+        `Aggregates the ${model.name} records, as a total and per period of an interval`,
         Type.Object({
           select: aggregateSchema(visible),
           filter: Type.Optional(filterSchema(visible)),
           dateField: Type.Optional(
             Type.String({ description: 'The date field of the range' })
           ),
-          from: Type.Optional(Type.String({ format: 'date-time' })),
-          to: Type.Optional(Type.String({ format: 'date-time' })),
-          step: Type.Optional(
-            Type.Integer({ minimum: 1, description: 'Seconds per step' })
+          from: Type.Optional(
+            Type.String({
+              format: 'date-time',
+              description: 'The start of the range, inclusive'
+            })
+          ),
+          to: Type.Optional(
+            Type.String({
+              format: 'date-time',
+              description: 'The end of the range, exclusive'
+            })
+          ),
+          interval: Type.Optional(
+            Type.String({
+              pattern: AGGREGATE_INTERVAL_PATTERN,
+              description:
+                'The length of a period, i.e. 1h, 1d, 1w, 1mo, 1y; without it, only the total'
+            })
           )
         }),
         (args) => service().aggregate(args)
@@ -208,7 +245,7 @@ function projectResult(
 
 /** The schema of the id of a model. */
 function idSchema(model: ResourceModel): TSchema {
-  const idModel = model.idModel as TSchema;
+  const idModel = model.idModel as SchemaNode;
   const object = idModel.properties
     ? idModel
     : idModel.$defs?.[idModel.$ref as string];
@@ -270,7 +307,7 @@ function scalarValue(scalar: {
 /** A filter of the fields of a model: a value, or a condition of the common operators, combined with `_or`. */
 function filterSchema(fields: [string, TSchema][]): TObject {
   const conditions: Record<string, TSchema> = {};
-  for (const [name, value] of fields) {
+  for (const [name, value] of fields as [string, SchemaNode][]) {
     const operators: Record<string, TSchema> = {};
     for (const operator of VALUE_OPERATORS) {
       operators[operator] = Type.Optional(value);
@@ -314,7 +351,7 @@ function sortSchema(fields: [string, TSchema][]): TObject {
   });
 }
 
-function aggregateSchema(fields: [string, TSchema][]): TObject {
+function aggregateSchema(fields: [string, SchemaNode][]): TObject {
   const properties: Record<string, TSchema> = {};
   for (const [name, value] of fields) {
     if (value.type === 'number' || value.type === 'integer') {

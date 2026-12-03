@@ -53,7 +53,7 @@ export async function createProject(
     DESCRIPTION: options.description,
     // TypeBox defines the config sections and the custom schemas, at the
     // version the framework is built with
-    DEPENDENCIES: formatDependencies(['@sinclair/typebox']),
+    DEPENDENCIES: formatDependencies(['typebox']),
     DEV_DEPENDENCIES: formatDependencies(getDevDependencies(runtime)),
     VERSION: frameworkVersion
   };

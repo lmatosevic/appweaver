@@ -37,7 +37,7 @@ describe('compression', () => {
         async () => ({ ok: true })
       );
       server.get('/auth/login', json);
-      server.get('/auth/account/2fa/methods', json);
+      server.get('/auth/account/two-factor/methods', json);
       server.get('/authors', json);
       server.get('/auth/login/open', { config: { compress: true } }, json);
       server.get('/no-transform', async (_, reply) =>
@@ -126,7 +126,9 @@ describe('compression', () => {
         (await get('/auth/login')).headers['content-encoding']
       ).toBeUndefined();
       expect(
-        (await get('/auth/account/2fa/methods')).headers['content-encoding']
+        (await get('/auth/account/two-factor/methods')).headers[
+          'content-encoding'
+        ]
       ).toBeUndefined();
       expect((await get('/authors')).headers['content-encoding']).toBe('zstd');
       expect((await get('/auth/login/open')).headers['content-encoding']).toBe(

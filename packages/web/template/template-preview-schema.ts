@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ErrorCode, RouteSchema } from '@appweaver/common';
 import { errorResponses } from '../errors';
 import { PREVIEW_DATA_PARAM, PREVIEW_LOCALE_PARAM } from './utils/preview-data';

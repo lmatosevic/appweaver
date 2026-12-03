@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ApplicationError, ErrorCode } from '@appweaver/common';
 import { currentAuthUser, injectService } from '@appweaver/core';
 import { errorResponses, registerRoute } from '@appweaver/web';

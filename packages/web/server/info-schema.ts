@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { errorResponses } from '../errors';
 import { createSchemaModel } from '@appweaver/core';
 

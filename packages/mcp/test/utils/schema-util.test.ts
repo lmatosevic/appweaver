@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { toJsonSchema } from '../../utils/schema-util';
 
 describe('schema-util', () => {
@@ -49,7 +49,7 @@ describe('schema-util', () => {
         }
       };
 
-      expect(toJsonSchema({ $ref: 'Missing' } as never)).toEqual({});
+      expect(toJsonSchema({ $ref: 'Missing' })).toEqual({});
       expect(
         JSON.stringify(toJsonSchema(cyclic as never)).match(/next/g)
       ).toHaveLength(4);

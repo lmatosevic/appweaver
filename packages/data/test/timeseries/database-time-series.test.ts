@@ -19,7 +19,6 @@ testDatabaseContract(
   undefined,
   (_db, contractModel) => {
     test('deletes the points older than the retention of their model', async () => {
-      configOverrides.TIMESERIES_DATABASE_RETENTION_WORKER = false;
       const store = new DatabaseTimeSeries();
       const model = { ...contractModel, options: { retention: '1d' } };
       // Before the points of the contract suite, which share the table
@@ -48,7 +47,6 @@ testDatabaseContract(
       await expect(store.purge(now)).resolves.toBe(2);
       const points = await store.query(model, { resourceIds: [900, 901] });
       expect(points.map((point) => point.values.count)).toEqual([3]);
-      delete configOverrides.TIMESERIES_DATABASE_RETENTION_WORKER;
     });
   }
 );
@@ -152,8 +150,6 @@ describe('DatabaseTimeSeries', () => {
       jest.useRealTimers();
       jest.restoreAllMocks();
       delete configOverrides.TIMESERIES_DATABASE_RETENTION;
-      delete configOverrides.TIMESERIES_DATABASE_RETENTION_INTERVAL;
-      delete configOverrides.TIMESERIES_DATABASE_RETENTION_WORKER;
     });
 
     const model = (retention?: string) => ({
@@ -161,22 +157,18 @@ describe('DatabaseTimeSeries', () => {
       options: retention ? { retention } : {}
     });
 
-    test('deletes the expired points at once and every interval, until destroyed', async () => {
-      configOverrides.TIMESERIES_DATABASE_RETENTION_INTERVAL = '10m';
+    test('deletes the points older than the retention of their model, on a purge only', async () => {
       const store = new DatabaseTimeSeries();
 
       await store.register([model('30d'), model()]);
-      expect(client.$executeRaw).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(2 * 3_600_000);
+      expect(client.$executeRaw).not.toHaveBeenCalled();
+      expect(store.hasRetention()).toBe(true);
 
-      await jest.advanceTimersByTimeAsync(10 * 60_000);
-      expect(client.$executeRaw).toHaveBeenCalledTimes(2);
-      const [statement] = client.$executeRaw.mock.calls[1] as any[];
+      await expect(store.purge()).resolves.toBe(1);
+      const [statement] = client.$executeRaw.mock.calls[0] as any[];
       expect(statement.sql).toContain('DELETE FROM');
       expect(statement.values[0].getTime()).toBe(Date.now() - 30 * 86_400_000);
-
-      await store.onDestroy();
-      await jest.advanceTimersByTimeAsync(10 * 60_000);
-      expect(client.$executeRaw).toHaveBeenCalledTimes(2);
     });
 
     test('takes the retention of the config for a model without its own', async () => {
@@ -189,22 +181,18 @@ describe('DatabaseTimeSeries', () => {
       await store.onDestroy();
     });
 
-    test('deletes nothing without a retention, or in an instance without the worker', async () => {
+    test('deletes nothing without a retention', async () => {
       const store = new DatabaseTimeSeries();
       await store.register([model()]);
 
-      configOverrides.TIMESERIES_DATABASE_RETENTION_WORKER = false;
-      const manual = new DatabaseTimeSeries();
-      await manual.register([model('1d')]);
-      await jest.advanceTimersByTimeAsync(2 * 3_600_000);
-
+      expect(store.hasRetention()).toBe(false);
+      await expect(store.purge()).resolves.toBe(0);
       expect(client.$executeRaw).not.toHaveBeenCalled();
-      await expect(manual.purge()).resolves.toBe(1);
     });
 
     test.each([
       [{ retention: 'soon' }, {}],
-      [{ retention: '1d' }, { TIMESERIES_DATABASE_RETENTION_INTERVAL: '500ms' }]
+      [{}, { TIMESERIES_DATABASE_RETENTION: '500ms' }]
     ])('rejects the durations %j %j', async (options, overrides) => {
       Object.assign(configOverrides, overrides);
 
@@ -213,19 +201,13 @@ describe('DatabaseTimeSeries', () => {
       ).rejects.toMatchObject({ code: ErrorCode.ConfigurationInvalid });
     });
 
-    test('logs a failed delete of the interval, and passes it on from a purge', async () => {
-      const error = jest
-        .spyOn(createLogger('timeseries'), 'error')
-        .mockImplementation();
+    test('passes a failed delete on from a purge', async () => {
       client.$executeRaw.mockRejectedValue(new Error('Down'));
       const store = new DatabaseTimeSeries();
 
       await store.register([model('1d')]);
-      await jest.advanceTimersByTimeAsync(0);
 
-      expect(error).toHaveBeenCalledTimes(1);
       await expect(store.purge()).rejects.toThrow('Down');
-      await store.onDestroy();
     });
   });
 });

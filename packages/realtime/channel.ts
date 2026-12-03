@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import { PubSub, uuidv4 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { Channel, ChannelConfig } from './types';

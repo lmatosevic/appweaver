@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import { inject } from '@appweaver/core';
 import { createRegistry } from '../utils/registry';
 import { StreamHub } from './stream-hub';

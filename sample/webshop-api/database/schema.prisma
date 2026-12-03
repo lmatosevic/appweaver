@@ -165,17 +165,18 @@ model Order {
 }
 
 model Product {
-  id             Int           @id @default(autoincrement())
-  name           String        @db.VarChar(200)
-  slug           String        @unique
-  sku            String        @unique
-  description    String?       @db.VarChar(10000)
+  id             Int                      @id @default(autoincrement())
+  name           String                   @db.VarChar(200)
+  slug           String                   @unique
+  sku            String                   @unique
+  description    String?                  @db.VarChar(10000)
   price          Int
   compareAtPrice Int?
-  stock          Int           @default(0)
-  status         ProductStatus @default(Draft)
+  stock          Int                      @default(0)
+  status         ProductStatus            @default(Draft)
   attributes     Json?
   weightGrams    Int?
+  search         Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, (((name)::text || ' '::text) || (COALESCE(description, ''::character varying))::text))"))
 
   /// Related columns
   category   Category?   @relation("CategoryProductsProduct", fields: [categoryId], references: [id])
@@ -199,6 +200,7 @@ model Product {
 
   @@index([status, categoryId, price(sort: Asc)])
   @@index(createdAt(sort: Desc))
+  @@index([search], type: Gin, map: "Product_search_idx")
   @@index([categoryId])
   @@index([brandId])
   @@index([createdById])
@@ -359,6 +361,16 @@ model Seeder {
   logs       String?
 
   @@map("_seeders")
+}
+
+model SqlMigration {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique @db.VarChar(511)
+  checksum  String   @db.VarChar(64)
+  appliedAt DateTime
+  duration  Int
+
+  @@map("_sql_migrations")
 }
 
 model File {

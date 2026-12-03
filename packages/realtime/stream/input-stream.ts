@@ -1,5 +1,5 @@
-import { TSchema } from '@sinclair/typebox';
-import { ErrorCode, RealtimeError, textToBytes } from '@appweaver/common';
+import { TSchema } from 'typebox';
+import { ErrorCode, parseSize, RealtimeError } from '@appweaver/common';
 import { realtimeConfig } from '../config';
 import { validatePayload } from '../utils/validate';
 import { StreamCodec, StreamInputOptions } from './types';
@@ -26,10 +26,9 @@ export function inputSettings(options: StreamInputOptions = {}): InputSettings {
     codec: options.codec ?? 'text',
     ...(options.mimeType ? { mimeType: options.mimeType } : {}),
     ...(options.chunk ? { chunk: options.chunk } : {}),
-    maxBytes: textToBytes(
-      options.maxBytes ?? realtimeConfig.STREAM_INPUT_MAX_BYTES
-    ),
-    window: textToBytes(realtimeConfig.STREAM_INPUT_WINDOW)
+    maxBytes:
+      parseSize(options.maxSize ?? realtimeConfig.STREAM_INPUT_MAX_SIZE) ?? 0,
+    window: realtimeConfig.STREAM_INPUT_WINDOW
   };
 }
 

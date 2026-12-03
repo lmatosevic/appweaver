@@ -112,7 +112,7 @@ describe('jwt-keys', () => {
     test('throws when the keys are missing and generating them is off', async () => {
       await expect(
         ensureSecurityKeys(publicKeyPath, privateKeyPath, false)
-      ).rejects.toThrow();
+      ).rejects.toThrow('set security.jwt.secret, provide the keys');
       expect(fs.existsSync(publicKeyPath)).toBe(false);
     });
   });

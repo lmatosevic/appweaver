@@ -30,7 +30,7 @@ export const jwtAuth = fastifyPlugin(async (server: Server) => {
     const { keysExisted, publicKey, privateKey } = await loadSecurityKeys(
       jwtConfig.PUBLIC_KEY_PATH,
       jwtConfig.PRIVATE_KEY_PATH,
-      jwtConfig.AUTO_GENERATE_KEYS
+      !!jwtConfig.AUTO_GENERATE_KEYS
     );
 
     if (!keysExisted) {

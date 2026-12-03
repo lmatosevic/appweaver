@@ -12,6 +12,31 @@ function providerConfig(source: string): Record<string, unknown> {
 }
 
 describe('security-config', () => {
+  describe('jwtConfig', () => {
+    test('generates the keys in the test environment, and takes a secret of 32 characters or more', () => {
+      expect(securityConfigs.jwtConfig.AUTO_GENERATE_KEYS).toBe(true);
+      expect(securityConfigs.jwtConfig.EXPIRES_IN).toBe(15 * 60_000);
+      expect(securityConfigs.jwtConfig.REFRESH_EXPIRES_IN).toBe(
+        30 * 86_400_000
+      );
+      const definition = [...configSections.values()].find(
+        (section) => section.values === securityConfigs.jwtConfig
+      );
+      expect(
+        (definition!.schema.properties.SECRET as { minLength?: number })
+          .minLength
+      ).toBe(32);
+    });
+  });
+
+  describe('securityConfig', () => {
+    test('leaves the redirect hosts to the host of the application', () => {
+      expect(securityConfigs.securityConfig.ALLOWED_REDIRECT_HOSTS).toBe(
+        undefined
+      );
+    });
+  });
+
   describe('oauth2Config', () => {
     afterEach(() => {
       delete configOverrides.SECURITY_OAUTH2_GOOGLE_CLIENT_ID;

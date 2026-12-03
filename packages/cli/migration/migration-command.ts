@@ -1,6 +1,8 @@
 import { Command } from 'commander';
 import { assertEnvs, runProcess, setAiDangerousActionConsent } from '../utils';
-import { checkMigration } from './check-migration';
+import { checkMigration, checkSqlDrops } from './check-migration';
+import { createSqlMigration } from './sql-migration';
+import { runSqlMigrations } from '../migrate/sql-migrations';
 
 /**
  * Registers the `migration` command, creating and checking the database migrations, and resetting the database.
@@ -10,7 +12,6 @@ import { checkMigration } from './check-migration';
 export function migrationCommand(program: Command): void {
   const migration = program
     .command('migration')
-    .alias('mgn')
     .description(
       'Create and check the database migrations, and reset the database.'
     );
@@ -20,10 +21,27 @@ export function migrationCommand(program: Command): void {
     .description('Create a new database migration and apply it.')
     .argument('<name>', 'Name of the migration, i.e. add_category_to_post.')
     .option(
+      '--sql',
+      'Create a SQL migration of database.sqlDirPath instead, applied by weaver migrate.'
+    )
+    .option(
+      '--database <type>',
+      'With --sql, the database the file is for: sqlite, postgresql, mysql or sqlserver. (default: any)'
+    )
+    .option(
       '--create-only',
       'Create the migration without applying it, so its SQL can be edited first.'
     )
     .action(async (name: string, _, command: Command) => {
+      if (command.getOptionValue('sql')) {
+        return process.exit(
+          await createSqlMigration(name, command.getOptionValue('database'))
+        );
+      }
+      // A Prisma migration dropping a column or an index of a SQL migration would lose it
+      if ((await checkSqlDrops()) !== 0) {
+        return process.exit(1);
+      }
       setAiDangerousActionConsent();
       const createOnly = !!command.getOptionValue('createOnly');
       process.exit(
@@ -88,6 +106,11 @@ export function migrationCommand(program: Command): void {
       }
 
       setAiDangerousActionConsent();
-      process.exit(await runProcess('prisma', args));
+      const code = await runProcess('prisma', args);
+      process.exit(
+        code === 0
+          ? await runSqlMigrations({ command: 'migration reset' })
+          : code
+      );
     });
 }

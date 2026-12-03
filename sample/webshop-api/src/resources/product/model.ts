@@ -193,5 +193,16 @@ export default createModel({
       mapValue: 'name'
     }
   },
-  index: [['status', 'categoryId', '+price'], '-createdAt']
+  // The words of the name and the description, computed by PostgreSQL for the full-text search of the catalog
+  generatedColumns: {
+    search: {
+      dbType: 'tsvector',
+      expression: `to_tsvector('simple', "name" || ' ' || coalesce("description", ''))`
+    }
+  },
+  index: [
+    ['status', 'categoryId', '+price'],
+    '-createdAt',
+    { expression: '"search"', type: 'gin', name: 'Product_search_idx' }
+  ]
 });

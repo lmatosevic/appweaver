@@ -183,7 +183,7 @@ Use `createAuthModel` and `createAuthService` for authenticatable users. They mu
 
 `createAuthModel` adds: `email`, `passwordHash`, `verifiedEmail`, `phone`, `verifiedPhone`, `enabled`, `logoutAt`
 scalars; a virtual `password` field; a `roles` relation; a `twoFactorMethods` relation (while 2FA is enabled); and
-optional `apiKeys` relation. The 2FA methods (`Email`, `Sms`, `Totp`) are managed by the `/auth/account/2fa` routes,
+optional `apiKeys` relation. The 2FA methods (`Email`, `Sms`, `Totp`) are managed by the `/auth/account/two-factor` routes,
 and `authUser.twoFactorMethods` lists the confirmed ones, the first being the default (see the security reference).
 
 `createAuthService` supports an optional `registrationData` callback to customize the registration payload, an optional
@@ -224,7 +224,7 @@ export default createAuthService({
 ```ts
 // src/features/custom-route.ts
 import { registerRoute, Router } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerRoute(
   async function (router: Router) {
@@ -245,7 +245,7 @@ registerRoute(
 ```ts
 // src/features/custom-model.ts
 import { registerModel } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerModel(
   Type.Object(

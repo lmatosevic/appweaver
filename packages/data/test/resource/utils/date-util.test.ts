@@ -1,13 +1,7 @@
 import {
   addDays,
-  addHours,
-  addMinutes,
   addMonths,
-  addSeconds,
   addYears,
-  differenceInMonths,
-  differenceInSeconds,
-  differenceInYears,
   parseIsoDate
 } from '../../../resource/utils/date-util';
 
@@ -27,18 +21,6 @@ describe('parseIsoDate', () => {
 
   test('returns an invalid date for a string that is not a date', () => {
     expect(parseIsoDate('not a date').getTime()).toBeNaN();
-  });
-});
-
-describe('addSeconds, addMinutes and addHours', () => {
-  const date = new Date('2024-01-01T00:00:00Z');
-
-  test('add exact durations, fractions included', () => {
-    expect(addSeconds(date, 1.5).toISOString()).toBe(
-      '2024-01-01T00:00:01.500Z'
-    );
-    expect(addMinutes(date, 90).toISOString()).toBe('2024-01-01T01:30:00.000Z');
-    expect(addHours(date, -2).toISOString()).toBe('2023-12-31T22:00:00.000Z');
   });
 });
 
@@ -66,34 +48,5 @@ describe('addMonths and addYears', () => {
   test('keep the day when the month has it', () => {
     expect(addMonths(local(2024, 0, 15), 13)).toEqual(local(2025, 1, 15));
     expect(addMonths(local(2024, 4, 15), 0)).toEqual(local(2024, 4, 15));
-  });
-});
-
-describe('differenceInSeconds', () => {
-  test('truncates toward zero', () => {
-    const date = new Date('2024-01-01T00:00:00Z');
-    expect(differenceInSeconds(addSeconds(date, 1.9), date)).toBe(1);
-    expect(differenceInSeconds(date, addSeconds(date, 1.9))).toBe(-1);
-  });
-});
-
-describe('differenceInMonths', () => {
-  test('counts the full months only', () => {
-    expect(differenceInMonths(local(2024, 2, 14), local(2024, 0, 15))).toBe(1);
-    expect(differenceInMonths(local(2024, 2, 15), local(2024, 0, 15))).toBe(2);
-    expect(differenceInMonths(local(2024, 0, 15), local(2024, 2, 15))).toBe(-2);
-    expect(differenceInMonths(local(2024, 0, 20), local(2024, 0, 1))).toBe(0);
-  });
-
-  test('counts a month ending on the last day of a shorter month', () => {
-    expect(differenceInMonths(local(2024, 1, 29), local(2024, 0, 31))).toBe(1);
-  });
-});
-
-describe('differenceInYears', () => {
-  test('counts the full years only', () => {
-    expect(differenceInYears(local(2025, 0, 14), local(2024, 0, 15))).toBe(0);
-    expect(differenceInYears(local(2026, 0, 15), local(2024, 0, 15))).toBe(2);
-    expect(differenceInYears(local(2024, 0, 15), local(2026, 0, 15))).toBe(-2);
   });
 });

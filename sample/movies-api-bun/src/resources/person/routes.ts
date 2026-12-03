@@ -4,6 +4,7 @@ import { catalogEditors } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Person',
   path: '/people',
+  actions: ['crud', 'export'],
   find: {
     public: true,
     cache: { ttl: 600_000 }
@@ -11,9 +12,6 @@ export default createRoutes({
   query: {
     public: true,
     cache: { ttl: 600_000 }
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: catalogEditors

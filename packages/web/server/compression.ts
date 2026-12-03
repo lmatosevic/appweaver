@@ -69,7 +69,7 @@ export function registerCompression(server: Server): void {
     globalDecompression: false,
     respectNoTransform: compressionConfig.RESPECT_NO_TRANSFORM,
     ...(compressionConfig.SYNC_THRESHOLD !== undefined
-      ? { syncThreshold: textToBytes(compressionConfig.SYNC_THRESHOLD) }
+      ? { syncThreshold: compressionConfig.SYNC_THRESHOLD }
       : {}),
     ...compressOptions({}, encodings, levels)
   });
