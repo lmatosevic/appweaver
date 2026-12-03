@@ -136,16 +136,20 @@ describe('job-results', () => {
       jest.spyOn(pubsub, 'publish').mockRejectedValue(new Error('Down'));
       define(pubsub, PubSub);
       const processor = queue.get('lost');
-      const results = new JobResults(processor, 'lost');
+      // A short timeout, so the unanswered wait never rejects in the test of another file
+      const results = new JobResults(processor, 'lost', { timeout: 100 });
       processor.addWorker(async () => true);
 
-      void results.wait((jobId) => processor.sendJob({}, undefined, { jobId }));
+      const waiting = results.wait((jobId) =>
+        processor.sendJob({}, undefined, { jobId })
+      );
       await new Promise((resolve) => setTimeout(resolve, 20));
 
       expect(logger.error).toHaveBeenCalledWith(
         expect.any(Error),
         expect.stringContaining('not published')
       );
+      await expect(waiting).rejects.toThrow('within 100 ms');
       await results.close();
     });
 
