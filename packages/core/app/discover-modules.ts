@@ -255,6 +255,7 @@ function requireSource(
   manifestPath: string
 ): { value: unknown; error: null } | { value: null; error: Error } {
   try {
+    // The manifests are discovered synchronously, before the modules load
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return { value: require(manifestPath), error: null };
   } catch (e) {
