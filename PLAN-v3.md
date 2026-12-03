@@ -2,6 +2,8 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
+> **Revision 27**: phase 7 done (`v3/phase-7-docs`): V3-DOC-01, V3-DOC-02, V3-DOC-04 (not run) and V3-DOC-05, with
+> phase 6 merged.
 > **Revision 26**: phase 5 done (`v3/phase-5-modules`): V3-MCP-01, V3-CLIENT-01..03 and the rest of V3-QA-01, merged
 > into `v3/phase-6-performance`.
 > **Revision 25**: phase 7 started on `v3/phase-7-docs` (V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04 done, V3-DOC-02
@@ -1626,8 +1628,10 @@ in characters, a token taken as four.
 | V3-CLI-04  | `--json` on every report command: `config print` (`{ environment, keys, errors }`), `config check` (`{ environment, valid, errors }`), `module list`, `run` without a task (`{ tasks, failed }`) and `doctor`; one line on stdout, the same exit code (`printJson` of `cli/utils/output-util.ts`) |
 | V3-CLI-02  | `weaver doctor [--no-database] [--json]`: the runtime, the `@appweaver/*` packages installed at one version, the `.env`, the config (creating the application), the generated types and Prisma schema against the model files, the pending migrations (`planMigrations`) and the skill files against `@appweaver/skill`; each `ok`, `warn` or `FAIL` with the command fixing it, exit 1 on a failure. Run on `cms-api`: every check passes but the missing `.env` |
 | V3-CLI-03  | `weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]`: the model (one scalar) and the routes (the `Admin` role) in `<sourcePath>/resources/<name>/`, the service and the policy (an anonymous call reads no record) on demand; the files of a resource generated in `cms-api` pass `weaver generate` and `tsc` |
-| V3-DOC-02  | First part: `SKILL.md` from 74 KB (~18k tokens) to 10 KB (~2.4k), an index (the layout, the workflow, the rules agents get wrong most, the reference of each task); its patterns and common tasks move unchanged to `references/patterns.md` and `references/workflow.md`. **Open**: `configuration.md` generated from the schema, which needs the doc comments of the keys in the schema (`weaver config schema` writes only the types and defaults today) |
-| V3-DOC-04, V3-DOC-05, V3-DOC-01 | **Open**: the agent benchmark (it needs the agent runs, before and after, outside this environment), the migration guide completed once the open CRs of phases 3 to 5 land (its sections stay `pending` for them), and the comments cleanup package by package |
+| V3-DOC-02  | `SKILL.md` from 74 KB (~18k tokens) to 10 KB (~2.4k), an index (the layout, the workflow, the rules agents get wrong most, the reference of each task); its patterns and common tasks move unchanged to `references/patterns.md` and `references/workflow.md`. The type and default columns of `configuration.md` are generated from the schemas of the `defineConfig` sections (`tools/config-docs.js`, `npm run docs:config`), the descriptions kept as written for the agents; its first run corrected ~60 rows, and `npm run docs:config -- --check` in the CI fails on a row out of date or a key without one |
+| V3-DOC-05  | `MIGRATION-v3.md` complete: every breaking change of phases 2 to 6 with its before and after, and the upgrade in seven steps (`weaver upgrade`, `weaver generate`, `weaver migration new`, `weaver doctor`) |
+| V3-DOC-04  | The benchmark: six fixed tasks on a project of `@appweaver/create` (`tools/agent-benchmark/tasks.js`: a model with relations and routes, a view, a role and its policy, a maintenance job, a realtime channel, an MCP tool), run by `tools/agent-benchmark/run.js` with the skill of a directory, counting the turns, the tokens, the duration and the failed checks (`docs/contributing/agent-benchmark.md`). **Not run**: every task is a paid agent session, run by hand before the release, three times per side |
+| V3-DOC-01  | A scan of the package sources for the references the phases 2 to 6 made stale (`ts-node`, the TypeBox 0.x APIs, the renamed keys and fields, the 2.x versions): none left; the two `eslint-disable` lines without a reason got one |
 
 ### Phase 8: Release — see section 10.
 
@@ -1762,8 +1766,8 @@ phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v
 V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
 (`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10, V3-MCP-01, V3-CLIENT-01..03,
 V3-QA-01 (the rest). **Done in phase 6** (`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-05, V3-PERF-06,
-V3-PERF-07, V3-PERF-10. **Done in phase 7** (`v3/phase-7-docs`): V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04, V3-DOC-02
-(the first part). Effort: S < 1 day, M days, L a week, XL more.
+V3-PERF-07, V3-PERF-10. **Done in phase 7** (`v3/phase-7-docs`): V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04, V3-DOC-02,
+V3-DOC-05, V3-DOC-01, V3-DOC-04 (the benchmark, not run). Effort: S < 1 day, M days, L a week, XL more.
 
 | ID           | Title                                                                                                                                    | Phase  | Prio             | Effort | Breaking             |     |          |
 |--------------|------------------------------------------------------------------------------------------------------------------------------------------|--------|------------------|--------|----------------------|-----|----------|
