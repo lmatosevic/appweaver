@@ -1,6 +1,15 @@
 import { configOverrides, Database, Queue } from '@appweaver/common';
-import { define, runAs, runInRequestScope } from '@appweaver/core';
-import { runInTransaction, settleTransaction } from '@appweaver/core/internal';
+import {
+  currentAuthUser,
+  define,
+  runAs,
+  runInRequestScope
+} from '@appweaver/core';
+import {
+  currentTransaction,
+  runInTransaction,
+  settleTransaction
+} from '@appweaver/core/internal';
 import {
   createDatabaseStub,
   DatabaseStub,
@@ -398,6 +407,24 @@ describe('audit-service', () => {
         (query) => query.model === 'AuditLog' && query.method === 'createMany'
       );
       expect(batches.map((batch) => batch.args.data.length)).toEqual([2, 1]);
+    });
+
+    test('writes outside of the transaction and the user of the call flushing', async () => {
+      const calls: unknown[] = [];
+      const client = db.database.client.bind(db.database);
+      jest.spyOn(db.database, 'client').mockImplementation(() => {
+        calls.push(currentTransaction(), currentAuthUser());
+        return client();
+      });
+      const transaction = { commitCallbacks: new Map(), rollbackCallbacks: [] };
+      service.record({ category: 'custom' });
+
+      await runInTransaction(transaction as any, () =>
+        runAs(user, () => service.flush())
+      );
+
+      expect(written('AuditLog')).toHaveLength(1);
+      expect(calls).toEqual([undefined, undefined]);
     });
 
     test('shares a flush in progress', async () => {

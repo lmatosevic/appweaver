@@ -1,4 +1,5 @@
 import { CronScheduler } from '../cron-scheduler';
+import { currentAuthUser, runAs } from '@appweaver/core';
 import {
   configOverrides,
   createLogger,
@@ -50,6 +51,29 @@ describe('cron-scheduler', () => {
       const jobId = scheduler.addJob(job());
 
       expect(scheduler.getJob(jobId)!.cronTime.source).toBe('0 0 * * *');
+    });
+  });
+
+  describe('startJob', () => {
+    test('runs the job outside of the context of the call adding it', async () => {
+      const users: unknown[] = [];
+      const ticked = new Promise<void>((resolve) => {
+        runAs({ id: 'starter' } as never, () =>
+          scheduler.startJob(
+            scheduler.addJob({
+              cronTime: '* * * * * *',
+              onTick: () => {
+                users.push(currentAuthUser());
+                resolve();
+              }
+            })
+          )
+        );
+      });
+
+      await ticked;
+
+      expect(users).toEqual([undefined]);
     });
   });
 

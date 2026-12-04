@@ -320,13 +320,13 @@ The same values as environment variables: `STORAGE_PROVIDER=gcs`, `STORAGE_GCS_B
 The jobs keeping the data in shape run once per cluster on their schedule, registered with `defineMaintenanceJob` of
 `@appweaver/core` by the framework or by a module or the application:
 
-| Job                   | Module | Deletes                                                                                   | Schedule |
-|-----------------------|--------|-------------------------------------------------------------------------------------------|----------|
-| `auditRetention`      | data   | The audit log entries older than the retention of their category (`audit.retention`)      | `1h`     |
-| `timeseriesRetention` | data   | The time series points older than the retention of their model (the `database` provider)  | `1h`     |
-| `fileVersionsPrune`   | data   | The file versions older than the `maxAge` of their field                                  | `1h`     |
-| `oneTimeTokens`       | data   | The expired one-time tokens of the `database` security store                              | `1h`     |
-| `softDeletePurge`     | data   | The records soft deleted longer ago than the `softDelete.purgeAfter` of their model        | `1d`     |
+| Job                   | Module | Deletes                                                                                  | Schedule |
+| --------------------- | ------ | ---------------------------------------------------------------------------------------- | -------- |
+| `auditRetention`      | data   | The audit log entries older than the retention of their category (`audit.retention`)     | `1h`     |
+| `timeseriesRetention` | data   | The time series points older than the retention of their model (the `database` provider) | `1h`     |
+| `fileVersionsPrune`   | data   | The file versions older than the `maxAge` of their field                                 | `1h`     |
+| `oneTimeTokens`       | data   | The expired one-time tokens of the `database` security store                             | `1h`     |
+| `softDeletePurge`     | data   | The records soft deleted longer ago than the `softDelete.purgeAfter` of their model      | `1d`     |
 
 A job runs only when it applies (the audit log enabled with a retention, a model with a `purgeAfter`, ...), on a
 timer for an interval, or as a job of the `Scheduler` (`@appweaver/cron`) for a cron expression, and takes a lock of
@@ -459,7 +459,7 @@ A driver of an external service runs the suite on an in-memory stand-in of its c
 | ------------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `testMemoryContract`     | `Memory`     | Values and their expiry, `exists` and `delete`, key patterns, locks, the health check                                                                                                               |
 | `testStorageContract`    | `Storage`    | Storing and streaming a file and a byte range, `exists`, `delete`, `url`, the health check                                                                                                          |
-| `testQueueContract`      | `Queue`      | A job processed by a worker and its result, a failed job, a given job id and an ignored send of one still queued, closing a queue, the health check                                                 |
+| `testQueueContract`      | `Queue`      | A job processed by a worker and its result, outside of the context of its sender, a failed job, a given job id and an ignored send of one still queued, closing a queue, the health check           |
 | `testSchedulerContract`  | `Scheduler`  | Adding, starting, stopping and removing a job, an unknown job id (yearly jobs, none ticks)                                                                                                          |
 | `testMailerContract`     | `Mailer`     | Sending an email with every field of the contract, the health check                                                                                                                                 |
 | `testAiDriverContract`   | `AiDriver`   | A text answer, a tool call and a conversation with its result, the JSON mode, a stream and a streamed tool call, the embeddings (unless `embeddings: false`), the capabilities and the health check |
@@ -471,6 +471,11 @@ The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` gl
 mailer suite against a test inbox or a mocked transport, since it sends a real email, and the SMS suite against a test
 number or a mocked API (`jest.spyOn(global, 'fetch')` for Twilio). Set the config the driver reads
 with `configOverrides` of `@appweaver/common` in the factory or a `beforeAll`.
+
+A driver delivering work later in its own process (a timer, an immediate, the events of a connection) creates it in
+`runInRootContext(fn)` of `@appweaver/core`, so a job, a message or a tick never runs as the request that sent it or
+started the loop: with its user, its `withoutPolicies`, its transaction or its request scope. The queue and pub/sub
+suites check it.
 
 ### Adding a module package
 

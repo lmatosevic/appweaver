@@ -29,7 +29,8 @@ import {
   inject,
   injectModel,
   isDefined,
-  RequestScope
+  RequestScope,
+  runInRootContext
 } from '@appweaver/core';
 import { afterCommit, currentTransaction } from '@appweaver/core/internal';
 import { PrismaDatabase } from '../database/prisma-database';
@@ -319,7 +320,8 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     if (this._flushing) {
       return this._flushing;
     }
-    this._flushing = this.writeBuffer().finally(() => {
+    // Out of the call that fills the buffer, i.e. of its transaction
+    this._flushing = runInRootContext(() => this.writeBuffer()).finally(() => {
       this._flushing = undefined;
     });
     return this._flushing;
@@ -499,10 +501,12 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     ) {
       return;
     }
-    this._flushTimer = setTimeout(() => {
-      this._flushTimer = undefined;
-      void this.flush().finally(() => this.scheduleFlush());
-    }, this._flushInterval);
+    this._flushTimer = runInRootContext(() =>
+      setTimeout(() => {
+        this._flushTimer = undefined;
+        void this.flush().finally(() => this.scheduleFlush());
+      }, this._flushInterval)
+    );
     this._flushTimer.unref();
   }
 

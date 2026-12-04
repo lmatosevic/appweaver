@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Queue } from '@appweaver/common';
-import { ContractFactory, runner } from './contract-util';
+import { currentAuthUser, runAs } from '@appweaver/core';
+import { ContractFactory, runner, wait } from './contract-util';
 
 /**
  * Tests a `Queue` driver against the behavior every driver shares, with the `describe` and `test` globals of Jest,
@@ -49,6 +51,27 @@ export function testQueueContract(
       await processor.sendJob({}, 'fail', { attempts: 1 });
 
       await expect(failed).resolves.toBe('broken');
+    });
+
+    test('processes a job outside of the context of its sender', async () => {
+      const processor = queue.get<string, unknown>('contract-contexts');
+      const marker = new AsyncLocalStorage<string>();
+      const contexts: unknown[] = [];
+      const completed = new Promise<void>((resolve) => {
+        processor.onCompleted(() => resolve());
+      });
+      processor.addWorker(async () => {
+        contexts.push(currentAuthUser(), marker.getStore());
+      });
+      await wait(20);
+
+      // The sender starts the processing of the idle queue
+      await marker.run('sender', () =>
+        runAs({ id: 'sender' } as never, () => processor.sendJob('job'))
+      );
+      await completed;
+
+      expect(contexts).toEqual([undefined, undefined]);
     });
 
     test('keeps a given job id', async () => {

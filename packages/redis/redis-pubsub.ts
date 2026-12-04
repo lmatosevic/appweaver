@@ -1,5 +1,6 @@
 import { Redis as RedisClient } from 'ioredis';
 import { createLogger, PubSub, PubSubHandler, uuidv4 } from '@appweaver/common';
+import { runInRootContext } from '@appweaver/core';
 import { redisConfig, redisPubSubConfig } from './config';
 
 const logger = createLogger('pubsub');
@@ -108,11 +109,14 @@ export class RedisPubSub extends PubSub {
       if (subscription.channel === channel) {
         // Every subscriber gets its own copy, as with the memory driver
         const copy = structuredClone(message);
-        Promise.resolve()
-          .then(() => subscription.handler(copy))
-          .catch((e) =>
-            logger.error(e, `Subscriber of the '${channel}' channel failed`)
-          );
+        // Never in the context of the call that opened the connection
+        void runInRootContext(() =>
+          Promise.resolve()
+            .then(() => subscription.handler(copy))
+            .catch((e) =>
+              logger.error(e, `Subscriber of the '${channel}' channel failed`)
+            )
+        );
       }
     }
   }
