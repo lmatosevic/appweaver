@@ -6,8 +6,10 @@
 3.0 is a clean switch: the renamed or changed keys, options, routes, error codes and types have **no alias and no
 compatibility mode**. The old names stop working in 3.0, and every one of them is listed here with its new name.
 
-`weaver upgrade --target-version 3` bumps the `@appweaver/*` packages, their companion packages (Prisma, TypeBox,
-TypeScript) and the skill files of the project, nothing else: it never rewrites the code or the config of a project.
+`weaver upgrade --target-version 3` bumps the `@appweaver/*` packages and the companion packages (Prisma, TypeScript)
+the project already has, nothing else: it never adds the packages new in 3.0 (`typebox`, `@appweaver/tooling`,
+`@appweaver/skill`), installed by hand in [step 4 of section 1](#1-before-you-start), and never rewrites the code or the
+config of a project.
 The migration is yours to make, section by section, guided by this file and by the warnings the application logs at
 startup.
 
@@ -52,9 +54,21 @@ Each section follows the same layout: **What changed**, **Who is affected**, **B
    from a valid config.
 3. **Back up the database**: 3.0 adds framework tables (the remembered devices of section 16b, the record of the SQL
    migrations of `weaver migrate`), and a backup makes the upgrade reversible.
-4. **Upgrade the packages**: `weaver upgrade --target-version 3` bumps the `@appweaver/*` packages, their companion
-   packages (Prisma, TypeBox, TypeScript) and the skill files of the agent directories (`weaver skill sync`). It never
-   changes the code or the config of the project.
+4. **Upgrade the packages**: `weaver upgrade --target-version 3` bumps the `@appweaver/*` packages and the companion
+   packages (Prisma, TypeScript) the project has. The `weaver upgrade` of 2.10 bumps only the installed packages, so it
+   neither adds the packages new in 3.0 nor syncs the skill files of `@appweaver/skill`: install them yourself.
+
+   ```bash
+   npx weaver upgrade --target-version 3
+   npm install typebox@1                       # beside @sinclair/typebox until section 4 replaces its imports
+   npm install --save-dev @appweaver/tooling@3 # the lint, format and test tools (section 3)
+   npm install --save-dev @appweaver/skill@3   # the skill files (section 21), projects with agent files
+   npx weaver skill sync
+   ```
+
+   On Bun, `bun add typebox@1` and `bun add --dev @appweaver/tooling@3 @appweaver/skill@3`. Once installed,
+   the `weaver upgrade` of 3.0 keeps them at the versions of the release. It never changes the code or the config of the
+   project.
 5. **Apply the sections below in order**, running `weaver config check`, `weaver generate`, `tsc` and the tests after
    each one. The TypeScript errors point at most of the code changes (sections 4, 6, 11, 12 and 17); the config
    errors of `weaver config check` name each invalid key with its environment variable and JSON path (sections 5, 7,
@@ -234,8 +248,8 @@ of `schema`, so leave the keywords out of the options. `appweaver.schema.json` w
 
 **Steps**:
 
-1. Replace `@sinclair/typebox` with `typebox` 1.x in `package.json` (`weaver upgrade` does it with the companion
-   packages), and the imports as in the table.
+1. Replace the imports as in the table, then remove `@sinclair/typebox` from `package.json` (`npm uninstall
+   @sinclair/typebox`), `typebox` 1.x being installed in step 4 of section 1 (`weaver upgrade` never adds it).
 2. Jest without the preset of `@appweaver/tooling`: TypeBox 1 is an ES module, so add `mjs` to `moduleFileExtensions`,
    transform `^.+\.(t|m?j)s$` with SWC and keep `typebox` out of `transformIgnorePatterns`, wherever it is installed
    (`/node_modules/(?!(?:typebox)/)(?!.*/node_modules/)` checks the last `node_modules` of a path, so a copy nested
