@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseType, ErrorCode } from '@appweaver/common';
+import { configOverrides, DatabaseType, ErrorCode } from '@appweaver/common';
+import { resetContext } from '@appweaver/testing';
+import { PrismaDatabase } from '../../database/prisma-database';
 import {
   applySqlMigrations,
   collectSqlMigrations,
@@ -10,6 +12,7 @@ import {
   sqlCreatedObjects,
   SqlMigrationClient
 } from '../../sql-migration/sql-migrations';
+import { rawClientDir } from '../support/raw-client';
 
 let root: string;
 
@@ -23,29 +26,40 @@ const write = (file: string, content: string) => {
 function createClient(failing?: string) {
   const executed: string[] = [];
   const rows = new Map<string, any>();
-  const client: SqlMigrationClient & { executed: string[]; rows: typeof rows } =
-    {
-      executed,
-      rows,
-      $executeRawUnsafe: async (sql: string) => {
-        if (failing && sql.includes(failing)) {
-          throw new Error('syntax error');
-        }
-        executed.push(sql);
-        return 0;
-      },
-      $transaction: async (fn) => fn(client),
-      sqlMigration: {
-        findMany: async () =>
-          [...rows.values()].map(({ name, checksum }) => ({ name, checksum })),
-        upsert: async ({ where, create, update }: any) => {
-          rows.set(where.name, {
-            ...(rows.get(where.name) ?? create),
-            ...update
-          });
-        }
+  const client: SqlMigrationClient & {
+    executed: string[];
+    rows: typeof rows;
+    transactions: unknown[];
+  } = {
+    executed,
+    rows,
+    transactions: [],
+    $executeRawUnsafe: async (sql: string) => {
+      if (failing && sql.includes(failing)) {
+        throw new Error('syntax error');
       }
-    };
+      executed.push(sql);
+      return 0;
+    },
+    $queryRawUnsafe: async (sql: string) => {
+      executed.push(sql);
+      return [{ locked: 1 }];
+    },
+    $transaction: async (fn, options) => {
+      client.transactions.push(options);
+      return fn(client);
+    },
+    sqlMigration: {
+      findMany: async () =>
+        [...rows.values()].map(({ name, checksum }) => ({ name, checksum })),
+      upsert: async ({ where, create, update }: any) => {
+        rows.set(where.name, {
+          ...(rows.get(where.name) ?? create),
+          ...update
+        });
+      }
+    }
+  };
   return client;
 }
 
@@ -204,11 +218,45 @@ describe('applySqlMigrations', () => {
 
     await expect(
       applySqlMigrations(
-        createClient('SELEC'),
+        createClient('SELEC 1'),
         [{ dir: root }],
         DatabaseType.PostgreSQL
       )
     ).rejects.toThrow('The SQL migration 1_a failed: syntax error');
+  });
+
+  test('applies the files holding the lock of the database, in transactions without the default timeout', async () => {
+    write('1_a.sql', 'SELECT 1;');
+    const client = createClient();
+
+    await applySqlMigrations(client, [{ dir: root }], DatabaseType.PostgreSQL);
+
+    expect(client.executed).toEqual([
+      expect.stringContaining('pg_advisory_xact_lock'),
+      'SELECT 1'
+    ]);
+    expect(client.transactions).toEqual([
+      { maxWait: 60_000, timeout: 86_400_000 },
+      { maxWait: 60_000, timeout: 86_400_000 }
+    ]);
+  });
+
+  test('releases the lock of MySQL, and fails when it is not granted', async () => {
+    write('1_a.sql', 'SELECT 1;');
+    const client = createClient();
+
+    await applySqlMigrations(client, [{ dir: root }], DatabaseType.MySQL);
+    expect(client.executed).toEqual([
+      expect.stringContaining('GET_LOCK'),
+      'SELECT 1',
+      expect.stringContaining('RELEASE_LOCK')
+    ]);
+
+    client.$queryRawUnsafe = async () => [{ locked: 0 }];
+    write('2_b.sql', 'SELECT 2;');
+    await expect(
+      applySqlMigrations(client, [{ dir: root }], DatabaseType.MySQL)
+    ).rejects.toThrow('The lock of the SQL migrations was not granted');
   });
 
   test('does nothing without a file', async () => {
@@ -246,3 +294,112 @@ describe('sqlCreatedObjects and droppedSqlObjects', () => {
     ).toEqual([]);
   });
 });
+
+const SLEEPS: Record<string, string> = {
+  [DatabaseType.PostgreSQL]: 'SELECT pg_sleep(0.5);',
+  [DatabaseType.MySQL]: 'DO SLEEP(0.5);',
+  [DatabaseType.SQLServer]: "WAITFOR DELAY '00:00:00.500';"
+};
+
+/**
+ * Runs two `applySqlMigrations` at once on a database, when its URL is set (`SQL_MIGRATION_TEST_POSTGRES_URL`,
+ * `SQL_MIGRATION_TEST_MYSQL_URL`, `SQL_MIGRATION_TEST_SQLSERVER_URL`), the migrations recorded in a table of the test.
+ */
+function testConcurrentRuns(type: DatabaseType, url: string | undefined): void {
+  (url ? describe : describe.skip)(`applySqlMigrations on ${type}`, () => {
+    const dir = path.join(
+      process.cwd(),
+      'temp',
+      `sql-migrations-${process.pid}`
+    );
+    const quote =
+      type === DatabaseType.MySQL
+        ? (name: string) => `\`${name}\``
+        : type === DatabaseType.SQLServer
+          ? (name: string) => `[${name}]`
+          : (name: string) => `"${name}"`;
+    const records = quote(`SqlMigrationRun${process.pid}`);
+    const created = quote(`SqlMigrationTable${process.pid}`);
+    let db: PrismaDatabase;
+
+    /** A migration client over the raw queries of a Prisma client or transaction. */
+    const migrationClient = (prisma: any): SqlMigrationClient => ({
+      $executeRawUnsafe: (sql) => prisma.$executeRawUnsafe(sql),
+      $queryRawUnsafe: (sql) => prisma.$queryRawUnsafe(sql),
+      $transaction: (fn, options) =>
+        prisma.$transaction((tx: any) => fn(migrationClient(tx)), options),
+      sqlMigration: {
+        findMany: () =>
+          prisma.$queryRawUnsafe(`SELECT name, checksum FROM ${records}`),
+        upsert: async ({ create }: any) => {
+          await prisma.$executeRawUnsafe(
+            `INSERT INTO ${records} (name, checksum) VALUES ('${create.name}', '${create.checksum}')`
+          );
+        }
+      }
+    });
+
+    beforeAll(async () => {
+      configOverrides.DATABASE_TYPE = type;
+      configOverrides.DATABASE_URL = url!;
+      configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH = path.relative(
+        process.cwd(),
+        rawClientDir(dir, type)
+      );
+      resetContext();
+      db = new PrismaDatabase();
+      for (const table of [records, created]) {
+        await db
+          .client<any>()
+          .$executeRawUnsafe(`DROP TABLE IF EXISTS ${table}`);
+      }
+      await db
+        .client<any>()
+        .$executeRawUnsafe(
+          `CREATE TABLE ${records} (name VARCHAR(255) PRIMARY KEY, checksum VARCHAR(64))`
+        );
+    }, 120_000);
+
+    afterAll(async () => {
+      for (const table of [records, created]) {
+        await db
+          .client<any>()
+          .$executeRawUnsafe(`DROP TABLE IF EXISTS ${table}`);
+      }
+      await db.disconnect();
+      delete configOverrides.DATABASE_TYPE;
+      delete configOverrides.DATABASE_URL;
+      delete configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH;
+      resetContext();
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    test('applies a file once when two runs start together', async () => {
+      write(
+        `1_a.${type}.sql`,
+        `${SLEEPS[type]}\nCREATE TABLE ${created} (x INT);`
+      );
+      const client = migrationClient(db.client<any>());
+
+      const runs = await Promise.all([
+        applySqlMigrations(client, [{ dir: root }], type),
+        applySqlMigrations(client, [{ dir: root }], type)
+      ]);
+
+      expect(runs.map((run) => run.applied.length).sort()).toEqual([0, 1]);
+    }, 60_000);
+  });
+}
+
+testConcurrentRuns(
+  DatabaseType.PostgreSQL,
+  process.env.SQL_MIGRATION_TEST_POSTGRES_URL
+);
+testConcurrentRuns(
+  DatabaseType.MySQL,
+  process.env.SQL_MIGRATION_TEST_MYSQL_URL
+);
+testConcurrentRuns(
+  DatabaseType.SQLServer,
+  process.env.SQL_MIGRATION_TEST_SQLSERVER_URL
+);

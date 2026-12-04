@@ -189,9 +189,15 @@ weaver migrate                                                # Prisma migration
   one, else the generic file, else nothing. Files run in version order, then the repeatable files of `functions/`,
   `views/` and `triggers/` (write them with `CREATE OR REPLACE`, or `DROP ... IF EXISTS` first).
 - A file runs in a transaction (except on MySQL, which commits every DDL statement), unless its first line is
-  `-- appweaver:no-transaction` (`CREATE INDEX CONCURRENTLY`). It is split into statements at the semicolons outside
-  of the strings, the comments, the dollar quotes of PostgreSQL and the `BEGIN ... END` bodies, and into batches at
-  the `GO` lines on SQL Server. The `DELIMITER` command of the MySQL client is not supported.
+  `-- appweaver:no-transaction` (`CREATE INDEX CONCURRENTLY`), without the 5 s timeout of `database.transactionTimeout`
+  (a day). It is split into statements at the semicolons outside of the strings (with the backslash escapes of MySQL
+  and of the `E'...'` strings of PostgreSQL), the comments, the dollar quotes of PostgreSQL and the `BEGIN ... END`
+  bodies (`END IF`, `END CASE`, `END LOOP` included), and into batches at the `GO` lines on SQL Server. The
+  `DELIMITER` command of the MySQL client is not supported.
+- A run takes a lock of the database first (an advisory lock on PostgreSQL, `GET_LOCK` on MySQL, `sp_getapplock` on
+  SQL Server), held by a transaction of its own while the files run on the other connections of the pool, so two
+  `weaver migrate` started together (two instances of a deployment) apply a file once. SQLite has no such lock: run
+  one migration at a time.
 - A versioned file changed after it was applied fails `weaver migrate`: add a new file instead, or record the new
   checksum with `weaver migrate --fix-checksums`.
 - `weaver test setup`, `weaver test reset` and `weaver migration reset` apply them after the reset, so the tests run

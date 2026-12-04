@@ -23,6 +23,33 @@ const REPEATABLE_DIRS = [
 
 const DATABASE_TYPES = Object.values(DatabaseType) as string[];
 
+/** The transactions of the migrations, an index created on a large table, and of the lock, waiting for another run:
+ * a day, under the 24.8 days a timer can wait. */
+const MIGRATION_TRANSACTION = { maxWait: 60_000, timeout: 86_400_000 };
+
+/** The name of the lock two runs of the migrations take in turn. */
+const LOCK_NAME = 'appweaver:sql-migrations';
+
+/**
+ * The statements taking the lock of the migrations in a transaction, waiting for the run holding it, released when it
+ * ends, or by `release` on MySQL, whose `acquire` answers whether it got the lock. SQLite has none, a second run
+ * waiting for the writes of the first one on the file.
+ */
+const MIGRATION_LOCKS: Partial<
+  Record<DatabaseType, { acquire: string; release?: string }>
+> = {
+  [DatabaseType.PostgreSQL]: {
+    acquire: `SELECT pg_advisory_xact_lock(hashtext('${LOCK_NAME}'))`
+  },
+  [DatabaseType.MySQL]: {
+    acquire: `SELECT GET_LOCK('${LOCK_NAME}', 86400) AS locked`,
+    release: `SELECT RELEASE_LOCK('${LOCK_NAME}') AS released`
+  },
+  [DatabaseType.SQLServer]: {
+    acquire: `DECLARE @result int; EXEC @result = sp_getapplock @Resource = N'${LOCK_NAME}', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 86400000; IF @result < 0 THROW 50000, 'The lock of the SQL migrations was not granted', 1;`
+  }
+};
+
 /** The first line of a file run outside of a transaction, i.e. `CREATE INDEX CONCURRENTLY`. */
 const NO_TRANSACTION = /^\s*--\s*appweaver:no-transaction\b/;
 
@@ -116,7 +143,11 @@ export function planSqlMigrations(
 /** The client the migrations are applied and recorded with, a Prisma client of the project. */
 export type SqlMigrationClient = {
   $executeRawUnsafe(sql: string): Promise<unknown>;
-  $transaction<T>(fn: (tx: SqlMigrationClient) => Promise<T>): Promise<T>;
+  $queryRawUnsafe(sql: string): Promise<unknown>;
+  $transaction<T>(
+    fn: (tx: SqlMigrationClient) => Promise<T>,
+    options?: { maxWait?: number; timeout?: number }
+  ): Promise<T>;
   sqlMigration: {
     findMany(args?: object): Promise<AppliedSqlMigration[]>;
     upsert(args: object): Promise<unknown>;
@@ -139,7 +170,9 @@ export type SqlMigrationResult = {
 
 /**
  * Applies the pending SQL migrations of the sources, each in a transaction where the database has transactional DDL
- * (not on MySQL, nor for a `-- appweaver:no-transaction` file), recorded in the `SqlMigration` model.
+ * (not on MySQL, nor for a `-- appweaver:no-transaction` file), recorded in the `SqlMigration` model. A run takes a
+ * lock of the database first (an advisory lock on PostgreSQL, `GET_LOCK` on MySQL, `sp_getapplock` on SQL Server), so
+ * two runs started together apply a file once, the second one waiting for the first.
  *
  * @param {SqlMigrationClient} client - The Prisma client.
  * @param {SqlSource[]} sources - The directories, the ones of the modules first.
@@ -159,6 +192,21 @@ export async function applySqlMigrations(
   if (files.length === 0) {
     return { applied: [], fixed: [] };
   }
+  if (options.dryRun) {
+    return applyPlan(client, files, type, options);
+  }
+  return withMigrationLock(client, type, () =>
+    applyPlan(client, files, type, options)
+  );
+}
+
+/** Plans the files against the recorded migrations, then applies the pending ones. */
+async function applyPlan(
+  client: SqlMigrationClient,
+  files: SqlMigrationFile[],
+  type: DatabaseType,
+  options: ApplySqlMigrationsOptions
+): Promise<SqlMigrationResult> {
   const applied = await client.sqlMigration
     .findMany({ select: { name: true, checksum: true } })
     // A database not migrated yet has no table: every file is pending
@@ -197,7 +245,7 @@ export async function applySqlMigrations(
       if (file.noTransaction || type === DatabaseType.MySQL) {
         await run(client);
       } else {
-        await client.$transaction(run);
+        await client.$transaction(run, MIGRATION_TRANSACTION);
       }
     } catch (error) {
       throw new ConfigurationError(
@@ -210,6 +258,44 @@ export async function applySqlMigrations(
     logger.info({ migration: file.name }, 'SQL migration applied');
   }
   return { applied: plan.pending, fixed: plan.changed };
+}
+
+/**
+ * Runs a function holding the lock of the migrations, in a transaction of its own kept open until it ends, the
+ * migrations running on the other connections of the client.
+ */
+async function withMigrationLock<T>(
+  client: SqlMigrationClient,
+  type: DatabaseType,
+  fn: () => Promise<T>
+): Promise<T> {
+  const lock = MIGRATION_LOCKS[type];
+  if (!lock) {
+    return fn();
+  }
+  return client.$transaction(async (tx) => {
+    if (!lock.release) {
+      await tx.$executeRawUnsafe(lock.acquire);
+    } else {
+      // GET_LOCK answers 0 when it timed out
+      const [row] = (await tx.$queryRawUnsafe(lock.acquire)) as {
+        locked: unknown;
+      }[];
+      if (Number(row?.locked) !== 1) {
+        throw new ConfigurationError(
+          ErrorCode.ConfigurationInvalid,
+          'The lock of the SQL migrations was not granted, another weaver migrate holds it'
+        );
+      }
+    }
+    try {
+      return await fn();
+    } finally {
+      if (lock.release) {
+        await tx.$queryRawUnsafe(lock.release);
+      }
+    }
+  }, MIGRATION_TRANSACTION);
 }
 
 /**
