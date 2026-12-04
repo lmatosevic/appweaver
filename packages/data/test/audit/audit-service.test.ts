@@ -636,7 +636,6 @@ describe('audit-service', () => {
     test('writes the entries recorded after one flush interval', async () => {
       jest.useFakeTimers();
       try {
-        configOverrides.AUDIT_RETENTION_WORKER = false;
         configOverrides.AUDIT_FLUSH_INTERVAL = '2s';
         service.onReady();
 
@@ -655,7 +654,6 @@ describe('audit-service', () => {
     test('writes the entries recorded before the service was ready', async () => {
       jest.useFakeTimers();
       try {
-        configOverrides.AUDIT_RETENTION_WORKER = false;
         service.record({ category: 'custom' });
         expect(jest.getTimerCount()).toBe(0);
 

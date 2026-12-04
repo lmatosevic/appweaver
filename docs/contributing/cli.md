@@ -66,8 +66,10 @@ with exit code 1.
 
 #### `weaver config check`
 
-Parses every section and exits with 1, listing the errors, when one is invalid. An error names only the invalid keys of
-its section, each with its environment variable and JSON path. Run it in CI for the deployed environment,
+Parses every section and exits with 1, listing the errors, when one is invalid or a key of 2.x removed or renamed in
+3.0 is still set (`removedConfigKeys` of `common/config/removed-keys.ts`, also checked at startup). An error names only
+the invalid keys of its section, each with its environment variable and JSON path, and a removed key with its
+replacement. A key removed in a later release is added to that table. Run it in CI for the deployed environment,
 `NODE_ENV=prod weaver config check`.
 
 ---

@@ -57,8 +57,12 @@ Each section follows the same layout: **What changed**, **Who is affected**, **B
    changes the code or the config of the project.
 5. **Apply the sections below in order**, running `weaver config check`, `weaver generate`, `tsc` and the tests after
    each one. The TypeScript errors point at most of the code changes (sections 4, 6, 11, 12 and 17); the config
-   errors of `weaver config check` name each renamed or invalid key with its environment variable and JSON path
-   (sections 5, 7, 8, 9 and 12).
+   errors of `weaver config check` name each invalid key with its environment variable and JSON path (sections 5, 7,
+   8, 9 and 12). A key of 2.x removed or renamed in 3.0 (`SECURITY_ACCOUNT_2FA_ENABLED`, `AUDIT_KEEP_DATABASE_TABLE`,
+   ...) is never ignored: while one is set in the environment or a JSON file, the application fails to start with
+   `CONFIGURATION_INVALID`, and `weaver config check`, `weaver doctor` and `weaver generate` fail too, each naming the
+   old key, its JSON path and its replacement, so a renamed key never silently falls back to the default of its new
+   name (a 2FA turned off, its tables dropped by the next migration).
 6. **Create the migration of the new framework tables** with `weaver migration new upgrade_v3` and deploy it with
    `weaver migrate`, which also applies the SQL migrations and sets up the full-text indexes, the PostGIS triggers and
    the TimescaleDB hypertables with the user of `database.migrationUrl`.
