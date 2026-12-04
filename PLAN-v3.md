@@ -1126,7 +1126,10 @@ to 8 is merged before phase 2, so nothing is written twice against the old toolc
 
 **Done** on `v3/phase-0-preparation` (pull request into `main`), one commit per CR. Deviations from the steps above:
 `npm run check:unused` (knip) is a blocking check like `check:circular`, at the maintainer's request, its findings
-(F56) resolved in the same commit; osv-scanner stays non-blocking. The harness runs through the operations of
+(F56) resolved in the same commit. osv-scanner runs in a workflow of its own (`Vulnerabilities`), every Monday and by
+hand, never on a pull request: its first run found 110 known vulnerabilities, nearly all in the transitive dependencies
+of the sample lockfiles (locked to the published 2.10.1), the root lockfile holding `effect` (through Prisma) and the
+dev-only `glob` and `minimatch`; they are triaged with the dependency upgrades of V3-SEC-06. The harness runs through the operations of
 `npm run samples:manage` (`load`, `probe`, `load-summary`), each sample holding its load definition
 (`test/load/load.js`), at the maintainer's request, rather than root scripts. `load-summary` prints the tables below
 from the JSON reports of `reports/load`.
