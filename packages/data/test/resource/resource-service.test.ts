@@ -138,7 +138,7 @@ describe('resource-service', () => {
       const posts = new ViewPostService();
       db.setResult('Post', 'findMany', []);
 
-      await runInView('public', () => posts.query({}));
+      await runInView('Post', 'public', () => posts.query({}));
       expect(JSON.stringify(db.lastQuery('findMany').args.where)).toContain(
         '"status":"Published"'
       );
@@ -150,7 +150,7 @@ describe('resource-service', () => {
 
       db.setResult('Post', 'findFirst', { id: 1, title: 'Secret' });
       await expect(
-        runInView('public', () => posts.find(1))
+        runInView('Post', 'public', () => posts.find(1))
       ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
       await expect(posts.find(1)).resolves.toMatchObject({ id: 1 });
     });

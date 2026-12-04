@@ -193,7 +193,7 @@ function registerResourceRoutes(
   );
 
   // The calls of the routes of a view run through it, so its policy applies beside the one of the model
-  const service = viewService(injectService(name), view);
+  const service = viewService(injectService(name), name, view);
   const baseModel = injectModel(name);
   const resourceModel = view ? viewModel(baseModel, view) : baseModel;
 
@@ -677,7 +677,11 @@ function sendVersioned(reply: FastifyReply, resource: unknown): FastifyReply {
 }
 
 /** A service whose calls run through a view (`runInView`), the service itself without one. */
-function viewService<T extends object>(service: T, view?: string): T {
+function viewService<T extends object>(
+  service: T,
+  modelName: string,
+  view?: string
+): T {
   if (!view) {
     return service;
   }
@@ -686,7 +690,7 @@ function viewService<T extends object>(service: T, view?: string): T {
       const value = Reflect.get(target, property, receiver);
       return typeof value === 'function'
         ? (...args: unknown[]) =>
-            runInView(view, () => value.apply(target, args))
+            runInView(modelName, view, () => value.apply(target, args))
         : value;
     }
   });

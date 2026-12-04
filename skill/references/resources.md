@@ -964,8 +964,9 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
 - **Policy**: `createPolicy({ modelName: 'Post', view: 'public', readRestrictions, checkAccess, writeRestrictions })`
   applies on the calls through the view beside the policy of the model: both read restrictions apply, both access
   checks must allow, the write restrictions of the view are merged over those of the model. In code,
-  `runInView('public', () => service.query(...))` of `@appweaver/data` calls the service through a view, and
-  `currentView()` tells the view of the current call.
+  `runInView('Post', 'public', () => service.query(...))` of `@appweaver/data` calls the service of the model through
+  a view, and `currentView('Post')` tells the view of the current call of the model: a call of another model it makes,
+  i.e. in a hook, runs outside of the view.
 - **Relations**: `output: { type: 'always', view: 'public' }` reads the related record through a view of its model,
   i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter of the relation is
   the one of the view.

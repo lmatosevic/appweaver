@@ -51,7 +51,7 @@ describe('resource-tools', () => {
       } as any);
       linkModels();
       const find = jest.fn(async () => {
-        expect(currentView()).toBe('brief');
+        expect(currentView('Note')).toBe('brief');
         return { id: 1, title: 'Hi', body: 'Long' };
       });
       context.resource.services.set('Note', { find } as any);

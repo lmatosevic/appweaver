@@ -136,7 +136,7 @@ function resourceTool(
     readOnly: READ_ACTIONS.has(action),
     destructive: action === 'update' || action === 'delete',
     access,
-    call: (...args) => runInView(view, () => call(...args)),
+    call: (...args) => runInView(modelName, view, () => call(...args)),
     cache:
       READ_ACTIONS.has(action) && config.cache !== false
         ? {

@@ -281,7 +281,7 @@ describe('resource-routes', () => {
       calls = [];
       const record = (method: string) =>
         jest.fn(async () => {
-          calls.push(`${method}:${currentView()}`);
+          calls.push(`${method}:${currentView('Post')}`);
           return method === 'query' ? queryResponse : postResponse;
         });
       service = {
