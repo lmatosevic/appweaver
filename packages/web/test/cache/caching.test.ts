@@ -365,15 +365,35 @@ describe('caching', () => {
     expect(cacheService.addToCache).not.toHaveBeenCalled();
   });
 
-  test('uses the cache key of the route config', async () => {
+  test('keys the custom key of the route config by its scope and models', async () => {
     const cacheKey = jest.fn(() => 'posts:custom');
-    await server({ cache: { key: cacheKey } });
+    await server({ cache: { key: cacheKey, modelName: 'Post' } });
 
     await send();
 
     expect(cacheKey).toHaveBeenCalledWith(expect.anything(), user);
-    expect(store.has('posts:custom')).toBe(true);
-    expect(cacheService.buildCacheKey).not.toHaveBeenCalled();
+    expect(cacheService.buildCacheKey).toHaveBeenCalledWith({
+      baseKey: 'req',
+      url: 'posts:custom',
+      modelName: 'Post',
+      relations: undefined,
+      skipInvalidation: undefined,
+      authUser: user
+    });
+  });
+
+  test('keys a custom string key by the shared scope', async () => {
+    await server({ cache: { key: 'report', scope: 'shared' } });
+
+    await send();
+
+    expect(cacheService.buildCacheKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseKey: 'req:shared',
+        url: 'report',
+        authUser: undefined
+      })
+    );
   });
 
   test('builds the key without the user of an unauthenticated request', async () => {
@@ -455,6 +475,8 @@ describe('caching', () => {
           .header('access-control-allow-origin', request.headers.origin)
           .header('x-request-id', String(request.id))
           .header('etag', '"v1"')
+          .header('cache-control', 'private, max-age=60')
+          .header('vary', 'authorization')
           .send({ calls: handler() })
     );
     await app.ready();
@@ -470,12 +492,16 @@ describe('caching', () => {
 
     expect(cached.json()).toEqual({ calls: 1 });
     expect(cached.headers['etag']).toBe('"v1"');
+    expect(cached.headers['cache-control']).toBe('private, max-age=60');
+    expect(cached.headers['vary']).toBe('authorization');
     expect(cached.headers['content-type']).toMatch(/application\/json/);
     expect(cached.headers['access-control-allow-origin']).toBeUndefined();
     expect(cached.headers['x-request-id']).toBeUndefined();
     expect(Object.keys(store.values().next().value.headers).sort()).toEqual([
+      'cache-control',
       'content-type',
-      'etag'
+      'etag',
+      'vary'
     ]);
   });
 

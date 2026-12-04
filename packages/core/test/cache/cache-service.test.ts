@@ -11,6 +11,7 @@ import { stringify } from 'flatted';
 import { Cache as CoreCache } from '../../cache/cache';
 import { CacheService } from '../../cache/cache-service';
 import { context } from '../../context/context';
+import { runAs } from '../../context/auth-context';
 import { define } from '../../context/dependency-injection';
 import { InMemory } from '../../memory/in-memory';
 import { resetContext } from '../fixtures/context-fixture';
@@ -217,6 +218,21 @@ describe('cache-service', () => {
       });
 
       expect(key).toBe('route:42:GET:/api/posts:inv');
+    });
+
+    test('keys a user authenticated with an API key by the key too', () => {
+      const user = { id: 42 } as AuthUser;
+      const build = () =>
+        service.buildCacheKey({ baseKey: 'route', url: '/a', authUser: user });
+
+      const scoped = runAs(user, build, { apiKey: { id: 7 } });
+      const other = runAs({ id: 43 } as AuthUser, build, {
+        apiKey: { id: 7 }
+      });
+
+      expect(scoped).toBe('route:42~key7:/a:inv');
+      expect(other).toBe('route:42:/a:inv');
+      expect(runAs(user, build)).toBe('route:42:/a:inv');
     });
 
     test('hashes the request body', () => {

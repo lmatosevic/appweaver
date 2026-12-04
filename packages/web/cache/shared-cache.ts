@@ -28,14 +28,22 @@ export function assertSharedCache(modelName: string, routeName: string): void {
   }
 }
 
-/** The models a model includes in its responses, through every level of its relations. */
+/**
+ * The models a model includes in its responses, through every level of its relations, and the ones it counts, whose
+ * counts follow their policies too.
+ */
 function includedModels(modelName: string, seen = new Set<string>()): string[] {
   const relations = injectModel(modelName, false)?.config?.relations ?? {};
   for (const relation of Object.values(relations)) {
     const related = capitalize(relation.model);
-    if (relation.output?.type !== 'none' && !seen.has(related)) {
+    if (seen.has(related)) {
+      continue;
+    }
+    if (relation.output?.type !== 'none') {
       seen.add(related);
       includedModels(related, seen);
+    } else if (relation.output.count) {
+      seen.add(related);
     }
   }
   return [...seen];

@@ -1774,14 +1774,16 @@ The scopes:
 - `user`: an entry per user, the default of an authenticated route.
 - `shared`: an authenticated route answering every user alike, one entry for all of them, served to every user the
   route lets in. A resource route accepts it only when neither the policy of its model nor the one of a model its
-  responses include has `readRestrictions` or `checkAccess`, failing at startup otherwise; a virtual field reading the
+  responses include or count has `readRestrictions` or `checkAccess`, failing at startup otherwise; a virtual field reading the
   current user must not be on it either. On a custom route the application is the judge.
 
 The cache key of a resource route is built from the model, the route and the request (and the user in the `user`
-scope), so the invalidation of the model's writes reaches it. A cached response replays only the headers describing
-its payload (`content-type`, `content-disposition`, `content-language`, `etag`, `last-modified`); the others, such as
-the CORS origin or the rate limit counters, are set again for every request. A custom `key`, with `modelName` and
-`relations`, is an option of the `cache` of the custom routes of [`registerRoute`](#registerroute) only.
+scope, with the API key it authenticated with, whose scope may narrow its roles), so the invalidation of the model's
+writes reaches it. A cached response replays only the headers describing its payload (`content-type`,
+`content-disposition`, `content-language`, `etag`, `last-modified`, `cache-control`, `vary`); the others, such as the
+CORS origin or the rate limit counters, are set again for every request. A custom `key`, with `modelName` and
+`relations`, is an option of the `cache` of the custom routes of [`registerRoute`](#registerroute) only: it replaces
+the request in the key, never the scope (the user in the `user` scope) nor the models evicting the entry.
 
 ### Query route config (query, aggregate)
 

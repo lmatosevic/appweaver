@@ -633,6 +633,12 @@ registerRoute(handler, { permissions: ['report:read'], cache: { scope: 'shared',
 `skipInvalidation`, `cacheModelName` → `modelName`, `cacheRelations` → `relations`). A route setting only `cacheTTL`
 cached in 2.x, so it becomes `cache: { ttl }`.
 
+A custom `key` replaces the request in the key, no longer the whole key: the entry keeps its scope (the user in the
+`user` scope) and the models of `modelName` and `relations` still evict it, which a 2.x `cacheKey` dropped. An entry
+of the `user` scope is kept per user and API key, and a cached response replays its `cache-control` and `vary`
+headers too. A `shared` scope also fails at startup on a policy with `readRestrictions` or `checkAccess` of a model
+the responses only count (`output: { type: 'none', count: true }`).
+
 ## 16. Forced 2FA
 
 **What changed** (V3-WEB-02, D6, F12): with `security.account.2fa.forced`, a user without a method of their own was
