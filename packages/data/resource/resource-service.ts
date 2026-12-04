@@ -10,6 +10,7 @@ import {
   countFieldName,
   createLogger,
   Database,
+  DatabaseType,
   defaultScalarValue,
   distanceFieldName,
   ErrorCode,
@@ -316,16 +317,20 @@ export abstract class ResourceService<
     let count: number | undefined;
     try {
       if (totalCount) {
-        // One record past the limit tells whether the count stopped at it. In
-        // the order of the page, since the implicit order by id of a bounded
-        // count keeps the database from stopping at the limit along the index
-        // of the sort (SQLite reads every match, then sorts them)
+        // One record past the limit tells whether the count stopped at it. On
+        // SQLite in the order of the page, whose index lets it stop at the
+        // limit where the implicit order by id reads every match and sorts
+        // them; elsewhere by id, along the primary key, since a sort without
+        // an index would order every match
+        const ordered =
+          resolveDatabaseType(databaseConfig.TYPE, databaseConfig.URL) ===
+          DatabaseType.Sqlite;
         [resources, count] = await this._db.client().$transaction([
           findMany,
           this._client.count({
             where: { ...query },
             take: countLimit + 1,
-            orderBy
+            ...(ordered ? { orderBy } : {})
           })
         ]);
       } else {

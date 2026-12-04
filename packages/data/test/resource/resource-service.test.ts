@@ -334,6 +334,17 @@ describe('resource-service', () => {
       }
     });
 
+    test('counts in the order of the primary key out of SQLite', async () => {
+      configOverrides.DATABASE_TYPE = DatabaseType.PostgreSQL;
+      try {
+        await service.query({ totalCount: true, sort: '-title' });
+
+        expect(db.lastQuery('count').args.orderBy).toBeUndefined();
+      } finally {
+        delete configOverrides.DATABASE_TYPE;
+      }
+    });
+
     test('refuses an offset page beyond resource.maxOffset', async () => {
       configOverrides.RESOURCE_MAX_OFFSET = 100;
       try {
