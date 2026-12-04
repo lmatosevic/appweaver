@@ -258,6 +258,9 @@ interfaces of `@appweaver/common`, called in this order:
 | `onShutdown()` | `OnShutdown` | First when the application stops, before any service is destroyed, i.e. to stop serving requests.                    |
 | `onDestroy()`  | `OnDestroy`  | Last when the application stops, after every `onShutdown`, to release the resources.                                 |
 
+The services are destroyed before the drivers of the contracts (the queue, the database, ...), so the last writes of
+an `onDestroy` reach them; the hooks of one group run at once.
+
 The HTTP server is such a service: `HttpServer` of the `@appweaver/web` module listens in `onReady` and closes in
 `onShutdown`, finishing the requests in flight before any service is destroyed.
 

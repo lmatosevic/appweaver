@@ -1,6 +1,7 @@
 import { LIFECYCLE } from '@appweaver/common';
 import { LifecycleManager } from '../../app/lifecycle-manager';
-import { define } from '../../context/dependency-injection';
+import { context } from '../../context/context';
+import { define, inject } from '../../context/dependency-injection';
 import { HealthService } from '../../health/health-service';
 import { resetContext } from '../fixtures/context-fixture';
 
@@ -63,6 +64,47 @@ describe('lifecycle-manager', () => {
 
       expect(created).toEqual(['Database']);
       expect(calls).toEqual(['Database.onInit', 'Database.onDestroy']);
+    });
+  });
+
+  describe('destroy', () => {
+    test('destroys the services before the drivers they write to', async () => {
+      class Queue {
+        static [LIFECYCLE] = true;
+
+        public closed = false;
+
+        public async onDestroy() {
+          await Promise.resolve();
+          this.closed = true;
+          calls.push('Queue.onDestroy');
+        }
+      }
+      class Audit {
+        static [LIFECYCLE] = true;
+
+        public async onDestroy() {
+          // A final flush, writing to the queue
+          await new Promise((resolve) => setImmediate(resolve));
+          calls.push(`Audit.onDestroy, queue closed: ${inject(Queue).closed}`);
+        }
+      }
+      define(Queue, 'Queue');
+      define(Audit);
+      context.modules.providers.set('Queue', 'memory');
+      const manager = new Manager();
+      inject(Queue);
+      inject(Audit);
+
+      await manager.init();
+      await manager.destroy();
+
+      expect(calls).toEqual([
+        'Database.onInit',
+        'Database.onDestroy',
+        'Audit.onDestroy, queue closed: false',
+        'Queue.onDestroy'
+      ]);
     });
   });
 

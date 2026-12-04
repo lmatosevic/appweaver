@@ -492,6 +492,45 @@ describe('audit-service', () => {
       ]);
     });
 
+    test('records the states of a record as they were, whatever changes them later', async () => {
+      const current = { id: 1, title: 'B', tags: ['x'] };
+      service.recordChange('Post', 'update', { id: 1, title: 'A' }, current);
+      current.title = 'C';
+      current.tags.push('y');
+
+      await service.flush();
+
+      expect(written('AuditChange')[0].diff).toEqual({
+        title: { from: 'A', to: 'B' }
+      });
+    });
+
+    test('counts the changes of the entries in the buffer, and keeps the first ones of a request', async () => {
+      configOverrides.AUDIT_MAX_BUFFER = 3;
+      configOverrides.AUDIT_BATCH_SIZE = 10;
+      service.record({ category: 'custom', action: 'dropped' });
+      service.open('req-1');
+      runInRequestScope({ source: 'http', auditId: 'req-1' }, () => {
+        for (let id = 1; id <= 4; id++) {
+          service.recordChange('Post', 'create', undefined, {
+            id,
+            title: `${id}`
+          });
+        }
+      });
+      service.close('req-1', { category: 'write', action: 'create' });
+      await service.flush();
+
+      expect(written('AuditLog')).toEqual([
+        expect.objectContaining({ action: 'create' })
+      ]);
+      expect(written('AuditChange').map((row) => row.resourceId)).toEqual([
+        '1',
+        '2',
+        '3'
+      ]);
+    });
+
     test('keeps the entry of a request whose update changed nothing, without the change', async () => {
       service.open('req-1');
       runInRequestScope({ source: 'http', auditId: 'req-1' }, () =>
