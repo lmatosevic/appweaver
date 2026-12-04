@@ -180,6 +180,51 @@ describe('resource-service', () => {
     });
   });
 
+  describe('relation filters', () => {
+    test('match the related records the policy of their model lets the user read only', async () => {
+      createModel(
+        {
+          name: 'User',
+          scalars: { email: { type: 'string' } },
+          relations: {
+            posts: { model: 'Post', type: 'oneToMany', mappedBy: 'author' }
+          }
+        },
+        true
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { status: { type: 'string' } },
+          relations: {
+            author: { model: 'User', type: 'manyToOne', mappedBy: 'posts' }
+          }
+        },
+        true
+      );
+      linkModels();
+      class PublishedPostService extends PostService {
+        protected async readRestrictions() {
+          return { status: 'Published' };
+        }
+      }
+      const posts = new PublishedPostService();
+      context.resource.services.set('Post', posts);
+      db.setResult('Post', 'findMany', []);
+
+      // The drafts of the author of a published post cannot be told apart by a filter
+      await posts.query({
+        filter: { author: { posts: { _some: { status: 'Draft' } } } }
+      });
+
+      expect(JSON.stringify(db.lastQuery('findMany').args.where)).toContain(
+        JSON.stringify({
+          some: { AND: [{ status: 'Draft' }, { status: 'Published' }] }
+        })
+      );
+    });
+  });
+
   describe('find', () => {
     test('queries the record by id and returns it', async () => {
       db.setResult('Post', 'findFirst', { id: 1, title: 'First' });

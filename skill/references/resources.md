@@ -1976,7 +1976,9 @@ Every policy callback may be `async` (return a promise), e.g. to look up a team 
 The `readRestrictions` of a model also apply where another model includes its records (`output.type: 'always'` or
 `'single'`), called with the `query` action: a list relation and its count read only the records they let the user
 read, and a single relation they hide is `null` (matched in memory, or with one query per related model for a
-relation filter). Its `checkAccess` is not called for the included records.
+relation filter). Its `checkAccess` is not called for the included records. A filter through a relation matches the
+records they let the user read only, at every level: `author.posts._some.status` quantifies over the posts the user
+reads, so it cannot tell the hidden ones apart, and `_every` holds for those.
 
 ### File policy
 

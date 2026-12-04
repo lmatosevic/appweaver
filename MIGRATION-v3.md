@@ -589,10 +589,12 @@ readRestrictions: (user) => (user ? null : { status: 'Published' });
 **What changed** (V3-DATA-12, F57): a relation a response includes (`output.type: 'always'` or `'single'`) reads only
 the related records the `readRestrictions` of their model's policy let the user read, called with the `query` action.
 A list relation and its count leave the others out, and a single relation the policy hides is `null`. Before, only
-the soft deleted records were left out, so a model including another one read past its policy.
+the soft deleted records were left out, so a model including another one read past its policy. A filter through a
+relation matches only those records too, at every level of the filter (`author.posts._some.status: 'Draft'` no longer
+tells the drafts of an author apart).
 
 **Who is affected**: clients reading a relation whose model has `readRestrictions`, i.e. the comments of a post an
-anonymous user cannot read, which now come with `post: null`.
+anonymous user cannot read, which now come with `post: null`, and clients filtering by such a relation.
 
 **Steps**: none, unless a client relied on the hidden records: let the policy of the related model allow them, or
 read them through a route of their own.

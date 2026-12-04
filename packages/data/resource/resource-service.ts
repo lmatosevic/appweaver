@@ -50,7 +50,8 @@ import { arePoliciesSkipped } from '../utils/policy-util';
 import {
   hideRestrictedRelations,
   InclusionRestrictions,
-  restrictInclusions
+  restrictInclusions,
+  restrictRelationFilters
 } from './utils/inclusion-util';
 import { liveRecordFilter } from '../utils/model-util';
 import { projectReadRecord } from '../utils/virtual-util';
@@ -1310,11 +1311,7 @@ export abstract class ResourceService<
     if (arePoliciesSkipped()) {
       return { include, restrictions: new Map() };
     }
-    return restrictInclusions(include, this._client.name, async (model) =>
-      (
-        injectService(model, false) as ResourceService | undefined
-      )?.inclusionRestrictions?.()
-    );
+    return restrictInclusions(include, this._client.name, relatedRestrictions);
   }
 
   /**
@@ -1439,10 +1436,15 @@ export abstract class ResourceService<
       this._client.name
     );
     spatial?.distances.forEach((byId, field) => distances?.set(field, byId));
-    const mappedFilter = mapQueryFilter(
-      spatial?.filter ?? filter,
-      this._client.name
-    );
+    // A relation filter matches the related records their policies let the user read only
+    const mapped = mapQueryFilter(spatial?.filter ?? filter, this._client.name);
+    const mappedFilter = arePoliciesSkipped()
+      ? mapped
+      : await restrictRelationFilters(
+          mapped,
+          this._client.name,
+          relatedRestrictions
+        );
 
     return {
       AND: [mappedFilter, textSearch, restrictions, ...this.liveFilters()]
@@ -2071,6 +2073,15 @@ function setDistances(resources: any[], distances: SpatialDistances): void {
       }
     }
   }
+}
+
+/** The read restrictions of a related model for the current user, those of its `query` action. */
+async function relatedRestrictions(
+  modelName: string
+): Promise<Record<string, any> | undefined> {
+  return (
+    injectService(modelName, false) as ResourceService | undefined
+  )?.inclusionRestrictions?.();
 }
 
 /** The model delegate of a Prisma client, or of the client of a transaction, by its model key. */
