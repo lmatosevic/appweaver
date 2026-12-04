@@ -153,10 +153,10 @@ import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'Product',
+  actions: ['find', 'query', 'create', 'update', 'replace'], // no delete route
   find: { cache: true, roles: ['Admin', 'User'], rateLimit: { max: 100 } },
   query: { cache: { ttl: 5000 } },
-  create: { permissions: ['product:create'] },
-  delete: { exclude: true }
+  create: { permissions: ['product:create'] }
 });
 ```
 

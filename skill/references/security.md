@@ -251,10 +251,8 @@ import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'ApiKey',
-  defaults: { auth: ['jwt'], roles: ['Developer'] },
-  replace: { exclude: true },
-  aggregate: { exclude: true },
-  export: { exclude: true }
+  actions: ['find', 'query', 'create', 'update', 'delete'],
+  defaults: { auth: ['jwt'], roles: ['Developer'] }
 });
 ```
 

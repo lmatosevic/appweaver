@@ -183,11 +183,8 @@ export default createService({ modelName: 'AuditLog' });
 // routes.ts: read-only, for the admins, reading the audit log left out of it
 export default createRoutes({
   modelName: 'AuditLog',
-  defaults: { roles: ['Admin'], audit: false },
-  create: { exclude: true },
-  update: { exclude: true },
-  delete: { exclude: true },
-  export: { exclude: true }
+  actions: ['find', 'query'],
+  defaults: { roles: ['Admin'], audit: false }
 });
 
 // policy.ts: append-only, so no service call changes the history either
