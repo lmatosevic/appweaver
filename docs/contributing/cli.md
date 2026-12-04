@@ -87,7 +87,8 @@ weaver doctor [--no-database] [--json]
 
 `doctor/doctor-checks.ts` holds the checks that read files only (`checkRuntime`, `checkPackages`, `checkEnvFile`,
 `checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
-since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`). A
+since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`, and
+`sql-migrations`, with `pendingSqlMigrations` of `migrate/sql-migrations.ts`, the dry run of the SQL migrations). A
 check returns `{ name, status: 'pass' | 'warn' | 'fail', message, hint }`; only a `fail` sets the exit code. A new
 check is a function of the first file when it reads files only. `checkSkill` compares every file of the skill with
 `outdatedSkillFiles` of `@appweaver/skill`, in the `AGENT_DIRS` the package lists, the list `weaver skill sync` writes

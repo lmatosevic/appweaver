@@ -124,17 +124,19 @@ weaver doctor [--no-database] [--json]
 Checks the project and prints each check as `ok`, `warn` or `FAIL`, with the command fixing it. It exits with 1 when a
 check fails, so an agent or a CI step runs it first:
 
-| Check        | Fails or warns when                                                                                  |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `runtime`    | Node is older than 24.7 (Bun passes)                                                                 |
-| `packages`   | an `@appweaver/*` package of `package.json` is not installed (fail), or they differ in version       |
-| `env`        | the project has a `.env.example` but no `.env`                                                       |
-| `config`     | the application fails to load, or a config section is invalid (fail)                                 |
-| `generated`  | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file |
-| `migrations` | with `@appweaver/data`: migrations are pending, or the status fails; `--no-database` skips it        |
-| `skill`      | a file of the skill (`SKILL.md`, `GUIDELINES.md`, `references/`) differs from `@appweaver/skill`     |
+| Check            | Fails or warns when                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `runtime`        | Node is older than 24.7 (Bun passes)                                                                  |
+| `packages`       | an `@appweaver/*` package of `package.json` is not installed (fail), or they differ in version        |
+| `env`            | the project has a `.env.example` but no `.env`                                                        |
+| `config`         | the application fails to load, or a config section is invalid (fail)                                  |
+| `generated`      | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file  |
+| `migrations`     | with `@appweaver/data`: migrations are pending, or the status fails; `--no-database` skips it         |
+| `sql-migrations` | with `@appweaver/data`: SQL migrations are pending (warn), or one changed after it was applied (fail) |
+| `skill`          | a file of the skill (`SKILL.md`, `GUIDELINES.md`, `references/`) differs from `@appweaver/skill`      |
 
-`--json` prints the checks as `[{ name, status, message, hint }]`.
+`--no-database` skips both migration checks, which connect to the database. `--json` prints the checks as
+`[{ name, status, message, hint }]`.
 
 ---
 

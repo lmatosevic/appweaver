@@ -4,6 +4,7 @@ import { Command } from 'commander';
 import { configSections } from '@appweaver/common';
 import { readConfigReport } from '../config/config-report';
 import { planMigrations } from '../migrate/plan-migrations';
+import { pendingSqlMigrations } from '../migrate/sql-migrations';
 import { JSON_OPTION_DESCRIPTION, printJson } from '../utils/output-util';
 import { importPackage } from '../utils/package-util';
 import {
@@ -84,6 +85,7 @@ export async function runDoctor(
           path.resolve(projectDir, databaseConfig.MIGRATIONS_DIR_PATH)
         )
       );
+      results.push(await checkSqlMigrations());
     }
   }
 
@@ -163,6 +165,37 @@ async function checkMigrations(migrationsDir: string): Promise<CheckResult> {
     message: `The migration status failed: ${plan.output.split('\n')[0]}`,
     hint: 'Check database.url, or run weaver doctor --no-database'
   };
+}
+
+/** Reads the SQL migrations `weaver migrate` would apply after the Prisma ones. */
+async function checkSqlMigrations(): Promise<CheckResult> {
+  const name = 'sql-migrations';
+  try {
+    const { pending, changed } = await pendingSqlMigrations('doctor');
+    if (changed.length > 0) {
+      return {
+        name,
+        status: 'fail',
+        message: `Changed after they were applied: ${changed.join(', ')}`,
+        hint: 'Revert them and add a new SQL migration, or run weaver migrate --fix-checksums'
+      };
+    }
+    return pending.length > 0
+      ? {
+          name,
+          status: 'warn',
+          message: `${pending.length} pending: ${pending.join(', ')}`,
+          hint: 'Run weaver migrate (weaver migrate --dry-run prints their SQL)'
+        }
+      : { name, status: 'pass', message: 'No pending SQL migrations' };
+  } catch (error) {
+    return {
+      name,
+      status: 'warn',
+      message: `The SQL migration status failed: ${(error as Error).message.split('\n')[0]}`,
+      hint: 'Check database.url and database.sqlDirPath, or run weaver doctor --no-database'
+    };
+  }
 }
 
 /** Loads the `@appweaver/skill` of the project, `undefined` without it. */

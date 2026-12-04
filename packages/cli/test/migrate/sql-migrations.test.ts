@@ -11,7 +11,10 @@ jest.mock('@appweaver/data/internal', () => ({
 }));
 
 import { configOverrides } from '@appweaver/common';
-import { runSqlMigrations } from '../../migrate/sql-migrations';
+import {
+  pendingSqlMigrations,
+  runSqlMigrations
+} from '../../migrate/sql-migrations';
 
 describe('runSqlMigrations', () => {
   const file = (name: string) => ({ name, sql: `SELECT '${name}';\n` });
@@ -70,5 +73,36 @@ describe('runSqlMigrations', () => {
 
     expect(await runSqlMigrations()).toBe(1);
     expect(error).toHaveBeenCalledWith('The SQL migration 1_a failed: oops');
+  });
+
+  describe('pendingSqlMigrations', () => {
+    test('reads the pending and the changed files with the migration URL, applying none', async () => {
+      apply.mockImplementation(async () => {
+        expect(configOverrides.DATABASE_URL).toBe(
+          'postgresql://owner@localhost/db'
+        );
+        return { applied: [file('2_b')], fixed: [file('1_a')] };
+      });
+
+      expect(await pendingSqlMigrations('doctor')).toEqual({
+        pending: ['2_b'],
+        changed: ['1_a']
+      });
+      expect(apply).toHaveBeenCalledWith({ dryRun: true, fixChecksums: true });
+      expect(configOverrides.DATABASE_URL).toBe(
+        'postgresql://app@localhost/db'
+      );
+    });
+
+    test('throws the error of the status', async () => {
+      apply.mockRejectedValueOnce(new Error('unreachable'));
+
+      await expect(pendingSqlMigrations('doctor')).rejects.toThrow(
+        'unreachable'
+      );
+      expect(configOverrides.DATABASE_URL).toBe(
+        'postgresql://app@localhost/db'
+      );
+    });
   });
 });
