@@ -9,9 +9,24 @@ const ascii = (head: Buffer, offset: number, text: string) =>
   head.subarray(offset, offset + text.length).toString('latin1') === text;
 const bytes = (head: Buffer, values: number[], offset = 0) =>
   values.every((value, index) => head[offset + index] === value);
+
+// The major brand and the compatible brands of an ISO media file (MP4, HEIF, AVIF)
+function ftypBrands(head: Buffer): string[] {
+  if (!ascii(head, 4, 'ftyp')) {
+    return [];
+  }
+  const end = Math.min(head.readUInt32BE(0), head.length);
+  const brands = [head.subarray(8, 12).toString('latin1')];
+  for (let offset = 16; offset + 4 <= end; offset += 4) {
+    brands.push(head.subarray(offset, offset + 4).toString('latin1'));
+  }
+  return brands;
+}
 const ftyp = (head: Buffer, brands: string[]) =>
-  ascii(head, 4, 'ftyp') &&
-  brands.includes(head.subarray(8, 12).toString('latin1'));
+  ftypBrands(head).some((brand) => brands.includes(brand));
+
+// The sizes of the DIB headers a BMP starts with, which a text starting with "BM" lacks
+const BMP_HEADER_SIZES = [12, 40, 52, 56, 64, 108, 124];
 
 // The signatures of the types an upload is told by, the more specific first
 const SIGNATURES: Signature[] = [
@@ -31,9 +46,17 @@ const SIGNATURES: Signature[] = [
   { type: 'image/avif', test: (h) => ftyp(h, ['avif', 'avis']) },
   {
     type: 'image/heic',
-    test: (h) => ftyp(h, ['heic', 'heix', 'heim', 'heis', 'mif1', 'msf1'])
+    test: (h) => ftyp(h, ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx'])
   },
-  { type: 'image/bmp', test: (h) => ascii(h, 0, 'BM') && h.length >= 26 },
+  { type: 'image/heif', test: (h) => ftyp(h, ['mif1', 'msf1', 'miaf']) },
+  {
+    type: 'image/bmp',
+    test: (h) =>
+      ascii(h, 0, 'BM') &&
+      h.length >= 18 &&
+      h.readUInt32LE(6) === 0 &&
+      BMP_HEADER_SIZES.includes(h.readUInt32LE(14))
+  },
   {
     type: 'image/tiff',
     test: (h) =>
@@ -43,20 +66,39 @@ const SIGNATURES: Signature[] = [
   { type: 'application/zip', test: (h) => bytes(h, [0x50, 0x4b, 0x03, 0x04]) },
   { type: 'application/gzip', test: (h) => bytes(h, [0x1f, 0x8b]) },
   { type: 'video/quicktime', test: (h) => ftyp(h, ['qt  ']) },
+  { type: 'audio/mp4', test: (h) => ftyp(h, ['M4A ', 'M4B ']) },
   { type: 'video/mp4', test: (h) => ascii(h, 4, 'ftyp') },
-  { type: 'video/webm', test: (h) => bytes(h, [0x1a, 0x45, 0xdf, 0xa3]) },
+  {
+    type: 'video/webm',
+    test: (h) =>
+      bytes(h, [0x1a, 0x45, 0xdf, 0xa3]) && h.includes('webm', 4, 'latin1')
+  },
+  {
+    type: 'video/x-matroska',
+    test: (h) => bytes(h, [0x1a, 0x45, 0xdf, 0xa3])
+  },
   {
     type: 'audio/wav',
     test: (h) => ascii(h, 0, 'RIFF') && ascii(h, 8, 'WAVE')
   },
   { type: 'audio/ogg', test: (h) => ascii(h, 0, 'OggS') },
   {
+    // An ID3 tag, or the sync word of an MPEG audio frame of a layer (FF FB, FF F3, FF F2, ...)
     type: 'audio/mpeg',
-    test: (h) => ascii(h, 0, 'ID3') || bytes(h, [0xff, 0xfb])
+    test: (h) =>
+      ascii(h, 0, 'ID3') ||
+      (h[0] === 0xff &&
+        (h[1] & 0xe0) === 0xe0 &&
+        (h[1] & 0x18) !== 0x08 &&
+        (h[1] & 0x06) !== 0)
   },
   {
+    // A DOS header pointing to the header of a Windows executable
     type: 'application/x-msdownload',
-    test: (h) => ascii(h, 0, 'MZ')
+    test: (h) =>
+      ascii(h, 0, 'MZ') &&
+      h.length >= 0x40 &&
+      ascii(h, h.readUInt32LE(0x3c), 'PE\0\0')
   },
   {
     type: 'application/x-executable',
@@ -64,30 +106,56 @@ const SIGNATURES: Signature[] = [
   }
 ];
 
+// The optional XML declaration and comments markup may start with
+const PROLOG = String.raw`^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*`;
+
 // The markup a browser renders, told from the text at the start of a file
 const MARKUP: Signature[] = [
   {
     type: 'text/html',
     test: (h) =>
-      /^<!doctype html|^<html|^<head|^<body|^<script|^<iframe/.test(text(h))
+      new RegExp(
+        `${PROLOG}<(!doctype html|html|head|body|script|iframe)\\b`
+      ).test(text(h))
   },
   {
     type: 'image/svg+xml',
-    test: (h) => /^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg/.test(text(h))
+    test: (h) => new RegExp(`${PROLOG}<svg\\b`).test(text(h))
   }
 ];
 
-// The declared types a container of another type holds, i.e. a Word document being a ZIP archive
-const CONTAINERS: Record<string, RegExp> = {
-  'application/zip':
-    /^application\/(vnd\.openxmlformats-officedocument\.|vnd\.oasis\.opendocument\.|epub\+zip|java-archive|x-zip|zip)/,
-  'application/gzip': /^application\/(x-)?(gzip|tar\+gzip|x-gtar)/,
-  'video/mp4': /^(video|audio)\/(mp4|x-m4v|x-m4a|3gpp)/,
-  'audio/mpeg': /^audio\/(mpeg|mp3)/,
+// The contents a browser could run, and the declared types each may come with
+const DANGEROUS: Record<string, RegExp> = {
+  'text/html': /^(text\/html|application\/xhtml\+xml)$/,
+  'image/svg+xml': /^image\/svg\+xml$/,
   'application/x-msdownload':
-    /^application\/(x-msdownload|vnd\.microsoft\.portable-executable|octet-stream)/,
-  'application/x-executable': /^application\/(x-executable|x-elf|octet-stream)/
+    /^application\/(x-msdownload|vnd\.microsoft\.portable-executable|x-msdos-program|x-dosexec)$/,
+  'application/x-executable':
+    /^application\/(x-executable|x-elf|x-sharedlib|x-pie-executable)$/
 };
+
+// The other names a client may declare a type with
+const ALIASES: Record<string, string> = {
+  'image/jpg': 'image/jpeg',
+  'image/pjpeg': 'image/jpeg',
+  'image/x-png': 'image/png',
+  'image/x-ms-bmp': 'image/bmp',
+  'image/x-bmp': 'image/bmp',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/vnd.wave': 'audio/wav',
+  'audio/mp3': 'audio/mpeg',
+  'audio/x-mp3': 'audio/mpeg',
+  'audio/mpeg3': 'audio/mpeg',
+  'audio/x-mpeg': 'audio/mpeg',
+  'application/x-pdf': 'application/pdf',
+  'application/x-zip-compressed': 'application/zip',
+  'application/x-gzip': 'application/gzip'
+};
+
+// The text types, whose first bytes may look like a binary signature (a CSV starting with "BM")
+const TEXT =
+  /^(text\/|application\/(json|xml|csv|ndjson|x-ndjson|yaml|x-yaml|javascript|sql)$|application\/[\w.-]+\+(json|xml)$)/;
 
 function text(head: Buffer): string {
   return head
@@ -110,10 +178,10 @@ export function sniffContentType(head: Buffer): string | undefined {
 }
 
 /**
- * The type an upload is stored with: the one its content shows, or the declared one when the content holds that type
- * (a Word document in a ZIP signature) or shows none, the content's one for a declared `application/octet-stream`. A
- * declared type with a known signature the content lacks, or a
- * content showing another type, is a mismatch.
+ * The type an upload is stored with: its declared type under its usual name (`image/jpg` as `image/jpeg`), or the
+ * content's type for a declared `application/octet-stream`. Only a content a browser could run under another declared
+ * type is a mismatch: markup (HTML, SVG) or an executable. A text type is checked for markup only, so its first bytes
+ * looking like a binary signature never reject it.
  *
  * @param {string} declared - The type the client declared.
  * @param {Buffer} head - The first bytes of the file.
@@ -123,21 +191,19 @@ export function resolveContentType(
   declared: string,
   head: Buffer
 ): { type: string; mismatch: boolean } {
-  const normalized = declared.split(';')[0].trim().toLowerCase();
-  const sniffed = sniffContentType(head);
+  const base = declared.split(';')[0].trim().toLowerCase();
+  const normalized = ALIASES[base] ?? base;
+  const sniffed = TEXT.test(normalized)
+    ? MARKUP.find(({ test }) => test(head))?.type
+    : sniffContentType(head);
   // A client declaring no type in particular gets the one of the content
-  if (sniffed && (!normalized || normalized === 'application/octet-stream')) {
-    return { type: sniffed, mismatch: false };
+  if (!normalized || normalized === 'application/octet-stream') {
+    return { type: sniffed ?? normalized, mismatch: false };
   }
-  if (!sniffed) {
-    // Only a type without a signature (a text, a JSON document) may come without one
-    const claimed = SIGNATURES.some(({ type }) => type === normalized);
-    return { type: normalized, mismatch: claimed && head.length > 0 };
+  if (sniffed && DANGEROUS[sniffed]?.test(normalized) === false) {
+    return { type: sniffed, mismatch: true };
   }
-  if (sniffed === normalized || CONTAINERS[sniffed]?.test(normalized)) {
-    return { type: normalized, mismatch: false };
-  }
-  return { type: sniffed, mismatch: true };
+  return { type: normalized, mismatch: false };
 }
 
 /**

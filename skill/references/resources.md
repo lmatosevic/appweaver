@@ -761,11 +761,14 @@ const config = {
 | `image`                 | ImageConfig            | Image compression and resize settings. Only applies to image MIME types (excluding GIF).                                                                                                    |
 | `versions`              | false \| object        | Previous versions kept with `storage.versions.enabled`, `false` for none, `{ maxCount, maxAge }` overriding the config ([File versions](./storage.md#file-versions)).                       |
 
-The type of an upload is read from its first bytes, never taken from the client alone: a content whose signature
-contradicts its declared type (an HTML page or an SVG image declared `image/png`, a text declared `application/pdf`)
-is rejected with `FILE_UNSUPPORTED_TYPE`, a declared `application/octet-stream` takes the type of its content, and a
-type the content holds keeps its declared name (a Word document in its ZIP signature). The `mimeType` of the field is
-checked against that type. A content without a signature (a text, a JSON or CSV file) keeps its declared type.
+The first bytes of an upload are checked against its declared type for a content a browser could run: an HTML page or
+an SVG image declared as anything else (`image/png`, `text/plain`, `application/xml`), or a Windows or ELF executable
+declared as anything but an executable, is rejected with `FILE_UNSUPPORTED_TYPE`. Any other content keeps its declared
+type, under its usual name (`image/jpg` as `image/jpeg`, `audio/x-wav` as `audio/wav`, `audio/mp3` as `audio/mpeg`),
+whether its first bytes show that type, another harmless one or none (an MP3 without an ID3 tag, a WebM declared
+`audio/webm`). A text type (`text/*`, JSON, XML, CSV) is checked for markup only, so a CSV starting with `BM` is never
+taken for a BMP image. A declared `application/octet-stream` takes the type its content shows. The `mimeType` of the
+field is checked against the stored type.
 
 #### Available namePattern variables
 

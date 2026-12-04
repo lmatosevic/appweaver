@@ -808,7 +808,7 @@ export class FileService {
 
     const policy = this.getFilePolicy(client.name, data.fieldName);
 
-    // The type is the one the content shows, never the one a client merely declares (an HTML page named a PNG)
+    // A content a browser could run is never stored under another declared type (an HTML page named a PNG)
     const { head, stream } = await peekStream(data.stream);
     const contentType = resolveContentType(data.mimeType, head);
     if (contentType.mismatch) {
