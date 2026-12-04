@@ -1,5 +1,6 @@
 import fastify from 'fastify';
 import { fastifyRequestContext } from '@fastify/request-context';
+import fastifyStatic from '@fastify/static';
 import { AsyncResource } from 'node:async_hooks';
 import { configOverrides, ErrorCode } from '@appweaver/common';
 import { runInAuthContext } from '@appweaver/core';
@@ -49,6 +50,7 @@ describe('request-timeout', () => {
     delete configOverrides.SERVER_REQUEST_TIMEOUT;
     delete configOverrides.SERVER_TRANSFER_TIMEOUT;
     delete configOverrides.SERVER_STATIC_ENABLED;
+    delete configOverrides.SERVER_STATIC_ROUTE_PREFIX;
   });
 
   describe('requestTimeoutOptions', () => {
@@ -99,23 +101,37 @@ describe('request-timeout', () => {
       expect(timeouts.get('/default')).toBeUndefined();
     });
 
-    test('gives the static files server.transferTimeout', async () => {
-      configOverrides.SERVER_TRANSFER_TIMEOUT = 120_000;
-      await start((s) => {
-        s.get('/public/*', slow(1));
-        s.get('/publication', slow(1));
-      });
+    test.each([
+      ['/public', '/public*'],
+      ['/public/', '/public/*'],
+      ['/', '/*']
+    ])(
+      'gives the static files of %s server.transferTimeout, and them only',
+      async (prefix, route) => {
+        configOverrides.SERVER_TRANSFER_TIMEOUT = 120_000;
+        configOverrides.SERVER_STATIC_ROUTE_PREFIX = prefix;
+        await start((s) => {
+          s.register(fastifyStatic, {
+            root: __dirname,
+            prefix,
+            prefixAvoidTrailingSlash: true
+          });
+          s.get('/publication', slow(1));
+          s.get('/public/report', slow(1));
+        });
 
-      expect(timeouts.get('/public/*')).toBe(120_000);
-      expect(timeouts.get('/publication')).toBeUndefined();
-      expect(transferTimeout()).toBe(120_000);
-    });
+        expect(timeouts.get(route)).toBe(120_000);
+        expect(timeouts.get('/publication')).toBeUndefined();
+        expect(timeouts.get('/public/report')).toBeUndefined();
+        expect(transferTimeout()).toBe(120_000);
+      }
+    );
 
-    test('leaves the static prefix alone when the static files are off', async () => {
+    test('leaves the static route alone when the static files are off', async () => {
       configOverrides.SERVER_STATIC_ENABLED = false;
-      await start((s) => s.get('/public/*', slow(1)));
+      await start((s) => s.get('/public*', slow(1)));
 
-      expect(timeouts.get('/public/*')).toBeUndefined();
+      expect(timeouts.get('/public*')).toBeUndefined();
     });
   });
 });
