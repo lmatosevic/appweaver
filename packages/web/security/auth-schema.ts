@@ -192,7 +192,9 @@ export const exchangeTokenSchema = {
       ErrorCode.AuthUserNotFound,
       ErrorCode.AuthPasswordRequired,
       ErrorCode.AuthInvalidCredentials,
-      ErrorCode.OAuth2AccountConflict
+      ErrorCode.OAuth2AccountConflict,
+      // The session of the tokens is kept in the Memory, which the rate limit uses too
+      ErrorCode.MemoryUnavailable
     )
   },
   body: createSchemaModel(ExchangeTokenRequest)
