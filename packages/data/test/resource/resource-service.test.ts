@@ -1775,6 +1775,31 @@ describe('resource-service', () => {
       expect(data).not.toHaveProperty('secret');
     });
 
+    test('resets only the fields the view of the call writes', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: {
+            title: { type: 'string' },
+            status: { type: 'string', default: 'draft' },
+            summary: { type: 'string', required: false }
+          },
+          views: { editor: { write: { pick: ['title', 'summary'] } } }
+        },
+        true
+      );
+      linkModels();
+
+      await runInView('Post', 'editor', () =>
+        service.replace(1, { title: 'Replaced' })
+      );
+
+      expect(db.lastQuery('update').args.data).toEqual({
+        title: 'Replaced',
+        summary: null
+      });
+    });
+
     test('leaves an optional relation left out untouched', async () => {
       defineArticle();
 

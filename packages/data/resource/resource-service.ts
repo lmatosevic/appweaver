@@ -85,7 +85,7 @@ import {
   truncateToUnit
 } from './utils/aggregate-util';
 import { assertVersion } from './utils/version-util';
-import { viewPolicy } from './view-scope';
+import { callModel, viewPolicy } from './view-scope';
 import {
   aggregateDialect,
   aggregateStatement,
@@ -1105,14 +1105,15 @@ export abstract class ResourceService<
    * or to null when it is optional. A required field without a default value,
    * which the request validation of the PUT route never lets a request leave
    * out, is left untouched, and so are the hidden fields, the fields the
-   * `update` option of the model excludes, the virtual fields, and the
-   * relations.
+   * `update` option of the model (or the view of the call) excludes, the
+   * virtual fields, and the relations.
    *
    * @param {Object} data The data of the replacement.
    * @return {Object} A shallow copy of the data, with the missing fields set.
    */
   protected replacementData(data: Replace): Update {
-    const resourceModel = injectModel(this._client.name);
+    // A replacement through a view replaces the fields the view writes, never the ones outside of it
+    const resourceModel = callModel(this._client.name);
     const scalars = resourceModel.config.scalars ?? {};
     const fields = extractSchemaProperties(resourceModel.replaceOneModel) ?? {};
     const replacement = { ...data } as Record<string, unknown>;

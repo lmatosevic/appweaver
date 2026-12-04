@@ -1,6 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { capitalize, ResourcePolicyConfig } from '@appweaver/common';
-import { injectPolicy } from '@appweaver/core';
+import {
+  capitalize,
+  ResourceModel,
+  ResourcePolicyConfig
+} from '@appweaver/common';
+import { injectModel, injectPolicy } from '@appweaver/core';
 
 const viewStorage = new AsyncLocalStorage<{
   modelName: string;
@@ -36,6 +40,18 @@ export function runInView<T>(
 export function currentView(modelName: string): string | undefined {
   const scope = viewStorage.getStore();
   return scope?.modelName === capitalize(modelName) ? scope.view : undefined;
+}
+
+/**
+ * The model the current call of a model reads and writes through: the model of its view, else the model itself.
+ *
+ * @param {string} modelName - The model.
+ * @return {ResourceModel} The model of the view of the call, or the model.
+ */
+export function callModel(modelName: string): ResourceModel {
+  const model = injectModel(modelName);
+  const view = currentView(modelName);
+  return (view && model.views?.[view]) || model;
 }
 
 /**
