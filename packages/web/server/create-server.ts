@@ -59,7 +59,7 @@ import { requestValidation } from './request-validation';
 import { referencedSerializer } from './response-serialization';
 import schemas from './schemas';
 import swagger from './swagger';
-import { trackRoutes } from './route-registry';
+import { resourceRoutesPrefix, trackRoutes } from './route-registry';
 
 /**
  * Creates and configures a new server instance.
@@ -255,10 +255,9 @@ export function createServer(): Server {
 
   // Register resource routes
   for (const route of context.resource.routes.values()) {
-    const prefix = [serverConfig.API_PREFIX, route.basePath]
-      .join('/')
-      .replaceAll('//', '/');
-    server.register(route.handler, { prefix });
+    server.register(route.handler, {
+      prefix: resourceRoutesPrefix(route.basePath)
+    });
   }
 
   // Register other defined routes

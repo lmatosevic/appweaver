@@ -5,4 +5,5 @@ export * from './register-plugin';
 export * from './register-route';
 export * from './register-spec-extension';
 export * from './virtual-projection';
+export { resourceRoutesPrefix } from './route-registry';
 export type { RegisteredRoute } from './route-registry';

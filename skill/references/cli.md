@@ -163,23 +163,38 @@ module is not installed or disabled (`APP_MODULES_DISABLED`).
 weaver routes [options]
 ```
 
-Print every route, realtime event and MCP tool of every model, with who may use it (`public`, `authenticated`, or the
-roles, permissions and auth types it needs) and the cache of a cached route, then the other routes of the application
-and its modules. Creates the application without starting it, like `weaver openapi`.
+Print every route, realtime event and MCP tool of every model, a section per model and per view of it
+(`Post (view public)`), then the other routes of the application and its modules. Creates the application without
+starting it, like `weaver openapi`, and reads the routes the server registered, so every column is what the server
+enforces:
 
-| Option           | Description                         | Default |
-|------------------|-------------------------------------|---------|
-| `--model <name>` | Print the ones of a model alone     | -       |
-| `--json`         | Print the report as JSON            | false   |
+- **Access**: `public`, `authenticated`, or the roles, permissions and auth types the route needs, resolved from its
+  own config, the routes it inherits from and the `defaults`. An event or a tool has the access of its action object,
+  else of the `events` or `mcp` config, else of the route of its action (`find` for an event). A route of the
+  application declaring none of these options shows the security of its OpenAPI schema, or `-` when it has none (its
+  own hooks decide).
+- **Cache**: the time-to-live and the scope of a cached route (`cache 60000 ms public`), the `cache.defaultTtl` when
+  it sets none, and nothing with `cache.enabled` off.
+
+| Option           | Description                                                     | Default |
+|------------------|-----------------------------------------------------------------|---------|
+| `--model <name>` | Print the ones of a model alone, its views included             | -       |
+| `--json`         | Print the output as JSON on stdout, for scripts and AI agents   | false   |
 
 ```
 Post
-  GET    /api/posts/:id     find    public                 cache 60000 ms
-  POST   /api/posts/query   query   public
-  POST   /api/posts         create  roles Admin,Author
+  GET    /api/posts/:id        find    public            cache 60000 ms public
+  POST   /api/posts/query      query   public            cache 60000 ms public
+  POST   /api/posts            create  roles Admin,User
   event  resource:Post.update  update  roles Admin
-  tool   post_query         query   public
+  tool   post_query            query   public
+
+Post (view public)
+  GET  /api/public/posts/:id  find  public  cache 60000 ms public
 ```
+
+With `--json`, a group is `{ model, view, lines }` and a line `{ kind, method, name, action, access, cache }`, `cache`
+being `{ ttl, scope }`.
 
 ---
 

@@ -1,5 +1,10 @@
 import Fastify from 'fastify';
-import { registeredRoutes, trackRoutes } from '../../server/route-registry';
+import { configOverrides } from '@appweaver/common';
+import {
+  registeredRoutes,
+  resourceRoutesPrefix,
+  trackRoutes
+} from '../../server/route-registry';
 
 describe('route-registry', () => {
   describe('trackRoutes', () => {
@@ -9,7 +14,7 @@ describe('route-registry', () => {
 
       server.get(
         '/posts/:id',
-        { config: { resourceRouteName: 'find' } },
+        { config: { resourceRouteName: 'find' }, schema: { security: [] } },
         () => ({})
       );
       server.route({
@@ -23,12 +28,26 @@ describe('route-registry', () => {
         {
           method: 'GET',
           url: '/posts/:id',
-          config: { resourceRouteName: 'find' }
+          config: { resourceRouteName: 'find' },
+          security: []
         },
         { method: 'PUT', url: '/posts/:id', config: {} },
         { method: 'PATCH', url: '/posts/:id', config: {} }
       ]);
       await server.close();
+    });
+  });
+
+  describe('resourceRoutesPrefix', () => {
+    afterEach(() => {
+      delete configOverrides.SERVER_API_PREFIX;
+    });
+
+    test('prefixes a base path with the API prefix', () => {
+      configOverrides.SERVER_API_PREFIX = '/v1/';
+
+      expect(resourceRoutesPrefix('posts')).toBe('/v1/posts');
+      expect(resourceRoutesPrefix('/public/posts')).toBe('/v1/public/posts');
     });
   });
 
