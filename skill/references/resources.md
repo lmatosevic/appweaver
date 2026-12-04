@@ -1061,7 +1061,10 @@ unique: [{ fields: ['slug'], where: '"deletedAt" IS NULL' }];           // uniqu
 
 Prisma has no expression index, so `weaver generate` writes them into the repeatable SQL migration
 `database/sql/indexes/generated.sql`, which `weaver migrate` applies ([database.md](./database.md#sql-migrations)).
-An index removed from a model stays in the database until a SQL migration drops it.
+An index without a `name` is named after its definition (`<table>_<hash>_idx`), so a changed `type`, `ops`, `where` or
+expression creates a new index; the next file drops the one no longer generated, removed or renamed, and an index
+changed under its `name` is dropped before it is created again. Commit and apply every generated version: the drop is
+in the file of the next `weaver generate` only.
 
 ### Generated columns
 
@@ -1086,7 +1089,8 @@ Prisma cannot create a generated column, so `weaver generate` writes it into `da
 applied by `weaver migrate`. Once the database has it, the next `weaver generate` reads its expression back as the
 database renders it (`prisma db pull`) and declares it in the Prisma schema, so Prisma never drops it, with the index of
 the column by its name. The workflow of a new column is `weaver generate`, `weaver migrate`, then `weaver generate`
-again; `weaver migration check` then reports no migration. Query it with raw SQL:
+again; `weaver migration check` then reports no migration. A changed `dbType` or expression drops the column and adds it
+again (its indexes applied again with it); a column removed from a model stays until a SQL migration drops it. Query it with raw SQL:
 
 ```ts
 const products = await injectService('Product').client.$queryRaw`
