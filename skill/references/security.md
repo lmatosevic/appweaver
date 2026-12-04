@@ -685,8 +685,10 @@ With `forced` (and `forcedRoles` for some roles only), a user without a method o
 - verifies with the `defaultMethod` when they have its verified channel: a verified email for `Email`, a verified phone
   for `Sms` (never `Totp`, which needs a setup), so no code is ever sent to an unverified address;
 - otherwise must enrol: the sign-in answers the tokens of the `enroll` scope with `twoFactorEnroll: true`, which reach
-  only the 2FA setup (`GET`/`POST /2fa/methods`, `/2fa/totp/setup`, `/2fa/totp/confirm`), the email and phone
-  verification routes, `/auth/me` and `/auth/logout`, and are never refreshed. Once a method is enabled, the client
+  only the 2FA setup (`GET`/`POST /auth/account/two-factor/methods`, `/auth/account/two-factor/totp/setup`,
+  `/auth/account/two-factor/totp/confirm`), the email and phone
+  verification routes, `/auth/me` and `/auth/logout`, and are never refreshed into the `auth` scope (a refresh of a
+  session whose user has to enrol now answers them too). Once a method is enabled, the client
   signs in again and passes the challenge;
 - during the `gracePeriod` (a duration, from the creation of the account or `forcedSince`, the later) still signs in
   fully, the tokens telling the end of it in `enrollBy`.
@@ -852,6 +854,7 @@ the user, enabled again for the new number. The routes are registered only with 
 | `GET`    | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | List the trusted devices.                          |
 | `DELETE` | `/auth/account/two-factor/devices/:id`     | JWT (auth scope) | -          | Forget a trusted device.                           |
 | `DELETE` | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | Forget every trusted device.                       |
+| `DELETE` | `/auth/account/two-factor/users/:id`       | JWT (resetRoles) | -          | Reset the 2FA of a user who lost every method.     |
 | `POST`   | `/auth/account/send-verify-phone`          | JWT (auth scope) | 5/15min    | Send a phone verification code by SMS.             |
 | `POST`   | `/auth/account/verify-phone`               | JWT (auth scope) | 12/window  | Verify the phone number.                           |
 
