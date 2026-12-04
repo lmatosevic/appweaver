@@ -224,10 +224,10 @@ import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'Post',
+  actions: ['find', 'query', 'create', 'update', 'replace'], // no delete route
   find: { roles: ['Admin', 'User'] },
   query: { cache: { ttl: 5000 } },
-  create: { permissions: ['post:create'] },
-  delete: { exclude: true }
+  create: { permissions: ['post:create'] }
 });
 ```
 
