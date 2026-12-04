@@ -488,7 +488,7 @@ const { count } = await client.post.bulkCreate<BulkResponse>([
 
 // Export as CSV
 const file = await client.post.export({ filter: { published: true } });
-// file.body — ReadableStream, file.filename — string, file.contentType — string
+// file.stream — ReadableStream, file.fileName — string, file.type — string
 
 // Upload files
 const files = await client.post.uploadFiles({
@@ -695,12 +695,16 @@ body. It exposes file metadata as properties and provides helper methods to cons
 | Property    | Type                | Description                                                     |
 |-------------|---------------------|-----------------------------------------------------------------|
 | `stream`    | `ReadableStream`    | Readable stream of the file content                             |
-| `fileName`  | `string`            | File name extracted from the `Content-Disposition` header       |
+| `fileName`  | `string`            | File name of the `Content-Disposition` header (see below)       |
 | `type`      | `string`            | MIME type from the `Content-Type` header                        |
 | `length`    | `number`            | File size in bytes from the `Content-Length` header             |
 | `range`     | `FileContentRange?` | Byte range info present on partial-content (HTTP 206) responses |
 | `maxAge`    | `number?`           | Cache duration in seconds from `Cache-Control: max-age`         |
 | `expiresAt` | `string?`           | Expiration timestamp from the `Expires` header                  |
+
+The file name is the decoded `filename*` of the header (RFC 6266 and 8187, the UTF-8 name of a file such as
+`naïve.txt`), else its unquoted `filename`, else the requested name (the path of `FilesClient`, `unknown` for an
+export).
 
 **Methods:**
 

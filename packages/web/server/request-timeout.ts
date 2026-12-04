@@ -21,7 +21,8 @@ export function requestTimeoutOptions(): { handlerTimeout: number } {
  * @param {Server} server - The server.
  */
 export function registerRequestTimeout(server: Server): void {
-  const staticPrefix = serverConfig.STATIC_ROUTE_PREFIX.replace(/\/$/, '');
+  // The one wildcard route @fastify/static registers for the prefix, which it takes as given (prefixAvoidTrailingSlash)
+  const staticRoute = `${serverConfig.STATIC_ROUTE_PREFIX}*`;
 
   server.addHook('onRoute', (route: RouteOptions) => {
     if (route.handlerTimeout !== undefined) {
@@ -31,7 +32,7 @@ export function registerRequestTimeout(server: Server): void {
     const config = route.config;
     const timeout =
       config?.timeout ??
-      (serverConfig.STATIC_ENABLED && isUnder(route.url, staticPrefix)
+      (serverConfig.STATIC_ENABLED && route.url === staticRoute
         ? serverConfig.TRANSFER_TIMEOUT
         : undefined);
     const handlerTimeout = routeTimeout(timeout);
@@ -60,8 +61,4 @@ function routeTimeout(timeout: number | undefined): number | undefined {
   }
   // Fastify takes a positive timeout only on a route of a server with one
   return serverConfig.REQUEST_TIMEOUT > 0 ? NO_TIMEOUT : undefined;
-}
-
-function isUnder(url: string, prefix: string): boolean {
-  return url === prefix || url.startsWith(`${prefix}/`);
 }

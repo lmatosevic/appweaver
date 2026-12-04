@@ -488,6 +488,16 @@ describe('file-service', () => {
       expect(dbClient.user.count).not.toHaveBeenCalled();
     });
 
+    test('names the stream after the file, not the directory of its name', async () => {
+      dbClient.file.findFirst = jest
+        .fn()
+        .mockResolvedValue({ ...file, name: 'covers/2026/avatar-1.pdf' });
+
+      await expect(service.stream('covers/2026/avatar-1.pdf')).resolves.toEqual(
+        expect.objectContaining({ fileName: 'avatar-1.pdf' })
+      );
+    });
+
     test('serves only a file that is not retained for a deleted resource', async () => {
       await service.stream(file.name);
 

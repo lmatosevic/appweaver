@@ -733,9 +733,11 @@ Released in 2.10.1 (phase 1a); listed here for a project upgrading from an older
   the client accepts it (`server.compression`). Set `server.compression.enabled: false` when a reverse proxy or a CDN
   compresses them already, or `compress: false` on a route sending a body a client reads as it comes.
 
-- **The type of an upload** (V3-DATA-10, F53): read from its first bytes. A file whose content contradicts its
-  declared type is rejected with `FILE_UNSUPPORTED_TYPE` (a test uploading a text named `image.png` sends the bytes of
-  a real image), and a declared `application/octet-stream` is stored with the type of its content.
+- **The type of an upload** (V3-DATA-10, F53): checked against its first bytes. A file holding markup (HTML, SVG) or
+  an executable under another declared type is rejected with `FILE_UNSUPPORTED_TYPE` (a test uploading `<html>` named
+  `image.png` sends the bytes of a real image), a declared alias is stored under the usual name of its type
+  (`image/jpg` as `image/jpeg`, `audio/x-wav` as `audio/wav`), and a declared `application/octet-stream` is stored with
+  the type of its content.
 - **`QUEUE_JOB_TIMEOUT`** (V3-CORE-01): `sendSmsAndWait`, `sendEmailAndWait` and `generateQueued` fail after
   `queue.waitTimeout` (30 s) instead of waiting forever.
 - **Request timeout** (V3-PERF-07, F23): a request answers `503` with `REQUEST_TIMEOUT` once it takes longer than

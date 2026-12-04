@@ -38,8 +38,7 @@ const logger = createLogger('timeseries');
  * the Prisma schema, keyed by the resource and the time, written and queried with SQL over the connection of the
  * database, on SQLite, PostgreSQL, MySQL and SQL Server. The points of a resource are deleted with it by the foreign
  * key of the table, and the points older than the retention of their model (`seriesOptions.retention`, or the
- * `timeseries.database.retention` config) once the application starts, then every `timeseries.database.retentionInterval`,
- * in the instances with `timeseries.database.retentionWorker`.
+ * `timeseries.database.retention` config) by the `timeseriesRetention` maintenance job.
  */
 export class DatabaseTimeSeries extends TimeSeries {
   // The database has its own health check

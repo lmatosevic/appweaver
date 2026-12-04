@@ -313,8 +313,8 @@ export class FileService {
   }
 
   /**
-   * Deletes the versions older than the `maxAge` of their file field, of every versioned file field with one. Runs
-   * every `storage.versions.pruneInterval`, and can be called by a task.
+   * Deletes the versions older than the `maxAge` of their file field, of every versioned file field with one. Run
+   * by the `fileVersionsPrune` maintenance job, and can be called by a task.
    *
    * @param {Date} [now] - The time the ages count back from.
    * @return {Promise<number>} The number of versions deleted.
@@ -808,7 +808,7 @@ export class FileService {
 
     const policy = this.getFilePolicy(client.name, data.fieldName);
 
-    // The type is the one the content shows, never the one a client merely declares (an HTML page named a PNG)
+    // A content a browser could run is never stored under another declared type (an HTML page named a PNG)
     const { head, stream } = await peekStream(data.stream);
     const contentType = resolveContentType(data.mimeType, head);
     if (contentType.mismatch) {
@@ -1121,7 +1121,7 @@ export class FileService {
 
     return {
       content: fileStream,
-      fileName: file.name.split('/')[0],
+      fileName: file.name.split('/').at(-1)!,
       mimeType: file.mimeType,
       start,
       end
