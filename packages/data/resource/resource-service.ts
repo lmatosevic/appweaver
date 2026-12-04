@@ -50,7 +50,8 @@ import { arePoliciesSkipped } from '../utils/policy-util';
 import {
   hideRestrictedRelations,
   InclusionRestrictions,
-  restrictInclusions
+  restrictInclusions,
+  restrictRelationFilters
 } from './utils/inclusion-util';
 import { liveRecordFilter } from '../utils/model-util';
 import { projectReadRecord } from '../utils/virtual-util';
@@ -85,7 +86,8 @@ import {
   truncateToUnit
 } from './utils/aggregate-util';
 import { assertVersion } from './utils/version-util';
-import { viewPolicy } from './view-scope';
+import { callModel, currentView, viewPolicy } from './view-scope';
+import { readModelOf } from './schemas/view-util';
 import {
   aggregateDialect,
   aggregateStatement,
@@ -277,7 +279,10 @@ export abstract class ResourceService<
       totalCount = false
     } = options;
 
-    const distanceSort = this.distanceSort(sort);
+    // The sort a call gives is limited to the fields of its view, the default one is the service's own
+    const sortView =
+      options.sort === undefined ? undefined : currentView(this._client.name);
+    const distanceSort = this.distanceSort(sort, sortView);
     if (distanceSort) {
       return this.queryByDistance(distanceSort, options);
     }
@@ -286,7 +291,12 @@ export abstract class ResourceService<
     const query = await this.queryConditions('query', filter, distances);
     const inclusions = await this.relationInclusions('query');
     const includeRelations = inclusions.include;
-    const orderBy = mapStableSortValues(sort, this._client.name, 'query');
+    const orderBy = mapStableSortValues(
+      sort,
+      this._client.name,
+      'query',
+      sortView
+    );
 
     // Binding to the mapped query rather than the filter also invalidates a
     // cursor on a changed text search or read restriction
@@ -383,11 +393,14 @@ export abstract class ResourceService<
    */
   public async single(
     filter: Query = {} as Query,
-    sort: QuerySort<ReadOne> = '-createdAt'
+    sort?: QuerySort<ReadOne>
   ): Promise<ReadOne | null> {
+    const sortView =
+      sort === undefined ? undefined : currentView(this._client.name);
+    const order = sort ?? '-createdAt';
     const inclusions = await this.relationInclusions('find');
     const includeRelations = inclusions.include;
-    const distanceSort = this.distanceSort(sort);
+    const distanceSort = this.distanceSort(order, sortView);
 
     const distances: SpatialDistances = new Map();
     let resource: ReadOne | null;
@@ -402,7 +415,12 @@ export abstract class ResourceService<
         : null;
     } else {
       const where = await this.queryConditions('query', filter, distances);
-      const orderBy = mapStableSortValues(sort, this._client.name, 'find');
+      const orderBy = mapStableSortValues(
+        order,
+        this._client.name,
+        'find',
+        sortView
+      );
       try {
         resource = await this._client.findFirst({
           where,
@@ -514,9 +532,14 @@ export abstract class ResourceService<
       interval
     } = options;
     const name = this._client.name;
+    // A call through a view aggregates and ranges over the fields it reads only
+    const view = currentView(name);
+    const ranged = [options.dateField, options.from, options.to, interval].some(
+      (option) => option !== undefined
+    );
 
-    const operations = mapAggregationSelect(select, name);
-    checkAggregationDateField(dateField, name);
+    const operations = mapAggregationSelect(select, name, view);
+    checkAggregationDateField(dateField, name, ranged ? view : undefined);
     const parsedInterval =
       interval !== undefined
         ? parseAggregateInterval(interval, name)
@@ -1105,14 +1128,15 @@ export abstract class ResourceService<
    * or to null when it is optional. A required field without a default value,
    * which the request validation of the PUT route never lets a request leave
    * out, is left untouched, and so are the hidden fields, the fields the
-   * `update` option of the model excludes, the virtual fields, and the
-   * relations.
+   * `update` option of the model (or the view of the call) excludes, the
+   * virtual fields, and the relations.
    *
    * @param {Object} data The data of the replacement.
    * @return {Object} A shallow copy of the data, with the missing fields set.
    */
   protected replacementData(data: Replace): Update {
-    const resourceModel = injectModel(this._client.name);
+    // A replacement through a view replaces the fields the view writes, never the ones outside of it
+    const resourceModel = callModel(this._client.name);
     const scalars = resourceModel.config.scalars ?? {};
     const fields = extractSchemaProperties(resourceModel.replaceOneModel) ?? {};
     const replacement = { ...data } as Record<string, unknown>;
@@ -1292,11 +1316,7 @@ export abstract class ResourceService<
     if (arePoliciesSkipped()) {
       return { include, restrictions: new Map() };
     }
-    return restrictInclusions(include, this._client.name, async (model) =>
-      (
-        injectService(model, false) as ResourceService | undefined
-      )?.inclusionRestrictions?.()
-    );
+    return restrictInclusions(include, this._client.name, relatedRestrictions);
   }
 
   /**
@@ -1349,8 +1369,8 @@ export abstract class ResourceService<
   }
 
   /**
-   * Returns the write restrictions of {@link ResourceService.writeRestrictions},
-   * or none when the call runs with internal access (see `withoutPolicies`).
+   * Returns the write restrictions of {@link ResourceService.writeRestrictions}
+   * over those of the policy of the view of the call, or none when the call runs with internal access (see `withoutPolicies`).
    *
    * @internal
    */
@@ -1362,9 +1382,11 @@ export abstract class ResourceService<
       return {};
     }
     const view = viewPolicy(this._client.name)?.writeRestrictions;
+    // The restrictions of the model win, so a view narrows what is written and never lifts one of them
     return {
-      ...(await this.writeRestrictions(action, data)),
-      ...((view && (await view(currentAuthUser() ?? null, data, action))) ?? {})
+      ...((view && (await view(currentAuthUser() ?? null, data, action))) ??
+        {}),
+      ...(await this.writeRestrictions(action, data))
     };
   }
 
@@ -1421,10 +1443,15 @@ export abstract class ResourceService<
       this._client.name
     );
     spatial?.distances.forEach((byId, field) => distances?.set(field, byId));
-    const mappedFilter = mapQueryFilter(
-      spatial?.filter ?? filter,
-      this._client.name
-    );
+    // A relation filter matches the related records their policies let the user read only
+    const mapped = mapQueryFilter(spatial?.filter ?? filter, this._client.name);
+    const mappedFilter = arePoliciesSkipped()
+      ? mapped
+      : await restrictRelationFilters(
+          mapped,
+          this._client.name,
+          relatedRestrictions
+        );
 
     return {
       AND: [mappedFilter, textSearch, restrictions, ...this.liveFilters()]
@@ -1440,9 +1467,14 @@ export abstract class ResourceService<
    * @internal
    */
   private distanceSort(
-    sort: QuerySort<any>
+    sort: QuerySort<any>,
+    view?: string
   ): { field: string; direction: 'asc' | 'desc' } | undefined {
-    const geo = injectModel(this._client.name, false)?.config.spatial;
+    const geo = (
+      view
+        ? readModelOf(this._client.name, view)
+        : injectModel(this._client.name, false)
+    )?.config.spatial;
     if (!geo || sort === undefined || sort === null) {
       return undefined;
     }
@@ -2048,6 +2080,15 @@ function setDistances(resources: any[], distances: SpatialDistances): void {
       }
     }
   }
+}
+
+/** The read restrictions of a related model for the current user, those of its `query` action. */
+async function relatedRestrictions(
+  modelName: string
+): Promise<Record<string, any> | undefined> {
+  return (
+    injectService(modelName, false) as ResourceService | undefined
+  )?.inclusionRestrictions?.();
 }
 
 /** The model delegate of a Prisma client, or of the client of a transaction, by its model key. */

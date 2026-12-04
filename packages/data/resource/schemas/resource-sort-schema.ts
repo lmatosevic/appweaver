@@ -89,8 +89,11 @@ export function buildQuerySortSchema(model: ResourceModel): TObject {
       properties[countFieldName(fieldName)] = SortDirection();
       continue;
     }
+    // Through the view the relation reads its model by
     properties[fieldName] = Type.Optional(
-      Type.Ref(querySortName(capitalize(relation.model)))
+      Type.Ref(
+        querySortName(relatedSchemaName(relation.model, relation.output?.view))
+      )
     );
   }
 

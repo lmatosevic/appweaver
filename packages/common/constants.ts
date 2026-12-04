@@ -40,5 +40,20 @@ export const CRUD_ACTIONS = [
   'delete'
 ] as const;
 
+/** The actions of the routes of the file fields of a model, `files` of its `actions`. */
+export const FILE_ACTIONS = [
+  'fileUpload',
+  'fileDelete',
+  'fileVersions',
+  'fileVersionDelete'
+] as const;
+
+/** The actions of the time series routes of a model, `series` of its `actions`. */
+export const SERIES_ACTIONS = [
+  'seriesWrite',
+  'seriesQuery',
+  'seriesDelete'
+] as const;
+
 /** The pattern of an aggregate interval: an amount and a unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (`'1d'`). */
 export const AGGREGATE_INTERVAL_PATTERN = '^[1-9][0-9]*(s|m|h|d|w|mo|y)$';

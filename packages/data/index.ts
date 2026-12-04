@@ -36,3 +36,4 @@ export * from './utils/policy-util';
 export * from './utils/record-util';
 export * from './utils/virtual-util';
 export { currentView, runInView } from './resource/view-scope';
+export { readableModel } from './resource/schemas/view-util';

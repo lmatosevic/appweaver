@@ -33,7 +33,7 @@ export default createModel({
 ```ts
 function createModel(
   config: ResourceModelConfig,
-  override?: Partial<ResourceModelConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -933,7 +933,9 @@ update: {
 ```
 
 A field left out accepts `set` only, its value. The amount is a positive number (an integer for `int` and `bigInt`),
-and the `minimum` and `maximum` of the field are not checked against the result. A field without `set` is left out of
+at most the range of the field (`maximum - minimum`) when it declares both, else the largest value of its type
+(2147483647 for `int`, `Number.MAX_SAFE_INTEGER` for `bigInt`); the `minimum` and `maximum` of the field are not
+checked against the result. A field without `set` is left out of
 the `<Model>Replace` input (`PUT`). A service call takes the same form,
 `injectService('Post').update(id, { viewCount: { increment: 1 } })`, and the hooks receive it as sent.
 
@@ -941,7 +943,9 @@ the `<Model>Replace` input (`PUT`). A service call takes the same form,
 
 A model declares named views, each a narrower projection for one audience: the fields it reads (within the `read` of
 the model, `audit: false` leaving the audit fields out) and the fields it writes (within its `create` and `update`),
-with their write operations. A view only removes fields, never adds them. The model itself is the full shape.
+with their write operations. A view only removes fields, never adds them. The model itself is the full shape. The
+`write.operations` of a view name fields it writes, among the operations the `update.operations` of the model allow
+them (a field the model leaves out accepts any), so a view cannot `set` a field the model only increments.
 
 ```ts
 export default createModel({
@@ -958,7 +962,8 @@ export default createModel({
 
 A view has the schemas of the model under its own names (`PostPublic`, `PostPublicSingle`, `PostPublicCreate`,
 `PostPublicQueryFilter`, ...), and `weaver generate` writes its types (`PostPublic`, `PostPublicUpdate`,
-`PostPublicQuery`, `PostPublicSort`). What binds to it:
+`PostPublicQuery`, `PostPublicSort`). The application fails to start when one of these names is taken by a model
+(`PostPublic`), another view or a schema of the model (a view named `single` and `PostSingle`). What binds to it:
 
 - **Routes**: `createRoutes({ modelName: 'Post', view: 'public', ... })` registers routes of their own (at
   `public/posts` unless `path` is set) answering the shape of the view, taking only the fields it writes, and
@@ -966,14 +971,21 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
   generated client. Their resource events stay on the routes of the model (`events` is refused on a view).
 - **Policy**: `createPolicy({ modelName: 'Post', view: 'public', readRestrictions, checkAccess, writeRestrictions })`
   applies on the calls through the view beside the policy of the model: both read restrictions apply, both access
-  checks must allow, the write restrictions of the view are merged over those of the model. In code,
-  `runInView('public', () => service.query(...))` of `@appweaver/data` calls the service through a view, and
-  `currentView()` tells the view of the current call.
+  checks must allow, the write restrictions of both apply, those of the model winning on a field both set. In code,
+  `runInView('Post', 'public', () => service.query(...))` of `@appweaver/data` calls the service of the model through
+  a view, and `currentView('Post')` tells the view of the current call of the model: a call of another model it makes,
+  i.e. in a hook, runs outside of the view.
 - **Relations**: `output: { type: 'always', view: 'public' }` reads the related record through a view of its model,
-  i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter of the relation is
-  the one of the view.
-- **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape and
-  calling through it.
+  i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter and the sort of
+  the relation are the ones of the view (`author.email` is refused when the view leaves `email` out). A call through a
+  view (its routes, its MCP tools, `runInView`) sorts by the fields the view reads only, while the default sort of
+  the service (`-createdAt`) still applies.
+- **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape,
+  filtering, sorting and aggregating by the fields it reads, and calling through it.
+- **Aggregates**: a call through a view aggregates the fields it reads and ranges over its date fields only
+  (`dateField`, the default `createdAt` included once `from`, `to` or `interval` is given).
+- **Export**: the `export` route of a view reads every batch through it and writes the columns of its shape, and an
+  export of any model writes a relation in the shape its `output.view` or `omit` gives it, like the responses.
 
 ### Export config
 
@@ -1181,7 +1193,7 @@ export default createService({
 ```ts
 function createService(
   config: ResourceServiceConfig,
-  override?: Partial<ResourceServiceConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1688,7 +1700,7 @@ export default createRoutes({
 ```ts
 function createRoutes(
   config: ResourceRoutesConfig,
-  override?: Partial<ResourceRoutesConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1696,7 +1708,7 @@ function createRoutes(
 |---------------------|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `modelName`         | string                       | Model name to bind routes to (required).                                                                                                                                                                                                                                               |
 | `path`              | string                       | Custom base URL path (default: derived from model name).                                                                                                                                                                                                                               |
-| `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export` and the bulk actions are registered only when listed. The file and series routes follow the fields of the model. |
+| `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export`, the bulk, file and series actions are registered only when listed: `files` stands for `fileUpload`, `fileDelete`, `fileVersions` and `fileVersionDelete`, `series` for `seriesWrite`, `seriesQuery` and `seriesDelete` (see [File and series routes](#file-and-series-routes)). |
 | `defaults`          | QueryRouteConfig             | Config applied to every route (see [Route defaults](#route-defaults)).                                                                                                                                                                                                                 |
 | `find`              | ReadRouteConfig              | `GET /:id` - Find single resource by ID.                                                                                                                                                                                                                                               |
 | `query`             | QueryRouteConfig             | `POST /query` - Query resources with filters.                                                                                                                                                                                                                                          |
@@ -1719,6 +1731,23 @@ function createRoutes(
 | `bulkDelete`        | BulkRouteConfig              | `DELETE /bulk` - Delete many (with the `bulkDelete` action).                                                                                                                                                                                                                           |
 | `events`            | ResourceEventsConfig         | The `create`, `update` and `delete` events exposed to the realtime connections (`{ actions, public?, roles?, permissions? }`, an action as an object `{ action, public?, roles?, permissions? }` with its own access), none unless set ([realtime.md](./realtime.md#resource-events)). |
 | `mcp`               | ResourceMcpConfig            | The actions exposed as tools of the MCP server of `@appweaver/mcp` (`{ actions, description?, exclude?, maxLimit?, public?, roles?, permissions? }`, `update` and `delete` only with `mcp.destructiveEnabled`), none unless set ([mcp.md](./mcp.md)).                                  |
+
+### File and series routes
+
+The routes of the file fields and of the time series fields are registered only when `actions` lists them, and only
+for a model having such fields: `['crud', 'files']`, or a single one, `['find', 'query', 'fileVersions']`. A route
+group without them, i.e. a read only one, has none, whatever the fields of its model. The routes of a view
+(`view`) serve the files only when the view reads (`fileVersions`) or writes (`fileUpload`, `fileDelete`,
+`fileVersionDelete`) every file field of the model, since these routes take any of them, and the time series routes
+are never registered for a view.
+
+```ts
+export default createRoutes({
+  modelName: 'Product',
+  actions: ['crud', 'files', 'series'],
+  fileUpload: { roles: ['Admin'] }
+});
+```
 
 ### Route defaults
 
@@ -1776,8 +1805,9 @@ The scopes:
   route, which would serve one user's response to another.
 - `user`: an entry per user, the default of an authenticated route.
 - `shared`: an authenticated route answering every user alike, one entry for all of them, served to every user the
-  route lets in. A resource route accepts it only when neither the policy of its model nor the one of a model its
-  responses include or count has `readRestrictions` or `checkAccess`, failing at startup otherwise; a virtual field reading the
+  route lets in. A resource route accepts it only when neither the policy of its model (and of its `view`) nor the one
+  of a model its responses include or count (and of the view a relation reads) has `readRestrictions` or `checkAccess`,
+  failing at startup otherwise; a virtual field reading the
   current user must not be on it either. On a custom route the application is the judge.
 
 The cache key of a resource route is built from the model, the route and the request (and the user in the `user`
@@ -1942,7 +1972,7 @@ export default createPolicy({
 ```ts
 function createPolicy(
   config: ResourcePolicyConfig,
-  override?: Partial<ResourcePolicyConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1963,7 +1993,9 @@ Every policy callback may be `async` (return a promise), e.g. to look up a team 
 The `readRestrictions` of a model also apply where another model includes its records (`output.type: 'always'` or
 `'single'`), called with the `query` action: a list relation and its count read only the records they let the user
 read, and a single relation they hide is `null` (matched in memory, or with one query per related model for a
-relation filter). Its `checkAccess` is not called for the included records.
+relation filter). Its `checkAccess` is not called for the included records. A filter through a relation matches the
+records they let the user read only, at every level: `author.posts._some.status` quantifies over the posts the user
+reads, so it cannot tell the hidden ones apart, and `_every` holds for those.
 
 ### File policy
 
@@ -2067,7 +2099,7 @@ export default extendRoutes('ApiKey', {
 | `extendModel`   | Field by field: a new field is added (optional or with a default), the options of an existing one overridden (its `type` never changes); `index` and `unique` added; the `omit`/`pick` lists, the update `operations` and the `export` merged. A field cannot be removed. |
 | `extendService` | The hooks run after the ones of the service (before and after hooks alike); `textSearch` replaces its own. Without a service, the model gets one with the hooks.                                                                                                          |
 | `extendPolicy`  | `checkAccess`, `events` and the file and series checks must all pass; the `readRestrictions` of both apply (`AND`); the `writeRestrictions` of the extended policy win. Without a policy, the extension is the policy.                                                    |
-| `extendRoutes`  | `defaults` and the config of every route merged option by option; `path`, `mcp` and `events` replaced. Without routes, the model gets the routes of the extension.                                                                                                        |
+| `extendRoutes`  | `defaults` and the config of every route merged option by option; `actions`, `path`, `mcp` and `events` replaced. Without routes (i.e. the key routes off), nothing is registered and a warning is logged: `createRoutes` creates routes.                                 |
 
 The extensions apply once every resource is loaded, in the order they were declared, so the files of the application
 extend the models of the modules loaded after them. An extension of a model the application does not have (i.e. of
@@ -2105,7 +2137,7 @@ registerRoute(
 
 | Property          | Type                     | Description                                                                                            |
 |-------------------|--------------------------|--------------------------------------------------------------------------------------------------------|
-| `exclude`         | boolean                  | Skip the registration of a file or series route, though the model has its fields.                      |
+| `exclude`         | boolean                  | Skip the registration of a file or series route, though `actions` lists it.                            |
 | `public`          | boolean                  | No authentication required.                                                                            |
 | `roles`           | string[]                 | Required roles.                                                                                        |
 | `permissions`     | string[]                 | Required permissions.                                                                                  |

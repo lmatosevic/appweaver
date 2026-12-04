@@ -386,6 +386,38 @@ describe('create-model', () => {
       expect(Value.Check(model.updateModel, {})).toBe(true);
     });
 
+    test('bounds the amount by the range of the field or its type', () => {
+      const model = createModel({
+        name: 'Post',
+        scalars: {
+          viewCount: { type: 'int', default: 0 },
+          rank: { type: 'int', minimum: 0, maximum: 10, default: 0 },
+          total: { type: 'bigInt', default: 0 },
+          score: { type: 'float', default: 0 }
+        },
+        update: {
+          operations: {
+            viewCount: ['increment'],
+            rank: ['increment'],
+            total: ['increment'],
+            score: ['increment']
+          }
+        }
+      } as any);
+      const check = (data: any) => Value.Check(model.updateModel, data);
+
+      expect(check({ viewCount: { increment: 2147483647 } })).toBe(true);
+      expect(check({ viewCount: { increment: 2147483648 } })).toBe(false);
+      expect(check({ rank: { increment: 10 } })).toBe(true);
+      expect(check({ rank: { increment: 11 } })).toBe(false);
+      expect(check({ total: { increment: Number.MAX_SAFE_INTEGER } })).toBe(
+        true
+      );
+      expect(check({ total: { increment: 2 ** 60 } })).toBe(false);
+      expect(check({ score: { increment: 1e300 } })).toBe(true);
+      expect(check({ score: { increment: Infinity } })).toBe(false);
+    });
+
     test('leaves a field without set out of a replacement', () => {
       const model = post({
         viewCount: ['increment'],

@@ -103,6 +103,125 @@ export async function restrictInclusions(
 }
 
 /**
+ * Restricts the relation filters of a database `where` clause to the related records the read restrictions of their
+ * policies let the current user read, as {@link restrictInclusions} does for the relations a response includes, so a
+ * filter cannot tell the records it hides apart, i.e. the drafts of an author through `author.posts`: a list relation
+ * quantifies over the readable records only (`some`, `none`, and `every` of the readable ones), and a single relation
+ * matches a readable record only. The nested relation filters are restricted the same way.
+ *
+ * @param {Object} where - The mapped `where` clause.
+ * @param {string} resourceName - The model the clause filters.
+ * @param {RestrictionsOf} restrictionsOf - Reads the restrictions of a related model.
+ * @return {Promise<Object>} The restricted clause, the clause itself when no related model has restrictions.
+ */
+export async function restrictRelationFilters(
+  where: Where,
+  resourceName: string,
+  restrictionsOf: RestrictionsOf
+): Promise<Where> {
+  const read = new Map<string, Promise<Where | undefined>>();
+  const restrictionOf = (model: string) => {
+    if (!read.has(model)) {
+      read.set(
+        model,
+        restrictionsOf(model).then((found) =>
+          found && Object.keys(found).length > 0 ? found : undefined
+        )
+      );
+    }
+    return read.get(model)!;
+  };
+  const and = (condition: unknown, restriction?: Where) =>
+    restriction ? { AND: [condition, restriction] } : condition;
+
+  const restrict = async (clause: unknown, modelName: string): Promise<any> => {
+    if (Array.isArray(clause)) {
+      return Promise.all(clause.map((item) => restrict(item, modelName)));
+    }
+    if (!isPlainObject(clause)) {
+      return clause;
+    }
+    const relations = injectModel(modelName, false)?.config?.relations ?? {};
+    const restricted: Where = {};
+    for (const [key, value] of Object.entries(clause as Where)) {
+      const relation = relations[key];
+      if (key === 'AND' || key === 'OR' || key === 'NOT') {
+        restricted[key] = await restrict(value, modelName);
+      } else if (!relation || !isPlainObject(value)) {
+        restricted[key] = value;
+      } else {
+        const related = capitalize(relation.model);
+        const restriction = await restrictionOf(related);
+        restricted[key] = isRelationArray(relation)
+          ? await restrictList(value as Where, related, restriction)
+          : await restrictSingle(value as Where, related, restriction);
+      }
+    }
+    return restricted;
+  };
+
+  const restrictList = async (
+    condition: Where,
+    related: string,
+    restriction?: Where
+  ): Promise<Where> => {
+    const restricted: Where = { ...condition };
+    for (const quantifier of ['some', 'none']) {
+      if (condition[quantifier] !== undefined) {
+        restricted[quantifier] = and(
+          await restrict(condition[quantifier], related),
+          restriction
+        );
+      }
+    }
+    if (condition.every !== undefined) {
+      const every = await restrict(condition.every, related);
+      restricted.every = restriction
+        ? { OR: [{ NOT: restriction }, every] }
+        : every;
+    }
+    return restricted;
+  };
+
+  const restrictSingle = async (
+    condition: Where,
+    related: string,
+    restriction?: Where
+  ): Promise<Where> => {
+    const { is, isNot, ...fields } = condition;
+    // The fields given without `is` are its shorthand
+    const matches = [
+      ...(is ? [is] : []),
+      ...(Object.keys(fields).length > 0 ? [fields] : [])
+    ];
+    if (is === undefined && isNot === undefined) {
+      return and(await restrict(fields, related), restriction) as Where;
+    }
+    const restricted: Where = is === null ? { is: null } : {};
+    if (matches.length > 0) {
+      restricted.is = and(
+        await restrict(
+          matches.length > 1 ? { AND: matches } : matches[0],
+          related
+        ),
+        restriction
+      );
+    }
+    if (isNot === null && restriction) {
+      // A related record exists, one the user can read
+      restricted.is = restricted.is
+        ? { AND: [restricted.is, restriction] }
+        : restriction;
+    } else if (isNot !== undefined) {
+      restricted.isNot = isNot === null ? null : await restrict(isNot, related);
+    }
+    return restricted;
+  };
+
+  return restrict(where, resourceName);
+}
+
+/**
  * Replaces with null the records of the single relations of the given records that the read restrictions of their
  * policies hide from the current user, recursively. A restriction matched in memory decides at once; one only the
  * database can match (a relation filter) is checked with one query per related model. The records are not changed:

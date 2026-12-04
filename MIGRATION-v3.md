@@ -69,6 +69,7 @@ Each section follows the same layout: **What changed**, **Who is affected**, **B
    On Bun, `bun add typebox@1` and `bun add --dev @appweaver/tooling@3 @appweaver/skill@3`. Once installed,
    the `weaver upgrade` of 3.0 keeps them at the versions of the release. It never changes the code or the config of the
    project.
+
 5. **Apply the sections below in order**, running `weaver config check`, `weaver generate`, `tsc` and the tests after
    each one. The TypeScript errors point at most of the code changes (sections 4, 6, 11, 12 and 17); the config
    errors of `weaver config check` name each invalid key with its environment variable and JSON path (sections 5, 7,
@@ -180,12 +181,16 @@ carries their configs too. `weaver lint`, `weaver format` and `weaver test` run 
      "rootDir": "../../",
      "testMatch": ["**/test/e2e/**/*.test.ts"],
      "testPathIgnorePatterns": ["/node_modules/", "/dist/"],
-     "moduleNameMapper": { "^@/(.*)$": "<rootDir>/src/$1", "^@db/(.*)$": "<rootDir>/database/$1" },
+     "moduleNameMapper": {
+       "^@/(.*)$": "<rootDir>/src/$1",
+       "^@db/(.*)$": "<rootDir>/database/$1"
+     },
      "globalSetup": "<rootDir>/test/e2e/support/setup.ts",
      "globalTeardown": "<rootDir>/test/e2e/support/teardown.ts",
      "maxWorkers": 1
    }
    ```
+
 5. Use the scripts above. `pree2e` builds before the end-to-end tests, since on Node the application they start loads
    the compiled `dist` (a Bun project leaves it out).
 
@@ -250,7 +255,7 @@ of `schema`, so leave the keywords out of the options. `appweaver.schema.json` w
 **Steps**:
 
 1. Replace the imports as in the table, then remove `@sinclair/typebox` from `package.json` (`npm uninstall
-   @sinclair/typebox`), `typebox` 1.x being installed in step 4 of section 1 (`weaver upgrade` never adds it).
+@sinclair/typebox`), `typebox` 1.x being installed in step 4 of section 1 (`weaver upgrade` never adds it).
 2. Jest without the preset of `@appweaver/tooling`: TypeBox 1 is an ES module, so add `mjs` to `moduleFileExtensions`,
    transform `^.+\.(t|m?j)s$` with SWC and keep `typebox` out of `transformIgnorePatterns`, wherever it is installed
    (`/node_modules/(?!(?:typebox)/)(?!.*/node_modules/)` checks the last `node_modules` of a path, so a copy nested
@@ -324,15 +329,19 @@ defineConfig('reports', { TIMEOUT: Duration({ default: '30s' }) }); // reportsCo
 **What changed** (V3-CONV-02, D4, F14): a model registers the routes of the actions its `createRoutes` lists in
 `actions`, the same syntax as the `actions` of its `events` and `mcp`. `crud` stands for `find`, `query`, `create`,
 `update`, `replace` and `delete`, the default. `aggregate`, `export` and the bulk routes (`bulkCreate`, `bulkUpdate`,
-`bulkReplace`, `bulkDelete`) are registered only when listed: exposure is code, never config. The file and time series
-routes follow the fields of the model, `exclude` still leaving one of them out. `weaver routes` prints the routes,
-events and tools of every model with their access and cache.
+`bulkReplace`, `bulkDelete`) are registered only when listed: exposure is code, never config. So are the file and time
+series routes of a model having such fields: `files` stands for `fileUpload`, `fileDelete`, `fileVersions` and
+`fileVersionDelete`, `series` for `seriesWrite`, `seriesQuery` and `seriesDelete` (`exclude` still leaves a listed one
+out). Before, they followed the fields of the model whatever its `actions`, so a read only route group, i.e. the
+`public` view of a model with `defaults: { public: true }`, accepted anonymous uploads. The routes of a view serve the
+files only when the view reads (`fileVersions`) or writes (the others) every file field of the model, and never the time
+series. `weaver routes` prints the routes, events and tools of every model with their access and cache.
 
 Removed: the `exclude` option of the action routes, the `resource.bulkCreateEnabled`, `bulkUpdateEnabled` and
 `bulkDeleteEnabled` keys (`RESOURCE_BULK_*_ENABLED`), and the bulk replace route coming with the bulk update one.
 
-**Who is affected**: every model with routes whose clients call its `aggregate` or `export` route, or a bulk route, and
-every `createRoutes` setting `exclude` on an action.
+**Who is affected**: every model with routes whose clients call its `aggregate` or `export` route, a bulk route, or a
+file or time series route, and every `createRoutes` setting `exclude` on an action.
 
 **Before**:
 
@@ -341,7 +350,7 @@ createRoutes({
   modelName: 'Post',
   delete: { exclude: true },
   bulkCreate: { exclude: false, roles: ['Admin'] }
-}); // aggregate and export registered by default
+}); // aggregate, export and the file routes of its file fields registered by default
 ```
 
 ```json
@@ -359,6 +368,7 @@ createRoutes({
     'create',
     'update',
     'replace',
+    'files',
     'aggregate',
     'export',
     'bulkCreate'
@@ -369,8 +379,9 @@ createRoutes({
 
 **Steps**: for every `createRoutes`, list in `actions` the actions its clients use: `['crud']` is the default,
 `['crud', 'aggregate', 'export']` keeps the routes of 2.x, a bulk action is added for each bulk route enabled by the
-config or by `exclude: false` (`bulkUpdate` and `bulkReplace` for the bulk updates); remove the `exclude` of the
-action routes and the `resource.bulk*Enabled` keys. Compare the output of `weaver routes` with the routes the
+config or by `exclude: false` (`bulkUpdate` and `bulkReplace` for the bulk updates), `files` for a model with file
+fields and `series` for one with time series fields; remove the `exclude` of the action routes and the
+`resource.bulk*Enabled` keys. Compare the output of `weaver routes` with the routes the
 clients call.
 
 ## 7. Maintenance jobs
@@ -606,7 +617,9 @@ export default extendModel('ApiKey', {
 ```
 
 **Steps**: replace the second definition with the `extend*` function of its kind (`skill/references/resources.md`,
-"Extending a model defined elsewhere"), or pass `override: true` to replace the first one entirely.
+"Extending a model defined elsewhere"), or pass `override: true` to replace the first one entirely. An `extendRoutes`
+of a model without routes (i.e. of the API keys with `security.apiKey.routesEnabled` off) registers none and logs a
+warning: create them with `createRoutes`.
 
 ## 14. The system context of the application's own calls
 
@@ -657,10 +670,12 @@ which the job carries; a call of the application, or inside `withoutPolicies`, r
 **What changed** (V3-DATA-12, F57): a relation a response includes (`output.type: 'always'` or `'single'`) reads only
 the related records the `readRestrictions` of their model's policy let the user read, called with the `query` action.
 A list relation and its count leave the others out, and a single relation the policy hides is `null`. Before, only
-the soft deleted records were left out, so a model including another one read past its policy.
+the soft deleted records were left out, so a model including another one read past its policy. A filter through a
+relation matches only those records too, at every level of the filter (`author.posts._some.status: 'Draft'` no longer
+tells the drafts of an author apart).
 
 **Who is affected**: clients reading a relation whose model has `readRestrictions`, i.e. the comments of a post an
-anonymous user cannot read, which now come with `post: null`.
+anonymous user cannot read, which now come with `post: null`, and clients filtering by such a relation.
 
 **Steps**: none, unless a client relied on the hidden records: let the policy of the related model allow them, or
 read them through a route of their own.

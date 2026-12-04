@@ -5,7 +5,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Product',
   path: '/products',
-  actions: ['crud', 'aggregate', 'export'],
+  actions: ['crud', 'files', 'series', 'aggregate', 'export'],
   find: {
     public: true,
     cache: { ttl: 60_000 }
