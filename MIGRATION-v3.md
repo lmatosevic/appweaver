@@ -600,7 +600,20 @@ readRestrictions: (user) => (user ? null : { status: 'Published' });
 ```
 
 **Steps**: drop the checks of the request scope from the policies. A job that should act as a user runs with
-`runAs(user, fn)`, and a test of a policy calls the service in `runAs(user, fn)` or `runAs(null, fn)`.
+`runAs(user, fn)`, and a test of a policy calls the service in `runAs(user, fn)` or `runAs(null, fn)`, or runs every
+test of its file as an anonymous request with `runTestsAsAnonymous()` of `@appweaver/testing`.
+
+A job of the `memory` queue, a message of the `memory` or `redis` pub/sub, a tick of the `cron` scheduler and the
+writes of the audit log run in the root context (`runInRootContext` of `@appweaver/core`), so a system call: before,
+they could run as the request that sent the job or started the queue, with its user and its transaction. A driver of a
+module package creates its timers in `runInRootContext(fn)` too, which the queue and pub/sub contract suites check.
+
+`runAs(user, fn)` applies the policies of its user even inside `withoutPolicies`, which no longer reaches into it, and
+the record of a resource event is computed for each subscriber: its relations hold only the related records the
+subscriber may read, never the ones the writer read. `runAsSystem(fn)` runs a function as the application.
+
+The queued AI calls (`enqueue`, `generateQueued`, `streamQueued`) run their tools as the user of the call queuing them,
+which the job carries; a call of the application, or inside `withoutPolicies`, runs them as the application.
 
 ## 14b. Included relations follow the policy of their model
 
@@ -645,6 +658,12 @@ registerRoute(handler, { permissions: ['report:read'], cache: { scope: 'shared',
 **Steps**: move the options into `cache` (`cacheTTL` → `ttl`, `cacheKey` → `key`, `cacheSkipInvalidation` →
 `skipInvalidation`, `cacheModelName` → `modelName`, `cacheRelations` → `relations`). A route setting only `cacheTTL`
 cached in 2.x, so it becomes `cache: { ttl }`.
+
+A custom `key` replaces the request in the key, no longer the whole key: the entry keeps its scope (the user in the
+`user` scope) and the models of `modelName` and `relations` still evict it, which a 2.x `cacheKey` dropped. An entry
+of the `user` scope is kept per user and API key, and a cached response replays its `cache-control` and `vary`
+headers too. A `shared` scope also fails at startup on a policy with `readRestrictions` or `checkAccess` of a model
+the responses only count (`output: { type: 'none', count: true }`).
 
 ## 16. Forced 2FA
 

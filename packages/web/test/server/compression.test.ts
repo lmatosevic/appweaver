@@ -1,12 +1,14 @@
-import {
+import zlib, {
   zstdDecompressSync,
   gunzipSync,
-  brotliDecompressSync
+  brotliDecompressSync,
+  inflateSync
 } from 'node:zlib';
 import { configOverrides } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import {
   acceptsEncoding,
+  compressPayload,
   registerCompression,
   responseEncoding
 } from '../../server/compression';
@@ -235,5 +237,63 @@ describe('compression', () => {
         )
       ).toBe('zstd');
     });
+  });
+
+  describe('compressPayload', () => {
+    test('compresses a small payload on the event loop by default', async () => {
+      const spy = jest.spyOn(zlib, 'gzipSync');
+
+      await compressPayload(
+        { routeOptions: { url: '/posts', config: {} } } as any,
+        '{"ok":true}',
+        'gzip'
+      );
+
+      expect(spy).toHaveBeenCalled();
+    });
+
+    const request = { routeOptions: { url: '/posts', config: {} } } as any;
+    const decompress = {
+      zstd: zstdDecompressSync,
+      br: brotliDecompressSync,
+      gzip: gunzipSync,
+      deflate: inflateSync
+    };
+    const syncCalls = () =>
+      ['zstdCompressSync', 'brotliCompressSync', 'gzipSync', 'deflateSync'].map(
+        (name) => jest.spyOn(zlib, name as 'gzipSync')
+      );
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    test.each(['zstd', 'br', 'gzip', 'deflate'] as const)(
+      'compresses a payload up to the sync threshold on the event loop, in %s',
+      async (encoding) => {
+        overrides.SERVER_COMPRESSION_SYNC_THRESHOLD = 65536;
+        const spies = syncCalls();
+
+        const compressed = await compressPayload(request, large, encoding);
+
+        expect(decompress[encoding](compressed).toString()).toBe(large);
+        expect(spies.filter((spy) => spy.mock.calls.length > 0)).toHaveLength(
+          1
+        );
+      }
+    );
+
+    test.each(['zstd', 'br', 'gzip', 'deflate'] as const)(
+      'compresses a larger payload in the thread pool, in %s',
+      async (encoding) => {
+        overrides.SERVER_COMPRESSION_SYNC_THRESHOLD = 16;
+        const spies = syncCalls();
+
+        const compressed = await compressPayload(request, large, encoding);
+
+        expect(decompress[encoding](compressed).toString()).toBe(large);
+        expect(spies.every((spy) => spy.mock.calls.length === 0)).toBe(true);
+      }
+    );
   });
 });

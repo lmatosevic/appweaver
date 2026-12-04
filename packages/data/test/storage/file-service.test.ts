@@ -9,7 +9,12 @@ import {
   Storage
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
-import { define, CacheService, currentAuthUser } from '@appweaver/core';
+import {
+  define,
+  CacheService,
+  currentAuthUser,
+  runAsSystem
+} from '@appweaver/core';
 import { FileService } from '../../storage/file-service';
 import { withoutPolicies } from '../../utils/policy-util';
 import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
@@ -551,11 +556,13 @@ describe('file-service', () => {
         });
       });
 
-      it("streams it for the application's own call, outside of a request", async () => {
+      test("streams it for the application's own call, outside of a request", async () => {
         jest.mocked(currentAuthUser).mockReturnValue(undefined);
         canAccess.mockReturnValue(false);
 
-        await expect(service.stream(file.name)).resolves.toMatchObject({
+        await expect(
+          runAsSystem(() => service.stream(file.name))
+        ).resolves.toMatchObject({
           mimeType: 'application/pdf'
         });
         expect(canAccess).not.toHaveBeenCalled();

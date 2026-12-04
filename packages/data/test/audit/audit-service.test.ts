@@ -1,6 +1,15 @@
 import { configOverrides, Database, Queue } from '@appweaver/common';
-import { define, runAs, runInRequestScope } from '@appweaver/core';
-import { runInTransaction, settleTransaction } from '@appweaver/core/internal';
+import {
+  currentAuthUser,
+  define,
+  runAs,
+  runInRequestScope
+} from '@appweaver/core';
+import {
+  currentTransaction,
+  runInTransaction,
+  settleTransaction
+} from '@appweaver/core/internal';
 import {
   createDatabaseStub,
   DatabaseStub,
@@ -400,6 +409,24 @@ describe('audit-service', () => {
       expect(batches.map((batch) => batch.args.data.length)).toEqual([2, 1]);
     });
 
+    test('writes outside of the transaction and the user of the call flushing', async () => {
+      const calls: unknown[] = [];
+      const client = db.database.client.bind(db.database);
+      jest.spyOn(db.database, 'client').mockImplementation(() => {
+        calls.push(currentTransaction(), currentAuthUser());
+        return client();
+      });
+      const transaction = { commitCallbacks: new Map(), rollbackCallbacks: [] };
+      service.record({ category: 'custom' });
+
+      await runInTransaction(transaction as any, () =>
+        runAs(user, () => service.flush())
+      );
+
+      expect(written('AuditLog')).toHaveLength(1);
+      expect(calls).toEqual([undefined, undefined]);
+    });
+
     test('shares a flush in progress', async () => {
       service.record({ category: 'custom' });
 
@@ -462,6 +489,45 @@ describe('audit-service', () => {
           action: 'update',
           diff: { title: { from: 'A', to: 'B' } }
         })
+      ]);
+    });
+
+    test('records the states of a record as they were, whatever changes them later', async () => {
+      const current = { id: 1, title: 'B', tags: ['x'] };
+      service.recordChange('Post', 'update', { id: 1, title: 'A' }, current);
+      current.title = 'C';
+      current.tags.push('y');
+
+      await service.flush();
+
+      expect(written('AuditChange')[0].diff).toEqual({
+        title: { from: 'A', to: 'B' }
+      });
+    });
+
+    test('counts the changes of the entries in the buffer, and keeps the first ones of a request', async () => {
+      configOverrides.AUDIT_MAX_BUFFER = 3;
+      configOverrides.AUDIT_BATCH_SIZE = 10;
+      service.record({ category: 'custom', action: 'dropped' });
+      service.open('req-1');
+      runInRequestScope({ source: 'http', auditId: 'req-1' }, () => {
+        for (let id = 1; id <= 4; id++) {
+          service.recordChange('Post', 'create', undefined, {
+            id,
+            title: `${id}`
+          });
+        }
+      });
+      service.close('req-1', { category: 'write', action: 'create' });
+      await service.flush();
+
+      expect(written('AuditLog')).toEqual([
+        expect.objectContaining({ action: 'create' })
+      ]);
+      expect(written('AuditChange').map((row) => row.resourceId)).toEqual([
+        '1',
+        '2',
+        '3'
       ]);
     });
 

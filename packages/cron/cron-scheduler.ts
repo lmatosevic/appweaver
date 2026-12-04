@@ -11,7 +11,7 @@ import {
   uuidv4,
   withSpan
 } from '@appweaver/common';
-import { schedulerConfig } from '@appweaver/core';
+import { runInRootContext, schedulerConfig } from '@appweaver/core';
 
 const logger = createLogger('scheduler');
 
@@ -64,15 +64,17 @@ export class CronScheduler extends Scheduler<CronJob> {
       },
       ...providerOptions,
       cronTime,
-      onTick: async () => {
-        const start = performance.now();
-        logger.debug({ jobId, name }, 'Job run started');
-        await runTraced(jobId, jobParams);
-        logger.debug(
-          { jobId, name, durationMs: Math.round(performance.now() - start) },
-          'Job run finished'
-        );
-      },
+      // In the root context, never as the call that added or started the job
+      onTick: () =>
+        runInRootContext(async () => {
+          const start = performance.now();
+          logger.debug({ jobId, name }, 'Job run started');
+          await runTraced(jobId, jobParams);
+          logger.debug(
+            { jobId, name, durationMs: Math.round(performance.now() - start) },
+            'Job run finished'
+          );
+        }),
       timeZone
     });
     logger.debug(

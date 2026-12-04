@@ -10,7 +10,7 @@ import {
   ResourceId
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
-import { define, CacheService } from '@appweaver/core';
+import { define, CacheService, runAsSystem } from '@appweaver/core';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { createModel } from '../../factory/create-model';
 import { createService } from '../../factory/create-service';
@@ -517,7 +517,7 @@ describe('create-service', () => {
       });
     });
 
-    it("skips the policies for the application's own calls, outside of a request", async () => {
+    test("skips the policies for the application's own calls, outside of a request", async () => {
       const readRestrictions = jest.fn().mockReturnValue({ authorId: 7 });
       define(
         policy({ readRestrictions, checkAccess: () => false }),
@@ -526,7 +526,9 @@ describe('create-service', () => {
       );
       const Service = createService({ modelName: 'Post' });
 
-      await expect(new Service().find(1)).resolves.toMatchObject({ id: 1 });
+      await expect(
+        runAsSystem(() => new Service().find(1))
+      ).resolves.toMatchObject({ id: 1 });
 
       expect(readRestrictions).not.toHaveBeenCalled();
       expect(db.lastQuery('findFirst').args.where).toEqual({ id: 1 });

@@ -1,5 +1,9 @@
 import { ResourceModelConfig } from '@appweaver/common';
-import { diffRecords, limit } from '../../../audit/utils/diff-util';
+import {
+  diffRecords,
+  limit,
+  snapshotRecord
+} from '../../../audit/utils/diff-util';
 
 const config: ResourceModelConfig = {
   name: 'Post',
@@ -160,6 +164,57 @@ describe('diff-util', () => {
       expect(limit(undefined, 10)).toBeUndefined();
       expect(limit(null, 10)).toBeNull();
       expect(limit({ a: 1 }, 10)).toEqual({ a: 1 });
+    });
+  });
+
+  describe('snapshotRecord', () => {
+    test('copies a record in its JSON form, its relations as ids', () => {
+      const meta = { nested: { value: 1 } };
+      const record = {
+        id: 1,
+        title: 'First',
+        meta,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        author: { id: 3, email: 'a@test.com' },
+        tags: [{ id: 2 }, { id: 1 }]
+      };
+
+      const snapshot = snapshotRecord(config, record)!;
+      meta.nested.value = 2;
+
+      expect(snapshot).toEqual({
+        id: 1,
+        title: 'First',
+        meta: { nested: { value: 1 } },
+        createdAt: '2026-01-01T00:00:00.000Z',
+        author: 3,
+        tags: [1, 2]
+      });
+      expect(snapshotRecord(config, undefined)).toBeUndefined();
+    });
+
+    test('compares like the record it copies', () => {
+      const previous = {
+        id: 1,
+        title: 'A',
+        author: { id: 3 },
+        tags: [{ id: 1 }]
+      };
+      const current = {
+        id: 1,
+        title: 'B',
+        author: { id: 4 },
+        tags: [{ id: 1 }]
+      };
+
+      expect(
+        diffRecords(
+          config,
+          snapshotRecord(config, previous),
+          snapshotRecord(config, current),
+          options
+        )
+      ).toEqual(diffRecords(config, previous, current, options));
     });
   });
 });

@@ -19,6 +19,7 @@ describe('shared-cache', () => {
     resetContext();
     createModel({ name: 'Author', scalars: { name: { type: 'string' } } });
     createModel({ name: 'Secret', scalars: { name: { type: 'string' } } });
+    createModel({ name: 'Comment', scalars: { body: { type: 'string' } } });
     createModel({
       name: 'Post',
       scalars: { title: { type: 'string' } },
@@ -29,9 +30,14 @@ describe('shared-cache', () => {
           type: 'manyToOne',
           required: false,
           output: { type: 'none' }
+        },
+        comments: {
+          model: 'Comment',
+          type: 'oneToMany',
+          output: { type: 'none', count: true }
         }
       }
-    });
+    } as never);
     linkModels();
   });
 
@@ -49,9 +55,10 @@ describe('shared-cache', () => {
     test.each([
       ['Post', 'readRestrictions'],
       ['Post', 'checkAccess'],
-      ['Author', 'readRestrictions']
+      ['Author', 'readRestrictions'],
+      ['Comment', 'readRestrictions']
     ])(
-      'refuses a policy of %s with %s, of the model or of one it includes',
+      'refuses a policy of %s with %s, of the model or of one it includes or counts',
       (model, callback) => {
         policy(model, { [callback]: () => true });
 

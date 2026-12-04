@@ -35,10 +35,7 @@ export function diffRecords(
   current: Record<string, any> | undefined,
   options: DiffOptions
 ): AuditDiff {
-  const relations = new Set([
-    ...Object.keys(config.relations ?? {}),
-    ...Object.keys(config.files ?? {})
-  ]);
+  const relations = relationFields(config);
   const fields = new Set([
     ...Object.keys(previous ?? {}),
     ...Object.keys(current ?? {})
@@ -75,6 +72,31 @@ export function diffRecords(
 }
 
 /**
+ * Copies a state of a record in the form {@link diffRecords} compares it in: every value as its JSON form, a relation
+ * as the ids of its records. The copy shares nothing with the record, so a later change of the record never changes
+ * the state recorded, and it keeps no related record.
+ *
+ * @param {ResourceModelConfig} config - The config of the model of the record.
+ * @param {Object} [record] - The record.
+ * @return {Object | undefined} The copy, none without a record.
+ */
+export function snapshotRecord(
+  config: ResourceModelConfig,
+  record: Record<string, any> | undefined
+): Record<string, any> | undefined {
+  if (!record) {
+    return undefined;
+  }
+  const relations = relationFields(config);
+  return Object.fromEntries(
+    Object.entries(record).map(([field, value]) => [
+      field,
+      normalize(value, relations.has(field))
+    ])
+  );
+}
+
+/**
  * Shortens a value whose JSON is longer than the limit: a string to the limit, any other value to a note of its size.
  *
  * @param {unknown} value - The value.
@@ -92,6 +114,14 @@ export function limit(value: unknown, maxSize: number): unknown {
   return typeof value === 'string'
     ? `${value.slice(0, maxSize)}…`
     : `[Truncated: ${json.length} characters]`;
+}
+
+/** The relation and file fields of a model, compared by the ids of their records. */
+function relationFields(config: ResourceModelConfig): Set<string> {
+  return new Set([
+    ...Object.keys(config.relations ?? {}),
+    ...Object.keys(config.files ?? {})
+  ]);
 }
 
 /** Whether the values of a field are left out of the audit log. */

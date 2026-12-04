@@ -13,8 +13,9 @@ export const auditConfig = defineConfig('audit', {
   FLUSH_INTERVAL: Duration({ default: '1s', minimum: 1 }),
   /** The number of buffered entries written at once without waiting for the flush interval. Default: `100`. */
   BATCH_SIZE: Type.Integer({ minimum: 1, default: 100 }),
-  /** The most entries buffered, i.e. while the database is unavailable, the oldest ones dropped beyond it, counted in
-   * the `appweaver.audit.dropped` metric. Default: `10000`. */
+  /** The most rows buffered, an entry and each of its changes, i.e. while the database is unavailable, the oldest
+   * entries dropped beyond it (and the last changes of a request making more), counted in the `appweaver.audit.dropped`
+   * metric. Default: `10000`. */
   MAX_BUFFER: Type.Integer({ minimum: 1, default: 10000 }),
   /** How the batches are written: `direct` to the database, or `queue` as a job of the `audit` queue, which the
    * instances with `audit.writeWorker` write. Default: `'direct'`. */

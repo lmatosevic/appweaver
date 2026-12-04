@@ -1,3 +1,5 @@
+import { availableParallelism } from 'node:os';
+import { promisify } from 'node:util';
 import zlib, { constants } from 'node:zlib';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import fastifyCompress, { FastifyCompressOptions } from '@fastify/compress';
@@ -149,34 +151,60 @@ export function acceptsEncoding(
   );
 }
 
+const compressAsync = {
+  zstd: promisify(zlib.zstdCompress),
+  br: promisify(zlib.brotliCompress),
+  gzip: promisify(zlib.gzip),
+  deflate: promisify(zlib.deflate)
+};
+
 /**
- * Compresses a payload with the levels of the compression of its route.
+ * Compresses a payload with the levels of the compression of its route, like the plugin of the compression: up to
+ * `server.compression.syncThreshold` bytes on the event loop, a larger payload in the thread pool.
  *
  * @param {FastifyRequest} request - The request of the response.
  * @param {string | Buffer} payload - The payload.
  * @param {CompressionEncoding} encoding - The encoding.
- * @return {Buffer} The compressed payload.
+ * @return {Promise<Buffer>} The compressed payload.
  */
-export function compressPayload(
+export async function compressPayload(
   request: FastifyRequest,
   payload: string | Buffer,
   encoding: CompressionEncoding
-): Buffer {
+): Promise<Buffer> {
   const levels = routeCompression(request)?.levels ?? DEFAULT_LEVELS;
+  const options = {
+    zstd: { params: { [constants.ZSTD_c_compressionLevel]: levels.zstd } },
+    br: { params: { [constants.BROTLI_PARAM_QUALITY]: levels.br } },
+    gzip: { level: levels.gzip },
+    deflate: { level: levels.gzip }
+  }[encoding];
+
+  if (Buffer.byteLength(payload) > syncThreshold()) {
+    return compressAsync[encoding](payload, options);
+  }
   switch (encoding) {
     case 'zstd':
-      return zlib.zstdCompressSync(payload, {
-        params: { [constants.ZSTD_c_compressionLevel]: levels.zstd }
-      });
+      return zlib.zstdCompressSync(payload, options);
     case 'br':
-      return zlib.brotliCompressSync(payload, {
-        params: { [constants.BROTLI_PARAM_QUALITY]: levels.br }
-      });
+      return zlib.brotliCompressSync(payload, options);
     case 'gzip':
-      return zlib.gzipSync(payload, { level: levels.gzip });
+      return zlib.gzipSync(payload, options);
     default:
-      return zlib.deflateSync(payload, { level: levels.gzip });
+      return zlib.deflateSync(payload, options);
   }
+}
+
+/**
+ * The size up to which a payload is compressed on the event loop: `server.compression.syncThreshold`, or the default
+ * of the plugin, by the cores of the process (64 KB on one core, divided by 8 for each other one, at least 4 KB).
+ */
+function syncThreshold(): number {
+  if (compressionConfig.SYNC_THRESHOLD !== undefined) {
+    return compressionConfig.SYNC_THRESHOLD;
+  }
+  const cores = Math.min(availableParallelism(), 4);
+  return Math.min(Math.max(65536 >> (3 * (cores - 1)), 4096), 65536);
 }
 
 /** The compression of the route of a request, resolved once per route. */

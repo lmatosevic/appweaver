@@ -185,7 +185,7 @@ as text, any other value as JSON text and `structuredContent` (an array or a sca
 ## Caching
 
 Opt-in with `mcp.cache.enabled` (and `cache.enabled`): the successful results of the read-only tools are cached per
-tool, arguments and user for `mcp.cache.ttl` ms (default `5000`).
+tool, arguments and user (and API key) for `mcp.cache.ttl` ms (default `5000`).
 
 - `find`, `query` and `aggregate` resource tools: evicted when their model or an included model changes. The `cache`
   of the `mcp` config sets their TTL, `false` turns it off.

@@ -148,7 +148,9 @@ await cacheService.invalidateCache('Product', 'update');
 
 #### `cacheService.buildCacheKey(data)`
 
-Builds a structured cache key that encodes HTTP method, URL, body hash, relations, and optional user scope.
+Builds a structured cache key that encodes HTTP method, URL, body hash, relations, and optional user scope. A user
+authenticated with an API key in the current call gets keys of their own per key (`<id>~key<keyId>`), since the scope
+of a key may narrow the roles of its owner.
 
 | Field              | Type       | Description                                     |
 | ------------------ | ---------- | ----------------------------------------------- |
@@ -159,7 +161,7 @@ Builds a structured cache key that encodes HTTP method, URL, body hash, relation
 | `modelName`        | `string`   | Model whose relations are embedded in the key   |
 | `relations`        | `string[]` | Explicit relation list; use `['*']` for all     |
 | `skipInvalidation` | `boolean`  | Omit the invalidation suffix                    |
-| `authUser`         | `AuthUser` | Scope the key to the authenticated user         |
+| `authUser`         | `AuthUser` | Scope the key to the user (and its API key)     |
 
 ```ts
 const key = cacheService.buildCacheKey({

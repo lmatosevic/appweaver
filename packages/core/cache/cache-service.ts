@@ -5,6 +5,7 @@ import {
   createLogger,
   makeHash,
   RelationOutput,
+  ResourceId,
   ResourceModel,
   telemetryCounter,
   telemetryEnabled
@@ -14,6 +15,7 @@ import { stringify } from 'flatted';
 import { context } from '../context';
 import { inject, injectModel } from '../context';
 import { afterCommit, currentTransaction } from '../context';
+import { currentApiKey, currentAuthUser } from '../context/auth-context';
 
 const logger = createLogger('cache');
 
@@ -167,7 +169,9 @@ export class CacheService {
    * @param {string} [data.modelName] The name of the model to associate with the cache key.
    * @param {string[]} [data.relations] A list of related model names to associate with the cache key.
    * @param {boolean} [data.skipInvalidation] Whether to skip invalidation logic for this cache key.
-   * @param {AuthUser} [data.authUser] The authenticated user information, if applicable, to create user-specific keys.
+   * @param {AuthUser} [data.authUser] The authenticated user information, if applicable, to create user-specific keys:
+   * of the user and, when it is the user of the current call authenticated with an API key, of the key, whose scope
+   * may narrow the roles of the user.
    * @return {string} The generated cache key string.
    */
   public buildCacheKey(data: {
@@ -180,7 +184,7 @@ export class CacheService {
     skipInvalidation?: boolean;
     authUser?: AuthUser;
   }): string {
-    const userPrefix = data.authUser ? data.authUser.id : '';
+    const userPrefix = data.authUser ? userCacheKey(data.authUser) : '';
     const bodyHash = data.body ? makeHash(stringify(data.body)) : '';
 
     // Extract model relations based on route cache config so they can be used to
@@ -278,4 +282,15 @@ export class CacheService {
       }
     }
   }
+}
+
+/** The part of a key of a user: its id, with the API key of the current call, whose scope may narrow its roles. */
+function userCacheKey(user: AuthUser): string {
+  const apiKey =
+    currentAuthUser()?.id === user.id
+      ? currentApiKey<{ id?: ResourceId }>()
+      : undefined;
+  return apiKey?.id !== undefined && apiKey.id !== null
+    ? `${user.id}~key${apiKey.id}`
+    : String(user.id);
 }

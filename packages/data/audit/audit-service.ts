@@ -29,7 +29,8 @@ import {
   inject,
   injectModel,
   isDefined,
-  RequestScope
+  RequestScope,
+  runInRootContext
 } from '@appweaver/core';
 import { afterCommit, currentTransaction } from '@appweaver/core/internal';
 import { PrismaDatabase } from '../database/prisma-database';
@@ -42,7 +43,7 @@ import {
   auditReadConfig,
   auditWriteConfig
 } from './audit-config';
-import { diffRecords, limit } from './utils/diff-util';
+import { diffRecords, limit, snapshotRecord } from './utils/diff-util';
 import { anonymizeIp } from './utils/ip-util';
 
 const logger = createLogger('audit');
@@ -119,6 +120,8 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
   /** @internal The flush interval in milliseconds, set once the service is ready. */
   private _flushInterval?: number;
   /** @internal */
+  /** @internal The rows of the buffer, an entry and each of its changes */
+  private _buffered = 0;
   /** @internal */
   private _dropped = 0;
   /** @internal The `audit` queue, with `audit.writeVia: 'queue'` */
@@ -241,17 +244,18 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
       return;
     }
     const resourceId = (current ?? previous)?.id as ResourceId | undefined;
-    if (!injectModel(model, false) || resourceId === undefined) {
+    const config = injectModel(model, false)?.config;
+    if (!config || resourceId === undefined) {
       return;
     }
 
-    // The records are kept as they are, the services never change them, and compared when they are written
+    // Copied now, since the caller may change the records, and compared when they are written
     const change: RecordChange = {
       model,
       resourceId: String(resourceId),
       action,
-      previous,
-      current,
+      previous: snapshotRecord(config, previous),
+      current: snapshotRecord(config, current),
       createdAt: new Date()
     };
     // Captured now, since the commit may run in another context
@@ -319,7 +323,8 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     if (this._flushing) {
       return this._flushing;
     }
-    this._flushing = this.writeBuffer().finally(() => {
+    // Out of the call that fills the buffer, i.e. of its transaction
+    this._flushing = runInRootContext(() => this.writeBuffer()).finally(() => {
       this._flushing = undefined;
     });
     return this._flushing;
@@ -374,7 +379,10 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     standalone: AuditEntry
   ): void {
     const open = auditId ? this._open.get(auditId) : undefined;
-    if (open) {
+    if (open && open.length >= auditConfig.MAX_BUFFER) {
+      // A request changing more records than the buffer holds keeps its first changes
+      this.dropped(1);
+    } else if (open) {
       open.push({ change, standalone });
     } else {
       this.enqueueChange(change, standalone);
@@ -465,24 +473,35 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     changes: RecordChange[],
     standalone = false
   ): boolean {
-    while (this._buffer.length >= auditConfig.MAX_BUFFER) {
-      this._buffer.shift();
-      if (this._dropped++ === 0) {
-        logger.warn(
-          { maxBuffer: auditConfig.MAX_BUFFER },
-          'The audit log buffer is full, the oldest entries are dropped'
-        );
-      }
-      if (telemetryEnabled('audit')) {
-        droppedEntries().add(1);
-      }
+    const size = 1 + changes.length;
+    while (
+      this._buffer.length > 0 &&
+      this._buffered + size > auditConfig.MAX_BUFFER
+    ) {
+      this._buffered -= rows(this._buffer.shift()!);
+      this.dropped(1);
     }
     this._buffer.push({ log, changes, standalone, attempts: 0 });
+    this._buffered += size;
     if (this._buffer.length >= auditConfig.BATCH_SIZE) {
       void this.flush();
     }
     this.scheduleFlush();
     return true;
+  }
+
+  /** @internal Counts the entries or changes dropped, warning of the first ones. */
+  private dropped(count: number): void {
+    if (this._dropped === 0) {
+      logger.warn(
+        { maxBuffer: auditConfig.MAX_BUFFER },
+        'The audit log buffer is full, the oldest entries are dropped'
+      );
+    }
+    this._dropped += count;
+    if (telemetryEnabled('audit')) {
+      droppedEntries().add(count);
+    }
   }
 
   /**
@@ -499,10 +518,12 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     ) {
       return;
     }
-    this._flushTimer = setTimeout(() => {
-      this._flushTimer = undefined;
-      void this.flush().finally(() => this.scheduleFlush());
-    }, this._flushInterval);
+    this._flushTimer = runInRootContext(() =>
+      setTimeout(() => {
+        this._flushTimer = undefined;
+        void this.flush().finally(() => this.scheduleFlush());
+      }, this._flushInterval)
+    );
     this._flushTimer.unref();
   }
 
@@ -510,6 +531,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
   private async writeBuffer(): Promise<void> {
     while (this._buffer.length > 0) {
       const batch = this._buffer.splice(0, auditConfig.BATCH_SIZE);
+      this._buffered -= batch.reduce((sum, entry) => sum + rows(entry), 0);
       try {
         const rows = toBatch(batch);
         if (this._queue) {
@@ -528,6 +550,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
           'Cannot write the audit log entries'
         );
         this._buffer.unshift(...retried);
+        this._buffered += retried.reduce((sum, entry) => sum + rows(entry), 0);
         // Retried with the next flush
         return;
       }
@@ -609,6 +632,11 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     this._flushTimer = undefined;
     this._flushInterval = undefined;
   }
+}
+
+/** The rows of a buffered entry: its log and its changes. */
+function rows(entry: BufferedEntry): number {
+  return 1 + entry.changes.length;
 }
 
 const CATEGORIES: AuditCategory[] = [
