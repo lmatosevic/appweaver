@@ -72,15 +72,33 @@ export function withViews(models: Iterable<ResourceModel>): ResourceModel[] {
  * `$defs` holding every schema under its name and `$id`, shared by all of them, so a reference stays a reference (the
  * OpenAPI document and the serializers name the models). The `Omit`, `Pick`, `Partial` and `Required` of a reference
  * (`Type.Omit(Type.Ref('UserSingle'), ['email'])`, deferred by TypeBox) are evaluated over the schema it references.
+ * One met while its reference is being evaluated (a model relating to itself, or two models to each other, with an
+ * `omit`) becomes a definition of its own, named after the reference, the action and the keys
+ * (`UserSingleOmitEmail`), referenced instead.
  *
  * @param {Record<string, TSchema>} schemas - The schemas, by name.
  * @return {Record<string, SchemaNode>} The linked schemas, by name.
+ * @throws {Error} For an action over a schema that is neither an object nor a reference to one of the schemas.
  */
 export function linkSchemas(
   schemas: Record<string, TSchema>
 ): Record<string, SchemaNode> {
   const defs: Record<string, SchemaNode> = {};
   const resolving = new Set<string>();
+  // The actions over a reference being evaluated, defined once it is
+  const derived = new Map<string, SchemaNode>();
+  const resolveTarget = (target: unknown) => {
+    const evaluated = evaluate(target);
+    if (typeof evaluated?.$ref !== 'string') {
+      return evaluated;
+    }
+    if (!(evaluated.$ref in schemas)) {
+      throw new Error(
+        `Cannot evaluate a reference to ${evaluated.$ref}, which is not linked`
+      );
+    }
+    return definition(evaluated.$ref);
+  };
 
   const definition = (name: string): SchemaNode | undefined => {
     if (defs[name] || !(name in schemas)) {
@@ -107,12 +125,11 @@ export function linkSchemas(
     }
     const schema = node as SchemaNode;
     if (schema.type === 'deferred' && typeof schema.action === 'string') {
-      return evaluateDeferred(schema, (target) => {
-        const evaluated = evaluate(target);
-        return typeof evaluated?.$ref === 'string'
-          ? definition(evaluated.$ref)
-          : evaluated;
-      });
+      const [target, keys] = schema.parameters as [SchemaNode, unknown];
+      if (typeof target?.$ref === 'string' && resolving.has(target.$ref)) {
+        return { $ref: derivedName(target.$ref, schema, keys) };
+      }
+      return evaluateDeferred(schema, resolveTarget);
     }
     let copy: SchemaNode | undefined;
     for (const [key, value] of Object.entries(schema)) {
@@ -125,8 +142,29 @@ export function linkSchemas(
     return copy ?? schema;
   };
 
+  // An action over a reference is named once, the same one sharing its name
+  const derivedName = (ref: string, schema: SchemaNode, keys: unknown) => {
+    const base = `${ref}${schema.action}${deferredKeys(keys).map(capitalize).join('')}`;
+    const content = JSON.stringify(schema);
+    let name = base;
+    for (
+      let index = 2;
+      name in schemas ||
+      (derived.has(name) && JSON.stringify(derived.get(name)) !== content);
+      index++
+    ) {
+      name = `${base}${index}`;
+    }
+    derived.set(name, schema);
+    return name;
+  };
+
   for (const name of Object.keys(schemas)) {
     definition(name);
+  }
+  // Their references are evaluated by now
+  for (const [name, schema] of derived) {
+    defs[name] = { ...evaluateDeferred(schema, resolveTarget), $id: name };
   }
 
   return Object.fromEntries(

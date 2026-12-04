@@ -76,12 +76,67 @@ describe('resource-util', () => {
       expect(JSON.stringify(linked)).not.toMatch(/deferred/);
     });
 
+    test('derives a definition for an action over a reference being evaluated', () => {
+      const linked = linkSchemas({
+        UserSingle: Type.Object({
+          id: Type.Integer(),
+          password: Type.String(),
+          manager: Type.Optional(
+            Type.Omit(Type.Ref('UserSingle'), ['password'])
+          ),
+          team: Type.Ref('TeamSingle')
+        }),
+        TeamSingle: Type.Object({
+          name: Type.String(),
+          lead: Type.Omit(Type.Ref('UserSingle'), ['password'])
+        })
+      });
+      const { $defs } = linked.UserSingle;
+
+      expect($defs.UserSingle.properties.manager).toEqual({
+        $ref: 'UserSingleOmitPassword'
+      });
+      // Evaluated after UserSingle, inline
+      expect(Object.keys($defs.TeamSingle.properties.lead.properties)).toEqual([
+        'id',
+        'manager',
+        'team'
+      ]);
+      expect($defs.UserSingleOmitPassword).toMatchObject({
+        $id: 'UserSingleOmitPassword',
+        type: 'object',
+        required: ['id', 'team']
+      });
+      expect(Object.keys($defs.UserSingleOmitPassword.properties)).toEqual([
+        'id',
+        'manager',
+        'team'
+      ]);
+      expect(linked.UserSingleOmitPassword).toBeUndefined();
+      expect(JSON.stringify(linked)).not.toMatch(/deferred/);
+    });
+
+    test('names apart the derived definitions of different actions', () => {
+      const { $defs } = linkSchemas({
+        A: Type.Object({
+          x: Type.String(),
+          self: Type.Omit(Type.Ref('A'), ['x']),
+          other: Type.Omit(Type.Ref('A'), ['x'], { description: 'other' })
+        }),
+        AOmitX: Type.Object({ y: Type.String() })
+      }).A;
+
+      expect($defs.A.properties.self).toEqual({ $ref: 'AOmitX2' });
+      expect($defs.A.properties.other).toEqual({ $ref: 'AOmitX3' });
+      expect($defs.AOmitX3.description).toBe('other');
+    });
+
     test('fails on an action it cannot evaluate', () => {
       expect(() =>
         linkSchemas({
           A: Type.Object({ a: Type.Omit(Type.Ref('Missing'), ['x']) })
         })
-      ).toThrow('Cannot evaluate Omit');
+      ).toThrow('Cannot evaluate a reference to Missing, which is not linked');
       expect(() =>
         linkSchemas({
           A: Type.Object({ id: Type.Integer() }),
