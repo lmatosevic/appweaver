@@ -407,8 +407,10 @@ the request runs on: Prisma takes no signal, and a SQLite query blocks the event
 A route overrides it with its `compress` option: `false`, or `{ threshold, encodings, levels }` over the config
 (`createRoutes({ defaults: { compress: { threshold: '4KB' } }, find: { compress: false } })`,
 `registerRoute(handler, { compress: false })`). The authentication routes (`security.routePrefix`,
-`security.account.routePrefix`), the MCP OAuth routes and the realtime routes are never compressed unless they set it:
-a token compressed beside reflected input is exposed to the BREACH attack, and a stream is written as it goes. The
+`security.account.routePrefix`), the API key routes (`/api-keys`, the creation answering the plain key), the MCP OAuth
+routes and the realtime routes are never compressed unless they set it: a token compressed beside reflected input is
+exposed to the BREACH attack, and a stream is written as it goes. A route of the application answering a secret sets
+`compress: false`. The
 request bodies are never decompressed. A cached response (the `cache` route option) is stored compressed in the
 encoding of the request caching it, beside the uncompressed payload, so a hit in that encoding is not compressed again.
 
