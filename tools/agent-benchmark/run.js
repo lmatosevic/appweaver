@@ -71,7 +71,7 @@ function runTask(task, options) {
   }
   if (options.skillDir) {
     // The skill under test, in the skills directory of every agent directory the project has
-    for (const agentDir of ['.claude', '.junie', '.kiro', '.pi', '.github', '.opencode', '.agents']) {
+    for (const agentDir of fs.readdirSync(project)) {
       const target = path.join(project, agentDir, 'skills', 'appweaver');
       if (fs.existsSync(target)) {
         fs.rmSync(target, { recursive: true, force: true });
