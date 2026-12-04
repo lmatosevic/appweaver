@@ -586,6 +586,9 @@ module package creates its timers in `runInRootContext(fn)` too, which the queue
 the record of a resource event is computed for each subscriber: its relations hold only the related records the
 subscriber may read, never the ones the writer read. `runAsSystem(fn)` runs a function as the application.
 
+The queued AI calls (`enqueue`, `generateQueued`, `streamQueued`) run their tools as the user of the call queuing them,
+which the job carries; a call of the application, or inside `withoutPolicies`, runs them as the application.
+
 ## 14b. Included relations follow the policy of their model
 
 **What changed** (V3-DATA-12, F57): a relation a response includes (`output.type: 'always'` or `'single'`) reads only

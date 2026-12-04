@@ -10,7 +10,14 @@ import {
   TemplateEngine,
   withSpan
 } from '@appweaver/common';
-import { define } from '@appweaver/core';
+import {
+  currentApiKey,
+  currentAuthUser,
+  define,
+  isSystemCall,
+  runAs,
+  withoutPolicies
+} from '@appweaver/core';
 import { MemoryPubSub, MemoryQueue } from '@appweaver/core/drivers';
 import {
   recordTelemetry,
@@ -694,6 +701,92 @@ describe('ai-service', () => {
 
       await expect(ai.generateQueued({ prompt: 'Hi' })).resolves.toMatchObject({
         text: 'Queued answer'
+      });
+    });
+
+    describe('runs the tools of a queued call as the user of the call', () => {
+      const user = {
+        id: 7,
+        email: 'user@test.com',
+        roles: [],
+        passwordHash: 'h'
+      };
+      let calls: unknown[];
+
+      beforeEach(() => {
+        calls = [];
+        createAiTool({
+          name: 'whoAmI',
+          parameters: Type.Object({}),
+          execute: () => {
+            calls.push({
+              system: isSystemCall(),
+              user: currentAuthUser(),
+              apiKey: currentApiKey()
+            });
+            return 'ok';
+          }
+        });
+      });
+
+      const answers = () =>
+        ScriptedDriver.answers.push(
+          { toolCalls: [{ id: 'c1', name: 'whoAmI', arguments: {} }] },
+          { text: 'Done' }
+        );
+
+      test('of a generated call', async () => {
+        answers();
+
+        await runAs(
+          user,
+          () => ai.generateQueued({ prompt: 'Who?', tools: ['whoAmI'] }),
+          { apiKey: { id: 3, key: 'secret' } }
+        );
+
+        expect(calls).toEqual([
+          {
+            system: false,
+            user: { id: 7, email: 'user@test.com', roles: [] },
+            apiKey: { id: 3 }
+          }
+        ]);
+      });
+
+      test('of a streamed call', async () => {
+        ai = createService({ pubsub: true });
+        createAiTool({
+          name: 'whoAmI',
+          parameters: Type.Object({}),
+          execute: () => {
+            calls.push({ system: isSystemCall(), user: currentAuthUser() });
+            return 'ok';
+          }
+        });
+        answers();
+
+        await runAs(null, () =>
+          ai.streamQueued({ prompt: 'Who?', tools: ['whoAmI'] }).text()
+        );
+
+        expect(calls).toEqual([{ system: false, user: null }]);
+      });
+
+      test('as the application for its own call or one without policies', async () => {
+        answers();
+        answers();
+
+        await ai.generateQueued({ prompt: 'Who?', tools: ['whoAmI'] });
+        await runAs(user, () =>
+          withoutPolicies(() =>
+            ai.generateQueued({ prompt: 'Who?', tools: ['whoAmI'] })
+          )
+        );
+
+        expect(calls).toEqual([
+          { system: true, user: undefined, apiKey: undefined },
+          { system: true, user: undefined, apiKey: undefined }
+        ]);
       });
     });
 
