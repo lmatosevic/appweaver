@@ -930,7 +930,9 @@ update: {
 ```
 
 A field left out accepts `set` only, its value. The amount is a positive number (an integer for `int` and `bigInt`),
-and the `minimum` and `maximum` of the field are not checked against the result. A field without `set` is left out of
+at most the range of the field (`maximum - minimum`) when it declares both, else the largest value of its type
+(2147483647 for `int`, `Number.MAX_SAFE_INTEGER` for `bigInt`); the `minimum` and `maximum` of the field are not
+checked against the result. A field without `set` is left out of
 the `<Model>Replace` input (`PUT`). A service call takes the same form,
 `injectService('Post').update(id, { viewCount: { increment: 1 } })`, and the hooks receive it as sent.
 
@@ -938,7 +940,9 @@ the `<Model>Replace` input (`PUT`). A service call takes the same form,
 
 A model declares named views, each a narrower projection for one audience: the fields it reads (within the `read` of
 the model, `audit: false` leaving the audit fields out) and the fields it writes (within its `create` and `update`),
-with their write operations. A view only removes fields, never adds them. The model itself is the full shape.
+with their write operations. A view only removes fields, never adds them. The model itself is the full shape. The
+`write.operations` of a view name fields it writes, among the operations the `update.operations` of the model allow
+them (a field the model leaves out accepts any), so a view cannot `set` a field the model only increments.
 
 ```ts
 export default createModel({

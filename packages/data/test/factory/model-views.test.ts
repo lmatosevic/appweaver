@@ -102,4 +102,54 @@ describe('createModel views', () => {
       })
     );
   });
+
+  describe('write operations', () => {
+    const post =
+      (
+        operations: Record<string, any>,
+        write: Record<string, any> = { pick: ['viewCount'] }
+      ) =>
+      () =>
+        createModel({
+          name: 'Post',
+          scalars: {
+            title: { type: 'string' },
+            viewCount: { type: 'int', default: 0 },
+            likes: { type: 'int', default: 0 }
+          },
+          update: { operations: { viewCount: ['increment'] } },
+          views: { public: { write: { ...write, operations } } }
+        } as any);
+
+    test('accepts the operations the model allows the field', () => {
+      expect(post({ viewCount: ['increment'] })).not.toThrow();
+      resetContext();
+      expect(post({ likes: ['increment'] }, { pick: ['likes'] })).not.toThrow();
+    });
+
+    test('rejects an operation the model refuses the field', () => {
+      expect(post({ viewCount: ['set', 'increment'] })).toThrow(
+        expect.objectContaining({
+          code: ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining(
+            "The write operations of 'Post.viewCount' in the view 'public' must be among the update operations of the model (increment), not set"
+          )
+        })
+      );
+    });
+
+    test('rejects the operations of a field the view does not write or that is not numeric', () => {
+      for (const run of [
+        post({ likes: ['increment'] }),
+        post({ title: ['increment'] }, { pick: ['title'] }),
+        post({ viewCount: [] }),
+        post({ viewCount: ['multiply'] })
+      ]) {
+        resetContext();
+        expect(run).toThrow(
+          expect.objectContaining({ code: ErrorCode.ConfigurationInvalid })
+        );
+      }
+    });
+  });
 });
