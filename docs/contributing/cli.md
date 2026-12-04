@@ -89,7 +89,9 @@ weaver doctor [--no-database] [--json]
 `checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
 since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`). A
 check returns `{ name, status: 'pass' | 'warn' | 'fail', message, hint }`; only a `fail` sets the exit code. A new
-check is a function of the first file when it reads files only.
+check is a function of the first file when it reads files only. `checkSkill` compares every file of the skill with
+`outdatedSkillFiles` of `@appweaver/skill`, in the `AGENT_DIRS` the package lists, the list `weaver skill sync` writes
+to.
 
 ---
 

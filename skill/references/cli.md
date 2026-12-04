@@ -132,7 +132,7 @@ check fails, so an agent or a CI step runs it first:
 | `config`     | the application fails to load, or a config section is invalid (fail)                                 |
 | `generated`  | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file |
 | `migrations` | with `@appweaver/data`: migrations are pending, or the status fails; `--no-database` skips it        |
-| `skill`      | the skill files of an agent directory differ from the installed `@appweaver/skill`                   |
+| `skill`      | a file of the skill (`SKILL.md`, `GUIDELINES.md`, `references/`) differs from `@appweaver/skill`     |
 
 `--json` prints the checks as `[{ name, status, message, hint }]`.
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   AGENT_DIRS,
   hasAgentDir,
+  outdatedSkillFiles,
   SKILL_NAME,
   skillDir,
   syncSkill
@@ -89,6 +90,36 @@ describe('skill', () => {
       expect(
         fs.existsSync(path.join(projectDir, '.claude', 'skills', 'other'))
       ).toBe(true);
+    });
+  });
+
+  describe('outdatedSkillFiles', () => {
+    test('lists no file of a skill written by syncSkill', () => {
+      syncSkill(projectDir, ['.claude']);
+
+      expect(outdatedSkillFiles(projectDir, '.claude')).toEqual([]);
+    });
+
+    test('lists the changed, missing and leftover files of every part of the skill', () => {
+      syncSkill(projectDir, ['.claude']);
+      const [reference] = fs.readdirSync(skillFile('.claude', 'references'));
+      fs.appendFileSync(skillFile('.claude', 'references', reference), '\n');
+      fs.rmSync(skillFile('.claude', 'GUIDELINES.md'));
+      fs.writeFileSync(skillFile('.claude', 'references', 'removed.md'), '#');
+
+      expect(outdatedSkillFiles(projectDir, '.claude')).toEqual(
+        [
+          'GUIDELINES.md',
+          `references/${reference}`,
+          'references/removed.md'
+        ].sort()
+      );
+    });
+
+    test('lists every file of an agent directory without the skill', () => {
+      expect(outdatedSkillFiles(projectDir, '.agents')).toEqual(
+        expect.arrayContaining(['SKILL.md', 'GUIDELINES.md'])
+      );
     });
   });
 

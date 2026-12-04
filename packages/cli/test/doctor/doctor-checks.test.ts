@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import * as skill from '@appweaver/skill';
 import {
   checkEnvFile,
   checkGeneratedFiles,
@@ -174,41 +175,46 @@ describe('doctor-checks', () => {
   });
 
   describe('checkSkill', () => {
-    let skillDir: string;
-    const skill = () => ({
-      AGENT_DIRS: ['.claude', '.agents'],
-      SKILL_NAME: 'appweaver',
-      skillDir: () => skillDir
-    });
-
-    beforeEach(() => {
-      skillDir = path.join(dir, 'package-skill');
-      write('package-skill/SKILL.md', 'v3');
-    });
-
     test('passes a project without an agent skill directory', () => {
-      expect(checkSkill(dir, skill()).message).toBe('No agent skill directory');
+      expect(checkSkill(dir, skill).message).toBe('No agent skill directory');
+      expect(checkSkill(dir).message).toBe('No agent skill directory');
     });
 
-    test('compares the SKILL.md of every agent directory with the package', () => {
-      write('.claude/skills/appweaver/SKILL.md', 'v3');
-      write('.agents/skills/appweaver/SKILL.md', 'v2');
+    test('compares every skill file of every agent directory with the package', () => {
+      skill.syncSkill(dir, ['.claude', '.kiro', '.opencode']);
+      write('.kiro/skills/appweaver/GUIDELINES.md', 'v2');
+      write('.opencode/skills/appweaver/references/removed.md', 'v2');
 
-      expect(checkSkill(dir, skill())).toMatchObject({
+      expect(checkSkill(dir, skill)).toMatchObject({
         status: 'warn',
-        message: 'Skill files differing from @appweaver/skill: .agents',
+        message:
+          'Skill files differing from @appweaver/skill: .kiro (GUIDELINES.md); .opencode (references/removed.md)',
         hint: 'Run weaver skill sync'
       });
 
-      write('.agents/skills/appweaver/SKILL.md', 'v3');
-      expect(checkSkill(dir, skill()).status).toBe('pass');
+      skill.syncSkill(dir);
+      expect(checkSkill(dir, skill)).toMatchObject({
+        status: 'pass',
+        message: 'Skill files up to date in .claude, .kiro, .opencode'
+      });
+    });
+
+    test('lists the first differing files of an agent directory', () => {
+      write('.pi/skills/appweaver/SKILL.md', 'v2');
+
+      expect(checkSkill(dir, skill).message).toMatch(
+        /^Skill files differing from @appweaver\/skill: \.pi \(.+, \d+ more\)$/
+      );
     });
 
     test('warns of skill files without the package', () => {
+      write('.pi/skills/appweaver/SKILL.md', 'v2');
       write('.claude/skills/appweaver/SKILL.md', 'v2');
 
       expect(checkSkill(dir)).toMatchObject({
         status: 'warn',
+        message:
+          'Skill files in .claude, .pi without the @appweaver/skill package',
         hint: expect.stringContaining('@appweaver/skill')
       });
     });
