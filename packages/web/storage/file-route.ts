@@ -48,7 +48,8 @@ export function files(server: Server): void {
       'Content-Disposition',
       contentDisposition('inline', data.fileName)
     );
-    // The type of an upload is the one its client declared
+    // Any type may hold a document a browser runs, the declared one being checked for markup only, so every file but a
+    // PDF (which browsers refuse to show sandboxed) gets the policy
     if (data.mimeType !== 'application/pdf') {
       reply.header('Content-Security-Policy', USER_CONTENT_SECURITY_POLICY);
     }

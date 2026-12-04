@@ -26,7 +26,7 @@ export function parseArray(
 /**
  * Generates a random string based on the specified length and character set configuration.
  *
- * @param {number} [length=16] - The desired length of the generated string.
+ * @param {number} [length=32] - The desired length of the generated string.
  * @param {Object} [config={}] - Configuration object to specify which character sets to include.
  *                               Everything is included by default.
  * @param {boolean} [config.numbers] - Whether to include numeric characters (0-9).

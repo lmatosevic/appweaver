@@ -313,8 +313,8 @@ export class FileService {
   }
 
   /**
-   * Deletes the versions older than the `maxAge` of their file field, of every versioned file field with one. Runs
-   * every `storage.versions.pruneInterval`, and can be called by a task.
+   * Deletes the versions older than the `maxAge` of their file field, of every versioned file field with one. Run
+   * by the `fileVersionsPrune` maintenance job, and can be called by a task.
    *
    * @param {Date} [now] - The time the ages count back from.
    * @return {Promise<number>} The number of versions deleted.
