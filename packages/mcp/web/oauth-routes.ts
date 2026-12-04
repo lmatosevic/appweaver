@@ -631,8 +631,7 @@ function deny(
 /** Exchanges an authorization code or a refresh token for the tokens of the user. */
 async function token(server: Server, body: Query = {}, reply: FastifyReply) {
   const authService = inject(AuthService);
-  let authUser;
-  let authSource: AuthSource;
+  let tokens: AuthTokens;
 
   if (body.grant_type === 'authorization_code') {
     let code: AuthorizationCode;
@@ -654,8 +653,18 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
         'The client, the redirect URI or the code verifier does not match'
       );
     }
-    authUser = await authService.findById(code.authUserId);
-    authSource = code.authSource;
+    const authUser = await authService.findById(code.authUserId);
+    if (!authUser?.enabled) {
+      throw new OAuthError(
+        'invalid_grant',
+        'The user does not exist or is disabled'
+      );
+    }
+    tokens = await authService.generateAuthTokens(
+      authUser,
+      AuthScope.Auth,
+      code.authSource
+    );
   } else if (body.grant_type === 'refresh_token') {
     let payload: JwtPayload;
     try {
@@ -666,7 +675,7 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
     if (payload.scope !== AuthScope.Refresh) {
       throw new OAuthError('invalid_grant', 'Not a refresh token');
     }
-    authUser = await authService.findById(payload.sub);
+    const authUser = await authService.findById(payload.sub);
     try {
       // Rejects a disabled user, and a token issued before their logout
       authService.authorize(
@@ -675,10 +684,27 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
         {},
         payload
       );
-    } catch {
-      throw new OAuthError('invalid_grant', 'The refresh token was revoked');
+      if (!authUser?.enabled) {
+        throw new OAuthError(
+          'invalid_grant',
+          'The user does not exist or is disabled'
+        );
+      }
+      // Uses the token once, as the refresh route does
+      tokens = await authService.refreshTokens(authUser, payload);
+    } catch (e) {
+      if (isAppweaverError(e) && e.module === 'auth') {
+        throw new OAuthError('invalid_grant', 'The refresh token was revoked');
+      }
+      throw e;
     }
-    authSource = payload.source;
+    // A user who has to pass 2FA or enrol a method now signs in again
+    if (tokens.twoFactorMethods || tokens.twoFactorEnroll) {
+      throw new OAuthError(
+        'invalid_grant',
+        'The user has to sign in again with two-factor authentication'
+      );
+    }
   } else {
     throw new OAuthError(
       'unsupported_grant_type',
@@ -686,17 +712,6 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
     );
   }
 
-  if (!authUser?.enabled) {
-    throw new OAuthError(
-      'invalid_grant',
-      'The user does not exist or is disabled'
-    );
-  }
-  const tokens = await authService.generateAuthTokens(
-    authUser,
-    AuthScope.Auth,
-    authSource
-  );
   return reply.header('cache-control', 'no-store').send({
     access_token: tokens.accessToken,
     token_type: 'Bearer',

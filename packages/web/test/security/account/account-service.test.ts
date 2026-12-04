@@ -25,6 +25,8 @@ import {
 } from '@appweaver/core';
 import { AuthService } from '../../../security/auth-service';
 import { TwoFactorService } from '../../../security/two-factor/two-factor-service';
+import { TrustedDeviceService } from '../../../security/two-factor/trusted-device-service';
+import { OAuth2Service } from '../../../security/oauth2/oauth2-service';
 import {
   AccountService,
   VerificationType
@@ -43,6 +45,8 @@ describe('account-service', () => {
   let hasTemplate: jest.Mock;
   let sendSms: jest.Mock;
   let removeSmsMethod: jest.Mock;
+  let forgetAll: jest.Mock;
+  let unlinkConnectedAccounts: jest.Mock;
   let tokenData: Record<string, any>;
   let service: AccountService;
 
@@ -58,6 +62,8 @@ describe('account-service', () => {
     define(securityStore, SecurityStore as any);
     define(LocaleService);
     define({ removeSmsMethod }, TwoFactorService);
+    define({ forgetAll }, TrustedDeviceService);
+    define({ unlinkConnectedAccounts }, OAuth2Service);
     if (withSms) {
       define({ sendSmsAndWait: sendSms }, SmsService);
     }
@@ -115,6 +121,8 @@ describe('account-service', () => {
     hasTemplate = jest.fn().mockResolvedValue(true);
     sendSms = jest.fn().mockResolvedValue(undefined);
     removeSmsMethod = jest.fn().mockResolvedValue(true);
+    forgetAll = jest.fn().mockResolvedValue(0);
+    unlinkConnectedAccounts = jest.fn().mockResolvedValue(0);
 
     service = createService();
   });
@@ -437,6 +445,21 @@ describe('account-service', () => {
       await expect(
         checkPassword(STRONG_PASSWORD, data.passwordHash)
       ).resolves.toBe(true);
+      expect(forgetAll).toHaveBeenCalledWith(1);
+      expect(data.verifiedEmail).toBe(true);
+      expect(unlinkConnectedAccounts).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 1 })
+      );
+    });
+
+    test('keeps the provider accounts of a verified address', async () => {
+      authService.findById.mockResolvedValue(
+        authUser({ passwordHash: 'hash', verifiedEmail: true })
+      );
+
+      await service.resetPassword('ott', STRONG_PASSWORD);
+
+      expect(unlinkConnectedAccounts).not.toHaveBeenCalled();
     });
 
     test('rejects a weak password without using the token', async () => {

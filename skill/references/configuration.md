@@ -408,8 +408,10 @@ the request runs on: Prisma takes no signal, and a SQLite query blocks the event
 A route overrides it with its `compress` option: `false`, or `{ threshold, encodings, levels }` over the config
 (`createRoutes({ defaults: { compress: { threshold: '4KB' } }, find: { compress: false } })`,
 `registerRoute(handler, { compress: false })`). The authentication routes (`security.routePrefix`,
-`security.account.routePrefix`), the MCP OAuth routes and the realtime routes are never compressed unless they set it:
-a token compressed beside reflected input is exposed to the BREACH attack, and a stream is written as it goes. The
+`security.account.routePrefix`), the API key routes (`/api-keys`, the creation answering the plain key), the MCP OAuth
+routes and the realtime routes are never compressed unless they set it: a token compressed beside reflected input is
+exposed to the BREACH attack, and a stream is written as it goes. A route of the application answering a secret sets
+`compress: false`. The
 request bodies are never decompressed. A cached response (the `cache` route option) is stored compressed in the
 encoding of the request caching it, beside the uncompressed payload, so a hit in that encoding is not compressed again.
 
@@ -621,14 +623,14 @@ See [security](./security.md#two-factor-authentication-2fa).
 
 #### JWT (JSON Web Tokens)
 
-| Property                          | Type     | Default                            | Description                                                                                                                                                                                                  |
-|-----------------------------------|----------|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SECURITY_JWT_SECRET`             | string?  | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used.                                                                                                         |
-| `SECURITY_JWT_PUBLIC_KEY_PATH`    | string   | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                                                                                                                                                         |
-| `SECURITY_JWT_PRIVATE_KEY_PATH`   | string   | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                                                                                                                                                             |
-| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean? | `true` in `dev`, `local`, `test`   | Generate an RSA key pair when the key files are missing; without it and without a secret the application fails to start.                                                                                     |
-| `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.                                                                                                                                   |
-| `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'30d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the refresh answers a new one, and a refresh token used again signs the user out of every session. |
+| Property                          | Type     | Default                            | Description                                                                                                                                                                                                                                                  |
+|-----------------------------------|----------|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `SECURITY_JWT_SECRET`             | string?  | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used.                                                                                                                                                         |
+| `SECURITY_JWT_PUBLIC_KEY_PATH`    | string   | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                                                                                                                                                                                                         |
+| `SECURITY_JWT_PRIVATE_KEY_PATH`   | string   | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                                                                                                                                                                                                             |
+| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean? | `true` in `dev`, `local`, `test`   | Generate an RSA key pair when the key files are missing; without it and without a secret the application fails to start.                                                                                                                                     |
+| `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.                                                                                                                                                                                   |
+| `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'30d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the refresh answers a new one, and a refresh token used again (beyond a concurrent refresh within 15 seconds) signs the user out of every session. |
 
 #### OAuth2 general
 

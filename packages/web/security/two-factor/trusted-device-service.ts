@@ -32,15 +32,15 @@ type DeviceClient = {
   findFirst(args: object): Promise<DeviceRow | null>;
   findMany(args: object): Promise<DeviceRow[]>;
   update(args: object): Promise<DeviceRow>;
+  updateMany(args: object): Promise<{ count: number }>;
   deleteMany(args: object): Promise<{ count: number }>;
 };
 
 /**
  * The devices a user passed 2FA on and asked to trust (`security.account.twoFactor.rememberDevice`): a device token
  * skips the 2FA challenge of a sign-in on its device until it expires or is forgotten. Only the SHA-256 of a token is
- * stored. A device trusted before the last logout of every session of its user (`logoutAt`: a logout, a password
- * change or reset) is no longer trusted, and the devices of a user are forgotten when a 2FA method is enabled or
- * disabled, the 2FA of the user is reset, or the user is disabled.
+ * stored. A logout keeps the devices of its user trusted; they are forgotten when the password is changed or reset, a
+ * 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled.
  */
 export class TrustedDeviceService {
   /** @internal */
@@ -95,8 +95,8 @@ export class TrustedDeviceService {
 
   /**
    * Uses the device token of a sign-in: a valid token of that user skips 2FA. With `rememberDevice.rotate` the token
-   * is replaced by a new one. An unknown, expired or foreign token is ignored, without telling a guess from a stale
-   * token.
+   * is replaced by a new one, valid until the device expires, and only one of concurrent uses of a token replaces it.
+   * An unknown, expired or foreign token is ignored, without telling a guess from a stale token.
    *
    * @param {AuthUser} authUser - The user signing in.
    * @param {string} deviceToken - The device token sent by the client.
@@ -120,20 +120,41 @@ export class TrustedDeviceService {
         ...this.ownerWhere(authUser.id)
       }
     });
-    if (!device || loggedOutSince(authUser, device.createdAt)) {
+    if (!device) {
       return null;
     }
 
-    logger.debug({ id: authUser.id }, 'Trusted device used');
     if (!rememberDeviceConfig.ROTATE) {
+      logger.debug({ id: authUser.id }, 'Trusted device used');
       await client.update({
         where: { id: device.id },
         data: { lastUsedAt: new Date() }
       });
       return {};
     }
-    await client.deleteMany({ where: { id: device.id } });
-    return this.trust(authUser, label ?? device.label ?? undefined);
+
+    // Replaced only while it still holds the token read, so a concurrent use of the same token fails; the device keeps
+    // its expiration, so rotating never extends it
+    const rotated = randomBytes(32).toString('base64url');
+    const { count } = await client.updateMany({
+      where: { id: device.id, tokenHash: hashToken(deviceToken) },
+      data: {
+        tokenHash: hashToken(rotated),
+        lastUsedAt: new Date(),
+        ...(label ? { label: label.slice(0, 200) } : {})
+      }
+    });
+    if (count === 0) {
+      return null;
+    }
+    logger.debug({ id: authUser.id }, 'Trusted device used');
+    return {
+      deviceToken: rotated,
+      deviceTokenExpiresIn: Math.max(
+        0,
+        Math.round((new Date(device.expiresAt).getTime() - Date.now()) / 1000)
+      )
+    };
   }
 
   /**
@@ -157,15 +178,13 @@ export class TrustedDeviceService {
         expiresAt: true
       }
     });
-    return devices
-      .filter((device) => !loggedOutSince(authUser, device.createdAt))
-      .map(({ id, label, createdAt, lastUsedAt, expiresAt }) => ({
-        id,
-        label,
-        createdAt,
-        lastUsedAt,
-        expiresAt
-      }));
+    return devices.map(({ id, label, createdAt, lastUsedAt, expiresAt }) => ({
+      id,
+      label,
+      createdAt,
+      lastUsedAt,
+      expiresAt
+    }));
   }
 
   /**
@@ -257,12 +276,4 @@ export class TrustedDeviceService {
 /** The SHA-256 of a device token, the only form it is stored in. */
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
-}
-
-/** Whether the user logged out of every session after the device was trusted. */
-function loggedOutSince(authUser: AuthUser, trustedAt: Date | string): boolean {
-  const logoutAt = (authUser as { logoutAt?: Date | string | null }).logoutAt;
-  return (
-    !!logoutAt && new Date(logoutAt).getTime() > new Date(trustedAt).getTime()
-  );
 }

@@ -46,6 +46,22 @@ describe('access-util', () => {
       expect(checkScopeAccess('/auth/refresh', AuthScope.Auth)).toBe(false);
     });
 
+    test('compares the paths without their query string, case and extra slashes', () => {
+      for (const url of [
+        '/auth/refresh?x=1',
+        '/AUTH/Refresh',
+        '/auth//refresh',
+        '/auth/refresh/',
+        '/auth/account/two-factor/VERIFY?code=1'
+      ]) {
+        expect(checkScopeAccess(url, AuthScope.Auth)).toBe(false);
+      }
+      expect(checkScopeAccess('/AUTH/refresh?x=1', AuthScope.Refresh)).toBe(
+        true
+      );
+      expect(checkScopeAccess('/', AuthScope.Auth)).toBe(true);
+    });
+
     test('allows only the refresh route for the refresh scope', () => {
       expect(checkScopeAccess('/auth/refresh', AuthScope.Refresh)).toBe(true);
       expect(checkScopeAccess('/api/posts', AuthScope.Refresh)).toBe(false);

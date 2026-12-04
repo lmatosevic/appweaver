@@ -136,6 +136,11 @@ describe('oauth-routes', () => {
         accessToken: 'access',
         refreshToken: 'refresh',
         expiresIn: 3600
+      })),
+      refreshTokens: jest.fn(async () => ({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        expiresIn: 3600
       }))
     };
     define(authService, AuthService);
@@ -265,6 +270,27 @@ describe('oauth-routes', () => {
       });
     });
 
+    test('rejects the code of a user disabled since', async () => {
+      await start();
+      const clientId = await register();
+      const back = await signIn(clientId);
+      authService.findById.mockResolvedValueOnce({ ...user, enabled: false });
+
+      const response = await token({
+        grant_type: 'authorization_code',
+        code: back.searchParams.get('code')!,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: verifier
+      });
+
+      expect(response.json()).toEqual({
+        error: 'invalid_grant',
+        error_description: 'The user does not exist or is disabled'
+      });
+      expect(authService.generateAuthTokens).not.toHaveBeenCalled();
+    });
+
     test('rejects a code of another client, redirect URI or verifier', async () => {
       await start();
       const clientId = await register();
@@ -303,6 +329,59 @@ describe('oauth-routes', () => {
         {},
         expect.objectContaining({ scope: AuthScope.Refresh })
       );
+      expect(authService.refreshTokens).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 3 }),
+        expect.objectContaining({ scope: AuthScope.Refresh })
+      );
+      expect(authService.generateAuthTokens).not.toHaveBeenCalled();
+    });
+
+    test('uses a refresh token once, rejecting a replayed one', async () => {
+      await start();
+      const refreshToken = sign(AuthScope.Refresh);
+      authService.refreshTokens
+        .mockResolvedValueOnce({ accessToken: 'access', expiresIn: 3600 })
+        .mockRejectedValueOnce(
+          new AuthError(ErrorCode.AuthRefreshTokenReused, 'Used already')
+        );
+      const refresh = () =>
+        token({ grant_type: 'refresh_token', refresh_token: refreshToken });
+
+      expect((await refresh()).statusCode).toBe(200);
+      const replayed = await refresh();
+
+      expect(replayed.statusCode).toBe(400);
+      expect(replayed.json()).toEqual({
+        error: 'invalid_grant',
+        error_description: 'The refresh token was revoked'
+      });
+    });
+
+    test('asks a user who has to pass 2FA now to sign in again', async () => {
+      await start();
+      authService.refreshTokens.mockResolvedValueOnce({
+        accessToken: 'access',
+        twoFactorMethods: ['Email']
+      });
+
+      const response = await token({
+        grant_type: 'refresh_token',
+        refresh_token: sign(AuthScope.Refresh)
+      });
+
+      expect(response.json()).toMatchObject({ error: 'invalid_grant' });
+    });
+
+    test('fails on an error of another module than auth', async () => {
+      await start();
+      authService.refreshTokens.mockRejectedValueOnce(new Error('Down'));
+
+      const response = await token({
+        grant_type: 'refresh_token',
+        refresh_token: sign(AuthScope.Refresh)
+      });
+
+      expect(response.statusCode).toBe(500);
     });
 
     test('rejects an invalid, a revoked or an access token as refresh token, and other grants', async () => {

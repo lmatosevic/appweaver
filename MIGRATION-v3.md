@@ -398,9 +398,13 @@ deployment needs, and development keeps working without configuration.
 | `resource.filterMaxDepth`       | `10`    | `5`                                                                   |
 | `resource.filterMaxListValues`  | `2000`  | `1000`                                                                |
 
-A refresh token carries an ID (`jti`): `POST /auth/refresh` takes it once, keeping it in the `Memory` provider until
-it expires, and answers a new pair. A refresh token presented again answers `401 AUTH_REFRESH_TOKEN_REUSED` and signs
-its user out of every session. Refresh tokens issued by 2.x carry no ID and are accepted until they expire.
+A refresh token carries an ID (`jti`) and its session (`sid`): `POST /auth/refresh` takes it once, the `Memory`
+provider keeping the current token of every session, and answers a new pair. The replaced token is accepted once more
+within 15 seconds, for a concurrent refresh; presented again later, it answers `401 AUTH_REFRESH_TOKEN_REUSED` and
+signs its user out of every session. Refresh tokens issued by 2.x carry neither and answer `401 AUTH_INVALID_TOKEN`:
+the users sign in again once after the upgrade. A refresh answers the tokens of the scope a sign-in would have now,
+so a user 2FA became required for gets the tokens of the `twoFactor` or `enroll` scope, which the clients handle like
+the answer of a login. `AuthService.useRefreshToken` is replaced by `AuthService.refreshTokens(authUser, payload)`.
 
 `registerPasswordCheck` of `@appweaver/data` adds a check of every new password, i.e. against breached passwords.
 
@@ -696,21 +700,25 @@ comments; read a request or response type by its name (`PostCreate`) or from the
 (`UserInfo.emailVerified`). A provider account is linked to an existing user without a password only when the provider
 verified the address or the account is already linked to that user, otherwise the callback answers
 `403 OAUTH2_EMAIL_UNVERIFIED`. A user registered by an OAuth2 sign-in, and the exchange of an existing user's sign-in,
-mark the email verified only when the provider verified it.
+mark the email verified only when the provider verified it. Facebook does not say whether it confirmed an address,
+so it reports it unverified, like Microsoft. When the owner of an unverified address proves it (a sign-in with a
+provider that verified it, without the password of the account, or a password reset), the provider accounts linked
+before are unlinked and the sessions signed out, since whoever registered first with the address may not own it.
 
 **Who is affected**: applications with OAuth2 users without a password who sign in with a second provider that does not
-verify addresses (Microsoft, an OpenID Connect issuer omitting `email_verified`), and applications defining their own
-provider with `createOAuth2Plugin`.
+verify addresses (Facebook, Microsoft, an OpenID Connect issuer omitting `email_verified`), and applications defining
+their own provider with `createOAuth2Plugin`.
 
 **Before**: `extractUserInfo` returns `{ id, email, firstName, lastName }`; every OAuth2 registration has
 `verifiedEmail: true`.
 
-**After**: `extractUserInfo` returns `emailVerified: true` for an address the provider verified; Microsoft users are
-registered with `verifiedEmail: false`.
+**After**: `extractUserInfo` returns `emailVerified: true` for an address the provider verified; Facebook and Microsoft
+users are registered with `verifiedEmail: false`, and an existing Facebook user without a password who has not linked
+Facebook yet is refused with `403 OAUTH2_EMAIL_UNVERIFIED`.
 
 **Steps**: return `emailVerified` from the `extractUserInfo` of your own providers; list `OAUTH2_EMAIL_UNVERIFIED` in
-the error handling of the OAuth2 sign-in page of the client; let the Microsoft users verify their address through
-`POST /auth/account/send-verify-email` where the application requires a verified one.
+the error handling of the OAuth2 sign-in page of the client; let the Facebook and Microsoft users verify their address
+through `POST /auth/account/send-verify-email` where the application requires a verified one.
 
 ## 19. Changes already released in 2.10.1
 

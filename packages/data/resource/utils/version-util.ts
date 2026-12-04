@@ -19,7 +19,8 @@ export function resourceETag(resource: unknown): string | undefined {
 
 /**
  * Checks the version a write is based on against the stored resource: `*` matches any, otherwise the instant of the
- * `updatedAt` it names (a `Date`, an ISO string, or an entity tag, weak or not, or a list of them).
+ * `updatedAt` it names (a `Date`, an ISO string, or a strong entity tag, or a list of them). A weak tag (`W/`) never
+ * matches, since `If-Match` compares the tags strongly (RFC 9110).
  *
  * @param {string} model - The name of the model.
  * @param {ResourceId} id - The id of the resource.
@@ -50,7 +51,11 @@ export function assertVersion(
 
 function matchesAny(header: string, tag: string | undefined): boolean {
   return header.split(',').some((value) => {
-    const candidate = value.trim().replace(/^W\//, '').replace(/^"|"$/g, '');
+    const trimmed = value.trim();
+    if (trimmed.startsWith('W/')) {
+      return false;
+    }
+    const candidate = trimmed.replace(/^"|"$/g, '');
     if (candidate === '*') {
       return true;
     }

@@ -9,7 +9,9 @@ export default apiKeyConfig.ENABLED && apiKeyRoutesConfig.ROUTES_ENABLED
       modelName: 'ApiKey',
       actions: ['crud'],
       defaults: {
-        auth: [AuthType.Jwt]
+        auth: [AuthType.Jwt],
+        // The creation answers the plain key, never compressed beside reflected input (BREACH)
+        compress: false
       },
       // A key is given only roles and permissions its owner holds
       create: { errorCodes: [ErrorCode.AuthApiKeyPermissionDenied] },

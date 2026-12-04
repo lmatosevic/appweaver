@@ -19,6 +19,9 @@ type LockEntry = {
   expiresAt: number;
 };
 
+/** The least time between two sweeps of the expired entries and locks, so a write never scans them all. */
+const SWEEP_INTERVAL = 1000;
+
 export class InMemory extends Memory {
   /** @internal */
   private readonly _storage: Map<string, StorageEntry> = new Map();
@@ -28,6 +31,10 @@ export class InMemory extends Memory {
   private readonly _maxSizeBytes: number = memoryConfig.MAX_SIZE ?? 0;
   /** @internal */
   private _approximatedSize: number = 0;
+  /** The bytes of the held locks, counted toward `memory.maxSize`. @internal */
+  private _locksSize: number = 0;
+  /** @internal */
+  private _nextSweepAt: number = 0;
 
   public async onInit(): Promise<void> {
     await this.connect();
@@ -56,9 +63,8 @@ export class InMemory extends Memory {
       return null;
     }
 
-    // Check if expired
-    if (entry.expiresAt && entry.expiresAt < Date.now()) {
-      await this.cleanupExpired();
+    if (isExpired(entry)) {
+      await this.delete(key);
       return null;
     }
 
@@ -66,11 +72,13 @@ export class InMemory extends Memory {
   }
 
   public async set(key: string, value: any, ttl?: number): Promise<boolean> {
-    await this.cleanupExpired();
+    this.sweepExpired();
 
     const jsonValue = stringify(value);
     const expiresAt = ttl ? Date.now() + ttl : undefined;
 
+    // Removed first, so its size is not counted twice and it moves to the end of the eviction order
+    await this.delete(key);
     this._storage.set(key, {
       value: jsonValue,
       expiresAt
@@ -78,23 +86,18 @@ export class InMemory extends Memory {
 
     this._approximatedSize += Buffer.byteLength(jsonValue, 'utf8');
 
-    // If memory max size is reached, remove entries from start until the size
-    // is below the configured value
-    if (this._maxSizeBytes) {
-      while (this._approximatedSize > this._maxSizeBytes) {
-        const oldestKey = this._storage.keys().next().value;
-        if (oldestKey === undefined) {
-          break;
-        }
-        await this.delete(oldestKey);
-      }
-    }
+    await this.evictOverMaxSize();
 
     return true;
   }
 
   public async has(key: string): Promise<boolean> {
-    return this._storage.has(key);
+    const entry = this._storage.get(key);
+    if (entry && isExpired(entry)) {
+      await this.delete(key);
+      return false;
+    }
+    return entry !== undefined;
   }
 
   public async delete(key: string): Promise<boolean> {
@@ -103,14 +106,9 @@ export class InMemory extends Memory {
       return false;
     }
 
-    const deleted = this._storage.delete(key);
+    this.deleteEntry(key, entry);
 
-    this._approximatedSize -= Buffer.byteLength(entry.value, 'utf8');
-    if (this._approximatedSize < 0) {
-      this._approximatedSize = 0;
-    }
-
-    return deleted;
+    return true;
   }
 
   public async deleteMatching(pattern: string = '*'): Promise<number> {
@@ -133,10 +131,9 @@ export class InMemory extends Memory {
 
     const regex = new RegExp(`^${regexPattern}$`);
 
-    for (const key of this._storage.keys()) {
-      const entry = this._storage.get(key);
-      if (entry && entry.expiresAt && entry.expiresAt < Date.now()) {
-        this._storage.delete(key);
+    for (const [key, entry] of Array.from(this._storage)) {
+      if (isExpired(entry)) {
+        await this.delete(key);
         continue;
       }
 
@@ -170,12 +167,14 @@ export class InMemory extends Memory {
     let retries = 0;
 
     do {
+      this.sweepExpired();
+
       // Try to acquire lock (NX semantics - only set if not exists)
       const existingLock = this._locks.get(resourceKey);
 
       // Check if the existing lock is expired
       if (existingLock && existingLock.expiresAt < Date.now()) {
-        this._locks.delete(resourceKey);
+        this.deleteLock(resourceKey);
       }
 
       // Try to acquire
@@ -184,13 +183,15 @@ export class InMemory extends Memory {
           value: lockValue,
           expiresAt: Date.now() + expireMs
         });
+        this._locksSize += lockSize(resourceKey, lockValue);
+        await this.evictOverMaxSize();
 
         return {
           release: async () => {
             // Only release if the lock value matches
             const currentLock = this._locks.get(resourceKey);
             if (currentLock && currentLock.value === lockValue) {
-              this._locks.delete(resourceKey);
+              this.deleteLock(resourceKey);
               return true;
             }
             return false;
@@ -212,23 +213,76 @@ export class InMemory extends Memory {
     return { success: true };
   }
 
-  private async cleanupExpired(): Promise<void> {
+  /**
+   * Removes the expired entries and locks, at most once per {@link SWEEP_INTERVAL}, so the cost of a sweep is spread
+   * over the writes instead of paid by each. An expired entry read before is removed by the read.
+   *
+   * @internal
+   */
+  private sweepExpired(): void {
     const now = Date.now();
+    if (now < this._nextSweepAt) {
+      return;
+    }
+    this._nextSweepAt = now + SWEEP_INTERVAL;
 
-    // Clean up expired storage entries
-    for (const key of Array.from(this._storage.keys())) {
-      const entry = this._storage.get(key);
-      if (entry && entry.expiresAt && entry.expiresAt < now) {
-        await this.delete(key);
+    for (const [key, entry] of Array.from(this._storage)) {
+      if (entry.expiresAt && entry.expiresAt < now) {
+        this.deleteEntry(key, entry);
       }
     }
-
-    // Clean up expired locks
-    for (const key of Array.from(this._locks.keys())) {
-      const lock = this._locks.get(key);
-      if (lock && lock.expiresAt < now) {
-        this._locks.delete(key);
+    for (const [key, lock] of Array.from(this._locks)) {
+      if (lock.expiresAt < now) {
+        this.deleteLock(key);
       }
     }
   }
+
+  /**
+   * Removes the oldest entries while the entries and the locks exceed `memory.maxSize`. A held lock is never evicted,
+   * so the locks alone may exceed it.
+   *
+   * @internal
+   */
+  private async evictOverMaxSize(): Promise<void> {
+    if (!this._maxSizeBytes) {
+      return;
+    }
+    while (this._approximatedSize + this._locksSize > this._maxSizeBytes) {
+      const oldestKey = this._storage.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      await this.delete(oldestKey);
+    }
+  }
+
+  /** @internal */
+  private deleteEntry(key: string, entry: StorageEntry): void {
+    this._storage.delete(key);
+    this._approximatedSize = Math.max(
+      0,
+      this._approximatedSize - Buffer.byteLength(entry.value, 'utf8')
+    );
+  }
+
+  /** @internal */
+  private deleteLock(key: string): void {
+    const lock = this._locks.get(key);
+    if (lock && this._locks.delete(key)) {
+      this._locksSize = Math.max(
+        0,
+        this._locksSize - lockSize(key, lock.value)
+      );
+    }
+  }
+}
+
+function isExpired(entry: StorageEntry): boolean {
+  return entry.expiresAt !== undefined && entry.expiresAt < Date.now();
+}
+
+/** The bytes a lock takes, its key and its value. */
+function lockSize(key: string, value: string): number {
+  return Buffer.byteLength(key, 'utf8') + Buffer.byteLength(value, 'utf8');
 }

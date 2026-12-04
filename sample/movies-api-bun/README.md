@@ -65,7 +65,8 @@ SECURITY_OAUTH2_GITHUB_CLIENT_SECRET=...
 ```
 
 Then open `http://localhost:5005/auth/login/github?redirectToUrl=http://localhost:3000` in a browser. A new member
-gets the `Member` role, their provider name as the display name, and their provider avatar.
+gets the `Member` role and their provider name as the display name. The provider avatar is downloaded on Node only:
+Bun cannot pin the connection to the address checked against the private ranges, so `avatarFile` stays empty here.
 
 ## Try it out
 

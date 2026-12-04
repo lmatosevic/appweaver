@@ -50,8 +50,9 @@ export async function fetchUserInfo<T>(
 
 /**
  * Downloads the user's avatar image so it can be passed to the `registrationData` and `registrationFiles` callbacks as
- * `avatarFile`. Fetching is opt-in through `SECURITY_OAUTH2_FETCH_AVATAR_ENABLED` and best-effort: every reason the
- * image does not arrive is logged and `undefined` is returned, so the registration flow is never blocked by it.
+ * `avatarFile`. Fetching is on by default (`SECURITY_OAUTH2_FETCH_AVATAR_ENABLED`), on Node only, since Bun cannot
+ * connect to the checked address, and best-effort: every reason the image does not arrive is logged and `undefined` is
+ * returned, so the registration flow is never blocked by it.
  *
  * @param {string | undefined} url - The avatar endpoint to call.
  * @param {string} id - The provider's user identifier, used to name the file.
@@ -69,6 +70,16 @@ export async function fetchAvatarFile(
   }
 
   if (!url) {
+    return undefined;
+  }
+
+  // Bun ignores the dispatcher of fetch, which connects to the addresses checked, so a host name could resolve to a
+  // private address once checked (DNS rebinding)
+  if (process.versions.bun) {
+    logger.warn(
+      { url },
+      'OAuth2 avatar not fetched: Bun cannot pin the checked address'
+    );
     return undefined;
   }
 
@@ -99,8 +110,9 @@ const AVATAR_MAX_REDIRECTS = 3;
 const AVATAR_TIMEOUT = 10_000;
 const AVATAR_TYPES = /^image\/(jpeg|png|gif|webp|avif)$/;
 
-// The addresses of the host, its network and the cloud metadata endpoints, never fetched from a URL a profile reports
-const privateAddresses = new BlockList();
+// The addresses of the host, its network, the cloud metadata endpoints and the special-purpose ranges, never fetched
+// from a URL a profile reports
+const privateIpv4 = new BlockList();
 for (const [address, prefix] of [
   ['0.0.0.0', 8],
   ['10.0.0.0', 8],
@@ -108,29 +120,87 @@ for (const [address, prefix] of [
   ['127.0.0.0', 8],
   ['169.254.0.0', 16],
   ['172.16.0.0', 12],
-  ['192.168.0.0', 16]
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4]
 ] as const) {
-  privateAddresses.addSubnet(address, prefix, 'ipv4');
+  privateIpv4.addSubnet(address, prefix, 'ipv4');
 }
+const privateIpv6 = new BlockList();
 for (const [address, prefix] of [
   ['::', 128],
   ['::1', 128],
+  ['100::', 64],
+  ['2001::', 32],
+  ['2001:db8::', 32],
+  ['64:ff9b:1::', 48],
   ['fc00::', 7],
-  ['fe80::', 10]
+  ['fe80::', 10],
+  ['fec0::', 10],
+  ['ff00::', 8]
 ] as const) {
-  privateAddresses.addSubnet(address, prefix, 'ipv6');
+  privateIpv6.addSubnet(address, prefix, 'ipv6');
 }
 
-/** Whether an address is the host, its network or a cloud metadata endpoint. */
+/** Whether an address is the host, its network, a cloud metadata endpoint or a special-purpose one. */
 function isPrivateAddress(address: string): boolean {
   const family = isIP(address);
-  if (!family) {
+  if (family === 4) {
+    return privateIpv4.check(address, 'ipv4');
+  }
+  if (family !== 6) {
     return false;
   }
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
-  return mapped
-    ? privateAddresses.check(mapped, 'ipv4')
-    : privateAddresses.check(address, family === 4 ? 'ipv4' : 'ipv6');
+  const embedded = embeddedIpv4(address);
+  return (
+    (embedded !== undefined && privateIpv4.check(embedded, 'ipv4')) ||
+    privateIpv6.check(address, 'ipv6')
+  );
+}
+
+/**
+ * The IPv4 address an IPv6 address carries: IPv4-mapped (`::ffff:0:0/96`), IPv4-compatible (`::/96`), NAT64
+ * (`64:ff9b::/96`) or 6to4 (`2002::/16`).
+ */
+function embeddedIpv4(address: string): string | undefined {
+  const words = ipv6Words(address);
+  const ipv4 = (high: number, low: number) =>
+    [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
+  const zeros = (from: number, to: number) =>
+    words.slice(from, to).every((word) => word === 0);
+  if (zeros(0, 5) && (words[5] === 0xffff || words[5] === 0)) {
+    return ipv4(words[6], words[7]);
+  }
+  if (words[0] === 0x64 && words[1] === 0xff9b && zeros(2, 6)) {
+    return ipv4(words[6], words[7]);
+  }
+  if (words[0] === 0x2002) {
+    return ipv4(words[1], words[2]);
+  }
+  return undefined;
+}
+
+/** The eight 16-bit words of a valid IPv6 address, a trailing dotted IPv4 part included. */
+function ipv6Words(address: string): number[] {
+  let text = address.split('%')[0];
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number);
+    text = `${text.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = text.split('::');
+  const parse = (part: string | undefined) =>
+    part ? part.split(':').map((word) => parseInt(word, 16)) : [];
+  const start = parse(head);
+  const end = parse(tail);
+  return tail === undefined
+    ? start
+    : [...start, ...Array(8 - start.length - end.length).fill(0), ...end];
 }
 
 /**

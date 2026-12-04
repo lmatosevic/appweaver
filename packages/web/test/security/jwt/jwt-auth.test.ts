@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import Fastify from 'fastify';
 import * as common from '@appweaver/common';
 import { AuthScope, AuthSource, AuthType } from '@appweaver/common';
 import { define } from '@appweaver/core';
@@ -181,6 +182,40 @@ describe('jwt-auth', () => {
         const response = await getMe(sign({ scope: AuthScope.Refresh }));
 
         expect(response.statusCode).toBe(403);
+      });
+
+      test('rejects an access token on the refresh route however its URL spells it', async () => {
+        const router = Fastify({
+          routerOptions: { caseSensitive: false }
+        }) as unknown as Server;
+        router.setErrorHandler(server.errorHandler);
+        router.register(jwtAuth);
+        router.after(() => {
+          router.post('/auth/refresh', {
+            onRequest: router.authenticateJWT,
+            handler: async () => ({ ok: true })
+          });
+        });
+        await router.ready();
+        const refresh = (url: string, scope: AuthScope) =>
+          router.inject({
+            method: 'POST',
+            url,
+            headers: { authorization: `Bearer ${sign({ scope })}` }
+          });
+
+        for (const url of [
+          '/auth/refresh',
+          '/auth/refresh?x=1',
+          '/AUTH/refresh',
+          '/auth/%72efresh'
+        ]) {
+          expect((await refresh(url, AuthScope.Auth)).statusCode).toBe(403);
+        }
+        expect(
+          (await refresh('/AUTH/refresh?x=1', AuthScope.Refresh)).statusCode
+        ).toBe(200);
+        await router.close();
       });
 
       test('rejects a 2FA token on a regular route', async () => {
