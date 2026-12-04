@@ -519,6 +519,23 @@ describe('define-config', () => {
     });
   });
 
+  describe('null values', () => {
+    test('fail the check instead of becoming the string null', () => {
+      const section = uniqueSection('nulls');
+      const prefix = sectionPrefix(section);
+      setRawConfig(
+        raw({ [`${prefix}ORIGIN`]: ['https://app.test', null] }),
+        {}
+      );
+
+      const values = defineConfig(section, {
+        ORIGIN: Type.Array(Type.String(), { default: [] })
+      });
+
+      expect(() => values.ORIGIN).toThrow(`${prefix}ORIGIN`);
+    });
+  });
+
   describe('removedConfigKeyErrors', () => {
     test('names the removed keys set in the environment or the JSON files with their replacement', () => {
       setRawConfig(raw({ AUDIT_KEEP_DATABASE_TABLE: true }), {

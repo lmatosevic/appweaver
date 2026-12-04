@@ -3,6 +3,7 @@ import { Value } from 'typebox/value';
 import {
   AiError,
   ConfigurationError,
+  convertValue,
   createLogger,
   ErrorCode,
   HEALTH_CHECK,
@@ -621,7 +622,7 @@ export class AiService implements OnInit, IHealthCheck {
             isError: true
           };
         }
-        const args = Value.Convert(
+        const args = convertValue(
           tool.parameters,
           Value.Default(
             tool.parameters,

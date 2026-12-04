@@ -5,6 +5,7 @@ import { ConfigurationError, ErrorCode } from '../errors';
 import {
   camelToSnakeCase,
   ConfigUnit,
+  convertValue,
   isArray,
   isPlainObject,
   parseArray,
@@ -291,7 +292,7 @@ function parseSection<V>(
   // each with its first error
   const values = Value.Clean(
     schema,
-    Value.Convert(schema, Value.Default(schema, structuredClone(input)))
+    convertValue(schema, Value.Default(schema, structuredClone(input)))
   ) as V;
   const errors: string[] = [];
   const named = new Set<string>();

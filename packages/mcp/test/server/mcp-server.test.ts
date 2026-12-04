@@ -210,6 +210,25 @@ describe('mcp-server', () => {
       );
     });
 
+    test('rejects a null or an empty argument instead of converting it', async () => {
+      const handler = jest.fn(() => 'ok');
+      createMcpTool({
+        name: 'search',
+        input: Type.Object({
+          text: Type.Optional(Type.String()),
+          size: Type.Optional(Type.Integer())
+        }),
+        handler
+      });
+
+      const nullText = await call('search', { text: null });
+      const emptySize = await call('search', { size: '' });
+
+      expect(nullText.isError).toBe(true);
+      expect(emptySize.isError).toBe(true);
+      expect(handler).not.toHaveBeenCalled();
+    });
+
     test('checks the string formats of the arguments', async () => {
       // No format is registered until a validation needs them
       Format.Reset();
