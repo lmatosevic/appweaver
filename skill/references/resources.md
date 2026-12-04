@@ -1518,7 +1518,7 @@ covers every record of the filter. `interval` splits the range into periods, an 
 keeping the time of day across daylight saving time changes. Without `from` the periods start at the earliest record
 of the filter truncated to the unit, without `to` they end after the latest one, and a filter matching no record
 answers no period. Without `interval` the response holds the `total` only (`items: []`). A range of more than
-`resource.aggregateMaxPeriods` periods (1000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
+`resource.aggregateMaxPeriods` periods (1000, at most 10,000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
 
 **One statement**: the aggregate runs as one SQL statement, the records grouped by period, the total in a row of its
 own, and `first` and `last` taken with window functions. A filter it cannot express in SQL (a relation, a JSON or a list
