@@ -156,6 +156,26 @@ describe('bull-queue', () => {
       expect(connection.quit).toHaveBeenCalled();
     });
 
+    test('forces a worker to close whose blocking connection is never created', async () => {
+      jest.useFakeTimers();
+      try {
+        const processor = queue.get('emails');
+        processor.addWorker(async () => true);
+        workers()[0].blockingConnection = Object.assign(new EventEmitter(), {
+          client: new Promise(() => undefined)
+        });
+
+        const closed = queue.closeAll();
+        await jest.advanceTimersByTimeAsync(1_000);
+        await closed;
+
+        expect(workers()[0].close).toHaveBeenCalledWith(true);
+        expect(connection.quit).toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     test('drops the connection that is down, forcing the workers to close', async () => {
       const processor = queue.get('emails');
       processor.addWorker(async () => true);
