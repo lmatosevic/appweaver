@@ -157,7 +157,21 @@ carries their configs too. `weaver lint`, `weaver format` and `weaver test` run 
 3. Replace `.prettierrc` with `"prettier": "@appweaver/tooling/prettier"` in `package.json`.
 4. Replace the `transform`, `reporters` and `coverage*` keys of `jest.config.json` and `test/e2e/jest.e2e-config.json`
    with `"preset": "@appweaver/tooling"`, keeping `rootDir`, `moduleNameMapper`, `testMatch`, the global setup and
-   `maxWorkers`; delete `swc.config.json`.
+   `maxWorkers`; delete `swc.config.json`. The preset leaves the files of `test/e2e` out of the unit tests, so the
+   end-to-end config sets `testPathIgnorePatterns` back, or it finds no test:
+
+   ```json
+   {
+     "preset": "@appweaver/tooling",
+     "rootDir": "../../",
+     "testMatch": ["**/test/e2e/**/*.test.ts"],
+     "testPathIgnorePatterns": ["/node_modules/", "/dist/"],
+     "moduleNameMapper": { "^@/(.*)$": "<rootDir>/src/$1", "^@db/(.*)$": "<rootDir>/database/$1" },
+     "globalSetup": "<rootDir>/test/e2e/support/setup.ts",
+     "globalTeardown": "<rootDir>/test/e2e/support/teardown.ts",
+     "maxWorkers": 1
+   }
+   ```
 5. Use the scripts above. `pree2e` builds before the end-to-end tests, since on Node the application they start loads
    the compiled `dist` (a Bun project leaves it out).
 
@@ -223,8 +237,9 @@ of `schema`, so leave the keywords out of the options. `appweaver.schema.json` w
 1. Replace `@sinclair/typebox` with `typebox` 1.x in `package.json` (`weaver upgrade` does it with the companion
    packages), and the imports as in the table.
 2. Jest without the preset of `@appweaver/tooling`: TypeBox 1 is an ES module, so add `mjs` to `moduleFileExtensions`,
-   transform `^.+\.(t|m?j)s$` with SWC and keep `typebox` out of `transformIgnorePatterns`
-   (`/node_modules/(?!(typebox)/)`). Bun and Node 24 load it as it is.
+   transform `^.+\.(t|m?j)s$` with SWC and keep `typebox` out of `transformIgnorePatterns`, wherever it is installed
+   (`/node_modules/(?!(?:typebox)/)(?!.*/node_modules/)` checks the last `node_modules` of a path, so a copy nested
+   under another package or in the `.pnpm` store is compiled too). Bun and Node 24 load it as it is.
 3. Run `weaver generate` and `tsc`, and fix the reads of schema keywords `tsc` reports with `schemaNode`.
 
 ## 5. Durations and sizes
