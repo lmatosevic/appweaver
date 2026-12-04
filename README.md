@@ -160,12 +160,15 @@ Code, Cursor, Codex, etc.) will load these as context, giving the agent accurate
 
 ### Skill file index
 
-The `./skill` directory contains two files any agent can load to use Appweaver as a development framework:
+The `./skill` directory, published as the `@appweaver/skill` package, holds the files any agent loads to use Appweaver
+as a development framework:
 
-- [`skill/SKILL.md`](./skill/SKILL.md) – complete framework reference for agents: architecture, factory APIs, CLI
-  commands, and conventions.
-- [`skill/GUIDELINES.md`](./skill/GUIDELINES.md) – development guidelines: project structure, code style, workflow
-  steps, and common patterns.
+- [`skill/SKILL.md`](./skill/SKILL.md) – the index the agent loads first: the workflow, the rules, and the reference to
+  read for each task.
+- [`skill/GUIDELINES.md`](./skill/GUIDELINES.md) – the compact walkthrough of a project: its structure, the resources,
+  the custom routes, the injection, the seeders and the tests.
+- [`skill/references/`](./skill/references) – the complete reference of every module, read one at a time when the task
+  needs it.
 
 ### Keeping skill files up to date
 
@@ -174,6 +177,9 @@ After upgrading Appweaver packages in a project, skill files are refreshed autom
 ```sh
 weaver upgrade    # upgrades packages and refreshes agent skill files
 ```
+
+Upgrading a project from 2.x to 3.0 is a migration of its code and config, which [`MIGRATION-v3.md`](./MIGRATION-v3.md)
+lists change by change.
 
 ---
 

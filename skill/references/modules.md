@@ -317,8 +317,8 @@ The same values as environment variables: `STORAGE_PROVIDER=gcs`, `STORAGE_GCS_B
 
 ## Maintenance jobs
 
-The jobs keeping the data in shape run once per cluster on their schedule, registered with `defineMaintenanceJob` of
-`@appweaver/core` by the framework or by a module or the application:
+The jobs keeping the data in shape run on their schedule in every instance, never two runs of a job at once, registered
+with `defineMaintenanceJob` of `@appweaver/core` by the framework or by a module or the application:
 
 | Job                   | Module | Deletes                                                                                   | Schedule |
 |-----------------------|--------|-------------------------------------------------------------------------------------------|----------|
@@ -330,13 +330,17 @@ The jobs keeping the data in shape run once per cluster on their schedule, regis
 
 A job runs only when it applies (the audit log enabled with a retention, a model with a `purgeAfter`, ...), on a
 timer for an interval, or as a job of the `Scheduler` (`@appweaver/cron`) for a cron expression, and takes a lock of
-the `Memory` provider for its run, so with `redis` one instance runs it and the others skip it. Its deletes run in
-batches of `maintenance.batchSize` (`1000`). `maintenance.jobs.<name>.schedule` and `.enabled` change a job,
-`maintenance.enabled: false` turns them off in an instance, i.e. the API instances of a cluster running them from a
-Kubernetes cron job with `weaver run maintenance <name>` (`weaver run maintenance` lists them).
+the `Memory` provider for its run: with `redis`, an instance finding a run of the job in progress in another one skips
+its own, but every instance still runs it on its own schedule, so a cluster of three runs an hourly job up to three
+times an hour. `auditRetention`, `oneTimeTokens` and `softDeletePurge` delete in batches of `maintenance.batchSize`
+(`1000`), `timeseriesRetention` and `fileVersionsPrune` in one pass. `maintenance.jobs.<name>.schedule` and `.enabled`
+change a job, `maintenance.enabled: false` turns them off in an instance: to run a job once per period in a cluster,
+turn them off in the API instances and run it from a Kubernetes cron job with `weaver run maintenance <name>`
+(`weaver run maintenance` lists them).
 
 ```ts
-// src/main.ts or the main of a module
+// src/invites/index.ts, an application file (app.scanFilesPattern), or the main of a module: never src/main.ts,
+// which weaver run does not load
 import { defineMaintenanceJob } from '@appweaver/core';
 
 defineMaintenanceJob({
