@@ -972,8 +972,10 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
   the relation are the ones of the view (`author.email` is refused when the view leaves `email` out). A call through a
   view (its routes, its MCP tools, `runInView`) sorts by the fields the view reads only, while the default sort of
   the service (`-createdAt`) still applies.
-- **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape and
-  calling through it.
+- **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape,
+  filtering, sorting and aggregating by the fields it reads, and calling through it.
+- **Aggregates**: a call through a view aggregates the fields it reads and ranges over its date fields only
+  (`dateField`, the default `createdAt` included once `from`, `to` or `interval` is given).
 
 ### Export config
 

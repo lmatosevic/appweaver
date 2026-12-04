@@ -2506,6 +2506,34 @@ describe('resource-service', () => {
       expect(db.lastQuery('aggregate').args._sum).toEqual({ views: true });
     });
 
+    test('aggregates a call through a view over the fields it reads only', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { views: { type: 'int' }, rating: { type: 'int' } },
+          views: { public: { read: { omit: ['rating'], audit: false } } }
+        },
+        true
+      );
+      linkModels();
+      const aggregate = (options: any) =>
+        runInView('Post', 'public', () => service.aggregate(options));
+
+      await expect(
+        aggregate({ select: { views: { sum: true } } })
+      ).resolves.toBeDefined();
+      await expect(
+        aggregate({ select: { rating: { sum: true } } })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidAggregate });
+      // The default date field the view does not read, once a range uses it
+      await expect(
+        aggregate({
+          select: { views: { sum: true } },
+          from: '2026-01-01T00:00:00.000Z'
+        })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidAggregate });
+    });
+
     test('maps the aggregation results back to the response format', async () => {
       const result = await service.aggregate({
         select: { views: { sum: true } },

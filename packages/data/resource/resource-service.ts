@@ -532,9 +532,14 @@ export abstract class ResourceService<
       interval
     } = options;
     const name = this._client.name;
+    // A call through a view aggregates and ranges over the fields it reads only
+    const view = currentView(name);
+    const ranged = [options.dateField, options.from, options.to, interval].some(
+      (option) => option !== undefined
+    );
 
-    const operations = mapAggregationSelect(select, name);
-    checkAggregationDateField(dateField, name);
+    const operations = mapAggregationSelect(select, name, view);
+    checkAggregationDateField(dateField, name, ranged ? view : undefined);
     const parsedInterval =
       interval !== undefined
         ? parseAggregateInterval(interval, name)

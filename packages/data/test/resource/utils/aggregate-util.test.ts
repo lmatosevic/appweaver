@@ -8,6 +8,8 @@ import {
   mapAggregationSelect,
   readAggregationBoundaries
 } from '../../../resource/utils/aggregate-util';
+import { aggregateDateFieldSchema } from '../../../resource/schemas/resource-aggregate-schema';
+import { injectModel } from '@appweaver/core';
 import { resetContext } from '@appweaver/testing';
 import { linkModels } from '@appweaver/testing';
 
@@ -400,6 +402,34 @@ describe('aggregate-util', () => {
         'publishedAt'
       );
       expect(checkAggregationDateField('createdAt', 'Post')).toBe('createdAt');
+    });
+
+    test('accepts the date fields a view reads only', () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: {
+            views: { type: 'int' },
+            publishedAt: { type: 'dateTime' }
+          },
+          views: { brief: { read: { omit: ['publishedAt', 'views'] } } }
+        },
+        true
+      );
+      linkModels();
+
+      expect(() =>
+        checkAggregationDateField('publishedAt', 'Post', 'brief')
+      ).toThrow(/not a date field of the PostBrief model/);
+      expect(checkAggregationDateField('createdAt', 'Post', 'brief')).toBe(
+        'createdAt'
+      );
+      expect(() =>
+        mapAggregationSelect({ views: { sum: true } }, 'Post', 'brief')
+      ).toThrow(/'views' field, it is not a numeric or date field/);
+      expect(
+        aggregateDateFieldSchema(injectModel('Post').views!.brief)
+      ).toMatchObject({ enum: ['updatedAt', 'createdAt'] });
     });
 
     test('throws for a field that is not a date field', () => {
