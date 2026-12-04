@@ -1021,11 +1021,18 @@ describe('auth-service', () => {
         }
       );
 
+      const forgetAll = jest
+        .spyOn(TrustedDeviceService.prototype, 'forgetAll')
+        .mockResolvedValue(0);
+
       const tokens = await service.changePassword(
         authUser,
         'Str0ng!Pass',
         'New!Pass123'
       );
+
+      expect(forgetAll).toHaveBeenCalledWith(1);
+      forgetAll.mockRestore();
 
       expect(authUserService.update).toHaveBeenCalledWith(
         1,

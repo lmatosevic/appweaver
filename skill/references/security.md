@@ -778,7 +778,8 @@ it there on the next sign-ins. The verification asks for it, and the exchange an
 A valid token of that user skips the challenge of `POST /auth/login` and of the exchange of an OAuth2 sign-in
 (`POST /auth/exchange-token { token, deviceToken }`), answering the tokens of the `auth` scope. With `rotate` (the
 default) a new device token replaces the one sent, so a stolen copy stops working once the device signs in again; the
-client stores the last one. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
+client stores the last one. The new token keeps the expiration of the device (`deviceTokenExpiresIn` is what is left of
+it), so rotating never extends the trust, and of concurrent sign-ins with the same token only one replaces it. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
 
 | Key                                   | Default | Meaning                                                        |
 |---------------------------------------|---------|----------------------------------------------------------------|
@@ -788,9 +789,10 @@ client stores the last one. An unknown, expired or foreign token is ignored: the
 | `rememberDevice.rotate`               | `true`  | Replace the token on every sign-in it skips 2FA for            |
 
 Only the SHA-256 of a token is stored, in the `TrustedDevice` framework model (with the 2FA models, kept by
-`database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A device is no longer
-trusted after a logout of every session, a password change or reset (the `logoutAt` of the user), and every device of a
-user is forgotten when a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. The
+`database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A logout keeps the
+devices trusted; every device of a user is forgotten when the password is changed (`POST /auth/change-password`) or
+reset, a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. A password changed
+through the resource routes of the auth model leaves them: call `TrustedDeviceService.forgetAll` in the hook doing it. The
 device is identified by its token alone, never fingerprinted. A remembered device never skips the enrolment of a forced
 user, basic auth still refuses 2FA users, and the MCP sign-in page keeps asking for the code. The user lists and
 forgets their devices:

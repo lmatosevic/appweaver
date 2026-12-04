@@ -48,6 +48,11 @@ function createClient() {
       const row = rows.find((candidate) => candidate.id === where.id)!;
       return Object.assign(row, data);
     }),
+    updateMany: jest.fn(async ({ where, data }: Row) => {
+      const updated = rows.filter((row) => matches(row, where));
+      for (const row of updated) Object.assign(row, data);
+      return { count: updated.length };
+    }),
     deleteMany: jest.fn(async ({ where }: Row) => {
       const removed = rows.filter((row) => matches(row, where));
       for (const row of removed) rows.splice(rows.indexOf(row), 1);
@@ -122,8 +127,34 @@ describe('TrustedDeviceService', () => {
     expect(used?.deviceToken).not.toBe(deviceToken);
     expect(client.rows).toHaveLength(1);
     expect(client.rows[0].label).toBe('Firefox');
+    expect(client.rows[0].lastUsedAt).toBeInstanceOf(Date);
     // The replaced token no longer skips 2FA
     expect(await service.use(user, deviceToken)).toBeNull();
+    expect(await service.use(user, used!.deviceToken!)).not.toBeNull();
+  });
+
+  test('keeps the expiration of a device when rotating its token', async () => {
+    const { deviceToken } = await service.trust(user);
+    const expiresAt = new Date(Date.now() + 3_600_000);
+    client.rows[0].expiresAt = expiresAt;
+
+    const used = await service.use(user, deviceToken, 'Chrome');
+
+    expect(client.rows[0].expiresAt).toBe(expiresAt);
+    expect(client.rows[0].label).toBe('Chrome');
+    expect(used?.deviceTokenExpiresIn).toBeGreaterThan(3590);
+    expect(used?.deviceTokenExpiresIn).toBeLessThanOrEqual(3600);
+  });
+
+  test('rotates a token once for concurrent uses', async () => {
+    const { deviceToken } = await service.trust(user);
+
+    const results = await Promise.all([
+      service.use(user, deviceToken),
+      service.use(user, deviceToken)
+    ]);
+
+    expect(results.filter((result) => result !== null)).toHaveLength(1);
   });
 
   test('keeps the token without rotate, recording its use', async () => {
@@ -154,12 +185,12 @@ describe('TrustedDeviceService', () => {
     expect(await service.use(user, await token(service))).toBeNull();
   });
 
-  test('ignores a device trusted before the user logged out everywhere', async () => {
+  test('keeps a device trusted after its user logged out', async () => {
     const { deviceToken } = await service.trust(user);
 
     const loggedOut = { ...user, logoutAt: new Date(Date.now() + 60_000) };
-    expect(await service.use(loggedOut, deviceToken)).toBeNull();
-    expect(await service.list(loggedOut)).toEqual([]);
+    expect(await service.use(loggedOut, deviceToken)).not.toBeNull();
+    expect(await service.list(loggedOut)).toHaveLength(1);
   });
 
   test('ignores a token while disabled', async () => {

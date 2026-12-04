@@ -18,6 +18,7 @@ import { validateRedirectUrl } from '../access-util';
 import { inject, EmailService, SmsService } from '@appweaver/core';
 import { OneTimeTokenData, PhoneVerificationData } from '../../types/http-auth';
 import { TwoFactorService } from '../two-factor/two-factor-service';
+import { TrustedDeviceService } from '../two-factor/trusted-device-service';
 import {
   codeChallengeValidator,
   generateCode,
@@ -49,6 +50,8 @@ export class AccountService {
   private readonly _smsService = inject(SmsService, false);
   /** @internal */
   private readonly _twoFactorService = inject(TwoFactorService);
+  /** @internal */
+  private readonly _trustedDevices = inject(TrustedDeviceService);
 
   /**
    * Sends an email verification link to the specified user's email address.
@@ -318,6 +321,7 @@ export class AccountService {
       logoutAt: new Date(),
       passwordHash: await hashPassword(password)
     });
+    await this._trustedDevices.forgetAll(authUserId);
 
     logger.debug({ id: authUserId }, 'Password reset');
 

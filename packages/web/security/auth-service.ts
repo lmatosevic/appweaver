@@ -285,7 +285,7 @@ export class AuthService {
    * @param {string} currentPassword - The current password of the authenticated user.
    * @param {string} newPassword - The new password to be set for the authenticated user.
    * @return {Promise<AuthTokens>} A promise that resolves to the new authentication tokens after the password is
-   * successfully changed, of the `auth` scope and the source of the current session, since the user passed 2FA to
+   * successfully changed, signing out the other sessions and forgetting the trusted devices, of the `auth` scope and the source of the current session, since the user passed 2FA to
    * call it.
    * @throws {AuthError} `AUTH_PASSWORD_INVALID` if the current password does not match the stored password hash.
    */
@@ -322,6 +322,7 @@ export class AuthService {
       logoutAt: new Date(),
       passwordHash: await hashPassword(newPassword)
     });
+    await this._trustedDevices.forgetAll(authUser.id);
 
     logger.debug({ id: authUser.id }, 'Password changed successfully');
 
