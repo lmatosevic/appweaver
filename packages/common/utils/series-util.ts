@@ -2,36 +2,6 @@ import { ResourceModel, ResourceModelConfig, SeriesModel } from '../types';
 import { capitalize } from './string-util';
 import { idFieldType } from './resource-util';
 
-const DURATION_UNITS: Record<string, number> = {
-  ms: 0.001,
-  s: 1,
-  m: 60,
-  h: 3600,
-  d: 86_400,
-  w: 604_800
-};
-
-/**
- * Parses a duration made of a number and a unit, `ms`, `s`, `m`, `h`, `d` or `w`, into seconds, i.e. `15m` into
- * `900`. A bare number is a number of seconds.
- *
- * @param {string | number} value - The duration, i.e. `1h`.
- * @return {number | undefined} The seconds, or undefined for a value that is not a positive duration.
- */
-export function parseDuration(value: string | number): number | undefined {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) && value > 0 ? value : undefined;
-  }
-
-  const match = value.trim().match(/^(\d+(?:\.\d+)?)\s*(ms|s|m|h|d|w)?$/);
-  if (!match) {
-    return undefined;
-  }
-
-  const seconds = Number(match[1]) * DURATION_UNITS[match[2] ?? 's'];
-  return seconds > 0 ? seconds : undefined;
-}
-
 /**
  * Checks if a model declares time series fields.
  *

@@ -263,7 +263,10 @@ the key names. The keys in seconds in 2.x change their meaning, with no compatib
 | The retentions of `audit.*`, `timeseries.*` and `storage.versions.maxAge`       | `''` when unset      | left out when unset; `audit.retention: 0` keeps every entry |
 
 The keys already taking milliseconds (the `*Ttl`, `*Timeout`, `*Interval` keys) or a size string keep their values,
-except `M` and `G` without a `B`, which still read as megabytes and gigabytes. The TOTP `period` keeps its integer
+except `M` and `G` without a `B`, which still read as megabytes and gigabytes. The durations of the code follow the same
+rule: a number without a unit in the `seriesOptions` (`retention`, `chunkInterval`, `compressAfter`) and the
+`versions.maxAge` of a model, and in the `bucket` of a time series query, is milliseconds, no longer seconds
+(`bucket=3600` is refused, since it is not whole seconds; write `'1h'`). The TOTP `period` keeps its integer
 seconds (RFC 6238), the only key in seconds. The `expiresIn` and `refreshExpiresIn` of the token responses stay in
 seconds, as OAuth 2.0 defines them.
 
@@ -734,6 +737,10 @@ Released in 2.10.1 (phase 1a); listed here for a project upgrading from an older
 - **The type of an upload** (V3-DATA-10, F53): read from its first bytes. A file whose content contradicts its
   declared type is rejected with `FILE_UNSUPPORTED_TYPE` (a test uploading a text named `image.png` sends the bytes of
   a real image), and a declared `application/octet-stream` is stored with the type of its content.
+- **One duration and one size parser** (V3-CONV-01): `parseDuration` (seconds) and `textToBytes` of
+  `@appweaver/common` are removed. `parseDurationMs` reads a duration into milliseconds (`parseDurationSeconds` into
+  seconds), `parseSize` a size into bytes, a number without a unit being milliseconds or bytes, and both return
+  `undefined` for a value they cannot read instead of a guess (`textToBytes('big')` was `1`, `textToBytes('MB')` 1 MB).
 - **`QUEUE_JOB_TIMEOUT`** (V3-CORE-01): `sendSmsAndWait`, `sendEmailAndWait` and `generateQueued` fail after
   `queue.waitTimeout` (30 s) instead of waiting forever.
 - **Request timeout** (V3-PERF-07, F23): a request answers `503` with `REQUEST_TIMEOUT` once it takes longer than

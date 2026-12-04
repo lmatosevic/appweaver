@@ -304,6 +304,24 @@ describe('define-config', () => {
       expect(() => tooShort.TTL).toThrow('must be 1000 ms or more');
     });
 
+    test('names the minimum of an integer under it, not the format of the unit', () => {
+      const section = uniqueSection('lowunits');
+      const prefix = sectionPrefix(section);
+      setRawConfig(raw({ [`${prefix}TTL`]: 500, [`${prefix}MAX`]: 10 }), {});
+
+      const values = defineConfig(section, {
+        TTL: Duration({ minimum: 1000 }),
+        MAX: Size({ minimum: 1024 })
+      });
+
+      expect(() => values.TTL).toThrow(
+        `${prefix}TTL (config.${section}.ttl): must be 1000 ms or more`
+      );
+      expect(() => values.TTL).toThrow(
+        `${prefix}MAX (config.${section}.max): must be 1024 bytes or more`
+      );
+    });
+
     test('converts an override, failing for one that is not a duration or under the minimum', () => {
       const section = uniqueSection('overunits');
       const prefix = sectionPrefix(section);

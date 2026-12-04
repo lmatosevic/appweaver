@@ -2,6 +2,7 @@ import { Value } from 'typebox/value';
 import {
   Duration,
   parseDurationMs,
+  parseDurationSeconds,
   parseSize,
   parseUnit,
   schemaNode,
@@ -37,6 +38,15 @@ describe('unit-util', () => {
       [{}]
     ])('rejects %j', (value) => {
       expect(parseDurationMs(value)).toBeUndefined();
+    });
+  });
+
+  describe('parseDurationSeconds', () => {
+    test('parses a duration into seconds, a bare number being milliseconds', () => {
+      expect(parseDurationSeconds('1h')).toBe(3600);
+      expect(parseDurationSeconds('86400')).toBe(86.4);
+      expect(parseDurationSeconds(60_000)).toBe(60);
+      expect(parseDurationSeconds('soon')).toBeUndefined();
     });
   });
 

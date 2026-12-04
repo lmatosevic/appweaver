@@ -13,7 +13,6 @@ import {
   isFunction,
   createLogger,
   makeHash,
-  parseDuration,
   Resource,
   ResourceClient,
   ResourceId,

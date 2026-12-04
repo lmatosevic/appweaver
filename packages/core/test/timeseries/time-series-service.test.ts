@@ -457,6 +457,8 @@ describe('time-series-service', () => {
       [{ from: at(2), to: at(1) }, ErrorCode.TimeSeriesInvalidRange],
       [{ bucket: 'soon' }, ErrorCode.TimeSeriesInvalidBucket],
       [{ bucket: '500ms' }, ErrorCode.TimeSeriesInvalidBucket],
+      // A number without a unit is milliseconds, as in the config
+      [{ bucket: '3600' }, ErrorCode.TimeSeriesInvalidBucket],
       [{ aggregate: 'median' }, ErrorCode.TimeSeriesInvalidAggregate]
     ])('rejects the query %j', async (query, code) => {
       await expect(

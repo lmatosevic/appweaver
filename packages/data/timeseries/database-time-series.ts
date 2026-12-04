@@ -6,7 +6,7 @@ import {
   ErrorCode,
   HEALTH_CHECK,
   HealthCheckResult,
-  parseDuration,
+  parseDurationSeconds,
   resolveDatabaseType,
   SeriesDeleteQuery,
   SeriesModel,
@@ -196,8 +196,7 @@ export class DatabaseTimeSeries extends TimeSeries {
 
 /** The seconds of a duration, a string or the milliseconds of the config, checked to be one of whole seconds. */
 function seconds(duration: string | number, option: string): number {
-  const value =
-    typeof duration === 'number' ? duration / 1000 : parseDuration(duration);
+  const value = parseDurationSeconds(duration);
   if (!value || !Number.isInteger(value)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,

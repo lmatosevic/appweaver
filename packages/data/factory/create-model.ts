@@ -22,7 +22,7 @@ import {
   Nullable,
   OperationConfig,
   OutputType,
-  parseDuration,
+  parseDurationSeconds,
   pickProperties,
   RelationConfig,
   RelationField,
@@ -312,7 +312,7 @@ function validateSeries(config: ResourceModelConfig): void {
     if (duration === undefined) {
       continue;
     }
-    const seconds = parseDuration(duration);
+    const seconds = parseDurationSeconds(duration);
     if (!seconds || !Number.isInteger(seconds)) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
@@ -363,7 +363,7 @@ function validateFileVersions(config: ResourceModelConfig): void {
         `File versions of '${config.name}.${field}' have the maxCount ${maxCount}, not a whole number of 0 or more`
       );
     }
-    if (maxAge && !parseDuration(maxAge)) {
+    if (maxAge && !parseDurationSeconds(maxAge)) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
         `File versions of '${config.name}.${field}' have the maxAge '${maxAge}', not a duration, i.e. 30d`

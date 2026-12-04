@@ -4,7 +4,7 @@ import {
   DatabaseType,
   ErrorCode,
   HEALTH_CHECK,
-  parseDuration,
+  parseDurationSeconds,
   resolveDatabaseType,
   SeriesModel
 } from '@appweaver/common';
@@ -240,8 +240,7 @@ export class TimescaleTimeSeries extends DatabaseTimeSeries {
 
 /** The interval of a duration, a string or the milliseconds of the config, checked to be one of whole seconds. */
 function interval(duration: string | number, option: string): string {
-  const seconds =
-    typeof duration === 'number' ? duration / 1000 : parseDuration(duration);
+  const seconds = parseDurationSeconds(duration);
   if (!seconds || !Number.isInteger(seconds)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,

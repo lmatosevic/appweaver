@@ -297,19 +297,18 @@ function parseSection<V>(
   const errors: string[] = [];
   const named = new Set<string>();
   const valid = Value.Check(schema, values);
-  if (valid) {
-    // The durations and sizes, checked by their pattern, read as milliseconds and bytes
-    for (const [key, property] of Object.entries(
-      schema.properties as Record<string, SchemaNode>
-    )) {
-      const record = values as Record<string, unknown>;
-      record[key] = convertUnits(property, record[key], (minimum) => {
-        named.add(key);
-        errors.push(
-          `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
-        );
-      });
-    }
+  // The durations and sizes, checked by their pattern, read as milliseconds and bytes, one under its minimum named
+  // so, the integer under the minimum of its schema too
+  for (const [key, property] of Object.entries(
+    schema.properties as Record<string, SchemaNode>
+  )) {
+    const record = values as Record<string, unknown>;
+    record[key] = convertUnits(property, record[key], (minimum) => {
+      named.add(key);
+      errors.push(
+        `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
+      );
+    });
   }
   if (!valid || errors.length) {
     for (const error of valid ? [] : Value.Errors(schema, values)) {

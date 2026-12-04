@@ -5,7 +5,7 @@ import {
   CompressionEncoding,
   RouteCompressConfig,
   RouteConfig,
-  textToBytes
+  parseSize
 } from '@appweaver/common';
 import { accountConfig, securityConfig } from '../security/security-config';
 import { Server } from '../types/server';
@@ -84,8 +84,7 @@ function compressOptions(
   const merged = { ...levels, ...config.levels };
   const threshold = config.threshold ?? compressionConfig.THRESHOLD;
   return {
-    threshold:
-      typeof threshold === 'number' ? threshold : textToBytes(threshold),
+    threshold: parseSize(threshold) ?? 0,
     encodings: config.encodings ?? encodings,
     // zstd reads its level from the zlib options, gzip and deflate ignore its params
     zlibOptions: {
@@ -216,8 +215,7 @@ function resolveRouteCompression(
   const config = compress === true || compress === undefined ? {} : compress;
   const threshold = config.threshold ?? compressionConfig.THRESHOLD;
   return {
-    threshold:
-      typeof threshold === 'number' ? threshold : textToBytes(threshold),
+    threshold: parseSize(threshold) ?? 0,
     encodings: config.encodings ?? compressionConfig.ENCODINGS,
     levels: { ...DEFAULT_LEVELS, ...compressionConfig.LEVELS, ...config.levels }
   };
