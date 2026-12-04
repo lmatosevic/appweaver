@@ -8,10 +8,25 @@ jest.mock('@appweaver/core/internal', () => ({
   context: {
     resource: {
       routes: new Map([
-        ['Post', { config: { modelName: 'Post', mcp: { actions: ['find'] } } }]
+        [
+          'Post',
+          {
+            basePath: 'posts',
+            config: {
+              modelName: 'Post',
+              defaults: { roles: ['Admin'] },
+              mcp: { actions: ['find'] }
+            }
+          }
+        ]
       ])
     }
   }
+}));
+jest.mock('@appweaver/web', () => ({
+  resourceRoutesPrefix: (basePath: string) => `/api/${basePath}`,
+  routeAccess: (_: string, config: { defaults?: object }) =>
+    config.defaults ?? {}
 }));
 
 import { Command } from 'commander';
@@ -41,7 +56,12 @@ describe('routes-command', () => {
       {
         method: 'GET',
         url: '/api/posts/:id',
-        config: { resourceModelName: 'Post', resourceRouteName: 'find' }
+        config: {
+          resourceModelName: 'Post',
+          resourceRouteName: 'find',
+          roles: ['Admin'],
+          cache: { ttl: 1000 }
+        }
       }
     ]);
   });
@@ -56,8 +76,8 @@ describe('routes-command', () => {
       expect(log.mock.calls[0][0]).toBe(
         [
           'Post',
-          '  GET   /api/posts/:id  find  authenticated',
-          '  tool  post_find       find  authenticated'
+          '  GET   /api/posts/:id  find  roles Admin  cache 1000 ms user',
+          '  tool  post_find       find  roles Admin'
         ].join('\n')
       );
     });

@@ -1,11 +1,15 @@
 import { Server } from '../types/server';
+import { serverConfig } from './server-config';
 
 /** A route of the server, as `weaver routes` lists it. */
 export type RegisteredRoute = {
   method: string;
   url: string;
-  /** The `config` of the route: the options of a resource route (`resourceModelName`, `roles`, `cacheTTL`, ...) */
+  /** The `config` of the route: the resolved options of a resource route (`resourceModelName`, `resourceRouteName`,
+   * `public`, `roles`, `permissions`, `auth`, `cache: { ttl, scope }`, ...) or the ones of `registerRoute` */
   config: Record<string, unknown>;
+  /** The OpenAPI security requirements of its schema, `[]` for a route without authentication */
+  security?: unknown[];
 };
 
 const registries = new WeakMap<Server, RegisteredRoute[]>();
@@ -26,7 +30,9 @@ export function trackRoutes(server: Server): void {
         routes.push({
           method,
           url: route.url,
-          config: (route.config ?? {}) as Record<string, unknown>
+          config: (route.config ?? {}) as Record<string, unknown>,
+          security: (route.schema as { security?: unknown[] } | undefined)
+            ?.security
         });
       }
     }
@@ -41,4 +47,14 @@ export function trackRoutes(server: Server): void {
  */
 export function registeredRoutes(server: Server): RegisteredRoute[] {
   return registries.get(server) ?? [];
+}
+
+/**
+ * The prefix the resource routes of a base path are registered under, below the `server.apiPrefix`.
+ *
+ * @param {string} basePath - The base path of the resource routes.
+ * @return {string} The prefix, i.e. `/api/posts`.
+ */
+export function resourceRoutesPrefix(basePath: string): string {
+  return [serverConfig.API_PREFIX, basePath].join('/').replace(/\/{2,}/g, '/');
 }

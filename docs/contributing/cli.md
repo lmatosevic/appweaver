@@ -318,9 +318,13 @@ weaver routes [--model <name>] [--json]
 ```
 
 Creates the application without starting it (`routes/routes-command.ts`), reads the routes the server registered with
-their config (`HttpServer.routes()` of `@appweaver/web`, recorded by an `onRoute` hook, `server/route-registry.ts`) and
-the `events` and `mcp` of the routes config of every model (`routes/routes-report.ts`). Fails with a message when the
-`@appweaver/web` module is disabled.
+their resolved config and the security of their schema (`HttpServer.routes()` of `@appweaver/web`, recorded by an
+`onRoute` hook, `server/route-registry.ts`) and the `events` and `mcp` of the routes config of every model and view
+(`routes/routes-report.ts`). A resource route belongs to the resource routes of its model whose prefix
+(`resourceRoutesPrefix` of `@appweaver/web`, the one `createServer` registers them under) is the longest one of its URL,
+so the routes of a view are a section of their own. The access of an event or a tool is resolved with `routeAccess` of
+`@appweaver/web`, in the order `@appweaver/realtime` and `@appweaver/mcp` use, and the cache of a route from its
+`cache` (`{ ttl, scope }`) and the `cache` config. Fails with a message when the `@appweaver/web` module is disabled.
 
 ---
 
