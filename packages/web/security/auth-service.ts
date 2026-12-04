@@ -507,8 +507,8 @@ export class AuthService {
   }
 
   /**
-   * The scope of the tokens a sign-in of a user issues: `2fa` for a user passing a 2FA challenge, `enroll` for a user
-   * 2FA is forced for who has no method to pass one with, otherwise `auth`.
+   * The scope of the tokens a sign-in of a user issues: `twoFactor` for a user passing a 2FA challenge, `enroll` for a
+   * user 2FA is forced for who has no method to pass one with, otherwise `auth`.
    *
    * @param {AuthUser} authUser - The user signing in, with their `twoFactorMethods`.
    * @return {AuthScope} The scope.
