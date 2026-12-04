@@ -17,10 +17,16 @@ import { maintenanceConfig } from './maintenance-config';
 
 const logger = createLogger('maintenance');
 
+/** The longest delay of a timer of Node, 2^31 - 1 ms (24.8 days), a longer one firing at once. */
+const MAX_TIMER_DELAY = 2 ** 31 - 1;
+
+/** How long a run of a cron schedule keeps the other instances, fired by the same tick, from running the job. */
+const CRON_RUN_WINDOW = 30_000;
+
 /** The outcome of a run of a job. */
 export type MaintenanceRunResult = {
   job: string;
-  /** Whether the job ran, `false` when another instance held its lock */
+  /** Whether the job ran, `false` when another instance held its lock or ran it within its schedule */
   ran: boolean;
   /** The number of records it removed */
   removed: number;
@@ -30,13 +36,14 @@ export type MaintenanceRunResult = {
 
 /**
  * Runs the maintenance jobs on their schedule once the application is ready: on a timer for an interval, as a job of
- * the `Scheduler` for a cron expression. A run takes a lock of the `Memory` provider, so with `redis` one instance of
- * a cluster runs a job at a time, the others skipping it.
+ * the `Scheduler` for a cron expression. A run takes a lock of the `Memory` provider and records itself there for the
+ * interval of its schedule (30 seconds for a cron expression), so with `redis` one instance of a cluster runs a job
+ * once per interval, the others skipping it.
  */
 export class MaintenanceService implements OnReady, OnDestroy {
   static [LIFECYCLE] = true;
 
-  private readonly _timers: NodeJS.Timeout[] = [];
+  private readonly _timers = new Set<NodeJS.Timeout>();
   private readonly _schedulerJobs: string[] = [];
 
   public onReady(): void {
@@ -76,7 +83,8 @@ export class MaintenanceService implements OnReady, OnDestroy {
    * @param {string} name - The name of the job.
    * @param {Date} [now=new Date()] - The time of the run.
    * @return {Promise<MaintenanceRunResult>} The outcome of the run.
-   * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a job that does not exist.
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a job that does not exist, or does not apply to the
+   * application (i.e. `auditRetention` without the audit log).
    */
   public async run(
     name: string,
@@ -91,18 +99,47 @@ export class MaintenanceService implements OnReady, OnDestroy {
           .join(', ')}`
       );
     }
+    if (job.applies?.() === false) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The maintenance job ${name} has nothing to do in this application, its feature being off`
+      );
+    }
+    return this.runJob(job, now);
+  }
 
+  /**
+   * Runs a job under its lock. A scheduled run skips the job when an instance ran it within the window of its
+   * schedule, and records its run there for the window, so the instances run it once per interval.
+   *
+   * @internal
+   */
+  private async runJob(
+    job: MaintenanceJob,
+    now: Date,
+    window?: number
+  ): Promise<MaintenanceRunResult> {
+    const skipped = { job: job.name, ran: false, removed: 0, duration: 0 };
     const lock = await this.lock(job);
     if (!lock) {
       logger.debug({ job: job.name }, 'Maintenance job running elsewhere');
-      return { job: job.name, ran: false, removed: 0, duration: 0 };
+      return skipped;
     }
 
+    const memory = inject(Memory, false);
+    const ranKey = `maintenance:${job.name}:ran`;
     const started = performance.now();
     try {
+      if (window && memory && (await memory.get(ranKey)) !== null) {
+        logger.debug({ job: job.name }, 'Maintenance job run elsewhere');
+        return skipped;
+      }
       const removed =
         (await job.run({ batchSize: maintenanceConfig.BATCH_SIZE, now })) ?? 0;
       const duration = Math.round(performance.now() - started);
+      if (window) {
+        await memory?.set(ranKey, now.toISOString(), window);
+      }
       logger.info({ job: job.name, removed, duration }, 'Maintenance job run');
       return { job: job.name, ran: true, removed, duration };
     } finally {
@@ -113,8 +150,8 @@ export class MaintenanceService implements OnReady, OnDestroy {
   /** @internal */
   private schedule(job: MaintenanceJob): void {
     const schedule = maintenanceConfig.JOBS[job.name]?.schedule ?? job.schedule;
-    const run = () =>
-      void this.run(job.name).catch((error) =>
+    const run = (window: number) =>
+      void this.runJob(job, new Date(), window).catch((error) =>
         logger.error({ job: job.name, err: error }, 'Maintenance job failed')
       );
 
@@ -126,10 +163,10 @@ export class MaintenanceService implements OnReady, OnDestroy {
           `The schedule of the maintenance job ${job.name} is under a second`
         );
       }
-      const timer = setInterval(run, interval);
-      timer.unref();
-      this._timers.push(timer);
-      run();
+      // Short of the interval, so the timer of the instance running the job is never skipped by its own record
+      const window = interval - Math.min(1000, interval / 10);
+      this.every(interval, () => run(window));
+      run(window);
       return;
     }
 
@@ -143,10 +180,36 @@ export class MaintenanceService implements OnReady, OnDestroy {
     const id = scheduler.addJob({
       name: `maintenance:${job.name}`,
       cronTime: String(schedule),
-      onTick: run
+      onTick: () => run(CRON_RUN_WINDOW)
     });
     scheduler.startJob(id);
     this._schedulerJobs.push(id);
+  }
+
+  /**
+   * Calls a function every interval, chaining timers of at most 24.8 days, so a longer interval does not fire at once.
+   *
+   * @internal
+   */
+  private every(interval: number, callback: () => void): void {
+    let due = Date.now() + interval;
+    const arm = () => {
+      const timer = setTimeout(
+        () => {
+          this._timers.delete(timer);
+          if (Date.now() >= due) {
+            // Without catching up the runs missed while the process was paused
+            due = Math.max(due + interval, Date.now() + 1);
+            callback();
+          }
+          arm();
+        },
+        Math.min(Math.max(due - Date.now(), 0), MAX_TIMER_DELAY)
+      );
+      timer.unref();
+      this._timers.add(timer);
+    };
+    arm();
   }
 
   /** The lock of a run, `undefined` while another one holds it. @internal */
@@ -172,8 +235,9 @@ export class MaintenanceService implements OnReady, OnDestroy {
 
   /** @internal */
   private stop(): void {
-    for (const timer of this._timers.splice(0)) {
-      clearInterval(timer);
+    for (const timer of this._timers) {
+      clearTimeout(timer);
     }
+    this._timers.clear();
   }
 }
