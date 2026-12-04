@@ -473,6 +473,10 @@ const config = {
   deletes them after an upload and by the `fileVersionsPrune` maintenance job, every hour by default
   (`FileService.pruneExpiredVersions`, see the [maintenance jobs](./modules.md#maintenance-jobs)).
 
+The resource file routes (`/:id/files`, `delete-files`, `file-versions`, `delete-file-versions`) are registered only
+when the `actions` of `createRoutes` list them, or the `files` group (`actions: ['crud', 'files']`), never by `crud`
+alone (see [resources.md](./resources.md#file-and-series-routes)).
+
 Without `storage.versions.enabled` the routes listing and deleting the versions are not registered, the `version` query
 parameter is rejected with `FILE_VERSIONING_DISABLED`, and replacing a file deletes it as before, with any version it
 kept. The columns stay in the database.
