@@ -6,9 +6,12 @@ The commands of the CLIs, their options and what they run. Every CLI follows the
 ## `weaver`
 
 All commands are available via `weaver <command>`. Every command takes `-h, --help`, and the program takes
-`-v, --version`. The commands printing a report (`config print`, `config check`, `module list`, `run` without a task,
-`doctor`) take `--json`, printing it with `printJson` of `utils/output-util.ts` (`JSON_OPTION_DESCRIPTION`) as one line
-on stdout with the same exit code; a new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching environment variable.
+`-v, --version`. The commands printing a report (`config print`, `config check`, `doctor`, `module list`, `routes`, `run`
+without a task) take `--json` described by `JSON_OPTION_DESCRIPTION` of `utils/output-util.ts`, building the report in
+`buildJsonReport` (whatever is printed meanwhile, the `console.log` of an application or task file, goes to stderr) and
+printing it with `printJson` as one JSON document on one line of stdout, with the same exit code; the errors go to
+stderr. A new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching
+environment variable.
 
 ---
 
@@ -87,9 +90,12 @@ weaver doctor [--no-database] [--json]
 
 `doctor/doctor-checks.ts` holds the checks that read files only (`checkRuntime`, `checkPackages`, `checkEnvFile`,
 `checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
-since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`). A
+since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`, and
+`sql-migrations`, with `pendingSqlMigrations` of `migrate/sql-migrations.ts`, the dry run of the SQL migrations). A
 check returns `{ name, status: 'pass' | 'warn' | 'fail', message, hint }`; only a `fail` sets the exit code. A new
-check is a function of the first file when it reads files only.
+check is a function of the first file when it reads files only. `checkSkill` compares every file of the skill with
+`outdatedSkillFiles` of `@appweaver/skill`, in the `AGENT_DIRS` the package lists, the list `weaver skill sync` writes
+to.
 
 ---
 
@@ -300,11 +306,13 @@ when the `@appweaver/web` module is not installed or disabled.
 Create the files of a resource (`resource/resource-files.ts`), the same files the skill describes for a model.
 
 ```
-weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+weaver resource new <name> [--no-service] [--no-routes] [--no-policy] [--dry-run]
 ```
 
-`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase and the route
-path its plural, `pluralize`), and `writeResourceFiles` refuses an existing file. A change of the conventions of a
+`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase), the four of
+`skill/GUIDELINES.md` by default, refusing the routes without the service they call, and `writeResourceFiles` refuses
+an existing file. The routes leave their path to `createRoutes` (the plural of the model name), and are left out with a
+warning when `@appweaver/web` is not enabled; without `@appweaver/data` the command fails (`discoverProjectModules`). A change of the conventions of a
 resource (`createRoutes`, `createPolicy`) is reflected in its templates.
 
 ---
@@ -355,9 +363,10 @@ order of their keys, so a `TaskError` rejects an integer key, a required argumen
 `default`, and a variadic one before the last.
 
 The application is created without starting it, its server, health listener and scheduled jobs forced off, and is
-started only once the arguments parse. A task logs like the application, the other commands keep the framework
-logs silent (`WEAVER_CLI`, set by `weaver.ts`). The command exits with the number the task returns (`0` otherwise, `1` when it
-throws).
+started only once the arguments parse. A task logs like the application, on stderr (`LOG_STREAM=stderr` unless
+set), the other commands keep the framework logs silent (`WEAVER_CLI`), both set by `setCliLogEnv` of
+`utils/cli-env.ts`, the first import of `weaver.ts`. The command exits with the number the task returns (`0` otherwise,
+`1` when it throws).
 
 ---
 

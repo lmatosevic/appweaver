@@ -1,5 +1,53 @@
 const { spawn } = require('child_process');
+const net = require('net');
 const path = require('path');
+
+/** The keys of the environment pointing a sample at a database, which its own configuration sets. */
+const databaseKeys = ['DATABASE_URL', 'DATABASE_MIGRATION_URL'];
+
+/**
+ * Refuses a `DATABASE_URL` (or `DATABASE_MIGRATION_URL`) of the environment of the harness differing from the one of
+ * the sample definition, since the harness passes its environment on: the seeding would write its rows into that
+ * database, and the numbers would measure it instead of the database of the sample.
+ *
+ * @param {object} sample - The loaded sample definition.
+ */
+function checkDatabaseEnv(sample) {
+  const foreign = databaseKeys.filter((key) => process.env[key] && process.env[key] !== sample.env[key]);
+  if (foreign.length > 0) {
+    throw new Error(
+      `${foreign.join(' and ')} of the environment would point ${sample.name} at another database than its own: ` +
+        'unset it, or set it in the env of the load definition'
+    );
+  }
+}
+
+/**
+ * Refuses a port another process listens on, whose readiness route would answer for the application the harness
+ * starts, so the scenarios would load that process instead.
+ *
+ * @param {object} sample - The loaded sample definition.
+ */
+async function checkPortFree(sample) {
+  const inUse = await new Promise((resolve) => {
+    const socket = net.connect({ port: sample.port, host: 'localhost' });
+    socket.setTimeout(1_000);
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', () => resolve(false));
+  });
+  if (inUse) {
+    throw new Error(
+      `Port ${sample.port} of ${sample.name} is in use: stop the process listening on it, or load it with --no-start`
+    );
+  }
+}
 
 /**
  * Starts the built application of a sample (`node dist/src/main.js`, or `bun src/main.ts` for a Bun sample) and waits
@@ -14,6 +62,8 @@ const path = require('path');
  * @param {number} [options.timeout] - How long to wait for the readiness, in milliseconds.
  */
 async function startApp(sample, options = {}) {
+  checkDatabaseEnv(sample);
+  await checkPortFree(sample);
   const [command, args] =
     sample.runtime === 'bun'
       ? ['bun', [...(options.nodeArgs ?? []), 'src/main.ts']]
@@ -84,4 +134,4 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-module.exports = { startApp, stopApp, sleep };
+module.exports = { checkDatabaseEnv, checkPortFree, startApp, stopApp, sleep };

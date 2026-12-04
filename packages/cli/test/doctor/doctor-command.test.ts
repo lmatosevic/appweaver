@@ -1,6 +1,7 @@
 const mockCreateApp = jest.fn(async (..._args: unknown[]) => undefined);
 const mockEnabled: { name: string }[] = [];
 const mockPlanMigrations = jest.fn();
+const mockPendingSqlMigrations = jest.fn();
 
 jest.mock('@appweaver/core', () => ({
   createApp: (...args: unknown[]) => mockCreateApp(...args)
@@ -10,6 +11,10 @@ jest.mock('@appweaver/core/internal', () => ({
 }));
 jest.mock('../../migrate/plan-migrations', () => ({
   planMigrations: (...args: unknown[]) => mockPlanMigrations(...args)
+}));
+jest.mock('../../migrate/sql-migrations', () => ({
+  pendingSqlMigrations: (...args: unknown[]) =>
+    mockPendingSqlMigrations(...args)
 }));
 jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 
@@ -44,6 +49,9 @@ describe('doctor-command', () => {
     mockEnabled.push({ name: '@appweaver/core' });
     mockCreateApp.mockClear();
     mockPlanMigrations.mockReset();
+    mockPendingSqlMigrations
+      .mockReset()
+      .mockResolvedValue({ pending: [], changed: [] });
     configOverrides.RESOURCE_MODEL_PATTERN = path.join(
       dir,
       'src/resources/*/model.ts'
@@ -101,8 +109,10 @@ describe('doctor-command', () => {
 
       expect(statuses(results)).toMatchObject({
         generated: 'pass',
-        migrations: 'pass'
+        migrations: 'pass',
+        'sql-migrations': 'pass'
       });
+      expect(mockPendingSqlMigrations).toHaveBeenCalledWith('doctor');
       expect(mockPlanMigrations).toHaveBeenCalledWith(
         path.join(dir, 'database/migrations')
       );
@@ -129,6 +139,50 @@ describe('doctor-command', () => {
       ).toMatchObject({ status: 'warn', message });
     });
 
+    test.each([
+      [
+        { pending: ['20260101_views'], changed: [] },
+        {
+          status: 'warn',
+          message: '1 pending: 20260101_views',
+          hint: expect.stringContaining('weaver migrate')
+        }
+      ],
+      [
+        { pending: ['functions/total'], changed: ['20260101_views'] },
+        {
+          status: 'fail',
+          message: 'Changed after they were applied: 20260101_views',
+          hint: expect.stringContaining('--fix-checksums')
+        }
+      ]
+    ])('reports the SQL migrations %j', async (sqlPlan, expected) => {
+      mockEnabled.push({ name: '@appweaver/data' });
+      mockPendingSqlMigrations.mockResolvedValueOnce(sqlPlan);
+
+      const results = await runDoctor(dir, true);
+
+      expect(
+        results.find((result) => result.name === 'sql-migrations')
+      ).toMatchObject(expected);
+    });
+
+    test('warns when the SQL migration status fails', async () => {
+      mockEnabled.push({ name: '@appweaver/data' });
+      mockPendingSqlMigrations.mockRejectedValueOnce(
+        new Error('Unknown database suffix\nmore')
+      );
+
+      const results = await runDoctor(dir, true);
+
+      expect(
+        results.find((result) => result.name === 'sql-migrations')
+      ).toMatchObject({
+        status: 'warn',
+        message: 'The SQL migration status failed: Unknown database suffix'
+      });
+    });
+
     test('warns of a project without migrations, and skips them with --no-database', async () => {
       mockEnabled.push({ name: '@appweaver/data' });
 
@@ -137,6 +191,7 @@ describe('doctor-command', () => {
 
       const skipped = await runDoctor(dir, false);
       expect(statuses(skipped).migrations).toBeUndefined();
+      expect(statuses(skipped)['sql-migrations']).toBeUndefined();
     });
 
     test('fails when the application fails to load', async () => {

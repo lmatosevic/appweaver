@@ -26,6 +26,9 @@ const logger = createLogger('queue');
 
 const SYSTEM = 'bullmq';
 
+/** How long a closing worker waits for its blocking connection to be created, before it is forced to close. */
+const BLOCKING_READY_TIMEOUT = 1_000;
+
 type EventName = keyof WorkerListener;
 
 // The memory of @appweaver/redis, which creates an unguarded client
@@ -375,7 +378,8 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
    * Whether the blocking connection of a worker, the one it waits for the jobs with, is connected. BullMQ drops it when
    * a blocking command outlives its timeout, which a blocked event loop (i.e. the synchronous statements of SQLite)
    * makes happen, and a worker closing while it reconnects never finishes closing unless forced, so the application
-   * would never stop. Its running jobs are then released, and retried as stalled ones.
+   * would never stop. Its running jobs are then released, and retried as stalled ones. A connection still being
+   * created after `BLOCKING_READY_TIMEOUT`, whose client may never resolve, is not ready either.
    *
    * @internal
    */
@@ -385,8 +389,25 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
         blockingConnection?: { client: Promise<RedisClient> };
       }
     ).blockingConnection;
-    const client = await connection?.client.catch(() => undefined);
-    return !client || client.status === 'ready';
+    if (!connection) {
+      return true;
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), BLOCKING_READY_TIMEOUT);
+    });
+    try {
+      const client = await Promise.race([
+        connection.client.catch(() => undefined),
+        timedOut
+      ]);
+      if (client === 'timeout') {
+        return false;
+      }
+      return !client || client.status === 'ready';
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** BullMQ emits the failure of every attempt, the job is retried while it has attempts left. */

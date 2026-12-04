@@ -20,23 +20,12 @@ export type SqlMigrationsOptions = {
 export async function runSqlMigrations(
   options: SqlMigrationsOptions = {}
 ): Promise<number> {
-  const command = options.command ?? 'migrate';
-  const { migrationUrl } = await importPackage<
-    typeof import('@appweaver/data/config')
-  >('@appweaver/data/config', command);
-  const { runSqlMigrations: apply } = await importPackage<
-    typeof import('@appweaver/data/internal')
-  >('@appweaver/data/internal', command);
-
-  // The Prisma client of the test database is generated as TypeScript
-  await registerTypeScriptLoader();
-  const previousUrl = configOverrides.DATABASE_URL;
-  configOverrides.DATABASE_URL = migrationUrl();
   try {
-    const { applied, fixed } = await apply({
-      dryRun: options.dryRun,
-      fixChecksums: options.fixChecksums
-    });
+    const { applied, fixed } = await withMigrationUrl(
+      options.command ?? 'migrate',
+      (apply) =>
+        apply({ dryRun: options.dryRun, fixChecksums: options.fixChecksums })
+    );
     for (const file of fixed) {
       console.log(
         `${options.dryRun ? 'Would record' : 'Recorded'} the new checksum of the SQL migration ${file.name}.`
@@ -59,6 +48,48 @@ export async function runSqlMigrations(
   } catch (error) {
     console.error((error as Error).message);
     return 1;
+  }
+}
+
+/**
+ * Reads the SQL migrations `weaver migrate` would apply, without applying them: the pending files, and the versioned
+ * ones changed after they were applied.
+ *
+ * @param {string} command - The name of the command, for the message of a missing data package.
+ * @return {Promise<{ pending: string[]; changed: string[] }>} The names of the files.
+ */
+export async function pendingSqlMigrations(
+  command: string
+): Promise<{ pending: string[]; changed: string[] }> {
+  const { applied, fixed } = await withMigrationUrl(command, (apply) =>
+    apply({ dryRun: true, fixChecksums: true })
+  );
+  return {
+    pending: applied.map((file) => file.name),
+    changed: fixed.map((file) => file.name)
+  };
+}
+
+/** Runs the SQL migrations of data with `database.url` set to the migration URL, restored afterwards. */
+async function withMigrationUrl<T>(
+  command: string,
+  run: (
+    apply: typeof import('@appweaver/data/internal').runSqlMigrations
+  ) => Promise<T>
+): Promise<T> {
+  const { migrationUrl } = await importPackage<
+    typeof import('@appweaver/data/config')
+  >('@appweaver/data/config', command);
+  const { runSqlMigrations: apply } = await importPackage<
+    typeof import('@appweaver/data/internal')
+  >('@appweaver/data/internal', command);
+
+  // The Prisma client of the test database is generated as TypeScript
+  await registerTypeScriptLoader();
+  const previousUrl = configOverrides.DATABASE_URL;
+  configOverrides.DATABASE_URL = migrationUrl();
+  try {
+    return await run(apply);
   } finally {
     if (previousUrl === undefined) {
       delete configOverrides.DATABASE_URL;

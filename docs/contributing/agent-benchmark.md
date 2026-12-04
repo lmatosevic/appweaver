@@ -22,14 +22,14 @@ skill files `--skill-dir` replaces, so both runs differ by the skill alone.
 `tools/agent-benchmark/tasks.js`, each with its prompt, the task it starts from (`setup`, made by the agent first and
 left out of the result) and its checks:
 
-| Task                     | What the agent does                                                                | Checks                                       |
-|--------------------------|------------------------------------------------------------------------------------|----------------------------------------------|
-| `model-relations-routes` | Two models with a one-to-many relation, their routes and access, the migration     | `weaver generate`, `tsc`, `weaver routes`    |
-| `view`                   | A public view of a model hiding a field                                            | `weaver generate`, `tsc`                     |
-| `role-policy`            | A role and the policy of a model by the creator of its records, seeded             | `weaver generate`, `tsc`, `weaver seed --dry-run` |
-| `maintenance-job`        | A maintenance job deleting old records, runnable by `weaver run`                   | `tsc`, `weaver run`                          |
-| `realtime-channel`       | The realtime module and a channel published on a resource event                    | `tsc`                                        |
-| `mcp-tool`               | The MCP module, the actions of a model and a custom tool                           | `tsc`, `weaver routes`                       |
+| Task                     | What the agent does                                                            | Checks                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `model-relations-routes` | Two models with a one-to-many relation, their routes and access, the migration | `weaver generate`, `tsc`, `weaver routes`                                                   |
+| `view`                   | A public view of a model hiding a field                                        | `weaver generate`, `tsc`                                                                    |
+| `role-policy`            | A role and the policy of a model by the creator of its records, seeded         | `weaver generate`, `tsc`, `weaver seed --dry-run`                                           |
+| `maintenance-job`        | A maintenance job deleting old records, runnable by `weaver run`               | `tsc`, the job or task of the application listed and run once by `weaver run` (`checks.js`) |
+| `realtime-channel`       | The realtime module and a channel published on a resource event                | `tsc`                                                                                       |
+| `mcp-tool`               | The MCP module, the actions of a model and a custom tool                       | `tsc`, `weaver routes`                                                                      |
 
 ## A run
 

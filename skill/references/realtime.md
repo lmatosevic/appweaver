@@ -79,14 +79,17 @@ createRoutes({
 ```
 
 An action takes the access (`public`, `roles`, `permissions`) of its object, else of the `events`, else of the `find`
-route (its own config or the `defaults` of the routes, excluded or not): an event delivers a record, so by default the
-users reading it through the API receive it, while the write routes keep their own access.
+route (its own config or the `defaults` of the routes, its route registered or not): an event delivers a record, so by
+default the users reading it through the API receive it, while the write routes keep their own access.
 
 The model exposes `resource:Product` (every action the user has the access of, refused when none) and
 `resource:Product.<action>`. The event data is `{ model, action, current, previous? }`, the records the service
-returned to the request (the same virtual field values, relation counts and hidden soft deleted relations), without
-the hidden fields or anything the `find` response schema does not declare, relations included. A subscription `filter` in the query filter syntax of the routes (`{ status: 'open', total: { _gt: 100 } }`)
-is matched against the scalar fields of `current`; a relation filter matches nothing.
+returned to the request writing them: the same virtual field values and relation counts, the included relations
+without the soft deleted records nor the ones the policies of their models hide from the user of that request. Each
+subscriber receives them projected onto the `find` response schema of the model, relations included, so without the
+hidden fields; the `omit` of a view of the model does not apply to its events. A subscription `filter` in the query
+filter syntax of the routes (`{ status: 'open', total: { _gt: 100 } }`) is matched against the scalar fields of
+`current`; a relation filter matches nothing.
 
 ### The `events` policy
 

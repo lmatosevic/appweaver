@@ -1,6 +1,10 @@
 import { Command } from 'commander';
 import { TaskError } from './load-tasks';
-import { JSON_OPTION_DESCRIPTION, printJson } from '../utils/output-util';
+import {
+  buildJsonReport,
+  JSON_OPTION_DESCRIPTION,
+  printJson
+} from '../utils/output-util';
 import { listTaskEntries, listTasks, runTask } from './run-task';
 
 /**
@@ -23,7 +27,7 @@ export function runCommand(program: Command): void {
       'Task name or file, i.e. reports:daily or src/tasks/report.ts.'
     )
     .argument('[args...]', 'Arguments and options passed to the task.')
-    .option('--json', `${JSON_OPTION_DESCRIPTION} Lists the tasks only.`)
+    .option('--json', JSON_OPTION_DESCRIPTION)
     .passThroughOptions()
     .action(
       async (
@@ -32,8 +36,13 @@ export function runCommand(program: Command): void {
         options: { json?: boolean }
       ) => {
         try {
-          if (options.json && !task) {
-            printJson(await listTaskEntries());
+          if (options.json && task) {
+            throw new TaskError(
+              'weaver run --json lists the tasks, without a task: an option of a task goes after its name'
+            );
+          }
+          if (options.json) {
+            printJson(await buildJsonReport(listTaskEntries));
             process.exit(0);
           }
           if (!task) {

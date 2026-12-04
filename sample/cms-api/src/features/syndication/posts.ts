@@ -34,9 +34,17 @@ export async function findPublishedPosts() {
 /**
  * Counts a view of a post, once its page is rendered. Never on a read of the
  * API, which would turn every read into a write and miss the cached ones.
+ *
+ * The view keeps the `updatedAt` of the post, its version: a view changing it
+ * would fail the next update of an editor sending `If-Match`. A view of a post
+ * updated since its page was read is not counted, rather than undo the update's
+ * version.
  */
-export function countView(id: number): void {
+export function countView(post: { id: number; updatedAt: Date }): void {
   db.post
-    .update({ where: { id }, data: { viewCount: { increment: 1 } } })
+    .updateMany({
+      where: { id: post.id, updatedAt: post.updatedAt },
+      data: { viewCount: { increment: 1 }, updatedAt: post.updatedAt }
+    })
     .catch((error) => logger.warn(error, 'Post view count was not raised'));
 }

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { glob } from 'glob';
+import { glob, globSync } from 'glob';
+import type * as SkillPackage from '@appweaver/skill';
 
 /** The outcome of a check: `fail` exits `weaver doctor` with 1, `warn` only reports. */
 export type CheckStatus = 'pass' | 'warn' | 'fail';
@@ -183,7 +184,8 @@ export async function checkGeneratedFiles(
 }
 
 /**
- * Checks that the skill files of the agent directories match the project's `@appweaver/skill`.
+ * Checks that every skill file (`SKILL.md`, `GUIDELINES.md`, `references/`) of the agent directories matches the
+ * project's `@appweaver/skill`.
  *
  * @param {string} projectDir - The root directory of the project.
  * @param {Object} [skill] - The installed `@appweaver/skill`, `undefined` when the project lacks it.
@@ -191,42 +193,44 @@ export async function checkGeneratedFiles(
  */
 export function checkSkill(
   projectDir: string,
-  skill?: {
-    AGENT_DIRS: readonly string[];
-    SKILL_NAME: string;
-    skillDir(): string;
-  }
+  skill?: Pick<
+    typeof SkillPackage,
+    'AGENT_DIRS' | 'SKILL_NAME' | 'outdatedSkillFiles'
+  >
 ): CheckResult {
   const name = 'skill';
-  const skillName = skill?.SKILL_NAME ?? 'appweaver';
-  const agentDirs = (
-    skill?.AGENT_DIRS ?? ['.claude', '.agents', '.github', '.junie']
-  ).filter((dir) =>
-    fs.existsSync(path.join(projectDir, dir, 'skills', skillName))
+  if (!skill) {
+    // The list of the agent directories is the package's: any directory holding the skill is one
+    const agentDirs = globSync('*/skills/appweaver', {
+      cwd: projectDir,
+      dot: true,
+      posix: true
+    }).map((dir) => dir.split('/')[0]);
+    return agentDirs.length === 0
+      ? { name, status: 'pass', message: 'No agent skill directory' }
+      : {
+          name,
+          status: 'warn',
+          message: `Skill files in ${agentDirs.sort().join(', ')} without the @appweaver/skill package`,
+          hint: 'Run npm install --save-dev @appweaver/skill, then weaver skill sync'
+        };
+  }
+
+  const agentDirs = skill.AGENT_DIRS.filter((dir) =>
+    fs.existsSync(path.join(projectDir, dir, 'skills', skill.SKILL_NAME))
   );
   if (agentDirs.length === 0) {
     return { name, status: 'pass', message: 'No agent skill directory' };
   }
-  if (!skill) {
-    return {
-      name,
-      status: 'warn',
-      message: `Skill files in ${agentDirs.join(', ')} without the @appweaver/skill package`,
-      hint: 'Run npm install --save-dev @appweaver/skill, then weaver skill sync'
-    };
-  }
-
-  const expected = readText(path.join(skill.skillDir(), 'SKILL.md'));
-  const outdated = agentDirs.filter(
-    (dir) =>
-      readText(path.join(projectDir, dir, 'skills', skillName, 'SKILL.md')) !==
-      expected
-  );
+  const outdated = agentDirs.flatMap((dir) => {
+    const files = skill.outdatedSkillFiles(projectDir, dir);
+    return files.length > 0 ? [`${dir} (${summarize(files)})`] : [];
+  });
   return outdated.length > 0
     ? {
         name,
         status: 'warn',
-        message: `Skill files differing from @appweaver/skill: ${outdated.join(', ')}`,
+        message: `Skill files differing from @appweaver/skill: ${outdated.join('; ')}`,
         hint: 'Run weaver skill sync'
       }
     : {
@@ -281,12 +285,12 @@ function readJson(file: string): Record<string, any> | undefined {
   }
 }
 
-function readText(file: string): string | undefined {
-  try {
-    return fs.readFileSync(file, 'utf8');
-  } catch {
-    return undefined;
-  }
+/** The first files of a list, and how many more. */
+function summarize(files: string[], shown: number = 3): string {
+  const more = files.length - shown;
+  return [...files.slice(0, shown), ...(more > 0 ? [`${more} more`] : [])].join(
+    ', '
+  );
 }
 
 function modifiedAt(file: string): number {
