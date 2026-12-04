@@ -55,7 +55,11 @@ export const basicAuth = fastifyPlugin(async (server: Server) => {
         );
       }
 
-      authService.authorize(authUser, request.url, request.routeOptions.config);
+      authService.authorize(
+        authUser,
+        request.routeOptions.url ?? request.url,
+        request.routeOptions.config
+      );
 
       setAuthContext({
         authUser,

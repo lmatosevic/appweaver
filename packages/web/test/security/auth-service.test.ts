@@ -1076,12 +1076,21 @@ describe('auth-service', () => {
       ).resolves.toBeUndefined();
     });
 
-    test('lets a token without an ID through, or without a memory', async () => {
+    test('lets a token through without a memory', async () => {
       await expect(
         service.useRefreshToken(payload('a'))
       ).resolves.toBeUndefined();
+    });
+
+    test('rejects a token without an ID, or of another scope', async () => {
       define(new InMemory(), Memory);
-      await expect(service.useRefreshToken(payload())).resolves.toBeUndefined();
+
+      await expect(service.useRefreshToken(payload())).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidToken
+      });
+      await expect(
+        service.useRefreshToken({ ...payload('a'), scope: AuthScope.Auth })
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
     });
 
     test('passes on an error of the memory', async () => {

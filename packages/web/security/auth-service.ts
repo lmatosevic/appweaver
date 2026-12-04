@@ -598,14 +598,18 @@ export class AuthService {
 
   /**
    * Uses a refresh token once: its ID is taken in the `Memory` provider until it expires, and a token used again signs
-   * its user out of every session, since it was copied. A token without an ID is let through.
+   * its user out of every session, since it was copied.
    *
    * @param {JwtPayload} payload - The payload of the refresh token.
-   * @throws {AuthError} `AUTH_REFRESH_TOKEN_REUSED` for a token used already.
+   * @throws {AuthError} `AUTH_INVALID_TOKEN` for a token of another scope or without an ID, `AUTH_REFRESH_TOKEN_REUSED`
+   * for a token used already.
    */
   public async useRefreshToken(payload: JwtPayload): Promise<void> {
+    if (payload.scope !== AuthScope.Refresh || !payload.jti) {
+      throw new AuthError(ErrorCode.AuthInvalidToken, 'Not a refresh token');
+    }
     const memory = inject(Memory, false);
-    if (!payload.jti || !memory) {
+    if (!memory) {
       return;
     }
     const remaining = (payload.exp ?? 0) * 1000 - Date.now();
