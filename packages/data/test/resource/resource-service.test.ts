@@ -155,6 +155,31 @@ describe('resource-service', () => {
       await expect(posts.find(1)).resolves.toMatchObject({ id: 1 });
     });
 
+    test('keeps the write restrictions of the model over those of the view', async () => {
+      createPolicy({
+        modelName: 'Post',
+        view: 'public',
+        writeRestrictions: () => ({ title: 'View', views: 0 })
+      });
+      class RestrictedPostService extends ResourceService<any> {
+        constructor() {
+          super('Post');
+        }
+        protected async writeRestrictions(): Promise<any> {
+          return { title: 'Model' };
+        }
+      }
+      const posts = new RestrictedPostService();
+      db.setResult('Post', 'create', { id: 1 });
+      db.setResult('Post', 'findFirst', { id: 1 });
+
+      await runInView('Post', 'public', () => posts.create({ title: 'Sent' }));
+      expect(db.lastQuery('create').args.data).toMatchObject({
+        title: 'Model',
+        views: 0
+      });
+    });
+
     test('sorts a call through a view by the fields it reads only', async () => {
       createModel(
         {

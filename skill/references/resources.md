@@ -964,7 +964,7 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
   generated client. Their resource events stay on the routes of the model (`events` is refused on a view).
 - **Policy**: `createPolicy({ modelName: 'Post', view: 'public', readRestrictions, checkAccess, writeRestrictions })`
   applies on the calls through the view beside the policy of the model: both read restrictions apply, both access
-  checks must allow, the write restrictions of the view are merged over those of the model. In code,
+  checks must allow, the write restrictions of both apply, those of the model winning on a field both set. In code,
   `runInView('Post', 'public', () => service.query(...))` of `@appweaver/data` calls the service of the model through
   a view, and `currentView('Post')` tells the view of the current call of the model: a call of another model it makes,
   i.e. in a hook, runs outside of the view.

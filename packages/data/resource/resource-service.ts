@@ -1369,8 +1369,8 @@ export abstract class ResourceService<
   }
 
   /**
-   * Returns the write restrictions of {@link ResourceService.writeRestrictions},
-   * or none when the call runs with internal access (see `withoutPolicies`).
+   * Returns the write restrictions of {@link ResourceService.writeRestrictions}
+   * over those of the policy of the view of the call, or none when the call runs with internal access (see `withoutPolicies`).
    *
    * @internal
    */
@@ -1382,9 +1382,11 @@ export abstract class ResourceService<
       return {};
     }
     const view = viewPolicy(this._client.name)?.writeRestrictions;
+    // The restrictions of the model win, so a view narrows what is written and never lifts one of them
     return {
-      ...(await this.writeRestrictions(action, data)),
-      ...((view && (await view(currentAuthUser() ?? null, data, action))) ?? {})
+      ...((view && (await view(currentAuthUser() ?? null, data, action))) ??
+        {}),
+      ...(await this.writeRestrictions(action, data))
     };
   }
 
