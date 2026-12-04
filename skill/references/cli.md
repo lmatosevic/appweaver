@@ -456,19 +456,19 @@ in the project in a warning.
 ## `weaver resource new`
 
 ```
-weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+weaver resource new <name> [--no-service] [--no-routes] [--no-policy] [--dry-run]
 ```
 
 Creates a resource in `<sourcePath>/resources/<name>/`, where the default patterns of `resource.modelPattern` and the
 others find it. The name is kebab-case and singular (`blog-post` is the `BlogPost` model, its routes under
-`/blog-posts`):
+`/blog-posts`, the plural `createRoutes` derives: `person` is served under `/people`). It needs `@appweaver/data`:
 
-| File         | Holds                                                                                                               |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `model.ts`   | `createModel` with one `name` scalar to replace                                                                     |
-| `routes.ts`  | `createRoutes` with every route for the `Admin` role, left out with `--no-routes`                                   |
-| `service.ts` | `createService` with a `beforeCreate` hook, with `--service`                                                        |
-| `policy.ts`  | `createPolicy`: the admins read every record, a user the ones they created, an anonymous call none, with `--policy` |
+| File         | Holds                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `model.ts`   | `createModel` with one `name` scalar to replace                                                                                 |
+| `service.ts` | `createService` with a `beforeCreate` hook, left out with `--no-service` (which needs `--no-routes`)                            |
+| `routes.ts`  | `createRoutes` with every route for the `Admin` role, left out with `--no-routes` or without `@appweaver/web`                   |
+| `policy.ts`  | `createPolicy`: the admins read every record, a user the ones they created, an anonymous call none, left out with `--no-policy` |
 
 It refuses to overwrite an existing file and prints the next commands, `weaver generate` and
 `weaver migration new add_<name>`.

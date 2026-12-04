@@ -61,7 +61,7 @@ the daily commands.
 
 ```sh
 weaver doctor                       # check the project first: packages, .env, config, generated files, migrations, skill
-weaver resource new blog-post       # model.ts and routes.ts in src/resources/blog-post/ (--service, --policy)
+weaver resource new blog-post       # model.ts, service.ts, routes.ts and policy.ts in src/resources/blog-post/
 weaver generate                     # types, Prisma schema and client, config schema, after any model change
 weaver migration new add_blog_post  # create and apply the migration of the change (--create-only to edit its SQL)
 weaver start --watch                # develop; npm run e2e for the end-to-end tests

@@ -303,11 +303,13 @@ when the `@appweaver/web` module is not installed or disabled.
 Create the files of a resource (`resource/resource-files.ts`), the same files the skill describes for a model.
 
 ```
-weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+weaver resource new <name> [--no-service] [--no-routes] [--no-policy] [--dry-run]
 ```
 
-`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase and the route
-path its plural, `pluralize`), and `writeResourceFiles` refuses an existing file. A change of the conventions of a
+`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase), the four of
+`skill/GUIDELINES.md` by default, refusing the routes without the service they call, and `writeResourceFiles` refuses
+an existing file. The routes leave their path to `createRoutes` (the plural of the model name), and are left out with a
+warning when `@appweaver/web` is not enabled; without `@appweaver/data` the command fails (`discoverProjectModules`). A change of the conventions of a
 resource (`createRoutes`, `createPolicy`) is reflected in its templates.
 
 ---

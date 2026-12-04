@@ -1,5 +1,7 @@
 import { Command } from 'commander';
 import { appConfig } from '@appweaver/common';
+import { isModuleEnabled } from '@appweaver/core';
+import { discoverProjectModules } from '../utils/loader-util';
 import { resourceFiles, writeResourceFiles } from './resource-files';
 
 /**
@@ -15,26 +17,45 @@ export function resourceCommand(program: Command): void {
   resource
     .command('new')
     .description(
-      'Create a resource in <sourcePath>/resources/<name>/: its model and routes, and its service and policy when asked.'
+      'Create a resource in <sourcePath>/resources/<name>/: its model, service, routes and policy.'
     )
     .argument(
       '<name>',
       'Name of the resource in kebab-case and singular, i.e. blog-post for the BlogPost model.'
     )
-    .option('--service', 'Add the service file of the resource.')
-    .option('--policy', 'Add the policy file of the resource.')
-    .option('--no-routes', 'Leave out the routes file of the resource.')
+    .option(
+      '--no-service',
+      'Leave out the service file of the resource, with --no-routes.'
+    )
+    .option(
+      '--no-routes',
+      'Leave out the routes file of the resource (left out without @appweaver/web).'
+    )
+    .option('--no-policy', 'Leave out the policy file of the resource.')
     .option('--dry-run', 'Print the files without writing them.')
-    .action((name: string, _, command: Command) => {
+    .action(async (name: string, _, command: Command) => {
       const dryRun = command.getOptionValue('dryRun') === true;
       let files: Record<string, string>;
+      let routes = command.getOptionValue('routes') !== false;
       try {
+        const modules = await discoverProjectModules();
+        if (!isModuleEnabled(modules, '@appweaver/data')) {
+          throw new Error(
+            'weaver resource new needs the @appweaver/data module, add it with: weaver module add data'
+          );
+        }
+        if (routes && !isModuleEnabled(modules, '@appweaver/web')) {
+          console.warn(
+            'Leaving out the routes file, since the @appweaver/web module is not enabled.'
+          );
+          routes = false;
+        }
         files = resourceFiles(
           name,
           {
-            routes: command.getOptionValue('routes') !== false,
-            service: command.getOptionValue('service') === true,
-            policy: command.getOptionValue('policy') === true
+            service: command.getOptionValue('service') !== false,
+            routes,
+            policy: command.getOptionValue('policy') !== false
           },
           appConfig.SOURCE_PATH
         );
