@@ -976,6 +976,8 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
   filtering, sorting and aggregating by the fields it reads, and calling through it.
 - **Aggregates**: a call through a view aggregates the fields it reads and ranges over its date fields only
   (`dateField`, the default `createdAt` included once `from`, `to` or `interval` is given).
+- **Export**: the `export` route of a view reads every batch through it and writes the columns of its shape, and an
+  export of any model writes a relation in the shape its `output.view` or `omit` gives it, like the responses.
 
 ### Export config
 

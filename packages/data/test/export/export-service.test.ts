@@ -10,6 +10,7 @@ import { exportConfig } from '../../export/export-config';
 import { define } from '@appweaver/core';
 import { ExportService } from '../../export';
 import { createModel } from '../../factory/create-model';
+import { currentView, runInView } from '../../resource/view-scope';
 import { resetContext } from '@appweaver/testing';
 import { linkModels } from '@appweaver/testing';
 
@@ -565,6 +566,78 @@ describe('export-service', () => {
       expect(csv).toContain('author.email');
       expect(csv).not.toContain('passwordHash');
       expect(csv).not.toContain('hashed');
+    });
+
+    test('reads a relation through its view and without the fields it omits', async () => {
+      createModel({
+        name: 'User',
+        scalars: { name: { type: 'string' }, email: { type: 'string' } },
+        views: { public: { read: { omit: ['email'] } } }
+      });
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: {
+              model: 'User',
+              type: 'oneToMany',
+              owner: true,
+              output: { type: 'always', view: 'public' }
+            },
+            editor: {
+              model: 'User',
+              type: 'oneToMany',
+              owner: true,
+              output: { type: 'always', omit: ['email'] }
+            }
+          }
+        },
+        true
+      );
+      linkModels();
+      const user = { id: 7, name: 'Ada', email: 'ada@mail.com' };
+      defineService([{ id: 1, title: 'First', author: user, editor: user }]);
+
+      const csv = await readStream((await service.exportCsv('Post')).stream);
+
+      expect(csv).toContain('author.name');
+      expect(csv).toContain('editor.name');
+      expect(csv).not.toContain('email');
+    });
+
+    test('reads every batch through the view of the call, in its shape', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' }, views: { type: 'int' } },
+          views: { brief: { read: { omit: ['views'] } } }
+        },
+        true
+      );
+      linkModels();
+      const query = defineService(
+        [
+          { id: 1, title: 'First', views: 10 },
+          { id: 2, title: 'Second', views: 20 }
+        ],
+        1
+      );
+      const viewed: unknown[] = [];
+      const read = query.getMockImplementation()!;
+      query.mockImplementation((options: any) => {
+        viewed.push(currentView('Post'));
+        return read(options);
+      });
+
+      const { stream } = await runInView('Post', 'brief', () =>
+        service.exportCsv('Post')
+      );
+      const csv = await readStream(stream);
+
+      expect(viewed).toEqual(['brief', 'brief']);
+      expect(csv).toContain('Second');
+      expect(csv).not.toContain('views');
     });
 
     test('flattens a single file relation into prefixed columns', async () => {

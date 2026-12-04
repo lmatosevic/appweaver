@@ -11,7 +11,13 @@ import {
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { define, injectModel } from '@appweaver/core';
-import { createModel, currentView, FileService } from '@appweaver/data';
+import { Readable } from 'node:stream';
+import {
+  createModel,
+  currentView,
+  ExportService,
+  FileService
+} from '@appweaver/data';
 import { resourceRoutes } from '../../resource/resource-routes';
 import { createRoutes } from '../../factory/create-routes';
 import {
@@ -331,6 +337,33 @@ describe('resource-routes', () => {
 
       expect(allowed.status).toBe(200);
       expect(refused.status).toBe(400);
+    });
+
+    test('exports through the view', async () => {
+      await app!.close();
+      define(
+        {
+          exportCsv: jest.fn(async () => {
+            calls.push(`export:${currentView('Post')}`);
+            return {
+              stream: Readable.from(['id\n']),
+              mimeType: 'text/csv',
+              fileName: 'posts.csv'
+            };
+          })
+        },
+        ExportService as any
+      );
+      app = await server({ view: 'public', actions: ['export'] });
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/posts/export',
+        payload: {}
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(calls).toEqual(['export:public']);
     });
 
     test('refuses a view the model does not declare', () => {

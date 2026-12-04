@@ -413,10 +413,9 @@ function registerResourceRoutes(
       },
       async (request, reply) => {
         const { sort, ...body } = request.body as any;
-        const response = await inject(ExportService).exportCsv(
-          name,
-          body.filter,
-          sort
+        // Through the view, its policy and its shape
+        const response = await runInView(name, view, () =>
+          inject(ExportService).exportCsv(name, body.filter, sort)
         );
 
         return reply

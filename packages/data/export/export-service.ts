@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import {
+  capitalize,
   ErrorCode,
   ExportConfig,
   extractResourceName,
@@ -19,6 +20,8 @@ import { exportConfig } from './export-config';
 import { injectModel, injectService } from '@appweaver/core';
 import { generateFileName } from '../utils/file-util';
 import { toCsv } from '../utils/export-util';
+import { projectRecord } from '../utils/record-util';
+import { currentView, runInView } from '../resource/view-scope';
 
 const logger = createLogger('resource');
 
@@ -32,7 +35,10 @@ export class ExportService {
   /**
    * Exports data as a CSV stream based on the provided filter and sort parameters.
    * The records are read batch by batch, each following the cursor of the
-   * previous one, so the export never counts the records up front.
+   * previous one, so the export never counts the records up front. Every
+   * record is projected onto the response of the model, or of the view of the
+   * call, its relations through their views and without the fields they omit,
+   * so the export holds what the `find` route answers.
    *
    * @param {string} modelName - The resource name for which to export data.
    * @param {Object} [filter={}] - The filter conditions to apply when retrieving the data. Default is an empty object.
@@ -47,20 +53,31 @@ export class ExportService {
     sort: QuerySort = '-createdAt'
   ): Promise<ExportStream> {
     const service = injectService(modelName);
+    // The batches after the first one are read as the stream is consumed, outside of the call
+    const view = currentView(modelName);
+    const shape = view
+      ? `${capitalize(modelName)}${capitalize(view)}`
+      : modelName;
 
     let exportStream: Readable;
     try {
       const batchSize = exportConfig.BATCH_SIZE;
 
-      const mapValues = (items: any[]) => this.mapProperties(modelName, items);
+      const mapValues = (items: any[]) =>
+        this.mapProperties(
+          modelName,
+          items.map((item) => projectRecord(shape, item))
+        );
       const readBatch = (cursor?: string | null) =>
-        service.query({
-          filter,
-          size: batchSize,
-          sort,
-          cursor,
-          totalCount: false
-        });
+        runInView(modelName, view, () =>
+          service.query({
+            filter,
+            size: batchSize,
+            sort,
+            cursor,
+            totalCount: false
+          })
+        );
 
       // Read before the stream is handed out, so a failing query becomes an
       // error response instead of a truncated download
