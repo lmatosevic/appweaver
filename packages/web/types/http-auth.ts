@@ -17,6 +17,8 @@ export type JwtPayload = {
   exp?: number;
   /** The ID of a refresh token, used once */
   jti?: string;
+  /** The time the token was issued, in milliseconds, compared with the last logout of the user */
+  iatMs?: number;
 };
 
 export type AuthTokens = {

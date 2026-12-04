@@ -439,7 +439,7 @@ describe('auth-service', () => {
       ).not.toThrow();
     });
 
-    test('accepts a token issued within the same second as the logout', () => {
+    test('accepts a token without its issue time in milliseconds issued within the same second as the logout', () => {
       const logoutAt = new Date();
 
       expect(() =>
@@ -448,6 +448,21 @@ describe('auth-service', () => {
           iat: seconds(logoutAt)
         } as any)
       ).not.toThrow();
+    });
+
+    test('compares the logout with the issue time of the token in milliseconds', () => {
+      const logoutAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 500);
+      const authorize = (iatMs: number) =>
+        service.authorize(user({ logoutAt }), '/api/posts', {}, {
+          scope: AuthScope.Auth,
+          iat: seconds(logoutAt),
+          iatMs
+        } as any);
+
+      expect(() => authorize(logoutAt.getTime() - 1)).toThrow(
+        'Unauthorized access'
+      );
+      expect(() => authorize(logoutAt.getTime())).not.toThrow();
     });
 
     test('rejects a token whose scope does not allow the url', () => {

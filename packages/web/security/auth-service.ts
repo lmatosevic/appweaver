@@ -385,12 +385,9 @@ export class AuthService {
     if (
       !authUser ||
       !authUser.enabled ||
-      // `iat` has a whole second precision, so a token issued within the same
-      // second as the logout is still accepted
       (authUser.logoutAt &&
         jwtPayload &&
-        Math.floor(new Date(authUser.logoutAt).getTime() / 1000) >
-          jwtPayload.iat)
+        new Date(authUser.logoutAt).getTime() > issuedAt(jwtPayload))
     ) {
       throw new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized access');
     }
@@ -553,7 +550,8 @@ export class AuthService {
       scope,
       source,
       username: authUser.email,
-      sub: authUser.id
+      sub: authUser.id,
+      iatMs: Date.now()
     };
 
     // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its
@@ -838,6 +836,14 @@ export class AuthService {
       modelName: this._authUserService.modelName
     });
   }
+}
+
+/**
+ * The time a token was issued, in milliseconds: its `iatMs`, or the last millisecond of its `iat` second for a token
+ * issued without it, so a token issued in the second of a logout is rejected only from the next one.
+ */
+function issuedAt(payload: JwtPayload): number {
+  return payload.iatMs ?? payload.iat * 1000 + 999;
 }
 
 /** Why a user failed to authenticate, logged but never told to the client. */
