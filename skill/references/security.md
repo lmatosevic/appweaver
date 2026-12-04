@@ -473,9 +473,13 @@ export default createAuthService({
 (`{ name, mimeType, size, data: Buffer }`). `SECURITY_OAUTH2_FETCH_AVATAR_ENABLED=false` (JSON:
 `security.oauth2.fetchAvatarEnabled`) skips the download, leaving `avatarFile` `undefined`. The download is best-effort:
 failures are logged and registration proceeds without the file. Since the URL comes from a profile, it is fetched only
-over HTTPS, never from a local host or a private address, a host name being resolved and refused when any of its
-addresses is private, the connection made to the checked address (so a second resolution cannot rebind it), following at most 3 redirects to such URLs (the access token of Microsoft only to the URL itself), within 10 seconds
-and 5 MB, and kept only as a JPEG, PNG, GIF, WebP or AVIF image.
+over HTTPS, never from a local host, a private or special-purpose address (loopback, private networks, link-local and
+cloud metadata, CGNAT, documentation, benchmarking, multicast and reserved ranges, and the IPv4 address an IPv6
+address embeds: IPv4-mapped, IPv4-compatible, NAT64 and 6to4; Teredo refused), a host name being resolved and refused
+when any of its addresses is such, the connection made to the checked address (so a second resolution cannot rebind
+it), following at most 3 redirects to such URLs (the access token of Microsoft only to the URL itself), within 10
+seconds and 5 MB, and kept only as a JPEG, PNG, GIF, WebP or AVIF image. On Bun, whose `fetch` cannot be made to connect
+to the checked address, the avatar is never downloaded (`avatarFile` stays `undefined`, a warning logged).
 
 **`registrationFiles` callback** — an optional callback on `createAuthService` that attaches the avatar (or any other
 file) to a newly registered user. A file must be linked to an existing resource, so it cannot be part of the

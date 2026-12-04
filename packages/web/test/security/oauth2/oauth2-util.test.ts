@@ -7,6 +7,7 @@ import {
   decodeJwtPayload,
   fetchUserInfo,
   publicAddressLookup,
+  publicHttpsUrl,
   requireEmail,
   splitFullName
 } from '../../../security/oauth2/oauth2-util';
@@ -102,6 +103,26 @@ describe('fetchAvatarFile', () => {
       fetchAvatarFile('https://example.com/photo', '42')
     ).resolves.toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('should not fetch on Bun, which cannot pin the checked address', async () => {
+    const { fetchAvatarFile } = await loadUtil({
+      SECURITY_OAUTH2_FETCH_AVATAR_ENABLED: 'true'
+    });
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+    Object.defineProperty(process.versions, 'bun', {
+      value: '1.3.0',
+      configurable: true
+    });
+
+    try {
+      await expect(
+        fetchAvatarFile('https://example.com/photo', '42')
+      ).resolves.toBeUndefined();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      delete (process.versions as Record<string, string | undefined>).bun;
+    }
   });
 
   test('should return undefined when the provider reported no avatar URL', async () => {
@@ -460,6 +481,43 @@ describe('createAppleClientSecret', () => {
     const { createAppleClientSecret } = await loadUtil(signingEnv);
 
     expect(createAppleClientSecret).toThrow('Apple OAuth2 requires');
+  });
+});
+
+describe('publicHttpsUrl', () => {
+  test.each([
+    '0.1.2.3',
+    '100.64.0.1',
+    '192.0.0.8',
+    '192.0.2.1',
+    '198.18.0.1',
+    '198.51.100.1',
+    '203.0.113.1',
+    '224.0.0.1',
+    '240.0.0.1',
+    '255.255.255.255',
+    '[::ffff:10.0.0.1]',
+    '[::ffff:a00:1]',
+    '[::127.0.0.1]',
+    '[64:ff9b::a9fe:a9fe]',
+    '[64:ff9b:1::1]',
+    '[2002:7f00:1::]',
+    '[2001::1]',
+    '[2001:db8::1]',
+    '[fec0::1]',
+    '[ff02::1]',
+    '[100::1]'
+  ])('refuses the special-purpose address %s', (host) => {
+    expect(publicHttpsUrl(`https://${host}/photo`)).toBeUndefined();
+  });
+
+  test.each([
+    '93.184.216.34',
+    '[2606:2800:220:1::1]',
+    '[64:ff9b::5db8:d822]',
+    '[2002:5db8:d822::1]'
+  ])('accepts the public address %s', (host) => {
+    expect(publicHttpsUrl(`https://${host}/photo`)).toBeInstanceOf(URL);
   });
 });
 
