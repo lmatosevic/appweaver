@@ -1832,9 +1832,11 @@ Without a precondition, the last of two concurrent updates of a field wins. A mo
 audit fields) answers `find`, `create`, `update` and `replace` with an `ETag`, its `updatedAt` quoted
 (`"2026-11-01T12:00:00.000Z"`). A client sending it back as `If-Match` on `PATCH`, `PUT` or `DELETE /:id` writes only
 the version it read: a record changed since answers `412 RESOURCE_PRECONDITION_FAILED`, with the `updatedAt` it has
-now in its details. `If-Match` also takes the `updatedAt` of the record as the client read it (with or without quotes,
-`W/` ignored), a list of them, or `*` for any version. The write is made with the read `updatedAt` in its condition, so a
-concurrent write in between fails it too. The header is optional: a request without it writes as before.
+now in its details. `If-Match` also takes the `updatedAt` of the record as the client read it (with or without quotes),
+a list of them, or `*` for any version. A weak tag (`W/"..."`) never matches, `If-Match` comparing the tags strongly
+(RFC 9110). The write is made with the read `updatedAt` in its condition, so a concurrent write in between fails it
+too. The header is optional: a request without it writes as before. The bulk routes ignore `If-Match`: a bulk write
+has no precondition, so a client needing one writes the records one at a time.
 
 ```ts
 const post = await client.post.find(1);
