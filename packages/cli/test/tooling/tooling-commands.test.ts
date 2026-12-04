@@ -4,7 +4,8 @@ import { runScript, runTool } from '../../tooling/run-tool';
 import {
   formatCommand,
   lintCommand,
-  runTestsAction
+  runTestsAction,
+  testNodeEnv
 } from '../../tooling/tooling-commands';
 
 jest.mock('../../tooling/run-tool', () => ({
@@ -92,7 +93,7 @@ describe('tooling-commands', () => {
         'jest',
         ['--coverage', 'a.test.ts'],
         'test',
-        {}
+        { NODE_ENV: 'test' }
       );
     });
 
@@ -105,7 +106,7 @@ describe('tooling-commands', () => {
         'jest',
         ['--config', './test/e2e/jest.e2e-config.json', '--watch'],
         'test',
-        { JEST_JUNIT_OUTPUT_NAME: 'e2e.xml' }
+        { NODE_ENV: 'test', JEST_JUNIT_OUTPUT_NAME: 'e2e.xml' }
       );
     });
 
@@ -114,14 +115,18 @@ describe('tooling-commands', () => {
 
       await parse(registerTest, ['test', '--coverage', '--watch']);
 
-      expect(mockRunScript).toHaveBeenCalledWith('bun', [
-        'test',
-        './test/unit',
-        '--coverage',
-        '--watch',
-        '--reporter=junit',
-        '--reporter-outfile=./reports/junit.xml'
-      ]);
+      expect(mockRunScript).toHaveBeenCalledWith(
+        'bun',
+        [
+          'test',
+          './test/unit',
+          '--coverage',
+          '--watch',
+          '--reporter=junit',
+          '--reporter-outfile=./reports/junit.xml'
+        ],
+        { NODE_ENV: 'test' }
+      );
       expect(mockRunTool).not.toHaveBeenCalled();
     });
 
@@ -138,6 +143,17 @@ describe('tooling-commands', () => {
         '--reporter-outfile=./reports/e2e.xml'
       ]);
       expect(mockRunScript.mock.calls[1][1]?.[1]).toBe('test/unit/a.test.ts');
+    });
+  });
+
+  describe('testNodeEnv', () => {
+    test('runs the tests in the test environment, whatever NODE_ENV the .env file sets', () => {
+      expect(testNodeEnv({})).toBe('test');
+      expect(testNodeEnv({ NODE_ENV: '' })).toBe('test');
+    });
+
+    test('keeps the NODE_ENV the shell set', () => {
+      expect(testNodeEnv({ NODE_ENV: 'qa' })).toBe('qa');
     });
   });
 });

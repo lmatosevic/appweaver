@@ -423,7 +423,9 @@ Run the ESLint (`.` by default) and the Prettier (`./**/*.ts` by default, `--wri
 
 Without a subcommand, runs the tests: the Jest of `@appweaver/tooling` on Node (`--e2e` with
 `test/e2e/jest.e2e-config.json` and the JUnit report `e2e.xml`, `--coverage`, `-w, --watch`, the patterns passed on),
-`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`). Its subcommands set up the test
+`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`), with `NODE_ENV=test` unless the shell
+set it (`shellEnv` of `@appweaver/common`, the environment before the `.env` files were loaded, since the `NODE_ENV=dev`
+of a `.env` file would run them with the config of development). Its subcommands set up the test
 environment: `setup`, `reset`, and `teardown`, all run with `NODE_ENV=test`.
 
 #### `weaver test setup`

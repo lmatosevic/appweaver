@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { appConfig, Runtime } from '@appweaver/common';
+import { appConfig, Runtime, shellEnv } from '@appweaver/common';
 import { runScript, runTool } from './run-tool';
 
 /**
@@ -52,6 +52,18 @@ export function formatCommand(program: Command): void {
 const E2E_JEST_CONFIG = './test/e2e/jest.e2e-config.json';
 
 /**
+ * The environment of the tests: `test`, unless the shell set `NODE_ENV`, since the `.env` file loaded by the config
+ * (`NODE_ENV=dev`) would otherwise run them with the config of development, and `weaver test setup` of the end-to-end
+ * tests refuses it.
+ *
+ * @param {NodeJS.ProcessEnv} [env=shellEnv] - The environment the process was started with.
+ * @return {string} The `NODE_ENV` of the tests.
+ */
+export function testNodeEnv(env: NodeJS.ProcessEnv = shellEnv): string {
+  return env.NODE_ENV || 'test';
+}
+
+/**
  * Adds running the tests to the `test` command, whose subcommands set up the test environment: the Jest of
  * `@appweaver/tooling` on Node, `bun test` on Bun.
  *
@@ -73,16 +85,20 @@ export function runTestsAction(testCommand: Command): void {
 
       if (appConfig.RUNTIME === Runtime.Bun) {
         const report = e2e ? 'e2e.xml' : 'junit.xml';
-        process.exitCode = await runScript('bun', [
-          'test',
-          ...(patterns.length > 0
-            ? patterns
-            : [e2e ? './test/e2e' : './test/unit']),
-          ...(coverage ? ['--coverage'] : []),
-          ...(watch ? ['--watch'] : []),
-          '--reporter=junit',
-          `--reporter-outfile=./reports/${report}`
-        ]);
+        process.exitCode = await runScript(
+          'bun',
+          [
+            'test',
+            ...(patterns.length > 0
+              ? patterns
+              : [e2e ? './test/e2e' : './test/unit']),
+            ...(coverage ? ['--coverage'] : []),
+            ...(watch ? ['--watch'] : []),
+            '--reporter=junit',
+            `--reporter-outfile=./reports/${report}`
+          ],
+          { NODE_ENV: testNodeEnv() }
+        );
         return;
       }
 
@@ -95,7 +111,10 @@ export function runTestsAction(testCommand: Command): void {
           ...patterns
         ],
         'test',
-        e2e ? { JEST_JUNIT_OUTPUT_NAME: 'e2e.xml' } : {}
+        {
+          NODE_ENV: testNodeEnv(),
+          ...(e2e ? { JEST_JUNIT_OUTPUT_NAME: 'e2e.xml' } : {})
+        }
       );
     });
 }

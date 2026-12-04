@@ -602,7 +602,8 @@ weaver test|t [options] [command]
 ```
 
 Run the tests (`weaver test [patterns...]`), or set up, reset and tear down the test environment (the subcommands). The
-tests run with the Jest of `@appweaver/tooling` on Node and `bun test` on Bun.
+tests run with the Jest of `@appweaver/tooling` on Node and `bun test` on Bun, with `NODE_ENV=test` unless the shell
+sets `NODE_ENV` (the `NODE_ENV` of a `.env` file never applies to them).
 
 | Option        | Description                                                | Default |
 | ------------- | ---------------------------------------------------------- | ------- |
