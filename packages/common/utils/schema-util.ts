@@ -8,6 +8,8 @@ import {
   TStringOptions,
   Type
 } from 'typebox';
+import { Value } from 'typebox/value';
+import { isPlainObject } from './type-util';
 
 /**
  * A schema read as the JSON Schema it is: TypeBox types declare none of the keywords of a schema (`$id`, `type`,
@@ -155,3 +157,42 @@ export const EnumType = <T extends TSchema>(values?: string[]) =>
  */
 export const NullType = <T extends TSchema>(schema: T) =>
   Type.Optional(Type.Union([schema, Type.Null()]));
+
+/**
+ * Converts a value to the types of its schema like `Value.Convert` of TypeBox (`'5'` to `5`, `'true'` to `true`), but
+ * keeps every `null` and empty string, which TypeBox turns into `'null'`, `0` or `false`, for the check of the schema
+ * to accept or reject: a `null` sent for a string never becomes the string `'null'`.
+ *
+ * @param {TSchema} schema - The schema of the value.
+ * @param {unknown} value - The value to convert, left unchanged.
+ * @return {unknown} The converted value.
+ */
+export function convertValue(schema: TSchema, value: unknown): unknown {
+  return keepUnconverted(value, Value.Convert(schema, Value.Clone(value)));
+}
+
+/** Puts the `null` and empty string values of the original value back into its conversion. */
+function keepUnconverted(original: unknown, converted: unknown): unknown {
+  if (original === null || original === '') {
+    return original;
+  }
+  if (
+    Array.isArray(original) &&
+    Array.isArray(converted) &&
+    original.length === converted.length
+  ) {
+    return converted.map((item, index) =>
+      keepUnconverted(original[index], item)
+    );
+  }
+  if (isPlainObject(original) && isPlainObject(converted)) {
+    const result = { ...(converted as Record<string, unknown>) };
+    for (const [key, item] of Object.entries(
+      original as Record<string, unknown>
+    )) {
+      result[key] = keepUnconverted(item, result[key]);
+    }
+    return result;
+  }
+  return converted;
+}

@@ -20,8 +20,12 @@ export default fastifyPlugin((server: Server) => {
   for (const model of withViews(context.resource.models.values())) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       const modelName = `${model.name}${suffix}`;
-      const modelSchema = schemaNode(model[property]).$defs[modelName];
-      usedSchemas.add(modelSchema);
+      const { $defs } = schemaNode(model[property]);
+      usedSchemas.add($defs[modelName]);
+      // With the definitions linkSchemas derives, i.e. the omit of a relation of a model to itself
+      for (const schema of Object.values($defs)) {
+        usedSchemas.add(schema as SchemaNode);
+      }
     }
   }
 

@@ -8,6 +8,7 @@ import {
 } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import { define } from '../../context';
+import { InMemory } from '../../memory/in-memory';
 import {
   defineMaintenanceJob,
   maintenanceJobs
@@ -63,6 +64,66 @@ describe('maintenance-service', () => {
       await service.onDestroy();
       await jest.advanceTimersByTimeAsync(10 * 60_000);
       expect(run).toHaveBeenCalledTimes(2);
+    });
+
+    test('chains the timers of an interval longer than a timer can wait', async () => {
+      jest.useFakeTimers();
+      const run = job('archive', '30d');
+
+      service.onReady();
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(run).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(25 * 86_400_000);
+      expect(run).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(5 * 86_400_000);
+      expect(run).toHaveBeenCalledTimes(2);
+    });
+
+    test('runs a job once per interval across the instances sharing the memory', async () => {
+      jest.useFakeTimers();
+      define(new InMemory(), Memory);
+      const run = job('tokens', '1h');
+      const other = new MaintenanceService();
+
+      try {
+        service.onReady();
+        await jest.advanceTimersByTimeAsync(5 * 60_000);
+        other.onReady();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(run).toHaveBeenCalledTimes(1);
+
+        // Every hour after the first instance, the other one finding its run
+        await jest.advanceTimersByTimeAsync(3 * 3_600_000);
+        expect(run).toHaveBeenCalledTimes(4);
+
+        // The other one takes over once the first one stops
+        await service.onDestroy();
+        await jest.advanceTimersByTimeAsync(2 * 3_600_000);
+        expect(run).toHaveBeenCalledTimes(6);
+      } finally {
+        await other.onDestroy();
+      }
+    });
+
+    test('runs a job asked by name whatever ran it before, and refuses one that does not apply', async () => {
+      define(new InMemory(), Memory);
+      const run = job('tokens');
+      defineMaintenanceJob({
+        name: 'idle',
+        schedule: '1h',
+        applies: () => false,
+        run: jest.fn()
+      });
+
+      await service.run('tokens');
+      await service.run('tokens');
+
+      expect(run).toHaveBeenCalledTimes(2);
+      await expect(service.run('idle')).rejects.toThrow(
+        'The maintenance job idle has nothing to do in this application'
+      );
     });
 
     test('takes the schedule and the switch of the config', async () => {

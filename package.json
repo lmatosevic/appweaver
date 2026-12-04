@@ -38,7 +38,7 @@
     "postrelease": "git push --follow-tags",
     "samples:lock": "node tools/lock-samples.js",
     "samples:manage": "node tools/manage-samples.js",
-    "check:unused": "knip",
+    "check:unused": "knip && knip --config knip.packages.json --production",
     "docs:config": "node tools/config-docs.js"
   },
   "dependencies": {
@@ -109,6 +109,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@hapi/wreck": "18.1.2",
     "@prisma/adapter-libsql": "7.10.1",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/adapter-mssql": "7.10.1",
@@ -123,7 +124,6 @@
     "@types/bun": "1.4.2",
     "@types/ioredis-mock": "8.2.8",
     "@types/jest": "30.0.0",
-    "@types/js-yaml": "4.0.9",
     "@types/node": "26.0.0",
     "@types/pluralize": "0.0.33",
     "@types/ws": "8.18.2",

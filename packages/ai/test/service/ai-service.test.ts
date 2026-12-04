@@ -367,6 +367,29 @@ describe('ai-service', () => {
       ]);
     });
 
+    test('rejects a null argument instead of converting it to a string', async () => {
+      const execute = jest.fn(async () => 'found');
+      const search = {
+        name: 'search',
+        parameters: Type.Object({ text: Type.Optional(Type.String()) }),
+        execute
+      };
+      ScriptedDriver.answers.push(
+        { toolCalls: [{ id: 'a', name: 'search', arguments: { text: null } }] },
+        { text: 'Done' }
+      );
+
+      const result = await ai.generate({ prompt: 'Go', tools: [search] });
+
+      expect(execute).not.toHaveBeenCalled();
+      expect(result.steps[0].toolResults).toEqual([
+        expect.objectContaining({
+          isError: true,
+          result: expect.stringContaining('Invalid arguments')
+        })
+      ]);
+    });
+
     test('returns the calls of a tool without execute', async () => {
       ScriptedDriver.answers.push({
         toolCalls: [{ id: 'c1', name: 'confirm', arguments: {} }]

@@ -2,6 +2,7 @@ import { Value } from 'typebox/value';
 import {
   appConfig,
   AuthUser,
+  convertValue,
   createLogger,
   ErrorCode,
   isAppweaverError,
@@ -227,7 +228,7 @@ async function callTool(
     await checkRateLimit(user);
     // TypeBox fails every format it has not registered, i.e. a date-time
     registerSchemaFormats();
-    const args = Value.Convert(
+    const args = convertValue(
       tool.input,
       Value.Default(tool.input, structuredClone(input))
     );

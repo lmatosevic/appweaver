@@ -1,5 +1,6 @@
 import {
   Database,
+  ResourceId,
   ResourceModel,
   SecurityStore,
   softDeletePurgeAfter,
@@ -14,7 +15,7 @@ import { FileService } from '../storage/file-service';
 
 type RetentionStore = {
   hasRetention(): boolean;
-  purge(now?: Date): Promise<number>;
+  purge(now?: Date, batchSize?: number): Promise<number>;
 };
 type TokenStore = {
   deleteExpiredTokens(now: Date, batchSize: number): Promise<number>;
@@ -40,7 +41,7 @@ export function defineDataMaintenanceJobs(): void {
       'Deletes the time series points older than the retention of their model (the database provider).',
     schedule: '1h',
     applies: () => retentionStore()?.hasRetention() ?? false,
-    run: ({ now }) => retentionStore()!.purge(now)
+    run: ({ now, batchSize }) => retentionStore()!.purge(now, batchSize)
   });
 
   defineMaintenanceJob({
@@ -49,7 +50,8 @@ export function defineDataMaintenanceJobs(): void {
       'Deletes the file versions older than the maxAge of their field.',
     schedule: '1h',
     applies: () => inject(FileService, false)?.hasExpiringVersions() ?? false,
-    run: ({ now }) => inject(FileService).pruneExpiredVersions(now)
+    run: ({ now, batchSize }) =>
+      inject(FileService).pruneExpiredVersions(now, batchSize)
   });
 
   defineMaintenanceJob({
@@ -121,10 +123,13 @@ async function purgeDeleted(
     if (deleted.length === 0) {
       break;
     }
-    const removed = await delegate.deleteMany({
-      where: { id: { in: deleted.map(({ id }) => id) } }
-    });
+    const ids = deleted.map(({ id }) => id as ResourceId);
+    const removed = await delegate.deleteMany({ where: { id: { in: ids } } });
     count += removed.count;
+    // The files of the records go with them, as on a delete of the API
+    if (model.config.files) {
+      await inject(FileService, false)?.deleteResourcesFiles(model.name, ids);
+    }
     if (deleted.length < batchSize) {
       break;
     }

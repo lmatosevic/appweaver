@@ -28,6 +28,8 @@ export type SeriesDialect = {
   sum: (column: string, field: SeriesField) => string;
   /** Limits the rows of an ordered query */
   limit: (count: number) => string;
+  /** Deletes at most `count` rows of the quoted table matching a condition */
+  deleteLimit: (table: string, where: Sql, count: number) => Sql;
   /** Writes the rows of the columns into the quoted table, merging a row into the stored one of the same resource
    * and time */
   upsert: (
@@ -76,6 +78,8 @@ export const postgresDialect: SeriesDialect = {
   average: (column) => column,
   sum: (column) => column,
   limit: (count) => `LIMIT ${count}`,
+  deleteLimit: (table, where, count) =>
+    sqltag`DELETE FROM ${raw(table)} WHERE ctid IN (SELECT ctid FROM ${raw(table)} WHERE ${where} LIMIT ${raw(String(count))})`,
   upsert: conflictUpsert
 };
 
@@ -90,6 +94,9 @@ export const sqliteDialect: SeriesDialect = {
   average: (column) => column,
   sum: (column) => column,
   limit: (count) => `LIMIT ${count}`,
+  // DELETE ... LIMIT needs a build option SQLite is rarely compiled with
+  deleteLimit: (table, where, count) =>
+    sqltag`DELETE FROM ${raw(table)} WHERE rowid IN (SELECT rowid FROM ${raw(table)} WHERE ${where} LIMIT ${raw(String(count))})`,
   upsert: conflictUpsert
 };
 
@@ -107,6 +114,8 @@ export const mysqlDialect: SeriesDialect = {
   average: (column) => column,
   sum: (column) => column,
   limit: (count) => `LIMIT ${count}`,
+  deleteLimit: (table, where, count) =>
+    sqltag`DELETE FROM ${raw(table)} WHERE ${where} LIMIT ${raw(String(count))}`,
   upsert: (table, columns, fields, rows) =>
     sqltag`INSERT INTO ${raw(table)} (${raw(columns.map(mysqlQuote).join(', '))}) VALUES ${rows} ON DUPLICATE KEY UPDATE ${raw(
       (fields.length ? fields : ['time'])
@@ -139,6 +148,8 @@ export const mssqlDialect: SeriesDialect = {
   sum: (column, field) =>
     field.type === 'int' ? `CAST(${column} AS BIGINT)` : column,
   limit: (count) => `OFFSET 0 ROWS FETCH NEXT ${count} ROWS ONLY`,
+  deleteLimit: (table, where, count) =>
+    sqltag`DELETE TOP (${raw(String(count))}) FROM ${raw(table)} WHERE ${where}`,
   upsert: (table, columns, fields, rows) => {
     const quoted = columns.map(mssqlQuote);
     const update = fields.length
@@ -401,21 +412,26 @@ export function deleteStatement(
 }
 
 /**
- * Builds the statement deleting the points of a model older than a time, of every resource.
+ * Builds the statement deleting a batch of the points of a model older than a time, of every resource, run until it
+ * deletes fewer points than the batch.
  *
  * @param {SeriesDialect} dialect - The SQL dialect.
  * @param {SeriesModel} model - The series model.
  * @param {Date} before - The time the points are older than.
+ * @param {number} batchSize - The most points the statement deletes.
  * @return {Sql} The statement.
  */
 export function expiredStatement(
   dialect: SeriesDialect,
   model: SeriesModel,
-  before: Date
+  before: Date,
+  batchSize: number
 ): Sql {
-  return sqltag`DELETE FROM ${raw(dialect.table(model.table))} WHERE ${raw(
-    dialect.quote('time')
-  )} < ${before}`;
+  return dialect.deleteLimit(
+    dialect.table(model.table),
+    sqltag`${raw(dialect.quote('time'))} < ${before}`,
+    batchSize
+  );
 }
 
 /** The row of a time series query. */

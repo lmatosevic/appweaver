@@ -1,4 +1,5 @@
 import {
+  checkRemovedConfigKeys,
   Database,
   defineModule,
   ImageProcessor,
@@ -110,5 +111,10 @@ export default defineModule({
       await import('./resource/load-data-resources')
     ).loadDataResources(context);
   },
-  resources: () => import('./resources')
+  resources: async () => {
+    // A removed key of 2.x (SECURITY_ACCOUNT_2FA_ENABLED) would leave out the models of its feature, and weaver
+    // generate the tables of their records
+    checkRemovedConfigKeys();
+    return import('./resources');
+  }
 });

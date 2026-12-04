@@ -25,9 +25,7 @@
     "@appweaver/.*",
     "@prisma/adapter-.*",
     "@semantic-release/.*",
-    "conventional-changelog-conventionalcommits",
-    "@types/js-yaml",
-    "@hapi/wreck"
+    "conventional-changelog-conventionalcommits"
   ],
   "jest": {
     "config": [

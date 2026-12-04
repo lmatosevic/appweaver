@@ -107,7 +107,7 @@ parameter of `database.url`, like the queries of Prisma, `public` without one.
 
 The points older than the retention of their model (`seriesOptions.retention`, otherwise
 `timeseries.database.retention`) are deleted by the `timeseriesRetention` maintenance job, once per cluster every hour
-by default, a single `DELETE` per model (see the [maintenance jobs](./modules.md#maintenance-jobs)):
+by default, a `DELETE` per model in batches of `maintenance.batchSize` (see the [maintenance jobs](./modules.md#maintenance-jobs)):
 `maintenance.jobs.timeseriesRetention.schedule` changes it, and `weaver run maintenance timeseriesRetention` runs it
 once.
 

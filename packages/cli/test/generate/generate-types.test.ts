@@ -253,6 +253,51 @@ describe('generate-types', () => {
       expect(types).not.toContain('export type Draft = {');
     });
 
+    test('types a relation to a model without types as any, its omit evaluated', async () => {
+      const { status, types } = await generate({
+        Post: model(
+          'Post',
+          Type.Object({
+            id: Type.Integer(),
+            draft: Type.Omit(Type.Ref('DraftSingle'), ['id']),
+            drafts: Type.Array(Type.Ref('DraftSingle'))
+          })
+        ),
+        Draft: model('Draft', Type.Object({ id: Type.Integer() }), {
+          generateTypes: false
+        })
+      });
+
+      expect(status).toBe(0);
+      expect(types).toContain('draft: {');
+      expect(types).toContain('drafts: Array<any>');
+      expect(types).not.toContain('DraftSingle');
+    });
+
+    test('writes the omit of a relation of a model to itself as a type of its own', async () => {
+      resetContext();
+      const user = createModel({
+        name: 'User',
+        scalars: { name: { type: 'string' }, secret: { type: 'string' } },
+        relations: {
+          manager: {
+            model: 'user',
+            type: 'many-to-one',
+            required: false,
+            output: { omit: ['secret'] }
+          }
+        }
+      } as never);
+      linkModels();
+
+      const { status, types } = await generate({ User: user });
+      resetContext();
+
+      expect(status).toBe(0);
+      expect(types).toContain('export type UserSingleOmitSecret = {');
+      expect(types).toMatch(/manager\?: UserSingleOmitSecret/);
+    });
+
     test('generates a query filter type for every resource', async () => {
       const { types } = await generate({
         Post: model('Post', Type.Object({ id: Type.Integer() })),

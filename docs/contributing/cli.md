@@ -69,8 +69,10 @@ with exit code 1.
 
 #### `weaver config check`
 
-Parses every section and exits with 1, listing the errors, when one is invalid. An error names only the invalid keys of
-its section, each with its environment variable and JSON path. Run it in CI for the deployed environment,
+Parses every section and exits with 1, listing the errors, when one is invalid or a key of 2.x removed or renamed in
+3.0 is still set (`removedConfigKeys` of `common/config/removed-keys.ts`, also checked at startup). An error names only
+the invalid keys of its section, each with its environment variable and JSON path, and a removed key with its
+replacement. A key removed in a later release is added to that table. Run it in CI for the deployed environment,
 `NODE_ENV=prod weaver config check`.
 
 ---
@@ -434,7 +436,9 @@ Run the ESLint (`.` by default) and the Prettier (`./**/*.ts` by default, `--wri
 
 Without a subcommand, runs the tests: the Jest of `@appweaver/tooling` on Node (`--e2e` with
 `test/e2e/jest.e2e-config.json` and the JUnit report `e2e.xml`, `--coverage`, `-w, --watch`, the patterns passed on),
-`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`). Its subcommands set up the test
+`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`), with `NODE_ENV=test` unless the shell
+set it (`shellEnv` of `@appweaver/common`, the environment before the `.env` files were loaded, since the `NODE_ENV=dev`
+of a `.env` file would run them with the config of development). Its subcommands set up the test
 environment: `setup`, `reset`, and `teardown`, all run with `NODE_ENV=test`.
 
 #### `weaver test setup`
@@ -526,7 +530,7 @@ weaver upgrade [packages...] [options]
 | Option                       | Description                                                                           | Default  |
 |------------------------------|---------------------------------------------------------------------------------------|----------|
 | `--no-companions`            | Skip upgrading the companion packages (Prisma and its adapters, TypeBox, TypeScript). | upgraded |
-| `--tooling`                  | Also upgrade the tooling packages (ESLint, Jest, SWC, Prettier…).                     | false    |
+| `--tooling`                  | Also upgrade the tooling packages outside `@appweaver/tooling` (`@types/bun`).        | false    |
 | `--no-skill`                 | Skip upgrading AI agent skill files in agent directories (`.claude`, `.agents`, …).   | upgraded |
 | `--target-version <version>` | The version to upgrade the packages to.                                               | `latest` |
 | `--dry-run`                  | Print the packages that would be upgraded without installing them.                    | false    |

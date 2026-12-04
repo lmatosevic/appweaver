@@ -5,6 +5,7 @@ import { ConfigurationError, ErrorCode } from '../errors';
 import {
   camelToSnakeCase,
   ConfigUnit,
+  convertValue,
   isArray,
   isPlainObject,
   parseArray,
@@ -14,6 +15,7 @@ import {
 } from '../utils';
 import { parseEnvArray } from './env-array';
 import { ConfigEntry } from './config-loader';
+import { removedConfigKeys } from './removed-keys';
 
 /** The values of a config section, typed by its properties. */
 export type ConfigValues<P extends TProperties> = Static<TObject<P>>;
@@ -206,6 +208,45 @@ export function readConfig(key: string): unknown {
 }
 
 /**
+ * Lists the config keys of 2.x removed or renamed in 3.0 that are still set in the environment or a JSON file, which
+ * would otherwise be ignored without a word.
+ *
+ * @param {string[]} [checkedBy] - Only the removed keys replaced by one of these flattened keys of 3.0, every removed
+ * key without.
+ * @return {string[]} One error per removed key set, naming its environment variable, its JSON path and its
+ * replacement.
+ */
+export function removedConfigKeyErrors(checkedBy?: string[]): string[] {
+  return removedConfigKeys
+    .filter(
+      (removed) =>
+        (!checkedBy || checkedBy.includes(removed.checkedBy)) &&
+        readRawConfig(removed.key) !== undefined
+    )
+    .map(
+      ({ key, path, use }) =>
+        `${key} (config.${path}): removed in 3.0, use ${use} (MIGRATION-v3.md)`
+    );
+}
+
+/**
+ * Fails when a config key of 2.x removed or renamed in 3.0 is still set, i.e. `SECURITY_ACCOUNT_2FA_ENABLED`, which
+ * would otherwise leave its feature at the default of its new name.
+ *
+ * @throws {ConfigurationError} Naming every removed key set and its replacement.
+ */
+export function checkRemovedConfigKeys(): void {
+  const errors = removedConfigKeyErrors();
+  if (errors.length > 0) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Removed config keys are set: ${errors.join(', ')}`,
+      { errors }
+    );
+  }
+}
+
+/**
  * Returns the prefix of the flattened keys of a section path, i.e. `STORAGE_GCS_` for `storage.gcs`.
  *
  * @param {string} section - The dotted section path.
@@ -227,6 +268,18 @@ function parseSection<V>(
   schema: TObject,
   transform?: (values: V) => V
 ): V {
+  // A key of 2.x left in place of a key of the section would leave it at its default
+  const removed = removedConfigKeyErrors(
+    Object.keys(schema.properties).map((key) => prefix + key)
+  );
+  if (removed.length > 0) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Invalid config of section "${section}": ${removed.join(', ')}`,
+      { errors: removed }
+    );
+  }
+
   const input: Record<string, unknown> = {};
   for (const [key, property] of Object.entries(schema.properties)) {
     const value = readSectionValue(prefix + key, property);
@@ -239,24 +292,23 @@ function parseSection<V>(
   // each with its first error
   const values = Value.Clean(
     schema,
-    Value.Convert(schema, Value.Default(schema, structuredClone(input)))
+    convertValue(schema, Value.Default(schema, structuredClone(input)))
   ) as V;
   const errors: string[] = [];
   const named = new Set<string>();
   const valid = Value.Check(schema, values);
-  if (valid) {
-    // The durations and sizes, checked by their pattern, read as milliseconds and bytes
-    for (const [key, property] of Object.entries(
-      schema.properties as Record<string, SchemaNode>
-    )) {
-      const record = values as Record<string, unknown>;
-      record[key] = convertUnits(property, record[key], (minimum) => {
-        named.add(key);
-        errors.push(
-          `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
-        );
-      });
-    }
+  // The durations and sizes, checked by their pattern, read as milliseconds and bytes, one under its minimum named
+  // so, the integer under the minimum of its schema too
+  for (const [key, property] of Object.entries(
+    schema.properties as Record<string, SchemaNode>
+  )) {
+    const record = values as Record<string, unknown>;
+    record[key] = convertUnits(property, record[key], (minimum) => {
+      named.add(key);
+      errors.push(
+        `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
+      );
+    });
   }
   if (!valid || errors.length) {
     for (const error of valid ? [] : Value.Errors(schema, values)) {

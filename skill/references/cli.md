@@ -106,8 +106,9 @@ code 1. `--json` prints `{ environment, keys: [{ key, value, source }], errors }
 
 ### `weaver config check`
 
-Parses every section and exits with 1, listing the errors, when a value is missing or invalid. An error names only the
-invalid keys, each with its environment variable and JSON path. Run it in CI with the deployed environment, so a bad
+Parses every section and exits with 1, listing the errors, when a value is missing or invalid or a key of 2.x removed
+or renamed in 3.0 is still set. An error names only the invalid keys, each with its environment variable and JSON path,
+and a removed key with its replacement. Run it in CI with the deployed environment, so a bad
 value fails the pipeline instead of the startup:
 
 ```sh
@@ -620,7 +621,8 @@ weaver test|t [options] [command]
 ```
 
 Run the tests (`weaver test [patterns...]`), or set up, reset and tear down the test environment (the subcommands). The
-tests run with the Jest of `@appweaver/tooling` on Node and `bun test` on Bun.
+tests run with the Jest of `@appweaver/tooling` on Node and `bun test` on Bun, with `NODE_ENV=test` unless the shell
+sets `NODE_ENV` (the `NODE_ENV` of a `.env` file never applies to them).
 
 | Option        | Description                                                | Default |
 | ------------- | ---------------------------------------------------------- | ------- |
@@ -720,7 +722,7 @@ is upgraded. The skill files are refreshed by `weaver skill sync` after the inst
 | Option                       | Description                                                                     | Default  |
 | ---------------------------- | ------------------------------------------------------------------------------- | -------- |
 | `--no-companions`            | Skip upgrading the companion packages                                           | upgraded |
-| `--tooling`                  | Also upgrade the tooling packages (`eslint`, `jest`, `prettier`, …)             | `false`  |
+| `--tooling`                  | Also upgrade the tooling packages outside `@appweaver/tooling` (`@types/bun`)   | `false`  |
 | `--no-skill`                 | Skip upgrading the AI agent skill files in agent dirs (`.claude`, `.agents`, …) | upgraded |
 | `--target-version <version>` | Version to upgrade the packages to                                              | `latest` |
 | `--dry-run`                  | Print the packages that would be upgraded without installing them               | `false`  |

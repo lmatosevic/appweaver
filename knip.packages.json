@@ -1,0 +1,51 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": [
+    "dependencies",
+    "optionalPeerDependencies",
+    "unlisted",
+    "unresolved",
+    "binaries"
+  ],
+  "ignoreWorkspaces": [
+    "."
+  ],
+  "workspaces": {
+    "packages/*": {
+      "entry": [
+        "{index,config,drivers,internal,module}.ts!",
+        "types/*-extensions.ts!",
+        "app/application.ts!",
+        "angular/index.ts!",
+        "scaffold/index.ts!",
+        "{weaver,weaver-client,create}.ts!",
+        "prisma.config.ts!"
+      ],
+      "project": [
+        "**/*.ts!"
+      ],
+      "ignore": [
+        "prisma/**",
+        "test/**"
+      ],
+      "ignoreDependencies": [
+        "@appweaver/.*"
+      ]
+    },
+    "packages/tooling": {
+      "entry": [
+        "{index,eslint,prettier,jest-preset}.ts!"
+      ],
+      "project": [
+        "*.ts!"
+      ],
+      "ignoreDependencies": [
+        "@swc/core",
+        "eslint",
+        "eslint-config-prettier",
+        "jest",
+        "prettier"
+      ]
+    }
+  }
+}

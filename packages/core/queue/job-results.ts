@@ -110,6 +110,7 @@ export class JobResults<Data = any, Response = any> {
         // Subscribed again by the next call, instead of waiting on a subscription that never comes
         if (this._subscription === subscription) {
           this._subscription = undefined;
+          this.drop(subscription);
         }
         throw error;
       }
@@ -139,6 +140,19 @@ export class JobResults<Data = any, Response = any> {
     if (subscription && this._pubsub) {
       await this._pubsub.unsubscribe(await subscription);
     }
+  }
+
+  /**
+   * Unsubscribes a subscription given up on once it comes, so a late one never stays open beside the next one.
+   *
+   * @internal
+   */
+  private drop(subscription: Promise<string>): void {
+    subscription
+      .then((id) => this._pubsub?.unsubscribe(id))
+      .catch((error: unknown) =>
+        logger.debug(error, `Subscription to '${this._channel}' dropped`)
+      );
   }
 
   /**

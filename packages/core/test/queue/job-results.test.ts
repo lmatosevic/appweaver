@@ -120,6 +120,40 @@ describe('job-results', () => {
       expect(subscribe).toHaveBeenCalledTimes(2);
     });
 
+    test('unsubscribes a subscription coming after the timeout', async () => {
+      let subscribed!: (id: string) => void;
+      const subscribe = jest
+        .fn()
+        .mockReturnValueOnce(new Promise((resolve) => (subscribed = resolve)))
+        .mockResolvedValue('subscription');
+      const unsubscribe = jest.fn(async () => undefined);
+      define({ subscribe, unsubscribe, publish: jest.fn() } as never, PubSub);
+      const results = new JobResults(queue.get('late'), 'late', {
+        timeout: 20
+      });
+
+      await expect(results.wait(jest.fn())).rejects.toMatchObject({
+        code: ErrorCode.QueueJobTimeout
+      });
+      subscribed('late-subscription');
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(unsubscribe).toHaveBeenCalledWith('late-subscription');
+    });
+
+    test('closes without a subscription that failed', async () => {
+      const subscribe = jest.fn().mockRejectedValue(new Error('down'));
+      const unsubscribe = jest.fn();
+      define({ subscribe, unsubscribe, publish: jest.fn() } as never, PubSub);
+      const results = new JobResults(queue.get('down'), 'down', {
+        timeout: 20
+      });
+
+      await expect(results.wait(jest.fn())).rejects.toThrow('down');
+      await expect(results.close()).resolves.toBeUndefined();
+      expect(unsubscribe).not.toHaveBeenCalled();
+    });
+
     test('rejects when the job cannot be sent', async () => {
       const processor = queue.get('closed');
       const results = new JobResults(processor, 'closed');

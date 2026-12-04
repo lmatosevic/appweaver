@@ -77,5 +77,29 @@ describe('tooling', () => {
       expect(fs.existsSync(reporter)).toBe(true);
       expect(jestPreset.testPathIgnorePatterns).toContain('/test/e2e/');
     });
+
+    test.each([
+      ['/app/node_modules/typebox/build/index.mjs', false],
+      ['/app/node_modules/x/node_modules/typebox/build/index.mjs', false],
+      [
+        '/app/node_modules/.pnpm/typebox@1.4.7/node_modules/typebox/build/index.mjs',
+        false
+      ],
+      ['/app/node_modules/content-disposition/dist/index.js', false],
+      ['/app/node_modules/@fastify/cookie/plugin.js', false],
+      ['/app/node_modules/cookie/dist/index.js', false],
+      ['/app/src/main.ts', false],
+      ['/app/node_modules/fastify/fastify.js', true],
+      ['/app/node_modules/cookie-signature/index.js', true],
+      ['/app/node_modules/typebox-extra/index.js', true],
+      ['/app/node_modules/typebox/node_modules/x/index.js', true],
+      ['/app/node_modules/@fastify/cors/index.js', true]
+    ])('ignores %s in the transform: %s', (file, ignored) => {
+      const patterns = (jestPreset.transformIgnorePatterns ?? []).map(
+        (pattern) => new RegExp(pattern)
+      );
+
+      expect(patterns.some((pattern) => pattern.test(file))).toBe(ignored);
+    });
   });
 });

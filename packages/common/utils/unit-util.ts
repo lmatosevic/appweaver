@@ -58,6 +58,18 @@ export function parseDurationMs(value: unknown): number | undefined {
 }
 
 /**
+ * Parses a duration into seconds, the unit of the time series and their buckets: `parseDurationMs` divided by 1000, a
+ * number without a unit being milliseconds, as everywhere.
+ *
+ * @param {string | number} value - The duration, i.e. `1h`.
+ * @return {number | undefined} The seconds, possibly a fraction, or `undefined` for a value that is not a duration.
+ */
+export function parseDurationSeconds(value: unknown): number | undefined {
+  const ms = parseDurationMs(value);
+  return ms === undefined ? undefined : ms / 1000;
+}
+
+/**
  * Parses a size into bytes: an integer of bytes, or a number with a unit in powers of 1024 (`64KB`, `5MB`, `1.5G`,
  * `2TiB`; `K`, `KB` and `KiB` alike).
  *

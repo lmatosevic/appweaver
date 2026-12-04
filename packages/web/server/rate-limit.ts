@@ -1,9 +1,19 @@
 import fastifyRateLimit from '@fastify/rate-limit';
-import type { Redis as RedisClient, RedisOptions } from 'ioredis';
 import { ErrorCode, Memory, RequestError } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { Server } from '../types/server';
 import { rateLimitConfig, RateLimitStore } from './server-config';
+
+/** The options of ioredis the connection of the rate limiter sets, web not depending on ioredis. */
+type RedisOptions = {
+  connectionName: string;
+  connectTimeout: number;
+  maxRetriesPerRequest: number;
+  enableOfflineQueue: boolean;
+};
+
+/** The ioredis connection of the rate limiter, closed with the server. */
+type RedisClient = { disconnect(): void };
 
 /**
  * Registers the global rate limiter, counting in the Redis connection of the

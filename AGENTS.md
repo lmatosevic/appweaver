@@ -93,7 +93,9 @@ describe('Feature Verification', () => {
     exports and dependencies with knip (`knip.json`). An export only used in its own file is not reported. A
     dependency used outside the scanned sources (the driver adapters the samples run on, the plugins of
     `release.config.js`) is listed in its `ignoreDependencies`, and a new entry point or type augmentation file in
-    its `entry`.
+    its `entry`. A second run (`knip.packages.json`, `--production`) checks the manifest of every package against its
+    sources without the tests, so a package imports only what its own `package.json` declares (`fastify` in
+    `@appweaver/mcp`), never a dependency of the root or of another package.
   - **Comments**: Keep code comments short and to the point. Explain only what the code itself cannot show.
   - **Class member order**: fields first, then all public methods, then the private ones.
   - **Type member order**: in an interface or type, required properties come first, optional ones after them.

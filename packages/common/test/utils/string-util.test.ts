@@ -15,7 +15,6 @@ import {
   replacePatternVariables,
   singular,
   snakeToCamelCase,
-  textToBytes,
   toText,
   uncapitalize,
   uuidv4,
@@ -397,54 +396,6 @@ describe('string-util', () => {
         '1.10.0',
         '2.0.0'
       ]);
-    });
-  });
-
-  describe('textToBytes', () => {
-    test('parses plain byte values', () => {
-      expect(textToBytes('1024')).toBe(1024);
-      expect(textToBytes('0')).toBe(0);
-    });
-
-    test('parses kilobytes, megabytes, gigabytes and terabytes', () => {
-      expect(textToBytes('1k')).toBe(1024);
-      expect(textToBytes('1M')).toBe(1024 ** 2);
-      expect(textToBytes('1G')).toBe(1024 ** 3);
-      expect(textToBytes('1T')).toBe(1024 ** 4);
-    });
-
-    test('supports the B and iB unit suffixes', () => {
-      expect(textToBytes('1KB')).toBe(1024);
-      expect(textToBytes('1MiB')).toBe(1024 ** 2);
-      expect(textToBytes('1 GB')).toBe(1024 ** 3);
-    });
-
-    test('parses fractional values and rounds the result', () => {
-      expect(textToBytes('1.5 MB')).toBe(Math.round(1.5 * 1024 ** 2));
-      expect(textToBytes('0.5k')).toBe(512);
-    });
-
-    test('is case insensitive and tolerates whitespace', () => {
-      expect(textToBytes('2mb')).toBe(textToBytes('2 MB'));
-    });
-
-    test('defaults the numeric part to 1 when only a unit is given', () => {
-      expect(textToBytes('MB')).toBe(1024 ** 2);
-    });
-
-    test('returns the default size for empty input', () => {
-      expect(textToBytes()).toBe(0);
-      expect(textToBytes('')).toBe(0);
-      expect(textToBytes(undefined, 100)).toBe(100);
-    });
-
-    test('ignores unknown units', () => {
-      expect(textToBytes('5xyz')).toBe(5);
-    });
-
-    test('falls back to a factor of 1 for an unparsable numeric part', () => {
-      expect(textToBytes('.')).toBe(1);
-      expect(textToBytes('.MB')).toBe(1024 ** 2);
     });
   });
 

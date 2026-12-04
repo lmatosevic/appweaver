@@ -11,7 +11,6 @@ import {
   OnDestroy,
   OnReady,
   OnShutdown,
-  parseDuration,
   Queue,
   QueueProcessor,
   redactSecrets,

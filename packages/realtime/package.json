@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "@fastify/websocket": "11.3.6",
+    "fastify": "5.12.8",
     "typebox": "1.4.7",
     "ws": "8.22.1"
   },
