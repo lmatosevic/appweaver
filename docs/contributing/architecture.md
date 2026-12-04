@@ -441,7 +441,11 @@ package scaffolded with `npm create @appweaver module`. A change of a contract's
 so every driver is held to it.
 
 The test of the `postgis` engine of the spatial fields also runs on a real PostGIS database when `SPATIAL_TEST_POSTGIS_URL`
-is set.
+is set, the test of the aggregate statement on the databases of `AGGREGATE_TEST_POSTGRES_URL`, `AGGREGATE_TEST_MYSQL_URL`
+and `AGGREGATE_TEST_SQLSERVER_URL`, the one of the full-text search on those of `FULLTEXT_TEST_POSTGRES_URL`,
+`FULLTEXT_TEST_MYSQL_URL` and `FULLTEXT_TEST_SQLSERVER_URL` (a SQL Server with the Full-Text Search feature), and the
+lock of the SQL migrations on those of `SQL_MIGRATION_TEST_POSTGRES_URL`, `SQL_MIGRATION_TEST_MYSQL_URL` and
+`SQL_MIGRATION_TEST_SQLSERVER_URL`.
 
 ## `packages/cli`
 

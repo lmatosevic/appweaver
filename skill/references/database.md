@@ -152,6 +152,11 @@ weaver migration new <migration_name>
 weaver migration new <migration_name> --create-only   # to edit its migration.sql before applying it
 ```
 
+Both leave the FTS5 tables of the full-text indexes of SQLite out (as the `tables.external` of a config written beside
+`prisma.config.ts` while Prisma runs), so Prisma neither drops them nor reports them as a drift. The `FULLTEXT` index of
+MySQL is an index of the table Prisma compares: drop it before `weaver migration new` in development (the application
+creates it again when it starts), and remove its `DROP INDEX` from a migration `weaver migration check` prints.
+
 Run pending migrations, or print them with their SQL first:
 
 ```bash
@@ -189,9 +194,15 @@ weaver migrate                                                # Prisma migration
   one, else the generic file, else nothing. Files run in version order, then the repeatable files of `functions/`,
   `views/` and `triggers/` (write them with `CREATE OR REPLACE`, or `DROP ... IF EXISTS` first).
 - A file runs in a transaction (except on MySQL, which commits every DDL statement), unless its first line is
-  `-- appweaver:no-transaction` (`CREATE INDEX CONCURRENTLY`). It is split into statements at the semicolons outside
-  of the strings, the comments, the dollar quotes of PostgreSQL and the `BEGIN ... END` bodies, and into batches at
-  the `GO` lines on SQL Server. The `DELIMITER` command of the MySQL client is not supported.
+  `-- appweaver:no-transaction` (`CREATE INDEX CONCURRENTLY`), without the 5 s timeout of `database.transactionTimeout`
+  (a day). It is split into statements at the semicolons outside of the strings (with the backslash escapes of MySQL
+  and of the `E'...'` strings of PostgreSQL), the comments, the dollar quotes of PostgreSQL and the `BEGIN ... END`
+  bodies (`END IF`, `END CASE`, `END LOOP` included), and into batches at the `GO` lines on SQL Server. The
+  `DELIMITER` command of the MySQL client is not supported.
+- A run takes a lock of the database first (an advisory lock on PostgreSQL, `GET_LOCK` on MySQL, `sp_getapplock` on
+  SQL Server), held by a transaction of its own while the files run on the other connections of the pool, so two
+  `weaver migrate` started together (two instances of a deployment) apply a file once. SQLite has no such lock: run
+  one migration at a time.
 - A versioned file changed after it was applied fails `weaver migrate`: add a new file instead, or record the new
   checksum with `weaver migrate --fix-checksums`.
 - `weaver test setup`, `weaver test reset` and `weaver migration reset` apply them after the reset, so the tests run
@@ -199,8 +210,12 @@ weaver migrate                                                # Prisma migration
 - A module ships its own in the `sql` directory of its manifest (`path.join(__dirname, 'sql')`), applied before the
   application's, recorded under the module name (`billing/20261201_plans`).
 - Prisma does not know these objects: `weaver migration new` and `weaver migration check` fail when the next Prisma
-  migration would drop a column or an index a SQL file creates (`CREATE INDEX`, `ADD COLUMN`). Declare such an
-  object in the model, or keep it out of the tables Prisma manages.
+  migration would drop a column or an index a SQL file creates (`CREATE INDEX`, `ADD COLUMN`), or on SQLite when it
+  redefines (copies) a table holding a column, an index or a trigger of a SQL file, which the copy loses. Declare such
+  an object in the model, or keep it out of the tables Prisma manages. `weaver migration new --create-only` only
+  warns, so the migration can be created, then a SQL migration creating the lost objects again
+  (`CREATE INDEX IF NOT EXISTS`), applied after it by `weaver migrate`; the repeatable `indexes/generated.sql` is
+  applied again only once it changes.
 - `weaver generate` writes the repeatable `columns/generated.sql` and `indexes/generated.sql` from the generated
   columns and the expression indexes of the models ([resources.md](./resources.md#generated-columns)); leave them to it.
 - A Docker image copies `database/sql` beside `database/migrations`.
@@ -262,7 +277,8 @@ environment that changes it.
 
 - `prisma.config.ts` sets `url: migrationUrl()` (of `@appweaver/data/config`); a project created before it has
   `databaseConfig.URL` there, which ignores the migration URL.
-- `weaver migrate` also sets up the TimescaleDB hypertables and the PostGIS geometry triggers, which need the owner.
+- `weaver migrate` also sets up the TimescaleDB hypertables, the PostGIS geometry triggers and the full-text indexes
+  (on every database), which need the owner.
   Build first, since it reads the built models. A start finding them out of date asks to run `weaver migrate`.
 - The owner keeps the right to create databases in development, for the shadow database of `weaver migration new`.
 

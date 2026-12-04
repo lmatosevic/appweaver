@@ -1076,7 +1076,10 @@ unique: [{ fields: ['slug'], where: '"deletedAt" IS NULL' }];           // uniqu
 
 Prisma has no expression index, so `weaver generate` writes them into the repeatable SQL migration
 `database/sql/indexes/generated.sql`, which `weaver migrate` applies ([database.md](./database.md#sql-migrations)).
-An index removed from a model stays in the database until a SQL migration drops it.
+An index without a `name` is named after its definition (`<table>_<hash>_idx`), so a changed `type`, `ops`, `where` or
+expression creates a new index; the next file drops the one no longer generated, removed or renamed, and an index
+changed under its `name` is dropped before it is created again. Commit and apply every generated version: the drop is
+in the file of the next `weaver generate` only.
 
 ### Generated columns
 
@@ -1101,7 +1104,8 @@ Prisma cannot create a generated column, so `weaver generate` writes it into `da
 applied by `weaver migrate`. Once the database has it, the next `weaver generate` reads its expression back as the
 database renders it (`prisma db pull`) and declares it in the Prisma schema, so Prisma never drops it, with the index of
 the column by its name. The workflow of a new column is `weaver generate`, `weaver migrate`, then `weaver generate`
-again; `weaver migration check` then reports no migration. Query it with raw SQL:
+again; `weaver migration check` then reports no migration. A changed `dbType` or expression drops the column and adds it
+again (its indexes applied again with it); a column removed from a model stays until a SQL migration drops it. Query it with raw SQL:
 
 ```ts
 const products = await injectService('Product').client.$queryRaw`
@@ -1316,7 +1320,7 @@ request is validated; the service methods check the same limits. A JSON body is 
 | `_in`, `_nin`                   | Included / not included in the given list.                                                                                             |
 | `_between`                      | Inside the inclusive `[min, max]` range.                                                                                               |
 | `_like`                         | SQL LIKE pattern with `%` wildcards (`Luk%` → starts with, `%avatar%` → contains, `%png` → ends with, no wildcard → equals).           |
-| `_ilike`                        | Case-insensitive `_like`: `mode: 'insensitive'` on PostgreSQL, the collation elsewhere (insensitive by default, ASCII only on SQLite). |
+| `_ilike`                        | Case-insensitive `_like`: `mode: 'insensitive'` on PostgreSQL, the collation on MySQL and SQL Server (insensitive by default). On SQLite a pattern with a wildcard ignores the ASCII case (`LIKE`, like `_like`), one without compares exactly. |
 | `_starts`, `_ends`, `_contains` | Starts with / ends with / contains the given string.                                                                                   |
 | `_exists`                       | Not null (`true`) or null (`false`).                                                                                                   |
 | `_not`                          | Negates a nested operator object or plain value.                                                                                       |
@@ -1452,7 +1456,7 @@ const posts = await postService.query({ sort });
 const config = {
   resultCount: 50, // Items in this page
   totalCount: 123, // Items matching the filter, up to resource.countLimit; null unless totalCount was asked
-  totalCountExact: true, // false when the count stopped at resource.countLimit; null when not counted
+  totalCountExact: true, // false when the count stopped at resource.countLimit or a full-text search at resource.textSearchMaxMatches; null when not counted
   nextCursor: '...', // Cursor of the following page, absent on the last page
   prevCursor: '...', // Cursor of the preceding page, absent on the first page
   items: [] // Page data
@@ -1533,7 +1537,7 @@ covers every record of the filter. `interval` splits the range into periods, an 
 keeping the time of day across daylight saving time changes. Without `from` the periods start at the earliest record
 of the filter truncated to the unit, without `to` they end after the latest one, and a filter matching no record
 answers no period. Without `interval` the response holds the `total` only (`items: []`). A range of more than
-`resource.aggregateMaxPeriods` periods (1000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
+`resource.aggregateMaxPeriods` periods (1000, at most 10,000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
 
 **One statement**: the aggregate runs as one SQL statement, the records grouped by period, the total in a row of its
 own, and `first` and `last` taken with window functions. A filter it cannot express in SQL (a relation, a JSON or a list
@@ -1622,12 +1626,19 @@ export default createService({
 ```
 
 - Every word of the text (a run of letters and digits, at most 16, the rest of the text ignored) must match the start
-  of a word of one of the fields, case and diacritics ignored: `trail vele` matches "Walking the Velebit trail".
+  of a word of one of the fields, the case ignored: `trail vele` matches "Walking the Velebit trail". The diacritics
+  are ignored on SQLite, kept on PostgreSQL (unless the `language` is a configuration with `unaccent`), and compared
+  by the collation on MySQL and the accent sensitivity of the catalog on SQL Server.
 - The query keeps the `resource.textSearchMaxMatches` (1,000) most relevant matches, then applies the rest of the
-  filter, the policy and the sort, so a count of a broad search stops there.
-- The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`), a GIN index of the
+  filter, the policy and the sort, so a broad search may miss records the filter and the policy would keep. Its count
+  stops there too, answered with `totalCountExact: false` when the search reached the limit.
+- The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`, keyed by the
+  integer id, or by a table of the keys `<table>_fts_<hash>_keys` for a string id, whose `rowid` a table copy
+  renumbers), set up again when a Prisma migration redefining the table dropped its triggers, and left out of the
+  migrations by `weaver migration new` and `weaver migration check`, a GIN index of the
   `to_tsvector` of the fields on PostgreSQL, a `FULLTEXT` index on MySQL (the words shorter than `innodb_ft_min_token_size`,
-  3 by default, and its stop words are not indexed), and a full-text index of the primary key on SQL Server, which
+  3 by default, and its stop words are not indexed, and Prisma sees it as a drift, see
+  [database.md](./database.md)), and a full-text index of the primary key on SQL Server, which
   needs the Full-Text Search feature installed and fills the index in the background, a new record matching a moment
   later. A change of the fields replaces the index when the application starts; on SQL Server a change of the
   `language` alone is not detected, drop the index (`DROP FULLTEXT INDEX ON [Post]`) to have it created again.

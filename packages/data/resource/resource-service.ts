@@ -10,6 +10,7 @@ import {
   countFieldName,
   createLogger,
   Database,
+  DatabaseType,
   defaultScalarValue,
   distanceFieldName,
   ErrorCode,
@@ -86,6 +87,7 @@ import {
   truncateToUnit
 } from './utils/aggregate-util';
 import { assertVersion } from './utils/version-util';
+import { isTruncatedTextSearch } from '../search/full-text-service';
 import { callModel, currentView, viewPolicy } from './view-scope';
 import { readModelOf } from './schemas/view-util';
 import {
@@ -94,6 +96,7 @@ import {
   ColumnTypes,
   compileWhere,
   mapAggregateRow,
+  PERIOD,
   PeriodResult
 } from './utils/aggregate-sql-util';
 import {
@@ -325,16 +328,20 @@ export abstract class ResourceService<
     let count: number | undefined;
     try {
       if (totalCount) {
-        // One record past the limit tells whether the count stopped at it. In
-        // the order of the page, since the implicit order by id of a bounded
-        // count keeps the database from stopping at the limit along the index
-        // of the sort (SQLite reads every match, then sorts them)
+        // One record past the limit tells whether the count stopped at it. On
+        // SQLite in the order of the page, whose index lets it stop at the
+        // limit where the implicit order by id reads every match and sorts
+        // them; elsewhere by id, along the primary key, since a sort without
+        // an index would order every match
+        const ordered =
+          resolveDatabaseType(databaseConfig.TYPE, databaseConfig.URL) ===
+          DatabaseType.Sqlite;
         [resources, count] = await this._db.client().$transaction([
           findMany,
           this._client.count({
             where: { ...query },
             take: countLimit + 1,
-            orderBy
+            ...(ordered ? { orderBy } : {})
           })
         ]);
       } else {
@@ -366,7 +373,7 @@ export abstract class ResourceService<
 
     return {
       resultCount: resources.length,
-      ...boundedCount(count, countLimit),
+      ...boundedCount(count, countLimit, query.AND.some(isTruncatedTextSearch)),
       ...pageCursors(resources, fingerprint, hasNext, hasPrev),
       items
     };
@@ -1628,7 +1635,8 @@ export abstract class ResourceService<
       resultCount: resources.length,
       ...boundedCount(
         totalCount ? ids.length : undefined,
-        resourceConfig.COUNT_LIMIT
+        resourceConfig.COUNT_LIMIT,
+        query.AND.some(isTruncatedTextSearch)
       ),
       ...pageCursors(resources, fingerprint, hasNext, hasPrev),
       items
@@ -2014,7 +2022,7 @@ export abstract class ResourceService<
     const rows = await this._db
       .client()
       .$queryRaw<Record<string, unknown>[]>(statement.sql);
-    const byPeriod = new Map(rows.map((row) => [Number(row.b), row]));
+    const byPeriod = new Map(rows.map((row) => [Number(row[PERIOD]), row]));
     const result = (index: number) =>
       mapAggregateRow(byPeriod.get(index), operations, statement.columns);
     const total = result(-1);
@@ -2096,15 +2104,19 @@ function delegateOf(client: object, modelKey: string): ResourceClient {
   return (client as Record<string, ResourceClient>)[modelKey];
 }
 
-/** The total count of a query response, `count` being counted up to one record past the limit. */
+/**
+ * The total count of a query response, `count` being counted up to one record past the limit, and not exact when the
+ * full-text search of the query was cut at `resource.textSearchMaxMatches`.
+ */
 function boundedCount(
   count: number | undefined,
-  limit: number
+  limit: number,
+  truncated: boolean
 ): { totalCount: number | null; totalCountExact: boolean | null } {
   if (count === undefined) {
     return { totalCount: null, totalCountExact: null };
   }
   return count > limit
     ? { totalCount: limit, totalCountExact: false }
-    : { totalCount: count, totalCountExact: true };
+    : { totalCount: count, totalCountExact: !truncated };
 }

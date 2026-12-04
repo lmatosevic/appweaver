@@ -34,7 +34,7 @@ The framework models are generated only when used: `Role`, `Permission`, `ApiKey
 ## Run database migrations
 
 ```sh
-weaver migrate                        # run pending migrations and SQL migrations, then set up the hypertables and geometry triggers
+weaver migrate                        # run pending migrations and SQL migrations, then set up the hypertables, geometry triggers and full-text indexes
 weaver migrate --dry-run              # print the pending migrations and their SQL, without applying them
 weaver migration check                # check if the models need a new migration, print its SQL (exit code 1)
 weaver migration new <name>           # create a new migration

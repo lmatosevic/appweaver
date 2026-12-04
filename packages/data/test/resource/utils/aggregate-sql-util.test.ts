@@ -10,6 +10,7 @@ import {
 import { CacheService, define } from '@appweaver/core';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { linkModels, resetContext } from '@appweaver/testing';
+import { raw, sqltag } from '@prisma/client/runtime/client';
 import { PrismaDatabase } from '../../../database/prisma-database';
 import { createModel } from '../../../factory/create-model';
 import { ResourceService } from '../../../resource/resource-service';
@@ -17,8 +18,10 @@ import {
   aggregateDialect,
   aggregateStatement,
   compileWhere,
-  mapAggregateRow
+  mapAggregateRow,
+  PERIOD
 } from '../../../resource/utils/aggregate-sql-util';
+import { rawClientDir } from '../../support/raw-client';
 
 const columns = new Map([
   ['id', 'Int'],
@@ -107,6 +110,28 @@ describe('aggregate-sql-util', () => {
       expect(compiled({ createdAt: date })?.values).toEqual([date]);
     });
 
+    test('binds the dates of a DateTime column as dates', () => {
+      expect(
+        compiled({
+          createdAt: {
+            gte: '2026-01-01T05:00:00+02:00',
+            in: ['2026-01-01T00:00:00Z'],
+            not: '2026-01-02T00:00:00Z'
+          }
+        })?.values
+      ).toEqual([
+        new Date('2026-01-01T03:00:00Z'),
+        new Date('2026-01-01T00:00:00Z'),
+        new Date('2026-01-02T00:00:00Z')
+      ]);
+      expect(compileWhere({ createdAt: 'soon' }, sqlite, columns)).toBe(
+        undefined
+      );
+      expect(compileWhere({ createdAt: { lt: 1 } }, sqlite, columns)).toBe(
+        undefined
+      );
+    });
+
     test('compiles the insensitive patterns of PostgreSQL', () => {
       expect(
         compiled(
@@ -117,6 +142,34 @@ describe('aggregate-sql-util', () => {
       expect(compiled({ name: { contains: 'a', mode: 'default' } })?.sql).toBe(
         '"name" LIKE ?'
       );
+    });
+
+    test('lowers both sides of an insensitive equality of PostgreSQL', () => {
+      expect(
+        compiled(
+          {
+            name: { equals: 'A', mode: 'insensitive' },
+            AND: [
+              { name: { in: ['B', 'c'], mode: 'insensitive' } },
+              { name: { not: 'D', mode: 'insensitive' } },
+              { name: { not: { equals: 'E' }, mode: 'insensitive' } }
+            ]
+          },
+          aggregateDialect(DatabaseType.PostgreSQL)
+        )
+      ).toEqual({
+        sql:
+          '(LOWER("name") = LOWER(?) AND (LOWER("name") IN (LOWER(?),LOWER(?)) AND ' +
+          'LOWER("name") <> LOWER(?) AND NOT (LOWER("name") = LOWER(?))))',
+        values: ['A', 'B', 'c', 'D', 'E']
+      });
+      expect(
+        compileWhere(
+          { name: { equals: 1, mode: 'insensitive' } },
+          aggregateDialect(DatabaseType.PostgreSQL),
+          columns
+        )
+      ).toBeUndefined();
     });
 
     test.each([
@@ -154,7 +207,7 @@ describe('aggregate-sql-util', () => {
       expect(
         mapAggregateRow(
           {
-            n: 3n,
+            __n: 3n,
             count__size: 2n,
             sum__size: '7',
             sum__total: 9,
@@ -211,7 +264,7 @@ describe('aggregate-sql-util', () => {
         columns
       ).sql;
       expect(sql).not.toContain('GROUP BY');
-      expect(sql).toContain('SELECT 0 AS "b"');
+      expect(sql).toContain('SELECT 0 AS "__b"');
     });
 
     test('groups the periods with a CASE of groups', () => {
@@ -225,8 +278,44 @@ describe('aggregate-sql-util', () => {
         columns
       );
       // Groups of four periods, a start compared once
-      expect(statement.sql).toContain('GROUP BY "b" UNION ALL');
+      expect(statement.sql).toContain('GROUP BY "__b" UNION ALL');
       expect(statement.values).toHaveLength(9);
+    });
+
+    test('writes the starts of the periods on SQL Server', () => {
+      const mssql = aggregateDialect(DatabaseType.SQLServer);
+      const statement = aggregateStatement(
+        mssql,
+        'File',
+        compileWhere({}, mssql, columns)!,
+        'createdAt',
+        operations,
+        periods(1000),
+        columns
+      );
+      expect(statement.values).toHaveLength(0);
+      expect(statement.sql).toContain(
+        "[createdAt] < CAST('1970-01-01T00:00:01.000' AS DATETIME2)"
+      );
+    });
+
+    test('names its columns apart from the fields', () => {
+      const sql = aggregateStatement(
+        sqlite,
+        'File',
+        compileWhere({}, sqlite, columns)!,
+        'createdAt',
+        {
+          aggregate: { _sum: { b: true, n: true } },
+          first: ['b'],
+          last: []
+        },
+        periods(2),
+        new Map([...columns, ['b', 'Int'], ['n', 'Int']])
+      ).sql;
+      expect(sql).toContain('AS "__b", "createdAt" AS "__d", "id" AS "__i"');
+      expect(sql).toContain('SUM("b") AS "sum__b"');
+      expect(sql).not.toMatch(/AS "[bn]"/);
     });
 
     test('casts the sums and averages of SQL Server', () => {
@@ -391,3 +480,206 @@ describe('aggregate-sql-util', () => {
     });
   });
 });
+
+const TABLES: Record<string, string> = {
+  [DatabaseType.Sqlite]:
+    'CREATE TABLE %table ("id" INTEGER PRIMARY KEY, "b" INTEGER NOT NULL, "name" TEXT NOT NULL, "createdAt" DATETIME NOT NULL)',
+  [DatabaseType.PostgreSQL]:
+    'CREATE TABLE %table ("id" INTEGER PRIMARY KEY, "b" INTEGER NOT NULL, "name" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL)',
+  [DatabaseType.MySQL]:
+    'CREATE TABLE %table (`id` INT PRIMARY KEY, `b` INT NOT NULL, `name` VARCHAR(255) NOT NULL, `createdAt` DATETIME(3) NOT NULL)',
+  [DatabaseType.SQLServer]:
+    'CREATE TABLE %table ([id] INT PRIMARY KEY, [b] INT NOT NULL, [name] NVARCHAR(255) NOT NULL, [createdAt] DATETIME2 NOT NULL)'
+};
+
+/**
+ * Runs the aggregate statement on a database, its dates stored the way Prisma writes them: SQLite always, the others
+ * when their URL is set (`AGGREGATE_TEST_POSTGRES_URL`, `AGGREGATE_TEST_MYSQL_URL`, `AGGREGATE_TEST_SQLSERVER_URL`).
+ */
+function testAggregateSql(type: DatabaseType, url: string | undefined): void {
+  (url ? describe : describe.skip)(`aggregate statement on ${type}`, () => {
+    const dir = path.join(
+      process.cwd(),
+      'temp',
+      `aggregate-sql-${process.pid}`
+    );
+    const table = `AggregateRow${process.pid}`;
+    const dialect = aggregateDialect(type);
+    const start = Date.UTC(2026, 0, 1);
+    const hour = 3_600_000;
+    const names = ['Alpha', 'beta', 'GAMMA'];
+    const rows = Array.from({ length: 48 }, (_, index) => ({
+      id: index + 1,
+      b: index % 5,
+      name: names[index % 3],
+      createdAt: new Date(start + index * hour)
+    }));
+    const columns = new Map([
+      ['id', 'Int'],
+      ['b', 'Int'],
+      ['name', 'String'],
+      ['createdAt', 'DateTime']
+    ]);
+    const operations = {
+      aggregate: { _count: { _all: true }, _sum: { b: true } },
+      first: ['b'],
+      last: []
+    };
+    let db: PrismaDatabase;
+
+    const run = async (
+      where: any,
+      periods: { from: Date; to: Date }[] = []
+    ) => {
+      const statement = aggregateStatement(
+        dialect,
+        table,
+        compileWhere(where, dialect, columns)!,
+        'createdAt',
+        operations,
+        periods,
+        columns
+      );
+      const result = (await db.client<any>().$queryRaw(statement)) as Record<
+        string,
+        unknown
+      >[];
+      const byPeriod = new Map(result.map((row) => [Number(row[PERIOD]), row]));
+      return {
+        total: mapAggregateRow(byPeriod.get(-1), operations, columns),
+        items: periods.map((_, index) =>
+          mapAggregateRow(byPeriod.get(index), operations, columns)
+        )
+      };
+    };
+    const expected = (matched: typeof rows) => ({
+      _count: { _all: matched.length },
+      _sum: {
+        b: matched.length ? matched.reduce((sum, row) => sum + row.b, 0) : null
+      },
+      _first: { b: matched[0]?.b ?? null }
+    });
+
+    beforeAll(async () => {
+      fs.mkdirSync(dir, { recursive: true });
+      configOverrides.DATABASE_TYPE = type;
+      configOverrides.DATABASE_URL = url!;
+      configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH = path.relative(
+        process.cwd(),
+        rawClientDir(dir, type)
+      );
+      resetContext();
+      db = new PrismaDatabase();
+      const client = db.client<any>();
+      await client.$executeRawUnsafe(
+        `DROP TABLE IF EXISTS ${dialect.table(table)}`
+      );
+      await client.$executeRawUnsafe(
+        TABLES[type].replace('%table', dialect.table(table))
+      );
+      for (const row of rows) {
+        await client.$executeRaw(
+          sqltag`INSERT INTO ${raw(dialect.table(table))} VALUES (${row.id}, ${row.b}, ${row.name}, ${row.createdAt})`
+        );
+      }
+    }, 120_000);
+
+    afterAll(async () => {
+      await db
+        .client<any>()
+        .$executeRawUnsafe(`DROP TABLE IF EXISTS ${dialect.table(table)}`);
+      await db.disconnect();
+      delete configOverrides.DATABASE_TYPE;
+      delete configOverrides.DATABASE_URL;
+      delete configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH;
+      resetContext();
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    test('compares the dates of a filter at their offset', async () => {
+      const at = (iso: string) =>
+        rows.filter((row) => row.createdAt.getTime() === Date.parse(iso));
+      expect(
+        (await run({ createdAt: { gte: '2026-01-01T05:00:00+02:00' } })).total
+      ).toEqual(expected(rows.slice(3)));
+      expect(
+        (await run({ createdAt: { lt: '2026-01-01T05:00:00.000+02:00' } }))
+          .total
+      ).toEqual(expected(rows.slice(0, 3)));
+      expect(
+        (
+          await run({
+            OR: [
+              { createdAt: '2026-01-01T03:00:00+01:00' },
+              { createdAt: { in: ['2026-01-01T09:00:00-01:00'] } }
+            ]
+          })
+        ).total
+      ).toEqual(
+        expected([...at('2026-01-01T02:00:00Z'), ...at('2026-01-01T10:00:00Z')])
+      );
+    }, 30_000);
+
+    test('aggregates a field named like a column of the statement', async () => {
+      const periods = Array.from({ length: 6 }, (_, index) => ({
+        from: new Date(start + index * 8 * hour),
+        to: new Date(start + (index + 1) * 8 * hour)
+      }));
+      const result = await run({}, periods);
+      expect(result.total).toEqual(expected(rows));
+      expect(result.items).toEqual(
+        periods.map((_, index) =>
+          expected(rows.slice(index * 8, index * 8 + 8))
+        )
+      );
+    }, 30_000);
+
+    test('aggregates a thousand periods with a long filter', async () => {
+      const minutes = 3 * 60_000;
+      const periods = Array.from({ length: 1000 }, (_, index) => ({
+        from: new Date(start + index * minutes),
+        to: new Date(start + (index + 1) * minutes)
+      }));
+      const ids = Array.from({ length: 1200 }, (_, index) => index + 1);
+      const result = await run({ id: { in: ids } }, periods);
+      expect(result.total).toEqual(expected(rows));
+      expect(result.items[20]).toEqual(expected(rows.slice(1, 2)));
+      expect(result.items[21]).toEqual(expected([]));
+    }, 60_000);
+
+    (type === DatabaseType.PostgreSQL ? test : test.skip)(
+      'ignores the case of an insensitive equality',
+      async () => {
+        const named = (...values: string[]) =>
+          rows.filter((row) => values.includes(row.name));
+        expect(
+          (await run({ name: { equals: 'alpha', mode: 'insensitive' } })).total
+        ).toEqual(expected(named('Alpha')));
+        expect(
+          (
+            await run({
+              name: { in: ['ALPHA', 'Beta'], mode: 'insensitive' }
+            })
+          ).total
+        ).toEqual(expected(named('Alpha', 'beta')));
+        expect(
+          (await run({ name: { not: 'gamma', mode: 'insensitive' } })).total
+        ).toEqual(expected(named('Alpha', 'beta')));
+      }
+    );
+  });
+}
+
+testAggregateSql(
+  DatabaseType.Sqlite,
+  `file:${path.join(process.cwd(), 'temp', `aggregate-sql-${process.pid}`, 'aggregate.db')}`
+);
+testAggregateSql(
+  DatabaseType.PostgreSQL,
+  process.env.AGGREGATE_TEST_POSTGRES_URL
+);
+testAggregateSql(DatabaseType.MySQL, process.env.AGGREGATE_TEST_MYSQL_URL);
+testAggregateSql(
+  DatabaseType.SQLServer,
+  process.env.AGGREGATE_TEST_SQLSERVER_URL
+);
