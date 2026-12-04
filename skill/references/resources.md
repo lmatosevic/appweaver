@@ -1301,7 +1301,7 @@ request is validated; the service methods check the same limits. A JSON body is 
 | `_in`, `_nin`                   | Included / not included in the given list.                                                                                             |
 | `_between`                      | Inside the inclusive `[min, max]` range.                                                                                               |
 | `_like`                         | SQL LIKE pattern with `%` wildcards (`Luk%` → starts with, `%avatar%` → contains, `%png` → ends with, no wildcard → equals).           |
-| `_ilike`                        | Case-insensitive `_like`: `mode: 'insensitive'` on PostgreSQL, the collation elsewhere (insensitive by default, ASCII only on SQLite). |
+| `_ilike`                        | Case-insensitive `_like`: `mode: 'insensitive'` on PostgreSQL, the collation on MySQL and SQL Server (insensitive by default). On SQLite a pattern with a wildcard ignores the ASCII case (`LIKE`, like `_like`), one without compares exactly. |
 | `_starts`, `_ends`, `_contains` | Starts with / ends with / contains the given string.                                                                                   |
 | `_exists`                       | Not null (`true`) or null (`false`).                                                                                                   |
 | `_not`                          | Negates a nested operator object or plain value.                                                                                       |
@@ -1607,7 +1607,9 @@ export default createService({
 ```
 
 - Every word of the text (a run of letters and digits, at most 16, the rest of the text ignored) must match the start
-  of a word of one of the fields, case and diacritics ignored: `trail vele` matches "Walking the Velebit trail".
+  of a word of one of the fields, the case ignored: `trail vele` matches "Walking the Velebit trail". The diacritics
+  are ignored on SQLite, kept on PostgreSQL (unless the `language` is a configuration with `unaccent`), and compared
+  by the collation on MySQL and the accent sensitivity of the catalog on SQL Server.
 - The query keeps the `resource.textSearchMaxMatches` (1,000) most relevant matches, then applies the rest of the
   filter, the policy and the sort, so a count of a broad search stops there.
 - The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`), a GIN index of the
