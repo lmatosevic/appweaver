@@ -3,7 +3,11 @@ import { createApp, inject, isDefined } from '@appweaver/core';
 import { cacheConfig } from '@appweaver/core/config';
 import { context } from '@appweaver/core/internal';
 import { importPackage } from '../utils/package-util';
-import { JSON_OPTION_DESCRIPTION, printJson } from '../utils/output-util';
+import {
+  buildJsonReport,
+  JSON_OPTION_DESCRIPTION,
+  printJson
+} from '../utils/output-util';
 import {
   buildRoutesReport,
   formatRoutesReport,
@@ -27,34 +31,18 @@ export function routesCommand(program: Command): void {
     .option('--json', JSON_OPTION_DESCRIPTION)
     .action(async (_, command: Command) => {
       try {
-        await createApp({ autoStart: false });
+        const json = command.getOptionValue('json') === true;
+        const report = json
+          ? await buildJsonReport(() => readRoutesReport(command))
+          : await readRoutesReport(command);
 
-        if (!isDefined('HttpServer')) {
+        if (!report) {
           console.error(
             'weaver routes needs the @appweaver/web module, which is disabled'
           );
           process.exit(1);
         }
-
-        const web = await importPackage<{
-          resourceRoutesPrefix(basePath: string): string;
-          routeAccess: RoutesReportOptions['routeAccess'];
-        }>('@appweaver/web', 'routes');
-        const routes = await inject<{ routes(): Promise<ServerRoute[]> }>(
-          'HttpServer'
-        ).routes();
-        const groups = [...context.resource.routes.values()].map((entry) => ({
-          prefix: web.resourceRoutesPrefix(entry.basePath),
-          config: entry.config
-        }));
-        const report = buildRoutesReport(routes, groups, {
-          routeAccess: web.routeAccess,
-          cacheEnabled: cacheConfig.ENABLED,
-          defaultCacheTtl: cacheConfig.DEFAULT_TTL,
-          model: command.getOptionValue('model')
-        });
-
-        if (command.getOptionValue('json')) {
+        if (json) {
           printJson(report);
         } else {
           console.log(formatRoutesReport(report));
@@ -65,4 +53,38 @@ export function routesCommand(program: Command): void {
         process.exit(1);
       }
     });
+}
+
+/**
+ * Creates the application without starting it and builds the report of its routes.
+ *
+ * @param {Command} command - The `routes` command, with its options.
+ * @return {Promise<ReturnType<typeof buildRoutesReport> | undefined>} The report, or nothing without the web module.
+ */
+async function readRoutesReport(
+  command: Command
+): Promise<ReturnType<typeof buildRoutesReport> | undefined> {
+  await createApp({ autoStart: false });
+
+  if (!isDefined('HttpServer')) {
+    return undefined;
+  }
+
+  const web = await importPackage<{
+    resourceRoutesPrefix(basePath: string): string;
+    routeAccess: RoutesReportOptions['routeAccess'];
+  }>('@appweaver/web', 'routes');
+  const routes = await inject<{ routes(): Promise<ServerRoute[]> }>(
+    'HttpServer'
+  ).routes();
+  const groups = [...context.resource.routes.values()].map((entry) => ({
+    prefix: web.resourceRoutesPrefix(entry.basePath),
+    config: entry.config
+  }));
+  return buildRoutesReport(routes, groups, {
+    routeAccess: web.routeAccess,
+    cacheEnabled: cacheConfig.ENABLED,
+    defaultCacheTtl: cacheConfig.DEFAULT_TTL,
+    model: command.getOptionValue('model')
+  });
 }
