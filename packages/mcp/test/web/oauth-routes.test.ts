@@ -270,6 +270,27 @@ describe('oauth-routes', () => {
       });
     });
 
+    test('rejects the code of a user disabled since', async () => {
+      await start();
+      const clientId = await register();
+      const back = await signIn(clientId);
+      authService.findById.mockResolvedValueOnce({ ...user, enabled: false });
+
+      const response = await token({
+        grant_type: 'authorization_code',
+        code: back.searchParams.get('code')!,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: verifier
+      });
+
+      expect(response.json()).toEqual({
+        error: 'invalid_grant',
+        error_description: 'The user does not exist or is disabled'
+      });
+      expect(authService.generateAuthTokens).not.toHaveBeenCalled();
+    });
+
     test('rejects a code of another client, redirect URI or verifier', async () => {
       await start();
       const clientId = await register();
