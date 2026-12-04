@@ -7,7 +7,7 @@ import {
   Scheduler
 } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
-import { define } from '../../context';
+import { currentAuthUser, define, runAs } from '../../context';
 import { InMemory } from '../../memory/in-memory';
 import {
   defineMaintenanceJob,
@@ -64,6 +64,24 @@ describe('maintenance-service', () => {
       await service.onDestroy();
       await jest.advanceTimersByTimeAsync(10 * 60_000);
       expect(run).toHaveBeenCalledTimes(2);
+    });
+
+    test('runs the scheduled runs outside the context of the call starting the service', async () => {
+      const users: unknown[] = [];
+      defineMaintenanceJob({
+        name: 'context',
+        schedule: 1000,
+        run: async () => {
+          users.push(currentAuthUser());
+          return 0;
+        }
+      });
+
+      runAs({ id: 1 } as never, () => service.onReady());
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+
+      expect(users.length).toBeGreaterThanOrEqual(2);
+      expect(users.slice(1)).toEqual(users.slice(1).map(() => undefined));
     });
 
     test('chains the timers of an interval longer than a timer can wait', async () => {

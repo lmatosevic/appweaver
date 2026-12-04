@@ -11,7 +11,7 @@ import {
   parseDurationMs,
   Scheduler
 } from '@appweaver/common';
-import { inject } from '../context';
+import { inject, runInRootContext } from '../context';
 import { maintenanceJobs } from './define-maintenance-job';
 import { maintenanceConfig } from './maintenance-config';
 
@@ -193,18 +193,21 @@ export class MaintenanceService implements OnReady, OnDestroy {
    */
   private every(interval: number, callback: () => void): void {
     let due = Date.now() + interval;
+    // In the root context, so a run never inherits the auth user or the transaction of the call that started it
     const arm = () => {
-      const timer = setTimeout(
-        () => {
-          this._timers.delete(timer);
-          if (Date.now() >= due) {
-            // Without catching up the runs missed while the process was paused
-            due = Math.max(due + interval, Date.now() + 1);
-            callback();
-          }
-          arm();
-        },
-        Math.min(Math.max(due - Date.now(), 0), MAX_TIMER_DELAY)
+      const timer = runInRootContext(() =>
+        setTimeout(
+          () => {
+            this._timers.delete(timer);
+            if (Date.now() >= due) {
+              // Without catching up the runs missed while the process was paused
+              due = Math.max(due + interval, Date.now() + 1);
+              callback();
+            }
+            arm();
+          },
+          Math.min(Math.max(due - Date.now(), 0), MAX_TIMER_DELAY)
+        )
       );
       timer.unref();
       this._timers.add(timer);
