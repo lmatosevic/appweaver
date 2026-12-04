@@ -13,7 +13,7 @@ const path = require('path');
 const { spawnSync, execSync } = require('child_process');
 const { Command } = require('commander');
 const { rootDir, loadSample, parseSize, sizeLabel } = require('./lib/samples');
-const { startApp } = require('./lib/app-process');
+const { checkDatabaseEnv, startApp } = require('./lib/app-process');
 const { adminEmail, adminPassword, authenticate, createApi, runScenario } = require('./lib/runner');
 const { createRandom } = require('./lib/seed-helpers');
 const { formatTable } = require('./lib/report');
@@ -47,6 +47,8 @@ async function main(options) {
 
 async function loadTest(sample, options) {
   const size = parseSize(options.size);
+  // Before the setup and the seeding write to the database
+  checkDatabaseEnv(sample);
   const env = { SYSTEM_ADMIN_INITIAL_PASSWORD: adminPassword, SYSTEM_ADMIN_INITIAL_EMAIL: adminEmail };
 
   if (options.build) {
