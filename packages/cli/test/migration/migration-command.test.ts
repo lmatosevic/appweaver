@@ -120,6 +120,18 @@ describe('migrationCommand', () => {
       expect(process.exit).toHaveBeenCalledWith(1);
       expect(runProcess).not.toHaveBeenCalled();
     });
+
+    test('creates a migration dropping what a SQL migration created with --create-only', async () => {
+      checkSqlDrops.mockResolvedValue(1);
+
+      await run('new', 'drop_search', '--create-only');
+
+      expect(runProcess).toHaveBeenCalledWith(
+        'prisma',
+        expect.arrayContaining(['--create-only'])
+      );
+      expect(process.exit).toHaveBeenCalledWith(0);
+    });
   });
 
   describe('reset', () => {

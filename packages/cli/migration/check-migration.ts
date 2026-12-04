@@ -103,6 +103,13 @@ async function reportSqlDrops(sql: string): Promise<boolean> {
     `\nThe migration would drop the ${dropped.join(', ')} of the SQL migrations, which Prisma does not know: ` +
       'declare it in the model (an index type, ops or where), or keep it with a trigger.'
   );
+  if (dropped.some((object) => object.includes(' of the redefined table '))) {
+    console.error(
+      'SQLite redefines a table by copying it, dropping the indexes, columns and triggers of the SQL migrations ' +
+        'with it: create the migration with --create-only, then a SQL migration creating them again ' +
+        '(weaver migration new <name> --sql), applied after it by weaver migrate.'
+    );
+  }
   return false;
 }
 

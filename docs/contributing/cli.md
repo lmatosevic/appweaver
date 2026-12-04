@@ -179,8 +179,10 @@ weaver migration new <name> [--sql] [--database <type>] [--create-only]
 ```
 
 With `--sql`, creates the SQL migration `<timestamp>_<name>[.<database>].sql` in `database.sqlDirPath` instead.
-Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created
-(`checkSqlDrops` of `migration/check-migration.ts`, which `weaver migration check` runs too), then executes
+Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created, or
+redefines a SQLite table holding a column, an index or a trigger of one (`checkSqlDrops` of
+`migration/check-migration.ts`, which `weaver migration check` runs too, `droppedSqlObjects` of data), only warning
+with `--create-only`, then executes
 `prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
 applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
 The FTS5 tables of the full-text indexes of SQLite, which the application creates, would be a drift Prisma resets

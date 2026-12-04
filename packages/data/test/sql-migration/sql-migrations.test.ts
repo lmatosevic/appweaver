@@ -280,7 +280,12 @@ describe('sqlCreatedObjects and droppedSqlObjects', () => {
     );
     expect(created).toEqual({
       columns: ['search'],
-      indexes: ['post_title_trgm', 'email_lower']
+      indexes: ['post_title_trgm', 'email_lower'],
+      tables: {
+        'index post_title_trgm': 'Post',
+        'index email_lower': 'users',
+        'column search': 'Post'
+      }
     });
 
     expect(
@@ -291,6 +296,37 @@ describe('sqlCreatedObjects and droppedSqlObjects', () => {
     ).toEqual(['column search', 'index post_title_trgm']);
     expect(
       droppedSqlObjects('ALTER TABLE "Post" ADD COLUMN "x" TEXT;', created)
+    ).toEqual([]);
+  });
+
+  test('tells the objects of the SQL migrations a redefinition of their table drops on SQLite', () => {
+    write(
+      '1_a.sql',
+      `CREATE INDEX IF NOT EXISTS "Post_lower_title_idx" ON "Post" (lower("title"));
+       CREATE INDEX "Tag_name_idx" ON Tag (name);
+       CREATE TRIGGER "post_touch" AFTER UPDATE OF "title" ON "Post" BEGIN SELECT 1; END;`
+    );
+    const created = sqlCreatedObjects(
+      collectSqlMigrations([{ dir: root }], DatabaseType.Sqlite)
+    );
+    // The script of prisma migrate diff adding a required column to Post
+    const redefine = `-- RedefineTables
+PRAGMA defer_foreign_keys=ON;
+PRAGMA foreign_keys=OFF;
+CREATE TABLE "new_Post" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "title" TEXT NOT NULL, "slug" TEXT NOT NULL);
+INSERT INTO "new_Post" ("id", "title") SELECT "id", "title" FROM "Post";
+DROP TABLE "Post";
+ALTER TABLE "new_Post" RENAME TO "Post";
+CREATE UNIQUE INDEX "Post_slug_key" ON "Post"("slug");
+PRAGMA foreign_keys=ON;
+PRAGMA defer_foreign_keys=OFF;`;
+
+    expect(droppedSqlObjects(redefine, created)).toEqual([
+      'index Post_lower_title_idx of the redefined table Post',
+      'trigger post_touch of the redefined table Post'
+    ]);
+    expect(
+      droppedSqlObjects('ALTER TABLE "Post" ADD COLUMN "slug" TEXT;', created)
     ).toEqual([]);
   });
 });

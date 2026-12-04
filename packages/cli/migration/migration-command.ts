@@ -39,12 +39,13 @@ export function migrationCommand(program: Command): void {
           await createSqlMigration(name, command.getOptionValue('database'))
         );
       }
-      // A Prisma migration dropping a column or an index of a SQL migration would lose it
-      if ((await checkSqlDrops()) !== 0) {
+      // A Prisma migration dropping a column or an index of a SQL migration would lose it, which a migration
+      // created only, to be edited, is told of
+      const createOnly = !!command.getOptionValue('createOnly');
+      if ((await checkSqlDrops()) !== 0 && !createOnly) {
         return process.exit(1);
       }
       setAiDangerousActionConsent();
-      const createOnly = !!command.getOptionValue('createOnly');
       process.exit(
         await withExternalTables('migration new', (configArgs) =>
           runProcess('prisma', [

@@ -210,8 +210,12 @@ weaver migrate                                                # Prisma migration
 - A module ships its own in the `sql` directory of its manifest (`path.join(__dirname, 'sql')`), applied before the
   application's, recorded under the module name (`billing/20261201_plans`).
 - Prisma does not know these objects: `weaver migration new` and `weaver migration check` fail when the next Prisma
-  migration would drop a column or an index a SQL file creates (`CREATE INDEX`, `ADD COLUMN`). Declare such an
-  object in the model, or keep it out of the tables Prisma manages.
+  migration would drop a column or an index a SQL file creates (`CREATE INDEX`, `ADD COLUMN`), or on SQLite when it
+  redefines (copies) a table holding a column, an index or a trigger of a SQL file, which the copy loses. Declare such
+  an object in the model, or keep it out of the tables Prisma manages. `weaver migration new --create-only` only
+  warns, so the migration can be created, then a SQL migration creating the lost objects again
+  (`CREATE INDEX IF NOT EXISTS`), applied after it by `weaver migrate`; the repeatable `indexes/generated.sql` is
+  applied again only once it changes.
 - `weaver generate` writes the repeatable `columns/generated.sql` and `indexes/generated.sql` from the generated
   columns and the expression indexes of the models ([resources.md](./resources.md#generated-columns)); leave them to it.
 - A Docker image copies `database/sql` beside `database/migrations`.

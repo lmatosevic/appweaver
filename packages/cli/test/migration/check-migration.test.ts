@@ -229,6 +229,27 @@ describe('check-migration', () => {
       ]);
     });
 
+    test('fails on a SQLite table redefinition losing an index of the SQL migrations', async () => {
+      configOverrides.DATABASE_SQL_DIR_PATH = path.join(dir, 'sql');
+      fs.mkdirSync(path.join(dir, 'sql'));
+      fs.writeFileSync(
+        path.join(dir, 'sql', '20261201_title.sql'),
+        'CREATE INDEX "Post_lower_title_idx" ON "Post" (lower("title"));'
+      );
+      diff(2, 'DROP TABLE "Post";\nALTER TABLE "new_Post" RENAME TO "Post";');
+      try {
+        await expect(checkMigration()).resolves.toBe(2);
+      } finally {
+        delete configOverrides.DATABASE_SQL_DIR_PATH;
+      }
+
+      const errors = error.mock.calls.flat().join('\n');
+      expect(errors).toContain(
+        'drop the index Post_lower_title_idx of the redefined table Post'
+      );
+      expect(errors).toContain('SQLite redefines a table by copying it');
+    });
+
     test('fails with the output of a failed comparison', async () => {
       diff(1, '', 'Error: P1001: cannot reach the database');
 

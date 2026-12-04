@@ -298,27 +298,44 @@ async function withMigrationLock<T>(
   }, MIGRATION_TRANSACTION);
 }
 
+/** The objects the SQL migrations create, which Prisma does not know. */
+export type SqlCreatedObjects = {
+  /** The columns added to a table */
+  columns: string[];
+  /** The indexes */
+  indexes: string[];
+  /** The table of each object, as `column x`, `index y` or `trigger z`, the ones a table redefinition drops */
+  tables?: Record<string, string>;
+};
+
 /**
- * The names of the columns and the indexes the SQL migrations create, so a Prisma migration dropping one is caught.
+ * The names of the columns, the indexes and the triggers the SQL migrations create, so a Prisma migration dropping
+ * one is caught.
  *
  * @param {SqlMigrationFile[]} files - The collected files.
- * @return {{ columns: string[]; indexes: string[] }} The names, unquoted.
+ * @return {SqlCreatedObjects} The names, unquoted, with their tables.
  */
-export function sqlCreatedObjects(files: SqlMigrationFile[]): {
-  columns: string[];
-  indexes: string[];
-} {
+export function sqlCreatedObjects(
+  files: SqlMigrationFile[]
+): SqlCreatedObjects {
   const name = String.raw`[\`"\[]?([\w$]+)[\`"\]]?`;
+  const table = String.raw`(?:[\w"\`\[\]]+\.)?${name}`;
   const indexes = new Set<string>();
   const columns = new Set<string>();
+  const tables: Record<string, string> = {};
+  const isConstraint = (word: string) =>
+    /^(CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK|INDEX)$/i.test(word);
   for (const { sql } of files) {
     for (const match of sql.matchAll(
       new RegExp(
-        String.raw`CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?${name}`,
+        String.raw`CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?${name}(?:\s+ON\s+(?:ONLY\s+)?${table})?`,
         'gi'
       )
     )) {
       indexes.add(match[1]);
+      if (match[2]) {
+        tables[`index ${match[1]}`] = match[2];
+      }
     }
     for (const match of sql.matchAll(
       new RegExp(
@@ -326,26 +343,44 @@ export function sqlCreatedObjects(files: SqlMigrationFile[]): {
         'gi'
       )
     )) {
-      if (
-        !/^(CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK|INDEX)$/i.test(match[1])
-      ) {
+      if (!isConstraint(match[1])) {
         columns.add(match[1]);
       }
     }
+    for (const match of sql.matchAll(
+      new RegExp(
+        String.raw`ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?${table}\s+ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?${name}`,
+        'gi'
+      )
+    )) {
+      if (!isConstraint(match[2])) {
+        tables[`column ${match[2]}`] = match[1];
+      }
+    }
+    for (const match of sql.matchAll(
+      new RegExp(
+        String.raw`CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?${name}[\s\S]*?\sON\s+${table}`,
+        'gi'
+      )
+    )) {
+      tables[`trigger ${match[1]}`] = match[2];
+    }
   }
-  return { columns: [...columns], indexes: [...indexes] };
+  return { columns: [...columns], indexes: [...indexes], tables };
 }
 
 /**
- * The objects of the SQL migrations a SQL script of Prisma drops.
+ * The objects of the SQL migrations a SQL script of Prisma drops: the dropped columns and indexes, and on SQLite the
+ * columns, the indexes and the triggers of a table the script redefines (copies into a new table, dropping the old
+ * one with them).
  *
  * @param {string} script - The SQL Prisma plans, i.e. of `prisma migrate diff`.
- * @param {{ columns: string[]; indexes: string[] }} created - The objects the SQL migrations create.
- * @return {string[]} The dropped ones, as `column x` or `index y`.
+ * @param {SqlCreatedObjects} created - The objects the SQL migrations create.
+ * @return {string[]} The dropped ones, as `column x`, `index y` or `trigger z`, with `of the redefined table t`.
  */
 export function droppedSqlObjects(
   script: string,
-  created: { columns: string[]; indexes: string[] }
+  created: SqlCreatedObjects
 ): string[] {
   const dropped: string[] = [];
   const quoted = (value: string) =>
@@ -367,6 +402,21 @@ export function droppedSqlObjects(
       ).test(script)
     ) {
       dropped.push(`index ${index}`);
+    }
+  }
+  // The RedefineTables of Prisma on SQLite
+  const redefined = new Set(
+    [
+      ...script.matchAll(
+        /ALTER\s+TABLE\s+"new_([^"]+)"\s+RENAME\s+TO\s+"([^"]+)"/gi
+      )
+    ]
+      .filter(([, from, to]) => from === to)
+      .map(([, , to]) => to.toLowerCase())
+  );
+  for (const [object, table] of Object.entries(created.tables ?? {})) {
+    if (redefined.has(table.toLowerCase()) && !dropped.includes(object)) {
+      dropped.push(`${object} of the redefined table ${table}`);
     }
   }
   return dropped;
