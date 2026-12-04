@@ -869,7 +869,7 @@ describe('auth-service', () => {
       );
     });
 
-    test('marks an unverified email as verified after an OAuth2 exchange', async () => {
+    test('marks an unverified email as verified after an OAuth2 exchange, ending the links and sessions made before', async () => {
       securityStore.useOneTimeToken.mockResolvedValue({
         authUserId: 1,
         authSource: AuthSource.OAuth2Google,
@@ -877,12 +877,49 @@ describe('auth-service', () => {
         emailVerified: true
       });
       authUserService.find.mockResolvedValue(user({ verifiedEmail: false }));
+      const unlink = jest
+        .spyOn(OAuth2Service.prototype, 'unlinkConnectedAccounts')
+        .mockResolvedValue(1);
 
       await service.exchangeToken('ott-token');
 
+      expect(unlink).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
+        source: AuthSource.OAuth2Google,
+        providerAccountId: '42'
+      });
+      expect(authUserService.update).toHaveBeenCalledWith(1, {
+        verifiedEmail: true,
+        logoutAt: expect.any(Date)
+      });
+      unlink.mockRestore();
+    });
+
+    test('keeps the links of an account whose password confirmed the exchange', async () => {
+      securityStore.useOneTimeToken.mockResolvedValue({
+        authUserId: 1,
+        authSource: AuthSource.OAuth2Google,
+        providerAccountId: '42',
+        emailVerified: true,
+        passwordRequired: true
+      });
+      authUserService.find.mockResolvedValue(
+        user({
+          verifiedEmail: false,
+          passwordHash: await hashPassword('Str0ng!Pass')
+        })
+      );
+      const unlink = jest.spyOn(
+        OAuth2Service.prototype,
+        'unlinkConnectedAccounts'
+      );
+
+      await service.exchangeToken('ott-token', 'Str0ng!Pass');
+
+      expect(unlink).not.toHaveBeenCalled();
       expect(authUserService.update).toHaveBeenCalledWith(1, {
         verifiedEmail: true
       });
+      unlink.mockRestore();
     });
 
     test('leaves the email unverified when the provider did not verify it', async () => {

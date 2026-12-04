@@ -19,6 +19,7 @@ import { inject, EmailService, SmsService } from '@appweaver/core';
 import { OneTimeTokenData, PhoneVerificationData } from '../../types/http-auth';
 import { TwoFactorService } from '../two-factor/two-factor-service';
 import { TrustedDeviceService } from '../two-factor/trusted-device-service';
+import { OAuth2Service } from '../oauth2/oauth2-service';
 import {
   codeChallengeValidator,
   generateCode,
@@ -52,6 +53,9 @@ export class AccountService {
   private readonly _twoFactorService = inject(TwoFactorService);
   /** @internal */
   private readonly _trustedDevices = inject(TrustedDeviceService);
+  /** Optional, since an application with no OAuth2 provider never registers it.
+   * @internal */
+  private readonly _oauth2Service = inject(OAuth2Service, false);
 
   /**
    * Sends an email verification link to the specified user's email address.
@@ -317,9 +321,14 @@ export class AccountService {
       );
     }
 
+    // The reset proves the address: the provider accounts linked while it was unverified may be someone else's
+    if (!authUser.verifiedEmail) {
+      await this._oauth2Service?.unlinkConnectedAccounts(authUser);
+    }
     await this._authService.updateAuthUser(authUserId, {
       logoutAt: new Date(),
-      passwordHash: await hashPassword(password)
+      passwordHash: await hashPassword(password),
+      verifiedEmail: true
     });
     await this._trustedDevices.forgetAll(authUserId);
 

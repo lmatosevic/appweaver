@@ -35,8 +35,9 @@ export async function fetchFacebookUser(
   return {
     id: data.id,
     email: requireEmail('Facebook', data.email),
-    // The Graph API returns no `email` unless the account has a confirmed one
-    emailVerified: true,
+    // The Graph API does not say whether it confirmed the address (an account may sign up with a phone number and add
+    // an address later), so it is treated as unverified
+    emailVerified: false,
     ...splitFullName(data.name),
     avatarUrl: data.picture?.data?.url
   };

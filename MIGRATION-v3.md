@@ -679,21 +679,25 @@ comments; read a request or response type by its name (`PostCreate`) or from the
 (`UserInfo.emailVerified`). A provider account is linked to an existing user without a password only when the provider
 verified the address or the account is already linked to that user, otherwise the callback answers
 `403 OAUTH2_EMAIL_UNVERIFIED`. A user registered by an OAuth2 sign-in, and the exchange of an existing user's sign-in,
-mark the email verified only when the provider verified it.
+mark the email verified only when the provider verified it. Facebook does not say whether it confirmed an address,
+so it reports it unverified, like Microsoft. When the owner of an unverified address proves it (a sign-in with a
+provider that verified it, without the password of the account, or a password reset), the provider accounts linked
+before are unlinked and the sessions signed out, since whoever registered first with the address may not own it.
 
 **Who is affected**: applications with OAuth2 users without a password who sign in with a second provider that does not
-verify addresses (Microsoft, an OpenID Connect issuer omitting `email_verified`), and applications defining their own
-provider with `createOAuth2Plugin`.
+verify addresses (Facebook, Microsoft, an OpenID Connect issuer omitting `email_verified`), and applications defining
+their own provider with `createOAuth2Plugin`.
 
 **Before**: `extractUserInfo` returns `{ id, email, firstName, lastName }`; every OAuth2 registration has
 `verifiedEmail: true`.
 
-**After**: `extractUserInfo` returns `emailVerified: true` for an address the provider verified; Microsoft users are
-registered with `verifiedEmail: false`.
+**After**: `extractUserInfo` returns `emailVerified: true` for an address the provider verified; Facebook and Microsoft
+users are registered with `verifiedEmail: false`, and an existing Facebook user without a password who has not linked
+Facebook yet is refused with `403 OAUTH2_EMAIL_UNVERIFIED`.
 
 **Steps**: return `emailVerified` from the `extractUserInfo` of your own providers; list `OAUTH2_EMAIL_UNVERIFIED` in
-the error handling of the OAuth2 sign-in page of the client; let the Microsoft users verify their address through
-`POST /auth/account/send-verify-email` where the application requires a verified one.
+the error handling of the OAuth2 sign-in page of the client; let the Facebook and Microsoft users verify their address
+through `POST /auth/account/send-verify-email` where the application requires a verified one.
 
 ## 19. Changes already released in 2.10.1
 

@@ -252,6 +252,50 @@ export class OAuth2Service {
   }
 
   /**
+   * Unlinks the provider accounts of a user, but the one given, once the owner of their email address proved it while
+   * it was unverified: the accounts were linked by whoever created the account, without a proof of the address, so
+   * they could belong to someone who registered the address of another person first (pre-account takeover).
+   *
+   * @param {AuthUser} authUser - The local user.
+   * @param {Object} [keep] - The provider account of the sign-in proving the address, kept.
+   * @return {Promise<number>} The number of provider accounts unlinked.
+   */
+  public async unlinkConnectedAccounts(
+    authUser: AuthUser,
+    keep?: { source: AuthSource; providerAccountId: string }
+  ): Promise<number> {
+    const service = this._connectedAccountService;
+    if (!service) {
+      return 0;
+    }
+
+    try {
+      const accounts: ConnectedAccount[] = await service.client.findMany({
+        where: {
+          [`${uncapitalize(this._authUserService.modelName)}Id`]: authUser.id
+        }
+      });
+      const unlinked = accounts.filter(
+        (account) =>
+          account.provider !== keep?.source ||
+          account.providerAccountId !== keep?.providerAccountId
+      );
+      for (const account of unlinked) {
+        await withoutPolicies(() => service.delete(account.id));
+      }
+      if (unlinked.length > 0) {
+        logger.warn(
+          { id: authUser.id, count: unlinked.length },
+          'OAuth2 provider accounts linked before the email address was verified unlinked'
+        );
+      }
+      return unlinked.length;
+    } catch (e) {
+      throw toDatabaseError(e);
+    }
+  }
+
+  /**
    * Reads the owning user id off a link, which the generated model exposes as a `<authModel>Id` foreign key.
    *
    * @internal

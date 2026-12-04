@@ -398,12 +398,20 @@ otherwise the callback fails with `403 OAUTH2_EMAIL_UNVERIFIED`. The providers r
 | Google                  | `verified_email` (v2 user info) or `email_verified` (OpenID Connect)   |
 | Apple, LinkedIn, custom | the `email_verified` claim (`true` or `"true"`), unverified without it |
 | GitLab                  | `confirmed_at` of the user                                             |
-| GitHub, Facebook, X     | always: they return only a verified (confirmed) address                |
+| GitHub, X               | always: they return only a verified (confirmed) address                |
+| Facebook                | never: the Graph API does not say whether it confirmed the address     |
 | Microsoft               | never: Microsoft Graph does not say, and a tenant sets `mail` freely   |
 
-A user registered by an OAuth2 sign-in gets `verifiedEmail` from the provider, so a Microsoft user verifies the address
-through the account routes like a password user. A local `verifiedEmail: false` does not block the sign-in of an
-existing user; the exchange marks the address verified only when the provider verified it. A provider of an
+A user registered by an OAuth2 sign-in gets `verifiedEmail` from the provider, so a Facebook or Microsoft user verifies
+the address through the account routes like a password user. A local `verifiedEmail: false` does not block the sign-in
+of an existing user; the exchange marks the address verified only when the provider verified it.
+
+Whoever registers first with an address the provider did not verify may be someone else than its owner (pre-account
+takeover). So when the owner proves an address that was unverified, the accounts linked before are unlinked: a sign-in
+with a provider that verified it, on an account without a password or without the password confirming it, unlinks
+every other provider account of the user and signs out every session, and a password reset unlinks every provider
+account (and marks the address verified). A user who linked a Facebook or Microsoft account before verifying the
+address through the account routes keeps it. A provider of an
 application (`createOAuth2Plugin`) returns `emailVerified` from its `extractUserInfo`, unverified when left out.
 
 ### Connected accounts

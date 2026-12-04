@@ -496,7 +496,18 @@ export class AuthService {
       // The provider verified the address, and ownership of the local account was proven by the password whenever it
       // had one, so an address that was never verified locally is settled by this sign-in
       if (emailVerified && !authUser.verifiedEmail) {
-        await this.updateAuthUser(authUser.id, { verifiedEmail: true });
+        // Without the password, the owner of the address claims an account someone else may have created with it: the
+        // provider accounts linked without a proof of the address and the sessions are ended
+        if (!passwordRequired) {
+          await this._oauth2Service?.unlinkConnectedAccounts(authUser, {
+            source: authSource,
+            providerAccountId
+          });
+        }
+        await this.updateAuthUser(authUser.id, {
+          verifiedEmail: true,
+          ...(passwordRequired ? {} : { logoutAt: new Date() })
+        });
       }
     }
 
