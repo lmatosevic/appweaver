@@ -55,7 +55,7 @@ registerRoute(
           },
           { locale: req.query.locale }
         );
-        countView(post.id);
+        countView(post);
 
         return reply.type(templateContentType(name)).send(html);
       }
