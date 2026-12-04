@@ -20,7 +20,6 @@ import { injectService, inject, runAs } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import {
   matchesWhere,
-  projectRecord,
   queryFilterWhere,
   resourceAuthService
 } from '@appweaver/data';
@@ -51,6 +50,7 @@ import {
 } from '../types';
 import { hasAccess } from '../utils/access';
 import { loadAuthUser } from '../utils/auth-user';
+import { subscriberRecord } from '../utils/event-record';
 import { resourceEventActions } from '../utils/resource-events';
 import { validatePayload } from '../utils/validate';
 import { realtimeMetrics } from '../utils/telemetry';
@@ -1317,9 +1317,9 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       return;
     }
 
-    // The access of a user to a resource event is checked once per event
+    // The access of a user to a resource event and its record are computed once per event and user
     const access = new Map<string, Promise<boolean>>();
-    let projected: Record<string, unknown> | undefined;
+    const records = new Map<string, Promise<unknown>>();
 
     await Promise.all(
       [...subscribers].map(async ([subscription, connection]) => {
@@ -1348,15 +1348,10 @@ export class RealtimeGateway implements OnReady, OnDestroy {
               return;
             }
 
-            projected ??= {
-              model: event.model,
-              action: event.action,
-              current: projectRecord(event.model, event.current),
-              ...(event.previous !== undefined
-                ? { previous: projectRecord(event.model, event.previous) }
-                : {})
-            };
-            data = projected;
+            if (!records.has(userKey)) {
+              records.set(userKey, this.eventRecord(connection.user, event));
+            }
+            data = await records.get(userKey);
           } else if (subscription.kind === 'channel') {
             const deliverFn = subscription.definition.config.deliver;
             if (
@@ -1415,6 +1410,25 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     }
     connection.send(message);
     realtimeMetrics.events(message.channel, 'delivered');
+  }
+
+  /**
+   * The data of a resource event for a user, its records holding only the related records the user may read.
+   *
+   * @internal
+   */
+  private eventRecord(
+    user: AuthUser | null,
+    event: ResourceEventMessage
+  ): Promise<unknown> {
+    return runAs(user, async () => ({
+      model: event.model,
+      action: event.action,
+      current: await subscriberRecord(event.model, event.current),
+      ...(event.previous !== undefined
+        ? { previous: await subscriberRecord(event.model, event.previous) }
+        : {})
+    }));
   }
 
   /** @internal */

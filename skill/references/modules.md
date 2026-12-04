@@ -320,13 +320,13 @@ The same values as environment variables: `STORAGE_PROVIDER=gcs`, `STORAGE_GCS_B
 The jobs keeping the data in shape run once per cluster on their schedule, registered with `defineMaintenanceJob` of
 `@appweaver/core` by the framework or by a module or the application:
 
-| Job                   | Module | Deletes                                                                                  | Schedule |
-| --------------------- | ------ | ---------------------------------------------------------------------------------------- | -------- |
-| `auditRetention`      | data   | The audit log entries older than the retention of their category (`audit.retention`)     | `1h`     |
-| `timeseriesRetention` | data   | The time series points older than the retention of their model (the `database` provider) | `1h`     |
-| `fileVersionsPrune`   | data   | The file versions older than the `maxAge` of their field                                 | `1h`     |
-| `oneTimeTokens`       | data   | The expired one-time tokens of the `database` security store                             | `1h`     |
-| `softDeletePurge`     | data   | The records soft deleted longer ago than the `softDelete.purgeAfter` of their model      | `1d`     |
+| Job                   | Module | Deletes                                                                                   | Schedule |
+|-----------------------|--------|-------------------------------------------------------------------------------------------|----------|
+| `auditRetention`      | data   | The audit log entries older than the retention of their category (`audit.retention`)      | `1h`     |
+| `timeseriesRetention` | data   | The time series points older than the retention of their model (the `database` provider)  | `1h`     |
+| `fileVersionsPrune`   | data   | The file versions older than the `maxAge` of their field                                  | `1h`     |
+| `oneTimeTokens`       | data   | The expired one-time tokens of the `database` security store                              | `1h`     |
+| `softDeletePurge`     | data   | The records soft deleted longer ago than the `softDelete.purgeAfter` of their model        | `1d`     |
 
 A job runs only when it applies (the audit log enabled with a retention, a model with a `purgeAfter`, ...), on a
 timer for an interval, or as a job of the `Scheduler` (`@appweaver/cron`) for a cron expression, and takes a lock of

@@ -1,8 +1,12 @@
 import { Type } from 'typebox';
 import { configOverrides, Events } from '@appweaver/common';
-import { inject } from '@appweaver/core';
+import { currentAuthUser, inject, runAs } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
-import { createModel } from '@appweaver/data';
+import {
+  arePoliciesSkipped,
+  createModel,
+  withoutPolicies
+} from '@appweaver/data';
 import { linkModels, resetContext } from '@appweaver/testing';
 import { createRealtimeAction } from '../../action';
 import { createChannel } from '../../channel';
@@ -562,6 +566,91 @@ describe('realtime routes', () => {
       );
       expect(actions(anonymous)).toEqual(['update']);
       expect(actions(adminSocket)).toEqual(['create', 'update', 'delete']);
+    });
+
+    test('delivers each subscriber the related records it may read', async () => {
+      resetContext();
+      createModel({
+        name: 'Tag',
+        scalars: { label: { type: 'string' }, internal: { type: 'boolean' } }
+      });
+      createModel({
+        name: 'Post',
+        scalars: { title: { type: 'string' }, ownerId: { type: 'int' } },
+        relations: { tags: { model: 'Tag', type: 'many' } }
+      } as never);
+      linkModels();
+      exposePost({ actions: ['update'] });
+      // Only the admin reads the internal tags
+      context.resource.services.set('Tag', {
+        inclusionRestrictions: async () =>
+          currentAuthUser()?.id === admin.id ? {} : { internal: false }
+      } as never);
+      app = await startRealtimeServer();
+      await app.gateway.onReady();
+      const socket = await connect();
+      const adminSocket = await connect(admin);
+      for (const subscriber of [socket, adminSocket]) {
+        subscriber.send({
+          type: 'subscribe',
+          id: 'p',
+          channel: 'resource:Post'
+        });
+        await subscriber.next((m) => m.id === 'p');
+      }
+
+      // Written by the admin
+      runAs(admin as never, () =>
+        inject(Events).emitResourceEvent('Post', 'update', {
+          current: {
+            id: 1,
+            title: 'A',
+            ownerId: 1,
+            tags: [
+              { id: 1, label: 'news', internal: false },
+              { id: 2, label: 'draft', internal: true }
+            ]
+          }
+        })
+      );
+      const tags = async (subscriber: TestSocket) =>
+        (await subscriber.next((m) => m.type === 'event')).data.current.tags;
+
+      expect(await tags(socket)).toEqual([
+        { id: 1, label: 'news', internal: false }
+      ]);
+      expect(await tags(adminSocket)).toHaveLength(2);
+    });
+
+    test('checks the access of an event written without the policies', async () => {
+      exposePost({ actions: ['create'] });
+      context.resource.services.set('Post', {
+        checkEventAccess: async (event: any) =>
+          arePoliciesSkipped() ||
+          event.current.ownerId === currentAuthUser()?.id
+      } as never);
+      app = await startRealtimeServer();
+      await app.gateway.onReady();
+      const socket = await connect();
+      socket.send({ type: 'subscribe', id: 'p', channel: 'resource:Post' });
+      await socket.next((m) => m.id === 'p');
+
+      runAs(admin as never, () =>
+        withoutPolicies(() => {
+          const events = inject(Events);
+          events.emitResourceEvent('Post', 'create', {
+            current: { id: 1, title: 'theirs', ownerId: 99 }
+          });
+          events.emitResourceEvent('Post', 'create', {
+            current: { id: 2, title: 'mine', ownerId: 1 }
+          });
+        })
+      );
+      const event = await socket.next((m) => m.type === 'event');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(event.data.current.title).toBe('mine');
+      expect(socket.messages.filter((m) => m.type === 'event')).toHaveLength(1);
     });
 
     test('refuses the channels of the events a model does not expose', async () => {

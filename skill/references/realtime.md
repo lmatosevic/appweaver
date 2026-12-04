@@ -85,7 +85,11 @@ users reading it through the API receive it, while the write routes keep their o
 The model exposes `resource:Product` (every action the user has the access of, refused when none) and
 `resource:Product.<action>`. The event data is `{ model, action, current, previous? }`, the records the service
 returned to the request (the same virtual field values, relation counts and hidden soft deleted relations), without
-the hidden fields or anything the `find` response schema does not declare, relations included. A subscription `filter` in the query filter syntax of the routes (`{ status: 'open', total: { _gt: 100 } }`)
+the hidden fields or anything the `find` response schema does not declare, relations included. The relations are
+restricted for each subscriber, as it: a related record the `readRestrictions` of its model's policy hide from the
+subscriber is left out of a list and `null` as a single relation (also when only the database could match them, i.e. a
+relation filter), and the count of a relation whose model restricts the subscriber is left out, since it was counted
+for the writer. A subscription `filter` in the query filter syntax of the routes (`{ status: 'open', total: { _gt: 100 } }`)
 is matched against the scalar fields of `current`; a relation filter matches nothing.
 
 ### The `events` policy

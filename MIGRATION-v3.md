@@ -582,6 +582,10 @@ writes of the audit log run in the root context (`runInRootContext` of `@appweav
 they could run as the request that sent the job or started the queue, with its user and its transaction. A driver of a
 module package creates its timers in `runInRootContext(fn)` too, which the queue and pub/sub contract suites check.
 
+`runAs(user, fn)` applies the policies of its user even inside `withoutPolicies`, which no longer reaches into it, and
+the record of a resource event is computed for each subscriber: its relations hold only the related records the
+subscriber may read, never the ones the writer read. `runAsSystem(fn)` runs a function as the application.
+
 ## 14b. Included relations follow the policy of their model
 
 **What changed** (V3-DATA-12, F57): a relation a response includes (`output.type: 'always'` or `'single'`) reads only

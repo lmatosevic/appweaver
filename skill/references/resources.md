@@ -1977,7 +1977,9 @@ The policies apply to the calls of a request (HTTP, realtime, MCP) and to the ca
 application's own calls, outside of a request and of `runAs` (a queue worker, a scheduled job, a seeder, a task, a
 test calling a service), run as the system: the access checks, the read and write restrictions and the file checks are
 skipped (`isSystemCall()` of `@appweaver/core`), so a policy receives a `null` user only for an anonymous request, or
-for `runAs(null, fn)`. To apply the policies of a user in a job, run it with `runAs(user, fn)`.
+for `runAs(null, fn)`. To apply the policies of a user in a job, run it with `runAs(user, fn)`, which applies them
+even inside `withoutPolicies`, and `runAsSystem(fn)` of `@appweaver/core` runs a function as the application again,
+outside of the auth context of the call.
 
 Inside a request, code acting on behalf of the system rather than the requesting user, such as a custom flow, runs
 resource and file service calls with `withoutPolicies`. The service hooks, validation, events, and cache invalidation
@@ -1993,8 +1995,9 @@ const pending = await withoutPolicies(() =>
 );
 ```
 
-The internal access covers every call made while the function runs, including the calls made by the service hooks.
-`arePoliciesSkipped()` tells whether the current call runs with it, or as the system.
+The internal access covers every call made while the function runs, including the calls made by the service hooks,
+until a `runAs(user, fn)` inside it. `arePoliciesSkipped()` tells whether the current call runs with it, or as the
+system. Both are exported by `@appweaver/core` too.
 
 ---
 

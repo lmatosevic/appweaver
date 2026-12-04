@@ -345,7 +345,9 @@ lost (`refresh`). Redeeming a ticket loads the user as it is now (`utils/auth-us
 event reaches a user when `ResourceService.checkEventAccess` passes as that user: the `events` callback of
 the policy, or the `checkAccess` of a `find` and the `readRestrictions` matched in memory (`matchesWhere` of
 `data/resource/utils/where-util.ts`), with a `count` of the database for a relation filter: one query per event and
-distinct subscribed user, a known cost left to the `events` callback of a busy model. The protocol, the close codes and
+distinct subscribed user, a known cost left to the `events` callback of a busy model. The record of an event is
+computed once per distinct subscribed user too, as that user (`utils/event-record.ts`): its relations restricted by the
+`inclusionRestrictions` of their models, never the ones of the writer. The protocol, the close codes and
 the client are documented in `skill/references/realtime.md`.
 
 A stream checks a subscriber once, when it subscribes (and on a `refresh`), never per chunk: a chunk is encoded once
