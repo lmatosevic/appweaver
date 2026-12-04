@@ -2001,6 +2001,25 @@ The internal access covers every call made while the function runs, including th
 until a `runAs(user, fn)` inside it. `arePoliciesSkipped()` tells whether the current call runs with it, or as the
 system. Both are exported by `@appweaver/core` too.
 
+A test calling a service directly is the application's own call, so it skips the policies too. A test file of the
+policies calls `runTestsAsAnonymous()` of `@appweaver/testing` once at its top level: every `test` and `it` (with
+`.only`, `.skip` and `.each`) then runs as an anonymous request (`runAs(null, ...)`), a test sets its user with
+`runAs(user, fn)`, and one of the application's own calls runs it in `runAsSystem(fn)`.
+
+```ts
+import { injectService, runAs } from '@appweaver/core';
+import { runTestsAsAnonymous } from '@appweaver/testing';
+
+runTestsAsAnonymous();
+
+const admin = { id: 1, email: 'admin@example.com', roles: [adminRole] };
+
+test('hides the drafts from an anonymous user', async () => {
+  await expect(injectService('Post').query({})).resolves.toMatchObject({ total: 1 });
+  await expect(runAs(admin, () => injectService('Post').query({}))).resolves.toMatchObject({ total: 2 });
+});
+```
+
 ---
 
 ## Extending a model defined elsewhere

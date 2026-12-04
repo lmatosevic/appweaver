@@ -575,7 +575,8 @@ readRestrictions: (user) => (user ? null : { status: 'Published' });
 ```
 
 **Steps**: drop the checks of the request scope from the policies. A job that should act as a user runs with
-`runAs(user, fn)`, and a test of a policy calls the service in `runAs(user, fn)` or `runAs(null, fn)`.
+`runAs(user, fn)`, and a test of a policy calls the service in `runAs(user, fn)` or `runAs(null, fn)`, or runs every
+test of its file as an anonymous request with `runTestsAsAnonymous()` of `@appweaver/testing`.
 
 A job of the `memory` queue, a message of the `memory` or `redis` pub/sub, a tick of the `cron` scheduler and the
 writes of the audit log run in the root context (`runInRootContext` of `@appweaver/core`), so a system call: before,
