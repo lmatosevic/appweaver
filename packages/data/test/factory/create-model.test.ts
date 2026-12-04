@@ -192,6 +192,22 @@ describe('create-model', () => {
       );
     });
 
+    test('rejects a scalar of an unknown type, naming it', () => {
+      expect(() =>
+        createModel({
+          name: 'Employee',
+          scalars: { salary: { type: 'integer' as never } }
+        })
+      ).toThrow(
+        expect.objectContaining({
+          code: ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining(
+            "Scalar 'Employee.salary' has the unknown type 'integer'"
+          )
+        })
+      );
+    });
+
     test('leaves a hidden nullable json scalar out of the inputs and outputs', () => {
       const model = createModel({
         name: 'Post',

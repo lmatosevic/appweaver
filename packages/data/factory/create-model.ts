@@ -1,5 +1,6 @@
 import { TObject, TProperties, TSchema, Type } from 'typebox';
 import {
+  FieldType,
   AnyJson,
   AuditFields,
   callerSource,
@@ -245,6 +246,7 @@ function viewModelConfig(
 }
 
 function validateModelConfig(config: ResourceModelConfig): void {
+  validateScalarTypes(config);
   validateSeries(config);
   validateGeo(config);
   validateFileVersions(config);
@@ -281,6 +283,33 @@ function normalizeRelations(config: ResourceModelConfig): ResourceModelConfig {
   }
 
   return { ...config, relations };
+}
+
+const SCALAR_TYPES: FieldType[] = [
+  'string',
+  'int',
+  'bigInt',
+  'float',
+  'boolean',
+  'dateTime',
+  'json',
+  'enum'
+];
+
+/**
+ * Checks the type of every scalar of a model, so a misspelled one (`integer`) fails with its name.
+ *
+ * @throws {ConfigurationError} For a scalar of an unknown type.
+ */
+function validateScalarTypes(config: ResourceModelConfig): void {
+  for (const [field, scalar] of Object.entries(config.scalars ?? {})) {
+    if (!SCALAR_TYPES.includes(scalar.type)) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `Scalar '${config.name}.${field}' has the unknown type '${scalar.type}', one of ${SCALAR_TYPES.join(', ')}`
+      );
+    }
+  }
 }
 
 const SERIES_RESERVED_NAMES = ['time', 'resourceId'];
