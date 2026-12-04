@@ -92,6 +92,7 @@ import {
   ColumnTypes,
   compileWhere,
   mapAggregateRow,
+  PERIOD,
   PeriodResult
 } from './utils/aggregate-sql-util';
 import {
@@ -1982,7 +1983,7 @@ export abstract class ResourceService<
     const rows = await this._db
       .client()
       .$queryRaw<Record<string, unknown>[]>(statement.sql);
-    const byPeriod = new Map(rows.map((row) => [Number(row.b), row]));
+    const byPeriod = new Map(rows.map((row) => [Number(row[PERIOD]), row]));
     const result = (index: number) =>
       mapAggregateRow(byPeriod.get(index), operations, statement.columns);
     const total = result(-1);

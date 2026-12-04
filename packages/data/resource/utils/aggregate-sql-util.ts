@@ -26,6 +26,10 @@ const COMPILED_TYPES = new Set([
   'DateTime'
 ]);
 
+/** The columns of the period and of the record count of a row, starting with underscores where a field name cannot. */
+export const PERIOD = '__b';
+const COUNT = '__n';
+
 const TRUE = raw('1=1');
 const FALSE = raw('1=0');
 const COMPARISONS: Record<string, string> = {
@@ -122,7 +126,7 @@ export function compileWhere(
       if (!type || !COMPILED_TYPES.has(type)) {
         return undefined;
       }
-      part = compileField(dialect.quote(key), condition, dialect);
+      part = compileField(dialect.quote(key), condition, dialect, type);
     }
 
     if (!part) {
@@ -137,7 +141,7 @@ export function compileWhere(
 /**
  * Builds the statement aggregating a model in one pass: the rows of the `where` grouped by period, with a `CASE` tree
  * over the starts of the periods, the whole range in a row of its own, and the `first` and `last` values taken with
- * window functions. Its rows hold the period (`b`, `-1` for the whole range), the record count (`n`), and a column
+ * window functions. Its rows hold the period (`__b`, `-1` for the whole range), the record count (`__n`), and a column
  * `<operator>__<field>` per selected operation.
  *
  * @param {AggregateDialect} dialect - The SQL dialect.
@@ -164,9 +168,10 @@ export function aggregateStatement(
   const date = q(dateField);
   const id = q('id');
 
-  const bucket = periods.length > 1 ? bucketCase(date, periods) : raw('0');
-  const source = sqltag`SELECT ${bucket} AS ${raw(q('b'))}, ${raw(
-    [`${date} AS ${q('d__')}`, `${id} AS ${q('i__')}`, ...fields.map(q)].join(
+  const bucket =
+    periods.length > 1 ? bucketCase(dialect, date, periods) : raw('0');
+  const source = sqltag`SELECT ${bucket} AS ${raw(q(PERIOD))}, ${raw(
+    [`${date} AS ${q('__d')}`, `${id} AS ${q('__i')}`, ...fields.map(q)].join(
       ', '
     )
   )} FROM ${raw(dialect.table(table))} WHERE ${where}`;
@@ -175,10 +180,10 @@ export function aggregateStatement(
     ? raw(
         `, ${q('s')} AS (SELECT ${q('s0')}.*, ` +
           [
-            `ROW_NUMBER() OVER (PARTITION BY ${q('b')} ORDER BY ${q('d__')} ASC, ${q('i__')} ASC) AS ${q('rf__')}`,
-            `ROW_NUMBER() OVER (PARTITION BY ${q('b')} ORDER BY ${q('d__')} DESC, ${q('i__')} DESC) AS ${q('rl__')}`,
-            `ROW_NUMBER() OVER (ORDER BY ${q('d__')} ASC, ${q('i__')} ASC) AS ${q('tf__')}`,
-            `ROW_NUMBER() OVER (ORDER BY ${q('d__')} DESC, ${q('i__')} DESC) AS ${q('tl__')}`
+            `ROW_NUMBER() OVER (PARTITION BY ${q(PERIOD)} ORDER BY ${q('__d')} ASC, ${q('__i')} ASC) AS ${q('__rf')}`,
+            `ROW_NUMBER() OVER (PARTITION BY ${q(PERIOD)} ORDER BY ${q('__d')} DESC, ${q('__i')} DESC) AS ${q('__rl')}`,
+            `ROW_NUMBER() OVER (ORDER BY ${q('__d')} ASC, ${q('__i')} ASC) AS ${q('__tf')}`,
+            `ROW_NUMBER() OVER (ORDER BY ${q('__d')} DESC, ${q('__i')} DESC) AS ${q('__tl')}`
           ].join(', ') +
           ` FROM ${q('s0')})`
       )
@@ -187,7 +192,7 @@ export function aggregateStatement(
 
   const select = (total: boolean) =>
     [
-      `COUNT(*) AS ${q('n')}`,
+      `COUNT(*) AS ${q(COUNT)}`,
       ...aggregateColumns(dialect, operations, columns),
       ...boundaryColumns(dialect, operations, total)
     ].join(', ');
@@ -195,12 +200,12 @@ export function aggregateStatement(
   const perPeriod =
     periods.length > 1
       ? raw(
-          `SELECT ${q('b')} AS ${q('b')}, ${select(false)} FROM ${from} GROUP BY ${q('b')} UNION ALL `
+          `SELECT ${q(PERIOD)} AS ${q(PERIOD)}, ${select(false)} FROM ${from} GROUP BY ${q(PERIOD)} UNION ALL `
         )
       : empty;
 
   return sqltag`WITH ${raw(q('s0'))} AS (${source})${numbered} ${perPeriod}${raw(
-    `SELECT -1 AS ${q('b')}, ${select(true)} FROM ${from}`
+    `SELECT -1 AS ${q(PERIOD)}, ${select(true)} FROM ${from}`
   )}`;
 }
 
@@ -223,7 +228,7 @@ export function mapAggregateRow(
   const read = (operator: string, field: string) => {
     const value = row?.[`${operator}__${field}`];
     if (operator === 'count') {
-      return field === '_all' ? Number(row?.n ?? 0) : Number(value ?? 0);
+      return field === '_all' ? Number(row?.[COUNT] ?? 0) : Number(value ?? 0);
     }
     if (value === null || value === undefined) {
       return null;
@@ -253,13 +258,15 @@ export function mapAggregateRow(
 function compileField(
   column: string,
   condition: unknown,
-  dialect: AggregateDialect
+  dialect: AggregateDialect,
+  type: string,
+  insensitive = false
 ): Sql | undefined {
   if (condition === null) {
     return raw(`${column} IS NULL`);
   }
   if (!isCondition(condition)) {
-    return sqltag`${raw(column)} = ${condition}`;
+    return comparison(column, '=', condition, type, insensitive);
   }
 
   const { mode, ...operators } = condition;
@@ -268,6 +275,7 @@ function compileField(
       return undefined;
     }
   }
+  const lower = mode === 'insensitive';
 
   const parts: Sql[] = [];
   for (const [operator, value] of Object.entries(operators)) {
@@ -277,32 +285,37 @@ function compileField(
     let part: Sql | undefined;
     switch (operator) {
       case 'equals':
-        part = compileField(column, value, dialect);
+        part = compileField(column, value, dialect, type, lower);
         break;
       case 'not':
         part =
           value === null
             ? raw(`${column} IS NOT NULL`)
             : isCondition(value)
-              ? negate(compileField(column, { mode, ...value }, dialect))
-              : sqltag`${raw(column)} <> ${value}`;
+              ? negate(compileField(column, { mode, ...value }, dialect, type))
+              : comparison(column, '<>', value, type, lower);
         break;
       case 'in':
-      case 'notIn':
+      case 'notIn': {
         if (!isArray(value)) {
           return undefined;
         }
-        part = value.length
-          ? sqltag`${raw(column)} ${raw(operator === 'in' ? 'IN' : 'NOT IN')} (${join(value)})`
+        const values = value.map((item) => fieldValue(item, type, lower));
+        if (values.some((item) => item === undefined)) {
+          return undefined;
+        }
+        part = values.length
+          ? sqltag`${raw(lower ? `LOWER(${column})` : column)} ${raw(operator === 'in' ? 'IN' : 'NOT IN')} (${join(values)})`
           : operator === 'in'
             ? FALSE
             : TRUE;
         break;
+      }
       default:
         if (COMPARISONS[operator]) {
-          part = sqltag`${raw(column)} ${raw(COMPARISONS[operator])} ${value}`;
+          part = comparison(column, COMPARISONS[operator], value, type, lower);
         } else if (LIKE_PATTERNS[operator] && typeof value === 'string') {
-          const like = mode === 'insensitive' ? 'ILIKE' : 'LIKE';
+          const like = lower ? 'ILIKE' : 'LIKE';
           part = sqltag`${raw(column)} ${raw(like)} ${LIKE_PATTERNS[operator](value)}`;
         }
     }
@@ -312,6 +325,46 @@ function compileField(
     parts.push(part);
   }
   return conjunction(parts);
+}
+
+/** A comparison of a column with a value, both lowered for an insensitive one. */
+function comparison(
+  column: string,
+  operator: string,
+  value: unknown,
+  type: string,
+  insensitive: boolean
+): Sql | undefined {
+  const bound = fieldValue(value, type, insensitive);
+  return (
+    bound &&
+    sqltag`${raw(insensitive ? `LOWER(${column})` : column)} ${raw(operator)} ${bound}`
+  );
+}
+
+/**
+ * The SQL of a value compared with a column: a date of a `DateTime` column bound as a `Date`, so the driver writes it
+ * as the column stores it (a text would be compared as a text, its offset ignored), and an insensitive text lowered.
+ * Undefined for a value the column cannot hold, left to Prisma.
+ */
+function fieldValue(
+  value: unknown,
+  type: string,
+  insensitive: boolean
+): Sql | undefined {
+  if (type === 'DateTime') {
+    const date =
+      value instanceof Date
+        ? value
+        : typeof value === 'string'
+          ? new Date(value)
+          : undefined;
+    return date && !isNaN(date.getTime()) ? sqltag`${date}` : undefined;
+  }
+  if (insensitive) {
+    return typeof value === 'string' ? sqltag`LOWER(${value})` : undefined;
+  }
+  return sqltag`${value}`;
 }
 
 /** Whether a value is a condition object, not a value such as a `Date` or a `Decimal`. */
@@ -337,15 +390,24 @@ function conjunction(parts: Sql[]): Sql {
 /**
  * The index of the period of a date: a `CASE` over groups of about the square root of the periods, each a `CASE`
  * over its periods, so a row is compared with tens of starts for a thousand periods, and nested two levels only, the
- * limit of SQL Server being ten.
+ * limit of SQL Server being ten. The starts are bound, but written on SQL Server, whose 2,100 parameters a thousand
+ * periods and a filter would exceed.
  */
-function bucketCase(date: string, periods: AggregationRange[]): Sql {
+function bucketCase(
+  dialect: AggregateDialect,
+  date: string,
+  periods: AggregationRange[]
+): Sql {
+  const start = (value: Date): Sql =>
+    dialect.type === DatabaseType.SQLServer
+      ? raw(`CAST('${value.toISOString().replace('Z', '')}' AS DATETIME2)`)
+      : sqltag`${value}`;
   const size = Math.ceil(Math.sqrt(periods.length));
   const groups: Sql[] = [];
-  for (let start = 0; start < periods.length; start += size) {
+  for (let first = 0; first < periods.length; first += size) {
     const indexes = periods
-      .slice(start, start + size)
-      .map((_, offset) => start + offset);
+      .slice(first, first + size)
+      .map((_, offset) => first + offset);
     const last = indexes[indexes.length - 1];
     const group =
       indexes.length > 1
@@ -354,13 +416,15 @@ function bucketCase(date: string, periods: AggregationRange[]): Sql {
               .slice(0, -1)
               .map(
                 (index) =>
-                  sqltag`WHEN ${raw(date)} < ${periods[index + 1].from} THEN ${raw(String(index))}`
+                  sqltag`WHEN ${raw(date)} < ${start(periods[index + 1].from)} THEN ${raw(String(index))}`
               ),
             ' '
           )} ELSE ${raw(String(last))} END`
         : raw(String(last));
     const end = periods[last + 1]?.from;
-    groups.push(end ? sqltag`WHEN ${raw(date)} < ${end} THEN ${group}` : group);
+    groups.push(
+      end ? sqltag`WHEN ${raw(date)} < ${start(end)} THEN ${group}` : group
+    );
   }
   if (groups.length === 1) {
     return groups[0];
@@ -421,7 +485,7 @@ function boundaryColumns(
 ): string[] {
   const q = dialect.quote;
   return (['first', 'last'] as const).flatMap((operator) => {
-    const rank = q(`${total ? 't' : 'r'}${operator === 'first' ? 'f' : 'l'}__`);
+    const rank = q(`__${total ? 't' : 'r'}${operator === 'first' ? 'f' : 'l'}`);
     return operations[operator].map(
       (field) =>
         `MAX(CASE WHEN ${rank} = 1 THEN ${q(field)} END) AS ${q(`${operator}__${field}`)}`

@@ -1,4 +1,3 @@
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -18,6 +17,7 @@ import {
   FullTextService,
   isFullTextSearch
 } from '../../search/full-text-service';
+import { rawClientDir } from '../support/raw-client';
 
 // Inside the repository, so a generated client resolves the Prisma runtime
 const dir = path.join(process.cwd(), 'temp', `fts-${process.pid}`);
@@ -66,22 +66,6 @@ function declareModel(
   );
 }
 
-/** The Prisma client of a database type: the one of data on SQLite, otherwise one generated without any model. */
-function clientDir(type: DatabaseType): string {
-  if (type === DatabaseType.Sqlite) {
-    return path.join(__dirname, '../../prisma/client');
-  }
-  const output = path.join(dir, type, 'client');
-  const schemaPath = path.join(dir, type, 'schema.prisma');
-  fs.mkdirSync(path.dirname(schemaPath), { recursive: true });
-  fs.writeFileSync(
-    schemaPath,
-    `datasource db {\n  provider = "${type}"\n}\n\ngenerator client {\n  provider = "prisma-client"\n  output = "${output.replace(/\\/g, '/')}"\n}\n`
-  );
-  execSync(`npx prisma generate --schema "${schemaPath}"`, { stdio: 'ignore' });
-  return output;
-}
-
 /**
  * Runs the full-text search on a database: SQLite always, the others when their URL is set
  * (`FULLTEXT_TEST_POSTGRES_URL`, `FULLTEXT_TEST_MYSQL_URL`, `FULLTEXT_TEST_SQLSERVER_URL`, a SQL Server with the
@@ -126,7 +110,7 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
       configOverrides.DATABASE_URL = url!;
       configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH = path.relative(
         process.cwd(),
-        clientDir(type)
+        rawClientDir(dir, type)
       );
       resetContext();
       db = new PrismaDatabase();
