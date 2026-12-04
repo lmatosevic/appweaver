@@ -6,6 +6,44 @@ import { ClientError } from '../../errors';
 
 export type RequestOptions<T = any> = FetchOptions<T>;
 
+// A parameter of a header value: its name, and its token or quoted string value
+const PARAMETER = /;\s*([^\s=;]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g;
+
+/**
+ * Reads the file name of a `Content-Disposition` header value of RFC 6266: the RFC 8187 `filename*` when it decodes,
+ * otherwise the `filename`, unquoted.
+ */
+function dispositionFileName(header: string | null): string | undefined {
+  const parameters = new Map<string, string>();
+  for (const [, name, value] of header?.matchAll(PARAMETER) ?? []) {
+    parameters.set(name.toLowerCase(), value.trim());
+  }
+
+  const extended = parameters
+    .get('filename*')
+    ?.match(/^([\w!#$%&+^`{}~-]+)'[^']*'(.*)$/);
+  if (extended) {
+    const [, charset, encoded] = extended;
+    try {
+      if (/^utf-8$/i.test(charset)) {
+        return decodeURIComponent(encoded);
+      }
+      if (/^iso-8859-1$/i.test(charset)) {
+        return encoded.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+          String.fromCharCode(parseInt(hex, 16))
+        );
+      }
+    } catch {
+      // A malformed encoding falls back to the plain name
+    }
+  }
+
+  const plain = parameters.get('filename');
+  return plain?.startsWith('"')
+    ? plain.slice(1, -1).replace(/\\(.)/g, '$1')
+    : plain || undefined;
+}
+
 export abstract class BaseModule {
   protected constructor(private readonly _client: BaseClientInterface) {}
 
@@ -43,10 +81,8 @@ export abstract class BaseModule {
     defaultName: string = 'unknown'
   ): FileDataResponse {
     const fileName =
-      response.headers
-        .get('Content-Disposition')
-        ?.split('filename=')[1]
-        ?.replace(/"/g, '') ?? defaultName;
+      dispositionFileName(response.headers.get('Content-Disposition')) ??
+      defaultName;
 
     const length = response.headers.get('Content-Length') ?? '0';
 
