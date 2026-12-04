@@ -138,7 +138,12 @@ export class JobResults<Data = any, Response = any> {
     const subscription = this._subscription;
     this._subscription = undefined;
     if (subscription && this._pubsub) {
-      await this._pubsub.unsubscribe(await subscription);
+      try {
+        await this._pubsub.unsubscribe(await subscription);
+      } catch (error) {
+        // A subscription that failed holds nothing to close
+        logger.debug(error, `Subscription to '${this._channel}' not closed`);
+      }
     }
   }
 

@@ -154,6 +154,26 @@ describe('job-results', () => {
       expect(unsubscribe).not.toHaveBeenCalled();
     });
 
+    test('closes while a subscription failing later is pending', async () => {
+      const subscribe = jest.fn(
+        () =>
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('down')), 10)
+          )
+      );
+      define(
+        { subscribe, unsubscribe: jest.fn(), publish: jest.fn() } as never,
+        PubSub
+      );
+      const results = new JobResults(queue.get('pending'), 'pending', {
+        timeout: 50
+      });
+
+      const waiting = results.wait(jest.fn());
+      await expect(results.close()).resolves.toBeUndefined();
+      await expect(waiting).rejects.toThrow('down');
+    });
+
     test('rejects when the job cannot be sent', async () => {
       const processor = queue.get('closed');
       const results = new JobResults(processor, 'closed');
