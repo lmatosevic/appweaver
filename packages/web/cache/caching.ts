@@ -137,7 +137,7 @@ export default fastifyPlugin((server: Server) => {
       return { encoding, payload: Buffer.from(stored.encoded, 'base64') };
     }
 
-    const payload = compressPayload(request, entry.payload, encoding);
+    const payload = await compressPayload(request, entry.payload, encoding);
     const ttl = (entry.expiresAt ?? 0) - Date.now();
     if (ttl > 0) {
       const variant: CacheVariant = {
@@ -176,7 +176,7 @@ export default fastifyPlugin((server: Server) => {
       !reply.hasHeader('content-encoding') &&
       responseEncoding(request, reply, Buffer.byteLength(payload));
     if (encoding) {
-      const compressed = compressPayload(request, payload, encoding);
+      const compressed = await compressPayload(request, payload, encoding);
       response = compressed;
       entry.encoding = encoding;
       entry.encoded = compressed.toString('base64');
