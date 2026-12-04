@@ -30,7 +30,7 @@ export function upgradeCommand(program: Command): void {
     )
     .option(
       '--tooling',
-      'Also upgrade the installed tooling packages (i.e. eslint, jest, prettier) to the versions of the target release.'
+      'Also upgrade the installed tooling packages outside @appweaver/tooling (i.e. @types/bun) to the versions of the target release.'
     )
     .option(
       '--no-skill',

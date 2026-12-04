@@ -703,7 +703,7 @@ is upgraded. The skill files are refreshed by `weaver skill sync` after the inst
 | Option                       | Description                                                                     | Default  |
 | ---------------------------- | ------------------------------------------------------------------------------- | -------- |
 | `--no-companions`            | Skip upgrading the companion packages                                           | upgraded |
-| `--tooling`                  | Also upgrade the tooling packages (`eslint`, `jest`, `prettier`, …)             | `false`  |
+| `--tooling`                  | Also upgrade the tooling packages outside `@appweaver/tooling` (`@types/bun`)   | `false`  |
 | `--no-skill`                 | Skip upgrading the AI agent skill files in agent dirs (`.claude`, `.agents`, …) | upgraded |
 | `--target-version <version>` | Version to upgrade the packages to                                              | `latest` |
 | `--dry-run`                  | Print the packages that would be upgraded without installing them               | `false`  |

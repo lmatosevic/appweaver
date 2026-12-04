@@ -97,7 +97,7 @@ weaver upgrade --target-version 1.2.3          # upgrade to a specific version
 weaver upgrade --no-skill                      # skip upgrading AI agent skill files (.claude, .agents, …)
 weaver upgrade --force                         # force upgrade despite peerDependency mismatches
 weaver upgrade --no-companions                 # skip the companion packages (prisma, typebox, typescript, …)
-weaver upgrade --tooling                       # also upgrade the tooling packages (eslint, jest, prettier, …)
+weaver upgrade --tooling                       # also upgrade @types/bun (eslint, jest, prettier come with @appweaver/tooling)
 weaver upgrade --dry-run                       # print the upgrades without installing them
 weaver skill sync                              # copy the installed @appweaver/skill into the agent directories
 ```

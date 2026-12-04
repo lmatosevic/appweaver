@@ -517,7 +517,7 @@ weaver upgrade [packages...] [options]
 | Option                       | Description                                                                           | Default  |
 |------------------------------|---------------------------------------------------------------------------------------|----------|
 | `--no-companions`            | Skip upgrading the companion packages (Prisma and its adapters, TypeBox, TypeScript). | upgraded |
-| `--tooling`                  | Also upgrade the tooling packages (ESLint, Jest, SWC, Prettier…).                     | false    |
+| `--tooling`                  | Also upgrade the tooling packages outside `@appweaver/tooling` (`@types/bun`).        | false    |
 | `--no-skill`                 | Skip upgrading AI agent skill files in agent directories (`.claude`, `.agents`, …).   | upgraded |
 | `--target-version <version>` | The version to upgrade the packages to.                                               | `latest` |
 | `--dry-run`                  | Print the packages that would be upgraded without installing them.                    | false    |
