@@ -1613,7 +1613,9 @@ export default createService({
 - The query keeps the `resource.textSearchMaxMatches` (1,000) most relevant matches, then applies the rest of the
   filter, the policy and the sort, so a broad search may miss records the filter and the policy would keep. Its count
   stops there too, answered with `totalCountExact: false` when the search reached the limit.
-- The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`), a GIN index of the
+- The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`, keyed by the
+  integer id, or by a table of the keys `<table>_fts_<hash>_keys` for a string id, whose `rowid` a table copy
+  renumbers), set up again when a Prisma migration redefining the table dropped its triggers, a GIN index of the
   `to_tsvector` of the fields on PostgreSQL, a `FULLTEXT` index on MySQL (the words shorter than `innodb_ft_min_token_size`,
   3 by default, and its stop words are not indexed), and a full-text index of the primary key on SQL Server, which
   needs the Full-Text Search feature installed and fills the index in the background, a new record matching a moment

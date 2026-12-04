@@ -6,6 +6,7 @@ import {
   DatabaseType,
   ErrorCode,
   FullTextSearchConfig,
+  idFieldType,
   isAppweaverError,
   isPlainObject,
   LIFECYCLE,
@@ -126,7 +127,8 @@ export class FullTextService implements OnInit {
           name,
           table: model?.config.tableName ?? name,
           fields: [...textSearch.fields],
-          language: textSearch.language
+          language: textSearch.language,
+          stringId: idFieldType(model?.config.id) === 'string'
         });
       }
     }
@@ -242,7 +244,11 @@ export class FullTextService implements OnInit {
         .map(({ name }) => name)
         .filter((name) => name && this._dialect.ownsIndex(model, name));
       const name = normalizeName(this._dialect.indexName(model));
-      if (existing.length === 1 && normalizeName(existing[0]) === name) {
+      if (
+        existing.length === 1 &&
+        normalizeName(existing[0]) === name &&
+        !(await this.missesParts(client, model))
+      ) {
         return false;
       }
       for (const statement of [
@@ -262,6 +268,25 @@ export class FullTextService implements OnInit {
       return run(this._db.client<any>());
     }
     return this._db.transaction(run, { timeout: SETUP_TIMEOUT });
+  }
+
+  /**
+   * Whether the index of a model lacks a part beside it, i.e. the triggers of SQLite a table redefinition of a Prisma
+   * migration dropped with the table.
+   *
+   * @internal
+   */
+  private async missesParts(
+    client: any,
+    model: FullTextModel
+  ): Promise<boolean> {
+    if (!this._dialect.missingParts) {
+      return false;
+    }
+    const missing: unknown[] = await client.$queryRaw(
+      this._dialect.missingParts(model)
+    );
+    return missing.length > 0;
   }
 
   /**

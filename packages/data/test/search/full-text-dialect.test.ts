@@ -2,6 +2,7 @@ import { DatabaseType } from '@appweaver/common';
 import {
   fullTextDialect,
   FullTextModel,
+  isFullTextTable,
   searchWords
 } from '../../search/full-text-dialect';
 
@@ -75,19 +76,56 @@ describe('full-text-dialect', () => {
       const statements = dialect.create(model);
 
       expect(statements[0]).toBe(
-        `CREATE VIRTUAL TABLE "${name}" USING fts5("title", "content", content='Post', content_rowid='rowid', tokenize='unicode61 remove_diacritics 2')`
+        `CREATE VIRTUAL TABLE "${name}" USING fts5("title", "content", content='Post', content_rowid='id', tokenize='unicode61 remove_diacritics 2')`
       );
       expect(statements.slice(1, 4).join('\n')).toContain(
-        `AFTER UPDATE ON "Post" BEGIN INSERT INTO "${name}" ("${name}", rowid, "title", "content") VALUES ('delete', old.rowid, old."title", old."content");`
+        `AFTER UPDATE ON "Post" BEGIN INSERT INTO "${name}" ("${name}", rowid, "title", "content") VALUES ('delete', old."id", old."title", old."content");`
       );
       expect(statements[4]).toBe(
         `INSERT INTO "${name}" ("${name}") VALUES ('rebuild')`
       );
-      expect(dialect.drop(model, name)).toHaveLength(4);
-      expect(dialect.match(model, ['split'], 5).values).toEqual([
-        '"split"*',
-        5
+      expect(dialect.drop(model, name)).toHaveLength(5);
+      const match = dialect.match(model, ['split'], 5);
+      expect(match.sql).toContain('SELECT f.rowid AS id FROM');
+      expect(match.values).toEqual(['"split"*', 5]);
+      expect(dialect.missingParts!(model).values).toEqual([
+        `${name}_ai`,
+        `${name}_ad`,
+        `${name}_au`,
+        'Post'
       ]);
+    });
+
+    test('keys the FTS5 table of a string id by a table of the keys on SQLite', () => {
+      const dialect = fullTextDialect(DatabaseType.Sqlite);
+      const keyed = { ...model, stringId: true };
+      const name = dialect.indexName(keyed);
+      const statements = dialect.create(keyed);
+
+      expect(name).not.toBe(dialect.indexName(model));
+      expect(isFullTextTable(name)).toBe(true);
+      expect(isFullTextTable(`${name}_keys`)).toBe(true);
+      expect(isFullTextTable(`${name}_docsize`)).toBe(true);
+      expect(isFullTextTable('Post_fts')).toBe(false);
+      expect(isFullTextTable('Post')).toBe(false);
+      expect(statements[0]).toBe(
+        `CREATE TABLE "${name}_keys" ("key" INTEGER PRIMARY KEY, "id" TEXT NOT NULL UNIQUE)`
+      );
+      expect(statements[1]).toBe(
+        `CREATE VIRTUAL TABLE "${name}" USING fts5("title", "content", tokenize='unicode61 remove_diacritics 2')`
+      );
+      expect(statements[2]).toContain(
+        `INSERT INTO "${name}_keys" ("id") VALUES (new."id");`
+      );
+      expect(statements.at(-1)).toBe(
+        `INSERT INTO "${name}" (rowid, "title", "content") SELECT k."key", t."title", t."content" FROM "Post" t JOIN "${name}_keys" k ON k."id" = t."id"`
+      );
+      expect(dialect.drop(keyed, name).at(-1)).toBe(
+        `DROP TABLE IF EXISTS "${name}_keys"`
+      );
+      expect(dialect.match(keyed, ['split'], 5).sql).toContain(
+        `SELECT k."id" AS id FROM`
+      );
     });
 
     test('adds a FULLTEXT index matched in boolean mode on MySQL', () => {

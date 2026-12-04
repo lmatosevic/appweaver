@@ -12,6 +12,8 @@ export type FullTextModel = {
   fields: string[];
   /** The text search configuration of PostgreSQL, and the language of the columns on SQL Server */
   language?: string;
+  /** Whether the primary key is a string, keyed on SQLite by a table of its own (an integer one keys the index) */
+  stringId?: boolean;
 };
 
 /** The SQL of the full-text index of a database. */
@@ -26,6 +28,9 @@ export type FullTextDialect = {
   create: (model: FullTextModel) => string[];
   /** The statements dropping a listed index of the model */
   drop: (model: FullTextModel, name: string) => string[];
+  /** Lists the parts of the index of the model missing beside it (the triggers of SQLite, which a table
+   * redefinition drops), each under `name`, the index being created again when one is */
+  missingParts?: (model: FullTextModel) => Sql;
   /** The ids of the records matching the words, the most relevant first */
   match: (model: FullTextModel, words: string[], limit: number) => Sql;
 };
@@ -98,45 +103,92 @@ const ownedName = (model: FullTextModel, name: string) =>
 // Unicode words without their diacritics, the same as the words the queries split
 const SQLITE_TOKENIZER = 'unicode61 remove_diacritics 2';
 
+/** The tables of SQLite a full-text index is made of: its FTS5 table, the shadow tables of FTS5 and the keys of the
+ * string ids. */
+const SQLITE_TABLE =
+  /_fts_[0-9a-f]{8}(?:_(?:data|idx|docsize|config|content|keys))?$/;
+
 /**
- * SQLite: an FTS5 table holding the text of the fields, its content read from the table by the `rowid`, kept in line
- * by triggers.
+ * Whether a table of SQLite is a part of a full-text index, which Prisma must leave alone.
+ *
+ * @param {string} name - The table name.
+ * @return {boolean} Whether it is one.
+ */
+export function isFullTextTable(name: string): boolean {
+  return SQLITE_TABLE.test(name);
+}
+
+/**
+ * SQLite: an FTS5 table holding the text of the fields, kept in line by triggers, keyed by the id. An integer id
+ * keys it directly (its content read from the table); a string id is keyed by the integer of a table of the keys,
+ * the `rowid` of a table without an integer primary key changing with a `VACUUM`.
  */
 const sqliteDialect: FullTextDialect = {
-  indexName: (model) => hashedName(model, SQLITE_TOKENIZER),
+  indexName: (model) =>
+    hashedName(model, SQLITE_TOKENIZER, model.stringId ? 'keys' : 'id'),
   listIndexes: (model) =>
     sqltag`SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%' AND name LIKE ${`${prefixOf(model)}%`}`,
   ownsIndex: (model, name) => ownedName(model, name),
   create: (model) => {
-    const fts = ansiQuote(sqliteDialect.indexName(model));
+    const name = sqliteDialect.indexName(model);
+    const fts = ansiQuote(name);
+    const keys = ansiQuote(`${name}_keys`);
     const table = ansiQuote(model.table);
     const columns = model.fields.map(ansiQuote).join(', ');
     const values = (row: string) =>
       model.fields.map((field) => `${row}.${ansiQuote(field)}`).join(', ');
-    const trigger = (suffix: string) =>
-      ansiQuote(`${sqliteDialect.indexName(model)}_${suffix}`);
-    const remove = `INSERT INTO ${fts} (${fts}, rowid, ${columns}) VALUES ('delete', old.rowid, ${values('old')});`;
-    const insert = `INSERT INTO ${fts} (rowid, ${columns}) VALUES (new.rowid, ${values('new')});`;
-    return [
-      `CREATE VIRTUAL TABLE ${fts} USING fts5(${columns}, content=${literal(model.table)}, content_rowid='rowid', tokenize=${literal(SQLITE_TOKENIZER)})`,
+    const trigger = (suffix: string) => ansiQuote(`${name}_${suffix}`);
+    const triggers = (remove: string, insert: string) => [
       `CREATE TRIGGER ${trigger('ai')} AFTER INSERT ON ${table} BEGIN ${insert} END`,
       `CREATE TRIGGER ${trigger('ad')} AFTER DELETE ON ${table} BEGIN ${remove} END`,
-      `CREATE TRIGGER ${trigger('au')} AFTER UPDATE ON ${table} BEGIN ${remove} ${insert} END`,
-      `INSERT INTO ${fts} (${fts}) VALUES ('rebuild')`
+      `CREATE TRIGGER ${trigger('au')} AFTER UPDATE ON ${table} BEGIN ${remove} ${insert} END`
+    ];
+    const options = `tokenize=${literal(SQLITE_TOKENIZER)}`;
+
+    if (!model.stringId) {
+      return [
+        `CREATE VIRTUAL TABLE ${fts} USING fts5(${columns}, content=${literal(model.table)}, content_rowid='id', ${options})`,
+        ...triggers(
+          `INSERT INTO ${fts} (${fts}, rowid, ${columns}) VALUES ('delete', old."id", ${values('old')});`,
+          `INSERT INTO ${fts} (rowid, ${columns}) VALUES (new."id", ${values('new')});`
+        ),
+        `INSERT INTO ${fts} (${fts}) VALUES ('rebuild')`
+      ];
+    }
+    const key = (row: string) =>
+      `(SELECT "key" FROM ${keys} WHERE "id" = ${row}."id")`;
+    return [
+      `CREATE TABLE ${keys} ("key" INTEGER PRIMARY KEY, "id" TEXT NOT NULL UNIQUE)`,
+      `CREATE VIRTUAL TABLE ${fts} USING fts5(${columns}, ${options})`,
+      ...triggers(
+        `DELETE FROM ${fts} WHERE rowid = ${key('old')}; DELETE FROM ${keys} WHERE "id" = old."id";`,
+        `INSERT INTO ${keys} ("id") VALUES (new."id"); INSERT INTO ${fts} (rowid, ${columns}) VALUES (${key('new')}, ${values('new')});`
+      ),
+      `INSERT INTO ${keys} ("id") SELECT "id" FROM ${table}`,
+      `INSERT INTO ${fts} (rowid, ${columns}) SELECT k."key", ${values('t')} FROM ${table} t JOIN ${keys} k ON k."id" = t."id"`
     ];
   },
-  // Dropping the table drops neither the triggers of the content table
+  // Dropping the table drops neither the triggers of the content table nor the keys
   drop: (_model, name) => [
     ...['ai', 'ad', 'au'].map(
       (suffix) => `DROP TRIGGER IF EXISTS ${ansiQuote(`${name}_${suffix}`)}`
     ),
-    `DROP TABLE IF EXISTS ${ansiQuote(name)}`
+    `DROP TABLE IF EXISTS ${ansiQuote(name)}`,
+    `DROP TABLE IF EXISTS ${ansiQuote(`${name}_keys`)}`
   ],
+  missingParts: (model) => {
+    const name = sqliteDialect.indexName(model);
+    return sqltag`SELECT t.name FROM (SELECT ${`${name}_ai`} AS name UNION ALL SELECT ${`${name}_ad`} UNION ALL SELECT ${`${name}_au`}) t WHERE NOT EXISTS (SELECT 1 FROM sqlite_master m WHERE m.type = 'trigger' AND m.name = t.name AND m.tbl_name = ${model.table})`;
+  },
   match: (model, words, limit) => {
-    const fts = ansiQuote(sqliteDialect.indexName(model));
+    const name = sqliteDialect.indexName(model);
+    const fts = ansiQuote(name);
     // Every word as a quoted prefix, all of them matched
     const query = words.map((word) => `"${word}"*`).join(' ');
-    return sqltag`SELECT t."id" AS id FROM (SELECT rowid, rank FROM ${raw(fts)} WHERE ${raw(fts)} MATCH ${query} ORDER BY rank LIMIT ${limit}) f JOIN ${raw(ansiQuote(model.table))} t ON t.rowid = f.rowid ORDER BY f.rank`;
+    const matched = sqltag`(SELECT rowid, rank FROM ${raw(fts)} WHERE ${raw(fts)} MATCH ${query} ORDER BY rank LIMIT ${limit}) f`;
+    return model.stringId
+      ? sqltag`SELECT k."id" AS id FROM ${matched} JOIN ${raw(ansiQuote(`${name}_keys`))} k ON k."key" = f.rowid ORDER BY f.rank`
+      : sqltag`SELECT f.rowid AS id FROM ${matched} ORDER BY f.rank`;
   }
 };
 
