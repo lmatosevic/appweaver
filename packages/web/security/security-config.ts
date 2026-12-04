@@ -198,8 +198,8 @@ export const jwtConfig = defineConfig(
     /** Access token lifetime, milliseconds or a duration string of whole seconds. Default: `'15m'`. */
     EXPIRES_IN: Duration({ default: '15m', minimum: 1000 }),
     /** Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the
-     * refresh answers a new one, and a refresh token used again signs the user out of every session. Default:
-     * `'30d'`. */
+     * refresh answers a new one, and a refresh token used again (beyond a concurrent refresh within 15 seconds) signs
+     * the user out of every session. Default: `'30d'`. */
     REFRESH_EXPIRES_IN: Duration({ default: '30d', minimum: 1000 })
   },
   {

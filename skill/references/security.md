@@ -65,10 +65,21 @@ if `SECURITY_JWT_SECRET` is set.
 ### Token lifetimes and refresh rotation
 
 The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`).
-A refresh token carries an ID (`jti`) and is used once: `POST /auth/refresh` answers a new pair, and the ID of the
-used token is kept in the `Memory` provider until it expires (`redis` to share it between instances). A refresh token
-used again was copied, so the user is signed out of every session (`logoutAt`) and the refresh answers
-`401 AUTH_REFRESH_TOKEN_REUSED`. A client keeps the last refresh token it received, and refreshes once at a time.
+A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
+answers a new pair, and the `Memory` provider keeps the ID of the current refresh token of every session under
+`refresh:<sid>` for the refresh lifetime (`redis` to share it between instances). The token a refresh replaced is
+accepted once more within 15 seconds, for a concurrent refresh (two tabs), and either new token continues the session.
+Any other use of a replaced token means it was copied: the session ends, the user is signed out of every session
+(`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the `Memory` no longer
+holds (expired, evicted, or issued before 3.0 without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
+client keeps the last refresh token it received, and refreshes once at a time.
+
+A refresh issues the tokens of the scope a sign-in of the user would have now: the `enroll` scope once a forced user
+has to enrol a method (the grace period ended, or a role of `forcedRoles` was added), the `twoFactor` scope when the
+user has to pass 2FA and the session did not (the refresh token of a session that passed 2FA, or skipped it on a
+trusted device, carries `tfa`), ending the session. A client handles the answer of a refresh like the one of a login.
+The tokens carry their issue time in milliseconds (`iatMs`), so a token issued before a logout, even within the same
+second, is refused.
 
 ### Token types and scopes
 

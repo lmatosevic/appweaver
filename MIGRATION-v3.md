@@ -377,9 +377,13 @@ deployment needs, and development keeps working without configuration.
 | `resource.filterMaxDepth`       | `10`    | `5`                                                                   |
 | `resource.filterMaxListValues`  | `2000`  | `1000`                                                                |
 
-A refresh token carries an ID (`jti`): `POST /auth/refresh` takes it once, keeping it in the `Memory` provider until
-it expires, and answers a new pair. A refresh token presented again answers `401 AUTH_REFRESH_TOKEN_REUSED` and signs
-its user out of every session. Refresh tokens issued by 2.x carry no ID and are accepted until they expire.
+A refresh token carries an ID (`jti`) and its session (`sid`): `POST /auth/refresh` takes it once, the `Memory`
+provider keeping the current token of every session, and answers a new pair. The replaced token is accepted once more
+within 15 seconds, for a concurrent refresh; presented again later, it answers `401 AUTH_REFRESH_TOKEN_REUSED` and
+signs its user out of every session. Refresh tokens issued by 2.x carry neither and answer `401 AUTH_INVALID_TOKEN`:
+the users sign in again once after the upgrade. A refresh answers the tokens of the scope a sign-in would have now,
+so a user 2FA became required for gets the tokens of the `twoFactor` or `enroll` scope, which the clients handle like
+the answer of a login. `AuthService.useRefreshToken` is replaced by `AuthService.refreshTokens(authUser, payload)`.
 
 `registerPasswordCheck` of `@appweaver/data` adds a check of every new password, i.e. against breached passwords.
 

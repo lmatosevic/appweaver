@@ -10,7 +10,6 @@ import {
   createLogger,
   ErrorCode,
   Events,
-  LockError,
   Memory,
   ResourceId,
   RouteConfig,
@@ -65,6 +64,21 @@ export type SignInDevice = {
 const logger = createLogger('security');
 
 const AUTH_KEY = 'auth';
+
+/** The current refresh token of a session, kept in the `Memory` provider under `refresh:<sid>`. */
+type RefreshSession = {
+  /** The ID of the current refresh token */
+  jti: string;
+  /** The ID of the token the current one replaced */
+  previous?: string;
+  /** When the current token replaced the previous one, in milliseconds */
+  rotatedAt?: number;
+  /** The ID of the token a concurrent refresh with the previous token issued, current as well */
+  alternate?: string;
+};
+
+/** The time the replaced refresh token of a session is still accepted once, for a concurrent refresh. */
+const REFRESH_REUSE_GRACE = 15_000;
 
 /** Checked when the user has no password hash, so the response time does not reveal which users exist. Created on
  * first use, with the same cost as every other password hash. */
@@ -519,7 +533,8 @@ export class AuthService {
   }
 
   /**
-   * Generates authentication tokens (access and refresh tokens) for a given authenticated user.
+   * Generates authentication tokens (access and refresh tokens) for a given authenticated user. The tokens of the
+   * `auth` scope start a session, whose refresh token is used once (`refreshTokens`).
    *
    * @param {AuthUser} authUser - The authenticated user for whom the tokens are to be generated.
    *                              Contains user identification and authentication details.
@@ -538,98 +553,60 @@ export class AuthService {
     scope: AuthScope = AuthScope.Auth,
     source: AuthSource = AuthSource.Password
   ): Promise<AuthTokens> {
-    const server = injectCreated<HttpServer>('HttpServer')?.instance;
-    if (!server) {
-      throw new ContextError(
-        ErrorCode.ContextServerUnavailable,
-        'Server instance not initialized'
+    const { tokens, session } = this.signTokens(authUser, scope, source);
+
+    const memory = inject(Memory, false);
+    if (session && memory) {
+      await memory.set(
+        `refresh:${session.sid}`,
+        { jti: session.jti } satisfies RefreshSession,
+        jwtConfig.REFRESH_EXPIRES_IN
       );
     }
 
-    const jwtPayload: Omit<JwtPayload, 'iat'> = {
-      scope,
-      source,
-      username: authUser.email,
-      sub: authUser.id,
-      iatMs: Date.now()
-    };
-
-    // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its
-    // scope and the expiration of the access token
-    const twoFactor =
-      scope === AuthScope.TwoFactor || scope === AuthScope.Enroll;
-    // In seconds, as the signer takes them and the clients read them
-    const expiresIn = Math.round(jwtConfig.EXPIRES_IN / 1000);
-    const refreshExpiresIn = twoFactor
-      ? expiresIn
-      : Math.round(jwtConfig.REFRESH_EXPIRES_IN / 1000);
-
-    // The signer sets the `iat` claim, in seconds like the expiration
-    const accessToken = server.jwt.sign(jwtPayload, { expiresIn });
-    // A refresh token carries an ID, so it is used once (`useRefreshToken`)
-    const refreshToken = server.jwt.sign(
-      twoFactor
-        ? { ...jwtPayload, scope }
-        : { ...jwtPayload, scope: AuthScope.Refresh, jti: randomUUID() },
-      { expiresIn: refreshExpiresIn }
-    );
-
-    logger.debug({ id: authUser.id }, 'Access tokens generated');
-
-    // The request signing the user in is theirs in the audit log, though it was not authenticated
-    setRequestScope({ userId: authUser.id });
-
-    const tokens = { accessToken, refreshToken, expiresIn, refreshExpiresIn };
-
-    if (scope === AuthScope.TwoFactor) {
-      return {
-        ...tokens,
-        twoFactorMethods: effectiveTwoFactorMethods(authUser)
-      };
-    }
-    if (scope === AuthScope.Enroll) {
-      return { ...tokens, twoFactorEnroll: true };
-    }
-    const { enrollBy } = twoFactorStatus(authUser);
-    return enrollBy ? { ...tokens, enrollBy: enrollBy.toISOString() } : tokens;
+    return tokens;
   }
 
   /**
-   * Uses a refresh token once: its ID is taken in the `Memory` provider until it expires, and a token used again signs
-   * its user out of every session, since it was copied.
+   * Refreshes the tokens of a session with its refresh token, which is used once: the `Memory` provider keeps the ID
+   * of the current refresh token of every session. The token it replaced is accepted once more within 15 seconds, for
+   * a concurrent refresh, and any other token of the session was copied, so the user is signed out of every session.
+   * The tokens issued have the scope a sign-in of the user would have now: the `enroll` scope once a forced user has
+   * to enrol, the `twoFactor` scope when the user has to pass 2FA and the session did not, ending the session.
    *
+   * @param {AuthUser} authUser - The user of the refresh token, authorized.
    * @param {JwtPayload} payload - The payload of the refresh token.
-   * @throws {AuthError} `AUTH_INVALID_TOKEN` for a token of another scope or without an ID, `AUTH_REFRESH_TOKEN_REUSED`
-   * for a token used already.
+   * @return {Promise<AuthTokens>} The new tokens.
+   * @throws {AuthError} `AUTH_INVALID_TOKEN` for a token of another scope, without an ID or a session, or of a session
+   * that ended, `AUTH_REFRESH_TOKEN_REUSED` for a token used already.
    */
-  public async useRefreshToken(payload: JwtPayload): Promise<void> {
-    if (payload.scope !== AuthScope.Refresh || !payload.jti) {
+  public async refreshTokens(
+    authUser: AuthUser,
+    payload: JwtPayload
+  ): Promise<AuthTokens> {
+    if (payload.scope !== AuthScope.Refresh || !payload.jti || !payload.sid) {
       throw new AuthError(ErrorCode.AuthInvalidToken, 'Not a refresh token');
     }
-    const memory = inject(Memory, false);
-    if (!memory) {
-      return;
-    }
-    const remaining = (payload.exp ?? 0) * 1000 - Date.now();
-    try {
-      await memory.lock(`refresh:${payload.jti}`, {
-        expireMs: Math.max(remaining, 1000),
-        retryCount: 0
-      });
-    } catch (error) {
-      if (!(error instanceof LockError)) {
-        throw error;
-      }
-      logger.warn(
-        { id: payload.sub },
-        'A refresh token was used again, the sessions of the user are signed out'
-      );
-      await this.logout(payload.sub);
-      throw new AuthError(
-        ErrorCode.AuthRefreshTokenReused,
-        'The refresh token was used already'
-      );
-    }
+
+    // The scope of a sign-in now, unless the session passed 2FA already
+    const signInScope = this.signInScope(authUser);
+    const scope =
+      signInScope === AuthScope.TwoFactor && payload.tfa
+        ? AuthScope.Auth
+        : signInScope;
+
+    // Signed before the token is used, so a failure never spends it without an answer
+    const { tokens, session } = this.signTokens(
+      authUser,
+      scope,
+      payload.source,
+      { sid: payload.sid, tfa: payload.tfa }
+    );
+    await this.rotateRefreshSession(payload, session?.jti);
+
+    logger.debug({ id: authUser.id, scope }, 'Tokens refreshed');
+
+    return tokens;
   }
 
   /**
@@ -694,6 +671,166 @@ export class AuthService {
       }
     }
     return this.generateAuthTokens(authUser, scope, authSource);
+  }
+
+  /**
+   * Signs the tokens of a user. The refresh token of the `auth` scope carries an ID and a session, a new one unless
+   * given, and whether the user had to pass 2FA, which the tokens of the `twoFactor` and `enroll` scopes do not need,
+   * since they are never refreshed into the `auth` scope.
+   *
+   * @internal
+   */
+  private signTokens(
+    authUser: AuthUser,
+    scope: AuthScope,
+    source: AuthSource,
+    refresh: { sid?: string; tfa?: boolean } = {}
+  ): { tokens: AuthTokens; session?: { sid: string; jti: string } } {
+    const server = injectCreated<HttpServer>('HttpServer')?.instance;
+    if (!server) {
+      throw new ContextError(
+        ErrorCode.ContextServerUnavailable,
+        'Server instance not initialized'
+      );
+    }
+
+    const jwtPayload: Omit<JwtPayload, 'iat'> = {
+      scope,
+      source,
+      username: authUser.email,
+      sub: authUser.id,
+      iatMs: Date.now()
+    };
+
+    // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its
+    // scope and the expiration of the access token
+    const twoFactor =
+      scope === AuthScope.TwoFactor || scope === AuthScope.Enroll;
+    // In seconds, as the signer takes them and the clients read them
+    const expiresIn = Math.round(jwtConfig.EXPIRES_IN / 1000);
+    const refreshExpiresIn = twoFactor
+      ? expiresIn
+      : Math.round(jwtConfig.REFRESH_EXPIRES_IN / 1000);
+
+    const session = twoFactor
+      ? undefined
+      : { sid: refresh.sid ?? randomUUID(), jti: randomUUID() };
+    // Tokens of the auth scope issued to a user who has to pass 2FA follow a passed challenge or a trusted device
+    const tfa =
+      refresh.tfa === true ||
+      this.signInScope(authUser) === AuthScope.TwoFactor;
+
+    // The signer sets the `iat` claim, in seconds like the expiration
+    const accessToken = server.jwt.sign(jwtPayload, { expiresIn });
+    const refreshToken = server.jwt.sign(
+      session
+        ? {
+            ...jwtPayload,
+            scope: AuthScope.Refresh,
+            ...session,
+            ...(tfa ? { tfa } : {})
+          }
+        : jwtPayload,
+      { expiresIn: refreshExpiresIn }
+    );
+
+    logger.debug({ id: authUser.id }, 'Access tokens generated');
+
+    // The request signing the user in is theirs in the audit log, though it was not authenticated
+    setRequestScope({ userId: authUser.id });
+
+    const tokens = { accessToken, refreshToken, expiresIn, refreshExpiresIn };
+
+    if (scope === AuthScope.TwoFactor) {
+      return {
+        tokens: {
+          ...tokens,
+          twoFactorMethods: effectiveTwoFactorMethods(authUser)
+        },
+        session
+      };
+    }
+    if (scope === AuthScope.Enroll) {
+      return { tokens: { ...tokens, twoFactorEnroll: true }, session };
+    }
+    const { enrollBy } = twoFactorStatus(authUser);
+    return {
+      tokens: enrollBy
+        ? { ...tokens, enrollBy: enrollBy.toISOString() }
+        : tokens,
+      session
+    };
+  }
+
+  /**
+   * Uses the refresh token of a session, replacing it with the token of the given ID, or ending the session without
+   * one. The replaced token is accepted once more within {@link REFRESH_REUSE_GRACE}; any other token of the session
+   * was copied, so the session ends and the user is signed out of every session. Without a `Memory` provider the
+   * tokens are not tracked.
+   *
+   * @internal
+   */
+  private async rotateRefreshSession(
+    payload: JwtPayload,
+    nextJti?: string
+  ): Promise<void> {
+    const memory = inject(Memory, false);
+    if (!memory) {
+      return;
+    }
+    const key = `refresh:${payload.sid}`;
+    // The read and the write of the session, never interleaved with a concurrent refresh
+    const lock = await memory.lock(key, {
+      expireMs: 5000,
+      retryCount: 50,
+      retryDelay: 20
+    });
+    let reused = false;
+    try {
+      const state = await memory.get<RefreshSession>(key);
+      if (!state) {
+        throw new AuthError(
+          ErrorCode.AuthInvalidToken,
+          'The session of the refresh token ended'
+        );
+      }
+
+      const now = Date.now();
+      let next: RefreshSession | undefined;
+      if (payload.jti === state.jti || payload.jti === state.alternate) {
+        next = nextJti
+          ? { jti: nextJti, previous: payload.jti, rotatedAt: now }
+          : undefined;
+      } else if (
+        payload.jti === state.previous &&
+        !state.alternate &&
+        now - (state.rotatedAt ?? 0) <= REFRESH_REUSE_GRACE
+      ) {
+        next = nextJti ? { ...state, alternate: nextJti } : undefined;
+      } else {
+        reused = true;
+      }
+
+      if (next) {
+        await memory.set(key, next, jwtConfig.REFRESH_EXPIRES_IN);
+      } else {
+        await memory.delete(key);
+      }
+    } finally {
+      await lock.release();
+    }
+
+    if (reused) {
+      logger.warn(
+        { id: payload.sub },
+        'A refresh token was used again, the sessions of the user are signed out'
+      );
+      await this.logout(payload.sub);
+      throw new AuthError(
+        ErrorCode.AuthRefreshTokenReused,
+        'The refresh token was used already'
+      );
+    }
   }
 
   /**

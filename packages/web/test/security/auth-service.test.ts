@@ -1058,65 +1058,181 @@ describe('auth-service', () => {
     });
   });
 
-  describe('useRefreshToken', () => {
-    const payload = (jti?: string) => ({
-      scope: AuthScope.Refresh,
-      source: AuthSource.Password,
-      username: 'user@test.com',
-      sub: 1,
-      iat: Math.floor(Date.now() / 1000),
-      exp: Math.floor(Date.now() / 1000) + 3600,
-      jti
+  describe('refreshTokens', () => {
+    let memory: InMemory;
+
+    /** Signs in the user, returning the payload of the refresh token. */
+    const signIn = async (authUser: AuthUser = user()) => {
+      await service.generateAuthTokens(authUser);
+      return refreshPayload();
+    };
+
+    /** The payload of the last refresh token signed. */
+    const refreshPayload = () => ({
+      ...signedTokens[signedTokens.length - 1].payload,
+      iat: Math.floor(Date.now() / 1000)
     });
 
-    test('uses a refresh token once, signing the user out on a second use', async () => {
-      define(new InMemory(), Memory);
+    const reused = { code: ErrorCode.AuthRefreshTokenReused };
 
-      await expect(
-        service.useRefreshToken(payload('a'))
-      ).resolves.toBeUndefined();
-      expect(authUserService.update).not.toHaveBeenCalled();
+    beforeEach(() => {
+      memory = new InMemory();
+      define(memory, Memory);
+    });
 
-      await expect(service.useRefreshToken(payload('a'))).rejects.toMatchObject(
-        {
-          code: ErrorCode.AuthRefreshTokenReused
-        }
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    test('keeps the current refresh token of a new session', async () => {
+      const payload = await signIn();
+
+      expect(payload).toMatchObject({
+        scope: AuthScope.Refresh,
+        jti: expect.any(String),
+        sid: expect.any(String)
+      });
+      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
+        jti: payload.jti
+      });
+    });
+
+    test('replaces the refresh token of the session, signing out on a later use of the replaced one', async () => {
+      const first = await signIn();
+      const now = Date.now();
+      jest.spyOn(Date, 'now').mockReturnValue(now);
+
+      const tokens = await service.refreshTokens(user(), first);
+      const second = refreshPayload();
+
+      expect(tokens.refreshToken).toEqual(expect.any(String));
+      expect(second).toMatchObject({ sid: first.sid });
+      expect(second.jti).not.toBe(first.jti);
+
+      jest.spyOn(Date, 'now').mockReturnValue(now + 16_000);
+      await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
+        reused
       );
       expect(authUserService.update).toHaveBeenCalledWith(
         1,
         expect.objectContaining({ logoutAt: expect.any(Date) })
       );
-      await expect(
-        service.useRefreshToken(payload('b'))
-      ).resolves.toBeUndefined();
+      await expect(service.refreshTokens(user(), second)).rejects.toMatchObject(
+        { code: ErrorCode.AuthInvalidToken }
+      );
     });
 
-    test('lets a token through without a memory', async () => {
+    test('accepts the replaced token once more for a concurrent refresh', async () => {
+      const first = await signIn();
+
+      const [one, two] = await Promise.all([
+        service.refreshTokens(user(), first),
+        service.refreshTokens(user(), first)
+      ]);
+
+      expect(one.refreshToken).not.toBe(two.refreshToken);
+      expect(authUserService.update).not.toHaveBeenCalled();
+      // Either new token continues the session
       await expect(
-        service.useRefreshToken(payload('a'))
-      ).resolves.toBeUndefined();
+        service.refreshTokens(user(), refreshPayload())
+      ).resolves.toBeDefined();
+      await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
+        reused
+      );
     });
 
-    test('rejects a token without an ID, or of another scope', async () => {
-      define(new InMemory(), Memory);
+    test('rejects the token of a session that ended without signing out', async () => {
+      const payload = await signIn();
+      await memory.delete(`refresh:${payload.sid}`);
 
-      await expect(service.useRefreshToken(payload())).rejects.toMatchObject({
-        code: ErrorCode.AuthInvalidToken
-      });
       await expect(
-        service.useRefreshToken({ ...payload('a'), scope: AuthScope.Auth })
+        service.refreshTokens(user(), payload)
       ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(authUserService.update).not.toHaveBeenCalled();
     });
 
-    test('passes on an error of the memory', async () => {
-      define(
-        { lock: jest.fn().mockRejectedValue(new Error('Down')) },
-        Memory as any
+    test('rejects a token without an ID or a session, or of another scope', async () => {
+      const payload = await signIn();
+
+      for (const token of [
+        { ...payload, jti: undefined },
+        { ...payload, sid: undefined },
+        { ...payload, scope: AuthScope.Auth }
+      ]) {
+        await expect(
+          service.refreshTokens(user(), token)
+        ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      }
+    });
+
+    test('issues the tokens of the enroll scope once a forced user has to enrol, ending the session', async () => {
+      const payload = await signIn();
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+
+      const tokens = await service.refreshTokens(
+        user({ verifiedEmail: false }),
+        payload
       );
 
-      await expect(service.useRefreshToken(payload('a'))).rejects.toThrow(
-        'Down'
+      expect(tokens).toMatchObject({ twoFactorEnroll: true });
+      expect(refreshPayload().scope).toBe(AuthScope.Enroll);
+      await expect(memory.has(`refresh:${payload.sid}`)).resolves.toBe(false);
+    });
+
+    test('issues the tokens of the 2FA scope when the user has to pass 2FA and the session did not', async () => {
+      const payload = await signIn();
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+
+      const tokens = await service.refreshTokens(
+        user({ verifiedEmail: true }),
+        payload
       );
+
+      expect(tokens.twoFactorMethods).toEqual(['Email']);
+      expect(refreshPayload().scope).toBe(AuthScope.TwoFactor);
+    });
+
+    test('keeps the auth scope of a session that passed 2FA', async () => {
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+      const payload = await signIn(user({ verifiedEmail: true }));
+
+      expect(payload.tfa).toBe(true);
+      await service.refreshTokens(user({ verifiedEmail: true }), payload);
+
+      expect(refreshPayload()).toMatchObject({
+        scope: AuthScope.Refresh,
+        tfa: true
+      });
+    });
+
+    test('keeps the session when the tokens cannot be signed', async () => {
+      const payload = await signIn();
+      context.definitions.splice(
+        context.definitions.findIndex((def) => def.name === 'HttpServer'),
+        1
+      );
+
+      await expect(service.refreshTokens(user(), payload)).rejects.toThrow(
+        'Server instance not initialized'
+      );
+      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
+        jti: payload.jti
+      });
+    });
+
+    test('refreshes without tracking the tokens without a memory', async () => {
+      const payload = await signIn();
+      context.definitions.splice(
+        context.definitions.findIndex((def) => def.name === 'Memory'),
+        1
+      );
+
+      await expect(
+        service.refreshTokens(user(), payload)
+      ).resolves.toBeDefined();
+      await expect(
+        service.refreshTokens(user(), payload)
+      ).resolves.toBeDefined();
     });
   });
 
