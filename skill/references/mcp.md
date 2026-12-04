@@ -44,7 +44,10 @@ authorization spec), the application acting as the authorization server:
    email and password (see [below](#password-sign-in)). Back at `/oauth/callback`, the user confirms the password of
    an existing account the provider account links to, then passes 2FA when required, on the forms of
    `POST /oauth/sign-in`.
-4. `POST /oauth/token` exchanges the code, then the refresh token, for the JWTs of the API login.
+4. `POST /oauth/token` exchanges the code, then the refresh token, for the JWTs of the API login. A refresh token is
+   used once, like on `POST /auth/refresh` (see [security](./security.md#token-lifetimes-and-refresh-rotation)): a
+   replayed or revoked one, or one of a user who has to pass 2FA or enrol a method now, answers `invalid_grant`, and
+   the client authorizes again.
 
 ```json
 {
