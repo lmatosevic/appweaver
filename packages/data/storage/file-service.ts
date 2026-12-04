@@ -1121,7 +1121,7 @@ export class FileService {
 
     return {
       content: fileStream,
-      fileName: file.name.split('/')[0],
+      fileName: file.name.split('/').at(-1)!,
       mimeType: file.mimeType,
       start,
       end
