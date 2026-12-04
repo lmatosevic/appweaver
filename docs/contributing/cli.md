@@ -146,9 +146,9 @@ weaver migrate [--no-setup] [--fix-checksums] [--dry-run]
 ```
 
 Executes `prisma migrate deploy` with `database.migrationUrl` (`migrationUrl()` of `@appweaver/data/config`, the `url`
-of `prisma.config.ts`), or `database.url` when not set. On PostgreSQL it then runs `setupDatabase` of
-`@appweaver/data/internal` with the same URL, setting up the TimescaleDB hypertables and the PostGIS geometry triggers,
-which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
+of `prisma.config.ts`), or `database.url` when not set. It then runs `setupDatabase` of `@appweaver/data/internal`
+with the same URL on every database, setting up the TimescaleDB hypertables, the PostGIS geometry triggers and the
+full-text indexes, which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
 in place runs no DDL, and one finding them out of date fails with `CONFIGURATION_INVALID` (`isPrivilegeError`).
 `--no-setup` skips the setup. Between the two it applies the SQL migrations (`cli/migrate/sql-migrations.ts`,
 `runSqlMigrations` of `@appweaver/data/internal`, `data/sql-migration/`): the files of `database.sqlDirPath` and of the

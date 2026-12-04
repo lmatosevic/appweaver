@@ -268,7 +268,8 @@ environment that changes it.
 
 - `prisma.config.ts` sets `url: migrationUrl()` (of `@appweaver/data/config`); a project created before it has
   `databaseConfig.URL` there, which ignores the migration URL.
-- `weaver migrate` also sets up the TimescaleDB hypertables and the PostGIS geometry triggers, which need the owner.
+- `weaver migrate` also sets up the TimescaleDB hypertables, the PostGIS geometry triggers and the full-text indexes
+  (on every database), which need the owner.
   Build first, since it reads the built models. A start finding them out of date asks to run `weaver migrate`.
 - The owner keeps the right to create databases in development, for the shadow database of `weaver migration new`.
 

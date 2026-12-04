@@ -184,12 +184,18 @@ describe('migrate-command', () => {
     test.each([
       ['SQLite', 'file:./data/shop.db'],
       ['MySQL', 'mysql://app:pw@localhost:3306/shop']
-    ])('skips a %s database', async (_, url) => {
+    ])('sets up a %s database', async (_, url) => {
       configOverrides.DATABASE_URL = url;
+      setupDatabase.mockResolvedValue({
+        scanPath: dir,
+        built: true,
+        parts: ['full-text indexes']
+      });
 
       await expect(runDatabaseSetup()).resolves.toBe(0);
 
-      expect(setupDatabase).not.toHaveBeenCalled();
+      expect(setupDatabase).toHaveBeenCalledTimes(1);
+      expect(logged()).toBe('Set up the full-text indexes.');
     });
 
     test('fails with the error of the setup', async () => {
