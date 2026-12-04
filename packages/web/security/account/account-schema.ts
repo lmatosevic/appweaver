@@ -133,8 +133,9 @@ export const sendEmailVerificationSchema = {
       ErrorCode.AccountFeatureUnavailable,
       ErrorCode.AccountEmailAlreadyVerified,
       ErrorCode.AuthInvalidRedirectUrl,
-      ErrorCode.QueueUnavailable,
-      ErrorCode.QueueJobTimeout,
+      // The email is queued, not waited for
+      ErrorCode.MailerSenderMissing,
+      ErrorCode.TemplateRenderFailed,
       ErrorCode.MemoryUnavailable
     )
   },
@@ -167,11 +168,8 @@ export const verifyEmailRedirectSchema = {
     302: {
       description: `Redirect to URL provided in the request for sending verification email`
     },
-    ...errorResponses(
-      ErrorCode.AuthInvalidToken,
-      ErrorCode.AuthUserNotFound,
-      ErrorCode.AccountEmailAlreadyVerified
-    )
+    // A missing user or a verified address is told by the redirect
+    ...errorResponses(ErrorCode.AuthInvalidToken)
   }
 };
 
@@ -192,8 +190,8 @@ export const sendResetPasswordSchema = {
       }),
       ErrorCode.AccountFeatureUnavailable,
       ErrorCode.AuthInvalidRedirectUrl,
-      ErrorCode.QueueUnavailable,
-      ErrorCode.QueueJobTimeout,
+      ErrorCode.MailerSenderMissing,
+      ErrorCode.TemplateRenderFailed,
       ErrorCode.MemoryUnavailable
     )
   },
@@ -236,7 +234,10 @@ export const sendPhoneVerificationSchema = {
       ErrorCode.AccountFeatureUnavailable,
       ErrorCode.AccountPhoneAlreadyVerified,
       ErrorCode.AccountPhoneNotSet,
+      // The message is waited for
       ErrorCode.SmsSendFailed,
+      ErrorCode.QueueJobTimeout,
+      ErrorCode.TemplateRenderFailed,
       ErrorCode.MemoryUnavailable
     )
   },
