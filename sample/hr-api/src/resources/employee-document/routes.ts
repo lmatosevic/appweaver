@@ -5,7 +5,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'EmployeeDocument',
   path: '/documents',
-  actions: ['crud'],
+  actions: ['crud', 'files'],
   create: {
     permissions: [Permission.DocumentManage]
   },

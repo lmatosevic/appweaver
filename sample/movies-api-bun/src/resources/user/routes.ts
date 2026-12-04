@@ -5,7 +5,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'User',
   path: '/users',
-  actions: ['crud', 'aggregate'],
+  actions: ['crud', 'files', 'aggregate'],
   find: {
     roles: [Role.Admin]
   },

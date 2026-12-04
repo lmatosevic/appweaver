@@ -4,7 +4,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Brand',
   path: '/brands',
-  actions: ['crud'],
+  actions: ['crud', 'files'],
   find: {
     public: true,
     cache: { ttl: 3_600_000 }

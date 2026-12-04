@@ -88,11 +88,12 @@ async function server(
   swagger: boolean = false,
   denyAuth: boolean = false
 ): Promise<FastifyInstance> {
-  // The routes of 2.x by default, the bulk ones whose config the test sets too, the bulk replace one with the bulk
+  // The routes of 2.x by default (the file ones), the bulk ones whose config the test sets too, the bulk replace one with the bulk
   // update one
   routesConfig = {
     actions: [
       'crud',
+      'files',
       'aggregate',
       'export',
       ...BULK_ACTIONS.filter(
@@ -1470,6 +1471,108 @@ describe('resource-routes', () => {
         expect(
           (await request('POST', '/posts/1/delete-file-versions', {})).status
         ).toBe(200);
+      });
+    });
+
+    describe('file routes', () => {
+      const fileService = {
+        saveFiles: jest.fn().mockResolvedValue([]),
+        deleteFiles: jest.fn().mockResolvedValue([]),
+        listVersions: jest.fn().mockResolvedValue([]),
+        deleteVersions: jest.fn().mockResolvedValue([])
+      };
+
+      /** Whether an upload, a file deletion, a version listing and a version deletion reach a route. */
+      const fileRoutes = async (): Promise<boolean[]> =>
+        [
+          (
+            await app!.inject({
+              method: 'POST',
+              url: '/posts/1/files',
+              headers: { 'content-type': 'multipart/form-data; boundary=x' },
+              payload: '--x--\r\n'
+            })
+          ).statusCode,
+          (await request('POST', '/posts/1/delete-files', {})).status,
+          (await request('GET', '/posts/1/file-versions?name=a')).status,
+          (await request('POST', '/posts/1/delete-file-versions', {})).status
+        ].map((status) => status !== 404);
+
+      const filesModel = (views: Record<string, any>) => {
+        resetContext();
+        createModel({ name: 'File', scalars: { name: { type: 'string' } } });
+        createModel({
+          name: 'Post',
+          scalars: { title: { type: 'string' }, seo: { type: 'json' } },
+          files: { cover: {}, gallery: { array: true } },
+          views
+        });
+        linkModels();
+        context.resource.services.set('Post', {
+          find: jest.fn().mockResolvedValue({ id: 1 }),
+          client: { name: 'Post' }
+        } as any);
+        define(fileService, FileService as any);
+      };
+
+      beforeEach(() => {
+        (common as any).configOverrides.STORAGE_VERSIONS_ENABLED = true;
+        filesModel({
+          // The public view of the cms-api sample: read only
+          public: {
+            read: { omit: ['seo'], audit: false },
+            write: { pick: [] }
+          },
+          editor: { write: { pick: ['title', 'cover', 'gallery'] } },
+          partial: { write: { pick: ['cover'] } },
+          covers: { read: { omit: ['gallery'] } }
+        });
+      });
+
+      afterEach(() => {
+        delete (common as any).configOverrides.STORAGE_VERSIONS_ENABLED;
+        jest.clearAllMocks();
+      });
+
+      test('registers no file route of a read only public view', async () => {
+        app = await server({
+          view: 'public',
+          actions: ['find', 'query'],
+          defaults: { public: true, cache: { ttl: 60_000 } }
+        });
+
+        expect(await fileRoutes()).toEqual([false, false, false, false]);
+        expect(fileService.saveFiles).not.toHaveBeenCalled();
+      });
+
+      test('registers the file routes of the listed actions only', async () => {
+        app = await server({ actions: ['crud', 'fileVersions'] });
+
+        expect(await fileRoutes()).toEqual([false, false, true, false]);
+      });
+
+      test('registers every file route with the files actions', async () => {
+        app = await server({ actions: ['find', 'files'] });
+
+        expect(await fileRoutes()).toEqual([true, true, true, true]);
+      });
+
+      test('registers the write file routes of a view writing every file field', async () => {
+        app = await server({ view: 'editor', actions: ['find', 'files'] });
+
+        expect(await fileRoutes()).toEqual([true, true, true, true]);
+      });
+
+      test('registers only the read file routes of a view not writing every file field', async () => {
+        app = await server({ view: 'partial', actions: ['find', 'files'] });
+
+        expect(await fileRoutes()).toEqual([false, false, true, false]);
+      });
+
+      test('registers no read file route of a view not reading every file field', async () => {
+        app = await server({ view: 'covers', actions: ['find', 'files'] });
+
+        expect(await fileRoutes()).toEqual([true, true, false, true]);
       });
     });
   });

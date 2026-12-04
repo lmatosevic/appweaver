@@ -281,15 +281,19 @@ defineConfig('reports', { TIMEOUT: Duration({ default: '30s' }) }); // reportsCo
 **What changed** (V3-CONV-02, D4, F14): a model registers the routes of the actions its `createRoutes` lists in
 `actions`, the same syntax as the `actions` of its `events` and `mcp`. `crud` stands for `find`, `query`, `create`,
 `update`, `replace` and `delete`, the default. `aggregate`, `export` and the bulk routes (`bulkCreate`, `bulkUpdate`,
-`bulkReplace`, `bulkDelete`) are registered only when listed: exposure is code, never config. The file and time series
-routes follow the fields of the model, `exclude` still leaving one of them out. `weaver routes` prints the routes,
-events and tools of every model with their access and cache.
+`bulkReplace`, `bulkDelete`) are registered only when listed: exposure is code, never config. So are the file and time
+series routes of a model having such fields: `files` stands for `fileUpload`, `fileDelete`, `fileVersions` and
+`fileVersionDelete`, `series` for `seriesWrite`, `seriesQuery` and `seriesDelete` (`exclude` still leaves a listed one
+out). Before, they followed the fields of the model whatever its `actions`, so a read only route group, i.e. the
+`public` view of a model with `defaults: { public: true }`, accepted anonymous uploads. The routes of a view serve the
+files only when the view reads (`fileVersions`) or writes (the others) every file field of the model, and never the time
+series. `weaver routes` prints the routes, events and tools of every model with their access and cache.
 
 Removed: the `exclude` option of the action routes, the `resource.bulkCreateEnabled`, `bulkUpdateEnabled` and
 `bulkDeleteEnabled` keys (`RESOURCE_BULK_*_ENABLED`), and the bulk replace route coming with the bulk update one.
 
-**Who is affected**: every model with routes whose clients call its `aggregate` or `export` route, or a bulk route, and
-every `createRoutes` setting `exclude` on an action.
+**Who is affected**: every model with routes whose clients call its `aggregate` or `export` route, a bulk route, or a
+file or time series route, and every `createRoutes` setting `exclude` on an action.
 
 **Before**:
 
@@ -298,7 +302,7 @@ createRoutes({
   modelName: 'Post',
   delete: { exclude: true },
   bulkCreate: { exclude: false, roles: ['Admin'] }
-}); // aggregate and export registered by default
+}); // aggregate, export and the file routes of its file fields registered by default
 ```
 
 ```json
@@ -310,15 +314,16 @@ createRoutes({
 ```ts
 createRoutes({
   modelName: 'Post',
-  actions: ['find', 'query', 'create', 'update', 'replace', 'aggregate', 'export', 'bulkCreate'],
+  actions: ['find', 'query', 'create', 'update', 'replace', 'files', 'aggregate', 'export', 'bulkCreate'],
   bulkCreate: { roles: ['Admin'] }
 });
 ```
 
 **Steps**: for every `createRoutes`, list in `actions` the actions its clients use: `['crud']` is the default,
 `['crud', 'aggregate', 'export']` keeps the routes of 2.x, a bulk action is added for each bulk route enabled by the
-config or by `exclude: false` (`bulkUpdate` and `bulkReplace` for the bulk updates); remove the `exclude` of the
-action routes and the `resource.bulk*Enabled` keys. Compare the output of `weaver routes` with the routes the
+config or by `exclude: false` (`bulkUpdate` and `bulkReplace` for the bulk updates), `files` for a model with file
+fields and `series` for one with time series fields; remove the `exclude` of the action routes and the
+`resource.bulk*Enabled` keys. Compare the output of `weaver routes` with the routes the
 clients call.
 
 ## 7. Maintenance jobs

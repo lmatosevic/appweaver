@@ -1,10 +1,12 @@
 import {
   BulkRouteConfig,
   CRUD_ACTIONS,
+  FILE_ACTIONS,
   QueryRouteConfig,
   RealtimeAccess,
   ResourceAction,
   ResourceRoutesConfig,
+  SERIES_ACTIONS,
   SeriesWriteRouteConfig
 } from '@appweaver/common';
 import { BulkRouteName } from './query-params-util';
@@ -92,9 +94,15 @@ export function mergeRouteDefaults(
   return { ...inherited, ...own } as ResourceRouteConfig;
 }
 
+const ACTION_GROUPS: Record<string, readonly ResourceAction[]> = {
+  crud: CRUD_ACTIONS,
+  files: FILE_ACTIONS,
+  series: SERIES_ACTIONS
+};
+
 /**
- * Resolves the actions whose routes a model registers: its `actions`, `crud` standing for the CRUD actions, or the CRUD
- * actions without `actions`.
+ * Resolves the actions whose routes a model registers: its `actions`, `crud` standing for the CRUD actions, `files`
+ * for the file actions and `series` for the time series ones, or the CRUD actions without `actions`.
  *
  * @param {Object} [routesConfig={}] The config of the resource routes.
  * @return {Set<ResourceAction>} The actions.
@@ -103,8 +111,8 @@ export function resourceActions(
   routesConfig: Pick<ResourceRoutesConfig, 'actions'> = {}
 ): Set<ResourceAction> {
   return new Set(
-    (routesConfig.actions ?? ['crud']).flatMap((action) =>
-      action === 'crud' ? CRUD_ACTIONS : [action]
+    (routesConfig.actions ?? ['crud']).flatMap(
+      (action) => ACTION_GROUPS[action] ?? [action as ResourceAction]
     )
   );
 }

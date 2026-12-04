@@ -6,7 +6,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Vehicle',
   path: '/vehicles',
-  actions: ['crud', 'aggregate', 'export'],
+  actions: ['crud', 'series', 'aggregate', 'export'],
   find: {
     roles: [Role.Admin, Role.Dispatcher, Role.Driver]
   },

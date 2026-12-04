@@ -33,7 +33,7 @@ export default createModel({
 ```ts
 function createModel(
   config: ResourceModelConfig,
-  override?: Partial<ResourceModelConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1178,7 +1178,7 @@ export default createService({
 ```ts
 function createService(
   config: ResourceServiceConfig,
-  override?: Partial<ResourceServiceConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1685,7 +1685,7 @@ export default createRoutes({
 ```ts
 function createRoutes(
   config: ResourceRoutesConfig,
-  override?: Partial<ResourceRoutesConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1693,7 +1693,7 @@ function createRoutes(
 |---------------------|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `modelName`         | string                       | Model name to bind routes to (required).                                                                                                                                                                                                                                               |
 | `path`              | string                       | Custom base URL path (default: derived from model name).                                                                                                                                                                                                                               |
-| `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export` and the bulk actions are registered only when listed. The file and series routes follow the fields of the model. |
+| `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export`, the bulk, file and series actions are registered only when listed: `files` stands for `fileUpload`, `fileDelete`, `fileVersions` and `fileVersionDelete`, `series` for `seriesWrite`, `seriesQuery` and `seriesDelete` (see [File and series routes](#file-and-series-routes)). |
 | `defaults`          | QueryRouteConfig             | Config applied to every route (see [Route defaults](#route-defaults)).                                                                                                                                                                                                                 |
 | `find`              | ReadRouteConfig              | `GET /:id` - Find single resource by ID.                                                                                                                                                                                                                                               |
 | `query`             | QueryRouteConfig             | `POST /query` - Query resources with filters.                                                                                                                                                                                                                                          |
@@ -1716,6 +1716,23 @@ function createRoutes(
 | `bulkDelete`        | BulkRouteConfig              | `DELETE /bulk` - Delete many (with the `bulkDelete` action).                                                                                                                                                                                                                           |
 | `events`            | ResourceEventsConfig         | The `create`, `update` and `delete` events exposed to the realtime connections (`{ actions, public?, roles?, permissions? }`, an action as an object `{ action, public?, roles?, permissions? }` with its own access), none unless set ([realtime.md](./realtime.md#resource-events)). |
 | `mcp`               | ResourceMcpConfig            | The actions exposed as tools of the MCP server of `@appweaver/mcp` (`{ actions, description?, exclude?, maxLimit?, public?, roles?, permissions? }`, `update` and `delete` only with `mcp.destructiveEnabled`), none unless set ([mcp.md](./mcp.md)).                                  |
+
+### File and series routes
+
+The routes of the file fields and of the time series fields are registered only when `actions` lists them, and only
+for a model having such fields: `['crud', 'files']`, or a single one, `['find', 'query', 'fileVersions']`. A route
+group without them, i.e. a read only one, has none, whatever the fields of its model. The routes of a view
+(`view`) serve the files only when the view reads (`fileVersions`) or writes (`fileUpload`, `fileDelete`,
+`fileVersionDelete`) every file field of the model, since these routes take any of them, and the time series routes
+are never registered for a view.
+
+```ts
+export default createRoutes({
+  modelName: 'Product',
+  actions: ['crud', 'files', 'series'],
+  fileUpload: { roles: ['Admin'] }
+});
+```
 
 ### Route defaults
 
@@ -1935,7 +1952,7 @@ export default createPolicy({
 ```ts
 function createPolicy(
   config: ResourcePolicyConfig,
-  override?: Partial<ResourcePolicyConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -2076,7 +2093,7 @@ registerRoute(
 
 | Property          | Type                     | Description                                                                                            |
 |-------------------|--------------------------|--------------------------------------------------------------------------------------------------------|
-| `exclude`         | boolean                  | Skip the registration of a file or series route, though the model has its fields.                      |
+| `exclude`         | boolean                  | Skip the registration of a file or series route, though `actions` lists it.                            |
 | `public`          | boolean                  | No authentication required.                                                                            |
 | `roles`           | string[]                 | Required roles.                                                                                        |
 | `permissions`     | string[]                 | Required permissions.                                                                                  |

@@ -67,8 +67,8 @@ type FullRouteConfig = ModelRouteConfig &
 type IdParams = { id: ResourceId };
 
 /**
- * Creates the plugin registering the routes of the actions of a model (`actions`, the CRUD ones by default) and the
- * routes of its file fields, skipping the excluded ones.
+ * Creates the plugin registering the routes of the actions of a model (`actions`, the CRUD ones by default), the file
+ * and time series routes among them only for a model with such fields, skipping the excluded ones.
  *
  * @param {string} name - The model name.
  * @param {Object} [routesConfig={}] - The config of each route.
@@ -186,9 +186,8 @@ export function resourceRoutes(
 
     // The calls of the routes of a view run through it, so its policy applies beside the one of the model
     const service = viewService(injectService(name), view);
-    const resourceModel = view
-      ? viewModel(injectModel(name), view)
-      : injectModel(name);
+    const baseModel = injectModel(name);
+    const resourceModel = view ? viewModel(baseModel, view) : baseModel;
 
     const routeAuth = (config: RouteConfig | undefined) =>
       [
@@ -197,7 +196,17 @@ export function resourceRoutes(
         config?.turnstile || config?.turnstileAction ? turnstile : undefined
       ].filter((v) => v !== undefined);
 
-    const hasFiles = Object.keys(resourceModel.config.files ?? {}).length > 0;
+    // The file routes take any file field of the model, so a view serves them only when it reads (writes) all of them
+    const fileFields = Object.keys(baseModel.config.files ?? {});
+    const readsFiles =
+      fileFields.length > 0 &&
+      fileFields.every((field) => resourceModel.config.files?.[field]);
+    const writesFiles =
+      fileFields.length > 0 &&
+      (!view ||
+        fileFields.every((field) =>
+          resourceModel.config.update?.pick?.includes(field)
+        ));
 
     const findConfig = routeConfig('find');
     if (actions.has('find')) {
@@ -414,8 +423,12 @@ export function resourceRoutes(
     }
 
     const fileUploadConfig = routeConfig('fileUpload');
-    if (hasFiles && !fileUploadConfig?.exclude && resourceModel.config.files) {
-      const config = resourceModel.config.files;
+    if (
+      actions.has('fileUpload') &&
+      writesFiles &&
+      !fileUploadConfig?.exclude
+    ) {
+      const config = resourceModel.config.files!;
       const maxSize = maxFileSize(config);
 
       server.post<{ Params: IdParams }>(
@@ -443,8 +456,12 @@ export function resourceRoutes(
     }
 
     const fileDeleteConfig = routeConfig('fileDelete');
-    if (hasFiles && !fileDeleteConfig?.exclude && resourceModel.config.files) {
-      const config = resourceModel.config.files;
+    if (
+      actions.has('fileDelete') &&
+      writesFiles &&
+      !fileDeleteConfig?.exclude
+    ) {
+      const config = resourceModel.config.files!;
 
       server.post<{
         Params: IdParams;
@@ -471,11 +488,15 @@ export function resourceRoutes(
     }
 
     // Registered only while a file field keeps versions
-    const hasVersions =
-      hasFiles && hasFileVersioning(resourceModel.config.files);
+    const hasVersions = hasFileVersioning(baseModel.config.files);
 
     const fileVersionsConfig = routeConfig('fileVersions');
-    if (hasVersions && !fileVersionsConfig?.exclude) {
+    if (
+      actions.has('fileVersions') &&
+      readsFiles &&
+      hasVersions &&
+      !fileVersionsConfig?.exclude
+    ) {
       server.get<{ Params: IdParams; Querystring: { name: string } }>(
         '/:id/file-versions',
         {
@@ -498,7 +519,12 @@ export function resourceRoutes(
     }
 
     const fileVersionDeleteConfig = routeConfig('fileVersionDelete');
-    if (hasVersions && !fileVersionDeleteConfig?.exclude) {
+    if (
+      actions.has('fileVersionDelete') &&
+      writesFiles &&
+      hasVersions &&
+      !fileVersionDeleteConfig?.exclude
+    ) {
       server.post<{
         Params: IdParams;
         Body: Record<string, FileVersionDelete | FileVersionDelete[]>;
@@ -523,16 +549,29 @@ export function resourceRoutes(
       );
     }
 
-    // Left out with the time series disabled (`timeseries.provider: none`)
-    if (hasSeries(resourceModel.config) && isDefined(TimeSeriesService)) {
+    // Left out with the time series disabled (`timeseries.provider: none`), and for a view, which they would bypass
+    const seriesConfig = (
+      routeName: 'seriesWrite' | 'seriesQuery' | 'seriesDelete'
+    ) =>
+      actions.has(routeName)
+        ? routeConfig(routeName)
+        : { ...routeConfig(routeName), exclude: true };
+    if (
+      !view &&
+      hasSeries(baseModel.config) &&
+      isDefined(TimeSeriesService) &&
+      (actions.has('seriesWrite') ||
+        actions.has('seriesQuery') ||
+        actions.has('seriesDelete'))
+    ) {
       registerSeriesRoutes(
         server,
         name,
         schema as any,
         {
-          seriesWrite: routeConfig('seriesWrite'),
-          seriesQuery: routeConfig('seriesQuery'),
-          seriesDelete: routeConfig('seriesDelete')
+          seriesWrite: seriesConfig('seriesWrite'),
+          seriesQuery: seriesConfig('seriesQuery'),
+          seriesDelete: seriesConfig('seriesDelete')
         },
         routeAuth
       );

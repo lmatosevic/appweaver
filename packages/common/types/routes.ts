@@ -160,7 +160,7 @@ export type BulkRouteConfig = RouteConfig & {
   returnRecords?: boolean;
 };
 
-/** The config of a route a model has for its file or time series fields, registered with them unless excluded. */
+/** The config of a route a model has for its file or time series fields, registered with its action unless excluded. */
 export type ModelRouteConfig = RouteConfig & {
   /** Leave this route out, though the model has the fields it serves */
   exclude?: boolean;
@@ -246,7 +246,14 @@ export type ResourceAction =
   | 'bulkCreate'
   | 'bulkUpdate'
   | 'bulkReplace'
-  | 'bulkDelete';
+  | 'bulkDelete'
+  | 'fileUpload'
+  | 'fileDelete'
+  | 'fileVersions'
+  | 'fileVersionDelete'
+  | 'seriesWrite'
+  | 'seriesQuery'
+  | 'seriesDelete';
 
 export type ResourceRoutesConfig = {
   /** Resource model name */
@@ -257,9 +264,12 @@ export type ResourceRoutesConfig = {
    * `ModelViewConfig`); the model itself without one */
   view?: string;
   /** The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and
-   * `delete`, i.e. `['crud', 'export']` or `['find', 'query']`. The file and time series routes follow the fields of
-   * the model. Default: `['crud']` */
-  actions?: (ResourceAction | 'crud')[];
+   * `delete`, `files` for the routes of the file fields (`fileUpload`, `fileDelete`, `fileVersions`,
+   * `fileVersionDelete`) and `series` for the time series routes (`seriesWrite`, `seriesQuery`, `seriesDelete`), i.e.
+   * `['crud', 'files', 'export']` or `['find', 'query']`. The file and time series routes are registered only when
+   * listed and the model has such fields; the file routes of a view only when it reads (`fileVersions`) or writes
+   * (the others) every file field of the model, the time series routes never for a view. Default: `['crud']` */
+  actions?: (ResourceAction | 'crud' | 'files' | 'series')[];
   /** Config applied to every route, unless the route sets the option itself.
    * Options a route does not support (i.e. caching on a write route) are skipped */
   defaults?: QueryRouteConfig;
@@ -281,23 +291,25 @@ export type ResourceRoutesConfig = {
   delete?: RouteConfig;
   /** Config for the export route */
   export?: RouteConfig;
-  /** Config for the file upload route, registered for a model with `files` */
+  /** Config for the file upload route, registered with the `fileUpload` action for a model with `files` */
   fileUpload?: ModelRouteConfig;
-  /** Config for the file delete route, registered for a model with `files` */
+  /** Config for the file delete route, registered with the `fileDelete` action for a model with `files` */
   fileDelete?: ModelRouteConfig;
-  /** Config for the route listing the versions of a file (`GET /:id/file-versions`), registered with
-   * `storage.versions.enabled` for a model with a versioned file field */
+  /** Config for the route listing the versions of a file (`GET /:id/file-versions`), registered with the
+   * `fileVersions` action and `storage.versions.enabled` for a model with a versioned file field */
   fileVersions?: ModelRouteConfig;
-  /** Config for the route deleting versions of files (`POST /:id/delete-file-versions`), registered with
-   * `storage.versions.enabled` for a model with a versioned file field. Inherits the `fileDelete` config */
+  /** Config for the route deleting versions of files (`POST /:id/delete-file-versions`), registered with the
+   * `fileVersionDelete` action and `storage.versions.enabled` for a model with a versioned file field. Inherits the
+   * `fileDelete` config */
   fileVersionDelete?: ModelRouteConfig;
   /** Config for the time series write routes, of one resource (`POST /:id/series`) and of many (`POST /series`).
-   * Registered for a model with `series` fields */
+   * Registered with the `seriesWrite` action for a model with `series` fields */
   seriesWrite?: SeriesWriteRouteConfig;
   /** Config for the time series query routes, of one resource (`GET /:id/series`) and of many
-   * (`POST /series/query`) */
+   * (`POST /series/query`), registered with the `seriesQuery` action */
   seriesQuery?: ModelRouteConfig;
-  /** Config for the time series delete route (`POST /:id/delete-series`) */
+  /** Config for the time series delete route (`POST /:id/delete-series`), registered with the `seriesDelete`
+   * action */
   seriesDelete?: ModelRouteConfig;
   /** Config for the bulk create route, registered with the `bulkCreate` action */
   bulkCreate?: BulkRouteConfig;
