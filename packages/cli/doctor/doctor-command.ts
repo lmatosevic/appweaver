@@ -5,7 +5,11 @@ import { configSections } from '@appweaver/common';
 import { readConfigReport } from '../config/config-report';
 import { planMigrations } from '../migrate/plan-migrations';
 import { pendingSqlMigrations } from '../migrate/sql-migrations';
-import { JSON_OPTION_DESCRIPTION, printJson } from '../utils/output-util';
+import {
+  buildJsonReport,
+  JSON_OPTION_DESCRIPTION,
+  printJson
+} from '../utils/output-util';
 import { importPackage } from '../utils/package-util';
 import {
   checkEnvFile,
@@ -35,7 +39,10 @@ export function doctorCommand(program: Command): void {
     )
     .option('--json', JSON_OPTION_DESCRIPTION)
     .action(async (options: { database: boolean; json?: boolean }) => {
-      const results = await runDoctor(process.cwd(), options.database);
+      const doctor = () => runDoctor(process.cwd(), options.database);
+      const results = options.json
+        ? await buildJsonReport(doctor)
+        : await doctor();
       if (options.json) {
         printJson(results);
       } else {

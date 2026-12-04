@@ -52,6 +52,26 @@ describe('run-command', () => {
       expect(log).toHaveBeenCalledWith('{"tasks":[],"failed":[]}');
     });
 
+    test('writes what the task files print to stderr with --json', async () => {
+      jest.mocked(listTaskEntries).mockImplementationOnce(async () => {
+        console.log('Loading the tasks');
+        return { tasks: [], failed: [] };
+      });
+
+      expect(await weaverRun('--json')).toBe(0);
+      // The mocked process.exit returns, so the listing goes on after the JSON
+      expect(log.mock.calls[0]).toEqual(['{"tasks":[],"failed":[]}']);
+      expect(error).toHaveBeenCalledWith('Loading the tasks');
+    });
+
+    test('refuses --json before a task, an option of the task going after it', async () => {
+      expect(await weaverRun('--json', 'report')).toBe(1);
+      expect(runTask).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('goes after its name')
+      );
+    });
+
     test('passes --json after the task on to the task', async () => {
       expect(await weaverRun('report', '--json')).toBe(3);
       expect(runTask).toHaveBeenCalledWith('report', ['--json']);

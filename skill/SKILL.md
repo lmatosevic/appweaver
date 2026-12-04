@@ -68,7 +68,8 @@ weaver start --watch                # develop; npm run e2e for the end-to-end te
 weaver config check                 # validate the config, i.e. NODE_ENV=prod weaver config check in CI
 ```
 
-Every report command takes `--json` (`doctor`, `config print`, `config check`, `module list`, `run` without a task).
+Every report command takes `--json` (`doctor`, `config print`, `config check`, `module list`, `routes`, `run` without a
+task): one JSON document on stdout, the logs and errors on stderr.
 
 ## Rules
 

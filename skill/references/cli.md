@@ -6,8 +6,9 @@ The short flags have one meaning in every command: `-h` help, `-v` version, `-o`
 TypeScript project, `-w` watch, `-y` yes and `-f` force; every other flag has none. A path flag ends with `-path` for a
 file and `-dir` for a directory (`--prisma-schema-path`, `--client-dir`).
 
-Every command printing a report takes `--json` (`config print`, `config check`, `module list`, `run` without a task,
-`doctor`), printing the same data as one line of JSON on stdout, with the same exit code.
+Every command printing a report takes `--json` (`config print`, `config check`, `doctor`, `module list`, `routes`,
+`run` without a task), printing the same data as one JSON document on one line of stdout, with the same exit code.
+Anything else, the logs and the errors, goes to stderr, so `weaver doctor --json | jq` reads the report alone.
 
 The CLI needs only `@appweaver/core`. `generate`, `seed` and `test setup` load the `@appweaver/data` package of the
 project when they run, and exit with `weaver <command> needs the @appweaver/data package` without it.
@@ -482,7 +483,7 @@ weaver run|r <task> [args...]
 
 Run a one-shot task with the application by its name or its file, or list the tasks without one (`weaver run --json`
 lists them as `{ tasks: [{ name, description, module, file }], failed: [{ file, error }] }`; after a task, `--json` is
-an option of the task). The server, the
+an option of the task, and before one it is refused). The server, the
 health listener and the scheduled jobs never start (`SERVER_LISTEN`, `HEALTH_CHECK_PORT` and `SCHEDULER_AUTO_START_JOB`
 are forced off), and the command exits with the number the task returns (`0` otherwise, `1` when it throws). Invalid
 arguments and `--help` exit before the application starts. A task logs like the application (`log.level`,

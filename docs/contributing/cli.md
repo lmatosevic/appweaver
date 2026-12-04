@@ -6,9 +6,12 @@ The commands of the CLIs, their options and what they run. Every CLI follows the
 ## `weaver`
 
 All commands are available via `weaver <command>`. Every command takes `-h, --help`, and the program takes
-`-v, --version`. The commands printing a report (`config print`, `config check`, `module list`, `run` without a task,
-`doctor`) take `--json`, printing it with `printJson` of `utils/output-util.ts` (`JSON_OPTION_DESCRIPTION`) as one line
-on stdout with the same exit code; a new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching environment variable.
+`-v, --version`. The commands printing a report (`config print`, `config check`, `doctor`, `module list`, `routes`, `run`
+without a task) take `--json` described by `JSON_OPTION_DESCRIPTION` of `utils/output-util.ts`, building the report in
+`buildJsonReport` (whatever is printed meanwhile, the `console.log` of an application or task file, goes to stderr) and
+printing it with `printJson` as one JSON document on one line of stdout, with the same exit code; the errors go to
+stderr. A new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching
+environment variable.
 
 ---
 
