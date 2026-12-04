@@ -85,6 +85,9 @@ export const logConfig = defineConfig('log', {
   LEVELS: Type.Record(Type.String(), Type.Enum(LogLevel), { default: {} }),
   /** Path to a log file. If unset, logs to console only. */
   PATH: Type.Optional(Type.String()),
+  /** Stream of the console logs: `stdout`, or `stderr` to keep stdout for the output of a program, as `weaver run`
+   * does for a task. Default: `'stdout'`. */
+  STREAM: Type.Enum(['stdout', 'stderr'], { default: 'stdout' }),
   /** Enable log file rotation. Default: `true`. */
   ROTATE: Type.Boolean({ default: true }),
   /** Maximum size per log file before rotation, bytes or a size string. Default: `'100MB'`. */

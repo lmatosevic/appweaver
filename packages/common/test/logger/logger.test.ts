@@ -27,6 +27,7 @@ const defaultConfig: Config = {
   LOG_LEVEL: LogLevel.Info,
   LOG_LEVELS: {},
   LOG_PRETTY: false,
+  LOG_STREAM: 'stdout',
   LOG_ROTATE: true,
   LOG_ROTATE_SIZE: 100 * 1024 ** 2,
   LOG_ROTATE_MAX_SIZE: 5 * 1024 ** 3,
@@ -161,10 +162,21 @@ describe('logger', () => {
       expect(destination).toHaveBeenCalledWith({ dest: 1, sync: true });
     });
 
+    test('writes to the standard error with LOG_STREAM=stderr', () => {
+      loadLogger({ LOG_STREAM: 'stderr' });
+      expect(destination).toHaveBeenCalledWith({ dest: 2, sync: false });
+
+      loadLogger({ LOG_STREAM: 'stderr', LOG_PRETTY: true });
+      expect(pretty).toHaveBeenCalledWith(
+        expect.objectContaining({ destination: 2 })
+      );
+    });
+
     test('uses the pretty printer when LOG_PRETTY is enabled', () => {
       loadLogger({ LOG_PRETTY: true });
 
       expect(pretty).toHaveBeenCalledWith({
+        destination: 1,
         colorize: true,
         translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l Z',
         ignore: 'pid,hostname,module',

@@ -349,19 +349,20 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 
 ### Logging (LOG\_\*)
 
-| Property               | Type     | Default   | Description                                                                               |
-|------------------------|----------|-----------|-------------------------------------------------------------------------------------------|
-| `LOG_LEVEL`            | enum     | `'info'`  | Minimum log level. Values: `silent`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`.  |
-| `LOG_LEVELS`           | record   | `{}`      | Level of each named logger, overriding `LOG_LEVEL`, i.e. `LOG_LEVELS=database:debug`.     |
-| `LOG_PATH`             | string?  | -         | Path to log file. If unset, logs to console only.                                         |
-| `LOG_ROTATE`           | boolean  | `true`    | Enable log file rotation.                                                                 |
-| `LOG_ROTATE_SIZE`      | size     | `'100MB'` | Maximum size per log file before rotation, bytes or a size string.                        |
-| `LOG_ROTATE_MAX_SIZE`  | size     | `'5GB'`   | Maximum total size of all log files, bytes or a size string.                              |
-| `LOG_ROTATE_MAX_FILES` | integer  | `1000`    | Maximum number of rotated log files to keep.                                              |
-| `LOG_ROTATE_INTERVAL`  | duration | `'1d'`    | Rotation interval, milliseconds or a duration string of whole seconds (`'1d'` for daily). |
-| `LOG_ROTATE_COMPRESS`  | boolean  | `true`    | Compress rotated log files with gzip.                                                     |
-| `LOG_PRETTY`           | boolean  | `false`   | Enable pretty-printed JSON logs.                                                          |
-| `LOG_SYNC`             | boolean  | `false`   | Write each record before the next statement runs, instead of buffering it.                |
+| Property               | Type     | Default    | Description                                                                                     |
+|------------------------|----------|------------|-------------------------------------------------------------------------------------------------|
+| `LOG_LEVEL`            | enum     | `'info'`   | Minimum log level. Values: `silent`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`.        |
+| `LOG_LEVELS`           | record   | `{}`       | Level of each named logger, overriding `LOG_LEVEL`, i.e. `LOG_LEVELS=database:debug`.           |
+| `LOG_PATH`             | string?  | -          | Path to log file. If unset, logs to console only.                                               |
+| `LOG_STREAM`           | enum     | `'stdout'` | Stream of the console logs, `stdout` or `stderr` (`weaver run` writes a task's logs to stderr). |
+| `LOG_ROTATE`           | boolean  | `true`     | Enable log file rotation.                                                                       |
+| `LOG_ROTATE_SIZE`      | size     | `'100MB'`  | Maximum size per log file before rotation, bytes or a size string.                              |
+| `LOG_ROTATE_MAX_SIZE`  | size     | `'5GB'`    | Maximum total size of all log files, bytes or a size string.                                    |
+| `LOG_ROTATE_MAX_FILES` | integer  | `1000`     | Maximum number of rotated log files to keep.                                                    |
+| `LOG_ROTATE_INTERVAL`  | duration | `'1d'`     | Rotation interval, milliseconds or a duration string of whole seconds (`'1d'` for daily).       |
+| `LOG_ROTATE_COMPRESS`  | boolean  | `true`     | Compress rotated log files with gzip.                                                           |
+| `LOG_PRETTY`           | boolean  | `false`    | Enable pretty-printed JSON logs.                                                                |
+| `LOG_SYNC`             | boolean  | `false`    | Write each record before the next statement runs, instead of buffering it.                      |
 
 See [logging](./logging.md) for the loggers and the levels per module.
 

@@ -359,9 +359,10 @@ order of their keys, so a `TaskError` rejects an integer key, a required argumen
 `default`, and a variadic one before the last.
 
 The application is created without starting it, its server, health listener and scheduled jobs forced off, and is
-started only once the arguments parse. A task logs like the application, the other commands keep the framework
-logs silent (`WEAVER_CLI`, set by `weaver.ts`). The command exits with the number the task returns (`0` otherwise, `1` when it
-throws).
+started only once the arguments parse. A task logs like the application, on stderr (`LOG_STREAM=stderr` unless
+set), the other commands keep the framework logs silent (`WEAVER_CLI`), both set by `setCliLogEnv` of
+`utils/cli-env.ts`, the first import of `weaver.ts`. The command exits with the number the task returns (`0` otherwise,
+`1` when it throws).
 
 ---
 

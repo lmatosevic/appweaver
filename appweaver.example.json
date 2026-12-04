@@ -54,6 +54,7 @@
         "cache": "debug"
       },
       "path": "./logs",
+      "stream": "stdout",
       "rotate": true,
       "rotateSize": "100MB",
       "rotateMaxSize": "5GB",

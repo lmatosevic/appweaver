@@ -1,13 +1,9 @@
 #!/usr/bin/env node
 
-// The framework logs stay silent behind the output of a command, except for a task run with the application, which
-// logs like it (a task run by a cron job of Kubernetes leaves its logs)
-const [command, task] = process.argv.slice(2);
-if (
-  !((command === 'run' || command === 'r') && task && !task.startsWith('-'))
-) {
-  process.env.WEAVER_CLI = 'true';
-}
+// Sets the environment of the framework logs before anything imports @appweaver/common
+import { setCliLogEnv } from './utils/cli-env';
+
+setCliLogEnv(process.argv.slice(2));
 
 import { spawnSync } from 'node:child_process';
 import { Runtime, appConfig } from '@appweaver/common';

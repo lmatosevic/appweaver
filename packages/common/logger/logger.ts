@@ -33,11 +33,15 @@ const logName = appConfig.NAME
 // runs and registers no exit hook to flush what it buffered
 const sync = logConfig.SYNC;
 
+// The file descriptor of the console logs
+const consoleFd = logConfig.STREAM === 'stderr' ? 2 : 1;
+
 const streams: DestinationStream[] = [];
 
 if (logConfig.PRETTY) {
   streams.push(
     pretty({
+      destination: consoleFd,
       colorize: true,
       translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l Z',
       ignore: 'pid,hostname,module',
@@ -46,7 +50,7 @@ if (logConfig.PRETTY) {
     })
   );
 } else {
-  streams.push(destination({ dest: 1, sync }));
+  streams.push(destination({ dest: consoleFd, sync }));
 }
 
 if (logConfig.PATH && enabled) {

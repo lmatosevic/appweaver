@@ -136,6 +136,7 @@ as `[Redacted]`. Still never log a credential under another key.
 | Key            | Effect                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------- |
 | `LOG_PRETTY`   | Colored, human-readable lines (`[database] Prisma query`), for development                |
+| `LOG_STREAM`   | `stderr` writes the console logs there instead of stdout (`weaver run` does for a task)   |
 | `LOG_PATH`     | Also writes to `<LOG_PATH>/<app name>.log` (`APP_NAME` in snake case), rotated by default |
 | `LOG_ROTATE_*` | The rotation of the file: its size, interval, total size, number of files and compression |
 | `LOG_SYNC`     | Writes each record before the next statement runs, so none is lost or reordered (tests)   |
