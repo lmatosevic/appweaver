@@ -152,6 +152,11 @@ weaver migration new <migration_name>
 weaver migration new <migration_name> --create-only   # to edit its migration.sql before applying it
 ```
 
+Both leave the FTS5 tables of the full-text indexes of SQLite out (as the `tables.external` of a config written beside
+`prisma.config.ts` while Prisma runs), so Prisma neither drops them nor reports them as a drift. The `FULLTEXT` index of
+MySQL is an index of the table Prisma compares: drop it before `weaver migration new` in development (the application
+creates it again when it starts), and remove its `DROP INDEX` from a migration `weaver migration check` prints.
+
 Run pending migrations, or print them with their SQL first:
 
 ```bash

@@ -1615,9 +1615,11 @@ export default createService({
   stops there too, answered with `totalCountExact: false` when the search reached the limit.
 - The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`, keyed by the
   integer id, or by a table of the keys `<table>_fts_<hash>_keys` for a string id, whose `rowid` a table copy
-  renumbers), set up again when a Prisma migration redefining the table dropped its triggers, a GIN index of the
+  renumbers), set up again when a Prisma migration redefining the table dropped its triggers, and left out of the
+  migrations by `weaver migration new` and `weaver migration check`, a GIN index of the
   `to_tsvector` of the fields on PostgreSQL, a `FULLTEXT` index on MySQL (the words shorter than `innodb_ft_min_token_size`,
-  3 by default, and its stop words are not indexed), and a full-text index of the primary key on SQL Server, which
+  3 by default, and its stop words are not indexed, and Prisma sees it as a drift, see
+  [database.md](./database.md)), and a full-text index of the primary key on SQL Server, which
   needs the Full-Text Search feature installed and fills the index in the background, a new record matching a moment
   later. A change of the fields replaces the index when the application starts; on SQL Server a change of the
   `language` alone is not detected, drop the index (`DROP FULLTEXT INDEX ON [Post]`) to have it created again.

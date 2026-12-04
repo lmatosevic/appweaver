@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { assertEnvs, runProcess, setAiDangerousActionConsent } from '../utils';
 import { checkMigration, checkSqlDrops } from './check-migration';
+import { withExternalTables } from './external-tables';
 import { createSqlMigration } from './sql-migration';
 import { runSqlMigrations } from '../migrate/sql-migrations';
 
@@ -45,13 +46,16 @@ export function migrationCommand(program: Command): void {
       setAiDangerousActionConsent();
       const createOnly = !!command.getOptionValue('createOnly');
       process.exit(
-        await runProcess('prisma', [
-          'migrate',
-          'dev',
-          '--name',
-          name,
-          ...(createOnly ? ['--create-only'] : [])
-        ])
+        await withExternalTables('migration new', (configArgs) =>
+          runProcess('prisma', [
+            'migrate',
+            'dev',
+            ...configArgs,
+            '--name',
+            name,
+            ...(createOnly ? ['--create-only'] : [])
+          ])
+        )
       );
     });
 

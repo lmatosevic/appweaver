@@ -18,6 +18,7 @@ import {
   isFullTextSearch,
   isTruncatedTextSearch
 } from '../../search/full-text-service';
+import { fullTextTables } from '../../search/full-text-tables';
 import { rawClientDir } from '../support/raw-client';
 
 // Inside the repository, so a generated client resolves the Prisma runtime
@@ -251,6 +252,8 @@ describe('FullTextService on SQLite', () => {
   let service: FullTextService;
 
   const execute = (sql: string) => db.client<any>().$executeRawUnsafe(sql);
+  const query = (sql: string) =>
+    db.client<any>().$queryRawUnsafe(sql) as Promise<any[]>;
   const insert = (id: string, title: string) =>
     execute(
       `INSERT INTO "${table}" ("id", "title", "slug") VALUES ('${id}', '${title}', '${id}')`
@@ -321,6 +324,29 @@ describe('FullTextService on SQLite', () => {
       'e'
     ]);
     await expect(service.setup()).resolves.toEqual([]);
+  });
+
+  test('lists the tables of the indexes Prisma leaves alone', async () => {
+    const name = fullTextDialect(DatabaseType.Sqlite).indexName({
+      name: 'Article',
+      table,
+      fields: ['title'],
+      stringId: true
+    });
+    const tables = await fullTextTables(db.client<any>(), DatabaseType.Sqlite);
+
+    expect(tables).toContain(name);
+    expect(tables).toContain(`${name}_keys`);
+    expect(tables).toContain(`${name}_data`);
+    expect(tables).not.toContain(table);
+    expect(
+      (await query(`SELECT name FROM sqlite_master WHERE type = 'table'`))
+        .map(({ name }) => name)
+        .filter((name) => !tables.includes(name))
+    ).toEqual([table]);
+    await expect(
+      fullTextTables(db.client<any>(), DatabaseType.PostgreSQL)
+    ).resolves.toEqual([]);
   });
 });
 

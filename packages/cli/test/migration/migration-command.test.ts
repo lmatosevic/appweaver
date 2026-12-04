@@ -15,6 +15,12 @@ jest.mock('../../migration/sql-migration', () => ({
   createSqlMigration: (...args: any[]) => createSqlMigration(...args)
 }));
 
+const configArgs = jest.fn<string[], []>(() => []);
+jest.mock('../../migration/external-tables', () => ({
+  withExternalTables: (_: string, run: (args: string[]) => unknown) =>
+    run(configArgs())
+}));
+
 const runProcess = jest.fn<Promise<number>, any[]>();
 const setAiDangerousActionConsent = jest.fn();
 
@@ -59,6 +65,21 @@ describe('migrationCommand', () => {
         'add_category_to_post'
       ]);
       expect(process.exit).toHaveBeenCalledWith(0);
+    });
+
+    test('leaves the tables of the full-text indexes out of the drift', async () => {
+      configArgs.mockReturnValueOnce(['--config', '.weaver-prisma.config.ts']);
+
+      await run('new', 'post_search');
+
+      expect(runProcess).toHaveBeenCalledWith('prisma', [
+        'migrate',
+        'dev',
+        '--config',
+        '.weaver-prisma.config.ts',
+        '--name',
+        'post_search'
+      ]);
     });
 
     test('creates the migration without applying it with --create-only', async () => {

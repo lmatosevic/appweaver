@@ -183,6 +183,12 @@ Otherwise it first fails when the Prisma migration would drop a column or an ind
 (`checkSqlDrops` of `migration/check-migration.ts`, which `weaver migration check` runs too), then executes
 `prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
 applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
+The FTS5 tables of the full-text indexes of SQLite, which the application creates, would be a drift Prisma resets
+the database for, so `withExternalTables` (`migration/external-tables.ts`) lists them (`listFullTextTables` of
+`@appweaver/data/internal`, with the migration URL) and, when there are any, writes `.weaver-prisma.config.ts`
+beside the `prisma.config.*` of the project, importing it and adding them to its `tables.external` (with
+`experimental.externalTables`), passes it with `--config` and removes it afterwards. `weaver migration check` does
+the same for its diff with the database.
 
 #### `weaver migration check`
 

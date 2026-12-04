@@ -8,6 +8,7 @@ const runProcessOutput = jest.fn();
 const planMigrations = jest.fn();
 const validateRelations = jest.fn();
 const buildPrismaSchema = jest.fn();
+const configArgs = jest.fn<string[], []>(() => []);
 
 // fkill is ESM only, and the tests never kill a process
 jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
@@ -21,6 +22,10 @@ jest.mock('../../utils', () => ({
 jest.mock('../../generate', () => ({
   buildPrismaSchema: (...args: any[]) => buildPrismaSchema(...args),
   validateRelations: (...args: any[]) => validateRelations(...args)
+}));
+jest.mock('../../migration/external-tables', () => ({
+  withExternalTables: (_: string, run: (args: string[]) => unknown) =>
+    run(configArgs())
 }));
 jest.mock('../../migrate/plan-migrations', () => ({
   planMigrations: (...args: any[]) => planMigrations(...args)
@@ -210,6 +215,18 @@ describe('check-migration', () => {
       await expect(checkMigration()).resolves.toBe(1);
 
       expect(diffArgs()[2]).toBe('--from-empty');
+    });
+
+    test('compares with the database without the tables of its full-text indexes', async () => {
+      configArgs.mockReturnValueOnce(['--config', '.weaver-prisma.config.ts']);
+
+      await checkMigration();
+
+      expect(diffArgs().slice(2, 5)).toEqual([
+        '--config',
+        '.weaver-prisma.config.ts',
+        '--from-config-datasource'
+      ]);
     });
 
     test('fails with the output of a failed comparison', async () => {
