@@ -211,3 +211,34 @@ describe('sort schema of the spatial fields', () => {
     await app.close();
   });
 });
+
+describe('sort schema of the relations read through a view', () => {
+  test('references the sort of the view of the relation', () => {
+    resetContext();
+    createModel({
+      name: 'User',
+      scalars: { email: { type: 'string' } },
+      views: { public: { read: { omit: ['email'] } } }
+    });
+    createModel({
+      name: 'Post',
+      relations: {
+        author: {
+          model: 'User',
+          type: 'manyToOne',
+          output: { type: 'always', view: 'public' }
+        },
+        editor: { model: 'User', type: 'manyToOne' }
+      }
+    });
+
+    const schema = buildQuerySortSchema(context.resource.models.get('Post')!);
+
+    expect(JSON.stringify(schema.properties.author)).toContain(
+      'UserPublicQuerySort'
+    );
+    expect(JSON.stringify(schema.properties.editor)).toContain(
+      '"UserQuerySort"'
+    );
+  });
+});

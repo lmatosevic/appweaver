@@ -968,8 +968,10 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
   a view, and `currentView('Post')` tells the view of the current call of the model: a call of another model it makes,
   i.e. in a hook, runs outside of the view.
 - **Relations**: `output: { type: 'always', view: 'public' }` reads the related record through a view of its model,
-  i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter of the relation is
-  the one of the view.
+  i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter and the sort of
+  the relation are the ones of the view (`author.email` is refused when the view leaves `email` out). A call through a
+  view (its routes, its MCP tools, `runInView`) sorts by the fields the view reads only, while the default sort of
+  the service (`-createdAt`) still applies.
 - **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape and
   calling through it.
 

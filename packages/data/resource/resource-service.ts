@@ -85,7 +85,8 @@ import {
   truncateToUnit
 } from './utils/aggregate-util';
 import { assertVersion } from './utils/version-util';
-import { callModel, viewPolicy } from './view-scope';
+import { callModel, currentView, viewPolicy } from './view-scope';
+import { readModelOf } from './schemas/view-util';
 import {
   aggregateDialect,
   aggregateStatement,
@@ -277,7 +278,10 @@ export abstract class ResourceService<
       totalCount = false
     } = options;
 
-    const distanceSort = this.distanceSort(sort);
+    // The sort a call gives is limited to the fields of its view, the default one is the service's own
+    const sortView =
+      options.sort === undefined ? undefined : currentView(this._client.name);
+    const distanceSort = this.distanceSort(sort, sortView);
     if (distanceSort) {
       return this.queryByDistance(distanceSort, options);
     }
@@ -286,7 +290,12 @@ export abstract class ResourceService<
     const query = await this.queryConditions('query', filter, distances);
     const inclusions = await this.relationInclusions('query');
     const includeRelations = inclusions.include;
-    const orderBy = mapStableSortValues(sort, this._client.name, 'query');
+    const orderBy = mapStableSortValues(
+      sort,
+      this._client.name,
+      'query',
+      sortView
+    );
 
     // Binding to the mapped query rather than the filter also invalidates a
     // cursor on a changed text search or read restriction
@@ -383,11 +392,14 @@ export abstract class ResourceService<
    */
   public async single(
     filter: Query = {} as Query,
-    sort: QuerySort<ReadOne> = '-createdAt'
+    sort?: QuerySort<ReadOne>
   ): Promise<ReadOne | null> {
+    const sortView =
+      sort === undefined ? undefined : currentView(this._client.name);
+    const order = sort ?? '-createdAt';
     const inclusions = await this.relationInclusions('find');
     const includeRelations = inclusions.include;
-    const distanceSort = this.distanceSort(sort);
+    const distanceSort = this.distanceSort(order, sortView);
 
     const distances: SpatialDistances = new Map();
     let resource: ReadOne | null;
@@ -402,7 +414,12 @@ export abstract class ResourceService<
         : null;
     } else {
       const where = await this.queryConditions('query', filter, distances);
-      const orderBy = mapStableSortValues(sort, this._client.name, 'find');
+      const orderBy = mapStableSortValues(
+        order,
+        this._client.name,
+        'find',
+        sortView
+      );
       try {
         resource = await this._client.findFirst({
           where,
@@ -1441,9 +1458,14 @@ export abstract class ResourceService<
    * @internal
    */
   private distanceSort(
-    sort: QuerySort<any>
+    sort: QuerySort<any>,
+    view?: string
   ): { field: string; direction: 'asc' | 'desc' } | undefined {
-    const geo = injectModel(this._client.name, false)?.config.spatial;
+    const geo = (
+      view
+        ? readModelOf(this._client.name, view)
+        : injectModel(this._client.name, false)
+    )?.config.spatial;
     if (!geo || sort === undefined || sort === null) {
       return undefined;
     }

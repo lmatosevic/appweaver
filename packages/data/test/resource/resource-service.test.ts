@@ -154,6 +154,30 @@ describe('resource-service', () => {
       ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
       await expect(posts.find(1)).resolves.toMatchObject({ id: 1 });
     });
+
+    test('sorts a call through a view by the fields it reads only', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' }, views: { type: 'int' } },
+          views: { public: { read: { omit: ['views'], audit: false } } }
+        },
+        true
+      );
+      linkModels();
+      db.setResult('Post', 'findMany', []);
+
+      await expect(
+        runInView('Post', 'public', () => service.query({ sort: '-views' }))
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidSort });
+      // The default sort is the service's own
+      await runInView('Post', 'public', () => service.query({}));
+      expect(db.lastQuery('findMany').args.orderBy).toEqual([
+        { createdAt: 'desc' },
+        { id: 'asc' }
+      ]);
+      await expect(service.query({ sort: '-views' })).resolves.toBeDefined();
+    });
   });
 
   describe('find', () => {
