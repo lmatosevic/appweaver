@@ -330,10 +330,13 @@ The jobs keeping the data in shape run once per cluster on their schedule, regis
 
 A job runs only when it applies (the audit log enabled with a retention, a model with a `purgeAfter`, ...), on a
 timer for an interval, or as a job of the `Scheduler` (`@appweaver/cron`) for a cron expression, and takes a lock of
-the `Memory` provider for its run, so with `redis` one instance runs it and the others skip it. Its deletes run in
-batches of `maintenance.batchSize` (`1000`). `maintenance.jobs.<name>.schedule` and `.enabled` change a job,
+the `Memory` provider for its run, so with `redis` one instance runs it and the others skip it. A run is recorded in
+the `Memory` too, so it happens once per interval (or once per cron tick, within 30 seconds) whatever the instances
+starting at different times, and an interval longer than the 24.8 days of a Node timer is waited in steps. Its deletes
+run in batches of `maintenance.batchSize` (`1000`). `maintenance.jobs.<name>.schedule` and `.enabled` change a job,
 `maintenance.enabled: false` turns them off in an instance, i.e. the API instances of a cluster running them from a
-Kubernetes cron job with `weaver run maintenance <name>` (`weaver run maintenance` lists them).
+Kubernetes cron job with `weaver run maintenance <name>` (`weaver run maintenance` lists them, and refuses a job that
+does not apply, its feature being off).
 
 ```ts
 // src/main.ts or the main of a module
@@ -349,7 +352,8 @@ defineMaintenanceJob({
 ```
 
 A model removes its soft deleted records once deleted for a time with `softDelete: { purgeAfter: '90d' }`, the rows
-deleted directly, their related rows following the `onDelete` of the database.
+deleted directly, their related rows following the `onDelete` of the database, and the stored files of the `files`
+of the model deleted with them.
 
 ## Package modules
 

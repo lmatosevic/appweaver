@@ -104,19 +104,25 @@ export class DatabaseTimeSeries extends TimeSeries {
    * `timeseriesRetention` maintenance job.
    *
    * @param {Date} [now] - The time the retentions count back from.
+   * @param {number} [batchSize=1000] - The most points a delete removes at once, so it never holds a long lock.
    * @return {Promise<number>} The number of points deleted.
    */
-  public async purge(now: Date = new Date()): Promise<number> {
+  public async purge(
+    now: Date = new Date(),
+    batchSize: number = 1000
+  ): Promise<number> {
     let count = 0;
     for (const [model, retention] of this._retentions) {
       try {
-        const deleted: number = await this.client().$executeRaw(
-          expiredStatement(
-            this._dialect,
-            model,
-            new Date(now.getTime() - retention * 1000)
-          )
-        );
+        const before = new Date(now.getTime() - retention * 1000);
+        let deleted = 0;
+        let batch: number;
+        do {
+          batch = await this.client().$executeRaw(
+            expiredStatement(this._dialect, model, before, batchSize)
+          );
+          deleted += batch;
+        } while (batch >= batchSize);
         count += deleted;
         if (deleted > 0) {
           logger.debug(

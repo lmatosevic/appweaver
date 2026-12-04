@@ -54,7 +54,7 @@ describe('maintenance-jobs', () => {
       expect(audit.purge).toHaveBeenCalledWith(now, 2);
       expect(jobs.fileVersionsPrune.applies!()).toBe(true);
       await expect(jobs.fileVersionsPrune.run(context)).resolves.toBe(1);
-      expect(files.pruneExpiredVersions).toHaveBeenCalledWith(now);
+      expect(files.pruneExpiredVersions).toHaveBeenCalledWith(now, 2);
     });
 
     test('deletes the expired points and tokens of the providers keeping them', async () => {
@@ -68,6 +68,7 @@ describe('maintenance-jobs', () => {
 
       expect(jobs.timeseriesRetention.applies!()).toBe(true);
       await expect(jobs.timeseriesRetention.run(context)).resolves.toBe(7);
+      expect(series.purge).toHaveBeenCalledWith(now, 2);
       expect(jobs.oneTimeTokens.applies!()).toBe(true);
       await expect(jobs.oneTimeTokens.run(context)).resolves.toBe(5);
       expect(tokens.deleteExpiredTokens).toHaveBeenCalledWith(now, 2);
@@ -93,6 +94,29 @@ describe('maintenance-jobs', () => {
         select: { id: true },
         take: 2
       });
+    });
+
+    test('deletes the files of the purged records', async () => {
+      const db = createDatabaseStub(['Note', 'Plain']);
+      define(db.database, Database as any);
+      const files = { deleteResourcesFiles: jest.fn(async () => []) };
+      define(files, FileService);
+      createModel({
+        name: 'Note',
+        softDelete: { purgeAfter: '30d' },
+        files: { attachment: { mimeType: 'text/plain' } }
+      });
+      createModel({ name: 'Plain', softDelete: { purgeAfter: '30d' } });
+      db.setResult('Note', 'findMany', [{ id: 1 }, { id: 2 }]);
+      db.setResult('Note', 'deleteMany', { count: 2 });
+      db.setResult('Plain', 'findMany', [{ id: 9 }]);
+      db.setResult('Plain', 'deleteMany', { count: 1 });
+
+      await expect(
+        jobs.softDeletePurge.run({ ...context, batchSize: 5 })
+      ).resolves.toBe(3);
+      expect(files.deleteResourcesFiles).toHaveBeenCalledTimes(1);
+      expect(files.deleteResourcesFiles).toHaveBeenCalledWith('Note', [1, 2]);
     });
 
     test('removes nothing without a record to purge', async () => {

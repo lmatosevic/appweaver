@@ -346,11 +346,12 @@ clients call.
 ## 7. Maintenance jobs
 
 **What changed** (V3-CONV-03, D9, F16): the deletes keeping the data in shape are maintenance jobs of one registry
-(`defineMaintenanceJob` of `@appweaver/core`), each run once per cluster on its schedule under a lock of the `Memory`
-provider, its deletes in batches of `maintenance.batchSize`, instead of a timer in every instance: `auditRetention`,
+(`defineMaintenanceJob` of `@appweaver/core`), each run once per cluster and per interval (or cron tick) under a lock
+and a record of its last run in the `Memory` provider, its deletes in batches of `maintenance.batchSize`, instead of a
+timer in every instance: `auditRetention`,
 `timeseriesRetention`, `fileVersionsPrune`, and the new `oneTimeTokens` (the expired one-time tokens, which a new token
-no longer deletes) and `softDeletePurge` (the records of a model with `softDelete: { purgeAfter }`). `weaver run
-maintenance <name>` runs one once.
+no longer deletes) and `softDeletePurge` (the records of a model with `softDelete: { purgeAfter }`, and their stored
+files). `weaver run maintenance <name>` runs one once, and fails for a job whose feature is off.
 
 | 2.x                                                                                    | 3.0                                                                                       |
 |----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|

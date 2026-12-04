@@ -312,13 +312,17 @@ export class FileService {
   }
 
   /**
-   * Deletes the versions older than the `maxAge` of their file field, of every versioned file field with one. Runs
-   * every `storage.versions.pruneInterval`, and can be called by a task.
+   * Deletes the versions older than the `maxAge` of their file field, of every versioned file field with one, read in
+   * batches. Run by the `fileVersionsPrune` maintenance job, and can be called by a task.
    *
    * @param {Date} [now] - The time the ages count back from.
+   * @param {number} [batchSize=1000] - The most versions read at once.
    * @return {Promise<number>} The number of versions deleted.
    */
-  public async pruneExpiredVersions(now: Date = new Date()): Promise<number> {
+  public async pruneExpiredVersions(
+    now: Date = new Date(),
+    batchSize: number = 1000
+  ): Promise<number> {
     let count = 0;
 
     for (const {
@@ -326,24 +330,32 @@ export class FileService {
       resourceField,
       maxAge
     } of this.expiringFields()) {
+      // Paged by ID, so a version failing to delete is not read again
+      let afterId = 0;
       let expired: File[];
-      try {
-        expired = (await this._db.client().file.findMany({
-          where: {
-            resourceName,
-            resourceField,
-            supersededAt: { lt: new Date(now.getTime() - maxAge * 1000) }
-          }
-        })) as File[];
-      } catch (e) {
-        throw toDatabaseError(e, 'File');
-      }
-
-      for (const file of expired) {
-        if (await this.deleteSafe(file.name)) {
-          count++;
+      do {
+        try {
+          expired = (await this._db.client().file.findMany({
+            where: {
+              resourceName,
+              resourceField,
+              supersededAt: { lt: new Date(now.getTime() - maxAge * 1000) },
+              id: { gt: afterId }
+            },
+            orderBy: { id: 'asc' },
+            take: batchSize
+          })) as File[];
+        } catch (e) {
+          throw toDatabaseError(e, 'File');
         }
-      }
+
+        for (const file of expired) {
+          afterId = file.id;
+          if (await this.deleteSafe(file.name)) {
+            count++;
+          }
+        }
+      } while (expired.length >= batchSize);
     }
 
     if (count > 0) {

@@ -470,7 +470,7 @@ const config = {
   versions.
 - **Retention**: `maxCount` (default `10`, the current version included, `0` for no limit) is applied after every
   upload, and `maxAge` (a duration since the version was replaced, unlimited by default) hides the older versions and
-  deletes them after an upload and by the `fileVersionsPrune` maintenance job, every hour by default
+  deletes them after an upload and by the `fileVersionsPrune` maintenance job, every hour by default, in batches
   (`FileService.pruneExpiredVersions`, see the [maintenance jobs](./modules.md#maintenance-jobs)).
 
 Without `storage.versions.enabled` the routes listing and deleting the versions are not registered, the `version` query

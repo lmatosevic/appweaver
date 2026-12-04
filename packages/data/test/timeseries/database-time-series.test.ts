@@ -44,7 +44,8 @@ testDatabaseContract(
 
       await store.register([model]);
 
-      await expect(store.purge(now)).resolves.toBe(2);
+      // In batches of one point
+      await expect(store.purge(now, 1)).resolves.toBe(2);
       const points = await store.query(model, { resourceIds: [900, 901] });
       expect(points.map((point) => point.values.count)).toEqual([3]);
     });
@@ -169,6 +170,19 @@ describe('DatabaseTimeSeries', () => {
       const [statement] = client.$executeRaw.mock.calls[0] as any[];
       expect(statement.sql).toContain('DELETE FROM');
       expect(statement.values[0].getTime()).toBe(Date.now() - 30 * 86_400_000);
+    });
+
+    test('deletes in batches until a batch is not full', async () => {
+      client.$executeRaw
+        .mockResolvedValueOnce(2)
+        .mockResolvedValueOnce(2)
+        .mockResolvedValueOnce(1);
+      const store = new DatabaseTimeSeries();
+
+      await store.register([model('30d')]);
+
+      await expect(store.purge(new Date(), 2)).resolves.toBe(5);
+      expect(client.$executeRaw).toHaveBeenCalledTimes(3);
     });
 
     test('takes the retention of the config for a model without its own', async () => {
