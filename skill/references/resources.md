@@ -1437,7 +1437,7 @@ const posts = await postService.query({ sort });
 const config = {
   resultCount: 50, // Items in this page
   totalCount: 123, // Items matching the filter, up to resource.countLimit; null unless totalCount was asked
-  totalCountExact: true, // false when the count stopped at resource.countLimit; null when not counted
+  totalCountExact: true, // false when the count stopped at resource.countLimit or a full-text search at resource.textSearchMaxMatches; null when not counted
   nextCursor: '...', // Cursor of the following page, absent on the last page
   prevCursor: '...', // Cursor of the preceding page, absent on the first page
   items: [] // Page data
@@ -1611,7 +1611,8 @@ export default createService({
   are ignored on SQLite, kept on PostgreSQL (unless the `language` is a configuration with `unaccent`), and compared
   by the collation on MySQL and the accent sensitivity of the catalog on SQL Server.
 - The query keeps the `resource.textSearchMaxMatches` (1,000) most relevant matches, then applies the rest of the
-  filter, the policy and the sort, so a count of a broad search stops there.
+  filter, the policy and the sort, so a broad search may miss records the filter and the policy would keep. Its count
+  stops there too, answered with `totalCountExact: false` when the search reached the limit.
 - The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`), a GIN index of the
   `to_tsvector` of the fields on PostgreSQL, a `FULLTEXT` index on MySQL (the words shorter than `innodb_ft_min_token_size`,
   3 by default, and its stop words are not indexed), and a full-text index of the primary key on SQL Server, which

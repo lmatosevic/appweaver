@@ -86,6 +86,7 @@ import {
   truncateToUnit
 } from './utils/aggregate-util';
 import { assertVersion } from './utils/version-util';
+import { isTruncatedTextSearch } from '../search/full-text-service';
 import { viewPolicy } from './view-scope';
 import {
   aggregateDialect,
@@ -362,7 +363,7 @@ export abstract class ResourceService<
 
     return {
       resultCount: resources.length,
-      ...boundedCount(count, countLimit),
+      ...boundedCount(count, countLimit, query.AND.some(isTruncatedTextSearch)),
       ...pageCursors(resources, fingerprint, hasNext, hasPrev),
       items
     };
@@ -1602,7 +1603,8 @@ export abstract class ResourceService<
       resultCount: resources.length,
       ...boundedCount(
         totalCount ? ids.length : undefined,
-        resourceConfig.COUNT_LIMIT
+        resourceConfig.COUNT_LIMIT,
+        query.AND.some(isTruncatedTextSearch)
       ),
       ...pageCursors(resources, fingerprint, hasNext, hasPrev),
       items
@@ -2061,15 +2063,19 @@ function delegateOf(client: object, modelKey: string): ResourceClient {
   return (client as Record<string, ResourceClient>)[modelKey];
 }
 
-/** The total count of a query response, `count` being counted up to one record past the limit. */
+/**
+ * The total count of a query response, `count` being counted up to one record past the limit, and not exact when the
+ * full-text search of the query was cut at `resource.textSearchMaxMatches`.
+ */
 function boundedCount(
   count: number | undefined,
-  limit: number
+  limit: number,
+  truncated: boolean
 ): { totalCount: number | null; totalCountExact: boolean | null } {
   if (count === undefined) {
     return { totalCount: null, totalCountExact: null };
   }
   return count > limit
     ? { totalCount: limit, totalCountExact: false }
-    : { totalCount: count, totalCountExact: true };
+    : { totalCount: count, totalCountExact: !truncated };
 }

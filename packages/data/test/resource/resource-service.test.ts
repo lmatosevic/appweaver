@@ -14,6 +14,7 @@ import { runInView } from '../../resource/view-scope';
 import { context } from '@appweaver/core/internal';
 import { ResourceService } from '../../resource/resource-service';
 import { AuditService } from '../../audit/audit-service';
+import { FullTextService } from '../../search/full-text-service';
 import { FileService } from '../../storage/file-service';
 import { DatabaseSpatialEngine } from '../../spatial/spatial-engine';
 import { SpatialService } from '../../spatial/spatial-service';
@@ -342,6 +343,37 @@ describe('resource-service', () => {
         expect(db.lastQuery('count').args.orderBy).toBeUndefined();
       } finally {
         delete configOverrides.DATABASE_TYPE;
+      }
+    });
+
+    test('counts a full-text search cut at resource.textSearchMaxMatches as not exact', async () => {
+      class SearchService extends PostService {
+        protected textSearchQuery(searchText: string): any {
+          return new FullTextService().filter('Post', searchText);
+        }
+      }
+      const match = jest.spyOn(FullTextService.prototype, 'match');
+      configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES = 2;
+      try {
+        const search = () =>
+          new SearchService().query({
+            totalCount: true,
+            filter: { searchText: 'first' } as any
+          });
+        match.mockResolvedValue([1, 2]);
+        await expect(search()).resolves.toMatchObject({
+          totalCount: 1,
+          totalCountExact: false
+        });
+
+        match.mockResolvedValue([1]);
+        await expect(search()).resolves.toMatchObject({
+          totalCount: 1,
+          totalCountExact: true
+        });
+      } finally {
+        match.mockRestore();
+        delete configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES;
       }
     });
 

@@ -15,7 +15,8 @@ import { PrismaDatabase } from '../../database/prisma-database';
 import { fullTextDialect } from '../../search/full-text-dialect';
 import {
   FullTextService,
-  isFullTextSearch
+  isFullTextSearch,
+  isTruncatedTextSearch
 } from '../../search/full-text-service';
 import { rawClientDir } from '../support/raw-client';
 
@@ -204,6 +205,12 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
       configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES = 1;
       try {
         expect(await search('velebit')).toHaveLength(1);
+        // SQL Server populated its index for the search above
+        const cut = await service.filter('Article', 'velebit');
+        expect(isTruncatedTextSearch(cut)).toBe(true);
+        configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES = 2;
+        const kept = await service.filter('Article', 'coast');
+        expect(isTruncatedTextSearch(kept)).toBe(false);
       } finally {
         delete configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES;
       }
