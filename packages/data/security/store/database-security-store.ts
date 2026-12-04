@@ -11,9 +11,6 @@ import { inject } from '@appweaver/core';
 import { PrismaDatabase } from '../../database';
 import { OneTimeToken } from '../../types/generated';
 
-/** The times a failed validation is checked again against the state a concurrent one wrote. */
-const MAX_VALIDATION_RETRIES = 5;
-
 export class DatabaseSecurityStore extends SecurityStore {
   /** @internal */
   private readonly _db = inject<PrismaDatabase>(Database as any);
@@ -78,8 +75,9 @@ export class DatabaseSecurityStore extends SecurityStore {
     const oneTimeTokens = this._db.client().oneTimeToken;
 
     // A failed validation changing the data (a wrong code counted) is written only over the state it read, its
-    // expiration moved back by a millisecond as the version, so concurrent wrong codes are all counted
-    for (let attempt = 0; ; attempt++) {
+    // expiration moved back by a millisecond as the version, so concurrent wrong codes are all counted: a write fails
+    // only when another one succeeded, so the retries end, never leaving a wrong code uncounted
+    for (;;) {
       const oneTimeToken = await oneTimeTokens.findUnique({
         where: { tokenHash: makeHash(token) }
       });
@@ -110,7 +108,7 @@ export class DatabaseSecurityStore extends SecurityStore {
               expiresAt: new Date(oneTimeToken.expiresAt.getTime() - 1)
             }
           });
-          if (count === 0 && attempt < MAX_VALIDATION_RETRIES) {
+          if (count === 0) {
             continue;
           }
         }
