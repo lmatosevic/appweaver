@@ -1,6 +1,7 @@
 import {
   callerSource,
   capitalize,
+  createLogger,
   ModelName,
   RESOURCE_NAME,
   RESOURCE_TYPE,
@@ -11,14 +12,16 @@ import {
   registerExtension,
   resourceExtensions
 } from '@appweaver/core/internal';
-import { createRoutes } from './create-routes';
+
+const logger = createLogger('resource');
 
 type RoutesExtension = Partial<Omit<ResourceRoutesConfig, 'modelName'>>;
 
 /**
  * Extends the routes of a model defined elsewhere, i.e. the routes of a framework or module model, once every route
- * is loaded: the `defaults` and the config of each route are merged option by option over its own, the `path`, `mcp`
- * and `events` replaced. Without routes, the model gets the routes of the extension, as with `createRoutes`.
+ * is loaded: the `defaults` and the config of each route are merged option by option over its own, the `actions`,
+ * `path`, `mcp` and `events` replaced. Without routes, i.e. of the API keys with their routes off, the extension
+ * registers nothing and is skipped with a warning: `createRoutes` creates routes.
  *
  * @example
  * export default extendRoutes('ApiKey', { defaults: { roles: ['Admin', 'User'] } });
@@ -47,17 +50,15 @@ export function applyRoutesExtensions(): void {
   )) {
     const routes = context.resource.routes.get(name);
     if (!routes) {
-      createRoutes({
-        modelName: name,
-        ...extensions.reduce<RoutesExtension>(
-          (merged, { config }) => mergeRoutesConfig(merged, config),
-          {}
-        )
-      });
+      // Creating them would expose the CRUD routes of a model whose routes are off
+      logger.warn(
+        { model: name, sources: extensions.map(({ source }) => source) },
+        `The routes extension of ${name} extends nothing: the application has no routes of ${name}`
+      );
       continue;
     }
     for (const { config } of extensions) {
-      // The plugin of the routes reads its config object when the server starts, so it is changed in place
+      // The plugin of the routes reads its config object when it is registered, so it is changed in place
       Object.assign(routes.config, mergeRoutesConfig(routes.config, config));
       if (config.path) {
         routes.basePath = config.path;

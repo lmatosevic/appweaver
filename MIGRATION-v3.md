@@ -549,7 +549,9 @@ export default extendModel('ApiKey', {
 ```
 
 **Steps**: replace the second definition with the `extend*` function of its kind (`skill/references/resources.md`,
-"Extending a model defined elsewhere"), or pass `override: true` to replace the first one entirely.
+"Extending a model defined elsewhere"), or pass `override: true` to replace the first one entirely. An `extendRoutes`
+of a model without routes (i.e. of the API keys with `security.apiKey.routesEnabled` off) registers none and logs a
+warning: create them with `createRoutes`.
 
 ## 14. The system context of the application's own calls
 

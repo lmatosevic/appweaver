@@ -13,6 +13,11 @@ import { context } from '@appweaver/core/internal';
 import { define, injectModel } from '@appweaver/core';
 import { createModel, currentView, FileService } from '@appweaver/data';
 import { resourceRoutes } from '../../resource/resource-routes';
+import { createRoutes } from '../../factory/create-routes';
+import {
+  applyRoutesExtensions,
+  extendRoutes
+} from '../../factory/extend-routes';
 import { errorHandler } from '../../errors/error-handler';
 import { ERROR_CODES_EXTENSION, ProblemDetailsSchema } from '../../errors';
 import { createSchema, viewModel } from '../../resource/resource-schema';
@@ -86,7 +91,8 @@ const BULK_ACTIONS = [
 async function server(
   routesConfig: Omit<ResourceRoutesConfig, 'modelName' | 'path'> = {},
   swagger: boolean = false,
-  denyAuth: boolean = false
+  denyAuth: boolean = false,
+  plugin?: (server: any) => void
 ): Promise<FastifyInstance> {
   // The routes of 2.x by default (the file ones), the bulk ones whose config the test sets too, the bulk replace one with the bulk
   // update one
@@ -145,7 +151,7 @@ async function server(
   }
 
   app.register(schemas);
-  app.register(resourceRoutes('Post', routesConfig), {
+  app.register(plugin ?? resourceRoutes('Post', routesConfig), {
     prefix: '/posts'
   });
 
@@ -414,6 +420,27 @@ describe('resource-routes', () => {
         });
 
         expect(await reached()).toEqual([]);
+      });
+    });
+
+    describe('extended routes', () => {
+      test('registers the actions of an extension of the routes', async () => {
+        const routes = createRoutes({ modelName: 'Post', actions: ['crud'] });
+        extendRoutes('Post', {
+          actions: ['find', 'query'],
+          query: { method: 'get' }
+        });
+        applyRoutesExtensions();
+
+        app = await server({}, false, false, routes.handler);
+
+        expect(await reached()).toEqual(['GET /query']);
+        const update = await app.inject({
+          method: 'PATCH',
+          url: '/posts/1',
+          payload: { title: 'Title' }
+        });
+        expect(update.statusCode).toBe(404);
       });
     });
 

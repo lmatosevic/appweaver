@@ -2055,7 +2055,7 @@ export default extendRoutes('ApiKey', {
 | `extendModel`   | Field by field: a new field is added (optional or with a default), the options of an existing one overridden (its `type` never changes); `index` and `unique` added; the `omit`/`pick` lists, the update `operations` and the `export` merged. A field cannot be removed. |
 | `extendService` | The hooks run after the ones of the service (before and after hooks alike); `textSearch` replaces its own. Without a service, the model gets one with the hooks.                                                                                                          |
 | `extendPolicy`  | `checkAccess`, `events` and the file and series checks must all pass; the `readRestrictions` of both apply (`AND`); the `writeRestrictions` of the extended policy win. Without a policy, the extension is the policy.                                                    |
-| `extendRoutes`  | `defaults` and the config of every route merged option by option; `path`, `mcp` and `events` replaced. Without routes, the model gets the routes of the extension.                                                                                                        |
+| `extendRoutes`  | `defaults` and the config of every route merged option by option; `actions`, `path`, `mcp` and `events` replaced. Without routes (i.e. the key routes off), nothing is registered and a warning is logged: `createRoutes` creates routes.                                 |
 
 The extensions apply once every resource is loaded, in the order they were declared, so the files of the application
 extend the models of the modules loaded after them. An extension of a model the application does not have (i.e. of
