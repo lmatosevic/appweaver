@@ -289,6 +289,31 @@ describe('in-memory', () => {
       expect(keys).not.toContain('key-1');
     });
 
+    test('counts an overwritten value once', async () => {
+      const limited = await createLimitedMemory('200');
+
+      for (let i = 1; i <= 10; i++) {
+        await limited.set('key', 'x'.repeat(50));
+      }
+
+      await expect(limited.has('key')).resolves.toBe(true);
+    });
+
+    test('counts the held locks toward the limit, never evicting them', async () => {
+      const limited = await createLimitedMemory('200');
+      await limited.set('key', 'x'.repeat(100));
+
+      const lock = await limited.lock('r'.repeat(150), { retryCount: 0 });
+
+      await expect(limited.has('key')).resolves.toBe(false);
+      await expect(
+        limited.lock('r'.repeat(150), { retryCount: 0 })
+      ).rejects.toThrow('Unable to acquire lock');
+      await lock.release();
+      await limited.set('key', 'x'.repeat(100));
+      await expect(limited.has('key')).resolves.toBe(true);
+    });
+
     test('keeps every entry when the limit is not configured', async () => {
       for (let i = 1; i <= 10; i++) {
         await memory.set(`key-${i}`, 'x'.repeat(1000));
@@ -307,6 +332,37 @@ describe('in-memory', () => {
 
       await expect(memory.has('temp')).resolves.toBe(false);
       await expect(memory.has('other')).resolves.toBe(true);
+    });
+  });
+
+  describe('expired entry sweep', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    test('sweeps the expired entries and locks at most once a second', async () => {
+      const now = jest.spyOn(Date, 'now').mockReturnValue(10_000);
+      const internal = memory as unknown as {
+        _storage: Map<string, unknown>;
+        _locks: Map<string, unknown>;
+      };
+      await memory.set('first', 'value');
+      await memory.set('temp', 'value', 10);
+      await memory.lock('resource', { expireMs: 10 });
+
+      now.mockReturnValue(10_500);
+      await memory.set('other', 'value');
+      expect(internal._storage.has('temp')).toBe(true);
+      expect(internal._locks.size).toBe(1);
+      await expect(memory.get('temp')).resolves.toBeNull();
+      expect(internal._storage.has('temp')).toBe(false);
+
+      await memory.set('temp', 'value', 10);
+      now.mockReturnValue(11_100);
+      await memory.set('last', 'value');
+      expect(internal._storage.has('temp')).toBe(false);
+      expect(internal._locks.size).toBe(0);
+      expect([...internal._storage.keys()]).toEqual(['first', 'other', 'last']);
     });
   });
 
