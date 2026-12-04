@@ -5,6 +5,7 @@ import {
   liveRecordFilter,
   validateRelationOmits,
   validateScalarDefaults,
+  validateSchemaNames,
   validateSoftDeleteCascades
 } from '../../utils/model-util';
 import { resetContext } from '@appweaver/testing';
@@ -276,6 +277,46 @@ describe('model-util', () => {
     test('rejects a cascade into a model without soft delete', () => {
       expect(() => validateSoftDeleteCascades(cascadeModels(false))).toThrow(
         /Invalid resource model soft delete cascades:\n {2}- Model 'Comment' must enable 'softDelete'/
+      );
+    });
+  });
+
+  describe('validateSchemaNames', () => {
+    const viewModels = (views: string[], others: string[] = []) =>
+      Object.fromEntries([
+        [
+          'Post',
+          {
+            name: 'Post',
+            config: { name: 'Post' },
+            views: Object.fromEntries(
+              views.map((view) => [
+                view,
+                { name: `Post${view[0].toUpperCase()}${view.slice(1)}` }
+              ])
+            )
+          }
+        ],
+        ...others.map((name) => [name, { name, config: { name } }])
+      ]) as unknown as Record<string, ResourceModel>;
+
+    test('accepts views with names of their own', () => {
+      expect(() =>
+        validateSchemaNames(viewModels(['public', 'admin'], ['User']))
+      ).not.toThrow();
+    });
+
+    test('rejects a view taking the name of a model', () => {
+      expect(() =>
+        validateSchemaNames(viewModels(['public'], ['PostPublic']))
+      ).toThrow(
+        /PostPublic is a schema of both the model PostPublic and the view 'public' of Post/
+      );
+    });
+
+    test('rejects a view taking the name of a schema of its model', () => {
+      expect(() => validateSchemaNames(viewModels(['single']))).toThrow(
+        /PostSingle is a schema of both the model Post and the view 'single' of Post/
       );
     });
   });

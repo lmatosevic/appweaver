@@ -955,7 +955,8 @@ export default createModel({
 
 A view has the schemas of the model under its own names (`PostPublic`, `PostPublicSingle`, `PostPublicCreate`,
 `PostPublicQueryFilter`, ...), and `weaver generate` writes its types (`PostPublic`, `PostPublicUpdate`,
-`PostPublicQuery`, `PostPublicSort`). What binds to it:
+`PostPublicQuery`, `PostPublicSort`). The application fails to start when one of these names is taken by a model
+(`PostPublic`), another view or a schema of the model (a view named `single` and `PostSingle`). What binds to it:
 
 - **Routes**: `createRoutes({ modelName: 'Post', view: 'public', ... })` registers routes of their own (at
   `public/posts` unless `path` is set) answering the shape of the view, taking only the fields it writes, and
