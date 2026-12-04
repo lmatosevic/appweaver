@@ -277,7 +277,7 @@ export class OAuth2Service {
       });
       const unlinked = accounts.filter(
         (account) =>
-          account.provider !== keep?.source ||
+          account.provider !== (keep?.source as string | undefined) ||
           account.providerAccountId !== keep?.providerAccountId
       );
       for (const account of unlinked) {
