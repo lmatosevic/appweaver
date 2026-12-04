@@ -98,7 +98,7 @@ function registerResourceRoutes(
       ? routeCache(config)
       : undefined;
     if (cache?.scope === 'shared' && !config.exclude) {
-      assertSharedCache(name, configName);
+      assertSharedCache(name, configName, view);
     }
     return {
       ...config,

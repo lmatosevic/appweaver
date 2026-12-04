@@ -8,10 +8,14 @@ import { createModel } from '@appweaver/data';
 import { linkModels, resetContext } from '@appweaver/testing';
 import { assertSharedCache } from '../../cache/shared-cache';
 
-const policy = (modelName: string, config: Record<string, unknown>) =>
+const policy = (
+  modelName: string,
+  config: Record<string, unknown>,
+  name = modelName
+) =>
   define(
     { modelName, ...config, [RESOURCE_TYPE]: RESOURCE_POLICY_TYPE } as never,
-    modelName
+    name
   );
 
 describe('shared-cache', () => {
@@ -60,5 +64,55 @@ describe('shared-cache', () => {
         );
       }
     );
+
+    test('refuses the policy of the view of the route', () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          views: { public: { read: { pick: ['id', 'title'] } } }
+        },
+        true
+      );
+      linkModels();
+      policy('Post', { checkAccess: () => true }, 'PostPublic');
+
+      expect(() => assertSharedCache('Post', 'query')).not.toThrow();
+      expect(() => assertSharedCache('Post', 'query', 'public')).toThrow(
+        /the policy of PostPublic reads the user/
+      );
+    });
+
+    test('refuses the policy of the view a relation reads', () => {
+      createModel(
+        {
+          name: 'Author',
+          scalars: { name: { type: 'string' } },
+          views: { public: { read: { pick: ['id', 'name'] } } }
+        },
+        true
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: {
+              model: 'Author',
+              type: 'manyToOne',
+              required: false,
+              output: { type: 'always', view: 'public' }
+            }
+          }
+        },
+        true
+      );
+      linkModels();
+      policy('Author', { readRestrictions: () => ({}) }, 'AuthorPublic');
+
+      expect(() => assertSharedCache('Post', 'query')).toThrow(
+        /the policy of AuthorPublic reads the user/
+      );
+    });
   });
 });

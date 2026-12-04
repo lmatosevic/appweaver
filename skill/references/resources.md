@@ -1802,8 +1802,9 @@ The scopes:
   route, which would serve one user's response to another.
 - `user`: an entry per user, the default of an authenticated route.
 - `shared`: an authenticated route answering every user alike, one entry for all of them, served to every user the
-  route lets in. A resource route accepts it only when neither the policy of its model nor the one of a model its
-  responses include has `readRestrictions` or `checkAccess`, failing at startup otherwise; a virtual field reading the
+  route lets in. A resource route accepts it only when neither the policy of its model (and of its `view`) nor the one
+  of a model its responses include (and of the view a relation reads) has `readRestrictions` or `checkAccess`, failing
+  at startup otherwise; a virtual field reading the
   current user must not be on it either. On a custom route the application is the judge.
 
 The cache key of a resource route is built from the model, the route and the request (and the user in the `user`
