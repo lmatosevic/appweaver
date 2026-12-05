@@ -43,6 +43,8 @@ The basic file structure of the Appweaver project:
 - `appweaver.json` - central library configuration file, with the overrides of each environment under `environments`
 - `appweaver.{env}.json` - environment specific configuration files, overriding the `environments` section (optional)
 - `Dockerfile` - the dockerfile used for building a docker image for deploying the application (`docker` module)
+- `tsconfig.json` - TypeScript 5.9 with `strict`, so `noImplicitAny` is on: type every parameter, and an object built
+  key by key as `Record<string, unknown>`
 
 **IMPORTANT:** `{env}` is controlled by `NODE_ENV` environment variable set before any command is executed (can also be
 set in the `.env` file). The environment names are `test`, `local`, `dev`, `staging`, `qa`, and `prod`; `development`
@@ -784,8 +786,12 @@ Turnstile). When a custom route's 2xx response schema references resource output
 `<Name>Multiple` — directly or nested inside custom schemas), virtual field values (e.g. `File.url`) are projected onto
 the response payload automatically before serialization.
 
-Route and model schemas are written with [TypeBox](https://github.com/sinclairzx81/typebox) (`@sinclair/typebox`), a
+Route and model schemas are written with [TypeBox](https://github.com/sinclairzx81/typebox) 1.x (`typebox`), a
 dependency of every scaffolded project at the version the framework uses, which `weaver upgrade` keeps in step.
+TypeBox 1.x has no `Type.Composite`: merge object schemas with `Composite` of `@appweaver/common`. Its types declare
+no JSON Schema keyword, so read one through `schemaNode(schema).$id` (`SchemaNode`). It ships ES modules only: the
+Jest preset of `@appweaver/tooling` compiles them, and a project's own Jest config transforms `.mjs` and keeps `typebox`
+out of `transformIgnorePatterns`.
 
 Request validation is strict: a `body`, `querystring` or `params` property the route schema does not declare is
 rejected with `VALIDATION_FAILED` (`rule: "additionalProperties"`, `message: "is not allowed"`), never silently dropped.
@@ -796,7 +802,7 @@ schemas) stay open, and `headers` are never closed.
 ```ts
 // src/plugins/custom-route.ts
 import { registerRoute, Router } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerRoute(
   async function (router: Router) {
@@ -1035,7 +1041,7 @@ Registered models are added to the schema registry and can be referenced by `$re
 ```ts
 // src/plugins/custom-model.ts
 import { registerModel } from '@appweaver/web';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 
 registerModel(
   Type.Object(
@@ -1238,9 +1244,12 @@ weaver upgrade --force                         # force upgrade despite peerDepen
 weaver upgrade --no-companions                 # skip the companion packages (prisma, typebox, typescript, …)
 weaver upgrade --tooling                       # also upgrade the tooling packages (eslint, jest, prettier, …)
 weaver upgrade --dry-run                       # print the upgrades without installing them
+weaver skill sync                              # copy the installed @appweaver/skill into the agent directories
 ```
 
-Besides the `@appweaver/*` packages, `weaver upgrade` bumps the companion packages the project already has (Prisma
+After the install, `weaver upgrade` runs `weaver skill sync`, which copies the skill of the project's `@appweaver/skill`
+dev dependency into `skills/appweaver/` of every agent directory (`.claude`, `.agents`, `.github`, …); run it alone after
+installing the package by hand. Besides the `@appweaver/*` packages, `weaver upgrade` bumps the companion packages the project already has (Prisma
 and its adapters, TypeBox, TypeScript) to the exact versions the target release is built with. It never adds missing
 packages or downgrades newer ones. The libraries of the drivers (BullMQ, Cron, Handlebars, IoRedis, Nodemailer, Sharp)
 come with their `@appweaver/*` driver packages. Run `weaver generate` afterwards when Prisma is upgraded.
@@ -1291,9 +1300,14 @@ storage|mailer|sms|none`, i.e. a Postmark mailer or a Vonage SMS sender (see
 ### Run tests
 
 ```sh
-npm run test  # unit tests with coverage
-npm run e2e   # e2e tests
+npm run test                 # weaver test --coverage: the unit tests with coverage
+npm run e2e                  # weaver test --e2e: the e2e tests
+weaver test test/unit/a.test.ts --watch   # one file, again on every change
 ```
+
+`weaver test` runs the Jest of the `@appweaver/tooling` dev dependency on Node (the `"preset": "@appweaver/tooling"` of
+`jest.config.json`: SWC, the JUnit report of `reports/`), and `bun test` on Bun. The lint, the format and the test tools
+come with `@appweaver/tooling`: never add ESLint, Prettier, Jest or SWC to the project yourself.
 
 Test files must use the **`.test.ts`** extension. Place unit tests in `test/unit/` and end-to-end tests in `test/e2e/`,
 naming each file after its module. Add or update tests whenever a feature is added or existing behaviour changes.
@@ -1332,14 +1346,22 @@ stop and ask the user to run the command.
 ### Format code
 
 ```sh
-npm run format  # prettier --write "./**/*.ts"
+npm run format          # weaver format: prettier --write "./**/*.ts"
+weaver format --check   # check without writing
 ```
+
+The Prettier config is `"prettier": "@appweaver/tooling/prettier"` of `package.json`.
 
 ### Lint code
 
 ```sh
-npm run lint  # eslint "./**/*.ts"
+npm run lint        # weaver lint: eslint .
+weaver lint --fix   # fix what can be fixed
 ```
+
+`eslint.config.mjs` exports `eslintConfig({ rootDir: import.meta.dirname })` of `@appweaver/tooling/eslint`, the
+recommended rules of ESLint 10 and the type checked typescript-eslint; extend the array it returns with the rules of the
+project.
 
 ## References
 

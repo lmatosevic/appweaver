@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';

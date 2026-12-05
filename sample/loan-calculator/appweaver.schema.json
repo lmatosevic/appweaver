@@ -27,110 +27,86 @@
           "type": "object",
           "properties": {
             "env": {
-              "default": "prod",
               "anyOf": [
                 {
-                  "anyOf": [
-                    {
-                      "const": "test",
-                      "type": "string"
-                    },
-                    {
-                      "const": "local",
-                      "type": "string"
-                    },
-                    {
-                      "const": "dev",
-                      "type": "string"
-                    },
-                    {
-                      "const": "staging",
-                      "type": "string"
-                    },
-                    {
-                      "const": "qa",
-                      "type": "string"
-                    },
-                    {
-                      "const": "prod",
-                      "type": "string"
-                    }
+                  "enum": [
+                    "test",
+                    "local",
+                    "dev",
+                    "staging",
+                    "qa",
+                    "prod"
                   ]
                 },
                 {
                   "type": "string"
                 }
-              ]
+              ],
+              "default": "prod"
             },
             "name": {
-              "default": "Appweaver",
-              "type": "string"
+              "type": "string",
+              "default": "Appweaver"
             },
             "version": {
-              "default": "unknown",
-              "type": "string"
+              "type": "string",
+              "default": "unknown"
             },
             "description": {
               "type": "string"
             },
             "hostname": {
-              "default": "",
-              "type": "string"
+              "type": "string",
+              "default": ""
             },
             "typeBase": {
-              "default": "urn:appweaver",
-              "type": "string"
+              "type": "string",
+              "default": "urn:appweaver"
             },
             "runtime": {
-              "default": "node",
-              "anyOf": [
-                {
-                  "const": "node",
-                  "type": "string"
-                },
-                {
-                  "const": "bun",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "node",
+                "bun"
+              ],
+              "default": "node"
             },
             "buildPath": {
-              "default": "./dist",
-              "type": "string"
+              "type": "string",
+              "default": "./dist"
             },
             "sourcePath": {
-              "default": "./src",
-              "type": "string"
+              "type": "string",
+              "default": "./src"
             },
             "scanFilesPattern": {
-              "default": "<srcPath>/*/index.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/*/index.ts"
             },
             "mainFilePath": {
-              "default": "<srcPath>/main.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/main.ts"
             },
             "tasksDirPath": {
-              "default": "<srcPath>/tasks",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/tasks"
             },
             "modulesPattern": {
-              "default": "<srcPath>/modules/*/module.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/modules/*/module.ts"
             },
             "modules": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "modulesDisabled": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             }
           }
         },
@@ -138,81 +114,63 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "cleanStart": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "keyPrefix": {
-              "default": "cache:",
-              "type": "string"
+              "type": "string",
+              "default": "cache:"
             },
             "maxItems": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "maxSize": {
               "type": "string"
             },
             "defaultTtl": {
-              "default": 5000,
-              "type": "integer"
+              "type": "integer",
+              "default": 5000
             },
             "evictionGracePeriod": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "evictionStrategy": {
-              "default": "LRU",
-              "anyOf": [
-                {
-                  "const": "LRU",
-                  "type": "string"
-                },
-                {
-                  "const": "LFU",
-                  "type": "string"
-                },
-                {
-                  "const": "FIFO",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "LRU",
+                "LFU",
+                "FIFO"
+              ],
+              "default": "LRU"
             },
             "evictionDeferred": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "invalidationStrategy": {
-              "default": "expire-related",
-              "anyOf": [
-                {
-                  "const": "expire-related",
-                  "type": "string"
-                },
-                {
-                  "const": "expire-all",
-                  "type": "string"
-                },
-                {
-                  "const": "none",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "expire-related",
+                "expire-all",
+                "none"
+              ],
+              "default": "expire-related"
             },
             "invalidationDeferred": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "skipOnError": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -220,12 +178,12 @@
           "type": "object",
           "properties": {
             "maxListeners": {
-              "default": 20,
-              "type": "integer"
+              "type": "integer",
+              "default": 20
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -233,12 +191,12 @@
           "type": "object",
           "properties": {
             "port": {
-              "default": 0,
-              "type": "integer"
+              "type": "integer",
+              "default": 0
             },
             "host": {
-              "default": "0.0.0.0",
-              "type": "string"
+              "type": "string",
+              "default": "0.0.0.0"
             },
             "pickInstances": {
               "type": "array",
@@ -258,26 +216,26 @@
           "type": "object",
           "properties": {
             "defaultRate": {
+              "type": "number",
               "default": 5,
               "minimum": 0,
-              "maximum": 100,
-              "type": "number"
+              "maximum": 100
             },
             "defaultTermMonths": {
+              "type": "integer",
               "default": 360,
               "minimum": 1,
-              "maximum": 600,
-              "type": "integer"
+              "maximum": 600
             },
             "currency": {
+              "type": "string",
               "default": "EUR",
-              "pattern": "^[A-Z]{3}$",
-              "type": "string"
+              "pattern": "^[A-Z]{3}$"
             },
             "cacheTtl": {
+              "type": "integer",
               "default": 600000,
-              "minimum": 0,
-              "type": "integer"
+              "minimum": 0
             }
           }
         },
@@ -285,12 +243,12 @@
           "type": "object",
           "properties": {
             "default": {
-              "default": "en",
-              "type": "string"
+              "type": "string",
+              "default": "en"
             },
             "path": {
-              "default": "./locales",
-              "type": "string"
+              "type": "string",
+              "default": "./locales"
             }
           }
         },
@@ -298,46 +256,25 @@
           "type": "object",
           "properties": {
             "level": {
-              "default": "info",
-              "anyOf": [
-                {
-                  "const": "fatal",
-                  "type": "string"
-                },
-                {
-                  "const": "error",
-                  "type": "string"
-                },
-                {
-                  "const": "warn",
-                  "type": "string"
-                },
-                {
-                  "const": "info",
-                  "type": "string"
-                },
-                {
-                  "const": "debug",
-                  "type": "string"
-                },
-                {
-                  "const": "trace",
-                  "type": "string"
-                },
-                {
-                  "const": "silent",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "fatal",
+                "error",
+                "warn",
+                "info",
+                "debug",
+                "trace",
+                "silent"
+              ],
+              "default": "info"
             },
             "levels": {
-              "default": {},
               "type": "object",
               "patternProperties": {
-                "^(.*)$": {
+                "^.*$": {
                   "$ref": "#/definitions/logLevel"
                 }
               },
+              "default": {},
               "properties": {
                 "app": {
                   "$ref": "#/definitions/logLevel"
@@ -381,36 +318,36 @@
               "type": "string"
             },
             "rotate": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "rotateSize": {
-              "default": "100M",
-              "type": "string"
+              "type": "string",
+              "default": "100M"
             },
             "rotateMaxSize": {
-              "default": "5G",
-              "type": "string"
+              "type": "string",
+              "default": "5G"
             },
             "rotateMaxFiles": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "rotateInterval": {
-              "default": "1d",
-              "type": "string"
+              "type": "string",
+              "default": "1d"
             },
             "rotateCompress": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "pretty": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "sync": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             }
           }
         },
@@ -424,8 +361,8 @@
               "type": "string"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -433,8 +370,8 @@
           "type": "object",
           "properties": {
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             },
             "maxSize": {
               "type": "string"
@@ -445,8 +382,8 @@
           "type": "object",
           "properties": {
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -454,43 +391,37 @@
           "type": "object",
           "properties": {
             "keepCompletedCount": {
-              "default": 0,
-              "type": "integer"
+              "type": "integer",
+              "default": 0
             },
             "keepCompletedSeconds": {
               "type": "integer"
             },
             "keepFailedCount": {
-              "default": 50,
-              "type": "integer"
+              "type": "integer",
+              "default": 50
             },
             "keepFailedSeconds": {
               "type": "integer"
             },
             "retryAttempts": {
-              "default": 3,
-              "type": "integer"
+              "type": "integer",
+              "default": 3
             },
             "retryBackoff": {
-              "default": 3000,
-              "type": "integer"
+              "type": "integer",
+              "default": 3000
             },
             "retryBackoffType": {
-              "default": "fixed",
-              "anyOf": [
-                {
-                  "const": "fixed",
-                  "type": "string"
-                },
-                {
-                  "const": "exponential",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "fixed",
+                "exponential"
+              ],
+              "default": "fixed"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -498,12 +429,12 @@
           "type": "object",
           "properties": {
             "autoStartJob": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -514,12 +445,12 @@
               "type": "object",
               "properties": {
                 "provider": {
-                  "default": "auto",
-                  "type": "string"
+                  "type": "string",
+                  "default": "auto"
                 },
                 "keepDatabaseTable": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 }
               }
             }
@@ -532,8 +463,8 @@
               "type": "string"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -541,37 +472,37 @@
           "type": "object",
           "properties": {
             "path": {
-              "default": "./storage",
-              "type": "string"
+              "type": "string",
+              "default": "./storage"
             },
             "reservedPaths": {
-              "default": [
-                "__keys__"
-              ],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [
+                "__keys__"
+              ]
             },
             "namePattern": {
-              "default": "{name}-{hash}.{extension}",
-              "type": "string"
+              "type": "string",
+              "default": "{name}-{hash}.{extension}"
             },
             "cacheTtl": {
-              "default": 86400000,
-              "type": "integer"
+              "type": "integer",
+              "default": 86400000
             },
             "urlTtl": {
-              "default": 900000,
-              "type": "integer"
+              "type": "integer",
+              "default": 900000
             },
             "filesRoutePrefix": {
-              "default": "/files",
-              "type": "string"
+              "type": "string",
+              "default": "/files"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -579,59 +510,59 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "logCorrelation": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "instrumentations": {
               "type": "object",
               "properties": {
                 "http": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "database": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "queue": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "scheduler": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "mailer": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "sms": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "cache": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "task": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "realtime": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "ai": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "mcp": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 }
               }
             }
@@ -641,16 +572,16 @@
           "type": "object",
           "properties": {
             "path": {
-              "default": "./templates",
-              "type": "string"
+              "type": "string",
+              "default": "./templates"
             },
             "cache": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -658,98 +589,68 @@
           "type": "object",
           "properties": {
             "ingest": {
-              "default": "direct",
-              "anyOf": [
-                {
-                  "const": "direct",
-                  "type": "string"
-                },
-                {
-                  "const": "queue",
-                  "type": "string"
-                },
-                {
-                  "const": "auto",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "direct",
+                "queue",
+                "auto"
+              ],
+              "default": "direct"
             },
             "maxPointsPerWrite": {
+              "type": "integer",
               "default": 5000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "maxPointsPerQuery": {
+              "type": "integer",
               "default": 10000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "maxResourcesPerQuery": {
+              "type": "integer",
               "default": 100,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "queueName": {
-              "default": "timeseries",
-              "type": "string"
+              "type": "string",
+              "default": "timeseries"
             },
             "queueBatchSize": {
+              "type": "integer",
               "default": 1000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "queueConcurrency": {
+              "type": "integer",
               "default": 1,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "queueWorker": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "accessCacheTtl": {
+              "type": "integer",
               "default": 0,
-              "minimum": 0,
-              "type": "integer"
+              "minimum": 0
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         }
       }
     },
     "logLevel": {
-      "anyOf": [
-        {
-          "const": "fatal",
-          "type": "string"
-        },
-        {
-          "const": "error",
-          "type": "string"
-        },
-        {
-          "const": "warn",
-          "type": "string"
-        },
-        {
-          "const": "info",
-          "type": "string"
-        },
-        {
-          "const": "debug",
-          "type": "string"
-        },
-        {
-          "const": "trace",
-          "type": "string"
-        },
-        {
-          "const": "silent",
-          "type": "string"
-        }
+      "enum": [
+        "fatal",
+        "error",
+        "warn",
+        "info",
+        "debug",
+        "trace",
+        "silent"
       ]
     }
   }

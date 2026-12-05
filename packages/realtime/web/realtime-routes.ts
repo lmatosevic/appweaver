@@ -1,11 +1,12 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fastifyWebsocket from '@fastify/websocket';
 import type { RawData, WebSocket } from 'ws';
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
-  AuthType,
-  createLogger,
   AuthError,
+  AuthType,
+  Composite,
+  createLogger,
   ErrorCode,
   isAppweaverError,
   RealtimeError,
@@ -64,7 +65,7 @@ const ConnectQuery = Type.Object({
   )
 });
 
-const EventsQuery = Type.Composite([
+const EventsQuery = Composite([
   ConnectQuery,
   Type.Object({
     subscriptions: Type.Optional(

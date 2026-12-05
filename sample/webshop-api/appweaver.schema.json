@@ -27,10 +27,9 @@
           "type": "object",
           "properties": {
             "endpoints": {
-              "default": {},
               "type": "object",
               "patternProperties": {
-                "^(.*)$": {
+                "^.*$": {
                   "type": "object",
                   "properties": {
                     "preset": {
@@ -43,8 +42,8 @@
                       "type": "string"
                     },
                     "apiKey": {
-                      "secret": true,
-                      "type": "string"
+                      "type": "string",
+                      "secret": true
                     },
                     "headers": {
                       "type": "array",
@@ -66,7 +65,8 @@
                     }
                   }
                 }
-              }
+              },
+              "default": {}
             },
             "defaultModel": {
               "type": "string"
@@ -75,10 +75,9 @@
               "type": "string"
             },
             "aliases": {
-              "default": {},
               "type": "object",
               "patternProperties": {
-                "^(.*)$": {
+                "^.*$": {
                   "anyOf": [
                     {
                       "type": "string"
@@ -91,7 +90,8 @@
                     }
                   ]
                 }
-              }
+              },
+              "default": {}
             },
             "maxTokens": {
               "type": "integer"
@@ -100,39 +100,39 @@
               "type": "number"
             },
             "timeout": {
-              "default": 120000,
-              "type": "integer"
+              "type": "integer",
+              "default": 120000
             },
             "maxRetries": {
-              "default": 2,
-              "type": "integer"
+              "type": "integer",
+              "default": 2
             },
             "maxSteps": {
-              "default": 5,
-              "type": "integer"
+              "type": "integer",
+              "default": 5
             },
             "repairAttempts": {
-              "default": 1,
-              "type": "integer"
+              "type": "integer",
+              "default": 1
             },
             "logPrompts": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "healthCheckEndpoints": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "queueConcurrency": {
-              "default": 4,
-              "type": "integer"
+              "type": "integer",
+              "default": 4
             },
             "streamFlushInterval": {
-              "default": 50,
-              "type": "integer"
+              "type": "integer",
+              "default": 50
             }
           }
         },
@@ -140,110 +140,86 @@
           "type": "object",
           "properties": {
             "env": {
-              "default": "prod",
               "anyOf": [
                 {
-                  "anyOf": [
-                    {
-                      "const": "test",
-                      "type": "string"
-                    },
-                    {
-                      "const": "local",
-                      "type": "string"
-                    },
-                    {
-                      "const": "dev",
-                      "type": "string"
-                    },
-                    {
-                      "const": "staging",
-                      "type": "string"
-                    },
-                    {
-                      "const": "qa",
-                      "type": "string"
-                    },
-                    {
-                      "const": "prod",
-                      "type": "string"
-                    }
+                  "enum": [
+                    "test",
+                    "local",
+                    "dev",
+                    "staging",
+                    "qa",
+                    "prod"
                   ]
                 },
                 {
                   "type": "string"
                 }
-              ]
+              ],
+              "default": "prod"
             },
             "name": {
-              "default": "Appweaver",
-              "type": "string"
+              "type": "string",
+              "default": "Appweaver"
             },
             "version": {
-              "default": "unknown",
-              "type": "string"
+              "type": "string",
+              "default": "unknown"
             },
             "description": {
               "type": "string"
             },
             "hostname": {
-              "default": "",
-              "type": "string"
+              "type": "string",
+              "default": ""
             },
             "typeBase": {
-              "default": "urn:appweaver",
-              "type": "string"
+              "type": "string",
+              "default": "urn:appweaver"
             },
             "runtime": {
-              "default": "node",
-              "anyOf": [
-                {
-                  "const": "node",
-                  "type": "string"
-                },
-                {
-                  "const": "bun",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "node",
+                "bun"
+              ],
+              "default": "node"
             },
             "buildPath": {
-              "default": "./dist",
-              "type": "string"
+              "type": "string",
+              "default": "./dist"
             },
             "sourcePath": {
-              "default": "./src",
-              "type": "string"
+              "type": "string",
+              "default": "./src"
             },
             "scanFilesPattern": {
-              "default": "<srcPath>/*/index.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/*/index.ts"
             },
             "mainFilePath": {
-              "default": "<srcPath>/main.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/main.ts"
             },
             "tasksDirPath": {
-              "default": "<srcPath>/tasks",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/tasks"
             },
             "modulesPattern": {
-              "default": "<srcPath>/modules/*/module.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/modules/*/module.ts"
             },
             "modules": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "modulesDisabled": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             }
           }
         },
@@ -251,92 +227,92 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "keepDatabaseTable": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "retention": {
-              "default": "90d",
-              "type": "string"
+              "type": "string",
+              "default": "90d"
             },
             "retentionInterval": {
-              "default": "1h",
-              "type": "string"
+              "type": "string",
+              "default": "1h"
             },
             "retentionWorker": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "flushInterval": {
-              "default": "1s",
-              "type": "string"
+              "type": "string",
+              "default": "1s"
             },
             "batchSize": {
+              "type": "integer",
               "minimum": 1,
-              "default": 100,
-              "type": "integer"
+              "default": 100
             },
             "maxBuffer": {
+              "type": "integer",
               "minimum": 1,
-              "default": 10000,
-              "type": "integer"
+              "default": 10000
             },
             "excludeModels": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "excludeActions": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "redactKeys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
               "default": [
                 "code"
-              ],
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              ]
             },
             "anonymizeIp": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "maxValueSize": {
+              "type": "integer",
               "minimum": 16,
-              "default": 2048,
-              "type": "integer"
+              "default": 2048
             },
             "excludePaths": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "requestBody": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "auth": {
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "retention": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 }
               }
             },
@@ -344,12 +320,12 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "retention": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 }
               }
             },
@@ -357,12 +333,12 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "retention": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 }
               }
             },
@@ -370,12 +346,12 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "retention": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 }
               }
             },
@@ -383,12 +359,12 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "retention": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 }
               }
             }
@@ -398,81 +374,63 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "cleanStart": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "keyPrefix": {
-              "default": "cache:",
-              "type": "string"
+              "type": "string",
+              "default": "cache:"
             },
             "maxItems": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "maxSize": {
               "type": "string"
             },
             "defaultTtl": {
-              "default": 5000,
-              "type": "integer"
+              "type": "integer",
+              "default": 5000
             },
             "evictionGracePeriod": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "evictionStrategy": {
-              "default": "LRU",
-              "anyOf": [
-                {
-                  "const": "LRU",
-                  "type": "string"
-                },
-                {
-                  "const": "LFU",
-                  "type": "string"
-                },
-                {
-                  "const": "FIFO",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "LRU",
+                "LFU",
+                "FIFO"
+              ],
+              "default": "LRU"
             },
             "evictionDeferred": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "invalidationStrategy": {
-              "default": "expire-related",
-              "anyOf": [
-                {
-                  "const": "expire-related",
-                  "type": "string"
-                },
-                {
-                  "const": "expire-all",
-                  "type": "string"
-                },
-                {
-                  "const": "none",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "expire-related",
+                "expire-all",
+                "none"
+              ],
+              "default": "expire-related"
             },
             "invalidationDeferred": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "skipOnError": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -480,48 +438,48 @@
           "type": "object",
           "properties": {
             "origin": {
-              "default": [
-                "*"
-              ],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [
+                "*"
+              ]
             },
             "methods": {
-              "default": [
-                "*"
-              ],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [
+                "*"
+              ]
             },
             "allowedHeaders": {
-              "default": [
-                "*"
-              ],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [
+                "*"
+              ]
             },
             "exposedHeaders": {
-              "default": [
-                "*"
-              ],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [
+                "*"
+              ]
             },
             "maxAge": {
-              "default": 86400,
-              "type": "integer"
+              "type": "integer",
+              "default": 86400
             },
             "credentials": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             }
           }
         },
@@ -529,93 +487,69 @@
           "type": "object",
           "properties": {
             "type": {
-              "anyOf": [
-                {
-                  "const": "sqlite",
-                  "type": "string"
-                },
-                {
-                  "const": "postgresql",
-                  "type": "string"
-                },
-                {
-                  "const": "mysql",
-                  "type": "string"
-                },
-                {
-                  "const": "sqlserver",
-                  "type": "string"
-                }
+              "enum": [
+                "sqlite",
+                "postgresql",
+                "mysql",
+                "sqlserver"
               ]
             },
             "url": {
-              "default": "",
-              "type": "string"
+              "type": "string",
+              "default": ""
             },
             "migrationUrl": {
-              "default": "",
-              "type": "string"
+              "type": "string",
+              "default": ""
             },
             "schemaPath": {
-              "default": "./database/schema.prisma",
-              "type": "string"
+              "type": "string",
+              "default": "./database/schema.prisma"
             },
             "migrationsDirPath": {
-              "default": "./database/migrations",
-              "type": "string"
+              "type": "string",
+              "default": "./database/migrations"
             },
             "seedersDirPath": {
-              "default": "./database/seeders",
-              "type": "string"
+              "type": "string",
+              "default": "./database/seeders"
             },
             "clientOutputDirPath": {
-              "default": "./database/client",
-              "type": "string"
+              "type": "string",
+              "default": "./database/client"
             },
             "transactionMaxWait": {
-              "default": 2000,
-              "type": "integer"
+              "type": "integer",
+              "default": 2000
             },
             "transactionTimeout": {
-              "default": 5000,
-              "type": "integer"
+              "type": "integer",
+              "default": 5000
             },
             "aiDangerousActionsEnabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "logEvents": {
-              "default": [],
               "type": "array",
               "items": {
-                "anyOf": [
-                  {
-                    "const": "query",
-                    "type": "string"
-                  },
-                  {
-                    "const": "info",
-                    "type": "string"
-                  },
-                  {
-                    "const": "warn",
-                    "type": "string"
-                  },
-                  {
-                    "const": "error",
-                    "type": "string"
-                  }
+                "enum": [
+                  "query",
+                  "info",
+                  "warn",
+                  "error"
                 ]
-              }
+              },
+              "default": []
             },
             "slowQueryThreshold": {
+              "type": "integer",
               "default": 0,
-              "minimum": 0,
-              "type": "integer"
+              "minimum": 0
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -623,12 +557,12 @@
           "type": "object",
           "properties": {
             "maxListeners": {
-              "default": 20,
-              "type": "integer"
+              "type": "integer",
+              "default": 20
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -636,28 +570,28 @@
           "type": "object",
           "properties": {
             "batchSize": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "csvDelimiter": {
-              "default": ";",
-              "type": "string"
+              "type": "string",
+              "default": ";"
             },
             "csvJoinDelimiter": {
-              "default": ",",
-              "type": "string"
+              "type": "string",
+              "default": ","
             },
             "csvAddHeaders": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "csvAddSepRow": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "csvEscapeFormulas": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             }
           }
         },
@@ -665,12 +599,12 @@
           "type": "object",
           "properties": {
             "port": {
-              "default": 0,
-              "type": "integer"
+              "type": "integer",
+              "default": 0
             },
             "host": {
-              "default": "0.0.0.0",
-              "type": "string"
+              "type": "string",
+              "default": "0.0.0.0"
             },
             "pickInstances": {
               "type": "array",
@@ -685,20 +619,20 @@
               }
             },
             "enabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "auth": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "routePrefix": {
-              "default": "/health",
-              "type": "string"
+              "type": "string",
+              "default": "/health"
             },
             "cacheTtl": {
-              "default": 3000,
-              "type": "integer"
+              "type": "integer",
+              "default": 3000
             }
           }
         },
@@ -706,8 +640,8 @@
           "type": "object",
           "properties": {
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -715,12 +649,12 @@
           "type": "object",
           "properties": {
             "default": {
-              "default": "en",
-              "type": "string"
+              "type": "string",
+              "default": "en"
             },
             "path": {
-              "default": "./locales",
-              "type": "string"
+              "type": "string",
+              "default": "./locales"
             }
           }
         },
@@ -728,46 +662,25 @@
           "type": "object",
           "properties": {
             "level": {
-              "default": "info",
-              "anyOf": [
-                {
-                  "const": "fatal",
-                  "type": "string"
-                },
-                {
-                  "const": "error",
-                  "type": "string"
-                },
-                {
-                  "const": "warn",
-                  "type": "string"
-                },
-                {
-                  "const": "info",
-                  "type": "string"
-                },
-                {
-                  "const": "debug",
-                  "type": "string"
-                },
-                {
-                  "const": "trace",
-                  "type": "string"
-                },
-                {
-                  "const": "silent",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "fatal",
+                "error",
+                "warn",
+                "info",
+                "debug",
+                "trace",
+                "silent"
+              ],
+              "default": "info"
             },
             "levels": {
-              "default": {},
               "type": "object",
               "patternProperties": {
-                "^(.*)$": {
+                "^.*$": {
                   "$ref": "#/definitions/logLevel"
                 }
               },
+              "default": {},
               "properties": {
                 "ai": {
                   "$ref": "#/definitions/logLevel"
@@ -841,36 +754,36 @@
               "type": "string"
             },
             "rotate": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "rotateSize": {
-              "default": "100M",
-              "type": "string"
+              "type": "string",
+              "default": "100M"
             },
             "rotateMaxSize": {
-              "default": "5G",
-              "type": "string"
+              "type": "string",
+              "default": "5G"
             },
             "rotateMaxFiles": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "rotateInterval": {
-              "default": "1d",
-              "type": "string"
+              "type": "string",
+              "default": "1d"
             },
             "rotateCompress": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "pretty": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "sync": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             }
           }
         },
@@ -884,23 +797,23 @@
               "type": "string"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             },
             "smtp": {
               "type": "object",
               "properties": {
                 "host": {
-                  "default": "127.0.0.1",
-                  "type": "string"
+                  "type": "string",
+                  "default": "127.0.0.1"
                 },
                 "port": {
-                  "default": 587,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 587
                 },
                 "secure": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "user": {
                   "type": "string"
@@ -916,8 +829,8 @@
           "type": "object",
           "properties": {
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             },
             "maxSize": {
               "type": "string"
@@ -926,23 +839,23 @@
               "type": "object",
               "properties": {
                 "url": {
-                  "default": "redis://localhost:6379/0",
-                  "type": "string"
+                  "type": "string",
+                  "default": "redis://localhost:6379/0"
                 },
                 "commandTimeout": {
+                  "type": "integer",
                   "default": 200,
-                  "minimum": 0,
-                  "type": "integer"
+                  "minimum": 0
                 },
                 "circuitBreakerThreshold": {
+                  "type": "integer",
                   "default": 5,
-                  "minimum": 0,
-                  "type": "integer"
+                  "minimum": 0
                 },
                 "circuitBreakerCooldown": {
+                  "type": "integer",
                   "default": 10000,
-                  "minimum": 0,
-                  "type": "integer"
+                  "minimum": 0
                 }
               }
             }
@@ -952,15 +865,15 @@
           "type": "object",
           "properties": {
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             },
             "redis": {
               "type": "object",
               "properties": {
                 "channelPrefix": {
-                  "default": "appweaver:",
-                  "type": "string"
+                  "type": "string",
+                  "default": "appweaver:"
                 }
               }
             }
@@ -970,43 +883,37 @@
           "type": "object",
           "properties": {
             "keepCompletedCount": {
-              "default": 0,
-              "type": "integer"
+              "type": "integer",
+              "default": 0
             },
             "keepCompletedSeconds": {
               "type": "integer"
             },
             "keepFailedCount": {
-              "default": 50,
-              "type": "integer"
+              "type": "integer",
+              "default": 50
             },
             "keepFailedSeconds": {
               "type": "integer"
             },
             "retryAttempts": {
-              "default": 3,
-              "type": "integer"
+              "type": "integer",
+              "default": 3
             },
             "retryBackoff": {
-              "default": 3000,
-              "type": "integer"
+              "type": "integer",
+              "default": 3000
             },
             "retryBackoffType": {
-              "default": "fixed",
-              "anyOf": [
-                {
-                  "const": "fixed",
-                  "type": "string"
-                },
-                {
-                  "const": "exponential",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "fixed",
+                "exponential"
+              ],
+              "default": "fixed"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -1014,16 +921,16 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "max": {
-              "default": 1000,
-              "type": "integer"
+              "type": "integer",
+              "default": 1000
             },
             "window": {
-              "default": 60000,
-              "type": "integer"
+              "type": "integer",
+              "default": 60000
             },
             "allowList": {
               "type": "array",
@@ -1032,25 +939,19 @@
               }
             },
             "store": {
-              "default": "auto",
-              "anyOf": [
-                {
-                  "const": "auto",
-                  "type": "string"
-                },
-                {
-                  "const": "local",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "auto",
+                "local"
+              ],
+              "default": "auto"
             },
             "skipOnError": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "secureSkipOnError": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             }
           }
         },
@@ -1058,98 +959,80 @@
           "type": "object",
           "properties": {
             "modelPattern": {
-              "default": "<srcPath>/resources/*/*model.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/resources/*/*model.ts"
             },
             "servicePattern": {
-              "default": "<srcPath>/resources/*/*service.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/resources/*/*service.ts"
             },
             "policyPattern": {
-              "default": "<srcPath>/resources/*/*policy.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/resources/*/*policy.ts"
             },
             "routesPattern": {
-              "default": "<srcPath>/resources/*/*routes.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/resources/*/*routes.ts"
             },
             "generatedTypesPath": {
-              "default": "<srcPath>/types/generated.ts",
-              "type": "string"
+              "type": "string",
+              "default": "<srcPath>/types/generated.ts"
             },
             "queryMethod": {
-              "default": "post",
-              "anyOf": [
-                {
-                  "const": "post",
-                  "type": "string"
-                },
-                {
-                  "const": "get",
-                  "type": "string"
-                },
-                {
-                  "const": "get-post",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "post",
+                "get",
+                "get-post"
+              ],
+              "default": "post"
             },
             "aggregateMethod": {
-              "default": "post",
-              "anyOf": [
-                {
-                  "const": "post",
-                  "type": "string"
-                },
-                {
-                  "const": "get",
-                  "type": "string"
-                },
-                {
-                  "const": "get-post",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "post",
+                "get",
+                "get-post"
+              ],
+              "default": "post"
             },
             "bulkCreateEnabled": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "bulkUpdateEnabled": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "bulkDeleteEnabled": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "bulkMaxItems": {
+              "type": "integer",
               "default": 2000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "bulkTransactionTimeout": {
-              "default": 5000,
-              "type": "integer"
+              "type": "integer",
+              "default": 5000
             },
             "bulkReturnRecords": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "filterMaxConditions": {
+              "type": "integer",
               "default": 1000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "filterMaxDepth": {
+              "type": "integer",
               "default": 10,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "filterMaxListValues": {
+              "type": "integer",
               "default": 2000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             }
           }
         },
@@ -1157,12 +1040,12 @@
           "type": "object",
           "properties": {
             "autoStartJob": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -1170,150 +1053,132 @@
           "type": "object",
           "properties": {
             "routePrefix": {
-              "default": "/auth",
-              "type": "string"
+              "type": "string",
+              "default": "/auth"
             },
             "cacheTtl": {
-              "default": 300000,
-              "type": "integer"
+              "type": "integer",
+              "default": 300000
             },
             "authOttTtl": {
-              "default": 120000,
-              "type": "integer"
+              "type": "integer",
+              "default": 120000
             },
             "allowedRedirectHosts": {
-              "default": [
-                "*"
-              ],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [
+                "*"
+              ]
             },
             "account": {
               "type": "object",
               "properties": {
                 "routePrefix": {
-                  "default": "/auth/account",
-                  "type": "string"
+                  "type": "string",
+                  "default": "/auth/account"
                 },
                 "verifyEmailEnabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "verifyEmailOttTtl": {
-                  "default": 7200000,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 7200000
                 },
                 "resetPasswordEnabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "resetPasswordOttTtl": {
-                  "default": 1800000,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 1800000
                 },
                 "verifyPhoneEnabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "verifyPhoneOttTtl": {
-                  "default": 600000,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 600000
                 },
                 "2fa": {
                   "type": "object",
                   "properties": {
                     "keepDatabaseTable": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "forced": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "ottTtl": {
-                      "default": 300000,
-                      "type": "integer"
+                      "type": "integer",
+                      "default": 300000
                     },
                     "methods": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "Email",
+                          "Sms",
+                          "Totp"
+                        ]
+                      },
                       "default": [
                         "Email",
                         "Sms",
                         "Totp"
-                      ],
-                      "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "const": "Email",
-                            "type": "string"
-                          },
-                          {
-                            "const": "Sms",
-                            "type": "string"
-                          },
-                          {
-                            "const": "Totp",
-                            "type": "string"
-                          }
-                        ]
-                      }
-                    },
-                    "defaultMethod": {
-                      "default": "Email",
-                      "anyOf": [
-                        {
-                          "const": "Email",
-                          "type": "string"
-                        },
-                        {
-                          "const": "Sms",
-                          "type": "string"
-                        },
-                        {
-                          "const": "Totp",
-                          "type": "string"
-                        }
                       ]
                     },
+                    "defaultMethod": {
+                      "enum": [
+                        "Email",
+                        "Sms",
+                        "Totp"
+                      ],
+                      "default": "Email"
+                    },
                     "codeLength": {
+                      "type": "integer",
                       "default": 6,
                       "minimum": 4,
-                      "maximum": 10,
-                      "type": "integer"
+                      "maximum": 10
                     },
                     "maxAttempts": {
+                      "type": "integer",
                       "default": 5,
-                      "minimum": 1,
-                      "type": "integer"
+                      "minimum": 1
                     },
                     "recoveryCodes": {
                       "type": "object",
                       "properties": {
                         "enabled": {
-                          "default": true,
-                          "type": "boolean"
+                          "type": "boolean",
+                          "default": true
                         },
                         "count": {
+                          "type": "integer",
                           "default": 10,
                           "minimum": 1,
-                          "maximum": 100,
-                          "type": "integer"
+                          "maximum": 100
                         },
                         "length": {
+                          "type": "integer",
                           "default": 16,
                           "minimum": 8,
-                          "maximum": 128,
-                          "type": "integer"
+                          "maximum": 128
                         },
                         "notifyOnUse": {
-                          "default": true,
-                          "type": "boolean"
+                          "type": "boolean",
+                          "default": true
                         }
                       }
                     },
@@ -1324,28 +1189,28 @@
                           "type": "string"
                         },
                         "encryptionKey": {
-                          "secret": true,
-                          "type": "string"
+                          "type": "string",
+                          "secret": true
                         },
                         "digits": {
+                          "type": "integer",
                           "default": 6,
                           "minimum": 6,
-                          "maximum": 8,
-                          "type": "integer"
+                          "maximum": 8
                         },
                         "period": {
+                          "type": "integer",
                           "default": 30,
-                          "minimum": 1,
-                          "type": "integer"
+                          "minimum": 1
                         },
                         "window": {
+                          "type": "integer",
                           "default": 1,
-                          "minimum": 0,
-                          "type": "integer"
+                          "minimum": 0
                         },
                         "setupTtl": {
-                          "default": 600000,
-                          "type": "integer"
+                          "type": "integer",
+                          "default": 600000
                         }
                       }
                     }
@@ -1357,27 +1222,27 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "keepDatabaseTable": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "headerName": {
-                  "default": "x-api-key",
-                  "type": "string"
+                  "type": "string",
+                  "default": "x-api-key"
                 },
                 "maxDuration": {
                   "type": "integer"
                 },
                 "delimiter": {
-                  "default": "AK",
-                  "type": "string"
+                  "type": "string",
+                  "default": "AK"
                 },
                 "routesEnabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 }
               }
             },
@@ -1385,15 +1250,15 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "realm": {
                   "type": "string"
                 },
                 "proxyMode": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 }
               }
             },
@@ -1404,24 +1269,24 @@
                   "type": "string"
                 },
                 "publicKeyPath": {
-                  "default": "./storage/__keys__/public.key",
-                  "type": "string"
+                  "type": "string",
+                  "default": "./storage/__keys__/public.key"
                 },
                 "privateKeyPath": {
-                  "default": "./storage/__keys__/private.key",
-                  "type": "string"
+                  "type": "string",
+                  "default": "./storage/__keys__/private.key"
                 },
                 "autoGenerateKeys": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "expiresIn": {
-                  "default": 604800,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 604800
                 },
                 "refreshExpiresIn": {
-                  "default": 5184000,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 5184000
                 }
               }
             },
@@ -1429,27 +1294,27 @@
               "type": "object",
               "properties": {
                 "connectedAccountsKeepDatabaseTable": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "stateTtl": {
-                  "default": 600000,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 600000
                 },
                 "registrationEnabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "fetchAvatarEnabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "apple": {
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1470,17 +1335,17 @@
                       "type": "string"
                     },
                     "clientSecretExpiresIn": {
-                      "default": 15552000,
-                      "type": "integer"
+                      "type": "integer",
+                      "default": 15552000
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1488,8 +1353,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1501,13 +1366,13 @@
                       "type": "string"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1515,8 +1380,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1525,17 +1390,17 @@
                       "type": "string"
                     },
                     "userInfoUrl": {
-                      "default": "https://graph.facebook.com/me",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://graph.facebook.com/me"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1543,8 +1408,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1553,17 +1418,17 @@
                       "type": "string"
                     },
                     "userInfoUrl": {
-                      "default": "https://api.github.com/user",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://api.github.com/user"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1571,8 +1436,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1581,21 +1446,21 @@
                       "type": "string"
                     },
                     "baseUrl": {
-                      "default": "https://gitlab.com",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://gitlab.com"
                     },
                     "userInfoUrl": {
-                      "default": "https://gitlab.com/api/v4/user",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://gitlab.com/api/v4/user"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1603,8 +1468,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1613,17 +1478,17 @@
                       "type": "string"
                     },
                     "userInfoUrl": {
-                      "default": "https://www.googleapis.com/oauth2/v2/userinfo",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://www.googleapis.com/oauth2/v2/userinfo"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1631,8 +1496,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1641,17 +1506,17 @@
                       "type": "string"
                     },
                     "userInfoUrl": {
-                      "default": "https://api.linkedin.com/v2/userinfo",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://api.linkedin.com/v2/userinfo"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1659,8 +1524,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1669,21 +1534,21 @@
                       "type": "string"
                     },
                     "tenant": {
-                      "default": "common",
-                      "type": "string"
+                      "type": "string",
+                      "default": "common"
                     },
                     "userInfoUrl": {
-                      "default": "https://graph.microsoft.com/v1.0/me",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://graph.microsoft.com/v1.0/me"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 },
@@ -1691,8 +1556,8 @@
                   "type": "object",
                   "properties": {
                     "enabled": {
-                      "default": false,
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": false
                     },
                     "clientId": {
                       "type": "string"
@@ -1701,17 +1566,17 @@
                       "type": "string"
                     },
                     "userInfoUrl": {
-                      "default": "https://api.x.com/2/users/me",
-                      "type": "string"
+                      "type": "string",
+                      "default": "https://api.x.com/2/users/me"
                     },
                     "authorizationParams": {
-                      "default": {},
                       "type": "object",
                       "patternProperties": {
-                        "^(.*)$": {
+                        "^.*$": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "default": {}
                     }
                   }
                 }
@@ -1721,32 +1586,32 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "minLength": {
-                  "default": 8,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 8
                 },
                 "maxLength": {
-                  "default": 100,
-                  "type": "integer"
+                  "type": "integer",
+                  "default": 100
                 },
                 "uppercase": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "lowercase": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "numeric": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "special": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 }
               }
             },
@@ -1754,43 +1619,34 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "secret": {
                   "type": "string"
                 },
                 "headerName": {
-                  "default": "x-recaptcha-token",
-                  "type": "string"
+                  "type": "string",
+                  "default": "x-recaptcha-token"
                 },
                 "minScore": {
-                  "default": 0.4,
-                  "type": "number"
+                  "type": "number",
+                  "default": 0.4
                 },
                 "authRoutes": {
-                  "default": [],
                   "type": "array",
                   "items": {
-                    "anyOf": [
-                      {
-                        "const": "login",
-                        "type": "string"
-                      },
-                      {
-                        "const": "refresh",
-                        "type": "string"
-                      },
-                      {
-                        "const": "changePassword",
-                        "type": "string"
-                      }
+                    "enum": [
+                      "login",
+                      "refresh",
+                      "changePassword"
                     ]
-                  }
+                  },
+                  "default": []
                 },
                 "verifyUrl": {
-                  "default": "https://www.google.com/recaptcha/api/siteverify",
-                  "type": "string"
+                  "type": "string",
+                  "default": "https://www.google.com/recaptcha/api/siteverify"
                 }
               }
             },
@@ -1798,12 +1654,12 @@
               "type": "object",
               "properties": {
                 "provider": {
-                  "default": "auto",
-                  "type": "string"
+                  "type": "string",
+                  "default": "auto"
                 },
                 "keepDatabaseTable": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 }
               }
             },
@@ -1811,39 +1667,30 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "secret": {
                   "type": "string"
                 },
                 "headerName": {
-                  "default": "x-turnstile-token",
-                  "type": "string"
+                  "type": "string",
+                  "default": "x-turnstile-token"
                 },
                 "authRoutes": {
-                  "default": [],
                   "type": "array",
                   "items": {
-                    "anyOf": [
-                      {
-                        "const": "login",
-                        "type": "string"
-                      },
-                      {
-                        "const": "refresh",
-                        "type": "string"
-                      },
-                      {
-                        "const": "changePassword",
-                        "type": "string"
-                      }
+                    "enum": [
+                      "login",
+                      "refresh",
+                      "changePassword"
                     ]
-                  }
+                  },
+                  "default": []
                 },
                 "verifyUrl": {
-                  "default": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-                  "type": "string"
+                  "type": "string",
+                  "default": "https://challenges.cloudflare.com/turnstile/v0/siteverify"
                 }
               }
             }
@@ -1853,70 +1700,70 @@
           "type": "object",
           "properties": {
             "port": {
-              "default": 5000,
-              "type": "integer"
+              "type": "integer",
+              "default": 5000
             },
             "host": {
-              "default": "0.0.0.0",
-              "type": "string"
+              "type": "string",
+              "default": "0.0.0.0"
             },
             "listen": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "apiPrefix": {
-              "default": "/api",
-              "type": "string"
+              "type": "string",
+              "default": "/api"
             },
             "bodyMaxSize": {
-              "default": "100M",
-              "type": "string"
+              "type": "string",
+              "default": "100M"
             },
             "jsonBodyMaxSize": {
-              "default": "10M",
-              "type": "string"
+              "type": "string",
+              "default": "10M"
             },
             "staticEnabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "staticDirPath": {
-              "default": "./public",
-              "type": "string"
+              "type": "string",
+              "default": "./public"
             },
             "staticRoutePrefix": {
-              "default": "/public",
-              "type": "string"
+              "type": "string",
+              "default": "/public"
             },
             "staticResponseHeaders": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "staticMaxAge": {
-              "default": "30d",
-              "type": "string"
+              "type": "string",
+              "default": "30d"
             },
             "staticAllowedHost": {
               "type": "string"
             },
             "trustProxy": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "requestLoggingEnabled": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "errorDatabaseMessageEnabled": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "errorResponseMaxCount": {
-              "default": 20,
-              "type": "integer"
+              "type": "integer",
+              "default": 20
             }
           }
         },
@@ -1927,8 +1774,8 @@
               "type": "string"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             }
           }
         },
@@ -1936,36 +1783,27 @@
           "type": "object",
           "properties": {
             "provider": {
-              "default": "auto",
-              "anyOf": [
-                {
-                  "const": "auto",
-                  "type": "string"
-                },
-                {
-                  "const": "postgis",
-                  "type": "string"
-                },
-                {
-                  "const": "database",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "auto",
+                "postgis",
+                "database"
+              ],
+              "default": "auto"
             },
             "maxCandidates": {
+              "type": "integer",
               "default": 10000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "maxVertices": {
+              "type": "integer",
               "default": 10000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "setupTimeout": {
+              "type": "integer",
               "default": 60000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             }
           }
         },
@@ -1973,57 +1811,57 @@
           "type": "object",
           "properties": {
             "path": {
-              "default": "./storage",
-              "type": "string"
+              "type": "string",
+              "default": "./storage"
             },
             "reservedPaths": {
-              "default": [
-                "__keys__"
-              ],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [
+                "__keys__"
+              ]
             },
             "namePattern": {
-              "default": "{name}-{hash}.{extension}",
-              "type": "string"
+              "type": "string",
+              "default": "{name}-{hash}.{extension}"
             },
             "cacheTtl": {
-              "default": 86400000,
-              "type": "integer"
+              "type": "integer",
+              "default": 86400000
             },
             "urlTtl": {
-              "default": 900000,
-              "type": "integer"
+              "type": "integer",
+              "default": 900000
             },
             "filesRoutePrefix": {
-              "default": "/files",
-              "type": "string"
+              "type": "string",
+              "default": "/files"
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             },
             "versions": {
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "maxCount": {
+                  "type": "integer",
                   "minimum": 0,
-                  "default": 10,
-                  "type": "integer"
+                  "default": 10
                 },
                 "maxAge": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 },
                 "pruneInterval": {
-                  "default": "1h",
-                  "type": "string"
+                  "type": "string",
+                  "default": "1h"
                 }
               }
             }
@@ -2033,16 +1871,16 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "path": {
-              "default": "/swagger",
-              "type": "string"
+              "type": "string",
+              "default": "/swagger"
             },
             "hideUntagged": {
-              "default": false,
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             }
           }
         },
@@ -2050,8 +1888,8 @@
           "type": "object",
           "properties": {
             "adminInitialEmail": {
-              "default": "admin@appweaver.co",
-              "type": "string"
+              "type": "string",
+              "default": "admin@appweaver.co"
             },
             "adminInitialPassword": {
               "type": "string"
@@ -2062,12 +1900,12 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "logCorrelation": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "serviceName": {
               "type": "string"
@@ -2076,70 +1914,55 @@
               "type": "string"
             },
             "resourceAttributes": {
-              "default": [],
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": []
             },
             "exporter": {
-              "anyOf": [
-                {
-                  "const": "otlp",
-                  "type": "string"
-                },
-                {
-                  "const": "console",
-                  "type": "string"
-                },
-                {
-                  "const": "none",
-                  "type": "string"
-                }
+              "enum": [
+                "otlp",
+                "console",
+                "none"
               ]
             },
             "endpoint": {
               "type": "string"
             },
             "headers": {
-              "default": [],
-              "secret": true,
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "default": [],
+              "secret": true
             },
             "protocol": {
-              "default": "http/protobuf",
-              "anyOf": [
-                {
-                  "const": "http/protobuf",
-                  "type": "string"
-                },
-                {
-                  "const": "http/json",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "http/protobuf",
+                "http/json"
+              ],
+              "default": "http/protobuf"
             },
             "timeout": {
+              "type": "integer",
               "default": 10000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "http": {
               "type": "object",
               "properties": {
                 "ignorePaths": {
-                  "default": [],
                   "type": "array",
                   "items": {
                     "type": "string"
-                  }
+                  },
+                  "default": []
                 },
                 "healthCheck": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 }
               }
             },
@@ -2147,52 +1970,52 @@
               "type": "object",
               "properties": {
                 "http": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "database": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "queue": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "scheduler": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "mailer": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "sms": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "cache": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "task": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "realtime": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "ai": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "mcp": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "fetch": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 }
               }
             },
@@ -2200,41 +2023,20 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "level": {
-                  "default": "info",
-                  "anyOf": [
-                    {
-                      "const": "fatal",
-                      "type": "string"
-                    },
-                    {
-                      "const": "error",
-                      "type": "string"
-                    },
-                    {
-                      "const": "warn",
-                      "type": "string"
-                    },
-                    {
-                      "const": "info",
-                      "type": "string"
-                    },
-                    {
-                      "const": "debug",
-                      "type": "string"
-                    },
-                    {
-                      "const": "trace",
-                      "type": "string"
-                    },
-                    {
-                      "const": "silent",
-                      "type": "string"
-                    }
-                  ]
+                  "enum": [
+                    "fatal",
+                    "error",
+                    "warn",
+                    "info",
+                    "debug",
+                    "trace",
+                    "silent"
+                  ],
+                  "default": "info"
                 },
                 "endpoint": {
                   "type": "string"
@@ -2245,13 +2047,13 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "interval": {
+                  "type": "integer",
                   "default": 60000,
-                  "minimum": 1000,
-                  "type": "integer"
+                  "minimum": 1000
                 },
                 "endpoint": {
                   "type": "string"
@@ -2262,14 +2064,14 @@
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 },
                 "sampleRatio": {
+                  "type": "number",
                   "default": 1,
                   "minimum": 0,
-                  "maximum": 1,
-                  "type": "number"
+                  "maximum": 1
                 },
                 "endpoint": {
                   "type": "string"
@@ -2282,31 +2084,31 @@
           "type": "object",
           "properties": {
             "path": {
-              "default": "./templates",
-              "type": "string"
+              "type": "string",
+              "default": "./templates"
             },
             "cache": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             },
             "preview": {
               "type": "object",
               "properties": {
                 "enabled": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "auth": {
-                  "default": false,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 },
                 "routePrefix": {
-                  "default": "/templates",
-                  "type": "string"
+                  "type": "string",
+                  "default": "/templates"
                 }
               }
             }
@@ -2316,78 +2118,69 @@
           "type": "object",
           "properties": {
             "ingest": {
-              "default": "direct",
-              "anyOf": [
-                {
-                  "const": "direct",
-                  "type": "string"
-                },
-                {
-                  "const": "queue",
-                  "type": "string"
-                },
-                {
-                  "const": "auto",
-                  "type": "string"
-                }
-              ]
+              "enum": [
+                "direct",
+                "queue",
+                "auto"
+              ],
+              "default": "direct"
             },
             "maxPointsPerWrite": {
+              "type": "integer",
               "default": 5000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "maxPointsPerQuery": {
+              "type": "integer",
               "default": 10000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "maxResourcesPerQuery": {
+              "type": "integer",
               "default": 100,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "queueName": {
-              "default": "timeseries",
-              "type": "string"
+              "type": "string",
+              "default": "timeseries"
             },
             "queueBatchSize": {
+              "type": "integer",
               "default": 1000,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "queueConcurrency": {
+              "type": "integer",
               "default": 1,
-              "minimum": 1,
-              "type": "integer"
+              "minimum": 1
             },
             "queueWorker": {
-              "default": true,
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "accessCacheTtl": {
+              "type": "integer",
               "default": 0,
-              "minimum": 0,
-              "type": "integer"
+              "minimum": 0
             },
             "provider": {
-              "default": "auto",
-              "type": "string"
+              "type": "string",
+              "default": "auto"
             },
             "database": {
               "type": "object",
               "properties": {
                 "retention": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 },
                 "retentionInterval": {
-                  "default": "1h",
-                  "type": "string"
+                  "type": "string",
+                  "default": "1h"
                 },
                 "retentionWorker": {
-                  "default": true,
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": true
                 }
               }
             },
@@ -2395,21 +2188,21 @@
               "type": "object",
               "properties": {
                 "chunkInterval": {
-                  "default": "7d",
-                  "type": "string"
+                  "type": "string",
+                  "default": "7d"
                 },
                 "compressAfter": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 },
                 "retention": {
-                  "default": "",
-                  "type": "string"
+                  "type": "string",
+                  "default": ""
                 },
                 "setupTimeout": {
+                  "type": "integer",
                   "default": 60000,
-                  "minimum": 1,
-                  "type": "integer"
+                  "minimum": 1
                 }
               }
             }
@@ -2418,35 +2211,14 @@
       }
     },
     "logLevel": {
-      "anyOf": [
-        {
-          "const": "fatal",
-          "type": "string"
-        },
-        {
-          "const": "error",
-          "type": "string"
-        },
-        {
-          "const": "warn",
-          "type": "string"
-        },
-        {
-          "const": "info",
-          "type": "string"
-        },
-        {
-          "const": "debug",
-          "type": "string"
-        },
-        {
-          "const": "trace",
-          "type": "string"
-        },
-        {
-          "const": "silent",
-          "type": "string"
-        }
+      "enum": [
+        "fatal",
+        "error",
+        "warn",
+        "info",
+        "debug",
+        "trace",
+        "silent"
       ]
     }
   }

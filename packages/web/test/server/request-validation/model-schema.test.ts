@@ -1,14 +1,15 @@
 // The schemas of @appweaver/data, validated by the request validation of the server
 import Fastify, { FastifyInstance } from 'fastify';
-import { TObject } from '@sinclair/typebox';
+import { TObject } from 'typebox';
 import {
+  RelationInput,
   relinkResourceModels,
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
   RESOURCE_NAME,
   RESOURCE_TYPE,
-  RelationInput,
-  resourceModelProps
+  resourceModelProps,
+  schemaNode
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { createModel } from '@appweaver/data';
@@ -46,7 +47,7 @@ async function server(schemaName: string): Promise<FastifyInstance> {
   for (const model of context.resource.models.values()) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       const name = `${model.name}${suffix}`;
-      const schema = model[property]['$defs']?.[name];
+      const schema = schemaNode(model[property]).$defs?.[name];
       if (schema && !added.has(name)) {
         added.add(name);
         app.addSchema({ ...schema, $id: name });
@@ -765,10 +766,14 @@ describe('create-model', () => {
         }
       });
 
-      expect(model.relationCreateModel.$id).toBe('PostRelationCreate');
+      expect(schemaNode(model.relationCreateModel).$id).toBe(
+        'PostRelationCreate'
+      );
       expect(keys(model.relationCreateModel)).toEqual(['title']);
 
-      expect(model.relationUpdateModel.$id).toBe('PostRelationUpdate');
+      expect(schemaNode(model.relationUpdateModel).$id).toBe(
+        'PostRelationUpdate'
+      );
       expect(keys(model.relationUpdateModel)).toEqual(['id', 'title']);
       expect(model.relationUpdateModel.required).toEqual(['id']);
     });
@@ -904,7 +909,9 @@ describe('create-model', () => {
     test('builds the nullable variant as a union of the model and null', () => {
       const model = createModel({ name: 'Post' });
 
-      expect(model.readOneNullableModel.$id).toBe('PostSingleNullable');
+      expect(schemaNode(model.readOneNullableModel).$id).toBe(
+        'PostSingleNullable'
+      );
       expect(model.readOneNullableModel).toEqual(
         expect.objectContaining({
           anyOf: [
@@ -1246,16 +1253,20 @@ describe('create-model', () => {
     test('names the generated schemas after the model', () => {
       const model = createModel({ name: 'Post' });
 
-      expect(model.readModel.$id).toBe('Post');
-      expect(model.readOneModel.$id).toBe('PostSingle');
-      expect(model.readManyModel.$id).toBe('PostMultiple');
-      expect(model.relationCreateModel.$id).toBe('PostRelationCreate');
-      expect(model.relationUpdateModel.$id).toBe('PostRelationUpdate');
-      expect(model.virtualModel.$id).toBe('PostVirtual');
-      expect(model.relationsModel.$id).toBe('PostRelations');
-      expect(model.filesModel.$id).toBe('PostFiles');
-      expect(model.fileUploadModel.$id).toBe('PostFileUpload');
-      expect(model.fileDeleteModel.$id).toBe('PostFileDelete');
+      expect(schemaNode(model.readModel).$id).toBe('Post');
+      expect(schemaNode(model.readOneModel).$id).toBe('PostSingle');
+      expect(schemaNode(model.readManyModel).$id).toBe('PostMultiple');
+      expect(schemaNode(model.relationCreateModel).$id).toBe(
+        'PostRelationCreate'
+      );
+      expect(schemaNode(model.relationUpdateModel).$id).toBe(
+        'PostRelationUpdate'
+      );
+      expect(schemaNode(model.virtualModel).$id).toBe('PostVirtual');
+      expect(schemaNode(model.relationsModel).$id).toBe('PostRelations');
+      expect(schemaNode(model.filesModel).$id).toBe('PostFiles');
+      expect(schemaNode(model.fileUploadModel).$id).toBe('PostFileUpload');
+      expect(schemaNode(model.fileDeleteModel).$id).toBe('PostFileDelete');
     });
 
     test('names the input schemas after the model when relations exist', () => {
@@ -1264,9 +1275,9 @@ describe('create-model', () => {
         relations: { author: { model: 'User', type: 'oneToMany', owner: true } }
       });
 
-      expect(model.createOneModel.$id).toBe('PostCreate');
-      expect(model.updateOneModel.$id).toBe('PostUpdate');
-      expect(model.replaceOneModel.$id).toBe('PostReplace');
+      expect(schemaNode(model.createOneModel).$id).toBe('PostCreate');
+      expect(schemaNode(model.updateOneModel).$id).toBe('PostUpdate');
+      expect(schemaNode(model.replaceOneModel).$id).toBe('PostReplace');
     });
 
     test('requires the required relations in the replace model only', () => {

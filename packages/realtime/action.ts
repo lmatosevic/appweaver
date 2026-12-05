@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import { StreamCodec } from './stream/types';
 import { RealtimeAction, RealtimeActionConfig } from './types';
 import { createRegistry } from './utils/registry';

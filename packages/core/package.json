@@ -48,8 +48,8 @@
     "node": ">= 24.7"
   },
   "dependencies": {
-    "@sinclair/typebox": "0.34.49",
-    "flatted": "3.4.2"
+    "flatted": "3.4.2",
+    "typebox": "1.4.7"
   },
   "devDependencies": {
     "@appweaver/common": "^2.8.0"

@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { TSchema } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
+import { TSchema } from 'typebox';
+import { Value } from 'typebox/value';
 import { parse as parseDotenv } from 'dotenv';
 import {
   camelToSnakeCase,
   ConfigSectionDefinition,
   configSections,
   parseArray,
+  SchemaNode,
   splitRecordEntry
 } from '@appweaver/common';
 import ai from '@appweaver/ai/module';
@@ -51,7 +52,7 @@ const modules = [
 
 type Key = {
   name: string;
-  property: TSchema;
+  property: SchemaNode;
   section: ConfigSectionDefinition;
 };
 
@@ -67,12 +68,15 @@ const keys = new Map<string, Key>(
   sections.flatMap((section) =>
     Object.entries(section.schema.properties).map(
       ([name, property]) =>
-        [section.prefix + name, { name, property, section }] as const
+        [
+          section.prefix + name,
+          { name, property: property as SchemaNode, section }
+        ] as const
     )
   )
 );
 
-const isRecord = (property: TSchema) =>
+const isRecord = (property: SchemaNode) =>
   property.type === 'object' && property.patternProperties !== undefined;
 
 /** The flattened key a raw name belongs to: its own, or the record key of a record entry (`LOG_LEVELS_DATABASE`). */
@@ -122,7 +126,7 @@ function sectionErrors(values: Map<string, unknown>): string[] {
       Value.Default(section.schema, structuredClone(input))
     );
     for (const error of Value.Errors(section.schema, checked)) {
-      const name = error.path.split('/')[1];
+      const name = error.instancePath.split('/')[1];
       // A key that is not given is not an invalid value, i.e. in an environment
       if (name in input) {
         errors.push(`${section.prefix}${name}: ${error.message}`);

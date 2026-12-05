@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig, TwoFactorMethodType } from '@appweaver/common';
 
 /** The authentication routes a bot check can be required on, opted in by `authRoutes` of reCAPTCHA or Turnstile. */

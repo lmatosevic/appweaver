@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { ErrorCode, PubSub } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { MemoryPubSub } from '@appweaver/core/drivers';

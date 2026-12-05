@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { loadConfigFromEnv, loadConfigFromFiles } from './config-loader';
 import { ConfigHelper, createConfigHelper } from './config-helper';
 import { readConfig, setRawConfig } from './define-config';

@@ -74,7 +74,6 @@
     "@opentelemetry/sdk-trace": "3.1.1",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@sinclair/typebox": "0.34.49",
     "bullmq": "5.79.1",
     "commander": "15.0.0",
     "cron": "4.4.0",
@@ -85,7 +84,6 @@
     "fastify-plugin": "6.0.0",
     "fkill": "10.0.3",
     "flatted": "3.4.2",
-    "generate-api-key": "1.0.2",
     "glob": "14.0.4",
     "handlebars": "4.7.10",
     "ioredis": "5.11.1",
@@ -102,11 +100,12 @@
     "rotating-file-stream": "3.2.9",
     "rxjs": "7.8.2",
     "sharp": "0.35.5",
+    "typebox": "1.4.7",
     "ws": "8.22.1",
     "yaml": "2.9.0"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.2",
+    "@eslint/js": "10.0.1",
     "@prisma/adapter-libsql": "7.10.1",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/adapter-mssql": "7.10.1",
@@ -116,7 +115,6 @@
     "@semantic-release/git": "10.0.1",
     "@semantic-release/github": "11.0.6",
     "@semantic-release/npm": "13.1.5",
-    "@sinclair/typebox-codegen": "0.11.1",
     "@swc/core": "1.15.41",
     "@swc/jest": "0.2.39",
     "@types/bun": "1.4.2",
@@ -126,14 +124,14 @@
     "@types/node": "26.0.0",
     "@types/pluralize": "0.0.33",
     "@types/ws": "8.18.2",
-    "@typescript-eslint/eslint-plugin": "8.73.0",
-    "@typescript-eslint/parser": "8.73.0",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
     "autocannon": "8.0.0",
     "conventional-changelog-conventionalcommits": "9.3.1",
-    "eslint": "9.39.2",
-    "eslint-config-prettier": "10.1.8",
-    "eslint-plugin-jest": "29.15.2",
-    "eslint-plugin-prettier": "5.5.6",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-jest": "29.17.2",
+    "eslint-plugin-prettier": "5.5.7",
     "globals": "17.6.0",
     "ioredis-mock": "8.13.1",
     "jest": "30.5.2",
@@ -143,11 +141,11 @@
     "prettier": "3.8.4",
     "rimraf": "6.1.4",
     "semantic-release": "25.0.8",
-    "ts-node": "10.9.2",
     "tsc-alias": "1.8.17",
     "tsc-watch": "7.2.0",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.73.0"
+    "typescript-eslint": "8.74.0"
   },
   "scaffoldDependencies": {
     "companion": {
@@ -157,29 +155,16 @@
       "@prisma/adapter-mssql": "7.10.1",
       "@prisma/adapter-pg": "7.10.1",
       "@prisma/client": "7.10.1",
-      "@sinclair/typebox": "0.34.49",
       "prisma": "7.10.1",
+      "typebox": "1.4.7",
       "typescript": "5.9.3"
     },
     "tooling": {
-      "@eslint/js": "9.39.2",
-      "@swc/core": "1.15.41",
-      "@swc/jest": "0.2.39",
-      "@types/bun": "1.4.2",
-      "@types/jest": "30.0.0",
-      "@types/node": "26.0.0",
-      "@typescript-eslint/eslint-plugin": "8.73.0",
-      "@typescript-eslint/parser": "8.73.0",
-      "eslint": "9.39.2",
-      "eslint-config-prettier": "10.1.8",
-      "eslint-plugin-jest": "29.15.2",
-      "eslint-plugin-prettier": "5.5.6",
-      "globals": "17.6.0",
-      "jest": "30.5.2",
-      "jest-junit": "17.0.0",
-      "prettier": "3.8.4",
-      "typescript-eslint": "8.73.0"
+      "@types/bun": "1.4.2"
     }
+  },
+  "overrides": {
+    "effect": "3.22.5"
   },
   "allowScripts": {
     "@parcel/watcher": false,
@@ -188,6 +173,7 @@
     "prisma": true,
     "unrs-resolver": true,
     "@prisma/engines": true,
-    "@swc/core": true
+    "@swc/core": true,
+    "esbuild": false
   }
 }

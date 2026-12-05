@@ -1,4 +1,5 @@
-import { Type } from '@sinclair/typebox';
+import { Composite } from '@appweaver/common';
+import { Type } from 'typebox';
 import Fastify, { FastifyInstance } from 'fastify';
 import {
   AggregateResponseData,
@@ -18,7 +19,7 @@ async function server(): Promise<FastifyInstance> {
     ...requestValidation()
   });
 
-  const queryResponse = Type.Composite([
+  const queryResponse = Composite([
     QueryResponseData,
     Type.Object({ items: Type.Array(Type.Object({ id: Type.Number() })) })
   ]);
@@ -31,7 +32,7 @@ async function server(): Promise<FastifyInstance> {
   );
 
   // Composed as the aggregate route composes it
-  const aggregateResponse = Type.Composite([AggregateResponseData]);
+  const aggregateResponse = Composite([AggregateResponseData]);
 
   app.post(
     '/aggregate-response',

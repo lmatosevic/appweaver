@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { configOverrides, Events } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';

@@ -102,7 +102,8 @@ describe('Edge cases', () => {
         expect(response.body.code).toBe('DATABASE_UNIQUE_VIOLATION');
       }
       expect(await tags.client.count()).toBe(1);
-    });
+      // The first requests of the file compile the schemas of their routes
+    }, 20_000);
 
     // A lost update: v3 adds no optimistic locking (If-Match) yet, the last write wins
     test('applies two concurrent updates of one field, the last write winning', async () => {

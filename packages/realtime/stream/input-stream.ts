@@ -1,4 +1,4 @@
-import { TSchema } from '@sinclair/typebox';
+import { TSchema } from 'typebox';
 import { ErrorCode, RealtimeError, textToBytes } from '@appweaver/common';
 import { realtimeConfig } from '../config';
 import { validatePayload } from '../utils/validate';

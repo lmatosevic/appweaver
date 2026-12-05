@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { appConfig, defineConfig, QueryMethod } from '@appweaver/common';
 
 export const resourceConfig = defineConfig(

@@ -1,4 +1,4 @@
-import { TObject } from '@sinclair/typebox';
+import { TObject } from 'typebox';
 import { MultipartFile } from './file';
 import { GeoFieldType, GeoGeometry } from './geo';
 import { RegisteredModel, RegistryType } from './registry';

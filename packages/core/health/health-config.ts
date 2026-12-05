@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { defineConfig } from '@appweaver/common';
 
 /** The keys of the `healthCheck` section core reads, beside the route keys of `@appweaver/web`. */

@@ -1,6 +1,6 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import {
-  removeComputedKeywords,
+  linkSchemas,
   countFieldName,
   defaultScalarValue,
   extractResourceName,
@@ -29,35 +29,64 @@ import {
 import { ResourceModel, ResourceModelConfig } from '../../types';
 
 describe('resource-util', () => {
-  describe('removeComputedKeywords', () => {
-    test('removes what a module leaves on a computed type, in place', () => {
-      const { Type } = jest.requireActual('@sinclair/typebox');
-      const module = Type.Module({
-        A: Type.Object({ id: Type.Integer(), secret: Type.String() }),
-        B: Type.Object({
-          a: Type.Optional(Type.Omit(Type.Ref('A'), ['secret']))
-        })
-      });
-      const schema = module.Import('B');
+  describe('linkSchemas', () => {
+    const { Type } = jest.requireActual('typebox');
 
-      expect(JSON.stringify(schema)).toMatch(/"target"/);
-      expect(removeComputedKeywords(schema)).toBe(schema);
-      expect(JSON.stringify(schema)).not.toMatch(/"target"|"parameters"/);
-      expect(Object.keys(schema.$defs.B.properties.a.properties)).toEqual([
-        'id'
-      ]);
+    test('links every schema to the definitions of all, keeping the references', () => {
+      const linked = linkSchemas({
+        A: Type.Object({ id: Type.Integer(), b: Type.Ref('B') }),
+        B: Type.Object({ a: Type.Optional(Type.Ref('A')) })
+      });
+
+      expect(linked.A.$ref).toBe('A');
+      expect(linked.B.$ref).toBe('B');
+      expect(linked.A.$defs).toBe(linked.B.$defs);
+      expect(linked.A.$defs.A.$id).toBe('A');
+      expect(linked.A.$defs.A.properties.b).toEqual({ $ref: 'B' });
+      expect(linked.A.$defs.B.properties.a).toEqual({ $ref: 'A' });
     });
 
-    test('keeps a property named target', () => {
-      const schema = {
-        type: 'object',
-        properties: {
-          target: { type: 'string' },
-          parameters: { type: 'array' }
-        }
-      } as never;
+    test('evaluates the Omit, Pick, Partial and Required of a reference', () => {
+      const linked = linkSchemas({
+        A: Type.Object({
+          id: Type.Integer(),
+          secret: Type.String(),
+          other: Type.Ref('B')
+        }),
+        B: Type.Object({
+          omitted: Type.Optional(Type.Omit(Type.Ref('A'), ['secret'])),
+          picked: Type.Array(Type.Pick(Type.Ref('A'), ['id'])),
+          partial: Type.Partial(Type.Ref('A')),
+          required: Type.Required(Type.Ref('A'))
+        })
+      });
+      const { omitted, picked, partial, required } =
+        linked.B.$defs.B.properties;
 
-      expect(removeComputedKeywords(schema)).toEqual(schema);
+      expect(omitted.properties).toEqual({
+        id: { type: 'integer' },
+        other: { $ref: 'B' }
+      });
+      expect(omitted.required).toEqual(['id', 'other']);
+      expect(omitted.$id).toBeUndefined();
+      expect(Object.keys(picked.items.properties)).toEqual(['id']);
+      expect(partial.required).toBeUndefined();
+      expect(required.required).toEqual(['id', 'secret', 'other']);
+      expect(JSON.stringify(linked)).not.toMatch(/deferred/);
+    });
+
+    test('fails on an action it cannot evaluate', () => {
+      expect(() =>
+        linkSchemas({
+          A: Type.Object({ a: Type.Omit(Type.Ref('Missing'), ['x']) })
+        })
+      ).toThrow('Cannot evaluate Omit');
+      expect(() =>
+        linkSchemas({
+          A: Type.Object({ id: Type.Integer() }),
+          B: Type.Object({ a: Type.KeyOf(Type.Ref('A')) })
+        })
+      ).toThrow('Cannot evaluate KeyOf');
     });
   });
 

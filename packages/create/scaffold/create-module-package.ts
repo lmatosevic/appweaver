@@ -91,16 +91,9 @@ export async function createModulePackage(
         ? 'It runs its startup code in every application that installs it.'
         : `Select its driver with \`"${contract}": { "provider": "${shortName}" }\`, or leave \`auto\`.`,
     VERSION: frameworkVersion,
-    TYPEBOX_VERSION: packageVersion('@sinclair/typebox'),
-    DEV_DEPENDENCIES: [
-      '@sinclair/typebox',
-      '@swc/core',
-      '@swc/jest',
-      '@types/jest',
-      '@types/node',
-      'jest',
-      'typescript'
-    ]
+    TYPEBOX_VERSION: packageVersion('typebox'),
+    // Jest, SWC and the types of Node and Jest come with @appweaver/tooling
+    DEV_DEPENDENCIES: ['typebox', 'typescript']
       .map((name) => `    "${name}": "${packageVersion(name)}"`)
       .join(',\n')
   };

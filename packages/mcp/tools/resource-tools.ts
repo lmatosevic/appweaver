@@ -1,4 +1,4 @@
-import { TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TSchema, Type } from 'typebox';
 import {
   camelToSnakeCase,
   RealtimeAccess,
@@ -6,6 +6,7 @@ import {
   ResourceMcpConfig,
   ResourceModel,
   ResourceRoutesConfig,
+  SchemaNode,
   StringEnum
 } from '@appweaver/common';
 import { injectModel, injectService } from '@appweaver/core';
@@ -208,7 +209,7 @@ function projectResult(
 
 /** The schema of the id of a model. */
 function idSchema(model: ResourceModel): TSchema {
-  const idModel = model.idModel as TSchema;
+  const idModel = model.idModel as SchemaNode;
   const object = idModel.properties
     ? idModel
     : idModel.$defs?.[idModel.$ref as string];
@@ -270,7 +271,7 @@ function scalarValue(scalar: {
 /** A filter of the fields of a model: a value, or a condition of the common operators, combined with `_or`. */
 function filterSchema(fields: [string, TSchema][]): TObject {
   const conditions: Record<string, TSchema> = {};
-  for (const [name, value] of fields) {
+  for (const [name, value] of fields as [string, SchemaNode][]) {
     const operators: Record<string, TSchema> = {};
     for (const operator of VALUE_OPERATORS) {
       operators[operator] = Type.Optional(value);
@@ -314,7 +315,7 @@ function sortSchema(fields: [string, TSchema][]): TObject {
   });
 }
 
-function aggregateSchema(fields: [string, TSchema][]): TObject {
+function aggregateSchema(fields: [string, SchemaNode][]): TObject {
   const properties: Record<string, TSchema> = {};
   for (const [name, value] of fields) {
     if (value.type === 'number' || value.type === 'integer') {

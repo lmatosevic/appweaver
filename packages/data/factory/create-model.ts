@@ -1,41 +1,44 @@
-import { Kind, TObject, TSchema, Type } from '@sinclair/typebox';
+import { TObject, TProperties, TSchema, Type } from 'typebox';
 import {
   AnyJson,
   AuditFields,
   capitalize,
+  Composite,
+  ConfigurationError,
   countFieldName,
+  createLogger,
+  distanceFieldName,
+  ErrorCode,
   FileField,
+  GEO_FIELD_GEOMETRIES,
+  geoColumns,
+  GeoConfig,
   hasSoftDelete,
   IdField,
   InputType,
   isPlainObject,
   isRelationArray,
   isResourceAuthModel,
-  createLogger,
   Nullable,
   OperationConfig,
   OutputType,
+  parseDuration,
   pickProperties,
+  RelationConfig,
   RelationField,
   RESOURCE_MODEL_RELINK,
   RESOURCE_MODEL_TYPE,
   RESOURCE_NAME,
   RESOURCE_TYPE,
+  ResourceMarks,
   ResourceModel,
-  RelationConfig,
   ResourceModelConfig,
   ScalarField,
+  SchemaNode,
   SeriesConfig,
   StringDate,
   StringEnum,
-  VirtualConfig,
-  ConfigurationError,
-  ErrorCode,
-  GEO_FIELD_GEOMETRIES,
-  GeoConfig,
-  geoColumns,
-  distanceFieldName,
-  parseDuration
+  VirtualConfig
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { define } from '@appweaver/core';
@@ -308,7 +311,7 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
   const geoSchema = buildGeoSchema(config?.geo);
   const geoInputSchema = buildGeoSchema(config?.geo, true);
 
-  const readModel = Type.Composite(
+  const readModel = Composite(
     [
       idSchema,
       scalarsSchema,
@@ -323,28 +326,22 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
     }
   );
 
-  const virtualModel = Type.Composite([virtualSchema], {
+  const virtualModel = Composite([virtualSchema], {
     $id: `${name}Virtual`
   });
-  const relationsModel = Type.Composite([relationsSchema], {
+  const relationsModel = Composite([relationsSchema], {
     $id: `${name}Relations`
   });
-  const filesModel = Type.Composite([filesSchema], { $id: `${name}Files` });
+  const filesModel = Composite([filesSchema], { $id: `${name}Files` });
 
   const baseReadModel = omitOrPickScalars(
-    Type.Composite([
-      idSchema,
-      scalarsSchema,
-      geoSchema,
-      virtualSchema,
-      auditSchema
-    ]),
+    Composite([idSchema, scalarsSchema, geoSchema, virtualSchema, auditSchema]),
     readOperationConfig(config)
   );
 
   const createModel = omitOrPickScalars(
     resolveDefaultScalars(
-      Type.Composite([scalarsSchema, geoInputSchema, virtualSchema]),
+      Composite([scalarsSchema, geoInputSchema, virtualSchema]),
       config
     ),
     config.create
@@ -352,9 +349,7 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
 
   const updateModel = omitOrPickScalars(
     resolveDefaultScalars(
-      Type.Partial(
-        Type.Composite([scalarsSchema, geoInputSchema, virtualSchema])
-      ),
+      Type.Partial(Composite([scalarsSchema, geoInputSchema, virtualSchema])),
       config
     ),
     config.update
@@ -365,11 +360,7 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
   // resource. The virtual fields are no part of it, so they stay optional
   const replaceModel = omitOrPickScalars(
     resolveDefaultScalars(
-      Type.Composite([
-        scalarsSchema,
-        geoInputSchema,
-        Type.Partial(virtualSchema)
-      ]),
+      Composite([scalarsSchema, geoInputSchema, Type.Partial(virtualSchema)]),
       config
     ),
     config.update
@@ -426,7 +417,7 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
 
   for (const value of Object.values(resourceModel)) {
     if (isPlainObject(value)) {
-      value[RESOURCE_NAME] = name;
+      (value as ResourceMarks)[RESOURCE_NAME] = name;
     }
   }
 
@@ -574,7 +565,7 @@ function omitOrPickScalars(
     restrictedType = Type.Omit(type, operationConfig.omit);
   }
 
-  return Type.Composite([restrictedType]);
+  return Composite([restrictedType]);
 }
 
 function resolveDefaultScalars(
@@ -653,7 +644,7 @@ function buildOutputModels(
 
   const adjustedReadModel = removeHiddenFields(readModel);
 
-  const readOneModel = Type.Composite(
+  const readOneModel = Composite(
     [
       resolveOutputVirtualFields(adjustedReadModel, virtualConfig, 'single'),
       relationOutputProperties(relationsModel, relationsConfig, 'single'),
@@ -662,7 +653,7 @@ function buildOutputModels(
     { $id: `${config.name}Single` }
   );
 
-  const readManyModel = Type.Composite(
+  const readManyModel = Composite(
     [
       resolveOutputVirtualFields(adjustedReadModel, virtualConfig, 'multiple'),
       relationOutputProperties(relationsModel, relationsConfig, 'multiple'),
@@ -723,10 +714,10 @@ function buildInputModels(
   // model's relation input: created without an id, or updated by its id.
   // Relations and files are excluded, so nested writes stay limited to the
   // model's own columns.
-  const relationCreateModel = Type.Composite([adjustedCreateModel], {
+  const relationCreateModel = Composite([adjustedCreateModel], {
     $id: `${config.name}RelationCreate`
   });
-  const relationUpdateModel = Type.Composite([idSchema, adjustedUpdateModel], {
+  const relationUpdateModel = Composite([idSchema, adjustedUpdateModel], {
     $id: `${config.name}RelationUpdate`
   });
 
@@ -745,7 +736,7 @@ function buildInputModels(
     relationsConfig,
     'create'
   );
-  const createOneModel = Type.Composite(
+  const createOneModel = Composite(
     [adjustedCreateModel, relationCreateInputs],
     {
       $id: `${config.name}Create`
@@ -757,14 +748,14 @@ function buildInputModels(
     relationsConfig,
     'update'
   );
-  const updateOneModel = Type.Composite(
+  const updateOneModel = Composite(
     [adjustedUpdateModel, Type.Partial(relationUpdateInputs)],
     { $id: `${config.name}Update` }
   );
 
   // The required relations are required, while the optional ones a
   // replacement leaves out stay untouched
-  const replaceOneModel = Type.Composite(
+  const replaceOneModel = Composite(
     [adjustedReplaceModel, relationUpdateInputs],
     { $id: `${config.name}Replace` }
   );
@@ -784,10 +775,9 @@ function buildFileInputModels(config: ResourceModelConfig): {
   fileVersionDeleteModel: TObject;
 } {
   const fileConfig = config.files ?? {};
-  const FileUpload = Type.Unsafe({
+  const FileUpload = Type.Unsafe<string>({
     type: 'string',
-    format: 'binary',
-    [Kind]: 'String'
+    format: 'binary'
   });
   const FileDelete = Type.String({ example: 'image_123.png' });
 
@@ -841,7 +831,11 @@ function relationInputProperties<T extends TObject>(
   inputType?: InputType
 ): TObject {
   const relationInputType = (key: string) => {
-    const { type, ...options } = object.properties[key];
+    const {
+      type,
+      items: _items,
+      ...options
+    } = object.properties[key] as SchemaNode;
 
     const config = relationConfig?.[key];
     if (config && shouldSkipInputField(config.input?.type, inputType)) {
@@ -895,7 +889,7 @@ function relationInputProperties<T extends TObject>(
       }
 
       return acc;
-    }, {})
+    }, {} as TProperties)
   });
 }
 
@@ -908,7 +902,7 @@ function relationOutputProperties<T extends TObject>(
   outputType?: OutputType
 ): TObject {
   const relationOutputType = (key: string) => {
-    let schema: TSchema = object.properties[key];
+    let schema = object.properties[key] as SchemaNode;
 
     const config = relationConfig?.[key];
     if (config) {
@@ -949,11 +943,11 @@ function relationOutputProperties<T extends TObject>(
       }
 
       return acc;
-    }, {})
+    }, {} as TProperties)
   });
 }
 
-function nullableOutputSchema(schema: TSchema): TSchema {
+function nullableOutputSchema(schema: SchemaNode): TSchema {
   const modelRef = schema.$ref;
   return modelRef ? Type.Ref(`${modelRef}Nullable`) : Nullable(schema);
 }
@@ -961,7 +955,9 @@ function nullableOutputSchema(schema: TSchema): TSchema {
 function removeHiddenFields(schema: TObject): TObject {
   const properties: Record<string, TSchema> = {};
 
-  for (const [name, field] of Object.entries(schema.properties)) {
+  for (const [name, field] of Object.entries(
+    schema.properties as Record<string, SchemaNode>
+  )) {
     if (!field.hidden) {
       properties[name] = field;
     }

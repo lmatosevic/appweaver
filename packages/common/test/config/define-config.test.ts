@@ -1,4 +1,4 @@
-import { Type } from '@sinclair/typebox';
+import { Type } from 'typebox';
 import { CONFIG_NAME } from '../../constants';
 import { ConfigurationError } from '../../errors';
 import {
@@ -242,7 +242,7 @@ describe('define-config', () => {
       });
 
       expect(() => values.PORT).toThrow(
-        `Invalid config of section "${section}": ${prefix}PORT (config.${section}.port): Expected integer`
+        `Invalid config of section "${section}": ${prefix}PORT (config.${section}.port): must be integer`
       );
     });
     describe('record keys', () => {

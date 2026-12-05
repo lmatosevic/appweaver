@@ -10,9 +10,10 @@ import {
   isRelationArray,
   OutputType,
   RelationField,
+  ResourceError,
   ResourceId,
   ResourceModel,
-  ResourceError
+  SchemaNode
 } from '@appweaver/common';
 import { injectModel, currentAuthUser } from '@appweaver/core';
 import { liveInclusionFilter, RelationActions } from './delete-util';
@@ -108,7 +109,7 @@ export function mapRelationActions(
   data: any,
   currentData?: any
 ): RelationActions {
-  const relations = {};
+  const relations: Record<string, any> = {};
 
   const resourceModel = injectModel(resourceName);
   const readModel = resourceModel.readModel;
@@ -249,7 +250,7 @@ export function mapRelationActions(
         }
       }
 
-      const relationActions = {};
+      const relationActions: Record<string, unknown> = {};
       for (const [actionName, actionItems] of Object.entries(actions)) {
         if (actionItems.length > 0) {
           relationActions[actionName] = isArrayType
@@ -358,7 +359,9 @@ export function missingRelationFields(
     ? injectModel(resourceName, false)
     : undefined;
 
-  const createModel = resourceModel?.relationCreateModel;
+  const createModel = resourceModel?.relationCreateModel as
+    | SchemaNode
+    | undefined;
   if (!createModel) {
     return [];
   }
