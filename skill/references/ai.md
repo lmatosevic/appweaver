@@ -169,10 +169,12 @@ const best = rankBySimilarity(queryVector, docs, (doc) => doc.embedding, 3); // 
 `enqueue` and `generateQueued` run the call on any instance's `ai` worker (`ai.queueConcurrency`), with the queue's
 retries; `generateQueued` gets the result through the `PubSub`. `streamQueued` relays the worker's parts through the
 `PubSub`, is attempted once, and aborting it aborts the worker's call. Queued prompts are JSON, naming their tools.
-The job carries the auth context of the call queuing it (the user, without its password hash, the auth type and
-source, and the id of the API key), and the worker runs its tools as that user (`runAs`), so they apply the same
-policies as the call; the application's own call, or one inside `withoutPolicies`, runs as the application
-(`runAsSystem`).
+The job carries the auth context of the call queuing it (the id of the user and of the roles and permissions the call
+held, narrowed to its API key, the auth type and source, and the id of the API key), never the record of the user. The
+worker loads the user as they are now and runs its tools as that user (`runAs`), holding only the roles and permissions
+both the call and the user now hold, so they apply the same policies as the call; a user deleted or disabled since
+fails the job with `AUTH_UNAUTHORIZED`, and without an auth model the tools run anonymously. The application's own
+call, or one inside `withoutPolicies`, runs as the application (`runAsSystem`).
 
 ## Errors
 

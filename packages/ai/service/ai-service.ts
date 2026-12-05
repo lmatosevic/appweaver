@@ -2,6 +2,7 @@ import { Static, TSchema, Type } from 'typebox';
 import { Value } from 'typebox/value';
 import {
   AiError,
+  AuthError,
   AuthSource,
   AuthType,
   AuthUser,
@@ -13,7 +14,9 @@ import {
   HealthCheckConfig,
   HealthCheckResult,
   IHealthCheck,
+  IResourceService,
   isAppweaverError,
+  isResourceAuthService,
   LIFECYCLE,
   OnInit,
   PubSub,
@@ -32,11 +35,14 @@ import {
   currentAuthType,
   currentAuthUser,
   inject,
+  injectService,
   JobErrorData,
   JobResults,
   runAs,
-  runAsSystem
+  runAsSystem,
+  withoutPolicies
 } from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
 import { aiConfig } from '../config';
 import { AiDriver } from '../driver/ai-driver';
 import { ModelRegistry, ResolvedModel } from '../driver/model-registry';
@@ -87,9 +93,16 @@ type AiJob = {
   caller?: AiJobCaller;
 };
 
-/** The auth context of the call queuing a job, a JSON value. */
+/**
+ * The auth context of the call queuing a job, a JSON value: the user by their ID, with the ids of the roles and the
+ * permissions the call held (narrowed to the scope of its API key), never the record of the user.
+ */
 type AiJobCaller = {
-  user: AuthUser | null;
+  user: {
+    id: ResourceId;
+    roles: ResourceId[];
+    permissions: ResourceId[];
+  } | null;
   authType: AuthType | null;
   authSource: AuthSource | null;
   apiKey: { id: ResourceId } | null;
@@ -805,18 +818,19 @@ export class AiService implements OnInit, IHealthCheck {
 
   /**
    * Runs a job as the user of the call that queued it, so its tools apply the policies of that user, or as the
-   * application for its own call.
+   * application for its own call. The user is loaded as they are now, holding no more than the call held: a user
+   * deleted or disabled since fails the job, one without an auth model runs it anonymously.
    *
    * @internal
    */
-  private processJob(job: QueueJob<AiJob, AiResult>): Promise<AiResult> {
+  private async processJob(job: QueueJob<AiJob, AiResult>): Promise<AiResult> {
     const { caller } = job.data;
     const run = () => this.runJob(job.data);
     if (!caller) {
       return runAsSystem(run);
     }
     const { user, ...context } = caller;
-    return runAs(user, run, context);
+    return runAs(user ? await callerUser(user) : null, run, context);
   }
 
   /** @internal */
@@ -1071,12 +1085,79 @@ function jobCaller(): AiJobCaller | undefined {
   const user = currentAuthUser();
   const apiKey = currentApiKey<{ id?: ResourceId }>();
   return {
-    // Never the password hash in a job of the queue
-    user: user ? { ...user, passwordHash: undefined } : null,
+    user: user
+      ? {
+          id: user.id,
+          roles: (user.roles ?? []).map(({ id }) => id),
+          permissions: [
+            ...(user.permissions ?? []),
+            ...(user.roles ?? []).flatMap((role) => role.permissions ?? [])
+          ].map(({ id }) => id)
+        }
+      : null,
     authType: currentAuthType() ?? null,
     authSource: currentAuthSource() ?? null,
     apiKey: apiKey?.id !== undefined ? { id: apiKey.id } : null
   };
+}
+
+/**
+ * The user of a queued call as they are now, without their password hash, narrowed to the roles and the permissions
+ * the call held: a role or a permission lost since is lost by the job, and one gained is not given to it.
+ *
+ * @throws {AuthError} `AUTH_UNAUTHORIZED` for a user deleted or disabled since the call.
+ */
+async function callerUser(
+  caller: NonNullable<AiJobCaller['user']>
+): Promise<AuthUser | null> {
+  const service = authService();
+  if (!service) {
+    return null;
+  }
+
+  let found: AuthUser | null = null;
+  try {
+    found = await withoutPolicies(() => service.find(caller.id));
+  } catch (e) {
+    if (
+      !isAppweaverError(e) ||
+      (e.code as ErrorCode) !== ErrorCode.ResourceNotFound
+    ) {
+      throw e;
+    }
+  }
+  if (!found || found.enabled === false) {
+    throw new AuthError(
+      ErrorCode.AuthUnauthorized,
+      'The user of the queued call no longer exists or is disabled'
+    );
+  }
+
+  const { passwordHash: _passwordHash, ...user } = found;
+  const roleIds = new Set(caller.roles.map(String));
+  const permissionIds = new Set(caller.permissions.map(String));
+  const held = <T extends { id: ResourceId }>(items: T[] = []) =>
+    items.filter(({ id }) => permissionIds.has(String(id)));
+  return {
+    ...user,
+    roles: (user.roles ?? [])
+      .filter(({ id }) => roleIds.has(String(id)))
+      .map((role) => ({ ...role, permissions: held(role.permissions) })),
+    ...(user.permissions ? { permissions: held(user.permissions) } : {})
+  };
+}
+
+/** The service of the auth model, none in an application without one. */
+function authService(): IResourceService<AuthUser, AuthUser> | undefined {
+  for (const [name, service] of context.resource.services) {
+    if (isResourceAuthService(service)) {
+      return injectService(name) as unknown as IResourceService<
+        AuthUser,
+        AuthUser
+      >;
+    }
+  }
+  return undefined;
 }
 
 /** Checks that a queued prompt names its tools, carrying no functions. */

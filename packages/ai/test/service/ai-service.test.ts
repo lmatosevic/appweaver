@@ -7,6 +7,10 @@ import {
   ErrorCode,
   PubSub,
   Queue,
+  RESOURCE_AUTH,
+  RESOURCE_SERVICE_TYPE,
+  RESOURCE_TYPE,
+  ResourceError,
   TemplateEngine,
   withSpan
 } from '@appweaver/common';
@@ -19,6 +23,7 @@ import {
   withoutPolicies
 } from '@appweaver/core';
 import { MemoryPubSub, MemoryQueue } from '@appweaver/core/drivers';
+import { context } from '@appweaver/core/internal';
 import {
   recordTelemetry,
   resetContext,
@@ -728,15 +733,34 @@ describe('ai-service', () => {
     });
 
     describe('runs the tools of a queued call as the user of the call', () => {
+      const permission = (id: number) => ({ id, name: `p${id}` });
+      const role = (id: number, permissions: number[]) => ({
+        id,
+        name: `r${id}`,
+        permissions: permissions.map(permission)
+      });
       const user = {
         id: 7,
         email: 'user@test.com',
         roles: [],
         passwordHash: 'h'
       };
+      // The user as the auth model holds them when the job runs
+      let stored: Record<string, unknown> | Error;
       let calls: unknown[];
 
       beforeEach(() => {
+        stored = user;
+        context.resource.services.set('User', {
+          [RESOURCE_TYPE]: RESOURCE_SERVICE_TYPE,
+          [RESOURCE_AUTH]: true,
+          find: async () => {
+            if (stored instanceof Error) {
+              throw stored;
+            }
+            return stored;
+          }
+        } as never);
         calls = [];
         createAiTool({
           name: 'whoAmI',
@@ -793,6 +817,64 @@ describe('ai-service', () => {
         );
 
         expect(calls).toEqual([{ system: false, user: null }]);
+      });
+
+      test('as the user is now, never holding more than the call held', async () => {
+        answers();
+        const caller = {
+          ...user,
+          roles: [role(1, [10, 11]), role(2, [20])]
+        };
+        // Since the call: role 2 and permission 11 lost, role 3 and permission 12 gained
+        stored = { ...user, roles: [role(1, [10, 12]), role(3, [30])] };
+
+        await runAs(caller, () =>
+          ai.generateQueued({ prompt: 'Who?', tools: ['whoAmI'] })
+        );
+
+        expect(calls).toEqual([
+          {
+            system: false,
+            user: {
+              id: 7,
+              email: 'user@test.com',
+              roles: [role(1, [10])]
+            },
+            apiKey: null
+          }
+        ]);
+      });
+
+      test('failing for a user deleted or disabled since the call', async () => {
+        for (const now of [
+          new ResourceError(ErrorCode.ResourceNotFound, 'Not found', {
+            model: 'User',
+            id: 7
+          }),
+          { ...user, enabled: false }
+        ]) {
+          stored = now;
+          answers();
+
+          await expect(
+            runAs(user, () =>
+              ai.generateQueued({ prompt: 'Who?', tools: ['whoAmI'] })
+            )
+          ).rejects.toThrow('no longer exists or is disabled');
+        }
+        expect(calls).toEqual([]);
+        ScriptedDriver.answers.length = 0;
+      });
+
+      test('anonymously in an application without an auth model', async () => {
+        context.resource.services.delete('User');
+        answers();
+
+        await runAs(user, () =>
+          ai.generateQueued({ prompt: 'Who?', tools: ['whoAmI'] })
+        );
+
+        expect(calls).toEqual([{ system: false, user: null, apiKey: null }]);
       });
 
       test('as the application for its own call or one without policies', async () => {
