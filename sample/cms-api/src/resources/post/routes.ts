@@ -6,11 +6,11 @@ export default createRoutes({
   actions: ['crud', 'aggregate', 'export'],
   find: {
     public: true,
-    cacheTTL: 60_000
+    cache: { ttl: 60_000 }
   },
   query: {
     public: true,
-    cacheTTL: 60_000
+    cache: { ttl: 60_000 }
   },
   aggregate: {
     roles: ['Admin'],
@@ -44,5 +44,16 @@ export default createRoutes({
     actions: ['find', 'query', 'aggregate', 'create', 'update'],
     exclude: ['seo'],
     maxLimit: 20
+  }
+});
+
+// The public site reads the posts through their public view, cached for everyone
+export const publicPostRoutes = createRoutes({
+  modelName: 'Post',
+  view: 'public',
+  actions: ['find', 'query'],
+  defaults: {
+    public: true,
+    cache: { ttl: 60_000 }
   }
 });

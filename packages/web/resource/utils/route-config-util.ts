@@ -35,7 +35,7 @@ export type ResourceRouteConfig = QueryRouteConfig &
 
 const READ_ROUTES: ResourceRouteName[] = ['find', 'query', 'aggregate'];
 const QUERY_ROUTES: ResourceRouteName[] = ['query', 'aggregate'];
-const CACHE_OPTIONS = ['cache', 'cacheTTL', 'cacheSkipInvalidation'] as const;
+const CACHE_OPTIONS = ['cache'] as const;
 
 // The routes each route inherits its config from, the most generic one first
 const ROUTE_PARENTS: Partial<Record<ResourceRouteName, ResourceRouteName[]>> = {

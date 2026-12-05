@@ -65,6 +65,9 @@
       "account": {
         "twoFactor": {
           "enabled": true,
+          "rememberDevice": {
+            "enabled": true
+          },
           "totp": {
             "issuer": "CMS"
           }

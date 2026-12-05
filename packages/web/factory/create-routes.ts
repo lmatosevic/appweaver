@@ -1,10 +1,14 @@
 import {
+  callerSource,
   camelToSnakeCase,
   capitalize,
+  ConfigurationError,
   createLogger,
+  ErrorCode,
   plural,
   RESOURCE_NAME,
   RESOURCE_ROUTES_TYPE,
+  RESOURCE_SOURCE,
   RESOURCE_TYPE,
   ResourceRoutes,
   ResourceRoutesConfig
@@ -27,9 +31,16 @@ export function createRoutes(
   override: boolean = false
 ): ResourceRoutes {
   const name = capitalize(config.modelName);
+  if (config.view && config.events) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The routes of the view '${config.view}' of ${name} set events, which the routes of the model expose`
+    );
+  }
 
   const basePath =
-    config.path || camelToSnakeCase(plural(name), '-').toLowerCase();
+    config.path ||
+    `${config.view ? `${config.view}/` : ''}${camelToSnakeCase(plural(name), '-').toLowerCase()}`;
 
   const handler = resourceRoutes(name, config);
 
@@ -37,10 +48,16 @@ export function createRoutes(
 
   routeData[RESOURCE_NAME] = name;
   routeData[RESOURCE_TYPE] = RESOURCE_ROUTES_TYPE;
+  routeData[RESOURCE_SOURCE] = callerSource(createRoutes);
 
   logger.debug({ modelName: config.modelName }, 'Created resource routes');
 
-  define(routeData, undefined, override ? 'override' : undefined);
+  // The routes of a view are defined beside the ones of the model, under `<Model><View>`
+  define(
+    routeData,
+    config.view ? `${name}${capitalize(config.view)}` : undefined,
+    override ? 'override' : undefined
+  );
 
   return routeData;
 }

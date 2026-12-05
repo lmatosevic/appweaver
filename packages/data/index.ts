@@ -1,15 +1,23 @@
 export * from './audit/audit-service';
+export { auditRoutesEnabled } from './audit/utils/audit-routes-util';
 export * from './config';
 export * from './database';
 export * from './export/export-service';
 export * from './factory/create-model';
 export * from './factory/create-policy';
 export * from './factory/create-service';
+export {
+  extendModel,
+  extendPolicy,
+  extendService,
+  ResourceExtensionMark
+} from './factory/extend-resources';
 export * from './resource/model-schema';
 export * from './resource/resource-loader';
 export * from './resource/resource-service';
 export { matchesWhere, queryFilterWhere } from './resource/utils/where-util';
 export { assertFilterComplexity } from './resource/utils/filter-util';
+export { resourceETag } from './resource/utils/version-util';
 export * from './resource/schemas';
 export * from './security/create-auth-resources';
 export * from './security/helper';
@@ -26,3 +34,4 @@ export * from './utils/model-util';
 export * from './utils/policy-util';
 export * from './utils/record-util';
 export * from './utils/virtual-util';
+export { currentView, runInView } from './resource/view-scope';

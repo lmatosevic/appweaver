@@ -21,7 +21,14 @@ import { createSchemaModel } from '@appweaver/core';
 export const LoginRequest = Type.Object(
   {
     username: Type.String({ example: 'john.doe@example.com' }),
-    password: Type.String({ example: 'yourPassword123!' })
+    password: Type.String({ example: 'yourPassword123!' }),
+    deviceToken: Type.Optional(
+      Type.String({
+        description:
+          'The token of a device the user passed 2FA on and asked to trust, skipping 2FA on it (rememberDevice)',
+        example: 'q9X2b7Zr0k4M1nS8wT3vY6aC5dE0fG2hJ4kL7mN9pQ1'
+      })
+    )
   },
   { $id: 'LoginRequest' }
 );
@@ -41,6 +48,34 @@ export const AuthenticationResponse = Type.Object(
         description:
           'The 2FA methods of the user, the first being the default, set on the tokens of the twoFactor scope',
         example: ['Totp', 'Email']
+      })
+    ),
+    twoFactorEnroll: Type.Optional(
+      Type.Boolean({
+        description:
+          'Set on the tokens of the enroll scope: 2FA is forced for the user, who must enable a 2FA method first, ' +
+          'then sign in again'
+      })
+    ),
+    enrollBy: Type.Optional(
+      Type.String({
+        format: 'date-time',
+        description:
+          'The end of the grace period of a user 2FA is forced for, who has no 2FA method yet and signs in fully ' +
+          'until then'
+      })
+    ),
+    deviceToken: Type.Optional(
+      Type.String({
+        description:
+          'The token of the trusted device, sent with the next sign-ins to skip 2FA on it, replacing the one sent',
+        example: 'q9X2b7Zr0k4M1nS8wT3vY6aC5dE0fG2hJ4kL7mN9pQ1'
+      })
+    ),
+    deviceTokenExpiresIn: Type.Optional(
+      Type.Number({
+        description: 'The seconds the device token stays valid',
+        example: 2592000
       })
     )
   },
@@ -70,6 +105,13 @@ export const ExchangeTokenRequest = Type.Object(
         description:
           'Account password, required when the OAuth2 redirect returned `passwordRequired=true`',
         example: 'yourPassword123!'
+      })
+    ),
+    deviceToken: Type.Optional(
+      Type.String({
+        description:
+          'The token of a device the user passed 2FA on and asked to trust, skipping 2FA on it (rememberDevice)',
+        example: 'q9X2b7Zr0k4M1nS8wT3vY6aC5dE0fG2hJ4kL7mN9pQ1'
       })
     )
   },

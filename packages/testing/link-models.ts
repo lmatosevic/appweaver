@@ -3,7 +3,8 @@ import {
   linkSchemas,
   relinkResourceModels,
   resourceModelProps,
-  SchemaNode
+  SchemaNode,
+  withViews
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 
@@ -19,7 +20,7 @@ export function linkModels(): void {
   relinkResourceModels(Object.fromEntries(models.map((m) => [m.name, m])));
 
   const resourceModels: Record<string, TSchema> = {};
-  for (const model of models) {
+  for (const model of withViews(models)) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       resourceModels[`${model.name}${suffix}`] = unlinkModel(model[property]);
     }
@@ -27,7 +28,7 @@ export function linkModels(): void {
 
   const linked = linkSchemas(resourceModels);
 
-  for (const model of models) {
+  for (const model of withViews(models)) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       (model as unknown as Record<string, TSchema>)[property] =
         linked[`${model.name}${suffix}`];

@@ -55,10 +55,31 @@ export async function generateTypes(
     const modelTypeNames: Record<string, string[]> = {};
     // The geometry types of the spatial fields, imported by the generated types
     const geoTypeNames = new Set<string>();
+    // The types of the views, `PostPublic` the single record of the view
+    const viewTypeNames: Record<string, string[]> = {};
 
     for (const [name, schema] of Object.entries(models)) {
       if (schema.config.generateTypes === false) {
         continue;
+      }
+
+      for (const view of Object.values(schema.views ?? {})) {
+        const viewSchemas: [string, TObject][] = [
+          [`${view.name}Single`, view.readOneModel],
+          [`${view.name}Multiple`, view.readManyModel],
+          [`${view.name}Create`, view.createOneModel],
+          [`${view.name}Update`, view.updateOneModel],
+          [`${view.name}Replace`, view.replaceOneModel]
+        ];
+        for (const [index, [typeName, typeSchema]] of viewSchemas.entries()) {
+          resourceModels[typeName] = transformGeoTypes(
+            transformUnsafeTypes(ownSchema(typeSchema)),
+            view.config.spatial,
+            index >= 2,
+            geoTypeNames
+          );
+        }
+        viewTypeNames[view.name] = viewSchemas.map(([typeName]) => typeName);
       }
 
       const modelSchemas: [string, TObject][] = [
@@ -143,6 +164,23 @@ export async function generateTypes(
       // inputs its methods accept
       typesContent.push(
         `export type ${name}ResourceService = IResourceService<${name}, ${name}Multiple, ${name}Create, ${name}Update, ${name}Query, ${name}Replace>;`,
+        ``
+      );
+    }
+
+    for (const [name, typeNames] of Object.entries(viewTypeNames)) {
+      for (const typeName of typeNames) {
+        typesContent.push(
+          schemaToTypeScript(typeName, linked[typeName].$defs[typeName]),
+          ``
+        );
+      }
+      typesContent.push(
+        `export type ${name} = ${name}Single;`,
+        ``,
+        `export type ${name}Query = QueryFilter<${name}>;`,
+        ``,
+        `export type ${name}Sort = QuerySort<${name}Multiple>;`,
         ``
       );
     }

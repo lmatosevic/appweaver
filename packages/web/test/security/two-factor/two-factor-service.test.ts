@@ -15,6 +15,7 @@ import {
   Database,
   SecurityStore
 } from '@appweaver/common';
+import { TrustedDeviceService } from '../../../security/two-factor/trusted-device-service';
 import {
   define,
   EmailService,
@@ -75,6 +76,7 @@ describe('two-factor-service', () => {
   } = {}): TwoFactorService {
     resetContext();
     define(authService, AuthService);
+    define(new TrustedDeviceService(), TrustedDeviceService);
     // Runs the function of a transaction right away
     define({ transaction: (fn: any) => fn({}) }, Database as any);
     define(securityStore, SecurityStore as any);
@@ -444,6 +446,46 @@ describe('two-factor-service', () => {
   });
 
   describe('verifyChallenge', () => {
+    test('asks the exchange to trust the device with rememberDevice', async () => {
+      const enabled = jest
+        .spyOn(TrustedDeviceService.prototype, 'enabled')
+        .mockReturnValue(true);
+      addRow({ type: 'Email', confirmedAt: new Date() });
+      await service.sendChallenge(currentUser());
+      const code = sendEmail.mock.calls[0][0].text.match(/\n\n(\d{6})\n\n/)[1];
+
+      await service.verifyChallenge(currentUser(), 'token-1', code, true);
+
+      expect(tokens.get('token-2')?.data).toMatchObject({
+        twoFactorVerified: true,
+        rememberDevice: true
+      });
+      enabled.mockRestore();
+    });
+
+    test('ignores rememberDevice while it is disabled', async () => {
+      addRow({ type: 'Email', confirmedAt: new Date() });
+      await service.sendChallenge(currentUser());
+      const code = sendEmail.mock.calls[0][0].text.match(/\n\n(\d{6})\n\n/)[1];
+
+      await service.verifyChallenge(currentUser(), 'token-1', code, true);
+
+      expect(tokens.get('token-2')?.data).not.toHaveProperty('rememberDevice');
+    });
+
+    test('forgets the trusted devices when the 2FA of the user changes', async () => {
+      const forgetAll = jest
+        .spyOn(TrustedDeviceService.prototype, 'forgetAll')
+        .mockResolvedValue(0);
+
+      await service.enableMethod(currentUser(), 'Email');
+      await service.resetTwoFactor(1);
+
+      expect(forgetAll).toHaveBeenNthCalledWith(1, 1);
+      expect(forgetAll).toHaveBeenNthCalledWith(2, 1);
+      forgetAll.mockRestore();
+    });
+
     test('issues the token of the purpose for the sent code', async () => {
       addRow({ type: 'Email', confirmedAt: new Date() });
       await service.sendChallenge(currentUser(), {

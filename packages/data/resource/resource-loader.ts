@@ -1,19 +1,20 @@
 import { TSchema } from 'typebox';
 import {
   capitalize,
-  RESOURCE_NAME,
+  createLogger,
   findFilesByPattern,
   importModule,
   IResourceService,
   isResourceModel,
   isResourcePolicy,
   isResourceService,
-  createLogger,
+  linkSchemas,
+  relinkResourceModels,
+  RESOURCE_NAME,
   ResourceModel,
   resourceModelProps,
   ResourcePolicyConfig,
-  relinkResourceModels,
-  linkSchemas
+  withViews
 } from '@appweaver/common';
 import { resourceConfig } from './resource-config';
 import { validateFileNamePatterns } from '../utils/file-util';
@@ -25,6 +26,11 @@ import {
 import { ResourceContext } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { pruneUnusedModels } from './utils/prune-util';
+import {
+  applyModelExtensions,
+  applyPolicyExtensions,
+  applyServiceExtensions
+} from '../factory/extend-resources';
 
 const logger = createLogger('resource');
 
@@ -63,12 +69,17 @@ export async function loadResources(
   const models = await loadModels(
     await exports(paths.modelPattern || resourceConfig.MODEL_PATTERN)
   );
-  const services = loadServices(
-    await exports(paths.servicePattern || resourceConfig.SERVICE_PATTERN)
+  const serviceExports = await exports(
+    paths.servicePattern || resourceConfig.SERVICE_PATTERN
   );
-  const policies = loadPolicies(
-    await exports(paths.policyPattern || resourceConfig.POLICY_PATTERN)
+  const policyExports = await exports(
+    paths.policyPattern || resourceConfig.POLICY_PATTERN
   );
+  // The extensions of extendService and extendPolicy, once every service and policy is defined
+  applyServiceExtensions();
+  applyPolicyExtensions();
+  const services = loadServices(serviceExports);
+  const policies = loadPolicies(policyExports);
 
   return {
     models: new Map(Object.entries(models)),
@@ -93,6 +104,9 @@ async function loadModels(
       }
     }
   }
+
+  // The extensions of extendModel, before the models are pruned and linked
+  applyModelExtensions(models);
 
   // Leave out the models of the framework the application does not use
   for (const name of pruneUnusedModels(models)) {
@@ -124,7 +138,7 @@ async function loadModels(
 
   // Map model variants to schemas using their corresponding suffixes
   const resourceModels: Record<string, TSchema> = {};
-  for (const model of Object.values(models)) {
+  for (const model of withViews(Object.values(models))) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       resourceModels[`${model.name}${suffix}`] = model[property];
     }
@@ -134,7 +148,7 @@ async function loadModels(
   const linked = linkSchemas(resourceModels);
 
   // Apply the linked models back to the resource schema definitions
-  for (const model of Object.values(models)) {
+  for (const model of withViews(Object.values(models))) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       (model as unknown as Record<string, TSchema>)[property] =
         linked[`${model.name}${suffix}`];

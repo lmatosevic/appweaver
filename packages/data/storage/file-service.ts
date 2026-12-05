@@ -736,6 +736,9 @@ export class FileService {
     }
 
     const policy = this.getFilePolicy(file.resourceName, file.resourceField);
+    if (arePoliciesSkipped()) {
+      return file;
+    }
 
     if (!identity && policy.accessType !== 'public') {
       throw new FileError(
@@ -769,7 +772,6 @@ export class FileService {
       );
 
       if (
-        !arePoliciesSkipped() &&
         (await policy.canAccess?.(identity ?? null, resource, file)) === false
       ) {
         throw new FileError(

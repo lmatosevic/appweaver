@@ -69,18 +69,11 @@ export default createModel({
       input: {
         type: 'none'
       },
-      // Public, so without the contact details and the account state the
-      // user sees on their own account
+      // Public, so the public view of the user: without the contact details
+      // and the account state the user sees on their own account
       output: {
         type: 'always',
-        omit: [
-          'email',
-          'phone',
-          'verifiedEmail',
-          'verifiedPhone',
-          'enabled',
-          'logoutAt'
-        ]
+        view: 'public'
       }
     },
     // The included parent gives the full breadcrumb: Travel > Trail guides
@@ -161,6 +154,14 @@ export default createModel({
       maxCount: 10,
       // A gallery image replaced by a new one keeps its last two versions
       versions: { maxCount: 3 }
+    }
+  },
+  // The shape of the public site: the published posts without their SEO
+  // settings and their audit fields
+  views: {
+    public: {
+      read: { omit: ['seo'], audit: false },
+      write: { pick: [] }
     }
   },
   create: {

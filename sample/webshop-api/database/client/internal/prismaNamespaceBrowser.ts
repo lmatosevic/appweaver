@@ -65,6 +65,7 @@ export const ModelName = {
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
+  SqlMigration: 'SqlMigration',
   File: 'File',
   ProductSeries: 'ProductSeries'
 } as const
@@ -315,6 +316,17 @@ export const SeederScalarFieldEnum = {
 } as const
 
 export type SeederScalarFieldEnum = (typeof SeederScalarFieldEnum)[keyof typeof SeederScalarFieldEnum]
+
+
+export const SqlMigrationScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  checksum: 'checksum',
+  appliedAt: 'appliedAt',
+  duration: 'duration'
+} as const
+
+export type SqlMigrationScalarFieldEnum = (typeof SqlMigrationScalarFieldEnum)[keyof typeof SqlMigrationScalarFieldEnum]
 
 
 export const FileScalarFieldEnum = {

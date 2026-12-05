@@ -156,6 +156,17 @@
               "minimum": 1,
               "default": 10000
             },
+            "writeVia": {
+              "enum": [
+                "direct",
+                "queue"
+              ],
+              "default": "direct"
+            },
+            "writeWorker": {
+              "type": "boolean",
+              "default": true
+            },
             "excludeModels": {
               "type": "array",
               "items": {
@@ -284,6 +295,24 @@
                     }
                   ],
                   "unit": "duration"
+                }
+              }
+            },
+            "routes": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [
+                    "Admin"
+                  ]
                 }
               }
             },
@@ -518,6 +547,10 @@
             "migrationsDirPath": {
               "type": "string",
               "default": "./database/migrations"
+            },
+            "sqlDirPath": {
+              "type": "string",
+              "default": "./database/sql"
             },
             "seedersDirPath": {
               "type": "string",
@@ -1321,6 +1354,39 @@
                       "type": "boolean",
                       "default": false
                     },
+                    "forcedRoles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "default": []
+                    },
+                    "gracePeriod": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration",
+                      "unitMinimum": 1
+                    },
+                    "forcedSince": {
+                      "type": "string"
+                    },
+                    "resetRoles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "default": [
+                        "Admin"
+                      ]
+                    },
                     "challengeTtl": {
                       "anyOf": [
                         {
@@ -1389,6 +1455,39 @@
                           "maximum": 128
                         },
                         "notifyOnUse": {
+                          "type": "boolean",
+                          "default": true
+                        }
+                      }
+                    },
+                    "rememberDevice": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "ttl": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1000
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                            }
+                          ],
+                          "unit": "duration",
+                          "unitMinimum": 1000,
+                          "default": "30d"
+                        },
+                        "maxDevices": {
+                          "type": "integer",
+                          "default": 10,
+                          "minimum": 1
+                        },
+                        "rotate": {
                           "type": "boolean",
                           "default": true
                         }
@@ -2060,6 +2159,71 @@
             "errorResponseMaxCount": {
               "type": "integer",
               "default": 20
+            },
+            "compression": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "threshold": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                    }
+                  ],
+                  "unit": "size",
+                  "default": "1KB"
+                },
+                "encodings": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "zstd",
+                      "br",
+                      "gzip",
+                      "deflate"
+                    ]
+                  },
+                  "default": [
+                    "zstd",
+                    "gzip"
+                  ]
+                },
+                "levels": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^.*$": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "default": {}
+                },
+                "syncThreshold": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                    }
+                  ],
+                  "unit": "size"
+                },
+                "respectNoTransform": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
             }
           }
         },
@@ -2299,6 +2463,10 @@
                   "default": true
                 },
                 "mcp": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "audit": {
                   "type": "boolean",
                   "default": true
                 }

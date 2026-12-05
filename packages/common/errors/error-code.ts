@@ -52,6 +52,7 @@ export enum ErrorCode {
   ResourceInvalidAggregate = 'RESOURCE_INVALID_AGGREGATE',
   ResourceInvalidCursor = 'RESOURCE_INVALID_CURSOR',
   ResourceOffsetTooLarge = 'RESOURCE_OFFSET_TOO_LARGE',
+  ResourcePreconditionFailed = 'RESOURCE_PRECONDITION_FAILED',
   ResourceInvalidQueryParameter = 'RESOURCE_INVALID_QUERY_PARAMETER',
   ResourceInvalidRelation = 'RESOURCE_INVALID_RELATION',
   ResourceDeleteRestricted = 'RESOURCE_DELETE_RESTRICTED',

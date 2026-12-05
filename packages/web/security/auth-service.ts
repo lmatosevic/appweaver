@@ -49,11 +49,18 @@ import {
 import { checkScopeAccess } from './access-util';
 import {
   effectiveTwoFactorMethods,
-  isTwoFactorRequired
+  twoFactorStatus
 } from './two-factor/utils/method-util';
 import { OAuth2Service } from './oauth2/oauth2-service';
 import type { HttpServer } from '../server/http-server';
 import { OneTimeTokenData, AuthTokens, JwtPayload } from '../types/http-auth';
+import { TrustedDeviceService } from './two-factor/trusted-device-service';
+
+/** The device a sign-in is made on: the token of a trusted device, skipping 2FA on it, and its label. */
+export type SignInDevice = {
+  deviceToken?: string;
+  label?: string;
+};
 
 const logger = createLogger('security');
 
@@ -81,6 +88,8 @@ export class AuthService {
     'TwoFactorMethod',
     false
   ) as TwoFactorMethodResourceService | undefined;
+  /** @internal */
+  private readonly _trustedDevices = inject(TrustedDeviceService);
 
   constructor() {
     // Evicts the users changed outside of this service as well, e.g. through
@@ -406,18 +415,19 @@ export class AuthService {
    *
    * @param {string} username - The username of the user attempting to log in.
    * @param {string} password - The password of the user attempting to log in.
+   * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
    * @return {Promise<AuthTokens>} A promise that resolves to an object containing authentication tokens if login is
    * successful.
    * @throws {AuthError} If the user does not exist, is disabled, or provides invalid credentials.
    */
-  public async login(username: string, password: string): Promise<AuthTokens> {
+  public async login(
+    username: string,
+    password: string,
+    device: SignInDevice = {}
+  ): Promise<AuthTokens> {
     const authUser = await this.authenticate(username, password);
 
-    if (isTwoFactorRequired(authUser)) {
-      return this.generateAuthTokens(authUser, AuthScope.TwoFactor);
-    }
-
-    return this.generateAuthTokens(authUser);
+    return this.signInTokens(authUser, AuthSource.Password, device);
   }
 
   /**
@@ -427,13 +437,15 @@ export class AuthService {
    *
    * @param {string} token - The token to be exchanged for new authentication tokens.
    * @param {string} [password] - The account password, required when the token was flagged for confirmation.
+   * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
    * @return {Promise<AuthTokens>} A promise that resolves to a set of new authentication tokens.
    * @throws {AuthError} If the token is invalid, expired, associated with a non-existent or disabled user, or the
    * required password confirmation is missing or wrong.
    */
   public async exchangeToken(
     token: string,
-    password?: string
+    password?: string,
+    device: SignInDevice = {}
   ): Promise<AuthTokens> {
     const {
       authUserId,
@@ -442,7 +454,8 @@ export class AuthService {
       scope,
       passwordRequired,
       emailVerified,
-      twoFactorVerified
+      twoFactorVerified,
+      rememberDevice
     } = await this._securityStore.useOneTimeToken<OneTimeTokenData>(
       token,
       OneTimeTokenPurpose.Authentication
@@ -477,11 +490,35 @@ export class AuthService {
 
     logger.debug({ id: authUser.id }, 'User token exchanged');
 
-    if (!twoFactorVerified && isTwoFactorRequired(authUser)) {
-      return this.generateAuthTokens(authUser, AuthScope.TwoFactor, authSource);
+    if (!twoFactorVerified) {
+      return this.signInTokens(authUser, authSource, device);
     }
+    const tokens = await this.generateAuthTokens(
+      authUser,
+      AuthScope.Auth,
+      authSource
+    );
+    return rememberDevice && this._trustedDevices.enabled()
+      ? {
+          ...tokens,
+          ...(await this._trustedDevices.trust(authUser, device.label))
+        }
+      : tokens;
+  }
 
-    return this.generateAuthTokens(authUser, AuthScope.Auth, authSource);
+  /**
+   * The scope of the tokens a sign-in of a user issues: `2fa` for a user passing a 2FA challenge, `enroll` for a user
+   * 2FA is forced for who has no method to pass one with, otherwise `auth`.
+   *
+   * @param {AuthUser} authUser - The user signing in, with their `twoFactorMethods`.
+   * @return {AuthScope} The scope.
+   */
+  public signInScope(authUser: AuthUser): AuthScope {
+    const status = twoFactorStatus(authUser);
+    if (status.methods.length > 0) {
+      return AuthScope.TwoFactor;
+    }
+    return status.enroll ? AuthScope.Enroll : AuthScope.Auth;
   }
 
   /**
@@ -519,9 +556,10 @@ export class AuthService {
       sub: authUser.id
     };
 
-    // A token of the twoFactor scope is never refreshed into the auth scope, so its refresh token keeps the twoFactor scope and
-    // the expiration of the access token
-    const twoFactor = scope === AuthScope.TwoFactor;
+    // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its
+    // scope and the expiration of the access token
+    const twoFactor =
+      scope === AuthScope.TwoFactor || scope === AuthScope.Enroll;
     // In seconds, as the signer takes them and the clients read them
     const expiresIn = Math.round(jwtConfig.EXPIRES_IN / 1000);
     const refreshExpiresIn = twoFactor
@@ -533,7 +571,7 @@ export class AuthService {
     // A refresh token carries an ID, so it is used once (`useRefreshToken`)
     const refreshToken = server.jwt.sign(
       twoFactor
-        ? { ...jwtPayload, scope: AuthScope.TwoFactor }
+        ? { ...jwtPayload, scope }
         : { ...jwtPayload, scope: AuthScope.Refresh, jti: randomUUID() },
       { expiresIn: refreshExpiresIn }
     );
@@ -545,9 +583,17 @@ export class AuthService {
 
     const tokens = { accessToken, refreshToken, expiresIn, refreshExpiresIn };
 
-    return twoFactor
-      ? { ...tokens, twoFactorMethods: effectiveTwoFactorMethods(authUser) }
-      : tokens;
+    if (scope === AuthScope.TwoFactor) {
+      return {
+        ...tokens,
+        twoFactorMethods: effectiveTwoFactorMethods(authUser)
+      };
+    }
+    if (scope === AuthScope.Enroll) {
+      return { ...tokens, twoFactorEnroll: true };
+    }
+    const { enrollBy } = twoFactorStatus(authUser);
+    return enrollBy ? { ...tokens, enrollBy: enrollBy.toISOString() } : tokens;
   }
 
   /**
@@ -617,6 +663,35 @@ export class AuthService {
     for (const key of keys) {
       await this._cacheService.removeCachedValue(key);
     }
+  }
+
+  /**
+   * The tokens of a sign-in, of the scope of the user (`signInScope`), unless a trusted device of the user skips 2FA.
+   *
+   * @internal
+   */
+  private async signInTokens(
+    authUser: AuthUser,
+    authSource: AuthSource,
+    device: SignInDevice
+  ): Promise<AuthTokens> {
+    const scope = this.signInScope(authUser);
+    if (scope === AuthScope.TwoFactor && device.deviceToken) {
+      const used = await this._trustedDevices.use(
+        authUser,
+        device.deviceToken,
+        device.label
+      );
+      if (used) {
+        const tokens = await this.generateAuthTokens(
+          authUser,
+          AuthScope.Auth,
+          authSource
+        );
+        return { ...tokens, ...used };
+      }
+    }
+    return this.generateAuthTokens(authUser, scope, authSource);
   }
 
   /**

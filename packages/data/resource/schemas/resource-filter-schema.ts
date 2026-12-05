@@ -12,6 +12,7 @@ import {
   GeoPositionSchema,
   geometrySchema
 } from '../../spatial/spatial-schema';
+import { readableModel, relatedSchemaName, schemaModels } from './view-util';
 
 /** The schema name the shared field condition object is registered under. */
 export const QUERY_CONDITION_SCHEMA_NAME = 'QueryCondition';
@@ -39,11 +40,12 @@ function relationFilterRef(
   model: ResourceModel,
   fieldName: string,
   relatedModel: string,
-  omit?: string[]
+  omit?: string[],
+  view?: string
 ): string {
   return omit?.length
     ? relationQueryFilterName(model.name, fieldName)
-    : queryFilterName(capitalize(relatedModel));
+    : queryFilterName(relatedSchemaName(relatedModel, view));
 }
 
 // The primitive types a plain filter value can take. They are declared as a
@@ -300,7 +302,8 @@ export function buildQueryFilterSchema(
         model,
         fieldName,
         relation.model,
-        relation.output?.omit
+        relation.output?.omit,
+        relation.output?.view
       ),
       `Filter by the ${fieldName} relation, matching an id, a list of ids, ` +
         `or a nested ${capitalize(relation.model)} filter`
@@ -370,7 +373,7 @@ export function registerQueryFilterSchemas(): void {
     name: GEO_CONDITION_SCHEMA_NAME
   });
 
-  for (const model of context.resource.models.values()) {
+  for (const model of schemaModels()) {
     createSchemaModel(buildQueryFilterSchema(model), {
       name: queryFilterName(model.name)
     });
@@ -378,9 +381,12 @@ export function registerQueryFilterSchemas(): void {
     for (const [fieldName, relation] of Object.entries(
       model.config.relations ?? {}
     )) {
-      const relatedModel = context.resource.models.get(
-        capitalize(relation.model)
-      );
+      const related = context.resource.models.get(capitalize(relation.model));
+      const relatedModel =
+        related && relation.output?.view
+          ? related.views?.[relation.output.view] &&
+            readableModel(related.views[relation.output.view])
+          : related;
       const omit = relation.output?.omit;
       if (!relatedModel || !omit?.length) {
         continue;

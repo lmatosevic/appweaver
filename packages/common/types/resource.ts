@@ -2,8 +2,10 @@ import { TObject, TSchema } from 'typebox';
 import {
   CONFIG,
   RESOURCE_AUTH,
+  RESOURCE_MODEL_EXTEND,
   RESOURCE_MODEL_RELINK,
   RESOURCE_NAME,
+  RESOURCE_SOURCE,
   RESOURCE_TYPE
 } from '../constants';
 import { ResourceModelConfig } from './model';
@@ -57,13 +59,19 @@ export type ResourceMarks = {
   [RESOURCE_TYPE]?: string;
   /** The config the resource was created with */
   [CONFIG]?: unknown;
+  /** The file the resource was created in */
+  [RESOURCE_SOURCE]?: string;
   /** Set on the model and the service of the auth model */
   [RESOURCE_AUTH]?: boolean;
 };
 
 export type ResourceModel = ResourceMarks & {
-  /** Model name in singular with the first capital letter (e.g., Model) */
+  /** Model name in singular with the first capital letter (e.g., Model), of a view its model and view (`PostPublic`) */
   name: string;
+  /** The views of the model by their names, each a model of the narrower schemas (see `ModelViewConfig`) */
+  views?: Record<string, ResourceModel>;
+  /** The name of the view, on the model of a view */
+  view?: string;
   /** Received model config from default export */
   config: ResourceModelConfig;
   /** Primary key schema (`{ id }`), used for the route path parameter and for
@@ -108,6 +116,10 @@ export type ResourceModel = ResourceMarks & {
   seriesModel: TObject;
   /** Builds the schemas again once every model is registered, see `relinkResourceModels` */
   [RESOURCE_MODEL_RELINK]?: () => void;
+  /** Merges an extension of `extendModel` into the config of the model and builds it again */
+  [RESOURCE_MODEL_EXTEND]?: (
+    merge: (config: ResourceModelConfig) => ResourceModelConfig
+  ) => void;
 };
 
 export type ResourceRoutes = ResourceMarks & {

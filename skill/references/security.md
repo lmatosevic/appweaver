@@ -41,7 +41,6 @@ const config = {
     public: true
   }
 };
-
 ```
 
 ---
@@ -207,10 +206,9 @@ A key has the full access of its owner unless it lists a scope, its optional `ro
 ```ts
 // POST /api/api-keys, with the JWT of the owner
 const _ = {
-  'name':
-    'CI deploys', 'roles':
-    [3], 'permissions':
-    [12, { 'id': 15 }]
+  name: 'CI deploys',
+  roles: [3],
+  permissions: [12, { id: 15 }]
 };
 ```
 
@@ -380,13 +378,13 @@ A user **without a password** has nothing to confirm the link with, so a provide
 the provider verified the address (`UserInfo.emailVerified`), or the provider account is already linked to them;
 otherwise the callback fails with `403 OAUTH2_EMAIL_UNVERIFIED`. The providers report it as follows:
 
-| Provider                           | `emailVerified`                                                        |
-|------------------------------------|------------------------------------------------------------------------|
-| Google                             | `verified_email` (v2 user info) or `email_verified` (OpenID Connect)   |
-| Apple, LinkedIn, custom            | the `email_verified` claim (`true` or `"true"`), unverified without it |
-| GitLab                             | `confirmed_at` of the user                                             |
-| GitHub, Facebook, X                | always: they return only a verified (confirmed) address                |
-| Microsoft                          | never: Microsoft Graph does not say, and a tenant sets `mail` freely   |
+| Provider                | `emailVerified`                                                        |
+|-------------------------|------------------------------------------------------------------------|
+| Google                  | `verified_email` (v2 user info) or `email_verified` (OpenID Connect)   |
+| Apple, LinkedIn, custom | the `email_verified` claim (`true` or `"true"`), unverified without it |
+| GitLab                  | `confirmed_at` of the user                                             |
+| GitHub, Facebook, X     | always: they return only a verified (confirmed) address                |
+| Microsoft               | never: Microsoft Graph does not say, and a tenant sets `mail` freely   |
 
 A user registered by an OAuth2 sign-in gets `verifiedEmail` from the provider, so a Microsoft user verifies the address
 through the account routes like a password user. A local `verifiedEmail: false` does not block the sign-in of an
@@ -484,7 +482,8 @@ registration, use [`FileService.saveBuffer()`](./storage.md#saving-an-in-memory-
 
 ```ts
 // 1. Redirect user to OAuth2 login
-window.location.href = 'https://api.myapp.com/auth/login/google?redirectToUrl=https://myapp.com/auth/callback';
+window.location.href =
+  'https://api.myapp.com/auth/login/google?redirectToUrl=https://myapp.com/auth/callback';
 
 // 2. On the callback page, extract the token from URL params
 const params = new URLSearchParams(window.location.search);
@@ -514,10 +513,7 @@ All redirect URLs (for OAuth2, email verification, password reset) are validated
 {
   "config": {
     "security": {
-      "allowedRedirectHosts": [
-        "myapp.com",
-        "admin.myapp.com"
-      ]
+      "allowedRedirectHosts": ["myapp.com", "admin.myapp.com"]
     }
   }
 }
@@ -542,12 +538,12 @@ Appweaver uses a role-permission model:
 ```ts
 // Require any of these roles (OR logic)
 create: {
-  roles: ['Admin', 'Editor']
+  roles: ['Admin', 'Editor'];
 }
 
 // Require any of these permissions (OR logic)
 update: {
-  permissions: ['product:update', 'product:manage']
+  permissions: ['product:update', 'product:manage'];
 }
 ```
 
@@ -565,27 +561,36 @@ On every authenticated request:
 
 ```ts
 import { currentAuthUser } from '@appweaver/core';
-import { hasRole, hasRoles, hasPermission, hasPermissions } from '@appweaver/data';
+import {
+  hasRole,
+  hasRoles,
+  hasPermission,
+  hasPermissions
+} from '@appweaver/data';
 
 const user = currentAuthUser();
 
-hasRole(user, 'Admin');                          // boolean
-hasRoles(user, ['Admin', 'Editor']);              // OR: has at least one
-hasRoles(user, ['Admin', 'Editor'], 'and');       // AND: has all
+hasRole(user, 'Admin'); // boolean
+hasRoles(user, ['Admin', 'Editor']); // OR: has at least one
+hasRoles(user, ['Admin', 'Editor'], 'and'); // AND: has all
 
-hasPermission(user, 'product:create');            // boolean
-hasPermissions(user, ['product:create', 'product:update']);        // OR
+hasPermission(user, 'product:create'); // boolean
+hasPermissions(user, ['product:create', 'product:update']); // OR
 hasPermissions(user, ['product:create', 'product:update'], 'and'); // AND
 ```
 
 ### Request context helpers
 
 ```ts
-import { currentAuthUser, currentAuthType, currentAuthSource } from '@appweaver/core';
+import {
+  currentAuthUser,
+  currentAuthType,
+  currentAuthSource
+} from '@appweaver/core';
 
-const user = currentAuthUser();       // Current authenticated user
-const type = currentAuthType();       // 'jwt' | 'apiKey' | 'basic'
-const source = currentAuthSource();   // 'Password' | 'OAuth2Google' | 'ApiKey' | etc.
+const user = currentAuthUser(); // Current authenticated user
+const type = currentAuthType(); // 'jwt' | 'apiKey' | 'basic'
+const source = currentAuthSource(); // 'Password' | 'OAuth2Google' | 'ApiKey' | etc.
 ```
 
 ---
@@ -616,12 +621,10 @@ linked to the auth model and deleted with it, and managed by the 2FA routes only
         "twoFactor": {
           "enabled": true,
           "forced": false,
+          "forcedRoles": [],
+          "gracePeriod": "7d",
           "challengeTtl": 300000,
-          "methods": [
-            "Email",
-            "Sms",
-            "Totp"
-          ],
+          "methods": ["Email", "Sms", "Totp"],
           "defaultMethod": "Email",
           "codeLength": 6,
           "maxAttempts": 5,
@@ -638,7 +641,7 @@ linked to the auth model and deleted with it, and managed by the 2FA routes only
 
 - `enabled` - Enable 2FA, off by default: its routes, the `/auth/exchange-token` route and the `TwoFactorMethod` and
   `TwoFactorRecoveryCode` models exist only with it
-- `forced` - Require 2FA of every user, a user without a method of their own verifying with the `defaultMethod`
+- `forced` - Require 2FA of every user (or of the `forcedRoles`); see [forced 2FA](#forced-2fa) below
 - `methods` - The methods users may enable, offered only with their service (see the table above)
 - `maxAttempts` - Wrong codes of a challenge, revoked on the last one (`ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS`)
 - `totp.encryptionKey` - Encrypts the TOTP secrets in the database (AES-256-GCM); changing it makes the enabled TOTP
@@ -647,6 +650,24 @@ linked to the auth model and deleted with it, and managed by the 2FA routes only
 A user with a method, or every user when 2FA is forced, is challenged on every sign-in. A user whose methods became
 unavailable (i.e. the SMS sender was removed) is still challenged, so 2FA never turns off on its own, and their
 challenge fails with `ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE` until the method is available again.
+
+### Forced 2FA
+
+With `forced` (and `forcedRoles` for some roles only), a user without a method of their own:
+
+- verifies with the `defaultMethod` when they have its verified channel: a verified email for `Email`, a verified phone
+  for `Sms` (never `Totp`, which needs a setup), so no code is ever sent to an unverified address;
+- otherwise must enrol: the sign-in answers the tokens of the `enroll` scope with `twoFactorEnroll: true`, which reach
+  only the 2FA setup (`GET`/`POST /2fa/methods`, `/2fa/totp/setup`, `/2fa/totp/confirm`), the email and phone
+  verification routes, `/auth/me` and `/auth/logout`, and are never refreshed. Once a method is enabled, the client
+  signs in again and passes the challenge;
+- during the `gracePeriod` (a duration, from the creation of the account or `forcedSince`, the later) still signs in
+  fully, the tokens telling the end of it in `enrollBy`.
+
+The startup fails when the `defaultMethod` has no service (no mailer for `Email`, no SMS sender for `Sms`). An
+administrator (`resetRoles`, `['Admin']`) resets the 2FA of a user who lost every method with
+`DELETE /auth/account/two-factor/users/:id`. API keys stay outside 2FA, basic auth refuses a user with 2FA or to enrol, and
+the MCP sign-in refuses a user to enrol.
 
 ### Sign-in flow with 2FA
 
@@ -727,6 +748,46 @@ never one of the enabled methods, so it is not ordered and never the default; a 
 `TwoFactorService.resetTwoFactor(authUserId)` removes every method and code of a user, i.e. for an administrator helping
 a user who lost them all.
 
+### Remembered devices
+
+With `security.account.twoFactor.rememberDevice.enabled` (off by default), a user who passed 2FA on a device may skip
+it there on the next sign-ins. The verification asks for it, and the exchange answers a device token the client keeps
+(i.e. in its secure storage) and sends with every sign-in:
+
+```
+1. POST /auth/account/two-factor/verify { challengeId, code, rememberDevice: true }   -> { token }
+2. POST /auth/exchange-token { token }          -> { accessToken, ..., deviceToken, deviceTokenExpiresIn }
+3. POST /auth/login { username, password, deviceToken }   -> tokens of the auth scope, and a new deviceToken
+```
+
+A valid token of that user skips the challenge of `POST /auth/login` and of the exchange of an OAuth2 sign-in
+(`POST /auth/exchange-token { token, deviceToken }`), answering the tokens of the `auth` scope. With `rotate` (the
+default) a new device token replaces the one sent, so a stolen copy stops working once the device signs in again; the
+client stores the last one. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
+
+| Key                                   | Default | Meaning                                                        |
+|---------------------------------------|---------|----------------------------------------------------------------|
+| `rememberDevice.enabled`              | `false` | Issue and accept the device tokens                             |
+| `rememberDevice.ttl`                  | `30d`   | How long a device stays trusted                                |
+| `rememberDevice.maxDevices`           | `10`    | The most devices of a user, the oldest forgotten beyond it     |
+| `rememberDevice.rotate`               | `true`  | Replace the token on every sign-in it skips 2FA for            |
+
+Only the SHA-256 of a token is stored, in the `TrustedDevice` framework model (with the 2FA models, kept by
+`database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A device is no longer
+trusted after a logout of every session, a password change or reset (the `logoutAt` of the user), and every device of a
+user is forgotten when a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. The
+device is identified by its token alone, never fingerprinted. A remembered device never skips the enrolment of a forced
+user, basic auth still refuses 2FA users, and the MCP sign-in page keeps asking for the code. The user lists and
+forgets their devices:
+
+```
+GET    /auth/account/two-factor/devices        -> { devices: [{ id, label, createdAt, lastUsedAt, expiresAt }] }
+DELETE /auth/account/two-factor/devices/:id    -> 204, 404 for a device of someone else
+DELETE /auth/account/two-factor/devices        -> 204
+```
+
+`TrustedDeviceService` (`trust`, `use`, `list`, `forget`, `forgetAll`) does the same in code.
+
 ### Phone verification
 
 The SMS method needs a verified phone number (`phone`, `verifiedPhone` of the auth model, never accepted by the
@@ -759,11 +820,15 @@ the user, enabled again for the new number. The routes are registered only with 
 | `POST`   | `/auth/account/two-factor/totp/setup`      | JWT (auth scope) | -          | Start the setup of an authenticator app.           |
 | `POST`   | `/auth/account/two-factor/totp/confirm`    | JWT (auth scope) | 12/window  | Confirm the setup with a first code.               |
 | `POST`   | `/auth/account/two-factor/recovery-codes`  | JWT (auth scope) | 12/window  | Generate the recovery codes, with the password.    |
+| `GET`    | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | List the trusted devices.                          |
+| `DELETE` | `/auth/account/two-factor/devices/:id`     | JWT (auth scope) | -          | Forget a trusted device.                           |
+| `DELETE` | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | Forget every trusted device.                       |
 | `POST`   | `/auth/account/send-verify-phone`          | JWT (auth scope) | 5/15min    | Send a phone verification code by SMS.             |
 | `POST`   | `/auth/account/verify-phone`               | JWT (auth scope) | 12/window  | Verify the phone number.                           |
 
 The 2FA routes are registered only with `security.account.twoFactor.enabled`, the TOTP setup only with the `Totp` method
-available (its `encryptionKey` set), and the recovery codes only with `recoveryCodes.enabled`. The phone verification
+available (its `encryptionKey` set), the recovery codes only with `recoveryCodes.enabled`, and the devices only with
+`rememberDevice.enabled`. The phone verification
 routes need an SMS sender, whether 2FA is enabled or not.
 
 ---
@@ -795,9 +860,9 @@ Appweaver integrates Google reCAPTCHA v3 for bot protection on sensitive endpoin
 2. Client includes the token in the request header: `x-recaptcha-token: <token>`
 3. Server sends the token to Google's verification API along with the secret key and client IP
 4. Server validates:
-    - `success` flag is `true`
-    - `action` matches the expected action (if configured on the route)
-    - `score` is at or above `SECURITY_RECAPTCHA_MIN_SCORE`
+   - `success` flag is `true`
+   - `action` matches the expected action (if configured on the route)
+   - `score` is at or above `SECURITY_RECAPTCHA_MIN_SCORE`
 
 ### Using reCAPTCHA on custom routes
 
@@ -837,17 +902,12 @@ kebab-case: `login`, `refresh` and `change-password`. The route then documents t
     "recaptcha": {
       "enabled": true,
       "secret": "...",
-      "authRoutes": [
-        "login",
-        "changePassword"
-      ]
+      "authRoutes": ["login", "changePassword"]
     },
     "turnstile": {
       "enabled": true,
       "secret": "...",
-      "authRoutes": [
-        "login"
-      ]
+      "authRoutes": ["login"]
     }
   }
 }

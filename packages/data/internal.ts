@@ -5,3 +5,15 @@ export type {
   SetupDatabaseParams,
   SetupDatabaseResult
 } from './database/setup-database';
+export {
+  runSqlMigrations,
+  sqlMigrationFiles
+} from './sql-migration/run-sql-migrations';
+export {
+  droppedSqlObjects,
+  sqlCreatedObjects
+} from './sql-migration/sql-migrations';
+export type {
+  SqlMigrationFile,
+  SqlMigrationResult
+} from './sql-migration/sql-migrations';

@@ -51,6 +51,13 @@ export type AggregateOptions<T = any, S = AggregateSelect<T>, Q = any> = {
   interval?: string;
 };
 
+/** The options of a write of one resource. */
+export type WriteOptions = {
+  /** The version of the resource the write is based on, its `updatedAt` (a `Date`, an ISO string or the `ETag` of a
+   * response, `*` for any): a resource changed since fails with `RESOURCE_PRECONDITION_FAILED` */
+  ifMatch?: Date | string;
+};
+
 /** An item of a bulk update or replacement: the id of the resource and its data. */
 export type BulkItem<T> = {
   /** The id of the resource */

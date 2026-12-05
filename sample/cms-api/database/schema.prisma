@@ -181,6 +181,7 @@ model User {
   apiKeys                ApiKey[]                @relation("UserApiKeysApiKey")
   twoFactorMethods       TwoFactorMethod[]       @relation("UserTwoFactorMethodsTwoFactorMethod")
   twoFactorRecoveryCodes TwoFactorRecoveryCode[] @relation("UserTwoFactorRecoveryCodesTwoFactorRecoveryCode")
+  trustedDevices         TrustedDevice[]         @relation("UserTrustedDevicesTrustedDevice")
   connectedAccounts      ConnectedAccount[]      @relation("UserConnectedAccountsConnectedAccount")
 
   /// File columns
@@ -304,6 +305,23 @@ model TwoFactorRecoveryCode {
   @@index([userId])
 }
 
+model TrustedDevice {
+  id         Int       @id @default(autoincrement())
+  tokenHash  String    @unique
+  label      String?
+  lastUsedAt DateTime?
+  expiresAt  DateTime
+
+  /// Related columns
+  user   User @relation("UserTrustedDevicesTrustedDevice", fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  /// Audit columns
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
 model Role {
   id   Int    @id @default(autoincrement())
   name String @unique
@@ -348,6 +366,16 @@ model Seeder {
   logs       String?
 
   @@map("_seeders")
+}
+
+model SqlMigration {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  checksum  String
+  appliedAt DateTime
+  duration  Int
+
+  @@map("_sql_migrations")
 }
 
 model AuditLog {

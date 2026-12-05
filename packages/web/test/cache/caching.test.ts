@@ -8,7 +8,9 @@ import {
   setAuthContext,
   CacheService
 } from '@appweaver/core';
+import { gunzipSync } from 'node:zlib';
 import caching from '../../cache/caching';
+import { registerCompression } from '../../server/compression';
 import { resetContext } from '@appweaver/testing';
 
 const user: AuthUser = { id: 1, email: 'user@test.com', roles: [] };
@@ -18,6 +20,8 @@ describe('caching', () => {
   let store: Map<string, any>;
   let cacheService: Record<string, jest.Mock>;
   let handler: jest.Mock;
+  // The user of the next requests, when it changes between them
+  let setUser: AuthUser | undefined;
 
   /** Mounts the caching plugin over a route answering with its call count. */
   async function server(
@@ -31,17 +35,19 @@ describe('caching', () => {
       defaultStoreValues: { cached: undefined },
       createAsyncResource: () =>
         runInAuthContext(() => {
-          setAuthContext({ authUser });
+          setAuthContext({ authUser: setUser ?? authUser });
           return new AsyncResource('appweaver-request');
         })
     });
     app.register(caching);
-    app.route({
-      method,
-      url: '/posts',
-      config,
-      handler: async (_request, reply) =>
-        reply.code(status).send({ calls: handler() })
+    app.after(() => {
+      app.route({
+        method,
+        url: '/posts',
+        config,
+        handler: async (_request, reply) =>
+          reply.code(status).send({ calls: handler() })
+      });
     });
     await app.ready();
   }
@@ -53,6 +59,7 @@ describe('caching', () => {
 
   beforeEach(() => {
     resetContext();
+    setUser = undefined;
     store = new Map();
     let calls = 0;
     handler = jest.fn(() => ++calls);
@@ -74,8 +81,47 @@ describe('caching', () => {
     resetContext();
   });
 
+  test('stores a payload uncompressed and compresses every reply of it', async () => {
+    const big = 'x'.repeat(4096);
+    app = Fastify({ logger: false });
+    registerCompression(app);
+    app.register(fastifyRequestContext, {
+      defaultStoreValues: { cached: undefined },
+      createAsyncResource: () =>
+        runInAuthContext(() => {
+          setAuthContext({ authUser: user });
+          return new AsyncResource('appweaver-request');
+        })
+    });
+    app.register(caching);
+    app.after(() => {
+      app.get('/posts', { config: { cache: true } }, async () => ({
+        calls: handler(),
+        big
+      }));
+    });
+    await app.ready();
+    const get = () =>
+      app.inject({ url: '/posts', headers: { 'accept-encoding': 'gzip' } });
+
+    const first = await get();
+    const second = await get();
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    for (const response of [first, second]) {
+      expect(response.headers['content-encoding']).toBe('gzip');
+      expect(JSON.parse(gunzipSync(response.rawPayload).toString())).toEqual({
+        calls: 1,
+        big
+      });
+    }
+    const [stored] = [...store.values()];
+    expect(JSON.parse(stored.payload)).toEqual({ calls: 1, big });
+    expect(stored.headers['content-encoding']).toBeUndefined();
+  });
+
   test('serves a repeated request from the cache', async () => {
-    await server({ cache: true, cacheTTL: 5000 });
+    await server({ cache: { ttl: 5000 } });
 
     const first = await send();
     const second = await send();
@@ -93,8 +139,8 @@ describe('caching', () => {
 
   test.each([
     ['no cache option', {}, 'GET'],
-    ['caching disabled', { cache: false, cacheTTL: 5000 }, 'GET'],
-    ['a zero TTL', { cacheTTL: 0, cacheKey: 'posts' }, 'GET'],
+    ['caching disabled', { cache: false }, 'GET'],
+    ['a zero TTL', { cache: { ttl: 0, key: 'posts' } }, 'GET'],
     ['a write method', { cache: true }, 'PUT']
   ] as const)('skips a route with %s', async (_name, config, method) => {
     await server(config, method);
@@ -118,7 +164,7 @@ describe('caching', () => {
 
   test('uses the cache key of the route config', async () => {
     const cacheKey = jest.fn(() => 'posts:custom');
-    await server({ cacheKey });
+    await server({ cache: { key: cacheKey } });
 
     await send();
 
@@ -139,7 +185,7 @@ describe('caching', () => {
   });
 
   test('builds the key without the user on a public route', async () => {
-    await server({ cache: true, public: true, cacheModelName: 'Post' });
+    await server({ cache: { modelName: 'Post' }, public: true });
 
     await send();
 
@@ -150,6 +196,46 @@ describe('caching', () => {
         authUser: undefined
       })
     );
+  });
+
+  test('builds the key of the user scope with the user', async () => {
+    await server({ cache: { scope: 'user' } });
+
+    await send();
+
+    expect(cacheService.buildCacheKey).toHaveBeenCalledWith(
+      expect.objectContaining({ baseKey: 'req', authUser: user })
+    );
+  });
+
+  test('builds one key of the shared scope for every user', async () => {
+    await server({ cache: { scope: 'shared', ttl: 1000 } });
+
+    const first = await send();
+    setUser = { ...user, id: 2 };
+    const second = await send();
+
+    expect(second).toEqual(first);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(cacheService.buildCacheKey).toHaveBeenCalledWith(
+      expect.objectContaining({ baseKey: 'req:shared', authUser: undefined })
+    );
+  });
+
+  test('refuses the public scope on an authenticated route', async () => {
+    app = Fastify({ logger: false });
+    app.register(caching);
+    app.register(async (scope) => {
+      scope.get(
+        '/posts',
+        { config: { cache: { scope: 'public' } } },
+        async () => ({})
+      );
+    });
+
+    await expect(app.ready()).rejects.toMatchObject({
+      code: 'CONFIGURATION_INVALID'
+    });
   });
 
   test('replays only the headers describing the payload', async () => {
@@ -191,7 +277,7 @@ describe('caching', () => {
   });
 
   test('builds the key of a request once', async () => {
-    await server({ cache: true, cacheTTL: 5000 });
+    await server({ cache: { ttl: 5000 } });
 
     await send();
 

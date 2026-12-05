@@ -1,4 +1,4 @@
-import { FastifyRequest } from 'fastify';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import {
   AggregateOptions,
   AuthType,
@@ -13,19 +13,22 @@ import {
   ResourceId,
   ResourceRoutesConfig,
   RouteCacheConfig,
-  RouteConfig
+  RouteConfig,
+  WriteOptions
 } from '@appweaver/common';
 import {
+  aggregateFiles,
   assertFilterComplexity,
-  resourceConfig,
+  ExportService,
   FileService,
   FileVersionDelete,
-  ExportService,
-  aggregateFiles,
   hasFileVersioning,
-  maxFileSize
+  maxFileSize,
+  resourceConfig,
+  resourceETag,
+  runInView
 } from '@appweaver/data';
-import { createSchema } from './resource-schema';
+import { createSchema, viewModel } from './resource-schema';
 import { parseJsonParams, queryRouteMethods } from './utils/query-params-util';
 import {
   resolveRouteConfig,
@@ -42,6 +45,10 @@ import {
 import { Server } from '../types/server';
 import { registerSeriesRoutes } from '../timeseries/series-routes';
 import { contentDisposition } from '../utils/http-util';
+import { routeCache } from '../cache/caching';
+import { assertSharedCache } from '../cache/shared-cache';
+
+const READ_ROUTES: ResourceRouteName[] = ['find', 'query', 'aggregate'];
 
 type FullRouteConfig = ModelRouteConfig &
   RouteCacheConfig &
@@ -71,16 +78,25 @@ export function resourceRoutes(
   routesConfig: Omit<ResourceRoutesConfig, 'modelName' | 'path'> = {}
 ): (server: Server) => void {
   const actions = resourceActions(routesConfig);
+  const view = routesConfig.view;
   const routeConfig = (
     configName: ResourceRouteName
-  ): FullRouteConfig | undefined => ({
-    ...resolveRouteConfig(configName, routesConfig),
-    resourceRouteName: configName,
-    resourceModelName: name,
-    cacheModelName: ['find', 'query', 'aggregate'].includes(configName)
-      ? name
-      : undefined
-  });
+  ): FullRouteConfig | undefined => {
+    const config = resolveRouteConfig(configName, routesConfig);
+    // A read route caches its responses, evicted on the changes of its model and of the models it includes
+    const cache = READ_ROUTES.includes(configName)
+      ? routeCache(config)
+      : undefined;
+    if (cache?.scope === 'shared' && !config.exclude) {
+      assertSharedCache(name, configName);
+    }
+    return {
+      ...config,
+      cache: cache ? { ...cache, modelName: name } : undefined,
+      resourceRouteName: configName,
+      resourceModelName: name
+    };
+  };
 
   // The filter of a body is checked against the complexity limits before the request validation, which would walk
   // an oversized filter first
@@ -163,11 +179,15 @@ export function resourceRoutes(
       {
         maxPoints: routeConfig('seriesWrite')?.maxPoints,
         allowDirect: routeConfig('seriesWrite')?.allowDirect
-      }
+      },
+      view
     );
 
-    const service = injectService(name);
-    const resourceModel = injectModel(name);
+    // The calls of the routes of a view run through it, so its policy applies beside the one of the model
+    const service = viewService(injectService(name), view);
+    const resourceModel = view
+      ? viewModel(injectModel(name), view)
+      : injectModel(name);
 
     const routeAuth = (config: RouteConfig | undefined) =>
       [
@@ -190,7 +210,7 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.find(request.params.id);
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
@@ -294,7 +314,7 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.create(request.body as any);
 
-          return reply.status(201).send(response);
+          return sendVersioned(reply.status(201), response);
         }
       );
     }
@@ -313,10 +333,11 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.update(
             request.params.id,
-            request.body as any
+            request.body as any,
+            writeOptions(request)
           );
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
@@ -333,10 +354,11 @@ export function resourceRoutes(
         async (request, reply) => {
           const response = await service.replace(
             request.params.id,
-            request.body as any
+            request.body as any,
+            writeOptions(request)
           );
 
-          return reply.send(response);
+          return sendVersioned(reply, response);
         }
       );
     }
@@ -351,7 +373,10 @@ export function resourceRoutes(
           config: deleteConfig
         },
         async (request, reply) => {
-          const response = await service.delete(request.params.id);
+          const response = await service.delete(
+            request.params.id,
+            writeOptions(request)
+          );
 
           return reply.send(response);
         }
@@ -597,4 +622,35 @@ export function resourceRoutes(
       );
     }
   };
+}
+
+/** The `If-Match` header of a write, the version of the resource it is based on. */
+function writeOptions(request: FastifyRequest): WriteOptions {
+  const ifMatch = request.headers['if-match'];
+  return ifMatch ? { ifMatch } : {};
+}
+
+/** Sends a resource with its version as the `ETag`, which a write sends back as `If-Match`. */
+function sendVersioned(reply: FastifyReply, resource: unknown): FastifyReply {
+  const tag = resourceETag(resource);
+  if (tag) {
+    void reply.header('etag', tag);
+  }
+  return reply.send(resource);
+}
+
+/** A service whose calls run through a view (`runInView`), the service itself without one. */
+function viewService<T extends object>(service: T, view?: string): T {
+  if (!view) {
+    return service;
+  }
+  return new Proxy(service, {
+    get: (target, property, receiver) => {
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function'
+        ? (...args: unknown[]) =>
+            runInView(view, () => value.apply(target, args))
+        : value;
+    }
+  });
 }

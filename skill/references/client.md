@@ -149,7 +149,10 @@ directly. The per-resource module type holds the same types under the keys the `
 ```ts
 import { PostQuerySort, SortDirection } from './generated/schema';
 
-const sort: PostQuerySort = { createdAt: SortDirection.desc, title: SortDirection.asc };
+const sort: PostQuerySort = {
+  createdAt: SortDirection.desc,
+  title: SortDirection.asc
+};
 const posts = await client.post.query({ sort, page: 1, size: 20 });
 ```
 
@@ -171,13 +174,20 @@ resource to the plain values it accepts:
 
 ```ts
 export type QueryFilterScalar = string | number | boolean | null;
-export type QueryFilterValue = QueryFilterScalar | QueryFilterScalar[] | QueryCondition;
+export type QueryFilterValue =
+  | QueryFilterScalar
+  | QueryFilterScalar[]
+  | QueryCondition;
 
 export type PostQueryFilter = {
   /** @description Filter by the title field */
   title?: QueryFilterValue;
   /** @description Filter by the author relation, matching an id, a list of ids, or a nested User filter */
-  author?: QueryFilterScalar | QueryFilterScalar[] | UserQueryFilter | UserQueryFilter[];
+  author?:
+    | QueryFilterScalar
+    | QueryFilterScalar[]
+    | UserQueryFilter
+    | UserQueryFilter[];
   // ...
 };
 ```
@@ -229,7 +239,9 @@ When a `query` or `aggregate` route is GET-only, the generator passes `{ query: 
 client sends the request as query parameters. With both methods available, it uses POST.
 
 ```ts
-tag = this.resourceClient<Type.TagResourceModuleType>('/api/tags', { query: 'get' });
+tag = this.resourceClient<Type.TagResourceModuleType>('/api/tags', {
+  query: 'get'
+});
 ```
 
 ### Angular client (`--framework angular`)
@@ -244,9 +256,10 @@ import { AngularClient } from '@appweaver/client/angular';
 import { HttpClient } from '@angular/common/http';
 
 // In an Angular service or provider:
-const client = new CMSAPIClient(httpClient, { baseUrl: 'http://localhost:3000' });
-client.user.query({ filter: { enabled: true } }).subscribe((users) => {
+const client = new CMSAPIClient(httpClient, {
+  baseUrl: 'http://localhost:3000'
 });
+client.user.query({ filter: { enabled: true } }).subscribe((users) => {});
 ```
 
 An error response reaches the `error` callback as a `ClientError`, as with `FetchClient`, not as Angular's
@@ -275,11 +288,11 @@ fetch-only projects do not need it at all.
 
 ```ts
 type ClientConfig = {
-  baseUrl: string;           // Base URL prepended to every request path
-  timeout?: number;          // Request timeout in milliseconds
+  baseUrl: string; // Base URL prepended to every request path
+  timeout?: number; // Request timeout in milliseconds
   middlewares?: Middleware[]; // Additional openapi-fetch middlewares
-  auth?: AuthConfig;         // Authentication strategy
-  fetch?: FetchHandler;      // Custom fetch implementation
+  auth?: AuthConfig; // Authentication strategy
+  fetch?: FetchHandler; // Custom fetch implementation
   realtime?: RealtimeClientOptions; // Options of client.realtime
 };
 ```
@@ -429,32 +442,48 @@ const newPost = await client.post.create({ title: 'Hello', body: '...' });
 const updated = await client.post.update({ id: 1, title: 'Updated' });
 
 // Replace the whole record (omitted fields reset to their default or null)
-const replaced = await client.post.replace({ id: 1, title: 'Replaced', body: '...' });
+const replaced = await client.post.replace({
+  id: 1,
+  title: 'Replaced',
+  body: '...'
+});
 
 // Delete
 const deleted = await client.post.delete(1);
 
 // Bulk, generated only for resources enabling the routes, resolves the created records
-const posts = await client.post.bulkCreate([{ title: 'One' }, { title: 'Two' }]);
+const posts = await client.post.bulkCreate([
+  { title: 'One' },
+  { title: 'Two' }
+]);
 // A route returning no records (`returnRecords: false`) is typed by the call: { success: true, count: 2 }
-const { count } = await client.post.bulkCreate<BulkResponse>([{ title: 'One' }, { title: 'Two' }]);
+const { count } = await client.post.bulkCreate<BulkResponse>([
+  { title: 'One' },
+  { title: 'Two' }
+]);
 
 // Export as CSV
 const file = await client.post.export({ filter: { published: true } });
 // file.body — ReadableStream, file.filename — string, file.contentType — string
 
 // Upload files
-const files = await client.post.uploadFiles({ cover: new File([], 'cover.jpg') });
+const files = await client.post.uploadFiles({
+  cover: new File([], 'cover.jpg')
+});
 
 // Delete files
 await client.post.deleteFiles({ fileIds: [42, 43] });
 
 // Upload a new version of a file (with `storage.versions.enabled`)
-await client.post.uploadFiles(1, { gallery: [{ file: newImage, replace: 'gallery/a-1f2e.png' }] });
+await client.post.uploadFiles(1, {
+  gallery: [{ file: newImage, replace: 'gallery/a-1f2e.png' }]
+});
 
 // List the versions, read a previous one from its URL (`?version=2`), delete the latest one
 const versions = await client.post.fileVersions(1, 'gallery/a-9c8d.png');
-await client.post.deleteFileVersions(1, { gallery: { name: 'gallery/a-9c8d.png', version: 'latest' } });
+await client.post.deleteFileVersions(1, {
+  gallery: { name: 'gallery/a-9c8d.png', version: 'latest' }
+});
 ```
 
 ### `AuthClient`
@@ -471,7 +500,10 @@ The routes of [security.md](./security.md#auth-routes).
 | `me(options?)`                      | `GET /auth/me`               | Get the current user's identity             |
 
 ```ts
-const session = await client.auth.login({ email: 'user@example.com', password: 'secret' });
+const session = await client.auth.login({
+  email: 'user@example.com',
+  password: 'secret'
+});
 const me = await client.auth.me();
 await client.auth.logout();
 ```
@@ -515,13 +547,22 @@ The two-factor authentication, under the `/two-factor` path of the account route
 | `setupTotp(options?)`                       | `POST /auth/account/two-factor/totp/setup`         | Start the setup of an authenticator app      |
 | `confirmTotp(request, options?)`            | `POST /auth/account/two-factor/totp/confirm`       | Confirm the setup with a code of the app     |
 | `generateRecoveryCodes(request?, options?)` | `POST /auth/account/two-factor/recovery-codes`     | Generate the recovery codes, shown once      |
+| `listDevices(options?)`                     | `GET /auth/account/two-factor/devices`             | List the trusted devices (`rememberDevice`)  |
+| `forgetDevice(id, options?)`                | `DELETE /auth/account/two-factor/devices/{id}`     | Forget a trusted device                      |
+| `forgetAllDevices(options?)`                | `DELETE /auth/account/two-factor/devices`          | Forget every trusted device                  |
 
 ```ts
-const session = await client.auth.login({ username: 'user@example.com', password: 'secret' });
+const session = await client.auth.login({
+  username: 'user@example.com',
+  password: 'secret'
+});
 if (session.twoFactorMethods) {
   // The tokens of the twoFactor scope, used by the challenge and its verification only
   const { challengeId } = await client.twoFactor.challenge({ method: 'Totp' });
-  const { token } = await client.twoFactor.verify({ challengeId, code: '123456' });
+  const { token } = await client.twoFactor.verify({
+    challengeId,
+    code: '123456'
+  });
   await client.auth.exchangeToken({ token });
 }
 ```
@@ -585,9 +626,12 @@ chunk as JSON; keep a chunk under the `realtime.maxMessageSize` of the server. A
 call over SSE, and fails it when the connection is lost before the input ended.
 
 ```ts
-const recorder = new MediaRecorder(await navigator.mediaDevices.getUserMedia({ audio: true }));
+const recorder = new MediaRecorder(
+  await navigator.mediaDevices.getUserMedia({ audio: true })
+);
 const call = client.realtime.call('voice.transcribe', { language: 'en' });
-recorder.ondataavailable = async (event) => call.input.write(new Uint8Array(await event.data.arrayBuffer()));
+recorder.ondataavailable = async (event) =>
+  call.input.write(new Uint8Array(await event.data.arrayBuffer()));
 recorder.onstop = () => call.input.end();
 recorder.start(250);
 for await (const text of call) showCaption(text);
@@ -607,10 +651,10 @@ try {
 type RealtimeClientOptions = {
   transport?: 'auto' | 'websocket' | 'sse'; // default: auto
   anonymous?: boolean | 'auto'; // true: no ticket; 'auto': anonymous when the ticket is refused (401). Default: false
-  reconnect?: boolean;          // default: true
-  reconnectDelay?: number;      // ms, doubled each attempt, randomized (default: 500)
-  maxReconnectDelay?: number;   // default: 30000
-  actionTimeout?: number;       // default: 30000
+  reconnect?: boolean; // default: true
+  reconnectDelay?: number; // ms, doubled each attempt, randomized (default: 500)
+  maxReconnectDelay?: number; // default: 30000
+  actionTimeout?: number; // default: 30000
   WebSocket?: typeof WebSocket; // default: the global one
 };
 ```
@@ -650,9 +694,9 @@ The `FileContentRange` type describes a partial-content range:
 
 ```ts
 type FileContentRange = {
-  start: number;  // Starting byte position (inclusive)
-  end: number;    // Ending byte position (inclusive)
-  total: number;  // Total size of the complete file in bytes
+  start: number; // Starting byte position (inclusive)
+  end: number; // Ending byte position (inclusive)
+  total: number; // Total size of the complete file in bytes
 };
 ```
 
@@ -675,8 +719,8 @@ const csv = await file.text();
 
 // Inspect metadata before consuming
 console.log(file.fileName); // e.g. "export.csv"
-console.log(file.type);     // e.g. "text/csv"
-console.log(file.length);   // e.g. 4096
+console.log(file.type); // e.g. "text/csv"
+console.log(file.length); // e.g. 4096
 ```
 
 ---
@@ -697,9 +741,13 @@ Returns the raw `{ data, error, response }` tuple from `openapi-fetch` without t
 inspect error details or branch on status codes.
 
 ```ts
-const { data, error, response } = await client.sendRequestRaw('post', '/api/custom-endpoint', {
-  body: { key: 'value' }
-});
+const { data, error, response } = await client.sendRequestRaw(
+  'post',
+  '/api/custom-endpoint',
+  {
+    body: { key: 'value' }
+  }
+);
 
 if (error) {
   console.error(`Failed with ${response.status}`);
@@ -742,14 +790,14 @@ try {
   const post = await client.post.find(999);
 } catch (err) {
   if (err instanceof ClientError) {
-    console.error(err.message);        // The detail of the problem details response
-    console.error(err.status);         // HTTP status code
-    console.error(err.code);           // Error code, i.e. 'RESOURCE_NOT_FOUND' ('REQUEST_FAILED' without problem details)
-    console.error(err.errors);         // Invalid fields, i.e. [{ field: 'email', rule: 'unique', message: 'must be unique' }]
-    console.error(err.details);        // Details specific to the code
-    console.error(err.problem);        // The whole RFC 9457 problem details body
-    console.error(err.response);       // Native Response object
-    console.error(err.route);          // The route of the request, i.e. { method: 'get', path: '/api/posts/{id}' }
+    console.error(err.message); // The detail of the problem details response
+    console.error(err.status); // HTTP status code
+    console.error(err.code); // Error code, i.e. 'RESOURCE_NOT_FOUND' ('REQUEST_FAILED' without problem details)
+    console.error(err.errors); // Invalid fields, i.e. [{ field: 'email', rule: 'unique', message: 'must be unique' }]
+    console.error(err.details); // Details specific to the code
+    console.error(err.problem); // The whole RFC 9457 problem details body
+    console.error(err.response); // Native Response object
+    console.error(err.route); // The route of the request, i.e. { method: 'get', path: '/api/posts/{id}' }
   }
 }
 ```
@@ -794,9 +842,13 @@ once in `components['responses']` (i.e. `ResourceNotFoundError`) and referred to
 Use `sendRequestRaw` to avoid exceptions and handle errors inline:
 
 ```ts
-const { data, error, response } = await client.sendRequestRaw('get', '/api/posts/{id}', {
-  params: { path: { id: 999 } }
-});
+const { data, error, response } = await client.sendRequestRaw(
+  'get',
+  '/api/posts/{id}',
+  {
+    params: { path: { id: 999 } }
+  }
+);
 
 if (error?.code === 'RESOURCE_NOT_FOUND') {
   // handle not found

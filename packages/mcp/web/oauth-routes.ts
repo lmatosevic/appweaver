@@ -137,7 +137,8 @@ export function registerOAuthRoutes(): void {
         url,
         handler,
         schema: { hide: true },
-        ...(rateLimit ? { config: { rateLimit } } : {})
+        // Their bodies carry codes and tokens, never compressed (BREACH)
+        config: { compress: false, ...(rateLimit ? { rateLimit } : {}) }
       } as RouteOptions);
 
     route('GET', '/.well-known/oauth-protected-resource', resourceMetadata);
@@ -502,6 +503,13 @@ async function signIn(
       reply,
       pending,
       isAppweaverError(e) ? e.message : 'The sign-in failed'
+    );
+  }
+  if (payload.scope === AuthScope.Enroll) {
+    return deny(
+      reply,
+      pending,
+      'The user must enable a two-factor authentication method first'
     );
   }
   if (payload.scope === AuthScope.TwoFactor) {

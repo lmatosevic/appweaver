@@ -105,7 +105,7 @@ describe('Edge cases', () => {
       // The first requests of the file compile the schemas of their routes
     }, 20_000);
 
-    // A lost update: v3 adds no optimistic locking (If-Match) yet, the last write wins
+    // A lost update without If-Match: the last write wins
     test('applies two concurrent updates of one field, the last write winning', async () => {
       const { auth } = await signIn('edge-update@example.com');
       const post = await createPost({ slug: 'concurrent' });
@@ -119,6 +119,29 @@ describe('Edge cases', () => {
       expect(responses.map((response) => response.status)).toEqual([200, 200]);
       const stored = await posts.client.findUnique({ where: { id: post.id } });
       expect(['First title', 'Second title']).toContain(stored.title);
+    });
+
+    test('rejects the update of a version changed since with If-Match', async () => {
+      const { auth } = await signIn('edge-if-match@example.com');
+      const post = await createPost({ slug: 'if-match' });
+      const version = `"${new Date(post.updatedAt).toISOString()}"`;
+
+      const responses = await Promise.all(
+        ['First title', 'Second title'].map((title) =>
+          request(
+            'PATCH',
+            `/api/posts/${post.id}`,
+            { title },
+            { ...auth, 'if-match': version }
+          )
+        )
+      );
+
+      expect(responses.map((response) => response.status).sort()).toEqual([
+        200, 412
+      ]);
+      const failed = responses.find((response) => response.status === 412)!;
+      expect(failed.body.code).toBe('RESOURCE_PRECONDITION_FAILED');
     });
 
     test('keeps both concurrent updates of different fields', async () => {

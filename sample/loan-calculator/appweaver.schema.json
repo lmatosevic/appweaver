@@ -738,6 +738,10 @@
                 "mcp": {
                   "type": "boolean",
                   "default": true
+                },
+                "audit": {
+                  "type": "boolean",
+                  "default": true
                 }
               }
             }

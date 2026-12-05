@@ -118,6 +118,31 @@ describe('two-factor-client', () => {
     });
   });
 
+  describe('trusted devices', () => {
+    test('lists, forgets one and forgets every device', async () => {
+      const { stub, twoFactor } = createTwoFactor({ devices: [] });
+
+      await expect(twoFactor.listDevices()).resolves.toEqual({ devices: [] });
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/auth/account/two-factor/devices'
+      });
+
+      await twoFactor.forgetDevice(3);
+      expect(stub.lastCall()).toMatchObject({
+        method: 'delete',
+        path: '/auth/account/two-factor/devices/{id}',
+        params: { params: { path: { id: 3 } } }
+      });
+
+      await twoFactor.forgetAllDevices();
+      expect(stub.lastCall()).toMatchObject({
+        method: 'delete',
+        path: '/auth/account/two-factor/devices'
+      });
+    });
+  });
+
   describe('setupTotp', () => {
     test('posts to the TOTP setup path', async () => {
       const { stub, twoFactor } = createTwoFactor({ secret: 'ABC' });

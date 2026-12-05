@@ -38,6 +38,7 @@ import {
   totpConfig,
   twoFactorConfig
 } from '../security-config';
+import { TrustedDeviceService } from './trusted-device-service';
 import { AuthService } from '../auth-service';
 import { sendAccountEmail } from '../account/utils/account-email';
 import { sendAccountSms } from '../account/utils/account-sms';
@@ -129,6 +130,8 @@ export class TwoFactorService {
     'TwoFactorRecoveryCode',
     false
   ) as TwoFactorRecoveryCodeResourceService | undefined;
+  /** @internal */
+  private readonly _trustedDevices = inject(TrustedDeviceService);
 
   /**
    * Returns the methods users may enable: the ones of the `methods` config whose service is available, a mailer for
@@ -263,6 +266,8 @@ export class TwoFactorService {
    * @param {AuthUser} authUser - The user the challenge was sent to.
    * @param {string} challengeId - The id of the challenge.
    * @param {string} code - The code entered by the user.
+   * @param {boolean} [rememberDevice] - Trust the device, so the exchange of the token issues a device token
+   * (`rememberDevice.enabled`).
    * @return {Promise<{ token: string; expiresIn: number }>} The one-time token, i.e. for `/exchange-token`.
    * @throws {AuthError} `AUTH_INVALID_TOKEN` for an expired challenge or the one of another user.
    * @throws {AccountError} `ACCOUNT_TWO_FACTOR_CODE_INVALID` for a wrong code, `ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS` for the last
@@ -271,7 +276,8 @@ export class TwoFactorService {
   public async verifyChallenge(
     authUser: AuthUser,
     challengeId: string,
-    code: string
+    code: string,
+    rememberDevice?: boolean
   ): Promise<{ token: string; expiresIn: number }> {
     const totpMethod = (authUser.twoFactorMethods ?? []).includes(
       TwoFactorMethodType.Totp
@@ -316,7 +322,10 @@ export class TwoFactorService {
         {
           authUserId: authUser.id,
           authSource: data.authSource,
-          twoFactorVerified: true
+          twoFactorVerified: true,
+          ...(rememberDevice && this._trustedDevices.enabled()
+            ? { rememberDevice: true }
+            : {})
         },
         expiresIn
       );
@@ -376,6 +385,8 @@ export class TwoFactorService {
     });
 
     logger.debug({ id: authUser.id, method }, '2FA method enabled');
+    // The devices trusted with the previous methods pass the new one too otherwise
+    await this._trustedDevices.forgetAll(authUser.id);
 
     return this.enabledMethods(authUser);
   }
@@ -486,6 +497,7 @@ export class TwoFactorService {
     await this._authService.evictCachedUsers(authUser);
 
     logger.debug({ id: authUser.id }, '2FA method enabled');
+    await this._trustedDevices.forgetAll(authUser.id);
 
     return this.enabledMethods(authUser);
   }
@@ -560,6 +572,7 @@ export class TwoFactorService {
     await this.deleteMethod(authUser, row);
 
     logger.debug({ id: authUser.id, method }, '2FA method disabled');
+    await this._trustedDevices.forgetAll(authUser.id);
 
     const enabled = await this.enabledMethods(authUser);
     // The recovery codes only stand in for the methods, so they go with the last one
@@ -641,6 +654,7 @@ export class TwoFactorService {
       throw toDatabaseError(e);
     }
     await this.deleteRecoveryCodes(authUserId);
+    await this._trustedDevices.forgetAll(authUserId);
 
     const authUser = await this._authService.findById(authUserId);
     await this._authService.evictCachedUsers(authUser ?? undefined);

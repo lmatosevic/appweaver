@@ -7,11 +7,11 @@ export default createRoutes({
   actions: ['crud', 'export'],
   find: {
     public: true,
-    cacheTTL: 600_000
+    cache: { ttl: 600_000 }
   },
   query: {
     public: true,
-    cacheTTL: 600_000
+    cache: { ttl: 600_000 }
   },
   create: {
     roles: catalogEditors

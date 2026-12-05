@@ -67,7 +67,7 @@ npm create @appweaver <name> [description] -- [options]  # the same, npm passes 
 **Options:**
 
 | Flag                     | Description                                                                   | Default      |
-|--------------------------|-------------------------------------------------------------------------------|--------------|
+| ------------------------ | ----------------------------------------------------------------------------- | ------------ |
 | `--add <modules...>`     | Modules to add to the default ones, separated by spaces or commas             | `data web`   |
 | `--all`                  | Add every module                                                              | false        |
 | `--exclude <modules...>` | Modules to leave out of the default ones or of `--all` (e.g. `--exclude web`) | none         |
@@ -88,7 +88,7 @@ for the core application alone, i.e. a one-shot task (`weaver run`). `--database
 with `data` and `web`:
 
 | Module           | Adds                                                                                                            | Without it                                  |
-|------------------|-----------------------------------------------------------------------------------------------------------------|---------------------------------------------|
+| ---------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `data` (default) | `@appweaver/data`, `@appweaver/sharp`, Prisma, `database/`, the generated types, the test database              | no database, no resources                   |
 | `web` (default)  | `@appweaver/web` (requires `data`), the server config, the `User` auth resource and its admin seeder, `public/` | no HTTP server, no auth model               |
 | `redis`          | `@appweaver/redis`, the `memory.redis.url`, the docker-compose Redis service                                    | memory, cache and rate limit in the process |
@@ -243,7 +243,10 @@ Manually starting an application:
 // src/main.ts
 import { createApp } from '@appweaver/core';
 
-const app = await createApp({ autoStart: false, scanPath: './dist/my/app/path' });
+const app = await createApp({
+  autoStart: false,
+  scanPath: './dist/my/app/path'
+});
 
 // custom init logic...
 
@@ -269,7 +272,7 @@ packages (`weaver module add <package>`), and a module package is created with `
 and the [providers](references/configuration.md#providers).
 
 | Application                  | How                                                                                                                                      |
-|------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP API                     | The default: `createApp()` starts the server on `SERVER_PORT`.                                                                           |
 | Queue worker, scheduled jobs | `APP_MODULES_DISABLED=@appweaver/web`: no server, kept alive by its workers or cron jobs. `HEALTH_CHECK_PORT` answers the health checks. |
 | One-shot task                | `weaver run <task> [args...]`: runs a `createTask` of `src/tasks/` by its name (`weaver run` lists them), then exits.                    |
@@ -416,11 +419,19 @@ Index entries are field names, nested in an array for a composite index. Prefix 
 or `+` for an ascending one; without a prefix, the database default order is used:
 
 ```ts
-index: ['-createdAt', ['status', '-createdAt']]
+index: ['-createdAt', ['status', '-createdAt']];
 ```
 
 Foreign key columns are indexed automatically, unless an explicit index already leads with them. `unique` takes the
-same shape as `index` for composite unique constraints, i.e. `unique: [['provider', 'providerAccountId']]`.
+same shape as `index` for composite unique constraints, i.e. `unique: [['provider', 'providerAccountId']]`. An entry
+can be a definition with a `type` and `ops` (PostgreSQL), a `where` (partial index) or an `expression`, and
+`generatedColumns` declares the columns PostgreSQL computes, i.e. a `tsvector` for a full-text search; both are
+described in [resources.md](references/resources.md#index-config).
+
+`views` declares named projections of a model for one audience (`public: { read: { omit: ['seo'], audit: false },
+write: { pick: ['viewCount'] } }`), bound by `createRoutes({ modelName, view })`, `createPolicy({ modelName, view })`
+(composed with the policy of the model), a relation `output: { view: 'public' }` and the MCP tools of the routes; see
+[resources.md](references/resources.md#views).
 
 Set `softDelete: true` to keep deleted records in the database, marked by the `deletedAt` and `deletedById` columns,
 instead of removing them. Soft deleted records are hidden from every read, so the API behaves exactly as after a real
@@ -540,7 +551,7 @@ export default createRoutes({
     }
   },
   query: {
-    cacheTTL: 5000,
+    cache: { ttl: 5000 },
     // Also serve GET /products/query
     method: 'get-post'
   },
@@ -584,7 +595,8 @@ import { createPolicy } from '@appweaver/data';
 
 export default createPolicy({
   modelName: 'Product',
-  checkAccess: (user, resource, action) => action !== 'delete' || resource.status === 'Draft',
+  checkAccess: (user, resource, action) =>
+    action !== 'delete' || resource.status === 'Draft',
   readRestrictions: (user) => (user ? undefined : { enabled: true }), // anonymous users see enabled products only
   files: {
     photo: {
@@ -597,9 +609,9 @@ export default createPolicy({
 `checkAccess` denies the action by returning `false`, `readRestrictions` returns extra filter conditions for the reads
 (or nothing to restrict none), and `writeRestrictions` returns data merged into the created or updated record.
 
-Policy and file policy callbacks may be `async`, and receive a `null` user for an unauthenticated request. Wrap trusted
-system code (jobs, seeders, custom flows) in `withoutPolicies(() => ...)` to call the resource services without the
-policies.
+Policy and file policy callbacks may be `async`, and receive a `null` user for an unauthenticated request. The
+application's own calls outside of a request (jobs, seeders, tasks, tests) skip the policies, unless run as a user with
+`runAs(user, fn)`; inside a request, wrap trusted system code in `withoutPolicies(() => ...)`.
 
 Wrap several service calls in `runTransaction(async () => ...)` (optionally with an isolation level first) to commit
 or roll them back together.
@@ -657,7 +669,11 @@ import { createAuthService } from '@appweaver/data';
 
 export default createAuthService({
   modelName: 'User',
-  registrationData: (_, email, password) => ({ email, password, roles: [1, 2] }),
+  registrationData: (_, email, password) => ({
+    email,
+    password,
+    roles: [1, 2]
+  }),
   registrationFiles: (_, data) => ({ avatar: data?.avatarFile })
 });
 ```
@@ -675,7 +691,9 @@ scope with `twoFactorMethods`, passed by `POST /auth/account/two-factor/challeng
 `POST /auth/account/two-factor/verify { challengeId, code }`, then `POST /auth/exchange-token`. The SMS method needs a phone
 number verified with `/auth/account/send-verify-phone` and an SMS sender (`@appweaver/twilio`), the TOTP method the
 `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`. A user who lost their methods signs in once per code with the recovery codes
-of `POST /auth/account/two-factor/recovery-codes` (challenge `method: 'Recovery'`). A route that needs a missing feature is not
+of `POST /auth/account/two-factor/recovery-codes` (challenge `method: 'Recovery'`). With
+`SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_ENABLED`, `verify { rememberDevice: true }` makes the exchange answer a
+`deviceToken`, sent with the next `login` (or OAuth2 exchange) to skip 2FA on that device. A route that needs a missing feature is not
 registered, so the OpenAPI spec lists only the usable ones: the email verification and password reset need a mailer,
 the phone verification an SMS sender, the 2FA routes 2FA enabled, and `/auth/exchange-token` an OAuth2 provider or 2FA. See
 [security.md](references/security.md#two-factor-authentication-2fa).
@@ -706,13 +724,20 @@ import { UserQuery } from '@/types/generated';
 const filter: UserQuery = {
   _and: {
     firstName: { _eq: 'John', _exists: true },
-    avatar: { _or: { title: { _eq: 'Avatar' }, description: { _like: '%avatar%' } } }
+    avatar: {
+      _or: { title: { _eq: 'Avatar' }, description: { _like: '%avatar%' } }
+    }
   },
   _or: [{ firstName: { _like: 'Jo%' } }, { lastName: 'Doe' }],
   roles: { _some: { name: { _contains: 'Admin' } } }
 };
 
-const users = await injectService('User').query({ filter, page: 1, size: 50, sort: '-createdAt' });
+const users = await injectService('User').query({
+  filter,
+  page: 1,
+  size: 50,
+  sort: '-createdAt'
+});
 ```
 
 `query` takes a single options object, the same shape as the `POST /query` body: `filter`, `page` (default `1`),
@@ -743,6 +768,13 @@ rejected with a `RESOURCE_INVALID_SORT` error (400). Sort inputs are typed by `Q
 with a `<Model>Sort`
 alias emitted per model and validated over HTTP against a generated `<Model>QuerySort` JSON schema. The default is
 `-createdAt`, and every sort is terminated with the primary key so paging stays deterministic.
+
+### Optimistic concurrency
+
+The single-record responses carry an `ETag` (the quoted `updatedAt`); sending it, or the `updatedAt` read, as
+`If-Match` on `PATCH`, `PUT` or `DELETE /:id` (`update(id, data, { ifMatch })` in code) fails a write of a record
+changed since with `412 RESOURCE_PRECONDITION_FAILED`. See
+[resources.md](references/resources.md#optimistic-concurrency-if-match).
 
 ### Aggregating
 
@@ -783,9 +815,11 @@ The response type is inferred from the selection, so a selection given as an obj
 aggregatable field of the model:
 
 ```ts
-const stats = await injectService('Post').aggregate({ select: { counter: { sum: true } } });
+const stats = await injectService('Post').aggregate({
+  select: { counter: { sum: true } }
+});
 stats.total.counter?.sum; // typed
-stats.total.publishedAt;  // compile error, the field was not selected
+stats.total.publishedAt; // compile error, the field was not selected
 ```
 
 ### Registering a custom route
@@ -829,7 +863,7 @@ registerRoute(
       }
     });
   },
-  { public: true, cacheTTL: 15000 }
+  { public: true, cache: { ttl: 15000 } }
 );
 ```
 
@@ -848,11 +882,20 @@ import { TemplateEngine, templateContentType } from '@appweaver/common';
 import { EmailService, inject, LocaleService } from '@appweaver/core';
 
 // Any format, i.e. an XML document returned by a custom route
-const xml = await inject(TemplateEngine).render('exports/orders.xml', { orders }, { locale });
+const xml = await inject(TemplateEngine).render(
+  'exports/orders.xml',
+  { orders },
+  { locale }
+);
 reply.type(templateContentType('exports/orders.xml')).send(xml);
 
 // An email of the emails/order-shipped.{html,subject}.hbs templates, its text derived from the HTML
-await inject(EmailService).sendEmail({ to, template: 'emails/order-shipped', data: { order }, locale });
+await inject(EmailService).sendEmail({
+  to,
+  template: 'emails/order-shipped',
+  data: { order },
+  locale
+});
 
 // A translated string, i.e. in a service hook
 inject(LocaleService).translate('inbox.unread', 'de', { msg_cnt: 3 });
@@ -894,11 +937,17 @@ export const ShopErrors = defineErrors({
   OutOfStock: { status: 409, title: 'Product out of stock' }
 });
 
-throw new ResourceError(ErrorCode.ResourceNotFound, 'Order not found', { model: 'Order', id });
+throw new ResourceError(ErrorCode.ResourceNotFound, 'Order not found', {
+  model: 'Order',
+  id
+});
 throw new ApplicationError(ShopErrors.OutOfStock, 'Only 2 left', { productId });
 
 // The documented errors of a custom route, see the response schema of registerRoute
-const response = { 200: Type.Ref('OrderSingle'), ...errorResponses(ShopErrors.OutOfStock) };
+const response = {
+  200: Type.Ref('OrderSingle'),
+  ...errorResponses(ShopErrors.OutOfStock)
+};
 ```
 
 Use the framework class that fits (`ResourceError`, `RequestError` for invalid input, `AuthError`, `FileError`, ...),
@@ -929,7 +978,11 @@ import { currentSpan, telemetryCounter, withSpan } from '@appweaver/common';
 const invoices = telemetryCounter('billing.invoices');
 
 currentSpan()?.setAttribute('order.id', orderId); // the span of the request or the job
-const pdf = await withSpan('invoice render', { attributes: { 'order.id': orderId } }, () => render(orderId));
+const pdf = await withSpan(
+  'invoice render',
+  { attributes: { 'order.id': orderId } },
+  () => render(orderId)
+);
 invoices().add(1);
 ```
 
@@ -961,12 +1014,19 @@ export const orderShipped = createChannel({
 });
 await orderShipped.publish({ orderId: 7, customerId: 1 });
 
-createRoutes({ modelName: 'order', events: { actions: ['create', { action: 'update', public: true }] } });
-createPolicy({ modelName: 'order', events: (user, { current }) => current.customerId === user?.id });
+createRoutes({
+  modelName: 'order',
+  events: { actions: ['create', { action: 'update', public: true }] }
+});
+createPolicy({
+  modelName: 'order',
+  events: (user, { current }) => current.customerId === user?.id
+});
 createRealtimeAction({
   name: 'chat.typing',
   payload: Type.Object({ roomId: Type.Integer() }),
-  handler: ({ roomId }, { user }) => typing.publish({ roomId, userId: user!.id })
+  handler: ({ roomId }, { user }) =>
+    typing.publish({ roomId, userId: user!.id })
 });
 ```
 
@@ -984,7 +1044,10 @@ createRealtimeAction({
   }
 });
 
-export const roomAnswer = createStream({ name: 'room.answer', subscribe: (user, _, key) => isMember(user, key) });
+export const roomAnswer = createStream({
+  name: 'room.answer',
+  subscribe: (user, _, key) => isMember(user, key)
+});
 const writer = roomAnswer.open(roomId);
 writer.write('Hello');
 writer.end();
@@ -1011,9 +1074,19 @@ picks its models (the built-in `mock` endpoint in tests):
 
 ```ts
 const ai = inject(AiService);
-const { text } = await ai.generate({ model: 'fast', system: 'Be brief.', prompt: question });
-for await (const delta of ai.stream({ prompt: { template: 'prompts/answer', data } })) send(delta);
-const { object } = await ai.generateObject({ prompt: ticket.body, schema: TicketTriage });
+const { text } = await ai.generate({
+  model: 'fast',
+  system: 'Be brief.',
+  prompt: question
+});
+for await (const delta of ai.stream({
+  prompt: { template: 'prompts/answer', data }
+}))
+  send(delta);
+const { object } = await ai.generateObject({
+  prompt: ticket.body,
+  schema: TicketTriage
+});
 const label = await ai.classify(ticket.body, ['bug', 'billing']);
 await ai.generate({ prompt: 'Where is order 42?', tools: [getOrder] }); // createAiTool, run as the user
 await ai.generateQueued({ prompt: 'Summarize ...' }); // through the `ai` queue, on any instance
@@ -1030,7 +1103,10 @@ exposed unless declared: resource actions with the `mcp` key of `createRoutes`, 
 `update`, `delete` and tools marked `destructive` also need `mcp.destructiveEnabled`:
 
 ```ts
-createRoutes({ modelName: 'post', mcp: { actions: ['find', 'query', 'create'], exclude: ['note'] } }); // the access of the API routes
+createRoutes({
+  modelName: 'post',
+  mcp: { actions: ['find', 'query', 'create'], exclude: ['note'] }
+}); // the access of the API routes
 createMcpTool({
   name: 'refundOrder',
   input: Type.Object({ orderId: Type.Integer() }),
@@ -1107,7 +1183,8 @@ import { Mailer } from '@appweaver/common';
 import { inject, isDefined } from '@appweaver/core';
 
 const mailer: Mailer | undefined = inject(Mailer, false); // undefined with MAILER_PROVIDER=none
-if (isDefined(Mailer)) { /* ... */
+if (isDefined(Mailer)) {
+  /* ... */
 }
 ```
 
@@ -1134,7 +1211,8 @@ import { randomString } from '@appweaver/common';
 import { db } from '@db/client';
 
 export async function createAdminUser(): Promise<void> {
-  const password = systemConfig.ADMIN_INITIAL_PASSWORD || randomString(16, { extra: false });
+  const password =
+    systemConfig.ADMIN_INITIAL_PASSWORD || randomString(16, { extra: false });
 
   await db.user.create({
     data: {
@@ -1196,13 +1274,18 @@ The framework models are generated only when used: `Role`, `Permission`, `ApiKey
 ### Run database migrations
 
 ```sh
-weaver migrate                        # run pending migrations, then set up the hypertables and geometry triggers
+weaver migrate                        # run pending migrations and SQL migrations, then set up the hypertables and geometry triggers
 weaver migrate --dry-run              # print the pending migrations and their SQL, without applying them
 weaver migration check                # check if the models need a new migration, print its SQL (exit code 1)
 weaver migration new <name>           # create a new migration
+weaver migration new <name> --sql     # create a SQL migration of database/sql (triggers, views, expression indexes)
 weaver migration reset                # reset database (prompts confirmation)
 weaver migration reset --yes --force  # force reset, skip confirmation
 ```
+
+The SQL Prisma does not generate goes into `database/sql/<version>_<name>[.<database>].sql` and the repeatable
+`functions/`, `views/` and `triggers/`, applied once by `weaver migrate` after the Prisma migrations (see
+[database.md](references/database.md#sql-migrations)).
 
 ### Seed the database
 

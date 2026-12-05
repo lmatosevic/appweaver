@@ -13,7 +13,8 @@ import {
   ResourceEvent,
   ResourceData,
   ResourceId,
-  ResourceMarks
+  ResourceMarks,
+  WriteOptions
 } from '../types';
 
 export interface IResourceService<
@@ -108,9 +109,14 @@ export interface IResourceService<
    *
    * @param {ResourceId} id - The unique identifier of the record to be updated.
    * @param {Object} data - The data object containing the updated fields for the record.
+   * @param {WriteOptions} [options] - The `ifMatch` version the update is based on.
    * @return {Promise<Object>} A promise that resolves to the updated record.
    */
-  update(id: ResourceId, data: Update): Promise<ReadOne>;
+  update(
+    id: ResourceId,
+    data: Update,
+    options?: WriteOptions
+  ): Promise<ReadOne>;
 
   /**
    * Replaces an existing record as a whole with the provided data based on the given ID. The updatable fields missing
@@ -118,17 +124,23 @@ export interface IResourceService<
    *
    * @param {ResourceId} id - The unique identifier of the record to be replaced.
    * @param {Object} data - The data object containing the new state of the record.
+   * @param {WriteOptions} [options] - The `ifMatch` version the replacement is based on.
    * @return {Promise<Object>} A promise that resolves to the replaced record.
    */
-  replace(id: ResourceId, data: Replace): Promise<ReadOne>;
+  replace(
+    id: ResourceId,
+    data: Replace,
+    options?: WriteOptions
+  ): Promise<ReadOne>;
 
   /**
    * Deletes a resource identified by the provided ID.
    *
    * @param {ResourceId} id - The unique identifier of the resource to be deleted.
+   * @param {WriteOptions} [options] - The `ifMatch` version the deletion is based on.
    * @return {Promise<Object>} A promise that resolves with the deleted resource data.
    */
-  delete(id: ResourceId): Promise<ReadOne>;
+  delete(id: ResourceId, options?: WriteOptions): Promise<ReadOne>;
 
   /**
    * Creates many resources in a single transaction, either all of them or none.

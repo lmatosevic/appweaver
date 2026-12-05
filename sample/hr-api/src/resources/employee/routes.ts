@@ -8,7 +8,7 @@ export default createRoutes({
   path: '/employees',
   actions: ['crud', 'aggregate', 'export'],
   query: {
-    cacheTTL: 30_000
+    cache: { ttl: 30_000 }
   },
   aggregate: {
     permissions: [Permission.EmployeeManage]

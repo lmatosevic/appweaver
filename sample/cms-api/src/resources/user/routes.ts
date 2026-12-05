@@ -4,7 +4,7 @@ export default createRoutes({
   modelName: 'User',
   actions: ['crud', 'aggregate', 'export'],
   find: {
-    cacheTTL: 30000
+    cache: { ttl: 30000 }
   },
   query: {
     cache: true,

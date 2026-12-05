@@ -7,11 +7,11 @@ export default createRoutes({
   actions: ['crud'],
   find: {
     roles: staff,
-    cacheTTL: 300_000
+    cache: { ttl: 300_000 }
   },
   query: {
     roles: staff,
-    cacheTTL: 300_000
+    cache: { ttl: 300_000 }
   },
   create: {
     roles: [Role.Admin]

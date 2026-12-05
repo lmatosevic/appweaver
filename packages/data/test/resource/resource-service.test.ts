@@ -9,18 +9,24 @@ import { define, CacheService } from '@appweaver/core';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { ErrorCode } from '@appweaver/common';
 import { createModel } from '../../factory/create-model';
+import { createPolicy } from '../../factory/create-policy';
+import { runInView } from '../../resource/view-scope';
+import { context } from '@appweaver/core/internal';
 import { ResourceService } from '../../resource/resource-service';
 import { AuditService } from '../../audit/audit-service';
 import { FileService } from '../../storage/file-service';
 import { DatabaseSpatialEngine } from '../../spatial/spatial-engine';
 import { SpatialService } from '../../spatial/spatial-service';
-import { resetContext } from '@appweaver/testing';
+import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
 import { linkModels } from '@appweaver/testing';
 import {
   createDatabaseStub,
   DatabaseStub,
   prismaError
 } from '@appweaver/testing';
+
+// The policies apply to the calls of a request, not to the application's own calls
+runTestsAsAnonymous();
 
 class PostService extends ResourceService<any, any, any, any, any> {
   constructor() {
@@ -103,6 +109,50 @@ describe('resource-service', () => {
       expect(() => new MissingService()).toThrow(
         'ResourceService initialized with invalid model name: Missing'
       );
+    });
+  });
+
+  describe('views', () => {
+    test('applies the policy of the view of the call beside the one of the model', async () => {
+      createPolicy({
+        modelName: 'Post',
+        readRestrictions: () => ({ deleted: false }),
+        checkAccess: () => true
+      });
+      createPolicy({
+        modelName: 'Post',
+        view: 'public',
+        readRestrictions: () => ({ status: 'Published' }),
+        checkAccess: (_user, post: any) => post.title !== 'Secret',
+        writeRestrictions: () => ({ views: 0 })
+      });
+      class ViewPostService extends ResourceService<any> {
+        constructor() {
+          super('Post');
+        }
+        protected async readRestrictions(action: any, data: any) {
+          const policy = context.resource.policies.get('Post')!;
+          return policy.readRestrictions!(null, data, action);
+        }
+      }
+      const posts = new ViewPostService();
+      db.setResult('Post', 'findMany', []);
+
+      await runInView('public', () => posts.query({}));
+      expect(JSON.stringify(db.lastQuery('findMany').args.where)).toContain(
+        '"status":"Published"'
+      );
+
+      await posts.query({});
+      expect(JSON.stringify(db.lastQuery('findMany').args.where)).not.toContain(
+        'Published'
+      );
+
+      db.setResult('Post', 'findFirst', { id: 1, title: 'Secret' });
+      await expect(
+        runInView('public', () => posts.find(1))
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
+      await expect(posts.find(1)).resolves.toMatchObject({ id: 1 });
     });
   });
 
@@ -1213,6 +1263,65 @@ describe('resource-service', () => {
         title: 'Updated'
       });
       expect(post).toMatchObject({ title: 'Updated' });
+    });
+
+    describe('with ifMatch', () => {
+      const updatedAt = new Date('2026-11-01T12:00:00.000Z');
+
+      beforeEach(() => {
+        db.setResult('Post', 'findFirst', { id: 1, updatedAt, tags: [] });
+      });
+
+      test('updates the version it read only', async () => {
+        await service.update(
+          1,
+          { title: 'Updated' },
+          { ifMatch: '"2026-11-01T12:00:00.000Z"' }
+        );
+
+        expect(db.lastQuery('update').args.where).toEqual({ id: 1, updatedAt });
+      });
+
+      test('fails for a version changed since', async () => {
+        await expect(
+          service.update(1, { title: 'Updated' }, { ifMatch: new Date(0) })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourcePreconditionFailed,
+          details: { model: 'Post', id: 1 }
+        });
+        expect(db.queries.some((q) => q.method === 'update')).toBe(false);
+      });
+
+      test('fails for a version changed concurrently', async () => {
+        db.setResult('Post', 'update', () => {
+          throw prismaError('P2025');
+        });
+
+        await expect(
+          service.replace(1, { title: 'Replaced' } as any, {
+            ifMatch: updatedAt
+          })
+        ).rejects.toMatchObject({ code: ErrorCode.ResourcePreconditionFailed });
+      });
+
+      test('deletes the version it read only', async () => {
+        db.setResult('Post', 'delete', { id: 1, updatedAt });
+
+        await service.delete(1, { ifMatch: updatedAt });
+        expect(db.lastQuery('delete').args.where).toEqual({ id: 1, updatedAt });
+
+        await expect(
+          service.delete(1, { ifMatch: new Date(0) })
+        ).rejects.toMatchObject({ code: ErrorCode.ResourcePreconditionFailed });
+      });
+    });
+
+    test('passes an increment of a field to the database as it is', async () => {
+      await service.update(1, { viewCount: { increment: 1 } } as any);
+
+      expect(db.lastQuery('update').args.data).toMatchObject({
+        viewCount: { increment: 1 }
+      });
     });
 
     test('reads the current record before updating', async () => {

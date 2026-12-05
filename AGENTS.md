@@ -10,11 +10,11 @@ The project is a TypeScript monorepo using `tsc -b` for builds.
   typed `Record<string, unknown>`, and a symbol a factory sets is a key of `ResourceMarks`.
 - **Initial Setup**: Run `npm install` to install all dependencies.
 - **Building**: Run `npm run build` from the root. This performs:
-    - `prebuild`: Removes the `dist` folders of all packages (`clean:packages`).
-    - `tsc -b -v packages`: Incremental build of all packages.
-    - `postbuild`: Resolves the path aliases of the client's ESM output (`resolve:esm`), cleans
-      `node_modules/@appweaver` (`clean:modules`), and copies the built packages there via `tools/copy-packages.js` to
-      allow packages and samples to reference each other during development.
+  - `prebuild`: Removes the `dist` folders of all packages (`clean:packages`).
+  - `tsc -b -v packages`: Incremental build of all packages.
+  - `postbuild`: Resolves the path aliases of the client's ESM output (`resolve:esm`), cleans
+    `node_modules/@appweaver` (`clean:modules`), and copies the built packages there via `tools/copy-packages.js` to
+    allow packages and samples to reference each other during development.
 - **Rebuilding**: there is no watch script. Rerun `npm run build`, or run `node tools/copy-packages.js` after a manual
   `tsc -b packages/<name>` to refresh `node_modules/@appweaver`.
 
@@ -48,8 +48,9 @@ Tests are located in `packages/*/test` and use **Jest** with **SWC** for fast ex
   the sources of its package, so the tests need no build and the tests of every package share one instance of each
   module. A new package is added to both of its patterns
 - **Test helpers**: `resetContext`, `linkModels`, `createDatabaseStub`, `prismaError`, `sourceLoggerNames`,
-  `cliConventionViolations` and `recordTelemetry` of `@appweaver/testing` (`packages/testing`), shared by the tests of
-  every package
+  `cliConventionViolations`, `recordTelemetry` and `runTestsAsAnonymous` of `@appweaver/testing` (`packages/testing`),
+  shared by the tests of every package. The policies apply only in a request or `runAs`, so a test of a policy runs
+  its file with `runTestsAsAnonymous()`
 - **Package installs**: a test never installs packages in the repository. `jest.setup.js` fails a spawned
   `npm|bun|yarn|pnpm install|add|...` whose directory is inside it, so a command installing packages is mocked, or given
   a temporary project as its explicit `cwd`, never one reached by `process.chdir()` alone
@@ -77,27 +78,27 @@ describe('Feature Verification', () => {
 ## 3. Development Information
 
 - **Code Style**:
-    - **Formatting**: The project uses **Prettier**. Run `npm run format` to format the codebase after every task that
-      involves code changes.
-    - **Linting**: The project uses **ESLint**. Run `npm run lint` to check for issues and `npm run lint -- --fix` to
-      automatically fix what's possible. It runs `tools/lint.js`, which lints the packages and every sample in an
-      ESLint process of its own, with a 4 GB heap: typescript-eslint keeps the program of every project it opens, so a
-      single `eslint "{packages,sample}/**/*.ts"` needs over 3 GB and runs out of memory under the default heap of
-      Node. Files given to it are linted in one run, `npm run lint -- packages/web/server/*.ts`.
-    - **Circular dependencies**: Run `npm run check:circular` to check the package sources for import cycles with
-      madge (`.madgerc`). It skips the type-only and dynamic imports, which never run at load time, so it fails only on
-      a cycle of runtime imports. A shorter import through a directory barrel (`index.ts`) loads every module of the
-      barrel, so check it too.
-    - **Unused code**: Run `npm run check:unused` to check the package sources and the tools for unused files,
-      exports and dependencies with knip (`knip.json`). An export only used in its own file is not reported. A
-      dependency used outside the scanned sources (the driver adapters the samples run on, the plugins of
-      `release.config.js`) is listed in its `ignoreDependencies`, and a new entry point or type augmentation file in
-      its `entry`.
-    - **Comments**: Keep code comments short and to the point. Explain only what the code itself cannot show.
-    - **Class member order**: fields first, then all public methods, then the private ones.
-    - **Type member order**: in an interface or type, required properties come first, optional ones after them.
-    - **`@internal`**: only on class members, the private ones, or rarely a public one a class adds beside the
-      interface from `packages/common` it implements. Never on plain functions, constants or types.
+  - **Formatting**: The project uses **Prettier**. Run `npm run format` to format the codebase after every task that
+    involves code changes.
+  - **Linting**: The project uses **ESLint**. Run `npm run lint` to check for issues and `npm run lint -- --fix` to
+    automatically fix what's possible. It runs `tools/lint.js`, which lints the packages and every sample in an
+    ESLint process of its own, with a 4 GB heap: typescript-eslint keeps the program of every project it opens, so a
+    single `eslint "{packages,sample}/**/*.ts"` needs over 3 GB and runs out of memory under the default heap of
+    Node. Files given to it are linted in one run, `npm run lint -- packages/web/server/*.ts`.
+  - **Circular dependencies**: Run `npm run check:circular` to check the package sources for import cycles with
+    madge (`.madgerc`). It skips the type-only and dynamic imports, which never run at load time, so it fails only on
+    a cycle of runtime imports. A shorter import through a directory barrel (`index.ts`) loads every module of the
+    barrel, so check it too.
+  - **Unused code**: Run `npm run check:unused` to check the package sources and the tools for unused files,
+    exports and dependencies with knip (`knip.json`). An export only used in its own file is not reported. A
+    dependency used outside the scanned sources (the driver adapters the samples run on, the plugins of
+    `release.config.js`) is listed in its `ignoreDependencies`, and a new entry point or type augmentation file in
+    its `entry`.
+  - **Comments**: Keep code comments short and to the point. Explain only what the code itself cannot show.
+  - **Class member order**: fields first, then all public methods, then the private ones.
+  - **Type member order**: in an interface or type, required properties come first, optional ones after them.
+  - **`@internal`**: only on class members, the private ones, or rarely a public one a class adds beside the
+    interface from `packages/common` it implements. Never on plain functions, constants or types.
 - **Continuous integration**: the `CI` workflow (`.github/workflows/ci.yml`) runs on every pull request to `main`
   and every push to it, in `node:24` containers set up by `.github/actions/setup` (npm 12, `npm ci`):
   `npm run format:check`, `npm run lint` (after `npm run build`, since the samples import the built packages),
@@ -116,7 +117,7 @@ describe('Feature Verification', () => {
   what the monorepo is tested with. A test of `packages/create` checks it.
 
 **IMPORTANT**: after a new feature is added or change is done in how the library is used, always update the
-[SKILL.md](./skill/SKILL.md) file and any of the referenced files in ./skill/references/*.md.
+[SKILL.md](./skill/SKILL.md) file and any of the referenced files in ./skill/references/\*.md.
 
 ## 4. Architecture — Package Modules
 
@@ -177,7 +178,8 @@ an `onRequest` hook and made active in the `createAsyncResource` of the request 
 (`data/database/telemetry-extension.ts`, a `$allOperations` query extension), the queues (`memory`, `bullmq`), the
 `cron` scheduler, `EmailService`, `SmsService`, `CacheService` (metrics only), `weaver run`, the realtime
 connections of `@appweaver/realtime` (`realtime/utils/telemetry.ts`) and the AI model and tool calls of `@appweaver/ai`
-(`ai/utils/telemetry.ts`, the `gen_ai.*` conventions) and the tool calls of `@appweaver/mcp` (`mcp/utils/telemetry.ts`). The logger adds the
+(`ai/utils/telemetry.ts`, the `gen_ai.*` conventions) and the tool calls of `@appweaver/mcp` (`mcp/utils/telemetry.ts`), and the entries the `AuditService` writes and drops
+(metrics only). The logger adds the
 `trace_id` of the active span to every record, and `addLogDestination` lets the SDK module receive the records.
 
 The SDK is the `@appweaver/opentelemetry` module (`packages/opentelemetry`), never a contract with providers: OTLP is
@@ -191,13 +193,15 @@ the standard every backend ingests, and `configureTelemetry` covers the rest. Wh
 
 The audit log (`audit.enabled`) records every request and the changed fields of the records in the `AuditLog` and
 `AuditChange` framework models, kept by `AuditLog` in `database.keepTables` like the API keys. `AuditService` of
-`packages/data/audit` buffers the entries and writes them in batches, deletes them after the retention of their
+`packages/data/audit` buffers the entries (a bounded buffer dropping the oldest) and writes them in batches, directly or
+through the `audit` queue (`audit.writeVia`), computing the diffs of the changes when it writes them, deletes them after the retention of their
 category (`audit.auth`, `.read`, `.write`, `.changes`, `.custom`), and records the diff of every `create`, `update` and
 `delete` of `ResourceService` once its transaction commits. `web/audit/audit-hooks.ts` starts the entry of a request in
 the request scope of core (`runInRequestScope`, created with the auth context of the request) and records it once it
 responds, so a change belongs to the entry of its request. A write through Prisma directly records its change with
-`AuditService.recordChange`. The framework manages the models only, never their routes, services or policies, which the
-application declares for who may read them. The values of the `hidden` and `redact` fields and the names of secrets (`isSecretName` of
+`AuditService.recordChange`. The framework serves them read-only to the roles of `audit.routes` once
+`audit.routes.enabled` is on (`web/audit/resources/audit-routes.ts`, the service and the append-only policy in
+`data/audit/resources`), otherwise the application declares their routes, services and policies itself. The values of the `hidden` and `redact` fields and the names of secrets (`isSecretName` of
 `common/utils/redact-util.ts`, shared with the logger and `weaver config print`) never reach it. When adding a route
 whose requests should not be recorded, set its `audit: false`, and document a new category or key in
 `skill/references/audit.md`.
@@ -222,19 +226,19 @@ constraint. When adding an error code:
 The framework is split into packages, each a module (see the module system below) an application enables by depending
 on it:
 
-| Package                                                           | Holds                                                                                        |
-|-------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| `@appweaver/core`                                                 | The runtime: modules, lifecycle, dependency injection, the in-process drivers                |
-| `@appweaver/data`                                                 | Prisma, the resources, the auth data model, `FileService`, the seeders and the CSV export    |
-| `@appweaver/web`                                                  | The Fastify server, the resource routes, the authentication, the problem details and Swagger |
-| `@appweaver/redis`, `bullmq`, `cron`, `nodemailer`, `twilio`, ... | One driver each, carrying the library it wraps as a dependency                               |
-| `@appweaver/realtime`                                             | The realtime connections over WebSocket and SSE: channels, resource events and actions       |
-| `@appweaver/ai`                                                   | `AiService`: the AI models of the endpoints, streams, objects, tools, embeddings, the queue   |
-| `@appweaver/mcp`                                                  | The MCP server of the AI agents: the resource actions and the custom tools                   |
-| `@appweaver/openai`                                               | The `openai` AI driver, for OpenAI and every OpenAI-compatible server (Ollama, OpenRouter)   |
-| `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation          |
-| `@appweaver/testing`                                              | The test helpers shared by the packages                                                      |
-| `@appweaver/skill`                                                | The AI agent skill (`skill/` of the repository), synced into a project by `weaver skill sync`  |
+| Package                                                           | Holds                                                                                               |
+|-------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| `@appweaver/core`                                                 | The runtime: modules, lifecycle, dependency injection, the in-process drivers                       |
+| `@appweaver/data`                                                 | Prisma, the resources, the auth data model, `FileService`, the seeders and the CSV export           |
+| `@appweaver/web`                                                  | The Fastify server, the resource routes, the authentication, the problem details and Swagger        |
+| `@appweaver/redis`, `bullmq`, `cron`, `nodemailer`, `twilio`, ... | One driver each, carrying the library it wraps as a dependency                                      |
+| `@appweaver/realtime`                                             | The realtime connections over WebSocket and SSE: channels, resource events and actions              |
+| `@appweaver/ai`                                                   | `AiService`: the AI models of the endpoints, streams, objects, tools, embeddings, the queue         |
+| `@appweaver/mcp`                                                  | The MCP server of the AI agents: the resource actions and the custom tools                          |
+| `@appweaver/openai`                                               | The `openai` AI driver, for OpenAI and every OpenAI-compatible server (Ollama, OpenRouter)          |
+| `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
+| `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
+| `@appweaver/skill`                                                | The AI agent skill (`skill/` of the repository), synced into a project by `weaver skill sync`       |
 | `@appweaver/tooling`                                              | The lint, format and test tools of a project (ESLint 10, Prettier, Jest with SWC) and their configs |
 
 The directories moved as they were, so a file keeps its path within its package (`core/server/register-route.ts` is
@@ -264,30 +268,30 @@ by them, since Jest maps every import to the sources.
 
 The runtime every application has, with neither a server nor a database. Organized into the following modules:
 
-| Module        | Purpose                                                                                                                              |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| `app/`        | `createApp`, `Application`, module discovery (`discover-modules.ts`), provider selection (`load-providers.ts`), app files, lifecycle |
-| `modules/`    | The manifest of the core module (`core.ts`): every contract and its in-process driver, always enabled first                          |
-| `context/`    | Dependency injection container (`define`, `inject`, `injectService`, ...), the auth user context (`runAs`), the transaction scope and the request scope of the audit log (`runInRequestScope`) |
-| `cache/`      | The `Cache` stored in the `Memory` provider, its eviction indexes and `CacheService`                                                 |
-| `memory/`     | The in-process `memory` driver of `Memory`                                                                                           |
-| `events/`     | The `node` driver of `Events`                                                                                                        |
-| `pubsub/`     | The `pubsub` config and the in-process `memory` driver of `PubSub`, the messages every instance receives (the realtime events)       |
-| `storage/`    | The `local` filesystem driver of `Storage`                                                                                           |
-| `queue/`      | The in-process `memory` driver of `Queue`, `JobResults` waiting for a job on any instance through the `PubSub`                       |
-| `scheduler/`  | The scheduler config, its driver is `@appweaver/cron`                                                                                |
-| `mailer/`     | `EmailService`, rendering the template emails, and the `json` mailer of development and tests                                        |
-| `sms/`        | `SmsService`, sending the text messages through the `sms` queue, and the `json` SMS sender of development and tests                  |
-| `task/`       | `createTask` and `isTask`, the tasks `weaver run` lists and runs by name                                                             |
-| `maintenance/` | `defineMaintenanceJob` and `MaintenanceService`: the jobs deleting the expired data, once per cluster under a lock of the `Memory`, on a timer or the `Scheduler` |
-| `tasks/`      | The tasks of the core module, `weaver run maintenance [job]`                                                                         |
-| `template/`   | The template config and `registerTemplate` / `registerTemplateHelper`, the engine is `@appweaver/handlebars`                         |
-| `locale/`     | Locale service — translating the dotted keys of the nested JSON translation files, with the framework's own English translations     |
-| `health/`     | `HealthService` (the checks, and the readiness the lifecycle sets), the `node:http` health listener of an app without web            |
-| `timeseries/` | The time series config, `TimeSeriesService` (validation, direct or queued writes, queries) and the in-process `memory` driver        |
-| `security/`   | The `security.store` config and the `memory` security store (`store/`)                                                               |
-| `types/`      | `ApplicationContext`                                                                                                                 |
-| `utils/`      | `createSchemaModel`                                                                                                                  |
+| Module         | Purpose                                                                                                                                                                                        |
+|----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/`         | `createApp`, `Application`, module discovery (`discover-modules.ts`), provider selection (`load-providers.ts`), app files, lifecycle                                                           |
+| `modules/`     | The manifest of the core module (`core.ts`): every contract and its in-process driver, always enabled first                                                                                    |
+| `context/`     | Dependency injection container (`define`, `inject`, `injectService`, ...), the auth user context (`runAs`), the transaction scope and the request scope of the audit log (`runInRequestScope`) |
+| `cache/`       | The `Cache` stored in the `Memory` provider, its eviction indexes and `CacheService`                                                                                                           |
+| `memory/`      | The in-process `memory` driver of `Memory`                                                                                                                                                     |
+| `events/`      | The `node` driver of `Events`                                                                                                                                                                  |
+| `pubsub/`      | The `pubsub` config and the in-process `memory` driver of `PubSub`, the messages every instance receives (the realtime events)                                                                 |
+| `storage/`     | The `local` filesystem driver of `Storage`                                                                                                                                                     |
+| `queue/`       | The in-process `memory` driver of `Queue`, `JobResults` waiting for a job on any instance through the `PubSub`                                                                                 |
+| `scheduler/`   | The scheduler config, its driver is `@appweaver/cron`                                                                                                                                          |
+| `mailer/`      | `EmailService`, rendering the template emails, and the `json` mailer of development and tests                                                                                                  |
+| `sms/`         | `SmsService`, sending the text messages through the `sms` queue, and the `json` SMS sender of development and tests                                                                            |
+| `task/`        | `createTask` and `isTask`, the tasks `weaver run` lists and runs by name                                                                                                                       |
+| `maintenance/` | `defineMaintenanceJob` and `MaintenanceService`: the jobs deleting the expired data, once per cluster under a lock of the `Memory`, on a timer or the `Scheduler`                              |
+| `tasks/`       | The tasks of the core module, `weaver run maintenance [job]`                                                                                                                                   |
+| `template/`    | The template config and `registerTemplate` / `registerTemplateHelper`, the engine is `@appweaver/handlebars`                                                                                   |
+| `locale/`      | Locale service — translating the dotted keys of the nested JSON translation files, with the framework's own English translations                                                               |
+| `health/`      | `HealthService` (the checks, and the readiness the lifecycle sets), the `node:http` health listener of an app without web                                                                      |
+| `timeseries/`  | The time series config, `TimeSeriesService` (validation, direct or queued writes, queries) and the in-process `memory` driver                                                                  |
+| `security/`    | The `security.store` config and the `memory` security store (`store/`)                                                                                                                         |
+| `types/`       | `ApplicationContext`                                                                                                                                                                           |
+| `utils/`       | `createSchemaModel`                                                                                                                                                                            |
 
 **Module system**: every part of the framework is a module declared with `defineModule`
 (`packages/common/module/define-module.ts`): the contracts it declares, its providers (drivers) by name, its services,
@@ -316,21 +320,21 @@ useful to library users directly. Helpers internal to a single module go in that
 The database module (`@appweaver/data`), built on Prisma, with `@prisma/client` as a peer dependency. Its `setup`
 loads the resources of the application, then the `resources` of the modules.
 
-| Module        | Purpose                                                                                                                                                                                    |
-|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                 |
-| `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                   |
-| `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                          |
-| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                         |
-| `storage/`    | `FileService`, the File model and the image config                                                                                                                                         |
-| `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                        |
-| `export/`     | `ExportService` (CSV)                                                                                                                                                                      |
-| `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                             |
+| Module        | Purpose                                                                                                                                                                                      |
+|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                   |
+| `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                     |
+| `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                            |
+| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                           |
+| `storage/`    | `FileService`, the File model and the image config                                                                                                                                           |
+| `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                          |
+| `export/`     | `ExportService` (CSV)                                                                                                                                                                        |
+| `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                               |
 | `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |
-| `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)          |
-| `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                               |
-| `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                 |
-| `prisma/`     | The generated Prisma schema, client and migration of the framework models                                                                                                                  |
+| `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)            |
+| `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                                 |
+| `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                   |
+| `prisma/`     | The generated Prisma schema, client and migration of the framework models                                                                                                                    |
 
 **Data development scripts** (run from `packages/data`):
 
@@ -359,7 +363,7 @@ The `appweaver.json` of `packages/data` (never published) lists every framework 
 (`keepsTable` of `data/database/database-config.ts`), so `npm run generate` emits every framework model whatever the
 environment.
 
-A stale `prisma/client` makes Prisma reject writes with a misleading "Unknown argument" naming an *unrelated* field
+A stale `prisma/client` makes Prisma reject writes with a misleading "Unknown argument" naming an _unrelated_ field
 (usually `createdById`) — suspect regeneration before the calling code.
 
 `weaver generate` runs from the built `node_modules/@appweaver/cli`, and the model files of `data` import the built
@@ -389,7 +393,7 @@ the resource routes of the application (`RESOURCE_ROUTES_PATTERN`), then the `we
 | `timeseries/` | The time series routes of the models with `series` fields and their schemas                                                                                                                   |
 | `template/`   | The template preview route of development                                                                                                                                                     |
 | `telemetry/`  | The OpenTelemetry server spans and metrics of the requests (`registerHttpTelemetry`, `requestSpan`) and their `telemetry.http` config                                                         |
-| `audit/`      | The audit log of the requests (`registerAuditHooks`, `auditRequestScope`) and its `audit` keys, the application exposing the audit models with routes of its own                             |
+| `audit/`      | The audit log of the requests (`registerAuditHooks`, `auditRequestScope`) and its `audit` keys, the application exposing the audit models with routes of its own                              |
 | `types/`      | The `Server` and `Router` types, the Fastify extensions and the HTTP auth types                                                                                                               |
 
 ### Driver packages
@@ -399,15 +403,15 @@ when it has one, its `config.ts` section. The library a driver wraps is a depend
 installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` calls the REST API of Twilio with `fetch`, without
 the Twilio SDK.
 
-| Package                 | Driver                     | Provider                        | Config                          |
-|-------------------------|----------------------------|---------------------------------|---------------------------------|
-| `@appweaver/redis`      | `RedisMemory`, `RedisPubSub` | `redis` (`Memory`, `PubSub`)  | `redisConfig` (`memory.redis`), `redisPubSubConfig` (`pubsub.redis`) |
-| `@appweaver/bullmq`     | `BullQueue`                | `bullmq` (`Queue`)              | — (requires `@appweaver/redis`) |
-| `@appweaver/cron`       | `CronScheduler`            | `cron` (`Scheduler`)            | —                               |
-| `@appweaver/nodemailer` | `SmtpMailer`               | `smtp` (`Mailer`)               | `smtpConfig` (`mailer.smtp`)    |
-| `@appweaver/twilio`     | `TwilioSms`                | `twilio` (`SmsSender`)          | `twilioConfig` (`sms.twilio`)   |
-| `@appweaver/handlebars` | `HandlebarsTemplateEngine` | `handlebars` (`TemplateEngine`) | —                               |
-| `@appweaver/sharp`      | `SharpImageProcessor`      | `sharp` (`ImageProcessor`)      | —                               |
+| Package                 | Driver                       | Provider                        | Config                                                               |
+|-------------------------|------------------------------|---------------------------------|----------------------------------------------------------------------|
+| `@appweaver/redis`      | `RedisMemory`, `RedisPubSub` | `redis` (`Memory`, `PubSub`)    | `redisConfig` (`memory.redis`), `redisPubSubConfig` (`pubsub.redis`) |
+| `@appweaver/bullmq`     | `BullQueue`                  | `bullmq` (`Queue`)              | — (requires `@appweaver/redis`)                                      |
+| `@appweaver/cron`       | `CronScheduler`              | `cron` (`Scheduler`)            | —                                                                    |
+| `@appweaver/nodemailer` | `SmtpMailer`                 | `smtp` (`Mailer`)               | `smtpConfig` (`mailer.smtp`)                                         |
+| `@appweaver/twilio`     | `TwilioSms`                  | `twilio` (`SmsSender`)          | `twilioConfig` (`sms.twilio`)                                        |
+| `@appweaver/handlebars` | `HandlebarsTemplateEngine`   | `handlebars` (`TemplateEngine`) | —                                                                    |
+| `@appweaver/sharp`      | `SharpImageProcessor`        | `sharp` (`ImageProcessor`)      | —                                                                    |
 
 ### `packages/opentelemetry`
 
@@ -437,21 +441,21 @@ resource events of the models whose `createRoutes` sets `events`, calls the acti
 `createStream`. Nothing is exposed unless declared. Every message of a channel goes through the `PubSub` contract of
 core (`memory`, or `redis` of `@appweaver/redis` to reach every instance), while the `Events` stay in the process.
 
-| File                          | Purpose                                                                                                     |
-|-------------------------------|-------------------------------------------------------------------------------------------------------------|
-| `config.ts`                   | The `realtime` section: the routes, the transports, the tickets, the limits                                 |
-| `channel.ts`, `action.ts`     | `createChannel` and `createRealtimeAction`, defined in the context under their symbols                      |
+| File                          | Purpose                                                                                                                                                      |
+|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `config.ts`                   | The `realtime` section: the routes, the transports, the tickets, the limits                                                                                  |
+| `channel.ts`, `action.ts`     | `createChannel` and `createRealtimeAction`, defined in the context under their symbols                                                                       |
 | `gateway/realtime-gateway.ts` | `RealtimeGateway`: the connections and their subscriptions, the delivery checked per user, the actions, and the bridge of the resource events to the pub/sub |
-| `gateway/ticket-service.ts`   | `TicketService`: the one-time tickets of the connections, kept in the `Memory`                              |
-| `transport/`                  | `SseConnection` and `WsConnection`, the transports of a `RealtimeConnection`                                |
-| `web/realtime-routes.ts`      | The web part: the WebSocket plugin and the ticket, events, ws and actions routes                            |
-| `web/realtime-spec.ts`        | The `x-appweaver-realtime` extension of the OpenAPI document (`registerSpecExtension` of web)               |
-| `stream/create-stream.ts`     | `createStream`, the streams of a key, defined in the context under their symbol                             |
-| `stream/stream-instance.ts`   | `StreamInstance`: the sequence, the frames encoded once, the replay, the coalescing, the slow subscribers   |
-| `stream/stream-hub.ts`        | `StreamHub`: the streams of the instance, the streaming actions, and the relay between the instances        |
-| `gateway/connection-sink.ts`  | `ConnectionSink`, a subscriber of a stream writing to a connection; `transport/response-sink.ts` over HTTP  |
-| `gateway/action-call.ts`      | `ActionCall`: a call with a stream or an input, kept by the gateway until it ends, ended on a user change   |
-| `stream/input-stream.ts`      | `InputStream`: the chunks a client streams to an action, read as an async iterable, paced by credits        |
+| `gateway/ticket-service.ts`   | `TicketService`: the one-time tickets of the connections, kept in the `Memory`                                                                               |
+| `transport/`                  | `SseConnection` and `WsConnection`, the transports of a `RealtimeConnection`                                                                                 |
+| `web/realtime-routes.ts`      | The web part: the WebSocket plugin and the ticket, events, ws and actions routes                                                                             |
+| `web/realtime-spec.ts`        | The `x-appweaver-realtime` extension of the OpenAPI document (`registerSpecExtension` of web)                                                                |
+| `stream/create-stream.ts`     | `createStream`, the streams of a key, defined in the context under their symbol                                                                              |
+| `stream/stream-instance.ts`   | `StreamInstance`: the sequence, the frames encoded once, the replay, the coalescing, the slow subscribers                                                    |
+| `stream/stream-hub.ts`        | `StreamHub`: the streams of the instance, the streaming actions, and the relay between the instances                                                         |
+| `gateway/connection-sink.ts`  | `ConnectionSink`, a subscriber of a stream writing to a connection; `transport/response-sink.ts` over HTTP                                                   |
+| `gateway/action-call.ts`      | `ActionCall`: a call with a stream or an input, kept by the gateway until it ends, ended on a user change                                                    |
+| `stream/input-stream.ts`      | `InputStream`: the chunks a client streams to an action, read as an async iterable, paced by credits                                                         |
 
 A change of a user of the auth model reaches their connections on every instance through the pub/sub: a logout, a
 disabling or a deletion closes them (`revoke`), any other change loads the user again and removes the subscriptions it
@@ -494,14 +498,14 @@ are `AiDriver` providers of driver modules, a contract no module declares, so `l
 every installed driver is usable at once. The `mock` driver is built in, `registerAiDriver` registers one without a
 module.
 
-| File                       | Purpose                                                                                      |
-|----------------------------|----------------------------------------------------------------------------------------------|
-| `config.ts`, `types.ts`    | The `ai` section (endpoints are a record of objects), the messages, requests and stream parts |
-| `driver/`                  | `AiDriver`, the presets, `ModelRegistry` and the `mock` driver                               |
-| `service/ai-service.ts`    | `AiService`: one step loop (`run`, `steps`) serving generate and stream, objects, the queue  |
-| `service/`                 | `AiStream`, `AiObjectStream` and the prompt types                                            |
-| `tools/create-tool.ts`     | `createAiTool`, registered by name for the queued prompts                                    |
-| `utils/`                   | Partial JSON, SSE and stream writer helpers, similarity, the `gen_ai` telemetry               |
+| File                    | Purpose                                                                                       |
+|-------------------------|-----------------------------------------------------------------------------------------------|
+| `config.ts`, `types.ts` | The `ai` section (endpoints are a record of objects), the messages, requests and stream parts |
+| `driver/`               | `AiDriver`, the presets, `ModelRegistry` and the `mock` driver                                |
+| `service/ai-service.ts` | `AiService`: one step loop (`run`, `steps`) serving generate and stream, objects, the queue   |
+| `service/`              | `AiStream`, `AiObjectStream` and the prompt types                                             |
+| `tools/create-tool.ts`  | `createAiTool`, registered by name for the queued prompts                                     |
+| `utils/`                | Partial JSON, SSE and stream writer helpers, similarity, the `gen_ai` telemetry               |
 
 A capability the model lacks fails before the request with `AI_CAPABILITY_UNSUPPORTED`. `generateQueued` waits with
 `JobResults` of core, `streamQueued` relays the worker's parts on `ai:stream:<id>` of the `PubSub`. A driver of another
@@ -593,7 +597,7 @@ The package exposes a `weaver-client` CLI binary. See **Section 6** for the full
 | `utils/problem-util.ts`         | Inlines the error codes of every error response, names `ErrorCode`   |
 | `clients/fetch-client.ts`       | `FetchClient` base class with auth/middleware                        |
 | `clients/modules/`              | `ResourceClient`, `AuthClient`, `AccountClient`, `RealtimeClient`... |
-| `utils/realtime-util.ts`        | The `RealtimeModuleType` of the `x-appweaver-realtime` extension      |
+| `utils/realtime-util.ts`        | The `RealtimeModuleType` of the `x-appweaver-realtime` extension     |
 | `errors/client-error.ts`        | `ClientError` with the HTTP status, error code and problem details   |
 | `constants.ts`                  | OpenAPI extension keys and operation/type mapping tables             |
 
@@ -631,21 +635,21 @@ exported as `@appweaver/create/scaffold`, which `weaver module add|remove` of `p
 project, so both apply the same templates. `@appweaver/cli` depends on `@appweaver/create` at its exact version
 (`tools/copy-packages.js` pins the `@appweaver/*` dependencies of the published manifests).
 
-| Path                                | Purpose                                                                                                              |
-|-------------------------------------|----------------------------------------------------------------------------------------------------------------------|
-| `create.ts`                         | CLI entry point: the project program (options, module selection, agent files, installation) and the `module` program |
-| `scaffold/create-module-package.ts` | `createModulePackage` and `moduleShortName`, a module package from `templates/module-package/`                       |
-| `scaffold/modules.ts`               | The module catalog: packages, requirements, `appweaver.json` values when enabled / disabled                          |
-| `scaffold/apply-modules.ts`         | `enableModules` / `disableModules`, and the integrations between two modules                                         |
-| `scaffold/create-project.ts`        | The base template, the disabled modules' config, then `enableModules`                                                |
-| `scaffold/load-project.ts`          | Reads an existing project and its enabled modules (from its packages or marker files)                                |
-| `scaffold/project-files.ts`         | `ProjectFiles`, staging the writes and deletions until `commit` (dry runs print them)                                |
-| `scaffold/compose-util.ts`          | Adds and removes the Redis service of `docker-compose.yml` with the `yaml` document API                              |
-| `templates/base/`                   | The minimal core application every module is added to                                                                |
-| `templates/modules/<name>/`         | The files of a module, deleted when it is removed                                                                    |
+| Path                                | Purpose                                                                                                                                                  |
+|-------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `create.ts`                         | CLI entry point: the project program (options, module selection, agent files, installation) and the `module` program                                     |
+| `scaffold/create-module-package.ts` | `createModulePackage` and `moduleShortName`, a module package from `templates/module-package/`                                                           |
+| `scaffold/modules.ts`               | The module catalog: packages, requirements, `appweaver.json` values when enabled / disabled                                                              |
+| `scaffold/apply-modules.ts`         | `enableModules` / `disableModules`, and the integrations between two modules                                                                             |
+| `scaffold/create-project.ts`        | The base template, the disabled modules' config, then `enableModules`                                                                                    |
+| `scaffold/load-project.ts`          | Reads an existing project and its enabled modules (from its packages or marker files)                                                                    |
+| `scaffold/project-files.ts`         | `ProjectFiles`, staging the writes and deletions until `commit` (dry runs print them)                                                                    |
+| `scaffold/compose-util.ts`          | Adds and removes the Redis service of `docker-compose.yml` with the `yaml` document API                                                                  |
+| `templates/base/`                   | The minimal core application every module is added to                                                                                                    |
+| `templates/modules/<name>/`         | The files of a module, deleted when it is removed                                                                                                        |
 | `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `mcp+templates` hold the account templates and the MCP sign-in pages) |
-| `templates/translations/en.json`    | The English texts of the scaffolded templates, merged into `locales/en.json` with the mailer                         |
-| `templates/module-package/`         | The files of every module package (`common/`), and those of each contract (`storage/`, `mailer/`, `sms/`, `none/`)   |
+| `templates/translations/en.json`    | The English texts of the scaffolded templates, merged into `locales/en.json` with the mailer                                                             |
+| `templates/module-package/`         | The files of every module package (`common/`), and those of each contract (`storage/`, `mailer/`, `sms/`, `none/`)                                       |
 
 **Module packages**: `create-appweaver module <package> [description] [--contract storage|mailer|sms|none] [-o dir]`
 (selected by `module` as the first argument) creates a package in `-o` (by default the package name without its scope)
@@ -821,7 +825,7 @@ models of a module package whose declaration files already augment `ResourceRegi
 Apply pending database migrations (production / CI).
 
 ```
-weaver migrate [--no-setup] [--dry-run]
+weaver migrate [--no-setup] [--fix-checksums] [--dry-run]
 ```
 
 Executes `prisma migrate deploy` with `database.migrationUrl` (`migrationUrl()` of `@appweaver/data/config`, the `url`
@@ -829,7 +833,12 @@ of `prisma.config.ts`), or `database.url` when not set. On PostgreSQL it then ru
 `@appweaver/data/internal` with the same URL, setting up the TimescaleDB hypertables and the PostGIS geometry triggers,
 which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
 in place runs no DDL, and one finding them out of date fails with `CONFIGURATION_INVALID` (`isPrivilegeError`).
-`--no-setup` skips the setup.
+`--no-setup` skips the setup. Between the two it applies the SQL migrations (`cli/migrate/sql-migrations.ts`,
+`runSqlMigrations` of `@appweaver/data/internal`, `data/sql-migration/`): the files of `database.sqlDirPath` and of the
+`sql` directories of the module manifests, `<version>_<name>[.<database>].sql` and the repeatable `functions/`,
+`views/` and `triggers/`, recorded in the `SqlMigration` model (`_sql_migrations`, pruned without a directory), a
+versioned file changed after it was applied failing unless `--fix-checksums` (D22 of `PLAN-v3.md`). `weaver test
+setup|reset` and `weaver migration reset` apply them after the reset.
 
 Prisma has no dry run of `migrate deploy`, so `--dry-run` (`migrate/plan-migrations.ts`) parses the pending migrations
 from the output of `prisma migrate status` (all the migrations of `DATABASE_MIGRATIONS_DIR_PATH` on `P1003`, a database
@@ -849,10 +858,13 @@ Database migration commands for development.
 Create a new database migration.
 
 ```
-weaver migration new <name> [--create-only]
+weaver migration new <name> [--sql] [--database <type>] [--create-only]
 ```
 
-Executes `prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
+With `--sql`, creates the SQL migration `<timestamp>_<name>[.<database>].sql` in `database.sqlDirPath` instead.
+Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created
+(`checkSqlDrops` of `migration/check-migration.ts`, which `weaver migration check` runs too), then executes
+`prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
 applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
 
 #### `weaver migration check`
@@ -1241,7 +1253,10 @@ weaver-client generate ./openapi.json --output-path ./generated/client.ts
 // 3. Use the generated client
 import { createClient } from './generated/client';
 
-const client = createClient({ baseUrl: 'http://localhost:5000', auth: { apiKey: 'myApiKey' } });
+const client = createClient({
+  baseUrl: 'http://localhost:5000',
+  auth: { apiKey: 'myApiKey' }
+});
 const users = await client.user.query({ filter: { enabled: true } });
 ```
 
@@ -1387,7 +1402,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
 | `sample/inbox-processor`      | Node    | SQLite + Redis       | A file and API fed BullMQ pipeline with retries, a local module with a watcher service and routes                                                                                                                                                                                                         |
 | `sample/reports-worker`       | Node    | SQLite               | No server: daily reports by cron, archive job, CSV import and report tasks, the health listener                                                                                                                                                                                                           |
 | `sample/loan-calculator`      | Node    | —                    | Core only (no data, no web): a local module, its config, a cached calculator service, `weaver run` tasks                                                                                                                                                                                                  |
-| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Spatial fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                    |
+| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Spatial fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                |
 
 - `reports-worker` (`--add scheduler docker --exclude web`) and `loan-calculator` (`--exclude data web`) show the
   applications without a
@@ -1429,7 +1444,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
 - The load tests of `PLAN-v3.md` are operations of `samples:manage` too, never root scripts: `load` seeds the main model
   of a sample to a size and load-tests it with autocannon, `probe` measures its idle timer wake-ups and memory, and
   `load-summary` prints the reports of `reports/load` as tables (`npm run samples:manage -- load cms-api -- --setup
-  --size 100k`). Each sample holds its load definition in `test/load/load.js`, the scripts are in `tools/load`
+--size 100k`). Each sample holds its load definition in `test/load/load.js`, the scripts are in `tools/load`
   (`tools/load/README.md`). Never run them with `--parallel`.
 - The Node samples build before their end-to-end tests (`pree2e`), since the application loads the compiled `dist/src`.
 - The Bun sample runs its scripts with `bun run`. Bun runs every test file in one process, where the application
@@ -1474,30 +1489,30 @@ This runs the following steps automatically:
    `node ./tools/publish-package.js <package> <version>` (a Node script, since semantic-release runs its commands with
    `cmd.exe` on Windows), every package after the ones it depends on, skipping a version the registry already has, so a
    release failing halfway publishes the remaining packages when run again:
-    ```bash
-    cd packages/common/dist     && npm publish
-    cd packages/core/dist       && npm publish
-    cd packages/ai/dist         && npm publish
-    cd packages/openai/dist     && npm publish
-    cd packages/data/dist       && npm publish
-    cd packages/web/dist        && npm publish
-    cd packages/redis/dist      && npm publish
-    cd packages/bullmq/dist     && npm publish
-    cd packages/cron/dist       && npm publish
-    cd packages/nodemailer/dist && npm publish
-    cd packages/twilio/dist     && npm publish
-    cd packages/opentelemetry/dist && npm publish
-    cd packages/realtime/dist   && npm publish
-    cd packages/mcp/dist        && npm publish
-    cd packages/handlebars/dist && npm publish
-    cd packages/sharp/dist      && npm publish
-    cd packages/skill/dist      && npm publish
-    cd packages/testing/dist    && npm publish
-    cd packages/tooling/dist    && npm publish
-    cd packages/create/dist     && npm publish
-    cd packages/cli/dist        && npm publish
-    cd packages/client/dist     && npm publish
-    ```
+   ```bash
+   cd packages/common/dist     && npm publish
+   cd packages/core/dist       && npm publish
+   cd packages/ai/dist         && npm publish
+   cd packages/openai/dist     && npm publish
+   cd packages/data/dist       && npm publish
+   cd packages/web/dist        && npm publish
+   cd packages/redis/dist      && npm publish
+   cd packages/bullmq/dist     && npm publish
+   cd packages/cron/dist       && npm publish
+   cd packages/nodemailer/dist && npm publish
+   cd packages/twilio/dist     && npm publish
+   cd packages/opentelemetry/dist && npm publish
+   cd packages/realtime/dist   && npm publish
+   cd packages/mcp/dist        && npm publish
+   cd packages/handlebars/dist && npm publish
+   cd packages/sharp/dist      && npm publish
+   cd packages/skill/dist      && npm publish
+   cd packages/testing/dist    && npm publish
+   cd packages/tooling/dist    && npm publish
+   cd packages/create/dist     && npm publish
+   cd packages/cli/dist        && npm publish
+   cd packages/client/dist     && npm publish
+   ```
 8. **Git commit** (`@semantic-release/git`) — commits the updated `package.json` files and `CHANGELOG.md` with a chore
    commit, then tags the release, and `@semantic-release/github` creates the GitHub release,
    without commenting on the released pull requests and issues (`successComment: false`).

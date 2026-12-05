@@ -24,13 +24,13 @@ export default createModel({
 ```
 
 | Spatial field option | Description                                                                                            |
-|------------------|--------------------------------------------------------------------------------------------------------|
-| `type`           | `point`, `multiPoint`, `lineString`, `multiLineString`, `polygon`, `multiPolygon`, or `geometry` (any) |
-| `required`       | Required on creation, `false` makes it nullable (default: `true`, like a scalar)                       |
-| `hidden`         | Left out of the API input and output, the filters and the sorts                                        |
-| `index`          | Index the field for the spatial queries (default: `true`)                                              |
-| `description`    | The description of the field in the OpenAPI specification                                              |
-| `example`        | The example of the field in the OpenAPI specification                                                  |
+|----------------------|--------------------------------------------------------------------------------------------------------|
+| `type`               | `point`, `multiPoint`, `lineString`, `multiLineString`, `polygon`, `multiPolygon`, or `geometry` (any) |
+| `required`           | Required on creation, `false` makes it nullable (default: `true`, like a scalar)                       |
+| `hidden`             | Left out of the API input and output, the filters and the sorts                                        |
+| `index`              | Index the field for the spatial queries (default: `true`)                                              |
+| `description`        | The description of the field in the OpenAPI specification                                              |
+| `example`            | The example of the field in the OpenAPI specification                                                  |
 
 A spatial field takes no name of another field of the model, nor of the names derived from its own: its columns
 (`<field>MinLng`, `<field>MinLat`, `<field>MaxLng`, `<field>MaxLat`, `<field>Geom`) and its `<field>Distance`. Its name
@@ -77,7 +77,9 @@ above its `maxLng` crosses the antimeridian, i.e. `[170, -20, -170, -10]`, as th
 ```ts
 // The stores within 5 km, nearest first
 const { items } = await storeService.query({
-  filter: { location: { _near: { point: { lat: 45.8, lng: 15.97 }, maxDistance: 5000 } } },
+  filter: {
+    location: { _near: { point: { lat: 45.8, lng: 15.97 }, maxDistance: 5000 } }
+  },
   sort: 'location'
 });
 items[0].locationDistance; // 412.7
@@ -162,7 +164,7 @@ sets the triggers up too, after the migrations, as the user of `database.migrati
   before the next start replaces it.
 - Setting a trigger up needs the right to create functions and to own the table. With an application user that can
   only read and write the data (see [database](./database.md#separate-migration-and-application-users)), `weaver
-  migrate` sets them up, and a start finding a trigger out of date fails with `CONFIGURATION_INVALID`, asking to run
+migrate` sets them up, and a start finding a trigger out of date fails with `CONFIGURATION_INVALID`, asking to run
   `weaver migrate`.
 - A model that lost its spatial fields, or a switch to the `database` provider, leaves a trigger doing nothing: drop it
   with `DROP FUNCTION "<table>_geo_sync" CASCADE`.

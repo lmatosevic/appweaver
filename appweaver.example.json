@@ -26,14 +26,24 @@
       "staticEnabled": true,
       "staticDirPath": "./public",
       "staticRoutePrefix": "/public",
-      "staticResponseHeaders": [
-        "Content-Security-Policy: script-src 'self'"
-      ],
+      "staticResponseHeaders": ["Content-Security-Policy: script-src 'self'"],
       "staticMaxAge": "30d",
       "trustProxy": true,
       "requestLoggingEnabled": false,
       "errorDatabaseMessageEnabled": false,
-      "errorResponseMaxCount": 20
+      "errorResponseMaxCount": 20,
+      "compression": {
+        "enabled": true,
+        "threshold": "1KB",
+        "encodings": ["zstd", "gzip"],
+        "levels": {
+          "zstd": 3,
+          "br": 4,
+          "gzip": 6
+        },
+        "syncThreshold": "64KB",
+        "respectNoTransform": true
+      }
     },
     "log": {
       "level": "info",
@@ -136,6 +146,10 @@
         "twoFactor": {
           "enabled": false,
           "forced": false,
+          "forcedRoles": [],
+          "gracePeriod": "7d",
+          "forcedSince": "2026-12-01T00:00:00.000Z",
+          "resetRoles": ["Admin"],
           "challengeTtl": 300000,
           "methods": ["Email", "Sms", "Totp"],
           "defaultMethod": "Email",
@@ -146,6 +160,12 @@
             "count": 10,
             "length": 16,
             "notifyOnUse": true
+          },
+          "rememberDevice": {
+            "enabled": false,
+            "ttl": "30d",
+            "maxDevices": 10,
+            "rotate": true
           },
           "totp": {
             "issuer": "Appweaver",
@@ -284,6 +304,7 @@
       "schemaPath": "./database/schema.prisma",
       "migrationsDirPath": "./database/migrations",
       "seedersDirPath": "./database/seeders",
+      "sqlDirPath": "./database/sql",
       "clientOutputDirPath": "./database/client",
       "transactionMaxWait": 2000,
       "transactionTimeout": 5000,
@@ -322,6 +343,8 @@
       "flushInterval": "1s",
       "batchSize": 100,
       "maxBuffer": 10000,
+      "writeVia": "direct",
+      "writeWorker": true,
       "excludeModels": [],
       "excludeActions": [],
       "excludePaths": [],
@@ -343,6 +366,10 @@
       },
       "custom": {
         "enabled": true
+      },
+      "routes": {
+        "enabled": false,
+        "roles": ["Admin"]
       }
     },
     "memory": {
@@ -565,6 +592,7 @@
         "realtime": true,
         "ai": true,
         "mcp": true,
+        "audit": true,
         "fetch": true
       }
     },

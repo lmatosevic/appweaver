@@ -5,7 +5,8 @@ import {
   Model,
   resourceModelProps,
   SchemaNode,
-  schemaNode
+  schemaNode,
+  withViews
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { injectAll } from '@appweaver/core';
@@ -16,7 +17,7 @@ export default fastifyPlugin((server: Server) => {
   const usedSchemas = new Set<SchemaNode>();
 
   // Add all resource models schemas
-  for (const model of context.resource.models.values()) {
+  for (const model of withViews(context.resource.models.values())) {
     for (const [suffix, property] of Object.entries(resourceModelProps)) {
       const modelName = `${model.name}${suffix}`;
       const modelSchema = schemaNode(model[property]).$defs[modelName];

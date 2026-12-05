@@ -29,9 +29,7 @@ cases apart by their `code` instead of parsing messages:
   ],
   "details": {
     "model": "User",
-    "fields": [
-      "email"
-    ]
+    "fields": ["email"]
   }
 }
 ```
@@ -102,7 +100,7 @@ their prefix:
 | `LocaleError`        | `@appweaver/common` | `LOCALE_`        | The locale service: an unreadable file or an invalid message                             |
 | `LockError`          | `@appweaver/common` | `LOCK_`          | A lock that could not be acquired                                                        |
 | `TimeSeriesError`    | `@appweaver/common` | `TIMESERIES_`    | The time series service and stores: invalid points and queries                           |
-| `SpatialError`       | `@appweaver/common` | `SPATIAL_`       | The spatial fields: invalid geometries and spatial filters                                   |
+| `SpatialError`       | `@appweaver/common` | `SPATIAL_`       | The spatial fields: invalid geometries and spatial filters                               |
 | `RealtimeError`      | `@appweaver/common` | `REALTIME_`      | The realtime connections: tickets, subscriptions, actions, streams and limits            |
 | `AiError`            | `@appweaver/common` | `AI_`            | The AI models: unknown models, missing capabilities, provider failures, invalid objects  |
 | `McpError`           | `@appweaver/common` | `MCP_`           | The MCP server: denied origins, invalid tool inputs, results too large, rate limits      |
@@ -111,7 +109,10 @@ their prefix:
 import { ErrorCode } from '@appweaver/common';
 import { ResourceError } from '@appweaver/common';
 
-throw new ResourceError(ErrorCode.ResourceNotFound, 'Order not found', { model: 'Order', id });
+throw new ResourceError(ErrorCode.ResourceNotFound, 'Order not found', {
+  model: 'Order',
+  id
+});
 ```
 
 The constructor takes the code, the message, the `details` (typed per code by `ErrorDetailsMap`, optional for the codes
@@ -162,6 +163,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `RESOURCE_INVALID_AGGREGATE`                | 400    | Invalid aggregation                      |
 | `RESOURCE_INVALID_CURSOR`                   | 400    | Invalid pagination cursor                |
 | `RESOURCE_OFFSET_TOO_LARGE`                 | 400    | Page offset too large                    |
+| `RESOURCE_PRECONDITION_FAILED` | 412 | Resource changed since it was read |
 | `RESOURCE_INVALID_QUERY_PARAMETER`          | 400    | Invalid query parameter                  |
 | `RESOURCE_INVALID_RELATION`                 | 400    | Invalid relation                         |
 | `RESOURCE_DELETE_RESTRICTED`                | 409    | Delete restricted                        |
@@ -300,9 +302,19 @@ export default createService({
   modelName: 'Position',
   beforeCreate: (data) => {
     if (data.salaryMin > data.salaryMax) {
-      throw new RequestError(ErrorCode.ValidationFailed, 'salaryMin cannot exceed salaryMax', {
-        errors: [{ field: 'salaryMin', rule: 'max', message: 'cannot exceed salaryMax' }]
-      });
+      throw new RequestError(
+        ErrorCode.ValidationFailed,
+        'salaryMin cannot exceed salaryMax',
+        {
+          errors: [
+            {
+              field: 'salaryMin',
+              rule: 'max',
+              message: 'cannot exceed salaryMax'
+            }
+          ]
+        }
+      );
     }
   }
 });
@@ -311,10 +323,14 @@ export const policy = createPolicy({
   modelName: 'User',
   writeRestrictions: (user, data, action) => {
     if (user && data.id !== user.id) {
-      throw new ResourceError(ErrorCode.ResourceForbidden, 'Only the own profile can be changed', {
-        model: 'User',
-        action
-      });
+      throw new ResourceError(
+        ErrorCode.ResourceForbidden,
+        'Only the own profile can be changed',
+        {
+          model: 'User',
+          action
+        }
+      );
     }
     return null;
   }
@@ -359,9 +375,13 @@ export const ShopErrors = defineErrors({
 import { ApplicationError } from '@appweaver/common';
 import { ShopErrors } from '@/errors';
 
-throw new ApplicationError(ShopErrors.OutOfStock, `Only ${product.stock} left of ${product.name}`, {
-  productId: product.id
-});
+throw new ApplicationError(
+  ShopErrors.OutOfStock,
+  `Only ${product.stock} left of ${product.name}`,
+  {
+    productId: product.id
+  }
+);
 ```
 
 A name not in PascalCase, a name or a code of the framework, one registered again with another mapping, or a status
@@ -383,14 +403,22 @@ import { errorResponses, registerRoute } from '@appweaver/web';
 import { ShopErrors } from '@/errors';
 
 registerRoute((router) => {
-  router.post('/checkout', {
-    schema: {
-      response: {
-        201: Type.Ref('OrderSingle'),
-        ...errorResponses(ShopErrors.OutOfStock, ShopErrors.CouponInvalid, ErrorCode.ResourceNotFound)
+  router.post(
+    '/checkout',
+    {
+      schema: {
+        response: {
+          201: Type.Ref('OrderSingle'),
+          ...errorResponses(
+            ShopErrors.OutOfStock,
+            ShopErrors.CouponInvalid,
+            ErrorCode.ResourceNotFound
+          )
+        }
       }
-    }
-  }, handler);
+    },
+    handler
+  );
 });
 ```
 

@@ -14,30 +14,32 @@ startup.
 
 ## Contents
 
-| Section                                                                     | CR           | Affects                          | Status  |
-|-----------------------------------------------------------------------------|--------------|----------------------------------|---------|
-| [1. Before you start](#1-before-you-start)                                  | -            | Everyone                         | pending |
-| [2. The project config](#2-the-project-config)                              | V3-TOOL-01   | Every project                    | done    |
-| [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)         | V3-TOOL-05   | Every scaffolded project         | done    |
-| [4. TypeBox 1.x](#4-typebox-1x)                                             | V3-TOOL-06   | Schemas, config sections, routes | done    |
-| [5. Durations and sizes](#5-durations-and-sizes)                            | V3-CONV-01   | `appweaver.json`, `.env`         | done    |
-| [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)         | V3-CONV-02   | `createRoutes`, bulk env flags   | done    |
-| [7. Maintenance jobs](#7-maintenance-jobs)                                  | V3-CONV-03   | Retention and pruning keys       | done    |
-| [8. Secure defaults](#8-secure-defaults)                                    | V3-CONV-04   | JWT, redirects, CORS, body size  | done    |
-| [9. `database.keepTables`](#9-databasekeeptables)                           | V3-CONV-05   | `KEEP_DATABASE_TABLE` keys       | done    |
-| [10. Total count and offsets](#10-total-count-and-offsets)                  | V3-CONV-06   | `query` clients                  | done    |
-| [11. Aggregates](#11-aggregates)                                            | V3-CONV-07   | `aggregate` clients              | done    |
-| [12. Full names instead of abbreviations](#12-full-names-instead-of-abbreviations) | V3-CONV-08 | Config, routes, codes, types | done    |
-| [13. Duplicate models, services, policies and routes](#13-duplicate-models-services-policies-and-routes) | V3-DATA-01 | Projects redefining a framework model | pending |
-| [14. The system context of the application's own calls](#14-the-system-context-of-the-applications-own-calls) | V3-DATA-06 | Policies | pending |
-| [15. Cache scopes](#15-cache-scopes)                                        | V3-WEB-01    | `cache` of the routes            | pending |
-| [16. Forced 2FA](#16-forced-2fa)                                            | V3-WEB-02    | `forced` of the 2FA config       | pending |
-| [17. Generated client](#17-generated-client)                                | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output | pending |
-| [18. OAuth2 sign-in and unverified emails](#18-oauth2-sign-in-and-unverified-emails) | V3-SEC-05 | OAuth2 providers           | done    |
-| [19. Changes already released in 2.10.1](#19-changes-already-released-in-2101) | V3-SEC-01..04 | Filters, body size, CSV export | done |
-| [20. Smaller API changes](#20-smaller-api-changes)                          | per CR       | The utilities named              | done    |
-| [20b. Array environment variables](#20b-array-environment-variables)       | V3-COMMON-01 | Array keys set in `.env`         | done    |
-| [21. The skill package](#21-the-skill-package)                              | V3-TOOL-08   | Projects with agent files        | done    |
+| Section                                                                                                              | CR                         | Affects                                     | Status  |
+|----------------------------------------------------------------------------------------------------------------------|----------------------------|---------------------------------------------|---------|
+| [1. Before you start](#1-before-you-start)                                                                           | -                          | Everyone                                    | pending |
+| [2. The project config](#2-the-project-config)                                                                       | V3-TOOL-01                 | Every project                               | done    |
+| [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)                                                  | V3-TOOL-05                 | Every scaffolded project                    | done    |
+| [4. TypeBox 1.x](#4-typebox-1x)                                                                                      | V3-TOOL-06                 | Schemas, config sections, routes            | done    |
+| [5. Durations and sizes](#5-durations-and-sizes)                                                                     | V3-CONV-01                 | `appweaver.json`, `.env`                    | done    |
+| [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)                                                  | V3-CONV-02                 | `createRoutes`, bulk env flags              | done    |
+| [7. Maintenance jobs](#7-maintenance-jobs)                                                                           | V3-CONV-03                 | Retention and pruning keys                  | done    |
+| [8. Secure defaults](#8-secure-defaults)                                                                             | V3-CONV-04                 | JWT, redirects, CORS, body size             | done    |
+| [9. `database.keepTables`](#9-databasekeeptables)                                                                    | V3-CONV-05                 | `KEEP_DATABASE_TABLE` keys                  | done    |
+| [10. Total count and offsets](#10-total-count-and-offsets)                                                           | V3-CONV-06                 | `query` clients                             | done    |
+| [11. Aggregates](#11-aggregates)                                                                                     | V3-CONV-07                 | `aggregate` clients                         | done    |
+| [12. Full names instead of abbreviations](#12-full-names-instead-of-abbreviations)                                   | V3-CONV-08                 | Config, routes, codes, types                | done    |
+| [13. Duplicate models, services, policies and routes](#13-duplicate-models-services-policies-and-routes)             | V3-DATA-01                 | Projects redefining a framework model       | done    |
+| [14. The system context of the application's own calls](#14-the-system-context-of-the-applications-own-calls)        | V3-DATA-06                 | Policies                                    | done    |
+| [14b. Included relations follow the policy of their model](#14b-included-relations-follow-the-policy-of-their-model) | V3-DATA-12                 | Relations of models with `readRestrictions` | done    |
+| [15. Cache scopes](#15-cache-scopes)                                                                                 | V3-WEB-01                  | `cache` of the routes                       | done    |
+| [16. Forced 2FA](#16-forced-2fa)                                                                                     | V3-WEB-02                  | `forced` of the 2FA config                  | done    |
+| [16b. Remembered devices](#16b-remembered-devices)                                                                   | V3-WEB-03                  | Applications with 2FA                       | done    |
+| [17. Generated client](#17-generated-client)                                                                         | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output             | pending |
+| [18. OAuth2 sign-in and unverified emails](#18-oauth2-sign-in-and-unverified-emails)                                 | V3-SEC-05                  | OAuth2 providers                            | done    |
+| [19. Changes already released in 2.10.1](#19-changes-already-released-in-2101)                                       | V3-SEC-01..04              | Filters, body size, CSV export              | done    |
+| [20. Smaller API changes](#20-smaller-api-changes)                                                                   | per CR                     | The utilities named                         | done    |
+| [20b. Array environment variables](#20b-array-environment-variables)                                                 | V3-COMMON-01               | Array keys set in `.env`                    | done    |
+| [21. The skill package](#21-the-skill-package)                                                                       | V3-TOOL-08                 | Projects with agent files                   | done    |
 
 Each section follows the same layout: **What changed**, **Who is affected**, **Before**, **After**, **Steps**.
 
@@ -175,20 +177,20 @@ for (const error of check.Errors(value)) console.log(error.instancePath, error.m
 Format.Set('slug', (value) => /^[a-z-]+$/.test(value));
 ```
 
-| 0.34                                                    | 1.x                                                                              |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `@sinclair/typebox`, `/value`, `/compiler`              | `typebox`, `typebox/value`, `typebox/compile`                                    |
-| `Type.Composite(objects, options)`                      | `Composite(objects, options)` of `@appweaver/common`                             |
-| `schema.$id`, `schema.properties`, ... on a `TSchema`   | `schemaNode(schema).$id` (`SchemaNode` of `@appweaver/common`)                   |
-| `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`        | the `Type.Is*` guards (`Type.IsOptional`, `Type.IsUnion`, ...)                   |
-| `TypeCompiler.Compile`, `TypeCheck`                     | `Compile`, `Validator` of `typebox/compile`                                      |
-| `FormatRegistry`                                        | `Format` of `typebox/format` (`Set`, `Get`, `Has`, `Reset`)                      |
-| `Type.Date`, `DateType` of `@appweaver/common`          | removed: a date is `Type.String({ format: 'date-time' })` or `StringDate()`      |
-| `Type.Module(...).Import(name)`                         | `linkSchemas` of `@appweaver/common`, which keeps the references of the models   |
-| an error's `path`, `message` (`Expected integer`)       | `instancePath`, `message` (`must be integer`), at most eight errors by default   |
-| `Value.Parse` applying the defaults and conversions     | `Value.Default`, `Value.Convert` and `Value.Clean`, then `Value.Check`          |
-| `Type.Enum({ a: 'a' })` of an object literal            | `Type.Enum(['a', 'b'])`, typed by its values; a TypeScript `enum` still works    |
-| `removeComputedKeywords` of `@appweaver/common`         | removed: `linkSchemas` leaves no computed keyword                                |
+| 0.34                                                  | 1.x                                                                            |
+|-------------------------------------------------------|--------------------------------------------------------------------------------|
+| `@sinclair/typebox`, `/value`, `/compiler`            | `typebox`, `typebox/value`, `typebox/compile`                                  |
+| `Type.Composite(objects, options)`                    | `Composite(objects, options)` of `@appweaver/common`                           |
+| `schema.$id`, `schema.properties`, ... on a `TSchema` | `schemaNode(schema).$id` (`SchemaNode` of `@appweaver/common`)                 |
+| `Kind`, `OptionalKind`, `TypeGuard`, `KindGuard`      | the `Type.Is*` guards (`Type.IsOptional`, `Type.IsUnion`, ...)                 |
+| `TypeCompiler.Compile`, `TypeCheck`                   | `Compile`, `Validator` of `typebox/compile`                                    |
+| `FormatRegistry`                                      | `Format` of `typebox/format` (`Set`, `Get`, `Has`, `Reset`)                    |
+| `Type.Date`, `DateType` of `@appweaver/common`        | removed: a date is `Type.String({ format: 'date-time' })` or `StringDate()`    |
+| `Type.Module(...).Import(name)`                       | `linkSchemas` of `@appweaver/common`, which keeps the references of the models |
+| an error's `path`, `message` (`Expected integer`)     | `instancePath`, `message` (`must be integer`), at most eight errors by default |
+| `Value.Parse` applying the defaults and conversions   | `Value.Default`, `Value.Convert` and `Value.Clean`, then `Value.Check`         |
+| `Type.Enum({ a: 'a' })` of an object literal          | `Type.Enum(['a', 'b'])`, typed by its values; a TypeScript `enum` still works  |
+| `removeComputedKeywords` of `@appweaver/common`       | removed: `linkSchemas` leaves no computed keyword                              |
 
 The options of a TypeBox type now override the keywords it builds: `Type.Array(items, { ...schema })` keeps the `items`
 of `schema`, so leave the keywords out of the options. `appweaver.schema.json` writes an enum as an `enum` list.
@@ -210,17 +212,17 @@ powers of 1024 (`'64KB'`, `'5MB'`, `'1G'`). In `.env` a number without a unit is
 them as numbers, milliseconds and bytes, and a value that is neither fails the startup naming the key. The units leave
 the key names. The keys in seconds in 2.x change their meaning, with no compatibility mode:
 
-| Key                                           | 2.x                        | 3.0                                       |
-| --------------------------------------------- | -------------------------- | ----------------------------------------- |
-| `security.jwt.expiresIn`                      | seconds (`604800`)         | `'7d'` or `604800000`                     |
-| `security.jwt.refreshExpiresIn`               | seconds (`5184000`)        | `'60d'` or `5184000000`                   |
-| `cors.maxAge`                                 | seconds (`86400`)          | `'1d'` or `86400000`                      |
-| `queue.keepCompletedSeconds`                  | seconds                    | `queue.keepCompleted`, a duration         |
-| `queue.keepFailedSeconds`                     | seconds                    | `queue.keepFailed`, a duration            |
-| `security.oauth2.apple.clientSecretExpiresIn` | seconds (`15552000`)       | `'180d'` or `15552000000`                 |
-| `realtime.streamInputMaxBytes`                | a size string              | `realtime.streamInputMaxSize`, a size     |
-| `replay.maxBytes` of `createStream`, `input.maxBytes` of `createRealtimeAction` | a size string | `maxSize`, bytes or a size string |
-| The retentions of `audit.*`, `timeseries.*` and `storage.versions.maxAge` | `''` when unset | left out when unset; `audit.retention: 0` keeps every entry |
+| Key                                                                             | 2.x                  | 3.0                                                         |
+|---------------------------------------------------------------------------------|----------------------|-------------------------------------------------------------|
+| `security.jwt.expiresIn`                                                        | seconds (`604800`)   | `'7d'` or `604800000`                                       |
+| `security.jwt.refreshExpiresIn`                                                 | seconds (`5184000`)  | `'60d'` or `5184000000`                                     |
+| `cors.maxAge`                                                                   | seconds (`86400`)    | `'1d'` or `86400000`                                        |
+| `queue.keepCompletedSeconds`                                                    | seconds              | `queue.keepCompleted`, a duration                           |
+| `queue.keepFailedSeconds`                                                       | seconds              | `queue.keepFailed`, a duration                              |
+| `security.oauth2.apple.clientSecretExpiresIn`                                   | seconds (`15552000`) | `'180d'` or `15552000000`                                   |
+| `realtime.streamInputMaxBytes`                                                  | a size string        | `realtime.streamInputMaxSize`, a size                       |
+| `replay.maxBytes` of `createStream`, `input.maxBytes` of `createRealtimeAction` | a size string        | `maxSize`, bytes or a size string                           |
+| The retentions of `audit.*`, `timeseries.*` and `storage.versions.maxAge`       | `''` when unset      | left out when unset; `audit.retention: 0` keeps every entry |
 
 The keys already taking milliseconds (the `*Ttl`, `*Timeout`, `*Interval` keys) or a size string keep their values,
 except `M` and `G` without a `B`, which still read as megabytes and gigabytes. The TOTP `period` keeps its integer
@@ -309,13 +311,13 @@ provider, its deletes in batches of `maintenance.batchSize`, instead of a timer 
 no longer deletes) and `softDeletePurge` (the records of a model with `softDelete: { purgeAfter }`). `weaver run
 maintenance <name>` runs one once.
 
-| 2.x                                                                   | 3.0                                                          |
-| --------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `audit.retentionInterval`                                             | `maintenance.jobs.auditRetention.schedule`                   |
-| `timeseries.database.retentionInterval`                               | `maintenance.jobs.timeseriesRetention.schedule`              |
-| `storage.versions.pruneInterval`                                      | `maintenance.jobs.fileVersionsPrune.schedule`                |
-| `audit.retentionWorker: false`, `timeseries.database.retentionWorker: false` | `maintenance.enabled: false` in the instance, or `maintenance.jobs.<name>.enabled: false` |
-| `onReady` and `onDestroy` of `FileService`, the timer of `DatabaseTimeSeries.register` | removed: the jobs run `pruneExpiredVersions` and `purge` |
+| 2.x                                                                                    | 3.0                                                                                       |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| `audit.retentionInterval`                                                              | `maintenance.jobs.auditRetention.schedule`                                                |
+| `timeseries.database.retentionInterval`                                                | `maintenance.jobs.timeseriesRetention.schedule`                                           |
+| `storage.versions.pruneInterval`                                                       | `maintenance.jobs.fileVersionsPrune.schedule`                                             |
+| `audit.retentionWorker: false`, `timeseries.database.retentionWorker: false`           | `maintenance.enabled: false` in the instance, or `maintenance.jobs.<name>.enabled: false` |
+| `onReady` and `onDestroy` of `FileService`, the timer of `DatabaseTimeSeries.register` | removed: the jobs run `pruneExpiredVersions` and `purge`                                  |
 
 **Who is affected**: a project setting one of these keys, or calling `AuditService.purge`,
 `DatabaseTimeSeries.purge` or `FileService.pruneExpiredVersions` from a task of its own.
@@ -343,18 +345,18 @@ instances, the `redis` memory provider makes the lock shared, so one instance ru
 **What changed** (V3-CONV-04, D5, F5, F6, F11, F38, F51): the defaults of the security keys are the ones a production
 deployment needs, and development keeps working without configuration.
 
-| Key                               | 2.x       | 3.0                                                                       |
-|-----------------------------------|-----------|---------------------------------------------------------------------------|
-| `security.jwt.expiresIn`          | `7d`      | `15m`                                                                     |
-| `security.jwt.refreshExpiresIn`   | `60d`     | `30d`, a refresh token used once, a reused one signing the user out       |
-| `security.jwt.autoGenerateKeys`   | `true`    | `true` in `dev`, `local` and `test` only, a startup failure otherwise     |
-| `security.jwt.secret`             | any       | 32 characters or more                                                     |
-| `security.allowedRedirectHosts`   | `['*']`   | the host of `app.hostname`                                                |
-| `cors.origin`                     | `['*']`   | `['*']`, with a warning at startup outside development                    |
-| `server.jsonBodyMaxSize`          | `10MB`    | `1MB`, the uploads limited by the `maxSize` of their file fields          |
-| `resource.filterMaxConditions`    | `1000`    | `100`                                                                     |
-| `resource.filterMaxDepth`         | `10`      | `5`                                                                       |
-| `resource.filterMaxListValues`    | `2000`    | `1000`                                                                    |
+| Key                             | 2.x     | 3.0                                                                   |
+|---------------------------------|---------|-----------------------------------------------------------------------|
+| `security.jwt.expiresIn`        | `7d`    | `15m`                                                                 |
+| `security.jwt.refreshExpiresIn` | `60d`   | `30d`, a refresh token used once, a reused one signing the user out   |
+| `security.jwt.autoGenerateKeys` | `true`  | `true` in `dev`, `local` and `test` only, a startup failure otherwise |
+| `security.jwt.secret`           | any     | 32 characters or more                                                 |
+| `security.allowedRedirectHosts` | `['*']` | the host of `app.hostname`                                            |
+| `cors.origin`                   | `['*']` | `['*']`, with a warning at startup outside development                |
+| `server.jsonBodyMaxSize`        | `10MB`  | `1MB`, the uploads limited by the `maxSize` of their file fields      |
+| `resource.filterMaxConditions`  | `1000`  | `100`                                                                 |
+| `resource.filterMaxDepth`       | `10`    | `5`                                                                   |
+| `resource.filterMaxListValues`  | `2000`  | `1000`                                                                |
 
 A refresh token carries an ID (`jti`): `POST /auth/refresh` takes it once, keeping it in the `Memory` provider until
 it expires, and answers a new pair. A refresh token presented again answers `401 AUTH_REFRESH_TOKEN_REUSED` and signs
@@ -392,13 +394,13 @@ one list of model names, `database.keepTables`.
 
 **Who is affected**: projects setting one of the removed keys.
 
-| Removed key (2.x)                                        | Name in `database.keepTables` (3.0)            |
-|----------------------------------------------------------|------------------------------------------------|
-| `security.apiKey.keepDatabaseTable`                      | `ApiKey`                                       |
-| `security.store.keepDatabaseTable`                       | `OneTimeToken`                                 |
-| `security.oauth2.connectedAccountsKeepDatabaseTable`     | `ConnectedAccount`                             |
-| `security.account.2fa.keepDatabaseTable`                 | `TwoFactorMethod` (with `TwoFactorRecoveryCode`) |
-| `audit.keepDatabaseTable`                                | `AuditLog` (with `AuditChange`)                |
+| Removed key (2.x)                                    | Name in `database.keepTables` (3.0)              |
+|------------------------------------------------------|--------------------------------------------------|
+| `security.apiKey.keepDatabaseTable`                  | `ApiKey`                                         |
+| `security.store.keepDatabaseTable`                   | `OneTimeToken`                                   |
+| `security.oauth2.connectedAccountsKeepDatabaseTable` | `ConnectedAccount`                               |
+| `security.account.2fa.keepDatabaseTable`             | `TwoFactorMethod` (with `TwoFactorRecoveryCode`) |
+| `audit.keepDatabaseTable`                            | `AuditLog` (with `AuditChange`)                  |
 
 **Before**: `{ "security": { "apiKey": { "keepDatabaseTable": true } }, "audit": { "keepDatabaseTable": true } }`
 
@@ -430,14 +432,14 @@ database is known to answer them fast.
 **What changed** (V3-CONV-07, D10, F20): `aggregate` runs one SQL statement grouping the records by period, instead of
 one query per period. Its range and periods are explicit:
 
-| Option          | 2.x                                                     | 3.0                                                        |
-|-----------------|---------------------------------------------------------|------------------------------------------------------------|
-| `from`, `to`    | the last 7 days without them                            | every record of the filter without them                    |
-| periods         | always, a unit derived from the range length            | only with `interval`, `items: []` without                  |
-| `step`          | a number of the derived unit (or of seconds)            | removed: `interval`, an amount and a unit (`'1d'`, `'3mo'`) |
-| `safeIncrement` | the derived unit (`true`) or seconds (`false`)          | removed: `s`, `m`, `h` are exact, `d` and longer calendar  |
-| `items[].date`  | the median of the period (its start for one unit)       | the start of the period                                    |
-| periods         | unbounded                                               | at most `resource.aggregateMaxPeriods` (1000)              |
+| Option          | 2.x                                               | 3.0                                                         |
+|-----------------|---------------------------------------------------|-------------------------------------------------------------|
+| `from`, `to`    | the last 7 days without them                      | every record of the filter without them                     |
+| periods         | always, a unit derived from the range length      | only with `interval`, `items: []` without                   |
+| `step`          | a number of the derived unit (or of seconds)      | removed: `interval`, an amount and a unit (`'1d'`, `'3mo'`) |
+| `safeIncrement` | the derived unit (`true`) or seconds (`false`)    | removed: `s`, `m`, `h` are exact, `d` and longer calendar   |
+| `items[].date`  | the median of the period (its start for one unit) | the start of the period                                     |
+| periods         | unbounded                                         | at most `resource.aggregateMaxPeriods` (1000)               |
 
 Without `from`, the periods of an `interval` start at the earliest record of the filter, truncated to the unit. A
 filter the statement cannot express (a relation, JSON or list filter) still runs one Prisma aggregation per period.
@@ -462,26 +464,26 @@ clients (`weaver-client generate`).
 standard acronyms (JWT, CORS, OAuth2, TOTP, SMS, TTL, ...), the filter operators (`_ne`, `_gt`, ...) and the GeoJSON
 types (`GeoPoint`, `GeoPolygon`, ...) are kept.
 
-| 2.x                                                                                      | 3.0                                                                                       |
-|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| Model key `geo: { location: { type: 'point' } }`                                         | `spatial: { location: { type: 'point' } }`                                                |
-| `GeoConfig`, `GeoField`, `GeoFieldType`, `GeoFilterOperators`, `GeoConditionSchema`      | `SpatialConfig`, `SpatialField`, `SpatialFieldType`, `SpatialFilterOperators`, `SpatialConditionSchema` |
-| `GeoColumns`, `GeoModel`                                                                 | `SpatialColumns`, `SpatialModel`                                                          |
-| `geoColumns`, `geoFieldSchema`, `geoStorage`, `geoDistance`, `geoModelOf`, `hasGeo`      | `spatialColumns`, `spatialFieldSchema`, `spatialStorage`, `spatialDistance`, `spatialModelOf`, `hasSpatialFields` |
-| Config section `security.account.2fa` (`SECURITY_ACCOUNT_2FA_*`)                         | `security.account.twoFactor` (`SECURITY_ACCOUNT_TWO_FACTOR_*`)                            |
-| `security.account.2fa.ottTtl` (`SECURITY_ACCOUNT_2FA_OTT_TTL`)                           | `security.account.twoFactor.challengeTtl` (`SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL`)   |
-| `security.authOttTtl` (`SECURITY_AUTH_OTT_TTL`)                                          | `security.exchangeTokenTtl` (`SECURITY_EXCHANGE_TOKEN_TTL`)                               |
-| `security.account.verifyEmailOttTtl` (`SECURITY_ACCOUNT_VERIFY_EMAIL_OTT_TTL`)           | `verifyEmailTokenTtl` (`SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL`)                         |
-| `security.account.resetPasswordOttTtl` (`SECURITY_ACCOUNT_RESET_PASSWORD_OTT_TTL`)       | `resetPasswordTokenTtl` (`SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL`)                     |
-| `security.account.verifyPhoneOttTtl` (`SECURITY_ACCOUNT_VERIFY_PHONE_OTT_TTL`)           | `verifyPhoneCodeTtl` (`SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL`)                           |
-| Routes `/auth/account/2fa/*`                                                             | `/auth/account/two-factor/*`                                                              |
-| JWT scope `2fa`, `AuthScope.TwoFA`                                                       | `twoFactor`, `AuthScope.TwoFactor`                                                        |
-| `AuthOTTPurpose`, `AuthOTTPurpose.TwoFAVerification` (`'2faVerification'`)               | `OneTimeTokenPurpose`, `OneTimeTokenPurpose.TwoFactorVerification` (`'twoFactorVerification'`) |
-| `AuthOTTData`                                                                            | `OneTimeTokenData`                                                                        |
-| Error codes `ACCOUNT_2FA_CODE_INVALID`, `_METHOD_NOT_ENABLED`, `_METHOD_ALREADY_ENABLED`, `_METHOD_UNAVAILABLE`, `_TOO_MANY_ATTEMPTS` (`ErrorCode.Account2FA*`) | `ACCOUNT_TWO_FACTOR_*` (`ErrorCode.AccountTwoFactor*`) |
-| Audit actions `auth.account.2fa.*`                                                       | `auth.account.two-factor.*`                                                               |
-| `export.csvAddSepRow` (`EXPORT_CSV_ADD_SEP_ROW`)                                         | `export.csvAddSeparatorRow` (`EXPORT_CSV_ADD_SEPARATOR_ROW`)                              |
-| CLI aliases `weaver mge` and `weaver mgn`                                                | removed: `weaver migrate` and `weaver migration`                                          |
+| 2.x                                                                                                                                                             | 3.0                                                                                                               |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| Model key `geo: { location: { type: 'point' } }`                                                                                                                | `spatial: { location: { type: 'point' } }`                                                                        |
+| `GeoConfig`, `GeoField`, `GeoFieldType`, `GeoFilterOperators`, `GeoConditionSchema`                                                                             | `SpatialConfig`, `SpatialField`, `SpatialFieldType`, `SpatialFilterOperators`, `SpatialConditionSchema`           |
+| `GeoColumns`, `GeoModel`                                                                                                                                        | `SpatialColumns`, `SpatialModel`                                                                                  |
+| `geoColumns`, `geoFieldSchema`, `geoStorage`, `geoDistance`, `geoModelOf`, `hasGeo`                                                                             | `spatialColumns`, `spatialFieldSchema`, `spatialStorage`, `spatialDistance`, `spatialModelOf`, `hasSpatialFields` |
+| Config section `security.account.2fa` (`SECURITY_ACCOUNT_2FA_*`)                                                                                                | `security.account.twoFactor` (`SECURITY_ACCOUNT_TWO_FACTOR_*`)                                                    |
+| `security.account.2fa.ottTtl` (`SECURITY_ACCOUNT_2FA_OTT_TTL`)                                                                                                  | `security.account.twoFactor.challengeTtl` (`SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL`)                           |
+| `security.authOttTtl` (`SECURITY_AUTH_OTT_TTL`)                                                                                                                 | `security.exchangeTokenTtl` (`SECURITY_EXCHANGE_TOKEN_TTL`)                                                       |
+| `security.account.verifyEmailOttTtl` (`SECURITY_ACCOUNT_VERIFY_EMAIL_OTT_TTL`)                                                                                  | `verifyEmailTokenTtl` (`SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL`)                                                 |
+| `security.account.resetPasswordOttTtl` (`SECURITY_ACCOUNT_RESET_PASSWORD_OTT_TTL`)                                                                              | `resetPasswordTokenTtl` (`SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL`)                                             |
+| `security.account.verifyPhoneOttTtl` (`SECURITY_ACCOUNT_VERIFY_PHONE_OTT_TTL`)                                                                                  | `verifyPhoneCodeTtl` (`SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL`)                                                   |
+| Routes `/auth/account/2fa/*`                                                                                                                                    | `/auth/account/two-factor/*`                                                                                      |
+| JWT scope `2fa`, `AuthScope.TwoFA`                                                                                                                              | `twoFactor`, `AuthScope.TwoFactor`                                                                                |
+| `AuthOTTPurpose`, `AuthOTTPurpose.TwoFAVerification` (`'2faVerification'`)                                                                                      | `OneTimeTokenPurpose`, `OneTimeTokenPurpose.TwoFactorVerification` (`'twoFactorVerification'`)                    |
+| `AuthOTTData`                                                                                                                                                   | `OneTimeTokenData`                                                                                                |
+| Error codes `ACCOUNT_2FA_CODE_INVALID`, `_METHOD_NOT_ENABLED`, `_METHOD_ALREADY_ENABLED`, `_METHOD_UNAVAILABLE`, `_TOO_MANY_ATTEMPTS` (`ErrorCode.Account2FA*`) | `ACCOUNT_TWO_FACTOR_*` (`ErrorCode.AccountTwoFactor*`)                                                            |
+| Audit actions `auth.account.2fa.*`                                                                                                                              | `auth.account.two-factor.*`                                                                                       |
+| `export.csvAddSepRow` (`EXPORT_CSV_ADD_SEP_ROW`)                                                                                                                | `export.csvAddSeparatorRow` (`EXPORT_CSV_ADD_SEPARATOR_ROW`)                                                      |
+| CLI aliases `weaver mge` and `weaver mgn`                                                                                                                       | removed: `weaver migrate` and `weaver migration`                                                                  |
 
 **Who is affected**: models with spatial fields, projects configuring 2FA or the token lifetimes, clients calling the
 2FA routes or reading the `2fa` scope or the `ACCOUNT_2FA_*` codes, queries of the audit log by action, and scripts
@@ -500,22 +502,130 @@ purpose and expire within `challengeTtl`.
 
 ## 13. Duplicate models, services, policies and routes
 
-_pending_ (V3-DATA-01, D2): a second definition under a taken name fails at startup; extend a framework or module
-model with `extendModel`, `extendService`, `extendPolicy` and `extendRoutes`.
+**What changed** (V3-DATA-01, D2, F9): a second `createModel`, `createService`, `createPolicy` or `createRoutes` under
+a taken model name fails at startup with `CONTEXT_DEFINITION_DUPLICATE`, naming the files of both. In 2.x the context
+warned and kept the first one. A framework or module model is extended with `extendModel`, `extendService`,
+`extendPolicy` (`@appweaver/data`) and `extendRoutes` (`@appweaver/web`).
+
+**Who is affected**: an application defining a resource under the name of a framework or module one, or twice.
+
+**Before**:
+
+```ts
+// src/resources/api-key/model.ts, a copy of the framework model with one field more
+export default createModel({ name: 'ApiKey', scalars: { /* every field */, label: { type: 'string' } } });
+```
+
+**After**:
+
+```ts
+export default extendModel('ApiKey', {
+  scalars: { label: { type: 'string', required: false } }
+});
+```
+
+**Steps**: replace the second definition with the `extend*` function of its kind (`skill/references/resources.md`,
+"Extending a model defined elsewhere"), or pass `override: true` to replace the first one entirely.
 
 ## 14. The system context of the application's own calls
 
-_pending_ (V3-DATA-06, F39): a policy tells an anonymous request from the application's own calls (jobs, seeders,
-tasks, tests).
+**What changed** (V3-DATA-06, F39): a call of a resource or file service outside of a request and of `runAs` (a queue
+worker, a scheduled job, a seeder, a `weaver run` task, a test calling a service) is the application's own call and
+skips the policies, like `withoutPolicies`. A policy receives `null` only for an anonymous request (or for
+`runAs(null, fn)`), never for the application's own calls. `isSystemCall()` of `@appweaver/core` tells them apart.
+
+**Who is affected**: a policy telling an anonymous request from a job by `currentRequestScope()`, and code relying on
+the policies of an anonymous user outside of a request (a job, or a test calling a service directly).
+
+**Before**:
+
+```ts
+readRestrictions: (user) => {
+  if (!user) {
+    return currentRequestScope()?.source === 'http'
+      ? { status: 'Published' }
+      : null;
+  }
+};
+```
+
+**After**:
+
+```ts
+readRestrictions: (user) => (user ? null : { status: 'Published' });
+```
+
+**Steps**: drop the checks of the request scope from the policies. A job that should act as a user runs with
+`runAs(user, fn)`, and a test of a policy calls the service in `runAs(user, fn)` or `runAs(null, fn)`.
+
+## 14b. Included relations follow the policy of their model
+
+**What changed** (V3-DATA-12, F57): a relation a response includes (`output.type: 'always'` or `'single'`) reads only
+the related records the `readRestrictions` of their model's policy let the user read, called with the `query` action.
+A list relation and its count leave the others out, and a single relation the policy hides is `null`. Before, only
+the soft deleted records were left out, so a model including another one read past its policy.
+
+**Who is affected**: clients reading a relation whose model has `readRestrictions`, i.e. the comments of a post an
+anonymous user cannot read, which now come with `post: null`.
+
+**Steps**: none, unless a client relied on the hidden records: let the policy of the related model allow them, or
+read them through a route of their own.
 
 ## 15. Cache scopes
 
-_pending_ (V3-WEB-01, D7): `cache: { scope: 'public' | 'user' | 'shared', ttl }` on the routes.
+**What changed** (V3-WEB-01, D7, F15): the cache options of a route are one `cache` option, `true` or an object, and an
+entry has a scope. `public` (a route without authentication) and `user` (an entry per user, the default of an
+authenticated route) are what 2.x did; `shared` is new: one entry served to every user an authenticated route lets in,
+which a resource route accepts only when no policy it reads through has `readRestrictions` or `checkAccess`. A `public`
+scope on an authenticated route fails at startup.
+
+**Who is affected**: every route setting `cacheTTL`, `cacheKey`, `cacheSkipInvalidation`, `cacheModelName` or
+`cacheRelations`, which are removed.
+
+**Before**:
+
+```ts
+find: { public: true, cacheTTL: 60_000 },
+registerRoute(handler, { cacheTTL: 60_000, cacheModelName: 'Employee', cacheKey: 'report' });
+```
+
+**After**:
+
+```ts
+find: { public: true, cache: { ttl: 60_000 } },
+registerRoute(handler, { cache: { ttl: 60_000, modelName: 'Employee', key: 'report' } });
+// An authenticated report every manager reads alike
+registerRoute(handler, { permissions: ['report:read'], cache: { scope: 'shared', ttl: 60_000 } });
+```
+
+**Steps**: move the options into `cache` (`cacheTTL` → `ttl`, `cacheKey` → `key`, `cacheSkipInvalidation` →
+`skipInvalidation`, `cacheModelName` → `modelName`, `cacheRelations` → `relations`). A route setting only `cacheTTL`
+cached in 2.x, so it becomes `cache: { ttl }`.
 
 ## 16. Forced 2FA
 
-_pending_ (V3-WEB-02, D6): `forced: false | true | { roles }`, an enrolment scope instead of the silent `Email`
-fallback, and a startup failure when a forced method has no service.
+**What changed** (V3-WEB-02, D6, F12): with `security.account.2fa.forced`, a user without a method of their own was
+challenged with the `defaultMethod` even without a verified address for it, or locked out without a phone for `Sms`.
+Now the `defaultMethod` serves only a user with its verified email or phone; any other user gets the tokens of the new
+`enroll` scope (`twoFactorEnroll: true`), which reach only the 2FA setup and the verification routes, until they enable
+a method and sign in again. `forcedRoles` limits it to some roles, `gracePeriod` (with `forcedSince` for the existing
+users) lets them sign in fully meanwhile (`enrollBy` in the tokens), `DELETE /auth/account/2fa/users/:id` resets the
+2FA of a user (`resetRoles`), and the startup fails when the `defaultMethod` has no mailer or SMS sender.
+
+**Who is affected**: applications forcing 2FA, and their clients, which handle the `enroll` scope.
+
+**Steps**: let the client handle `twoFactorEnroll: true` by sending the user to the 2FA setup; set `gracePeriod` and
+`forcedSince` to roll the forcing out to the existing users.
+
+## 16b. Remembered devices
+
+**What changed** (V3-WEB-03, D6b): with 2FA enabled, the framework has the `TrustedDevice` model of the remembered
+devices (`security.account.twoFactor.rememberDevice`, off by default), a relation `trustedDevices` of the auth model.
+
+**Who is affected**: applications with 2FA enabled or its tables kept: their database gets a new table.
+
+**Steps**: run `weaver generate` and `weaver migration new trusted_devices`, then set
+`security.account.twoFactor.rememberDevice.enabled` to offer it.
 
 ## 17. Generated client
 
@@ -561,6 +671,10 @@ Released in 2.10.1 (phase 1a); listed here for a project upgrading from an older
   `uuidv5` method is removed, and the options are `TokenOptions` (`{ pool }`) instead of the `DefaultGenerationOptions`
   of `generate-api-key`. A `base32` token is four groups of seven RFC 4648 characters separated by dashes.
 
+- **Response compression** (V3-WEB-04, D24): the responses of 1 KB and more are compressed with `zstd` or `gzip` when
+  the client accepts it (`server.compression`). Set `server.compression.enabled: false` when a reverse proxy or a CDN
+  compresses them already, or `compress: false` on a route sending a body a client reads as it comes.
+
 ## 20b. Array environment variables
 
 An array key read from an environment variable (V3-COMMON-01, F36) takes a JSON array
@@ -578,4 +692,3 @@ instead of files bundled in `@appweaver/cli`. `weaver skill sync` copies them in
 
 **Steps**: `npm install --save-dev @appweaver/skill`, then `npx weaver skill sync`. A project created by
 `npm create @appweaver` with an agent has it already.
-

@@ -1,10 +1,17 @@
 import { Command } from 'commander';
 import path from 'node:path';
-import { configSections } from '@appweaver/common';
+import {
+  config,
+  configSections,
+  DatabaseType,
+  resolveDatabaseType,
+  ResourceModel
+} from '@appweaver/common';
 import { isModuleEnabled } from '@appweaver/core';
 import { writeConfigSchema } from '../config/config-schema';
 import { generateTypes } from './generate-types';
 import { generatePrismaSchema } from './generate-prisma-schema';
+import { writeIndexMigrations } from './generate-index-migrations';
 import {
   discoverProjectModules,
   spatialStorage,
@@ -163,6 +170,13 @@ export function generateCommand(program: Command): void {
             seriesInDatabase(modules),
             spatialStorage(models, spatialProvider)
           );
+          if (schemaGenerateResult === 0) {
+            schemaGenerateResult = await generateIndexMigrations(
+              models,
+              databaseConfig.SQL_DIR_PATH,
+              quiet
+            );
+          }
         }
       }
 
@@ -199,4 +213,33 @@ export function generateTargets(
     prismaSchema: dataEnabled,
     configSchema: options.configSchema !== false
   };
+}
+
+/** Writes the SQL migration of the expression indexes, the exit code of a failure `1`. */
+async function generateIndexMigrations(
+  models: Record<string, ResourceModel>,
+  sqlDirPath: string,
+  quiet: boolean
+): Promise<number> {
+  try {
+    const files = await writeIndexMigrations(
+      models,
+      sqlDirPath,
+      resolveDatabaseType(
+        (config.str('DATABASE_TYPE', '') || undefined) as
+          | DatabaseType
+          | undefined,
+        config.str('DATABASE_URL', '')
+      )
+    );
+    for (const file of quiet ? [] : files) {
+      console.log(
+        `SQL migration generated to ${path.relative(process.cwd(), file)}`
+      );
+    }
+    return 0;
+  } catch (error) {
+    console.error((error as Error).message);
+    return 1;
+  }
 }

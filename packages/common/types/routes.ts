@@ -79,7 +79,23 @@ export type RouteConfig = {
   /** The audit log of the route: `false` leaves its requests and the changes they make out, an object sets the
    * category and the action of its entries (default: from the route and its method) */
   audit?: boolean | RouteAuditConfig;
+  /** The response compression of the route: `false` sends it as it is, an object overrides the `server.compression`
+   * config for it (default: the config; `false` for the authentication routes) */
+  compress?: boolean | RouteCompressConfig;
 } & CaptchaConfig;
+
+/** A content encoding of the response compression. */
+export type CompressionEncoding = 'zstd' | 'br' | 'gzip' | 'deflate';
+
+/** The response compression of a route, merged over the `server.compression` config. */
+export type RouteCompressConfig = {
+  /** The size from which a response is compressed, in bytes or with a unit (`'4KB'`) */
+  threshold?: number | string;
+  /** The encodings in the order of preference, among those the client accepts */
+  encodings?: CompressionEncoding[];
+  /** The level of each encoding (`gzip` also sets the one of `deflate`) */
+  levels?: Partial<Record<'zstd' | 'br' | 'gzip', number>>;
+};
 
 /** The audit log entries of the requests of a route. */
 export type RouteAuditConfig = {
@@ -89,24 +105,42 @@ export type RouteAuditConfig = {
   action?: string;
 };
 
-export type RouteCacheConfig = {
-  /** Enable or disable response caching. Caching for this route can also be
-   * enabled if `cacheKey` or `cacheTTL` value is provided */
-  cache?: boolean;
-  /** Custom cache key or factory */
-  cacheKey?: string | ((req: any, user: any) => string);
-  /** Cache TTL in milliseconds */
-  cacheTTL?: number;
+/** Who a cached response is served to. */
+export type RouteCacheScope = 'public' | 'user' | 'shared';
+
+/** The response cache of a route. */
+export type RouteCache = {
+  /** Who an entry is served to: `public` for a route without authentication, `user` for an entry per user (the
+   * default of an authenticated route), `shared` for one entry served to every user the route lets in, accepted
+   * only for a response that cannot depend on the user (default: `public` for a public route, otherwise `user`) */
+  scope?: RouteCacheScope;
+  /** Time to live in milliseconds (default: `cache.ttl` config) */
+  ttl?: number;
+  /** Custom cache key or factory, replacing the one built from the request */
+  key?: string | ((req: any, user: any) => string);
   /** Skip automatic cache invalidation */
-  cacheSkipInvalidation?: boolean;
-  /** Model name used to scope cache invalidation */
-  cacheModelName?: string;
-  /** Related model names that trigger cache invalidation */
-  cacheRelations?: string[];
+  skipInvalidation?: boolean;
+  /** Model whose changes, and the ones of the models it includes, evict the entries */
+  modelName?: string;
+  /** Model names whose changes evict the entries */
+  relations?: string[];
 };
 
-export type ReadRouteConfig = RouteConfig &
-  Omit<RouteCacheConfig, 'cacheKey' | 'cacheModelName' | 'cacheRelations'>;
+export type RouteCacheConfig = {
+  /** Cache the responses: `true` with the defaults, or the options of the cache */
+  cache?: boolean | RouteCache;
+};
+
+/** The cache options of a resource route, whose key and models the route sets. */
+export type ResourceRouteCache = Pick<
+  RouteCache,
+  'scope' | 'ttl' | 'skipInvalidation'
+>;
+
+export type ReadRouteConfig = RouteConfig & {
+  /** Cache the responses: `true` with the defaults, or the options of the cache */
+  cache?: boolean | ResourceRouteCache;
+};
 
 export type QueryRouteConfig = ReadRouteConfig & {
   /** HTTP methods the route is registered for (default: `RESOURCE_QUERY_METHOD`
@@ -214,8 +248,11 @@ export type ResourceAction =
 export type ResourceRoutesConfig = {
   /** Resource model name */
   modelName: ModelName;
-  /** URL path prefix for this resource */
+  /** URL path prefix for this resource, `<view>/<plural model>` by default for a view */
   path?: string;
+  /** The view of the model the routes read and write through, its schemas, filters and policy (see
+   * `ModelViewConfig`); the model itself without one */
+  view?: string;
   /** The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and
    * `delete`, i.e. `['crud', 'export']` or `['find', 'query']`. The file and time series routes follow the fields of
    * the model. Default: `['crud']` */

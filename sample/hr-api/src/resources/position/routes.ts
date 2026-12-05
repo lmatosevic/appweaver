@@ -6,10 +6,10 @@ export default createRoutes({
   path: '/positions',
   actions: ['crud', 'aggregate', 'export'],
   find: {
-    cacheTTL: 300_000
+    cache: { ttl: 300_000 }
   },
   query: {
-    cacheTTL: 300_000
+    cache: { ttl: 300_000 }
   },
   aggregate: {
     permissions: [Permission.PayrollRead]

@@ -2,6 +2,13 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
+> **Revision 24**: phases 2, 3 and 4 done (`v3/phase-2-toolchain`, `v3/phase-3-conventions`, `v3/phase-4-data-model`),
+> each phase merged into the next; the results of each CR are recorded in its phase below.
+> **Revision 23**: phase 4 started on `v3/phase-4-data-model` (V3-WEB-04, V3-DATA-04, V3-DATA-06, V3-DATA-03,
+> V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02 done; V3-DATA-02, V3-DATA-07, V3-DATA-08, V3-DATA-11 and
+> V3-WEB-03 open) and phase 5 on `v3/phase-5-modules` (V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10 done);
+> the RFC of each item is its section below and its commit, to review in the pull requests. Phase 3 still has
+> V3-CONV-01..04, 07 and 08 open.
 > **Revision 22**: no TypeScript 7 in v3 (maintainer's decision): v3 is developed and released on TypeScript 5.9, since
 > the tools needing the compiler API support no later version (typescript-eslint, `openapi-typescript`, madge,
 > `typebox-codegen`). The changes made for 7.1 in phase 2 are reverted; `noImplicitAny` and the removed decorator flags
@@ -1498,6 +1505,31 @@ OpenAPI output, the migration), approved before its code.
 
 **Gate 4**: `cms-api` rewritten on views and `extend*` as the showcase; the samples and the scaffolds on the new APIs.
 
+**Implementation** on `v3/phase-4-data-model` (pull request into `v3/phase-3-conventions`), one commit per CR. Each
+item's RFC is the API it shipped with, recorded here; the deviations from the decisions are marked.
+
+| CR         | Result                                                                                                  |
+|------------|---------------------------------------------------------------------------------------------------------|
+| V3-WEB-04  | `@fastify/compress` 9.3.0, `server.compression` (`enabled`, `threshold`, `encodings`, `levels`, `syncThreshold`, `respectNoTransform`), the `compress` route option of `createRoutes` and `registerRoute`; the routes under `security.routePrefix` and `security.account.routePrefix`, the MCP OAuth routes, the MCP endpoint and the realtime routes uncompressed; the request bodies never decompressed. `threshold` and `syncThreshold` are size strings until V3-CONV-01 |
+| V3-DATA-04 | `audit.routes.enabled` (off) and `audit.routes.roles` (`Admin`): read-only `/audit-logs` and `/audit-changes` (`find`, `query`), with the service and the append-only policy of the models; the ApiKey policy denies an anonymous call instead of `user!` |
+| V3-DATA-06 | A call outside of an auth context (neither a request nor `runAs`) is the application's own and skips the policies, `isSystemCall()` of core; `runTestsAsAnonymous()` of `@appweaver/testing` for the tests of the policies; `cms-api` drops its request scope check. `MIGRATION-v3.md` 14 |
+| V3-DATA-03 | `update.operations` of the model (`set`, `increment`, `decrement`) per numeric scalar, `{ field: { increment: n } }` in the update input, a field without `set` left out of the replacement. The view variant comes with V3-DATA-02 |
+| V3-DATA-12 | The included relations and their counts read through the `readRestrictions` (the `query` action) of the related model's policy, a hidden single relation `null` (matched in memory, or one query per related model). `checkAccess` is not called on the included records. `MIGRATION-v3.md` 14b |
+| V3-WEB-01  | One `cache` route option, `true` or `{ scope, ttl, key, skipInvalidation, modelName, relations }`; the `shared` scope refused at startup when a policy read through has `readRestrictions` or `checkAccess`; the `public` scope refused on an authenticated route. The JSON storage instead of flatted was measured (133 µs against 169 µs for 34 KB) and left to phase 6. `MIGRATION-v3.md` 15 |
+| V3-DATA-05 | The diff computed when the batch is written; the buffer drops its oldest entries (`appweaver.audit.dropped`, `appweaver.audit.written`, the `audit` switch of `telemetry.instrumentations`); `audit.writeVia: 'queue'` and `audit.writeWorker`. The acceptance budget is measured in phase 6 |
+| V3-DATA-01 | A duplicate definition fails with `CONTEXT_DEFINITION_DUPLICATE` naming both files; `extendModel`, `extendService`, `extendPolicy` (data) and `extendRoutes` (web), applied once every resource is loaded. Deviation: without a service, policy or routes to extend, the extension creates them. `createAuthModel` keeps its API. `MIGRATION-v3.md` 13 |
+| V3-WEB-02  | The `enroll` scope, `forcedRoles`, `gracePeriod` with `forcedSince`, the default method only with its verified channel, `DELETE /2fa/users/:id` (`resetRoles`), the startup check. Deviations: `forced` stays a boolean beside `forcedRoles`, since a union key cannot be flattened into the env; the recovery codes are not issued on the first method (the route of D6 5. exists already); after enrolling, the client signs in again. `MIGRATION-v3.md` 16 |
+| V3-WEB-03  | `security.account.twoFactor.rememberDevice` (`enabled`, `ttl`, `maxDevices`, `rotate`), the `TrustedDevice` model (with the 2FA models), `verify { rememberDevice }`, the `deviceToken` of `/exchange-token` and of a skipped `login`, `/two-factor/devices`, `TrustedDeviceService`. A device is no longer trusted after `logoutAt` moves (logout, password change and reset), and is forgotten on a method change, a 2FA reset or the user disabled. Deviation: the audit log records the device events as the requests of their routes, no entry of their own. `MIGRATION-v3.md` 16b |
+| V3-DATA-11 | `ETag` (the quoted `updatedAt`) on the single-record responses, `If-Match` on `PATCH`, `PUT` and `DELETE /:id` and `ifMatch` of `update`, `replace` and `delete`: `412 RESOURCE_PRECONDITION_FAILED`, the read `updatedAt` in the condition of the write. Opt-in: a request without it writes as before |
+| V3-DATA-07 | `database.sqlDirPath` (`./database/sql`), versioned and repeatable (`functions/`, `columns/`, `indexes/`, `views/`, `triggers/`) files per database, the `SqlMigration` model (`_sql_migrations`), `weaver migrate [--fix-checksums]`, `weaver migration new --sql [--database]`, applied by `test setup`, `test reset` and `migration reset`, the `sql` of the module manifests, and the drop guard of `migration new` and `migration check`. The client of the build applies them, so a project builds before migrating |
+| V3-DATA-08 | Index definitions (`fields`, `type`, `ops`, `where`, `name`, `expression`), the expression indexes in the generated `indexes/generated.sql`. Generated columns as a `generatedColumns` key, not a scalar type (they never reach the API): the generated `columns/generated.sql` adds them, and `weaver generate` declares them once the database has them, with the expression read back by `prisma db pull`, which E14 showed Prisma needs verbatim; an index of the column is declared by its name. PostgreSQL only. `webshop-api` searches its products by one |
+| V3-DATA-02 | `views` of the model (`read` with `audit`, `write` with `operations`), the schemas and types of a view, `createRoutes({ view })`, `createPolicy({ view })` composed with the model's (`runInView`, `currentView`), a relation `output.view`, the MCP tools of the routes of a view. Deviations: a relation through a view is the output of the model minus the fields the view leaves out (the `omit` mechanism), so the serializer of a nullable relation stays a reference; the resource events of a view stay on the routes of the model (`events` is refused on a view), a second bridge of the gateway left for later. `cms-api` serves its public posts through a view |
+
+The `cms-api` end-to-end suite passes on SQLite (26 files, 185 tests, with dummy `.env` secrets); its string id test
+now pins a published post, the draft one included as `null` for an anonymous read (V3-DATA-12). After the merge of
+phase 3: `npm test` (352 suites, 5,297 tests), the end-to-end suites of `cms-api` (SQLite), `webshop-api`
+(PostgreSQL with TimescaleDB), `helpdesk-api` (MariaDB) and `movies-api-bun` pass.
+
 ### Phase 5: Module-by-module
 
 The approved CRs of phase 1b and section 7, package by package. **Gate 5** per package: the checklist of section 7
@@ -1658,7 +1690,9 @@ All `proposed` until approved, except V3-SEC-01 to V3-SEC-04, V3-SAMPLE-01 and V
 V3-PROC-01, V3-PROC-02, V3-PERF-01, V3-PERF-02, V3-TOOL-00. **Done in phase 1** (pull request of
 `v3/phase-1-review`): V3-SEC-05, V3-SEC-07a, V3-SEC-07b, V3-BUG-02, V3-BUG-03, V3-BUG-04, V3-PERF-06b, V3-QA-01 (the first part, see
 phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v3/phase-2-toolchain`): V3-TOOL-01
-(the config cleanup, TypeScript staying 5.9), V3-TOOL-02, V3-TOOL-03, V3-TOOL-05, V3-TOOL-08, V3-SEC-06; V3-TOOL-06 open. Effort: S < 1 day, M days, L a week, XL more.
+(the config cleanup, TypeScript staying 5.9), V3-TOOL-02, V3-TOOL-03, V3-TOOL-05, V3-TOOL-08, V3-SEC-06; V3-TOOL-06 open. **Done in phase 4** (`v3/phase-4-data-model`): V3-WEB-04, V3-DATA-04,
+V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
+(`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10. Effort: S < 1 day, M days, L a week, XL more.
 
 | ID            | Title                                                                    | Phase | Prio | Effort | Breaking       |
 |---------------|--------------------------------------------------------------------------|-------|------|--------|----------------|

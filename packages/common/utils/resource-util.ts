@@ -35,7 +35,7 @@ import { parseDurationMs } from './unit-util';
  */
 export const resourceModelProps: Record<
   string,
-  Exclude<keyof ResourceModel, 'name' | 'config' | symbol>
+  Exclude<keyof ResourceModel, 'name' | 'config' | 'views' | 'view' | symbol>
 > = {
   '': 'readModel',
   Single: 'readOneModel',
@@ -53,6 +53,19 @@ export const resourceModelProps: Record<
   FileDelete: 'fileDeleteModel',
   FileVersionDelete: 'fileVersionDeleteModel'
 };
+
+/**
+ * The models and the models of their views, whose schemas are registered beside those of the models.
+ *
+ * @param {Iterable<ResourceModel>} models - The models.
+ * @return {ResourceModel[]} The models, each followed by its views.
+ */
+export function withViews(models: Iterable<ResourceModel>): ResourceModel[] {
+  return [...models].flatMap((model) => [
+    model,
+    ...Object.values(model.views ?? {})
+  ]);
+}
 
 /**
  * Links the schemas of the models, each referencing the others by name: every schema becomes `{ $defs, $ref }`, the
@@ -652,5 +665,31 @@ export function defaultScalarValue(scalar: ScalarField): FieldDefault {
       return {};
     case 'enum':
       return scalar.values?.[0] ?? '';
+  }
+}
+
+/**
+ * The file a function was called from, i.e. the file of the application calling `createModel`, read from the stack of
+ * the call.
+ *
+ * @param {Function} fn - The called function, whose frame and the ones above it are skipped.
+ * @return {string | undefined} The path of the file, or undefined when the stack does not name one.
+ */
+export function callerSource(
+  fn: (...args: never[]) => unknown
+): string | undefined {
+  const prepare = Error.prepareStackTrace;
+  const limit = Error.stackTraceLimit;
+  try {
+    Error.stackTraceLimit = 1;
+    Error.prepareStackTrace = (_, frames) => frames;
+    const holder: { stack?: NodeJS.CallSite[] } = {};
+    Error.captureStackTrace(holder, fn);
+    return holder.stack?.[0]?.getFileName() ?? undefined;
+  } catch {
+    return undefined;
+  } finally {
+    Error.prepareStackTrace = prepare;
+    Error.stackTraceLimit = limit;
   }
 }

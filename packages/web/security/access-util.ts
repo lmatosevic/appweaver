@@ -80,6 +80,21 @@ export function checkScopeAccess(url: string, authScope: AuthScope): boolean {
     {
       scope: AuthScope.TwoFactor,
       allowedPaths: [twoFactorChallengePath, twoFactorVerifyPath]
+    },
+    {
+      // A forced user without a method: the 2FA setup, the verification of the address or number a method needs
+      scope: AuthScope.Enroll,
+      allowedPaths: [
+        `${accountPrefix}/two-factor/methods`,
+        `${accountPrefix}/two-factor/totp/setup`,
+        `${accountPrefix}/two-factor/totp/confirm`,
+        `${accountPrefix}/send-verify-email`,
+        `${accountPrefix}/verify-email`,
+        `${accountPrefix}/send-verify-phone`,
+        `${accountPrefix}/verify-phone`,
+        `${securityPrefix}/logout`,
+        `${securityPrefix}/me`
+      ]
     }
   ];
 

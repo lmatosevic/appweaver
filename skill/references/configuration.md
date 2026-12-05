@@ -154,7 +154,7 @@ databaseConfig.URL; // string
 |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|-------------------------|
 | `appConfig`, `logConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `APP_*`, `LOG_*`                 | `@appweaver/common`     |
 | `cacheConfig`, `eventsConfig`, `healthConfig` (`HEALTH_CHECK_*`: `PORT`, `HOST`, `PICK_INSTANCES`, `OMIT_INSTANCES`), `localeConfig`, `mailerConfig`, `memoryConfig`, `queueConfig`, `schedulerConfig`, `securityStoreConfig` (`SECURITY_STORE_*`), `smsConfig`, `storageConfig`, `templateConfig`                                                                                                                                                                                                                                                                                                               | `CACHE_*`, `HEALTH_CHECK_*`, ... | `@appweaver/core`       |
-| `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`)                                                                                                                                                                                                                                                                                                                                                               | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
+| `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`, `AUDIT_ROUTES_*`)                                                                                                                                                                                                                                                                                                                                             | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
 | `serverConfig`, `rateLimitConfig`, `swaggerConfig`, `corsConfig`, `healthCheckConfig`, `templatePreviewConfig`, `securityConfig` (`SECURITY_*` not elsewhere), `accountConfig`, `twoFactorConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_*`), `totpConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_TOTP_*`), `recoveryCodesConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_*`), `recaptchaConfig`, `turnstileConfig`, `basicAuthConfig`, `jwtConfig`, `oauth2Config`, `oauth2<Provider>Config` (`SECURITY_OAUTH2_<PROVIDER>_*`, i.e. `oauth2GoogleConfig`), `auditRequestConfig` (`AUDIT_EXCLUDE_PATHS`, `AUDIT_REQUEST_BODY`) | `SERVER_*`, `SECURITY_*`, ...    | `@appweaver/web`        |
 | `redisConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `MEMORY_REDIS_*`                 | `@appweaver/redis`      |
 | `smtpConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `MAILER_SMTP_*`                  | `@appweaver/nodemailer` |
@@ -386,7 +386,25 @@ See [logging](./logging.md) for the loggers and the levels per module.
 | `SERVER_ERROR_DATABASE_MESSAGE_ENABLED` | boolean  | `false`      | Append the message of the database to the detail of a database error response, in every environment. |
 | `SERVER_ERROR_RESPONSE_MAX_COUNT`       | integer  | `20`         | Maximum validation errors per response. Above `1` every failure is reported, else only the first.    |
 
-### Rate limiting (RATE_LIMIT_\*)
+### Response compression (SERVER_COMPRESSION\_\*)
+
+| Property                                  | Type     | Default            | Description                                                                                                              |
+|-------------------------------------------|----------|--------------------|--------------------------------------------------------------------------------------------------------------------------|
+| `SERVER_COMPRESSION_ENABLED`              | boolean  | `true`             | Compress the responses, `false` when a reverse proxy or a CDN compresses them already.                                   |
+| `SERVER_COMPRESSION_THRESHOLD`            | size     | `'1KB'`            | The size from which a response is compressed, bytes or a size string.                                                    |
+| `SERVER_COMPRESSION_ENCODINGS`            | string[] | `['zstd', 'gzip']` | The encodings in the server's order of preference (`zstd`, `br`, `gzip`, `deflate`).                                     |
+| `SERVER_COMPRESSION_LEVELS`               | record   | `{}`               | The level of each encoding over `{ zstd: 3, br: 4, gzip: 6 }` (`gzip` also for `deflate`).                               |
+| `SERVER_COMPRESSION_SYNC_THRESHOLD`       | size?    | by the CPUs        | The size up to which a response is compressed on the event loop, larger ones in the thread pool, bytes or a size string. |
+| `SERVER_COMPRESSION_RESPECT_NO_TRANSFORM` | boolean  | `true`             | Send a response with `Cache-Control: no-transform` as it is.                                                             |
+
+A route overrides it with its `compress` option: `false`, or `{ threshold, encodings, levels }` over the config
+(`createRoutes({ defaults: { compress: { threshold: '4KB' } }, find: { compress: false } })`,
+`registerRoute(handler, { compress: false })`). The authentication routes (`security.routePrefix`,
+`security.account.routePrefix`), the MCP OAuth routes and the realtime routes are never compressed unless they set it:
+a token compressed beside reflected input is exposed to the BREACH attack, and a stream is written as it goes. The
+request bodies are never decompressed.
+
+### Rate limiting (RATE*LIMIT*\*)
 
 | Property                          | Type      | Default  | Description                                                                                                                             |
 |-----------------------------------|-----------|----------|-----------------------------------------------------------------------------------------------------------------------------------------|
@@ -410,7 +428,7 @@ calling an expensive service (SMS, LLM, payments) the same way. A route's `rateL
 | `SWAGGER_PATH`          | string  | `'/swagger'` | URL path for the Swagger UI.                |
 | `SWAGGER_HIDE_UNTAGGED` | boolean | `false`      | Hide untagged endpoints from documentation. |
 
-### Health check (HEALTH_CHECK_\*)
+### Health check (HEALTH*CHECK*\*)
 
 The route keys are the `healthCheck` section of `@appweaver/web` (`healthCheckConfig`), the instance filters and the
 health listener the `healthCheck` section of `@appweaver/core` (`healthConfig`). The filters are read by
@@ -512,32 +530,40 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 
 #### Account management
 
-| Property                                                   | Type     | Default                    | Description                                                                              |
-|------------------------------------------------------------|----------|----------------------------|------------------------------------------------------------------------------------------|
-| `SECURITY_ACCOUNT_ROUTE_PREFIX`                            | string   | `'/auth/account'`          | Base path for account management routes.                                                 |
-| `SECURITY_ACCOUNT_VERIFY_EMAIL_ENABLED`                    | boolean  | `true`                     | Enable email verification flow, its routes registered only with a mailer.                |
-| `SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL`                  | duration | `7200000`                  | Email verification token TTL, milliseconds or a duration string.                         |
-| `SECURITY_ACCOUNT_RESET_PASSWORD_ENABLED`                  | boolean  | `true`                     | Enable password reset flow, its routes registered only with a mailer.                    |
-| `SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL`                | duration | `1800000`                  | Password reset token TTL, milliseconds or a duration string.                             |
-| `SECURITY_ACCOUNT_VERIFY_PHONE_ENABLED`                    | boolean  | `true`                     | Enable phone verification by an SMS code, its routes registered only with an SMS sender. |
-| `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL`                   | duration | `600000`                   | Phone verification code TTL, milliseconds or a duration string.                          |
-| `SECURITY_ACCOUNT_TWO_FACTOR_ENABLED`                      | boolean  | `false`                    | Enable two-factor authentication, its routes and its models.                             |
-| `SECURITY_ACCOUNT_TWO_FACTOR_FORCED`                       | boolean  | `false`                    | Force 2FA for all users, a user without a method verifying with the default one.         |
-| `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL`                | duration | `300000`                   | 2FA challenge TTL, milliseconds or a duration string.                                    |
-| `SECURITY_ACCOUNT_TWO_FACTOR_METHODS`                      | string[] | `['Email', 'Sms', 'Totp']` | The methods users may enable, each available only with its service (see below).          |
-| `SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD`               | string   | `'Email'`                  | The method of a user without one when 2FA is forced.                                     |
-| `SECURITY_ACCOUNT_TWO_FACTOR_CODE_LENGTH`                  | integer  | `6`                        | Digits of the codes sent by email and SMS (4-10).                                        |
-| `SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS`                 | integer  | `5`                        | Wrong codes of a challenge, revoked on the last one.                                     |
-| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ISSUER`                  | string?  | `app.name`                 | Issuer the authenticator apps show the account under.                                    |
-| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`          | string?  | -                          | Secret encrypting the TOTP secrets in the database, required by the `Totp` method.       |
-| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_DIGITS`                  | integer  | `6`                        | Digits of a TOTP code (6-8), `6` for every authenticator app.                            |
-| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_PERIOD`                  | integer  | `30`                       | Seconds of a TOTP time step, `30` for every authenticator app.                           |
-| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_WINDOW`                  | integer  | `1`                        | Time steps around the current one whose codes are accepted.                              |
-| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_SETUP_TTL`               | duration | `600000`                   | Time to confirm a TOTP setup with its first code, milliseconds or a duration string.     |
-| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED`       | boolean  | `true`                     | Enable the recovery codes, used once each instead of a 2FA code.                         |
-| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_COUNT`         | integer  | `10`                       | Number of recovery codes generated at once (1-100).                                      |
-| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_LENGTH`        | integer  | `16`                       | Characters of a recovery code (8-128), shown in groups of four.                          |
-| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_NOTIFY_ON_USE` | boolean  | `true`                     | Email the user when one of their recovery codes is used.                                 |
+| Property                                                   | Type      | Default                    | Description                                                                                                   |
+|------------------------------------------------------------|-----------|----------------------------|---------------------------------------------------------------------------------------------------------------|
+| `SECURITY_ACCOUNT_ROUTE_PREFIX`                            | string    | `'/auth/account'`          | Base path for account management routes.                                                                      |
+| `SECURITY_ACCOUNT_VERIFY_EMAIL_ENABLED`                    | boolean   | `true`                     | Enable email verification flow, its routes registered only with a mailer.                                     |
+| `SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL`                  | duration  | `7200000`                  | Email verification token TTL, milliseconds or a duration string.                                              |
+| `SECURITY_ACCOUNT_RESET_PASSWORD_ENABLED`                  | boolean   | `true`                     | Enable password reset flow, its routes registered only with a mailer.                                         |
+| `SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL`                | duration  | `1800000`                  | Password reset token TTL, milliseconds or a duration string.                                                  |
+| `SECURITY_ACCOUNT_VERIFY_PHONE_ENABLED`                    | boolean   | `true`                     | Enable phone verification by an SMS code, its routes registered only with an SMS sender.                      |
+| `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL`                   | duration  | `600000`                   | Phone verification code TTL, milliseconds or a duration string.                                               |
+| `SECURITY_ACCOUNT_TWO_FACTOR_ENABLED`                      | boolean   | `false`                    | Enable two-factor authentication, its routes and its models.                                                  |
+| `SECURITY_ACCOUNT_TWO_FACTOR_FORCED`                       | boolean   | `false`                    | Force 2FA for every user (or the forced roles), enrolling the ones without a method.                          |
+| `SECURITY_ACCOUNT_TWO_FACTOR_FORCED_ROLES`                 | string[]  | `[]`                       | The roles 2FA is forced for, empty for every user.                                                            |
+| `SECURITY_ACCOUNT_TWO_FACTOR_GRACE_PERIOD`                 | duration? | -                          | How long a forced user without a method still signs in fully (`enrollBy`), milliseconds or a duration string. |
+| `SECURITY_ACCOUNT_TWO_FACTOR_FORCED_SINCE`                 | string?   | -                          | When 2FA was forced (ISO date), the start of the grace period of the existing users.                          |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RESET_ROLES`                  | string[]  | `['Admin']`                | The roles allowed to reset the 2FA of a user (`DELETE /two-factor/users/:id`).                                |
+| `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL`                | duration  | `300000`                   | 2FA challenge TTL, milliseconds or a duration string.                                                         |
+| `SECURITY_ACCOUNT_TWO_FACTOR_METHODS`                      | string[]  | `['Email', 'Sms', 'Totp']` | The methods users may enable, each available only with its service (see below).                               |
+| `SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD`               | string    | `'Email'`                  | The method of a forced user without one, used only with its verified channel.                                 |
+| `SECURITY_ACCOUNT_TWO_FACTOR_CODE_LENGTH`                  | integer   | `6`                        | Digits of the codes sent by email and SMS (4-10).                                                             |
+| `SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS`                 | integer   | `5`                        | Wrong codes of a challenge, revoked on the last one.                                                          |
+| `SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_ENABLED`      | boolean   | `false`                    | Let a user who passed 2FA on a device skip it there on the next sign-ins, with a device token.                |
+| `SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_TTL`          | duration  | `'30d'`                    | How long a device stays trusted, milliseconds or a duration string.                                           |
+| `SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_MAX_DEVICES`  | integer   | `10`                       | The most trusted devices of a user, the oldest forgotten beyond it.                                           |
+| `SECURITY_ACCOUNT_TWO_FACTOR_REMEMBER_DEVICE_ROTATE`       | boolean   | `true`                     | Replace the device token on every sign-in it skips 2FA for.                                                   |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ISSUER`                  | string?   | `app.name`                 | Issuer the authenticator apps show the account under.                                                         |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`          | string?   | -                          | Secret encrypting the TOTP secrets in the database, required by the `Totp` method.                            |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_DIGITS`                  | integer   | `6`                        | Digits of a TOTP code (6-8), `6` for every authenticator app.                                                 |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_PERIOD`                  | integer   | `30`                       | Seconds of a TOTP time step, `30` for every authenticator app.                                                |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_WINDOW`                  | integer   | `1`                        | Time steps around the current one whose codes are accepted.                                                   |
+| `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_SETUP_TTL`               | duration  | `600000`                   | Time to confirm a TOTP setup with its first code, milliseconds or a duration string.                          |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED`       | boolean   | `true`                     | Enable the recovery codes, used once each instead of a 2FA code.                                              |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_COUNT`         | integer   | `10`                       | Number of recovery codes generated at once (1-100).                                                           |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_LENGTH`        | integer   | `16`                       | Characters of a recovery code (8-128), shown in groups of four.                                               |
+| `SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_NOTIFY_ON_USE` | boolean   | `true`                     | Email the user when one of their recovery codes is used.                                                      |
 
 A method is available only with its service: `Email` with a mailer, `Sms` with an SMS sender (`@appweaver/twilio`, or
 `json`), and `Totp` with `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`. Changing the encryption key makes the enabled TOTP
@@ -715,6 +741,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 | `DATABASE_SCHEMA_PATH`                  | string   | `'./database/schema.prisma'` | Path to Prisma schema file.                                                                                                        |
 | `DATABASE_MIGRATIONS_DIR_PATH`          | string   | `'./database/migrations'`    | Path to database migrations directory.                                                                                             |
 | `DATABASE_SEEDERS_DIR_PATH`             | string   | `'./database/seeders'`       | Path to database seeders directory.                                                                                                |
+| `DATABASE_SQL_DIR_PATH`                 | string   | `'./database/sql'`           | Path to the SQL migrations directory, applied by `weaver migrate` after the Prisma migrations.                                     |
 | `DATABASE_CLIENT_OUTPUT_DIR_PATH`       | string   | `'./database/client'`        | Path for generated Prisma client output.                                                                                           |
 | `DATABASE_TRANSACTION_MAX_WAIT`         | duration | `2000`                       | Max wait time for acquiring a transaction lock, milliseconds or a duration string.                                                 |
 | `DATABASE_TRANSACTION_TIMEOUT`          | duration | `5000`                       | Transaction timeout, milliseconds or a duration string.                                                                            |
@@ -850,30 +877,34 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 [audit.md](audit.md)). Every category has its own `ENABLED` and `RETENTION`, an empty retention falling back to
 `AUDIT_RETENTION`.
 
-| Property                  | Type      | Default    | Description                                                                                                                                                     |
-|---------------------------|-----------|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `AUDIT_ENABLED`           | boolean   | `false`    | Record the requests and the changes of the records.                                                                                                             |
-| `AUDIT_RETENTION`         | duration  | `'90d'`    | How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a category, `0` to keep them all.                  |
-| `AUDIT_FLUSH_INTERVAL`    | duration  | `'1s'`     | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                  |
-| `AUDIT_BATCH_SIZE`        | integer   | `100`      | The buffered entries written at once without waiting for the flush interval.                                                                                    |
-| `AUDIT_MAX_BUFFER`        | integer   | `10000`    | The most entries buffered while the database is unavailable, the new ones dropped beyond it.                                                                    |
-| `AUDIT_EXCLUDE_MODELS`    | string[]  | `[]`       | Models whose requests and changes are left out.                                                                                                                 |
-| `AUDIT_EXCLUDE_ACTIONS`   | string[]  | `[]`       | Actions left out, of every model (`find`, `export`, `auth.refresh`) or of one (`Post.update`).                                                                  |
-| `AUDIT_EXCLUDE_PATHS`     | string[]  | `[]`       | URL paths left out, exact or a prefix ending with `*`. The health check, Swagger, static file and template preview routes always are.                           |
-| `AUDIT_REDACT_KEYS`       | string[]  | `['code']` | Key and field names redacted besides the hidden and `redact` fields and the names of secrets (`password`, `token`, `apiKey`, ...), compared case-insensitively. |
-| `AUDIT_ANONYMIZE_IP`      | boolean   | `false`    | Record the client addresses without their last octet (IPv4) or last 80 bits (IPv6).                                                                             |
-| `AUDIT_MAX_VALUE_SIZE`    | integer   | `2048`     | The longest value of a field in a diff or a body, in characters of its JSON, a longer one truncated.                                                            |
-| `AUDIT_REQUEST_BODY`      | boolean   | `false`    | Record the JSON bodies of the requests other than the reading ones, their secrets redacted.                                                                     |
-| `AUDIT_CHANGES_ENABLED`   | boolean   | `true`     | Record the changed fields of the records the resource services create, update and delete (`AuditChange`).                                                       |
-| `AUDIT_CHANGES_RETENTION` | duration? | -          | How long the entries of the changes made outside of a request (jobs, tasks) are kept, milliseconds or a duration string, `audit.retention` when unset.          |
-| `AUDIT_AUTH_ENABLED`      | boolean   | `true`     | Record the requests of the authentication and account routes, failed ones included.                                                                             |
-| `AUDIT_AUTH_RETENTION`    | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
-| `AUDIT_READ_ENABLED`      | boolean   | `false`    | Record the reading requests: `find`, `query`, `aggregate`, `export` and the `GET` routes.                                                                       |
-| `AUDIT_READ_RETENTION`    | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
-| `AUDIT_WRITE_ENABLED`     | boolean   | `true`     | Record the writing requests: create, update, delete, bulk, file and the routes of the other methods.                                                            |
-| `AUDIT_WRITE_RETENTION`   | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
-| `AUDIT_CUSTOM_ENABLED`    | boolean   | `true`     | Record the entries the application adds with `AuditService.record`.                                                                                             |
-| `AUDIT_CUSTOM_RETENTION`  | duration? | -          | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| Property                  | Type      | Default     | Description                                                                                                                                                     |
+|---------------------------|-----------|-------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `AUDIT_ENABLED`           | boolean   | `false`     | Record the requests and the changes of the records.                                                                                                             |
+| `AUDIT_RETENTION`         | duration  | `'90d'`     | How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a category, `0` to keep them all.                  |
+| `AUDIT_FLUSH_INTERVAL`    | duration  | `'1s'`      | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                  |
+| `AUDIT_BATCH_SIZE`        | integer   | `100`       | The buffered entries written at once without waiting for the flush interval.                                                                                    |
+| `AUDIT_MAX_BUFFER`        | integer   | `10000`     | The most entries buffered, the oldest ones dropped beyond it (`appweaver.audit.dropped`).                                                                       |
+| `AUDIT_WRITE_VIA`         | string    | `'direct'`  | How the batches are written: `direct` to the database, or `queue` as jobs of the `audit` queue.                                                                 |
+| `AUDIT_WRITE_WORKER`      | boolean   | `true`      | Write the batches of the `audit` queue in this instance (`audit.writeVia: 'queue'`).                                                                            |
+| `AUDIT_EXCLUDE_MODELS`    | string[]  | `[]`        | Models whose requests and changes are left out.                                                                                                                 |
+| `AUDIT_EXCLUDE_ACTIONS`   | string[]  | `[]`        | Actions left out, of every model (`find`, `export`, `auth.refresh`) or of one (`Post.update`).                                                                  |
+| `AUDIT_EXCLUDE_PATHS`     | string[]  | `[]`        | URL paths left out, exact or a prefix ending with `*`. The health check, Swagger, static file and template preview routes always are.                           |
+| `AUDIT_REDACT_KEYS`       | string[]  | `['code']`  | Key and field names redacted besides the hidden and `redact` fields and the names of secrets (`password`, `token`, `apiKey`, ...), compared case-insensitively. |
+| `AUDIT_ANONYMIZE_IP`      | boolean   | `false`     | Record the client addresses without their last octet (IPv4) or last 80 bits (IPv6).                                                                             |
+| `AUDIT_MAX_VALUE_SIZE`    | integer   | `2048`      | The longest value of a field in a diff or a body, in characters of its JSON, a longer one truncated.                                                            |
+| `AUDIT_REQUEST_BODY`      | boolean   | `false`     | Record the JSON bodies of the requests other than the reading ones, their secrets redacted.                                                                     |
+| `AUDIT_CHANGES_ENABLED`   | boolean   | `true`      | Record the changed fields of the records the resource services create, update and delete (`AuditChange`).                                                       |
+| `AUDIT_CHANGES_RETENTION` | duration? | -           | How long the entries of the changes made outside of a request (jobs, tasks) are kept, milliseconds or a duration string, `audit.retention` when unset.          |
+| `AUDIT_AUTH_ENABLED`      | boolean   | `true`      | Record the requests of the authentication and account routes, failed ones included.                                                                             |
+| `AUDIT_AUTH_RETENTION`    | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| `AUDIT_READ_ENABLED`      | boolean   | `false`     | Record the reading requests: `find`, `query`, `aggregate`, `export` and the `GET` routes.                                                                       |
+| `AUDIT_READ_RETENTION`    | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| `AUDIT_WRITE_ENABLED`     | boolean   | `true`      | Record the writing requests: create, update, delete, bulk, file and the routes of the other methods.                                                            |
+| `AUDIT_WRITE_RETENTION`   | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| `AUDIT_CUSTOM_ENABLED`    | boolean   | `true`      | Record the entries the application adds with `AuditService.record`.                                                                                             |
+| `AUDIT_CUSTOM_RETENTION`  | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
+| `AUDIT_ROUTES_ENABLED`    | boolean   | `false`     | Serve the read-only routes of the audit log (`/audit-logs`, `/audit-changes`: `find`, `query`), with the service and the policy of the models.                  |
+| `AUDIT_ROUTES_ROLES`      | string[]  | `['Admin']` | The roles allowed to read them.                                                                                                                                 |
 
 ### Job queue (QUEUE\_\*)
 
@@ -1053,6 +1084,7 @@ The OpenTelemetry instrumentation of the framework, and the SDK of `@appweaver/o
 | `TELEMETRY_INSTRUMENTATIONS_REALTIME`  | boolean  | `true`  | Trace the realtime actions and streams, and measure the realtime connections, events and streams. (realtime)      |
 | `TELEMETRY_INSTRUMENTATIONS_AI`        | boolean  | `true`  | Trace and measure the calls of the AI models, their tokens and the tool calls. (ai)                               |
 | `TELEMETRY_INSTRUMENTATIONS_MCP`       | boolean  | `true`  | Trace and measure the calls of the MCP server. (mcp)                                                              |
+| `TELEMETRY_INSTRUMENTATIONS_AUDIT`     | boolean  | `true`  | Count the audit log entries written and dropped. (audit)                                                          |
 | `TELEMETRY_HTTP_IGNORE_PATHS`          | string[] | `[]`    | URL paths left out of the traces and the metrics: an exact path, or a prefix ending with `*` (`/public/*`). (web) |
 | `TELEMETRY_HTTP_HEALTH_CHECK`          | boolean  | `false` | Trace and measure the requests of the health check routes. (web)                                                  |
 

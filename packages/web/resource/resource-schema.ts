@@ -8,11 +8,13 @@ import {
   CaptchaConfig,
   Composite,
   CONFIG_NAME,
+  ConfigurationError,
   ErrorCode,
-  hasSpatialFields,
   hasSeries,
+  hasSpatialFields,
   Nullable,
   plural,
+  ResourceModel,
   ResourceSchemaConfig,
   SeriesWriteRouteConfig,
   StringDate
@@ -124,6 +126,7 @@ export const BulkResponse = Type.Object(
  * @param {Object} [routeBulk={}] - The maximum items and the response type of each bulk route.
  * @param {Object} [routeErrorCodes={}] - The error codes of each route besides the ones of the framework.
  * @param {Object} [routeSeries={}] - The maximum points and the direct ingest of the series write routes.
+ * @param {string} [view] - The view of the model the routes read and write through.
  * @return {ResourceSchemaConfig} The schema of each route.
  */
 export function createSchema(
@@ -137,12 +140,16 @@ export function createSchema(
     >
   > = {},
   routeErrorCodes: Partial<Record<ResourceRouteName, ErrorCode[]>> = {},
-  routeSeries: Pick<SeriesWriteRouteConfig, 'maxPoints' | 'allowDirect'> = {}
+  routeSeries: Pick<SeriesWriteRouteConfig, 'maxPoints' | 'allowDirect'> = {},
+  view?: string
 ): ResourceSchemaConfig {
-  const resourceModel = injectModel(name);
+  const tag = plural(name);
+  const model = injectModel(name);
+  // The schemas of a view are those of its model, `PostPublicSingle`, `PostPublicQueryFilter`, ...
+  const resourceModel = view ? viewModel(model, view) : model;
+  name = resourceModel.name;
 
   const resourceName = camelToSnakeCase(name, ' ');
-  const tag = plural(name);
 
   // The path parameter follows the primary key type of this model, so a string
   // id is neither coerced to a number nor rejected by the request validation
@@ -185,6 +192,8 @@ export function createSchema(
   const updateErrors = [
     ...geometryErrors,
     ErrorCode.ResourceNotFound,
+    // An If-Match the resource no longer matches
+    ErrorCode.ResourcePreconditionFailed,
     ErrorCode.ResourceForbidden,
     ErrorCode.ResourceInvalidRelation,
     ErrorCode.ResourceDeleteRestricted,
@@ -201,7 +210,8 @@ export function createSchema(
     ErrorCode.ResourceNotFound,
     ErrorCode.ResourceForbidden,
     ErrorCode.ResourceDeleteRestricted,
-    ErrorCode.DatabaseForeignKeyViolation
+    ErrorCode.DatabaseForeignKeyViolation,
+    ErrorCode.ResourcePreconditionFailed
   ];
 
   // The items of a bulk request, between one and the maximum of the route
@@ -663,4 +673,24 @@ export function createSchema(
   }
 
   return resourceSchemaConfig;
+}
+
+/**
+ * The model of a view of a model.
+ *
+ * @param {ResourceModel} model - The model.
+ * @param {string} view - The name of the view.
+ * @return {ResourceModel} The model of the view.
+ * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a view the model does not declare.
+ */
+export function viewModel(model: ResourceModel, view: string): ResourceModel {
+  const found = model.views?.[view];
+  if (!found) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The model ${model.name} has no view '${view}'` +
+        (model.views ? `, only ${Object.keys(model.views).join(', ')}` : '')
+    );
+  }
+  return found;
 }

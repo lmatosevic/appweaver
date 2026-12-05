@@ -6,7 +6,9 @@ import {
   RESOURCE_POLICY_TYPE,
   RESOURCE_TYPE,
   ResourcePolicyConfig,
-  ResourceRecord
+  ResourceRecord,
+  callerSource,
+  RESOURCE_SOURCE
 } from '@appweaver/common';
 import { define } from '@appweaver/core';
 
@@ -21,11 +23,14 @@ const logger = createLogger('resource');
  * @return {ResourcePolicyConfig} The created policy, defined in the application context.
  */
 export function createPolicy<N extends ModelName, T = ResourceRecord<N>>(
-  config: ResourcePolicyConfig<T> & { modelName: N },
+  config: ResourcePolicyConfig<T> & { modelName: N; view?: string },
   override: boolean = false
 ): ResourcePolicyConfig<T> {
-  config[RESOURCE_NAME] = capitalize(config.modelName);
+  // The policy of a view is composed with the one of the model on the calls through the view (`runInView`)
+  config[RESOURCE_NAME] =
+    `${capitalize(config.modelName)}${config.view ? capitalize(config.view) : ''}`;
   config[RESOURCE_TYPE] = RESOURCE_POLICY_TYPE;
+  config[RESOURCE_SOURCE] = callerSource(createPolicy);
 
   logger.debug({ modelName: config.modelName }, 'Created resource policy');
 

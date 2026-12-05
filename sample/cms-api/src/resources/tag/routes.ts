@@ -6,11 +6,11 @@ export default createRoutes({
   actions: ['crud', 'bulkCreate', 'bulkUpdate', 'bulkReplace', 'bulkDelete'],
   find: {
     public: true,
-    cacheTTL: 60_000
+    cache: { ttl: 60_000 }
   },
   query: {
     public: true,
-    cacheTTL: 60_000,
+    cache: { ttl: 60_000 },
     method: 'get'
   },
   create: {

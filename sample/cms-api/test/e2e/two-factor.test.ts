@@ -413,4 +413,77 @@ describe('Two-factor authentication', () => {
     const reused = await signIn(codes[0]);
     expect(reused.json().code).toBe('ACCOUNT_TWO_FACTOR_CODE_INVALID');
   });
+
+  test('remembers a device, skipping 2FA on it until forgotten', async () => {
+    const { codes } = (
+      await request(
+        'POST',
+        '/auth/account/two-factor/recovery-codes',
+        fullToken,
+        { password }
+      )
+    ).json();
+    const tokens = await login();
+    const challenge = await request(
+      'POST',
+      '/auth/account/two-factor/challenge',
+      tokens.accessToken,
+      { method: 'Recovery' }
+    );
+    const verified = await request(
+      'POST',
+      '/auth/account/two-factor/verify',
+      tokens.accessToken,
+      {
+        challengeId: challenge.json().challengeId,
+        code: codes[0],
+        rememberDevice: true
+      }
+    );
+    const exchanged = (
+      await request('POST', '/auth/exchange-token', undefined, {
+        token: verified.json().token
+      })
+    ).json();
+    expect(exchanged.deviceToken).toEqual(expect.any(String));
+    expect(exchanged.deviceTokenExpiresIn).toBe(30 * 86_400);
+
+    const signIn = async (deviceToken: string) =>
+      (
+        await request('POST', '/auth/login', undefined, {
+          username: email,
+          password,
+          deviceToken
+        })
+      ).json();
+
+    // The device skips 2FA, its token rotated
+    const remembered = await signIn(exchanged.deviceToken);
+    expect(remembered).not.toHaveProperty('twoFactorMethods');
+    expect(remembered.deviceToken).not.toBe(exchanged.deviceToken);
+    const me = await request('GET', '/auth/me', remembered.accessToken);
+    expect(me.json().email).toBe(email);
+
+    // The replaced token asks for 2FA again
+    expect(
+      (await signIn(exchanged.deviceToken)).twoFactorMethods
+    ).toBeDefined();
+
+    const devices = await request(
+      'GET',
+      '/auth/account/two-factor/devices',
+      remembered.accessToken
+    );
+    expect(devices.json().devices).toHaveLength(1);
+
+    const forgotten = await request(
+      'DELETE',
+      '/auth/account/two-factor/devices',
+      remembered.accessToken
+    );
+    expect(forgotten.statusCode).toBe(204);
+    expect(
+      (await signIn(remembered.deviceToken)).twoFactorMethods
+    ).toBeDefined();
+  });
 });
