@@ -105,6 +105,9 @@ weaver migration new init
 npm run seed
 ```
 
+`create-appweaver` prints these as its next steps, and `weaver module add` and `remove` the migration of a module
+changing the database.
+
 ### 3. Start the dev server
 
 ```sh

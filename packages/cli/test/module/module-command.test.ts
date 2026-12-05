@@ -171,7 +171,7 @@ describe('module-command', () => {
       expect(added).toBeGreaterThan(-1);
       expect(logs.slice(added + 1)).toEqual([
         '\nNext steps:',
-        '  - Run "weaver generate", then "weaver migration new add_data_payments" to add to the database: ' +
+        '  - Run "npx weaver generate", then "npx weaver migration new add_data_payments" to add to the database: ' +
           'the table of the seeders, the models of the payments.',
         expect.stringContaining('  - Set PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY')
       ]);
@@ -184,7 +184,7 @@ describe('module-command', () => {
       expect(added).toBeGreaterThan(-1);
       expect(logs.slice(added + 1)).toEqual([
         '\nNext steps:',
-        '  - Run "weaver generate", then "weaver migration new add_data_web" to add to the database: ' +
+        '  - Run "npx weaver generate", then "npx weaver migration new add_data_web" to add to the database: ' +
           'the table of the seeders, the User model with its roles, permissions, API keys and tokens.',
         '  - Run "npm run seed" once the database is migrated, to create the roles and the admin user.',
         expect.stringContaining('once a model declares series fields')
@@ -314,9 +314,37 @@ describe('module-command', () => {
 
       expect(logs).toContain('  delete  Dockerfile');
       expect(logs).toContain('\nRemoved modules: docker');
+      expect(logs).not.toContain('\nNext steps:');
       expect(fs.existsSync(path.join(dir, 'Dockerfile'))).toBe(false);
       expect(fs.existsSync(path.join(dir, 'docker-compose.yml'))).toBe(false);
       expect(runProcess).not.toHaveBeenCalled();
+    });
+
+    test('prints the migration dropping what the removed modules added to the database', async () => {
+      await run('add', 'payments', 'queue', '--no-install');
+      logs.length = 0;
+
+      await run('remove', 'payments', 'queue', '--no-install');
+
+      const removed = logs.indexOf('\nRemoved modules: queue, payments');
+      expect(removed).toBeGreaterThan(-1);
+      expect(logs.slice(removed + 1)).toEqual([
+        '\nNext steps:',
+        '  - Run "npx weaver generate", then "npx weaver migration new remove_payments" to drop from the database: ' +
+          'the models of the payments. Their data is deleted with their tables.'
+      ]);
+    });
+
+    test('tells of the database left behind by the removed data module', async () => {
+      await run('add', 'data', '--no-install');
+      logs.length = 0;
+
+      await run('remove', 'data', '--no-install');
+
+      expect(logs.slice(logs.indexOf('\nRemoved modules: data') + 1)).toEqual([
+        '\nNext steps:',
+        '  - The database of the project keeps its tables: drop it by hand once its data is no longer needed.'
+      ]);
     });
 
     test('rejects removing a module a remaining one requires', async () => {

@@ -436,7 +436,7 @@ database share one migration step, naming what each adds:
 
 ```
 Next steps:
-  - Run "weaver generate", then "weaver migration new add_data_web" to add to the database: the table of the seeders, the User model with its roles, permissions, API keys and tokens.
+  - Run "npx weaver generate", then "npx weaver migration new add_data_web" to add to the database: the table of the seeders, the User model with its roles, permissions, API keys and tokens.
   - Run "npm run seed" once the database is migrated, to create the roles and the admin user.
 ```
 
@@ -476,6 +476,10 @@ an enabled module requires is removed only along with it. In `src/` and `databas
 of `web` are deleted (the `User` resource and its admin seeder), the changed ones are kept with a warning, and so is a
 changed e2e test of `web`. Removing `data` deletes `database/` with its migrations and seeders, listing the ones written
 in the project in a warning.
+
+The command ends with its `Next steps` when a removed module changed the database (`web`, `payments`): `weaver
+generate`, then `weaver migration new remove_<modules>`, the migration dropping their tables with their data. Removing
+`data` leaves no migrations, so it tells that the database keeps its tables, to drop by hand.
 
 | Option         | Description                               | Default   |
 | -------------- | ----------------------------------------- | --------- |

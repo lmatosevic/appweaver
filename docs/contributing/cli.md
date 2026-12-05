@@ -265,7 +265,9 @@ weaver module remove <modules...> [options] (alias: rm)
 leave to do by hand: one `weaver generate` and `weaver migration new add_<modules>` step for the modules declaring
 `migrates` (what they add to the database: `data`, `web`, `payments`), then the `nextSteps` of each module (the
 seeders of `web`, the Stripe keys of `payments`, the series tables of `timeseries`). A new scaffold module with
-models or tables of its own declares `migrates`.
+models or tables of its own declares `migrates`. `remove` ends with `moduleRemovalSteps`: the migration dropping what
+the removed modules added, or, with `data`, that the database keeps its tables. `create-appweaver` prints the same
+steps with its last line, the migration named `init` and without `weaver generate` when it ran it.
 | `--verbose`         | Verbose output                                               | false     |
 
 `add` brings in the required modules too, `remove` refuses to remove a module a remaining one requires. Removing a

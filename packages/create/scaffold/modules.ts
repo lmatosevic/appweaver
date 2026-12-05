@@ -257,8 +257,8 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     disabledConfig: [],
     configMarker: 'config.timeseries.provider',
     // No table until a model has series fields
-    nextSteps: () => [
-      'Run "weaver generate", then "weaver migration new <name>" once a model declares series fields: each such model gets its <Model>Series table.'
+    nextSteps: (context) => [
+      `Run "${weaver(context)} generate", then "${weaver(context)} migration new <name>" once a model declares series fields: each such model gets its <Model>Series table.`
     ]
   },
   telemetry: {
@@ -420,28 +420,70 @@ export function findDependents(
   return dependents;
 }
 
+/** The command running the CLI in a project, where it is no command of the shell. */
+function weaver({ runtime }: ProjectContext): string {
+  return runtime === 'bun' ? 'bun weaver' : 'npx weaver';
+}
+
+export type NextStepsOptions = {
+  /** The name of the migration. Default: `add_<modules>`. */
+  migrationName?: string;
+  /** Whether `weaver generate` ran already, as `create-appweaver` runs it once the dependencies are installed. */
+  generated?: boolean;
+};
+
 /**
  * Lists what is left to do by hand once modules are added to a project: one migration for everything the modules
  * add to the database, then the steps of each module.
  *
  * @param {ModuleName[]} added - The added modules.
  * @param {ProjectContext} context - The project the modules were added to.
+ * @param {NextStepsOptions} [options] - The name of the migration, and whether the Prisma schema is generated.
  * @return {string[]} The steps, the migration first.
  */
 export function moduleNextSteps(
   added: ModuleName[],
-  context: ProjectContext
+  context: ProjectContext,
+  options: NextStepsOptions = {}
 ): string[] {
   const migrated = added.filter((name) => modules[name].migrates);
+  const name = options.migrationName ?? `add_${migrated.join('_')}`;
   const migration =
     migrated.length > 0
       ? [
-          `Run "weaver generate", then "weaver migration new add_${migrated.join('_')}" to add to the database: ` +
-            `${migrated.map((name) => modules[name].migrates).join(', ')}.`
+          `Run ${options.generated ? '' : `"${weaver(context)} generate", then `}"${weaver(context)} migration new ` +
+            `${name}" to add to the database: ${migrated.map((module) => modules[module].migrates).join(', ')}.`
         ]
       : [];
   return [
     ...migration,
-    ...added.flatMap((name) => modules[name].nextSteps?.(context) ?? [])
+    ...added.flatMap((module) => modules[module].nextSteps?.(context) ?? [])
   ];
+}
+
+/**
+ * Lists what is left to do by hand once modules are removed from a project: the migration dropping what they added
+ * to the database, which the removal of the `data` module leaves without its migrations.
+ *
+ * @param {ModuleName[]} removed - The removed modules.
+ * @param {ProjectContext} context - The project the modules were removed from.
+ * @return {string[]} The steps.
+ */
+export function moduleRemovalSteps(
+  removed: ModuleName[],
+  context: ProjectContext
+): string[] {
+  const migrated = removed.filter((name) => modules[name].migrates);
+  if (removed.includes('data')) {
+    return [
+      'The database of the project keeps its tables: drop it by hand once its data is no longer needed.'
+    ];
+  }
+  return migrated.length > 0
+    ? [
+        `Run "${weaver(context)} generate", then "${weaver(context)} migration new remove_${migrated.join('_')}" ` +
+          `to drop from the database: ${migrated.map((name) => modules[name].migrates).join(', ')}. Their data is ` +
+          'deleted with their tables.'
+      ]
+    : [];
 }

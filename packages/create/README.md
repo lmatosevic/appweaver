@@ -38,6 +38,17 @@ npx @appweaver/create Calculator "A calculator" --exclude data web              
 
 npm passes the options after `--` to the `create-appweaver` binary, `npx` takes them directly.
 
+The command ends with the next steps of the selected modules, i.e. the first migration and the seeders of a project
+with a database:
+
+```
+MyApp created successfully!
+
+Next steps:
+  - Run "npx weaver migration new init" to add to the database: the table of the seeders, the User model with its roles, permissions, API keys and tokens.
+  - Run "npm run seed" once the database is migrated, to create the roles and the admin user.
+```
+
 | Flag                     | Description                                                                       | Default      |
 |--------------------------|-----------------------------------------------------------------------------------|--------------|
 | `--add <modules...>`     | Modules to add to the default ones, separated by spaces or commas                 | `data web`   |

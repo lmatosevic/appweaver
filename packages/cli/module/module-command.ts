@@ -9,6 +9,7 @@ import {
   ModuleChangeResult,
   moduleNames,
   moduleNextSteps,
+  moduleRemovalSteps,
   modules,
   parseDatabaseType,
   parseModuleNames,
@@ -224,7 +225,8 @@ export function moduleCommand(program: Command): void {
         project,
         result,
         command,
-        `Removed modules: ${removed.join(', ')}`
+        `Removed modules: ${removed.join(', ')}`,
+        moduleRemovalSteps(removed, project.context)
       );
     });
 }
