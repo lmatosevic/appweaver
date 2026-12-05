@@ -1,12 +1,19 @@
 // fkill is ESM only, and the check loads the schema generation, never run here
 jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
-const checkSqlDrops = jest.fn<Promise<number>, any[]>();
+const checkSqlDrops = jest.fn<
+  Promise<{ code: number; models: object }>,
+  any[]
+>();
+const recordGeneratedColumns = jest.fn<Promise<number>, any[]>();
 const runSqlMigrations = jest.fn<Promise<number>, any[]>();
 const createSqlMigration = jest.fn<Promise<number>, any[]>();
 
 jest.mock('../../migration/check-migration', () => ({
   checkMigration: jest.fn(),
   checkSqlDrops: (...args: any[]) => checkSqlDrops(...args)
+}));
+jest.mock('../../migration/generated-columns-migration', () => ({
+  recordGeneratedColumns: (...args: any[]) => recordGeneratedColumns(...args)
 }));
 jest.mock('../../migrate/sql-migrations', () => ({
   runSqlMigrations: (...args: any[]) => runSqlMigrations(...args)
@@ -34,6 +41,8 @@ import { Command } from 'commander';
 import { migrationCommand } from '../../migration';
 
 describe('migrationCommand', () => {
+  const models = { Post: { name: 'Post' } };
+
   const run = async (...args: string[]) => {
     const program = new Command('weaver').exitOverride();
     migrationCommand(program);
@@ -42,7 +51,8 @@ describe('migrationCommand', () => {
 
   beforeEach(() => {
     runProcess.mockReset().mockResolvedValue(0);
-    checkSqlDrops.mockReset().mockResolvedValue(0);
+    checkSqlDrops.mockReset().mockResolvedValue({ code: 0, models });
+    recordGeneratedColumns.mockReset().mockResolvedValue(0);
     runSqlMigrations.mockReset().mockResolvedValue(0);
     createSqlMigration.mockReset().mockResolvedValue(0);
     setAiDangerousActionConsent.mockReset();
@@ -102,6 +112,32 @@ describe('migrationCommand', () => {
       expect(process.exit).toHaveBeenCalledWith(1);
     });
 
+    test('records the generated columns of the checked models before Prisma compares the database', async () => {
+      const order: string[] = [];
+      recordGeneratedColumns.mockImplementation(async () => {
+        order.push('record');
+        return 0;
+      });
+      runProcess.mockImplementation(async () => {
+        order.push('prisma');
+        return 0;
+      });
+
+      await run('new', 'post_search');
+
+      expect(recordGeneratedColumns).toHaveBeenCalledWith(models);
+      expect(order).toEqual(['record', 'prisma']);
+    });
+
+    test('exits when the generated columns cannot be recorded', async () => {
+      recordGeneratedColumns.mockResolvedValue(1);
+
+      await run('new', 'post_search');
+
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(runProcess).not.toHaveBeenCalled();
+    });
+
     test('creates a SQL migration with --sql', async () => {
       await run('new', 'post_trgm', '--sql', '--database', 'postgresql');
 
@@ -113,7 +149,7 @@ describe('migrationCommand', () => {
     });
 
     test('refuses a migration dropping what a SQL migration created', async () => {
-      checkSqlDrops.mockResolvedValue(1);
+      checkSqlDrops.mockResolvedValue({ code: 1, models });
 
       await run('new', 'drop_search');
 
@@ -122,7 +158,7 @@ describe('migrationCommand', () => {
     });
 
     test('creates a migration dropping what a SQL migration created with --create-only', async () => {
-      checkSqlDrops.mockResolvedValue(1);
+      checkSqlDrops.mockResolvedValue({ code: 1, models });
 
       await run('new', 'drop_search', '--create-only');
 

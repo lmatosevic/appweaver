@@ -322,6 +322,11 @@ prefer the SQL migrations for custom SQL: `weaver migration new <name> --sql [--
 `database/sql/<timestamp>_<name>[.<database>].sql` instead ([database.md](./database.md#sql-migrations)). The command
 fails before creating a Prisma migration that would drop a column or an index a SQL migration created.
 
+With generated columns in the models ([resources.md](./resources.md#generated-columns)), it first creates and applies
+the Prisma migration `<timestamp>_generated_columns` recording them, when they are new or changed: a SQL migration
+creates them, which `prisma migrate dev` would otherwise report as a drift of the database. Commit it with the
+migration created after it.
+
 ### `weaver migration check`
 
 Tells whether the models changed without a migration, like `makemigrations --check` of Django. It builds the Prisma

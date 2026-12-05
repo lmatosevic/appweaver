@@ -46,7 +46,8 @@ import {
 import { GeneratedDefaults, readGeneratedDefaults } from './generated-columns';
 import {
   expressionIndexes,
-  expressionIndexName
+  expressionIndexName,
+  indexedColumn
 } from './generate-index-migrations';
 import { ensureDirExists, relativePathFrom, runProcess } from '../utils';
 
@@ -1405,7 +1406,7 @@ function declaredColumnIndexes(
 ): string[] {
   const table = model.config.tableName ?? model.name;
   return expressionIndexes(model).flatMap((index) => {
-    const column = /^"(\w+)"$/.exec(index.expression!.trim())?.[1];
+    const column = indexedColumn(index);
     if (!column || defaults[column] === undefined) {
       return [];
     }

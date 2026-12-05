@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { assertEnvs, runProcess, setAiDangerousActionConsent } from '../utils';
 import { checkMigration, checkSqlDrops } from './check-migration';
 import { withExternalTables } from './external-tables';
+import { recordGeneratedColumns } from './generated-columns-migration';
 import { createSqlMigration } from './sql-migration';
 import { runSqlMigrations } from '../migrate/sql-migrations';
 
@@ -42,10 +43,16 @@ export function migrationCommand(program: Command): void {
       // A Prisma migration dropping a column or an index of a SQL migration would lose it, which a migration
       // created only, to be edited, is told of
       const createOnly = !!command.getOptionValue('createOnly');
-      if ((await checkSqlDrops()) !== 0 && !createOnly) {
+      const drops = await checkSqlDrops();
+      if (drops.code !== 0 && !createOnly) {
         return process.exit(1);
       }
       setAiDangerousActionConsent();
+      // The generated columns of the SQL migrations are a drift to Prisma until its migrations hold them
+      const recorded = await recordGeneratedColumns(drops.models);
+      if (recorded !== 0) {
+        return process.exit(recorded);
+      }
       process.exit(
         await withExternalTables('migration new', (configArgs) =>
           runProcess('prisma', [

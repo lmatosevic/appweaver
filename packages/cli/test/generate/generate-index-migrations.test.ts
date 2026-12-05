@@ -4,7 +4,9 @@ import path from 'node:path';
 import { DatabaseType, ResourceModel } from '@appweaver/common';
 import {
   COLUMN_MIGRATION_PATH,
+  declaredColumnStatements,
   INDEX_MIGRATION_PATH,
+  indexedColumn,
   writeIndexMigrations
 } from '../../generate/generate-index-migrations';
 
@@ -176,5 +178,82 @@ describe('writeIndexMigrations', () => {
     await expect(
       writeIndexMigrations({ Post: models.Post }, dir, DatabaseType.Sqlite)
     ).rejects.toThrow('generated columns of the models need PostgreSQL');
+  });
+});
+
+describe('declaredColumnStatements', () => {
+  const post = (expression: string, index = 'Post_search_idx') => ({
+    Post: model('Post', {
+      index: [
+        { expression: '"search"', type: 'gin', name: index },
+        { expression: 'lower("title")', name: 'Post_title_lower_idx' },
+        { expression: '"summary"', name: 'Post_summary_idx' }
+      ],
+      generatedColumns: {
+        search: { dbType: 'tsvector', expression },
+        summary: { dbType: 'text', expression: 'left("body", 100)' }
+      }
+    }),
+    Hidden: model('Hidden', {
+      generateSchema: false,
+      generatedColumns: { search: { dbType: 'tsvector', expression: 'x' } }
+    })
+  });
+  const declared = { Post: { search: 'rendered' }, Hidden: { search: 'x' } };
+  const column = (expression: string) =>
+    `ALTER TABLE "Post" ADD COLUMN IF NOT EXISTS "search" tsvector GENERATED ALWAYS AS (${expression}) STORED;`;
+  const index = (name = 'Post_search_idx') =>
+    `CREATE INDEX IF NOT EXISTS "${name}" ON "Post" USING gin ("search");`;
+
+  test('adds the declared columns and their indexes, leaving the others to the SQL migrations', () => {
+    expect(declaredColumnStatements(post('a'), declared)).toEqual([
+      column('a'),
+      index()
+    ]);
+    expect(declaredColumnStatements(post('a'), {})).toEqual([]);
+  });
+
+  test('has nothing to record once the previous migration holds the statements', () => {
+    expect(
+      declaredColumnStatements(post('a'), declared, [column('a'), index()])
+    ).toEqual([]);
+  });
+
+  test('drops a changed column before it is added again, with its indexes', () => {
+    expect(
+      declaredColumnStatements(post('b'), declared, [column('a'), index()])
+    ).toEqual([
+      'ALTER TABLE "Post" DROP COLUMN IF EXISTS "search";',
+      column('b'),
+      index()
+    ]);
+  });
+
+  test('drops an index no longer generated', () => {
+    expect(
+      declaredColumnStatements(post('a', 'Post_fts_idx'), declared, [
+        column('a'),
+        index()
+      ])
+    ).toEqual([
+      column('a'),
+      'DROP INDEX IF EXISTS "Post_search_idx";',
+      index('Post_fts_idx')
+    ]);
+  });
+
+  test('records nothing for a column removed from the models, which Prisma drops', () => {
+    const models = { Post: model('Post') };
+
+    expect(declaredColumnStatements(models, declared, [column('a')])).toEqual(
+      []
+    );
+  });
+});
+
+describe('indexedColumn', () => {
+  test('names the column of an index on a column alone', () => {
+    expect(indexedColumn({ expression: ' "search" ' })).toBe('search');
+    expect(indexedColumn({ expression: 'lower("search")' })).toBeUndefined();
   });
 });

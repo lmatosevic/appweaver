@@ -1104,9 +1104,18 @@ createModel({
 Prisma cannot create a generated column, so `weaver generate` writes it into `database/sql/columns/generated.sql`,
 applied by `weaver migrate`. Once the database has it, the next `weaver generate` reads its expression back as the
 database renders it (`prisma db pull`) and declares it in the Prisma schema, so Prisma never drops it, with the index of
-the column by its name. The workflow of a new column is `weaver generate`, `weaver migrate`, then `weaver generate`
-again; `weaver migration check` then reports no migration. A changed `dbType` or expression drops the column and adds it
-again (its indexes applied again with it); a column removed from a model stays until a SQL migration drops it. Query it with raw SQL:
+the column by its name. The workflow of a new column, and of a changed one, is `weaver generate`, `weaver migrate`,
+then `weaver generate` again; `weaver migration check` then reports no migration. A changed `dbType` or expression
+drops the column and adds it again (its indexes applied again with it).
+
+`prisma migrate dev` compares the database with what the Prisma migrations build, where a column of a SQL migration
+is a drift. So `weaver migration new` first records the declared generated columns and their indexes in a Prisma
+migration of their own, `<timestamp>_generated_columns`, and applies it: the statements of the SQL migration
+(`ADD COLUMN IF NOT EXISTS`), changing nothing in a migrated database. It is written again only once a column or an
+index of one changes; commit it with the migration created after it, and never edit it. The command fails when the
+schema declares a column otherwise than the database has it, i.e. before the `weaver migrate` and `weaver generate` of
+a changed expression. A column removed from a model is dropped by the next Prisma migration. Query a generated column
+with raw SQL:
 
 ```ts
 const products = await injectService('Product').client.$queryRaw`
