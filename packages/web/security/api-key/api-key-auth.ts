@@ -143,7 +143,11 @@ export const apiKeyAuth = fastifyPlugin(async (server: Server) => {
     // The key acts with the roles and permissions of its scope its owner still holds
     const authUser = owner ? scopeAuthUser(owner, apiKey) : owner;
 
-    authService.authorize(authUser, request.url, request.routeOptions.config);
+    authService.authorize(
+      authUser,
+      request.routeOptions.url ?? request.url,
+      request.routeOptions.config
+    );
 
     setAuthContext({
       apiKey,

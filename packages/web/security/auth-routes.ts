@@ -9,15 +9,10 @@ import {
   logoutSchema,
   refreshSchema
 } from './auth-schema';
-import {
-  AuthScope,
-  AuthSource,
-  AuthType,
-  CaptchaConfig
-} from '@appweaver/common';
+import { AuthType, CaptchaConfig } from '@appweaver/common';
 import { AuthService } from './auth-service';
 import { resourceAuthModel } from '@appweaver/data';
-import { inject, currentAuthSource } from '@appweaver/core';
+import { inject } from '@appweaver/core';
 import { errorResponses, mergeErrorResponses } from '../errors';
 import { Server } from '../types/server';
 import { checkLoginRateLimit } from './login-rate-limit';
@@ -182,13 +177,9 @@ export function authRoutes(server: Server): void {
       }
     },
     async (request, reply) => {
-      const authUser = currentUser();
-      await authService.useRefreshToken(request.user as JwtPayload);
-
-      const authResponse = await authService.generateAuthTokens(
-        authUser,
-        AuthScope.Auth,
-        currentAuthSource() ?? AuthSource.Password
+      const authResponse = await authService.refreshTokens(
+        currentUser(),
+        request.user as JwtPayload
       );
 
       return reply.send(authResponse);

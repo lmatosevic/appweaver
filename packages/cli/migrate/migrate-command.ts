@@ -1,10 +1,6 @@
 import path from 'node:path';
 import { Command } from 'commander';
-import {
-  configOverrides,
-  DatabaseType,
-  resolveDatabaseType
-} from '@appweaver/common';
+import { configOverrides } from '@appweaver/common';
 import { importPackage, runProcess } from '../utils';
 import { planMigrations, readMigrations } from './plan-migrations';
 import { runSqlMigrations } from './sql-migrations';
@@ -18,12 +14,12 @@ export function migrateCommand(program: Command): void {
   program
     .command('migrate')
     .description(
-      'Apply the pending database migrations and SQL migrations, then set up the hypertables and the geometry ' +
-        'triggers of the models.'
+      'Apply the pending database migrations and SQL migrations, then set up the hypertables, the geometry ' +
+        'triggers and the full-text indexes of the models.'
     )
     .option(
       '--no-setup',
-      'Skip the setup of the hypertables and the geometry triggers, left to the application start.'
+      'Skip the setup of the hypertables, the geometry triggers and the full-text indexes, left to the application start.'
     )
     .option(
       '--fix-checksums',
@@ -55,26 +51,19 @@ export function migrateCommand(program: Command): void {
 }
 
 /**
- * Sets up the parts of the database the migrations do not hold (the hypertables of the `timescale` time series and the
- * geometry triggers of the `postgis` spatial provider) with the migration URL, so the user of the application needs
- * no privilege to change the schema. Only PostgreSQL has such parts, so any other database is skipped without loading
- * the application.
+ * Sets up the parts of the database the migrations do not hold (the hypertables of the `timescale` time series, the
+ * geometry triggers of the `postgis` spatial provider and the full-text indexes of every database) with the migration
+ * URL, so the user of the application needs no privilege to change the schema.
  *
  * @return {Promise<number>} The exit code: `0`, or `1` when the setup fails.
  */
 export async function runDatabaseSetup(): Promise<number> {
-  const { databaseConfig, migrationUrl } = await importPackage<
+  const { migrationUrl } = await importPackage<
     typeof import('@appweaver/data/config')
   >('@appweaver/data/config', 'migrate');
   try {
-    const url = migrationUrl();
-    if (
-      resolveDatabaseType(databaseConfig.TYPE, url) !== DatabaseType.PostgreSQL
-    ) {
-      return 0;
-    }
     // The application connects with the migration URL, for the setup only
-    configOverrides.DATABASE_URL = url;
+    configOverrides.DATABASE_URL = migrationUrl();
 
     const { setupDatabase } = await importPackage<
       typeof import('@appweaver/data/internal')
@@ -82,8 +71,8 @@ export async function runDatabaseSetup(): Promise<number> {
     const { scanPath, built, parts } = await setupDatabase();
     if (!built) {
       console.warn(
-        `The models are not built in ${path.relative(process.cwd(), scanPath)}, so the hypertables and the ` +
-          'geometry triggers were not set up, build the project and run weaver migrate again.'
+        `The models are not built in ${path.relative(process.cwd(), scanPath)}, so the hypertables, the geometry ` +
+          'triggers and the full-text indexes were not set up, build the project and run weaver migrate again.'
       );
     } else if (parts.length > 0) {
       console.log(`Set up the ${parts.join(' and ')}.`);

@@ -15,6 +15,7 @@ import {
   traceQueueProcess,
   traceQueueSend
 } from '@appweaver/common';
+import { runInRootContext } from '../context/root-context';
 import { queueConfig } from './queue-config';
 
 const logger = createLogger('queue');
@@ -179,11 +180,13 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     this._jobs.set(jobId, job);
     if (options.delay) {
       job.status = 'delayed';
-      const timeout = setTimeout(() => {
-        this._delayTimeouts.delete(timeout);
-        job.status = 'waiting';
-        this.processJobs();
-      }, options.delay);
+      const timeout = runInRootContext(() =>
+        setTimeout(() => {
+          this._delayTimeouts.delete(timeout);
+          job.status = 'waiting';
+          this.processJobs();
+        }, options.delay)
+      );
       this._delayTimeouts.add(timeout);
     } else {
       this.processJobs();
@@ -405,49 +408,52 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
 
     this._processing = true;
 
-    this._processingTimeout = setTimeout(async () => {
-      // Only a pass that started jobs looks again, an idle queue waits for the next job or worker
-      let started = false;
-      try {
-        const waitingJobs = Array.from(this._jobs.values())
-          .filter((job) => job.status === 'waiting')
-          .sort((a, b) => a.createdAt - b.createdAt);
+    // In the root context, so no job runs as the call that started the loop
+    this._processingTimeout = runInRootContext(() =>
+      setTimeout(async () => {
+        // Only a pass that started jobs looks again, an idle queue waits for the next job or worker
+        let started = false;
+        try {
+          const waitingJobs = Array.from(this._jobs.values())
+            .filter((job) => job.status === 'waiting')
+            .sort((a, b) => a.createdAt - b.createdAt);
 
-        const availableWorkers = this._workers.filter((w) => w.active);
+          const availableWorkers = this._workers.filter((w) => w.active);
 
-        if (waitingJobs.length === 0 || availableWorkers.length === 0) {
-          this._processing = false;
+          if (waitingJobs.length === 0 || availableWorkers.length === 0) {
+            this._processing = false;
 
-          if (waitingJobs.length === 0 && this._jobs.size > 0) {
-            const hasActiveJobs = Array.from(this._jobs.values()).some(
-              (job) => job.status === 'active'
-            );
-            if (!hasActiveJobs) {
-              await this.emitEvent('drained');
+            if (waitingJobs.length === 0 && this._jobs.size > 0) {
+              const hasActiveJobs = Array.from(this._jobs.values()).some(
+                (job) => job.status === 'active'
+              );
+              if (!hasActiveJobs) {
+                await this.emitEvent('drained');
+              }
             }
+
+            return;
           }
 
-          return;
-        }
+          // Process jobs with available workers
+          const jobsToProcess = waitingJobs.slice(0, availableWorkers.length);
+          started = jobsToProcess.length > 0;
 
-        // Process jobs with available workers
-        const jobsToProcess = waitingJobs.slice(0, availableWorkers.length);
-        started = jobsToProcess.length > 0;
+          for (let i = 0; i < jobsToProcess.length; i++) {
+            const job = jobsToProcess[i];
+            const worker = availableWorkers[i];
 
-        for (let i = 0; i < jobsToProcess.length; i++) {
-          const job = jobsToProcess[i];
-          const worker = availableWorkers[i];
-
-          await this.processJob(job, worker);
+            await this.processJob(job, worker);
+          }
+        } finally {
+          this._processing = false;
+          // Continue processing if there are more jobs
+          if (started && !this._paused && !this._closed) {
+            this.processJobs();
+          }
         }
-      } finally {
-        this._processing = false;
-        // Continue processing if there are more jobs
-        if (started && !this._paused && !this._closed) {
-          this.processJobs();
-        }
-      }
-    }, 0);
+      }, 0)
+    );
   }
 
   /** @internal */

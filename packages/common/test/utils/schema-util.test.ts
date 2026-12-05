@@ -3,6 +3,7 @@ import { Value } from 'typebox/value';
 import {
   AnyJson,
   Composite,
+  convertValue,
   EnumType,
   Nullable,
   NullType,
@@ -12,6 +13,55 @@ import {
 } from '../../utils/schema-util';
 
 describe('schema-util', () => {
+  describe('convertValue', () => {
+    const schema = Type.Object({
+      text: Type.Optional(Type.String()),
+      count: Type.Optional(Type.Number()),
+      enabled: Type.Optional(Type.Boolean()),
+      origins: Type.Optional(Type.Array(Type.String())),
+      nested: Type.Optional(Type.Object({ size: Type.Integer() }))
+    });
+
+    test('converts the strings to the types of the schema', () => {
+      expect(
+        convertValue(schema, {
+          count: '5',
+          enabled: 'true',
+          origins: 'a',
+          nested: { size: '2' }
+        })
+      ).toEqual({
+        count: 5,
+        enabled: true,
+        origins: ['a'],
+        nested: { size: 2 }
+      });
+    });
+
+    test('keeps the null and empty values for the check to reject', () => {
+      const value = {
+        text: null,
+        count: '',
+        enabled: '',
+        origins: [null, 'https://app.test'],
+        nested: { size: null }
+      };
+
+      const converted = convertValue(schema, value);
+
+      expect(converted).toEqual(value);
+      expect(Value.Check(schema, converted)).toBe(false);
+    });
+
+    test('leaves the value it converts unchanged', () => {
+      const value = { count: '5' };
+
+      convertValue(schema, value);
+
+      expect(value).toEqual({ count: '5' });
+    });
+  });
+
   describe('StringEnum', () => {
     test('builds a string schema with the object values as the enum', () => {
       const schema = StringEnum({ Draft: 'draft', Published: 'published' });

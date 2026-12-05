@@ -178,6 +178,22 @@ describe('route-config-util', () => {
         ['find', 'bulkCreate']
       );
     });
+
+    test('reads files and series as the actions of the file and time series routes', () => {
+      expect([...resourceActions({ actions: ['find', 'files'] })]).toEqual([
+        'find',
+        'fileUpload',
+        'fileDelete',
+        'fileVersions',
+        'fileVersionDelete'
+      ]);
+      expect([...resourceActions({ actions: ['series'] })]).toEqual([
+        'seriesWrite',
+        'seriesQuery',
+        'seriesDelete'
+      ]);
+      expect(resourceActions().has('fileUpload')).toBe(false);
+    });
   });
 
   describe('routeAccess', () => {

@@ -107,7 +107,7 @@ parameter of `database.url`, like the queries of Prisma, `public` without one.
 
 The points older than the retention of their model (`seriesOptions.retention`, otherwise
 `timeseries.database.retention`) are deleted by the `timeseriesRetention` maintenance job, once per cluster every hour
-by default, a single `DELETE` per model (see the [maintenance jobs](./modules.md#maintenance-jobs)):
+by default, a `DELETE` per model in batches of `maintenance.batchSize` (see the [maintenance jobs](./modules.md#maintenance-jobs)):
 `maintenance.jobs.timeseriesRetention.schedule` changes it, and `weaver run maintenance timeseriesRetention` runs it
 once.
 
@@ -171,8 +171,9 @@ retention that is not a duration) fails the start with `CONFIGURATION_INVALID`.
 
 ## Routes
 
-`createRoutes` registers the series routes of a model with series fields, configured by `seriesWrite`, `seriesQuery`
-and `seriesDelete` (`exclude`, `roles`, `public`, `rateLimit`, ...):
+`createRoutes` registers the series routes of a model with series fields when its `actions` list them (`series` for
+all three, or `seriesWrite`, `seriesQuery` and `seriesDelete` one by one; never for the routes of a view), configured by
+`seriesWrite`, `seriesQuery` and `seriesDelete` (`exclude`, `roles`, `public`, `rateLimit`, ...):
 
 | Route                     | Config         | Description                                                                           |
 | ------------------------- | -------------- | ------------------------------------------------------------------------------------- |
@@ -185,6 +186,7 @@ and `seriesDelete` (`exclude`, `roles`, `public`, `rateLimit`, ...):
 ```ts
 export default createRoutes({
   modelName: 'Sensor',
+  actions: ['crud', 'series'],
   seriesWrite: { auth: [AuthType.ApiKey], maxPoints: 1000, allowDirect: false },
   seriesQuery: { roles: ['Analyst'] },
   seriesDelete: { exclude: true }

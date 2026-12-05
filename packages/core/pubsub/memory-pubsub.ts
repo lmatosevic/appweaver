@@ -1,4 +1,5 @@
 import { createLogger, PubSub, PubSubHandler, uuidv4 } from '@appweaver/common';
+import { runInRootContext } from '../context/root-context';
 
 const logger = createLogger('pubsub');
 
@@ -21,8 +22,11 @@ export class MemoryPubSub extends PubSub {
 
     for (const { channel: name, handler } of this._subscriptions.values()) {
       if (name === channel) {
-        // Delivered after the publish, as a server driver delivers it
-        setImmediate(() => this.deliver(channel, handler, JSON.parse(json)));
+        // Delivered after the publish, as a server driver delivers it, and
+        // never in the context of the publisher
+        runInRootContext(() =>
+          setImmediate(() => this.deliver(channel, handler, JSON.parse(json)))
+        );
       }
     }
   }

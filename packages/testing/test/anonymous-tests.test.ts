@@ -1,4 +1,4 @@
-import { currentAuthUser, isSystemCall } from '@appweaver/core';
+import { currentAuthUser, isSystemCall, runAsSystem } from '@appweaver/core';
 import { runTestsAsAnonymous } from '../anonymous-tests';
 
 runTestsAsAnonymous();
@@ -21,12 +21,21 @@ describe('anonymous-tests', () => {
       done();
     });
 
-    test.each([1, 2])('keeps the test modifiers (%i)', (value) => {
+    test.each([1, 2])('runs the tests of a table (%i)', (value) => {
       expect(value).toBeGreaterThan(0);
+      expect(isSystemCall()).toBe(false);
     });
 
-    it("leaves it as the application's own call", () => {
-      expect(isSystemCall()).toBe(true);
+    it('runs it in an anonymous request too', () => {
+      expect(isSystemCall()).toBe(false);
+    });
+
+    it.each([1])('runs the tests of a table of it (%i)', () => {
+      expect(isSystemCall()).toBe(false);
+    });
+
+    test("runs the application's own call with runAsSystem", () => {
+      expect(runAsSystem(() => isSystemCall())).toBe(true);
     });
   });
 });

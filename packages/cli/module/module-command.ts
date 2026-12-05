@@ -16,7 +16,11 @@ import {
 } from '@appweaver/create/scaffold';
 import { appConfig } from '@appweaver/common';
 import { runProcess } from '../utils';
-import { JSON_OPTION_DESCRIPTION, printJson } from '../utils/output-util';
+import {
+  buildJsonReport,
+  JSON_OPTION_DESCRIPTION,
+  printJson
+} from '../utils/output-util';
 import { localModuleFiles, writeModuleFiles } from './local-module';
 import { describePackageModule, isPackageName } from './package-module';
 
@@ -38,8 +42,8 @@ export function moduleCommand(program: Command): void {
     .alias('ls')
     .description('List the modules and whether the project has them enabled.')
     .option('--json', JSON_OPTION_DESCRIPTION)
-    .action((options: { json?: boolean }) => {
-      const { enabled } = load();
+    .action(async (options: { json?: boolean }) => {
+      const { enabled } = options.json ? await buildJsonReport(load) : load();
       if (options.json) {
         printJson(
           moduleNames.map((name) => ({

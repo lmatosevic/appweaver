@@ -1,6 +1,6 @@
 import Fastify, { RouteOptions } from 'fastify';
 import { configOverrides, ErrorCode, Memory } from '@appweaver/common';
-import { define } from '@appweaver/core';
+import { define, inject } from '@appweaver/core';
 import { InMemory } from '@appweaver/core/drivers';
 import { errorHandler } from '../../errors/error-handler';
 import {
@@ -70,6 +70,7 @@ describe('auth-routes', () => {
       {
         login: jest.fn().mockResolvedValue(tokens),
         generateAuthTokens: jest.fn().mockResolvedValue(tokens),
+        refreshTokens: jest.fn().mockResolvedValue(tokens),
         changePassword: jest.fn().mockResolvedValue(tokens)
       } as any,
       AuthService,
@@ -176,6 +177,19 @@ describe('auth-routes', () => {
 
       expect(limited.statusCode).toBe(429);
       expect(limited.json().code).toBe(ErrorCode.RateLimited);
+    });
+
+    test('refreshes the tokens of the user with the refresh token', async () => {
+      server = await createServer();
+
+      const response = await post('/refresh');
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual(tokens);
+      expect(inject(AuthService).refreshTokens).toHaveBeenCalledWith(
+        { id: 1 },
+        undefined
+      );
     });
 
     test('fails the password routes while the rate limiter fails', async () => {

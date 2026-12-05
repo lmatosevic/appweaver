@@ -6,39 +6,41 @@
 3.0 is a clean switch: the renamed or changed keys, options, routes, error codes and types have **no alias and no
 compatibility mode**. The old names stop working in 3.0, and every one of them is listed here with its new name.
 
-`weaver upgrade --target-version 3` bumps the `@appweaver/*` packages, their companion packages (Prisma, TypeBox,
-TypeScript) and the skill files of the project, nothing else: it never rewrites the code or the config of a project.
+`weaver upgrade --target-version 3` bumps the `@appweaver/*` packages and the companion packages (Prisma, TypeScript)
+the project already has, nothing else: it never adds the packages new in 3.0 (`typebox`, `@appweaver/tooling`,
+`@appweaver/skill`), installed by hand in [step 4 of section 1](#1-before-you-start), and never rewrites the code or the
+config of a project.
 The migration is yours to make, section by section, guided by this file and by the warnings the application logs at
 startup.
 
 ## Contents
 
-| Section                                                                                                              | CR                         | Affects                                     | Status  |
-|----------------------------------------------------------------------------------------------------------------------|----------------------------|---------------------------------------------|---------|
-| [1. Before you start](#1-before-you-start)                                                                           | -                          | Everyone                                    | done    |
-| [2. The project config](#2-the-project-config)                                                                       | V3-TOOL-01                 | Every project                               | done    |
-| [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)                                                  | V3-TOOL-05                 | Every scaffolded project                    | done    |
-| [4. TypeBox 1.x](#4-typebox-1x)                                                                                      | V3-TOOL-06                 | Schemas, config sections, routes            | done    |
-| [5. Durations and sizes](#5-durations-and-sizes)                                                                     | V3-CONV-01                 | `appweaver.json`, `.env`                    | done    |
-| [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)                                                  | V3-CONV-02                 | `createRoutes`, bulk env flags              | done    |
-| [7. Maintenance jobs](#7-maintenance-jobs)                                                                           | V3-CONV-03                 | Retention and pruning keys                  | done    |
-| [8. Secure defaults](#8-secure-defaults)                                                                             | V3-CONV-04                 | JWT, redirects, CORS, body size             | done    |
-| [9. `database.keepTables`](#9-databasekeeptables)                                                                    | V3-CONV-05                 | `KEEP_DATABASE_TABLE` keys                  | done    |
-| [10. Total count and offsets](#10-total-count-and-offsets)                                                           | V3-CONV-06                 | `query` clients                             | done    |
-| [11. Aggregates](#11-aggregates)                                                                                     | V3-CONV-07                 | `aggregate` clients                         | done    |
-| [12. Full names instead of abbreviations](#12-full-names-instead-of-abbreviations)                                   | V3-CONV-08                 | Config, routes, codes, types                | done    |
-| [13. Duplicate models, services, policies and routes](#13-duplicate-models-services-policies-and-routes)             | V3-DATA-01                 | Projects redefining a framework model       | done    |
-| [14. The system context of the application's own calls](#14-the-system-context-of-the-applications-own-calls)        | V3-DATA-06                 | Policies                                    | done    |
-| [14b. Included relations follow the policy of their model](#14b-included-relations-follow-the-policy-of-their-model) | V3-DATA-12                 | Relations of models with `readRestrictions` | done    |
-| [15. Cache scopes](#15-cache-scopes)                                                                                 | V3-WEB-01                  | `cache` of the routes                       | done    |
-| [16. Forced 2FA](#16-forced-2fa)                                                                                     | V3-WEB-02                  | `forced` of the 2FA config                  | done    |
-| [16b. Remembered devices](#16b-remembered-devices)                                                                   | V3-WEB-03                  | Applications with 2FA                       | done    |
-| [17. Generated client](#17-generated-client)                                                                         | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output             | done    |
-| [18. OAuth2 sign-in and unverified emails](#18-oauth2-sign-in-and-unverified-emails)                                 | V3-SEC-05                  | OAuth2 providers                            | done    |
-| [19. Changes already released in 2.10.1](#19-changes-already-released-in-2101)                                       | V3-SEC-01..04              | Filters, body size, CSV export              | done    |
-| [20. Smaller API changes](#20-smaller-api-changes)                                                                   | per CR                     | The utilities named                         | done    |
-| [20b. Array environment variables](#20b-array-environment-variables)                                                 | V3-COMMON-01               | Array keys set in `.env`                    | done    |
-| [21. The skill package](#21-the-skill-package)                                                                       | V3-TOOL-08                 | Projects with agent files                   | done    |
+| Section                                                                                                              | CR                         | Affects                                     | Status |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------- | ------ |
+| [1. Before you start](#1-before-you-start)                                                                           | -                          | Everyone                                    | done   |
+| [2. The project config](#2-the-project-config)                                                                       | V3-TOOL-01                 | Every project                               | done   |
+| [3. Lint, format and test tooling](#3-lint-format-and-test-tooling)                                                  | V3-TOOL-05                 | Every scaffolded project                    | done   |
+| [4. TypeBox 1.x](#4-typebox-1x)                                                                                      | V3-TOOL-06                 | Schemas, config sections, routes            | done   |
+| [5. Durations and sizes](#5-durations-and-sizes)                                                                     | V3-CONV-01                 | `appweaver.json`, `.env`                    | done   |
+| [6. Exposure: `actions` everywhere](#6-exposure-actions-everywhere)                                                  | V3-CONV-02                 | `createRoutes`, bulk env flags              | done   |
+| [7. Maintenance jobs](#7-maintenance-jobs)                                                                           | V3-CONV-03                 | Retention and pruning keys                  | done   |
+| [8. Secure defaults](#8-secure-defaults)                                                                             | V3-CONV-04                 | JWT, redirects, CORS, body size             | done   |
+| [9. `database.keepTables`](#9-databasekeeptables)                                                                    | V3-CONV-05                 | `KEEP_DATABASE_TABLE` keys                  | done   |
+| [10. Total count and offsets](#10-total-count-and-offsets)                                                           | V3-CONV-06                 | `query` clients                             | done   |
+| [11. Aggregates](#11-aggregates)                                                                                     | V3-CONV-07                 | `aggregate` clients                         | done   |
+| [12. Full names instead of abbreviations](#12-full-names-instead-of-abbreviations)                                   | V3-CONV-08                 | Config, routes, codes, types                | done   |
+| [13. Duplicate models, services, policies and routes](#13-duplicate-models-services-policies-and-routes)             | V3-DATA-01                 | Projects redefining a framework model       | done   |
+| [14. The system context of the application's own calls](#14-the-system-context-of-the-applications-own-calls)        | V3-DATA-06                 | Policies                                    | done   |
+| [14b. Included relations follow the policy of their model](#14b-included-relations-follow-the-policy-of-their-model) | V3-DATA-12                 | Relations of models with `readRestrictions` | done   |
+| [15. Cache scopes](#15-cache-scopes)                                                                                 | V3-WEB-01                  | `cache` of the routes                       | done   |
+| [16. Forced 2FA](#16-forced-2fa)                                                                                     | V3-WEB-02                  | `forced` of the 2FA config                  | done   |
+| [16b. Remembered devices](#16b-remembered-devices)                                                                   | V3-WEB-03                  | Applications with 2FA                       | done   |
+| [17. Generated client](#17-generated-client)                                                                         | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output             | done   |
+| [18. OAuth2 sign-in and unverified emails](#18-oauth2-sign-in-and-unverified-emails)                                 | V3-SEC-05                  | OAuth2 providers                            | done   |
+| [19. Changes already released in 2.10.1](#19-changes-already-released-in-2101)                                       | V3-SEC-01..04              | Filters, body size, CSV export              | done   |
+| [20. Smaller API changes](#20-smaller-api-changes)                                                                   | per CR                     | The utilities named                         | done   |
+| [20b. Array environment variables](#20b-array-environment-variables)                                                 | V3-COMMON-01               | Array keys set in `.env`                    | done   |
+| [21. The skill package](#21-the-skill-package)                                                                       | V3-TOOL-08                 | Projects with agent files                   | done   |
 
 Each section follows the same layout: **What changed**, **Who is affected**, **Before**, **After**, **Steps**.
 
@@ -52,13 +54,30 @@ Each section follows the same layout: **What changed**, **Who is affected**, **B
    from a valid config.
 3. **Back up the database**: 3.0 adds framework tables (the remembered devices of section 16b, the record of the SQL
    migrations of `weaver migrate`), and a backup makes the upgrade reversible.
-4. **Upgrade the packages**: `weaver upgrade --target-version 3` bumps the `@appweaver/*` packages, their companion
-   packages (Prisma, TypeBox, TypeScript) and the skill files of the agent directories (`weaver skill sync`). It never
-   changes the code or the config of the project.
+4. **Upgrade the packages**: `weaver upgrade --target-version 3` bumps the `@appweaver/*` packages and the companion
+   packages (Prisma, TypeScript) the project has. The `weaver upgrade` of 2.10 bumps only the installed packages, so it
+   neither adds the packages new in 3.0 nor syncs the skill files of `@appweaver/skill`: install them yourself.
+
+   ```bash
+   npx weaver upgrade --target-version 3
+   npm install typebox@1                       # beside @sinclair/typebox until section 4 replaces its imports
+   npm install --save-dev @appweaver/tooling@3 # the lint, format and test tools (section 3)
+   npm install --save-dev @appweaver/skill@3   # the skill files (section 21), projects with agent files
+   npx weaver skill sync
+   ```
+
+   On Bun, `bun add typebox@1` and `bun add --dev @appweaver/tooling@3 @appweaver/skill@3`. Once installed,
+   the `weaver upgrade` of 3.0 keeps them at the versions of the release. It never changes the code or the config of the
+   project.
+
 5. **Apply the sections below in order**, running `weaver config check`, `weaver generate`, `tsc` and the tests after
    each one. The TypeScript errors point at most of the code changes (sections 4, 6, 11, 12 and 17); the config
-   errors of `weaver config check` name each renamed or invalid key with its environment variable and JSON path
-   (sections 5, 7, 8, 9 and 12).
+   errors of `weaver config check` name each invalid key with its environment variable and JSON path (sections 5, 7,
+   8, 9 and 12). A key of 2.x removed or renamed in 3.0 (`SECURITY_ACCOUNT_2FA_ENABLED`, `AUDIT_KEEP_DATABASE_TABLE`,
+   ...) is never ignored: while one is set in the environment or a JSON file, the application fails to start with
+   `CONFIGURATION_INVALID`, and `weaver config check`, `weaver doctor` and `weaver generate` fail too, each naming the
+   old key, its JSON path and its replacement, so a renamed key never silently falls back to the default of its new
+   name (a 2FA turned off, its tables dropped by the next migration).
 6. **Create the migration of the new framework tables** with `weaver migration new upgrade_v3` and deploy it with
    `weaver migrate`, which also applies the SQL migrations and sets up the full-text indexes, the PostGIS triggers and
    the TimescaleDB hypertables with the user of `database.migrationUrl`.
@@ -143,7 +162,7 @@ carries their configs too. `weaver lint`, `weaver format` and `weaver test` run 
 
 **Steps**:
 
-1. Remove the 17 tooling packages from the `devDependencies` (`@eslint/js`, `@swc/core`, `@swc/jest`, `@types/jest`,
+1. Remove the 16 tooling packages from the `devDependencies` (`@eslint/js`, `@swc/core`, `@swc/jest`, `@types/jest`,
    `@types/node`, `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser`, `eslint`, `eslint-config-prettier`,
    `eslint-plugin-jest`, `eslint-plugin-prettier`, `globals`, `jest`, `jest-junit`, `prettier`, `typescript-eslint`;
    keep `@types/bun` on Bun) and add `@appweaver/tooling` at the framework version.
@@ -153,7 +172,25 @@ carries their configs too. `weaver lint`, `weaver format` and `weaver test` run 
 3. Replace `.prettierrc` with `"prettier": "@appweaver/tooling/prettier"` in `package.json`.
 4. Replace the `transform`, `reporters` and `coverage*` keys of `jest.config.json` and `test/e2e/jest.e2e-config.json`
    with `"preset": "@appweaver/tooling"`, keeping `rootDir`, `moduleNameMapper`, `testMatch`, the global setup and
-   `maxWorkers`; delete `swc.config.json`.
+   `maxWorkers`; delete `swc.config.json`. The preset leaves the files of `test/e2e` out of the unit tests, so the
+   end-to-end config sets `testPathIgnorePatterns` back, or it finds no test:
+
+   ```json
+   {
+     "preset": "@appweaver/tooling",
+     "rootDir": "../../",
+     "testMatch": ["**/test/e2e/**/*.test.ts"],
+     "testPathIgnorePatterns": ["/node_modules/", "/dist/"],
+     "moduleNameMapper": {
+       "^@/(.*)$": "<rootDir>/src/$1",
+       "^@db/(.*)$": "<rootDir>/database/$1"
+     },
+     "globalSetup": "<rootDir>/test/e2e/support/setup.ts",
+     "globalTeardown": "<rootDir>/test/e2e/support/teardown.ts",
+     "maxWorkers": 1
+   }
+   ```
+
 5. Use the scripts above. `pree2e` builds before the end-to-end tests, since on Node the application they start loads
    the compiled `dist` (a Bun project leaves it out).
 
@@ -192,12 +229,13 @@ import { Composite, schemaNode } from '@appweaver/common';
 const Body = Composite([Base, Extra], { $id: 'Body' });
 schemaNode(schema).$id; // TypeBox 1 types declare no JSON Schema keyword
 const check = Compile(Body);
-for (const error of check.Errors(value)) console.log(error.instancePath, error.message);
+for (const error of check.Errors(value))
+  console.log(error.instancePath, error.message);
 Format.Set('slug', (value) => /^[a-z-]+$/.test(value));
 ```
 
 | 0.34                                                  | 1.x                                                                            |
-|-------------------------------------------------------|--------------------------------------------------------------------------------|
+| ----------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `@sinclair/typebox`, `/value`, `/compiler`            | `typebox`, `typebox/value`, `typebox/compile`                                  |
 | `Type.Composite(objects, options)`                    | `Composite(objects, options)` of `@appweaver/common`                           |
 | `schema.$id`, `schema.properties`, ... on a `TSchema` | `schemaNode(schema).$id` (`SchemaNode` of `@appweaver/common`)                 |
@@ -216,11 +254,12 @@ of `schema`, so leave the keywords out of the options. `appweaver.schema.json` w
 
 **Steps**:
 
-1. Replace `@sinclair/typebox` with `typebox` 1.x in `package.json` (`weaver upgrade` does it with the companion
-   packages), and the imports as in the table.
+1. Replace the imports as in the table, then remove `@sinclair/typebox` from `package.json` (`npm uninstall
+@sinclair/typebox`), `typebox` 1.x being installed in step 4 of section 1 (`weaver upgrade` never adds it).
 2. Jest without the preset of `@appweaver/tooling`: TypeBox 1 is an ES module, so add `mjs` to `moduleFileExtensions`,
-   transform `^.+\.(t|m?j)s$` with SWC and keep `typebox` out of `transformIgnorePatterns`
-   (`/node_modules/(?!(typebox)/)`). Bun and Node 24 load it as it is.
+   transform `^.+\.(t|m?j)s$` with SWC and keep `typebox` out of `transformIgnorePatterns`, wherever it is installed
+   (`/node_modules/(?!(?:typebox)/)(?!.*/node_modules/)` checks the last `node_modules` of a path, so a copy nested
+   under another package or in the `.pnpm` store is compiled too). Bun and Node 24 load it as it is.
 3. Run `weaver generate` and `tsc`, and fix the reads of schema keywords `tsc` reports with `schemaNode`.
 
 ## 5. Durations and sizes
@@ -232,7 +271,7 @@ them as numbers, milliseconds and bytes, and a value that is neither fails the s
 the key names. The keys in seconds in 2.x change their meaning, with no compatibility mode:
 
 | Key                                                                             | 2.x                  | 3.0                                                         |
-|---------------------------------------------------------------------------------|----------------------|-------------------------------------------------------------|
+| ------------------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------- |
 | `security.jwt.expiresIn`                                                        | seconds (`604800`)   | `'7d'` or `604800000`                                       |
 | `security.jwt.refreshExpiresIn`                                                 | seconds (`5184000`)  | `'60d'` or `5184000000`                                     |
 | `cors.maxAge`                                                                   | seconds (`86400`)    | `'1d'` or `86400000`                                        |
@@ -244,7 +283,10 @@ the key names. The keys in seconds in 2.x change their meaning, with no compatib
 | The retentions of `audit.*`, `timeseries.*` and `storage.versions.maxAge`       | `''` when unset      | left out when unset; `audit.retention: 0` keeps every entry |
 
 The keys already taking milliseconds (the `*Ttl`, `*Timeout`, `*Interval` keys) or a size string keep their values,
-except `M` and `G` without a `B`, which still read as megabytes and gigabytes. The TOTP `period` keeps its integer
+except `M` and `G` without a `B`, which still read as megabytes and gigabytes. The durations of the code follow the same
+rule: a number without a unit in the `seriesOptions` (`retention`, `chunkInterval`, `compressAfter`) and the
+`versions.maxAge` of a model, and in the `bucket` of a time series query, is milliseconds, no longer seconds
+(`bucket=3600` is refused, since it is not whole seconds; write `'1h'`). The TOTP `period` keeps its integer
 seconds (RFC 6238), the only key in seconds. The `expiresIn` and `refreshExpiresIn` of the token responses stay in
 seconds, as OAuth 2.0 defines them.
 
@@ -254,7 +296,10 @@ is now `604800000`, `serverConfig.BODY_MAX_SIZE` a number), or defining config k
 **Before**:
 
 ```json
-{ "security": { "jwt": { "expiresIn": 900, "refreshExpiresIn": 2592000 } }, "queue": { "keepFailedSeconds": 604800 } }
+{
+  "security": { "jwt": { "expiresIn": 900, "refreshExpiresIn": 2592000 } },
+  "queue": { "keepFailedSeconds": 604800 }
+}
 ```
 
 ```ts
@@ -265,7 +310,10 @@ defineConfig('reports', { TIMEOUT_MS: Type.Integer({ default: 30000 }) });
 **After**:
 
 ```json
-{ "security": { "jwt": { "expiresIn": "15m", "refreshExpiresIn": "30d" } }, "queue": { "keepFailed": "7d" } }
+{
+  "security": { "jwt": { "expiresIn": "15m", "refreshExpiresIn": "30d" } },
+  "queue": { "keepFailed": "7d" }
+}
 ```
 
 ```ts
@@ -281,15 +329,19 @@ defineConfig('reports', { TIMEOUT: Duration({ default: '30s' }) }); // reportsCo
 **What changed** (V3-CONV-02, D4, F14): a model registers the routes of the actions its `createRoutes` lists in
 `actions`, the same syntax as the `actions` of its `events` and `mcp`. `crud` stands for `find`, `query`, `create`,
 `update`, `replace` and `delete`, the default. `aggregate`, `export` and the bulk routes (`bulkCreate`, `bulkUpdate`,
-`bulkReplace`, `bulkDelete`) are registered only when listed: exposure is code, never config. The file and time series
-routes follow the fields of the model, `exclude` still leaving one of them out. `weaver routes` prints the routes,
-events and tools of every model with their access and cache.
+`bulkReplace`, `bulkDelete`) are registered only when listed: exposure is code, never config. So are the file and time
+series routes of a model having such fields: `files` stands for `fileUpload`, `fileDelete`, `fileVersions` and
+`fileVersionDelete`, `series` for `seriesWrite`, `seriesQuery` and `seriesDelete` (`exclude` still leaves a listed one
+out). Before, they followed the fields of the model whatever its `actions`, so a read only route group, i.e. the
+`public` view of a model with `defaults: { public: true }`, accepted anonymous uploads. The routes of a view serve the
+files only when the view reads (`fileVersions`) or writes (the others) every file field of the model, and never the time
+series. `weaver routes` prints the routes, events and tools of every model with their access and cache.
 
 Removed: the `exclude` option of the action routes, the `resource.bulkCreateEnabled`, `bulkUpdateEnabled` and
 `bulkDeleteEnabled` keys (`RESOURCE_BULK_*_ENABLED`), and the bulk replace route coming with the bulk update one.
 
-**Who is affected**: every model with routes whose clients call its `aggregate` or `export` route, or a bulk route, and
-every `createRoutes` setting `exclude` on an action.
+**Who is affected**: every model with routes whose clients call its `aggregate` or `export` route, a bulk route, or a
+file or time series route, and every `createRoutes` setting `exclude` on an action.
 
 **Before**:
 
@@ -298,7 +350,7 @@ createRoutes({
   modelName: 'Post',
   delete: { exclude: true },
   bulkCreate: { exclude: false, roles: ['Admin'] }
-}); // aggregate and export registered by default
+}); // aggregate, export and the file routes of its file fields registered by default
 ```
 
 ```json
@@ -310,28 +362,40 @@ createRoutes({
 ```ts
 createRoutes({
   modelName: 'Post',
-  actions: ['find', 'query', 'create', 'update', 'replace', 'aggregate', 'export', 'bulkCreate'],
+  actions: [
+    'find',
+    'query',
+    'create',
+    'update',
+    'replace',
+    'files',
+    'aggregate',
+    'export',
+    'bulkCreate'
+  ],
   bulkCreate: { roles: ['Admin'] }
 });
 ```
 
 **Steps**: for every `createRoutes`, list in `actions` the actions its clients use: `['crud']` is the default,
 `['crud', 'aggregate', 'export']` keeps the routes of 2.x, a bulk action is added for each bulk route enabled by the
-config or by `exclude: false` (`bulkUpdate` and `bulkReplace` for the bulk updates); remove the `exclude` of the
-action routes and the `resource.bulk*Enabled` keys. Compare the output of `weaver routes` with the routes the
+config or by `exclude: false` (`bulkUpdate` and `bulkReplace` for the bulk updates), `files` for a model with file
+fields and `series` for one with time series fields; remove the `exclude` of the action routes and the
+`resource.bulk*Enabled` keys. Compare the output of `weaver routes` with the routes the
 clients call.
 
 ## 7. Maintenance jobs
 
 **What changed** (V3-CONV-03, D9, F16): the deletes keeping the data in shape are maintenance jobs of one registry
-(`defineMaintenanceJob` of `@appweaver/core`), each run once per cluster on its schedule under a lock of the `Memory`
-provider, its deletes in batches of `maintenance.batchSize`, instead of a timer in every instance: `auditRetention`,
+(`defineMaintenanceJob` of `@appweaver/core`), each run once per cluster and per interval (or cron tick) under a lock
+and a record of its last run in the `Memory` provider, its deletes in batches of `maintenance.batchSize`, instead of a
+timer in every instance: `auditRetention`,
 `timeseriesRetention`, `fileVersionsPrune`, and the new `oneTimeTokens` (the expired one-time tokens, which a new token
-no longer deletes) and `softDeletePurge` (the records of a model with `softDelete: { purgeAfter }`). `weaver run
-maintenance <name>` runs one once.
+no longer deletes) and `softDeletePurge` (the records of a model with `softDelete: { purgeAfter }`, and their stored
+files). `weaver run maintenance <name>` runs one once, and fails for a job whose feature is off.
 
 | 2.x                                                                                    | 3.0                                                                                       |
-|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `audit.retentionInterval`                                                              | `maintenance.jobs.auditRetention.schedule`                                                |
 | `timeseries.database.retentionInterval`                                                | `maintenance.jobs.timeseriesRetention.schedule`                                           |
 | `storage.versions.pruneInterval`                                                       | `maintenance.jobs.fileVersionsPrune.schedule`                                             |
@@ -350,7 +414,12 @@ maintenance <name>` runs one once.
 **After**:
 
 ```json
-{ "maintenance": { "enabled": false, "jobs": { "auditRetention": { "schedule": "6h" } } } }
+{
+  "maintenance": {
+    "enabled": false,
+    "jobs": { "auditRetention": { "schedule": "6h" } }
+  }
+}
 ```
 
 A schedule is an interval or a cron expression (`'0 3 * * *'`), the latter needing `@appweaver/cron`. With several
@@ -365,7 +434,7 @@ instances, the `redis` memory provider makes the lock shared, so one instance ru
 deployment needs, and development keeps working without configuration.
 
 | Key                             | 2.x     | 3.0                                                                   |
-|---------------------------------|---------|-----------------------------------------------------------------------|
+| ------------------------------- | ------- | --------------------------------------------------------------------- |
 | `security.jwt.expiresIn`        | `7d`    | `15m`                                                                 |
 | `security.jwt.refreshExpiresIn` | `60d`   | `30d`, a refresh token used once, a reused one signing the user out   |
 | `security.jwt.autoGenerateKeys` | `true`  | `true` in `dev`, `local` and `test` only, a startup failure otherwise |
@@ -377,9 +446,13 @@ deployment needs, and development keeps working without configuration.
 | `resource.filterMaxDepth`       | `10`    | `5`                                                                   |
 | `resource.filterMaxListValues`  | `2000`  | `1000`                                                                |
 
-A refresh token carries an ID (`jti`): `POST /auth/refresh` takes it once, keeping it in the `Memory` provider until
-it expires, and answers a new pair. A refresh token presented again answers `401 AUTH_REFRESH_TOKEN_REUSED` and signs
-its user out of every session. Refresh tokens issued by 2.x carry no ID and are accepted until they expire.
+A refresh token carries an ID (`jti`) and its session (`sid`): `POST /auth/refresh` takes it once, the `Memory`
+provider keeping the current token of every session, and answers a new pair. The replaced token is accepted once more
+within 15 seconds, for a concurrent refresh; presented again later, it answers `401 AUTH_REFRESH_TOKEN_REUSED` and
+signs its user out of every session. Refresh tokens issued by 2.x carry neither and answer `401 AUTH_INVALID_TOKEN`:
+the users sign in again once after the upgrade. A refresh answers the tokens of the scope a sign-in would have now,
+so a user 2FA became required for gets the tokens of the `twoFactor` or `enroll` scope, which the clients handle like
+the answer of a login. `AuthService.useRefreshToken` is replaced by `AuthService.refreshTokens(authUser, payload)`.
 
 `registerPasswordCheck` of `@appweaver/data` adds a check of every new password, i.e. against breached passwords.
 
@@ -414,7 +487,7 @@ one list of model names, `database.keepTables`.
 **Who is affected**: projects setting one of the removed keys.
 
 | Removed key (2.x)                                    | Name in `database.keepTables` (3.0)              |
-|------------------------------------------------------|--------------------------------------------------|
+| ---------------------------------------------------- | ------------------------------------------------ |
 | `security.apiKey.keepDatabaseTable`                  | `ApiKey`                                         |
 | `security.store.keepDatabaseTable`                   | `OneTimeToken`                                   |
 | `security.oauth2.connectedAccountsKeepDatabaseTable` | `ConnectedAccount`                               |
@@ -452,7 +525,7 @@ database is known to answer them fast.
 one query per period. Its range and periods are explicit:
 
 | Option          | 2.x                                               | 3.0                                                         |
-|-----------------|---------------------------------------------------|-------------------------------------------------------------|
+| --------------- | ------------------------------------------------- | ----------------------------------------------------------- |
 | `from`, `to`    | the last 7 days without them                      | every record of the filter without them                     |
 | periods         | always, a unit derived from the range length      | only with `interval`, `items: []` without                   |
 | `step`          | a number of the derived unit (or of seconds)      | removed: `interval`, an amount and a unit (`'1d'`, `'3mo'`) |
@@ -484,7 +557,7 @@ standard acronyms (JWT, CORS, OAuth2, TOTP, SMS, TTL, ...), the filter operators
 types (`GeoPoint`, `GeoPolygon`, ...) are kept.
 
 | 2.x                                                                                                                                                             | 3.0                                                                                                               |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Model key `geo: { location: { type: 'point' } }`                                                                                                                | `spatial: { location: { type: 'point' } }`                                                                        |
 | `GeoConfig`, `GeoField`, `GeoFieldType`, `GeoFilterOperators`, `GeoConditionSchema`                                                                             | `SpatialConfig`, `SpatialField`, `SpatialFieldType`, `SpatialFilterOperators`, `SpatialConditionSchema`           |
 | `GeoColumns`, `GeoModel`                                                                                                                                        | `SpatialColumns`, `SpatialModel`                                                                                  |
@@ -509,10 +582,10 @@ types (`GeoPoint`, `GeoPolygon`, ...) are kept.
 using the two CLI aliases.
 
 **Before**: `createModel({ name: 'Store', geo: { location: { type: 'point' } } })`,
-`SECURITY_ACCOUNT_2FA_ENABLED=true`, `POST /api/auth/account/2fa/verify`.
+`SECURITY_ACCOUNT_2FA_ENABLED=true`, `POST /auth/account/2fa/verify`.
 
 **After**: `createModel({ name: 'Store', spatial: { location: { type: 'point' } } })`,
-`SECURITY_ACCOUNT_TWO_FACTOR_ENABLED=true`, `POST /api/auth/account/two-factor/verify`.
+`SECURITY_ACCOUNT_TWO_FACTOR_ENABLED=true`, `POST /auth/account/two-factor/verify`.
 
 **Steps**: rename the keys, routes, codes and types of the table (a search for `2fa`, `2FA_`, `Ott`, `OTT` and `geo:`
 finds them); run `weaver generate` for the model types and `weaver config check` for the config; regenerate the typed
@@ -544,7 +617,9 @@ export default extendModel('ApiKey', {
 ```
 
 **Steps**: replace the second definition with the `extend*` function of its kind (`skill/references/resources.md`,
-"Extending a model defined elsewhere"), or pass `override: true` to replace the first one entirely.
+"Extending a model defined elsewhere"), or pass `override: true` to replace the first one entirely. An `extendRoutes`
+of a model without routes (i.e. of the API keys with `security.apiKey.routesEnabled` off) registers none and logs a
+warning: create them with `createRoutes`.
 
 ## 14. The system context of the application's own calls
 
@@ -575,17 +650,32 @@ readRestrictions: (user) => (user ? null : { status: 'Published' });
 ```
 
 **Steps**: drop the checks of the request scope from the policies. A job that should act as a user runs with
-`runAs(user, fn)`, and a test of a policy calls the service in `runAs(user, fn)` or `runAs(null, fn)`.
+`runAs(user, fn)`, and a test of a policy calls the service in `runAs(user, fn)` or `runAs(null, fn)`, or runs every
+test of its file as an anonymous request with `runTestsAsAnonymous()` of `@appweaver/testing`.
+
+A job of the `memory` queue, a message of the `memory` or `redis` pub/sub, a tick of the `cron` scheduler and the
+writes of the audit log run in the root context (`runInRootContext` of `@appweaver/core`), so a system call: before,
+they could run as the request that sent the job or started the queue, with its user and its transaction. A driver of a
+module package creates its timers in `runInRootContext(fn)` too, which the queue and pub/sub contract suites check.
+
+`runAs(user, fn)` applies the policies of its user even inside `withoutPolicies`, which no longer reaches into it, and
+the record of a resource event is computed for each subscriber: its relations hold only the related records the
+subscriber may read, never the ones the writer read. `runAsSystem(fn)` runs a function as the application.
+
+The queued AI calls (`enqueue`, `generateQueued`, `streamQueued`) run their tools as the user of the call queuing them,
+which the job carries; a call of the application, or inside `withoutPolicies`, runs them as the application.
 
 ## 14b. Included relations follow the policy of their model
 
 **What changed** (V3-DATA-12, F57): a relation a response includes (`output.type: 'always'` or `'single'`) reads only
 the related records the `readRestrictions` of their model's policy let the user read, called with the `query` action.
 A list relation and its count leave the others out, and a single relation the policy hides is `null`. Before, only
-the soft deleted records were left out, so a model including another one read past its policy.
+the soft deleted records were left out, so a model including another one read past its policy. A filter through a
+relation matches only those records too, at every level of the filter (`author.posts._some.status: 'Draft'` no longer
+tells the drafts of an author apart).
 
 **Who is affected**: clients reading a relation whose model has `readRestrictions`, i.e. the comments of a post an
-anonymous user cannot read, which now come with `post: null`.
+anonymous user cannot read, which now come with `post: null`, and clients filtering by such a relation.
 
 **Steps**: none, unless a client relied on the hidden records: let the policy of the related model allow them, or
 read them through a route of their own.
@@ -621,14 +711,22 @@ registerRoute(handler, { permissions: ['report:read'], cache: { scope: 'shared',
 `skipInvalidation`, `cacheModelName` → `modelName`, `cacheRelations` → `relations`). A route setting only `cacheTTL`
 cached in 2.x, so it becomes `cache: { ttl }`.
 
+A custom `key` replaces the request in the key, no longer the whole key: the entry keeps its scope (the user in the
+`user` scope) and the models of `modelName` and `relations` still evict it, which a 2.x `cacheKey` dropped. Code
+removing such an entry by its key (`cacheService.removeCachedValue('report')`) no longer finds it: let a change of
+its model evict it (`cacheService.invalidateCache('Employee', 'update')`), or match it (`deleteMatching('*report*')`
+of the `Cache`). An entry of the `user` scope is kept per user and API key, and a cached response replays its
+`cache-control` and `vary` headers too. A `shared` scope also fails at startup on a policy with `readRestrictions` or
+`checkAccess` of a model the responses only count (`output: { type: 'none', count: true }`).
+
 ## 16. Forced 2FA
 
-**What changed** (V3-WEB-02, D6, F12): with `security.account.2fa.forced`, a user without a method of their own was
+**What changed** (V3-WEB-02, D6, F12): with `security.account.2fa.forced` (now `security.account.twoFactor.forced`), a user without a method of their own was
 challenged with the `defaultMethod` even without a verified address for it, or locked out without a phone for `Sms`.
 Now the `defaultMethod` serves only a user with its verified email or phone; any other user gets the tokens of the new
 `enroll` scope (`twoFactorEnroll: true`), which reach only the 2FA setup and the verification routes, until they enable
 a method and sign in again. `forcedRoles` limits it to some roles, `gracePeriod` (with `forcedSince` for the existing
-users) lets them sign in fully meanwhile (`enrollBy` in the tokens), `DELETE /auth/account/2fa/users/:id` resets the
+users) lets them sign in fully meanwhile (`enrollBy` in the tokens), `DELETE /auth/account/two-factor/users/:id` resets the
 2FA of a user (`resetRoles`), and the startup fails when the `defaultMethod` has no mailer or SMS sender.
 
 **Who is affected**: applications forcing 2FA, and their clients, which handle the `enroll` scope.
@@ -675,21 +773,25 @@ comments; read a request or response type by its name (`PostCreate`) or from the
 (`UserInfo.emailVerified`). A provider account is linked to an existing user without a password only when the provider
 verified the address or the account is already linked to that user, otherwise the callback answers
 `403 OAUTH2_EMAIL_UNVERIFIED`. A user registered by an OAuth2 sign-in, and the exchange of an existing user's sign-in,
-mark the email verified only when the provider verified it.
+mark the email verified only when the provider verified it. Facebook does not say whether it confirmed an address,
+so it reports it unverified, like Microsoft. When the owner of an unverified address proves it (a sign-in with a
+provider that verified it, without the password of the account, or a password reset), the provider accounts linked
+before are unlinked and the sessions signed out, since whoever registered first with the address may not own it.
 
 **Who is affected**: applications with OAuth2 users without a password who sign in with a second provider that does not
-verify addresses (Microsoft, an OpenID Connect issuer omitting `email_verified`), and applications defining their own
-provider with `createOAuth2Plugin`.
+verify addresses (Facebook, Microsoft, an OpenID Connect issuer omitting `email_verified`), and applications defining
+their own provider with `createOAuth2Plugin`.
 
 **Before**: `extractUserInfo` returns `{ id, email, firstName, lastName }`; every OAuth2 registration has
 `verifiedEmail: true`.
 
-**After**: `extractUserInfo` returns `emailVerified: true` for an address the provider verified; Microsoft users are
-registered with `verifiedEmail: false`.
+**After**: `extractUserInfo` returns `emailVerified: true` for an address the provider verified; Facebook and Microsoft
+users are registered with `verifiedEmail: false`, and an existing Facebook user without a password who has not linked
+Facebook yet is refused with `403 OAUTH2_EMAIL_UNVERIFIED`.
 
 **Steps**: return `emailVerified` from the `extractUserInfo` of your own providers; list `OAUTH2_EMAIL_UNVERIFIED` in
-the error handling of the OAuth2 sign-in page of the client; let the Microsoft users verify their address through
-`POST /auth/account/send-verify-email` where the application requires a verified one.
+the error handling of the OAuth2 sign-in page of the client; let the Facebook and Microsoft users verify their address
+through `POST /auth/account/send-verify-email` where the application requires a verified one.
 
 ## 19. Changes already released in 2.10.1
 
@@ -712,9 +814,15 @@ Released in 2.10.1 (phase 1a); listed here for a project upgrading from an older
   the client accepts it (`server.compression`). Set `server.compression.enabled: false` when a reverse proxy or a CDN
   compresses them already, or `compress: false` on a route sending a body a client reads as it comes.
 
-- **The type of an upload** (V3-DATA-10, F53): read from its first bytes. A file whose content contradicts its
-  declared type is rejected with `FILE_UNSUPPORTED_TYPE` (a test uploading a text named `image.png` sends the bytes of
-  a real image), and a declared `application/octet-stream` is stored with the type of its content.
+- **The type of an upload** (V3-DATA-10, F53): checked against its first bytes. A file holding markup (HTML, SVG) or
+  an executable under another declared type is rejected with `FILE_UNSUPPORTED_TYPE` (a test uploading `<html>` named
+  `image.png` sends the bytes of a real image), a declared alias is stored under the usual name of its type
+  (`image/jpg` as `image/jpeg`, `audio/x-wav` as `audio/wav`), and a declared `application/octet-stream` is stored with
+  the type of its content.
+- **One duration and one size parser** (V3-CONV-01): `parseDuration` (seconds) and `textToBytes` of
+  `@appweaver/common` are removed. `parseDurationMs` reads a duration into milliseconds (`parseDurationSeconds` into
+  seconds), `parseSize` a size into bytes, a number without a unit being milliseconds or bytes, and both return
+  `undefined` for a value they cannot read instead of a guess (`textToBytes('big')` was `1`, `textToBytes('MB')` 1 MB).
 - **`QUEUE_JOB_TIMEOUT`** (V3-CORE-01): `sendSmsAndWait`, `sendEmailAndWait` and `generateQueued` fail after
   `queue.waitTimeout` (30 s) instead of waiting forever.
 - **Request timeout** (V3-PERF-07, F23): a request answers `503` with `REQUEST_TIMEOUT` once it takes longer than

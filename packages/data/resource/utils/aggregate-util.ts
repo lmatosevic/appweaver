@@ -13,7 +13,7 @@ import {
   setValue,
   ResourceError
 } from '@appweaver/common';
-import { injectModel } from '@appweaver/core';
+import { readModelOf } from '../schemas/view-util';
 
 /** The kind of value an aggregatable field holds. */
 export type AggregateFieldType = 'numeric' | 'date';
@@ -208,6 +208,7 @@ export function parseAggregateDate(
  * @param {AggregateSelect<Object>} select - The operations to perform per field, with the operators of a field nested
  * inside it. The operators set to false are left out.
  * @param {string} resourceName - The name of the model the selection is aggregated on.
+ * @param {string} [view] - The view the model is read through, whose readable fields alone can be aggregated.
  * @return {AggregationOperations} The Prisma aggregation arguments, keyed by the prefixed operator name with the
  * selected fields nested inside, together with the fields read off the earliest and the latest record of the range.
  * The arguments always count the records of the range when a boundary field was selected, so the boundary queries can
@@ -217,7 +218,8 @@ export function parseAggregateDate(
  */
 export function mapAggregationSelect<T>(
   select: AggregateSelect<T>,
-  resourceName: string
+  resourceName: string,
+  view?: string
 ): AggregationOperations {
   if (!isPlainObject(select)) {
     throw new ResourceError(
@@ -227,7 +229,7 @@ export function mapAggregationSelect<T>(
     );
   }
 
-  const model = injectModel(resourceName);
+  const model = readModelOf(resourceName, view);
   const fieldTypes = new Map<string, AggregateFieldType>(
     aggregateFields(model)
   );
@@ -418,14 +420,16 @@ function isBoundaryOperator(operator: string): operator is 'first' | 'last' {
  *
  * @param {string} dateField - The name of the date field to validate.
  * @param {string} resourceName - The name of the model the range is applied on.
+ * @param {string} [view] - The view the model is read through, whose readable date fields alone can be ranged over.
  * @return {string} The validated date field name.
  * @throws {ResourceError} `RESOURCE_INVALID_AGGREGATE` if the model has no date field under that name.
  */
 export function checkAggregationDateField(
   dateField: string,
-  resourceName: string
+  resourceName: string,
+  view?: string
 ): string {
-  const model = injectModel(resourceName);
+  const model = readModelOf(resourceName, view);
 
   const dateFields = aggregateFields(model)
     .filter(([, type]) => type === 'date')

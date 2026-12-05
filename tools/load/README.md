@@ -28,8 +28,9 @@ npm run samples:manage -- load-summary                                   # the r
    `--size` rows (`10k`, `100k`, `1m`) and does nothing once the model holds that many, so a run at 100k after one at
    10k inserts the missing 90k.
 4. Starts the application with `NODE_ENV=prod` and the `env` of its definition (`node dist/src/main.js`, or
-   `bun src/main.ts` for a Bun sample) and waits for `/health/ready`. With `--no-start` it loads an application
-   already running on the port of the definition.
+   `bun src/main.ts` for a Bun sample) and waits for `/health/ready`, refusing a port another process listens on
+   (its readiness would answer for the application). With `--no-start` it loads an application already running on
+   the port of the definition.
 5. Signs in (`auth`), runs `prepare`, then every scenario with autocannon for each `--connections` count, for
    `--duration` seconds each.
 6. Writes `reports/load/<sample>-<size>-<date>.json` and prints the results as a Markdown table. `--teardown` stops
@@ -39,7 +40,8 @@ npm run samples:manage -- load-summary                                   # the r
 Every command the harness runs in a sample (Docker Compose, `weaver`, the application) gets the values of its
 `.env.example` when the sample has no `.env`, in its environment only: the harness never writes a `.env`, which the
 end-to-end tests of the sample would then read. The empty values and `NODE_ENV` are left out. A sample with a `.env`
-reads its own.
+reads its own. A `DATABASE_URL` or `DATABASE_MIGRATION_URL` of the environment of the harness differing from the
+`env` of the definition stops the run before it writes, since the commands would seed and load that database instead.
 
 The samples publish their database and Redis on the host ports of `DB_PORT` and `REDIS_PORT`, which their URLs read
 too, so a run beside a local PostgreSQL or Redis sets other ports in the environment of the command:
@@ -62,7 +64,7 @@ harness (`resourceScenarios`, `collectIds`) and returns the definition:
 | `scenarios` | `{ name, description, method, path, body, auth, headers }`, `path` and `body` being values or functions of the context, called for every request |
 
 `lib/scenarios.js` builds the standard scenarios of a resource (`find`, `query` with and without the count, a deep
-page, a filter with a sort, the text search, a relation filter, the cached query, uncompressed and with `Accept-Encoding: gzip`, a one-year aggregate), each request
+page within `resource.maxOffset` (`RESOURCE_MAX_OFFSET` of the environment, 10,000 by default), a filter with a sort, the text search, a relation filter, the cached query, uncompressed and with `Accept-Encoding: gzip`, a one-year aggregate), each request
 carrying a random value so the response cache never answers, except in `query-cached`.
 
 ## The probe

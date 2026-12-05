@@ -1,6 +1,7 @@
 import { DatabaseType, SeriesModel } from '@appweaver/common';
 import {
   deleteStatement,
+  expiredStatement,
   selectStatement,
   seriesDialect,
   toDate,
@@ -58,6 +59,34 @@ describe('series-sql-util', () => {
       expect(
         deleteStatement(dialect, model, { resourceIds: [1] }).sql
       ).toContain('DELETE FROM "shop"."SensorSeries"');
+    });
+  });
+
+  describe('expiredStatement', () => {
+    test.each([
+      [
+        DatabaseType.PostgreSQL,
+        'DELETE FROM "SensorSeries" WHERE ctid IN (SELECT ctid FROM "SensorSeries" WHERE "time" < $1 LIMIT 500)'
+      ],
+      [
+        DatabaseType.Sqlite,
+        'DELETE FROM "SensorSeries" WHERE rowid IN (SELECT rowid FROM "SensorSeries" WHERE "time" < ? LIMIT 500)'
+      ],
+      [
+        DatabaseType.MySQL,
+        'DELETE FROM `SensorSeries` WHERE `time` < ? LIMIT 500'
+      ],
+      [
+        DatabaseType.SQLServer,
+        'DELETE TOP (500) FROM [SensorSeries] WHERE [time] < ?'
+      ]
+    ])('deletes a batch of the expired points on %s', (type, sql) => {
+      const statement = expiredStatement(seriesDialect(type), model, time, 500);
+
+      expect([statement.sql, statement.statement, statement.text]).toContain(
+        sql
+      );
+      expect(statement.values).toEqual([time]);
     });
   });
 

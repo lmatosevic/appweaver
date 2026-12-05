@@ -153,10 +153,10 @@ import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'Product',
+  actions: ['find', 'query', 'create', 'update', 'replace'], // no delete route
   find: { cache: true, roles: ['Admin', 'User'], rateLimit: { max: 100 } },
   query: { cache: { ttl: 5000 } },
-  create: { permissions: ['product:create'] },
-  delete: { exclude: true }
+  create: { permissions: ['product:create'] }
 });
 ```
 
@@ -344,7 +344,7 @@ export async function createAdminUser(): Promise<void> {
 | `weaver upgrade`              | Upgrade all @appweaver/\* packages                                                                              |
 | `weaver module add <name>`    | Add a module (redis, docker, templates…)                                                                        |
 | `weaver module new <name>`    | Create a local module in `src/modules/`                                                                         |
-| `weaver resource new <name>`  | Create the model and routes of a resource (`--service`, `--policy`) in `src/resources/<name>/`                  |
+| `weaver resource new <name>`  | Create the model, service, routes and policy of a resource in `src/resources/<name>/`                           |
 | `weaver config check`         | Validate the config of every module                                                                             |
 | `weaver doctor`               | Check the project (packages, `.env`, config, generated files, migrations, skill) and print what to fix first    |
 | `weaver openapi`              | Generate OpenAPI specification                                                                                  |
@@ -356,6 +356,8 @@ export async function createAdminUser(): Promise<void> {
 - Unit tests live in `test/unit/`, end-to-end tests in `test/e2e/`; name each file after the module it covers.
 - Add or update tests whenever a feature is added or existing behaviour changes, and run `npm run test` before
   considering the task done.
+- A test calling a service directly skips the policies (the application's own call): a test file of the policies calls
+  `runTestsAsAnonymous()` of `@appweaver/testing` at its top level, and a test sets its user with `runAs(user, fn)`.
 - Prisma refuses the dangerous database actions (`prisma migrate dev` and `reset`) of the `weaver migration` and
   `weaver test` commands when an AI agent runs them and `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Never
   change that config yourself to get past the refusal.

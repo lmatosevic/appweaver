@@ -3,7 +3,11 @@ import { Command } from 'commander';
 import { appConfig, configSections } from '@appweaver/common';
 import { writeConfigSchema } from './config-schema';
 import { formatConfigRows, readConfigReport } from './config-report';
-import { JSON_OPTION_DESCRIPTION, printJson } from '../utils/output-util';
+import {
+  buildJsonReport,
+  JSON_OPTION_DESCRIPTION,
+  printJson
+} from '../utils/output-util';
 
 /**
  * Creates the application without starting it, so every module and file of the application has defined its config
@@ -67,7 +71,9 @@ export function configCommand(program: Command): void {
     )
     .option('--json', JSON_OPTION_DESCRIPTION)
     .action(async (options: { json?: boolean }) => {
-      const { rows, errors } = readConfigReport(await loadSections());
+      const { rows, errors } = options.json
+        ? await buildJsonReport(readReport)
+        : await readReport();
       if (options.json) {
         printJson({ environment: appConfig.ENV, keys: rows, errors });
         return process.exit(errors.length > 0 ? 1 : 0);
@@ -85,12 +91,9 @@ export function configCommand(program: Command): void {
     )
     .option('--json', JSON_OPTION_DESCRIPTION)
     .action(async (options: { json?: boolean }) => {
-      let errors: string[];
-      try {
-        errors = readConfigReport(await loadSections()).errors;
-      } catch (error) {
-        errors = [(error as Error).message];
-      }
+      const { errors } = options.json
+        ? await buildJsonReport(readReport)
+        : await readReport();
       if (options.json) {
         printJson({
           environment: appConfig.ENV,
@@ -106,4 +109,17 @@ export function configCommand(program: Command): void {
       console.log(`Config of the "${appConfig.ENV}" environment is valid`);
       process.exit(0);
     });
+}
+
+/**
+ * Reads the report of the config, a failure to load the config sections being its one error.
+ *
+ * @return {Promise<ReturnType<typeof readConfigReport>>} The keys and the errors.
+ */
+async function readReport(): Promise<ReturnType<typeof readConfigReport>> {
+  try {
+    return readConfigReport(await loadSections());
+  } catch (error) {
+    return { rows: [], errors: [(error as Error).message] };
+  }
 }

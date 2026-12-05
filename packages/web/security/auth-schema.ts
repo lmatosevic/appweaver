@@ -41,8 +41,8 @@ export const AuthenticationResponse = Type.Object(
     refreshToken: Type.String({
       example: 'eyJhbGciOiJIUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJkNTBl'
     }),
-    expiresIn: Type.Number({ example: 604800 }),
-    refreshExpiresIn: Type.Number({ example: 5184000 }),
+    expiresIn: Type.Number({ example: 900 }),
+    refreshExpiresIn: Type.Number({ example: 2592000 }),
     twoFactorMethods: Type.Optional(
       Type.Array(StringEnum(TwoFactorMethodType), {
         description:
@@ -138,12 +138,16 @@ export const refreshSchema = {
   security: [{ bearer: [] }],
   summary: 'Refresh identity token',
   description:
-    'Refresh identity token. A refresh token is used once: using it again signs the user out of every session',
+    'Refresh identity token. A refresh token is used once: using it again, besides a concurrent refresh within 15 ' +
+    'seconds, signs the user out of every session. The tokens have the scope a sign-in would have: a user who has ' +
+    'to pass 2FA or to enrol a method gets the tokens of that scope',
   response: {
     200: createSchemaModel(AuthenticationResponse),
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
-      ErrorCode.AuthRefreshTokenReused
+      ErrorCode.AuthRefreshTokenReused,
+      ErrorCode.LockNotAcquired,
+      ErrorCode.MemoryUnavailable
     )
   }
 };
@@ -188,7 +192,9 @@ export const exchangeTokenSchema = {
       ErrorCode.AuthUserNotFound,
       ErrorCode.AuthPasswordRequired,
       ErrorCode.AuthInvalidCredentials,
-      ErrorCode.OAuth2AccountConflict
+      ErrorCode.OAuth2AccountConflict,
+      // The session of the tokens is kept in the Memory, which the rate limit uses too
+      ErrorCode.MemoryUnavailable
     )
   },
   body: createSchemaModel(ExchangeTokenRequest)

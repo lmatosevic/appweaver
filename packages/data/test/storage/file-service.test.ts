@@ -9,7 +9,12 @@ import {
   Storage
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
-import { define, CacheService, currentAuthUser } from '@appweaver/core';
+import {
+  define,
+  CacheService,
+  currentAuthUser,
+  runAsSystem
+} from '@appweaver/core';
 import { FileService } from '../../storage/file-service';
 import { withoutPolicies } from '../../utils/policy-util';
 import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
@@ -488,6 +493,16 @@ describe('file-service', () => {
       expect(dbClient.user.count).not.toHaveBeenCalled();
     });
 
+    test('names the stream after the file, not the directory of its name', async () => {
+      dbClient.file.findFirst = jest
+        .fn()
+        .mockResolvedValue({ ...file, name: 'covers/2026/avatar-1.pdf' });
+
+      await expect(service.stream('covers/2026/avatar-1.pdf')).resolves.toEqual(
+        expect.objectContaining({ fileName: 'avatar-1.pdf' })
+      );
+    });
+
     test('serves only a file that is not retained for a deleted resource', async () => {
       await service.stream(file.name);
 
@@ -541,11 +556,13 @@ describe('file-service', () => {
         });
       });
 
-      it("streams it for the application's own call, outside of a request", async () => {
+      test("streams it for the application's own call, outside of a request", async () => {
         jest.mocked(currentAuthUser).mockReturnValue(undefined);
         canAccess.mockReturnValue(false);
 
-        await expect(service.stream(file.name)).resolves.toMatchObject({
+        await expect(
+          runAsSystem(() => service.stream(file.name))
+        ).resolves.toMatchObject({
           mimeType: 'application/pdf'
         });
         expect(canAccess).not.toHaveBeenCalled();
@@ -663,6 +680,9 @@ describe('file-service versions', () => {
         if ('lt' in value) {
           return row[key] != null && row[key] < value.lt;
         }
+        if ('gt' in value) {
+          return row[key] != null && row[key] > value.gt;
+        }
         if ('in' in value) {
           return value.in.includes(row[key]);
         }
@@ -676,9 +696,14 @@ describe('file-service versions', () => {
     findFirst: jest.fn(
       async ({ where }: Row) => rows.find((row) => matches(row, where)) ?? null
     ),
-    findMany: jest.fn(async ({ where, orderBy }: Row) => {
+    findMany: jest.fn(async ({ where, orderBy, take }: Row) => {
       const found = rows.filter((row) => matches(row, where));
-      return orderBy ? found.sort((a, b) => b.version - a.version) : found;
+      const sorted = orderBy?.id
+        ? found.sort((a, b) => a.id - b.id)
+        : orderBy
+          ? found.sort((a, b) => b.version - a.version)
+          : found;
+      return sorted.slice(0, take);
     }),
     count: jest.fn(
       async ({ where }: Row) => rows.filter((row) => matches(row, where)).length
@@ -1111,6 +1136,23 @@ describe('file-service versions', () => {
         service.pruneExpiredVersions(new Date(Date.now() + 2 * 86_400_000))
       ).resolves.toBe(1);
       expect(byId(first.id)).toBeNull();
+    });
+
+    test('deletes the expired versions in batches', async () => {
+      setFiles({
+        avatar: { mimeType: 'text/plain', versions: { maxAge: '1d' } }
+      });
+      for (const content of ['1', '2', '3', '4']) {
+        await save('avatar', content);
+      }
+
+      await expect(
+        service.pruneExpiredVersions(new Date(Date.now() + 2 * 86_400_000), 1)
+      ).resolves.toBe(3);
+      expect(rows.map((row) => row.version)).toEqual([4]);
+      expect(files.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ take: 1, orderBy: { id: 'asc' } })
+      );
     });
 
     test('logs a failed prune without failing the upload', async () => {

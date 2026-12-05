@@ -470,8 +470,12 @@ const config = {
   versions.
 - **Retention**: `maxCount` (default `10`, the current version included, `0` for no limit) is applied after every
   upload, and `maxAge` (a duration since the version was replaced, unlimited by default) hides the older versions and
-  deletes them after an upload and by the `fileVersionsPrune` maintenance job, every hour by default
+  deletes them after an upload and by the `fileVersionsPrune` maintenance job, every hour by default, in batches
   (`FileService.pruneExpiredVersions`, see the [maintenance jobs](./modules.md#maintenance-jobs)).
+
+The resource file routes (`/:id/files`, `delete-files`, `file-versions`, `delete-file-versions`) are registered only
+when the `actions` of `createRoutes` list them, or the `files` group (`actions: ['crud', 'files']`), never by `crud`
+alone (see [resources.md](./resources.md#file-and-series-routes)).
 
 Without `storage.versions.enabled` the routes listing and deleting the versions are not registered, the `version` query
 parameter is rejected with `FILE_VERSIONING_DISABLED`, and replacing a file deletes it as before, with any version it

@@ -1,13 +1,16 @@
 import { AuthSource, AuthType, AuthUser } from '@appweaver/common';
 import {
+  arePoliciesSkipped,
   currentApiKey,
   currentAuthSource,
   currentAuthType,
   currentAuthUser,
   isSystemCall,
   runAs,
+  runAsSystem,
   runInAuthContext,
-  setAuthContext
+  setAuthContext,
+  withoutPolicies
 } from '../../context/auth-context';
 
 const user: AuthUser = { id: 1, email: 'user@test.com', roles: [] };
@@ -105,6 +108,35 @@ describe('auth-context', () => {
 
         expect(currentAuthUser()).toBe(user);
       });
+    });
+  });
+
+  describe('withoutPolicies', () => {
+    test('is ended by a call run as a user or in a request inside it', async () => {
+      const skipped = await runAs(user, () =>
+        withoutPolicies(async () => [
+          arePoliciesSkipped(),
+          await runAs(user, async () => arePoliciesSkipped()),
+          runAs(null, () => arePoliciesSkipped()),
+          runInAuthContext(() => arePoliciesSkipped())
+        ])
+      );
+
+      expect(skipped).toEqual([true, false, false, false]);
+    });
+  });
+
+  describe('runAsSystem', () => {
+    test('runs a function as the application, outside of the auth context', async () => {
+      const seen = await runAs(user, () =>
+        runAsSystem(async () => {
+          await Promise.resolve();
+          return [isSystemCall(), currentAuthUser(), arePoliciesSkipped()];
+        })
+      );
+
+      expect(seen).toEqual([true, undefined, true]);
+      expect(runAs(user, () => runAsSystem(() => 42))).toBe(42);
     });
   });
 });

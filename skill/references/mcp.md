@@ -44,7 +44,10 @@ authorization spec), the application acting as the authorization server:
    email and password (see [below](#password-sign-in)). Back at `/oauth/callback`, the user confirms the password of
    an existing account the provider account links to, then passes 2FA when required, on the forms of
    `POST /oauth/sign-in`.
-4. `POST /oauth/token` exchanges the code, then the refresh token, for the JWTs of the API login.
+4. `POST /oauth/token` exchanges the code, then the refresh token, for the JWTs of the API login. A refresh token is
+   used once, like on `POST /auth/refresh` (see [security](./security.md#token-lifetimes-and-refresh-rotation)): a
+   replayed or revoked one, or one of a user who has to pass 2FA or enrol a method now, answers `invalid_grant`, and
+   the client authorizes again.
 
 ```json
 {
@@ -182,7 +185,7 @@ as text, any other value as JSON text and `structuredContent` (an array or a sca
 ## Caching
 
 Opt-in with `mcp.cache.enabled` (and `cache.enabled`): the successful results of the read-only tools are cached per
-tool, arguments and user for `mcp.cache.ttl` ms (default `5000`).
+tool, arguments and user (and API key) for `mcp.cache.ttl` ms (default `5000`).
 
 - `find`, `query` and `aggregate` resource tools: evicted when their model or an included model changes. The `cache`
   of the `mcp` config sets their TTL, `false` turns it off.

@@ -9,11 +9,10 @@ import {
   generateToken,
   isString,
   normalizeStoragePath,
-  parseDuration,
+  parseDurationSeconds,
   parseSize,
   replacePatternVariables,
-  ResourceModel,
-  textToBytes
+  ResourceModel
 } from '@appweaver/common';
 import { storageConfig, injectPolicy } from '@appweaver/core';
 import { File } from '../types/generated';
@@ -41,12 +40,7 @@ export function fileVersioning(file?: FileField): FileVersioning | undefined {
 
   const options = file.versions ?? {};
   const maxAge = options.maxAge ?? fileVersionsConfig.MAX_AGE;
-  const seconds =
-    typeof maxAge === 'number'
-      ? maxAge / 1000
-      : maxAge
-        ? parseDuration(maxAge)
-        : undefined;
+  const seconds = maxAge ? parseDurationSeconds(maxAge) : undefined;
   if (maxAge && !seconds) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,
@@ -161,7 +155,7 @@ export function maxFileSize(fileConfig: FilesConfig): number {
  * @return {number} The size in bytes. Returns 0 if the input is invalid or not provided.
  */
 export function sizeInBytes(size?: string | number): number {
-  return isString(size) ? textToBytes(size) : 0;
+  return parseSize(size) ?? 0;
 }
 
 /**

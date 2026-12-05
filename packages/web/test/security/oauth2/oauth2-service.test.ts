@@ -369,4 +369,55 @@ describe('oauth2-service', () => {
       ).rejects.toMatchObject({ code: ErrorCode.DatabaseOperationFailed });
     });
   });
+
+  describe('unlinkConnectedAccounts', () => {
+    const accounts = [
+      { id: 1, provider: AuthSource.OAuth2Google, providerAccountId: '42' },
+      { id: 2, provider: AuthSource.OAuth2Microsoft, providerAccountId: '42' },
+      { id: 3, provider: AuthSource.OAuth2Google, providerAccountId: '7' }
+    ];
+
+    beforeEach(() => {
+      connectedAccountService.client = {
+        findMany: jest.fn().mockResolvedValue(accounts)
+      };
+      connectedAccountService.delete = jest.fn().mockResolvedValue({});
+      service = new OAuth2Service();
+    });
+
+    test('unlinks the provider accounts of a user but the one kept', async () => {
+      await expect(
+        service.unlinkConnectedAccounts(user(), {
+          source: AuthSource.OAuth2Google,
+          providerAccountId: '42'
+        })
+      ).resolves.toBe(2);
+
+      expect(connectedAccountService.client.findMany).toHaveBeenCalledWith({
+        where: { userId: 1 }
+      });
+      expect(connectedAccountService.delete.mock.calls).toEqual([[2], [3]]);
+    });
+
+    test('unlinks every provider account without one kept', async () => {
+      await expect(service.unlinkConnectedAccounts(user())).resolves.toBe(3);
+    });
+
+    test('fails on an error of the database', async () => {
+      connectedAccountService.client.findMany.mockRejectedValue(
+        prismaError('P2010', 'db down')
+      );
+
+      await expect(
+        service.unlinkConnectedAccounts(user())
+      ).rejects.toMatchObject({ code: ErrorCode.DatabaseOperationFailed });
+    });
+
+    test('does nothing without the connected accounts', async () => {
+      context.resource.services.delete('ConnectedAccount');
+      service = new OAuth2Service();
+
+      await expect(service.unlinkConnectedAccounts(user())).resolves.toBe(0);
+    });
+  });
 });

@@ -17,7 +17,7 @@ describe('fetchFacebookUser', () => {
     await expect(fetchFacebookUser('token-value')).resolves.toMatchObject({
       id: '2002',
       email: 'ada@example.com',
-      emailVerified: true,
+      emailVerified: false,
       firstName: 'Ada',
       lastName: 'Lovelace'
     });

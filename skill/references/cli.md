@@ -6,8 +6,9 @@ The short flags have one meaning in every command: `-h` help, `-v` version, `-o`
 TypeScript project, `-w` watch, `-y` yes and `-f` force; every other flag has none. A path flag ends with `-path` for a
 file and `-dir` for a directory (`--prisma-schema-path`, `--client-dir`).
 
-Every command printing a report takes `--json` (`config print`, `config check`, `module list`, `run` without a task,
-`doctor`), printing the same data as one line of JSON on stdout, with the same exit code.
+Every command printing a report takes `--json` (`config print`, `config check`, `doctor`, `module list`, `routes`,
+`run` without a task), printing the same data as one JSON document on one line of stdout, with the same exit code.
+Anything else, the logs and the errors, goes to stderr, so `weaver doctor --json | jq` reads the report alone.
 
 The CLI needs only `@appweaver/core`. `generate`, `seed` and `test setup` load the `@appweaver/data` package of the
 project when they run, and exit with `weaver <command> needs the @appweaver/data package` without it.
@@ -105,8 +106,9 @@ code 1. `--json` prints `{ environment, keys: [{ key, value, source }], errors }
 
 ### `weaver config check`
 
-Parses every section and exits with 1, listing the errors, when a value is missing or invalid. An error names only the
-invalid keys, each with its environment variable and JSON path. Run it in CI with the deployed environment, so a bad
+Parses every section and exits with 1, listing the errors, when a value is missing or invalid or a key of 2.x removed
+or renamed in 3.0 is still set. An error names only the invalid keys, each with its environment variable and JSON path,
+and a removed key with its replacement. Run it in CI with the deployed environment, so a bad
 value fails the pipeline instead of the startup:
 
 ```sh
@@ -124,17 +126,19 @@ weaver doctor [--no-database] [--json]
 Checks the project and prints each check as `ok`, `warn` or `FAIL`, with the command fixing it. It exits with 1 when a
 check fails, so an agent or a CI step runs it first:
 
-| Check        | Fails or warns when                                                                                  |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `runtime`    | Node is older than 24.7 (Bun passes)                                                                 |
-| `packages`   | an `@appweaver/*` package of `package.json` is not installed (fail), or they differ in version       |
-| `env`        | the project has a `.env.example` but no `.env`                                                       |
-| `config`     | the application fails to load, or a config section is invalid (fail)                                 |
-| `generated`  | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file |
-| `migrations` | with `@appweaver/data`: migrations are pending, or the status fails; `--no-database` skips it        |
-| `skill`      | the skill files of an agent directory differ from the installed `@appweaver/skill`                   |
+| Check            | Fails or warns when                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `runtime`        | Node is older than 24.7 (Bun passes)                                                                  |
+| `packages`       | an `@appweaver/*` package of `package.json` is not installed (fail), or they differ in version        |
+| `env`            | the project has a `.env.example` but no `.env`                                                        |
+| `config`         | the application fails to load, or a config section is invalid (fail)                                  |
+| `generated`      | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file  |
+| `migrations`     | with `@appweaver/data`: migrations are pending, or the status fails; `--no-database` skips it         |
+| `sql-migrations` | with `@appweaver/data`: SQL migrations are pending (warn), or one changed after it was applied (fail) |
+| `skill`          | a file of the skill (`SKILL.md`, `GUIDELINES.md`, `references/`) differs from `@appweaver/skill`      |
 
-`--json` prints the checks as `[{ name, status, message, hint }]`.
+`--no-database` skips both migration checks, which connect to the database. `--json` prints the checks as
+`[{ name, status, message, hint }]`.
 
 ---
 
@@ -163,23 +167,38 @@ module is not installed or disabled (`APP_MODULES_DISABLED`).
 weaver routes [options]
 ```
 
-Print every route, realtime event and MCP tool of every model, with who may use it (`public`, `authenticated`, or the
-roles, permissions and auth types it needs) and the cache of a cached route, then the other routes of the application
-and its modules. Creates the application without starting it, like `weaver openapi`.
+Print every route, realtime event and MCP tool of every model, a section per model and per view of it
+(`Post (view public)`), then the other routes of the application and its modules. Creates the application without
+starting it, like `weaver openapi`, and reads the routes the server registered, so every column is what the server
+enforces:
 
-| Option           | Description                         | Default |
-|------------------|-------------------------------------|---------|
-| `--model <name>` | Print the ones of a model alone     | -       |
-| `--json`         | Print the report as JSON            | false   |
+- **Access**: `public`, `authenticated`, or the roles, permissions and auth types the route needs, resolved from its
+  own config, the routes it inherits from and the `defaults`. An event or a tool has the access of its action object,
+  else of the `events` or `mcp` config, else of the route of its action (`find` for an event). A route of the
+  application declaring none of these options shows the security of its OpenAPI schema, or `-` when it has none (its
+  own hooks decide).
+- **Cache**: the time-to-live and the scope of a cached route (`cache 60000 ms public`), the `cache.defaultTtl` when
+  it sets none, and nothing with `cache.enabled` off.
+
+| Option           | Description                                                     | Default |
+|------------------|-----------------------------------------------------------------|---------|
+| `--model <name>` | Print the ones of a model alone, its views included             | -       |
+| `--json`         | Print the output as JSON on stdout, for scripts and AI agents   | false   |
 
 ```
 Post
-  GET    /api/posts/:id     find    public                 cache 60000 ms
-  POST   /api/posts/query   query   public
-  POST   /api/posts         create  roles Admin,Author
+  GET    /api/posts/:id        find    public            cache 60000 ms public
+  POST   /api/posts/query      query   public            cache 60000 ms public
+  POST   /api/posts            create  roles Admin,User
   event  resource:Post.update  update  roles Admin
-  tool   post_query         query   public
+  tool   post_query            query   public
+
+Post (view public)
+  GET  /api/public/posts/:id  find  public  cache 60000 ms public
 ```
+
+With `--json`, a group is `{ model, view, lines }` and a line `{ kind, method, name, action, access, cache }`, `cache`
+being `{ ttl, scope }`.
 
 ---
 
@@ -454,19 +473,19 @@ in the project in a warning.
 ## `weaver resource new`
 
 ```
-weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+weaver resource new <name> [--no-service] [--no-routes] [--no-policy] [--dry-run]
 ```
 
 Creates a resource in `<sourcePath>/resources/<name>/`, where the default patterns of `resource.modelPattern` and the
 others find it. The name is kebab-case and singular (`blog-post` is the `BlogPost` model, its routes under
-`/blog-posts`):
+`/blog-posts`, the plural `createRoutes` derives: `person` is served under `/people`). It needs `@appweaver/data`:
 
-| File         | Holds                                                                                                               |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `model.ts`   | `createModel` with one `name` scalar to replace                                                                     |
-| `routes.ts`  | `createRoutes` with every route for the `Admin` role, left out with `--no-routes`                                   |
-| `service.ts` | `createService` with a `beforeCreate` hook, with `--service`                                                        |
-| `policy.ts`  | `createPolicy`: the admins read every record, a user the ones they created, an anonymous call none, with `--policy` |
+| File         | Holds                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `model.ts`   | `createModel` with one `name` scalar to replace                                                                                 |
+| `service.ts` | `createService` with a `beforeCreate` hook, left out with `--no-service` (which needs `--no-routes`)                            |
+| `routes.ts`  | `createRoutes` with every route for the `Admin` role, left out with `--no-routes` or without `@appweaver/web`                   |
+| `policy.ts`  | `createPolicy`: the admins read every record, a user the ones they created, an anonymous call none, left out with `--no-policy` |
 
 It refuses to overwrite an existing file and prints the next commands, `weaver generate` and
 `weaver migration new add_<name>`.
@@ -480,11 +499,12 @@ weaver run|r <task> [args...]
 
 Run a one-shot task with the application by its name or its file, or list the tasks without one (`weaver run --json`
 lists them as `{ tasks: [{ name, description, module, file }], failed: [{ file, error }] }`; after a task, `--json` is
-an option of the task). The server, the
+an option of the task, and before one it is refused). The server, the
 health listener and the scheduled jobs never start (`SERVER_LISTEN`, `HEALTH_CHECK_PORT` and `SCHEDULER_AUTO_START_JOB`
 are forced off), and the command exits with the number the task returns (`0` otherwise, `1` when it throws). Invalid
 arguments and `--help` exit before the application starts. A task logs like the application (`log.level`,
-`log.levels`), while the other commands keep the framework logs silent behind their own output.
+`log.levels`), on stderr unless `LOG_STREAM` is set, so its stdout holds what the task prints alone
+(`weaver run export > out.csv`), while the other commands keep the framework logs silent behind their own output.
 
 A task is the default export of a file in `src/tasks/` (`APP_TASKS_DIR_PATH`), created with `createTask`. Only `run`
 is required, and the values of the arguments and options are typed from their declarations:
@@ -601,7 +621,8 @@ weaver test|t [options] [command]
 ```
 
 Run the tests (`weaver test [patterns...]`), or set up, reset and tear down the test environment (the subcommands). The
-tests run with the Jest of `@appweaver/tooling` on Node and `bun test` on Bun.
+tests run with the Jest of `@appweaver/tooling` on Node and `bun test` on Bun, with `NODE_ENV=test` unless the shell
+sets `NODE_ENV` (the `NODE_ENV` of a `.env` file never applies to them).
 
 | Option        | Description                                                | Default |
 | ------------- | ---------------------------------------------------------- | ------- |
@@ -701,7 +722,7 @@ is upgraded. The skill files are refreshed by `weaver skill sync` after the inst
 | Option                       | Description                                                                     | Default  |
 | ---------------------------- | ------------------------------------------------------------------------------- | -------- |
 | `--no-companions`            | Skip upgrading the companion packages                                           | upgraded |
-| `--tooling`                  | Also upgrade the tooling packages (`eslint`, `jest`, `prettier`, …)             | `false`  |
+| `--tooling`                  | Also upgrade the tooling packages outside `@appweaver/tooling` (`@types/bun`)   | `false`  |
 | `--no-skill`                 | Skip upgrading the AI agent skill files in agent dirs (`.claude`, `.agents`, …) | upgraded |
 | `--target-version <version>` | Version to upgrade the packages to                                              | `latest` |
 | `--dry-run`                  | Print the packages that would be upgraded without installing them               | `false`  |

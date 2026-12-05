@@ -162,8 +162,10 @@ databaseConfig.URL; // string
 
 A section is parsed on the first access of one of its values, with the defaults of its schema, then kept frozen. A
 missing or invalid value throws a `ConfigurationError` (`CONFIGURATION_INVALID`) naming only the invalid keys of the
-section, each with its environment variable and JSON path. `weaver config check` finds them before the startup (see
-[Inspecting the config](#inspecting-the-config)).
+section, each with its environment variable and JSON path. A key of 2.x removed or renamed in 3.0 that is still set
+(`SECURITY_ACCOUNT_2FA_ENABLED`, `AUDIT_KEEP_DATABASE_TABLE`, ...) fails the start of the application, the parsing of
+the section replacing it and `weaver generate`, naming the old key and its replacement, instead of being ignored.
+`weaver config check` finds them before the startup (see [Inspecting the config](#inspecting-the-config)).
 
 ### Application config
 
@@ -349,19 +351,20 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 
 ### Logging (LOG\_\*)
 
-| Property               | Type     | Default   | Description                                                                               |
-|------------------------|----------|-----------|-------------------------------------------------------------------------------------------|
-| `LOG_LEVEL`            | enum     | `'info'`  | Minimum log level. Values: `silent`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`.  |
-| `LOG_LEVELS`           | record   | `{}`      | Level of each named logger, overriding `LOG_LEVEL`, i.e. `LOG_LEVELS=database:debug`.     |
-| `LOG_PATH`             | string?  | -         | Path to log file. If unset, logs to console only.                                         |
-| `LOG_ROTATE`           | boolean  | `true`    | Enable log file rotation.                                                                 |
-| `LOG_ROTATE_SIZE`      | size     | `'100MB'` | Maximum size per log file before rotation, bytes or a size string.                        |
-| `LOG_ROTATE_MAX_SIZE`  | size     | `'5GB'`   | Maximum total size of all log files, bytes or a size string.                              |
-| `LOG_ROTATE_MAX_FILES` | integer  | `1000`    | Maximum number of rotated log files to keep.                                              |
-| `LOG_ROTATE_INTERVAL`  | duration | `'1d'`    | Rotation interval, milliseconds or a duration string of whole seconds (`'1d'` for daily). |
-| `LOG_ROTATE_COMPRESS`  | boolean  | `true`    | Compress rotated log files with gzip.                                                     |
-| `LOG_PRETTY`           | boolean  | `false`   | Enable pretty-printed JSON logs.                                                          |
-| `LOG_SYNC`             | boolean  | `false`   | Write each record before the next statement runs, instead of buffering it.                |
+| Property               | Type     | Default    | Description                                                                                     |
+|------------------------|----------|------------|-------------------------------------------------------------------------------------------------|
+| `LOG_LEVEL`            | enum     | `'info'`   | Minimum log level. Values: `silent`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`.        |
+| `LOG_LEVELS`           | record   | `{}`       | Level of each named logger, overriding `LOG_LEVEL`, i.e. `LOG_LEVELS=database:debug`.           |
+| `LOG_PATH`             | string?  | -          | Path to log file. If unset, logs to console only.                                               |
+| `LOG_STREAM`           | enum     | `'stdout'` | Stream of the console logs, `stdout` or `stderr` (`weaver run` writes a task's logs to stderr). |
+| `LOG_ROTATE`           | boolean  | `true`     | Enable log file rotation.                                                                       |
+| `LOG_ROTATE_SIZE`      | size     | `'100MB'`  | Maximum size per log file before rotation, bytes or a size string.                              |
+| `LOG_ROTATE_MAX_SIZE`  | size     | `'5GB'`    | Maximum total size of all log files, bytes or a size string.                                    |
+| `LOG_ROTATE_MAX_FILES` | integer  | `1000`     | Maximum number of rotated log files to keep.                                                    |
+| `LOG_ROTATE_INTERVAL`  | duration | `'1d'`     | Rotation interval, milliseconds or a duration string of whole seconds (`'1d'` for daily).       |
+| `LOG_ROTATE_COMPRESS`  | boolean  | `true`     | Compress rotated log files with gzip.                                                           |
+| `LOG_PRETTY`           | boolean  | `false`    | Enable pretty-printed JSON logs.                                                                |
+| `LOG_SYNC`             | boolean  | `false`    | Write each record before the next statement runs, instead of buffering it.                      |
 
 See [logging](./logging.md) for the loggers and the levels per module.
 
@@ -407,8 +410,10 @@ the request runs on: Prisma takes no signal, and a SQLite query blocks the event
 A route overrides it with its `compress` option: `false`, or `{ threshold, encodings, levels }` over the config
 (`createRoutes({ defaults: { compress: { threshold: '4KB' } }, find: { compress: false } })`,
 `registerRoute(handler, { compress: false })`). The authentication routes (`security.routePrefix`,
-`security.account.routePrefix`), the MCP OAuth routes and the realtime routes are never compressed unless they set it:
-a token compressed beside reflected input is exposed to the BREACH attack, and a stream is written as it goes. The
+`security.account.routePrefix`), the API key routes (`/api-keys`, the creation answering the plain key), the MCP OAuth
+routes and the realtime routes are never compressed unless they set it: a token compressed beside reflected input is
+exposed to the BREACH attack, and a stream is written as it goes. A route of the application answering a secret sets
+`compress: false`. The
 request bodies are never decompressed. A cached response (the `cache` route option) is stored compressed in the
 encoding of the request caching it, beside the uncompressed payload, so a hit in that encoding is not compressed again.
 
@@ -482,25 +487,25 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 
 ### Resources (RESOURCE\_\*)
 
-| Property                            | Type     | Default                               | Description                                                                                            |
-|-------------------------------------|----------|---------------------------------------|--------------------------------------------------------------------------------------------------------|
-| `RESOURCE_MODEL_PATTERN`            | string   | `'<srcPath>/resources/*/*model.ts'`   | Glob pattern for resource model files.                                                                 |
-| `RESOURCE_SERVICE_PATTERN`          | string   | `'<srcPath>/resources/*/*service.ts'` | Glob pattern for resource service files.                                                               |
-| `RESOURCE_POLICY_PATTERN`           | string   | `'<srcPath>/resources/*/*policy.ts'`  | Glob pattern for resource policy files.                                                                |
-| `RESOURCE_ROUTES_PATTERN`           | string   | `'<srcPath>/resources/*/*routes.ts'`  | Glob pattern for resource routes files.                                                                |
-| `RESOURCE_GENERATED_TYPES_PATH`     | string   | `'<srcPath>/types/generated.ts'`      | Output path for generated TypeScript types.                                                            |
-| `RESOURCE_QUERY_METHOD`             | enum     | `'post'`                              | Methods of the `query` routes: `post`, `get`, or `get-post`. Overridable per route.                    |
-| `RESOURCE_AGGREGATE_METHOD`         | enum     | `'post'`                              | Methods of the `aggregate` routes: `post`, `get`, or `get-post`. Overridable per route.                |
-| `RESOURCE_BULK_MAX_ITEMS`           | integer  | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                                   |
-| `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.                  |
-| `RESOURCE_BULK_RETURN_RECORDS`      | boolean  | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.                         |
-| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer  | `100`                                 | Maximum conditions (field and operator keys) of a filter, nested filters included.                     |
-| `RESOURCE_FILTER_MAX_DEPTH`         | integer  | `5`                                   | Maximum nesting depth of a filter, every nested object or list counting as a level.                    |
-| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer  | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                                 |
-| `RESOURCE_COUNT_LIMIT`              | integer  | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.                      |
-| `RESOURCE_MAX_OFFSET`               | integer  | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors).                |
-| `RESOURCE_TEXT_SEARCH_MAX_MATCHES`  | integer  | `1000`                                | Records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most relevant.    |
-| `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer  | `1000`                                | Periods an aggregate splits its range into by its `interval`, `400 RESOURCE_INVALID_AGGREGATE` beyond. |
+| Property                            | Type     | Default                               | Description                                                                                                             |
+|-------------------------------------|----------|---------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| `RESOURCE_MODEL_PATTERN`            | string   | `'<srcPath>/resources/*/*model.ts'`   | Glob pattern for resource model files.                                                                                  |
+| `RESOURCE_SERVICE_PATTERN`          | string   | `'<srcPath>/resources/*/*service.ts'` | Glob pattern for resource service files.                                                                                |
+| `RESOURCE_POLICY_PATTERN`           | string   | `'<srcPath>/resources/*/*policy.ts'`  | Glob pattern for resource policy files.                                                                                 |
+| `RESOURCE_ROUTES_PATTERN`           | string   | `'<srcPath>/resources/*/*routes.ts'`  | Glob pattern for resource routes files.                                                                                 |
+| `RESOURCE_GENERATED_TYPES_PATH`     | string   | `'<srcPath>/types/generated.ts'`      | Output path for generated TypeScript types.                                                                             |
+| `RESOURCE_QUERY_METHOD`             | enum     | `'post'`                              | Methods of the `query` routes: `post`, `get`, or `get-post`. Overridable per route.                                     |
+| `RESOURCE_AGGREGATE_METHOD`         | enum     | `'post'`                              | Methods of the `aggregate` routes: `post`, `get`, or `get-post`. Overridable per route.                                 |
+| `RESOURCE_BULK_MAX_ITEMS`           | integer  | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                                                    |
+| `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.                                   |
+| `RESOURCE_BULK_RETURN_RECORDS`      | boolean  | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.                                          |
+| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer  | `100`                                 | Maximum conditions (field and operator keys) of a filter, nested filters included.                                      |
+| `RESOURCE_FILTER_MAX_DEPTH`         | integer  | `5`                                   | Maximum nesting depth of a filter, every nested object or list counting as a level.                                     |
+| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer  | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                                                  |
+| `RESOURCE_COUNT_LIMIT`              | integer  | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.                                       |
+| `RESOURCE_MAX_OFFSET`               | integer  | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors).                                 |
+| `RESOURCE_TEXT_SEARCH_MAX_MATCHES`  | integer  | `1000`                                | Records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most relevant.                     |
+| `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer  | `1000`                                | Periods an aggregate splits its range into by its `interval` (10,000 at most), `400 RESOURCE_INVALID_AGGREGATE` beyond. |
 
 ### Data export (EXPORT\_\*)
 
@@ -620,14 +625,14 @@ See [security](./security.md#two-factor-authentication-2fa).
 
 #### JWT (JSON Web Tokens)
 
-| Property                          | Type     | Default                            | Description                                                                                                                                                                                                  |
-|-----------------------------------|----------|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SECURITY_JWT_SECRET`             | string?  | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used.                                                                                                         |
-| `SECURITY_JWT_PUBLIC_KEY_PATH`    | string   | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                                                                                                                                                         |
-| `SECURITY_JWT_PRIVATE_KEY_PATH`   | string   | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                                                                                                                                                             |
-| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean? | `true` in `dev`, `local`, `test`   | Generate an RSA key pair when the key files are missing; without it and without a secret the application fails to start.                                                                                     |
-| `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.                                                                                                                                   |
-| `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'30d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the refresh answers a new one, and a refresh token used again signs the user out of every session. |
+| Property                          | Type     | Default                            | Description                                                                                                                                                                                                                                                  |
+|-----------------------------------|----------|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `SECURITY_JWT_SECRET`             | string?  | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used.                                                                                                                                                         |
+| `SECURITY_JWT_PUBLIC_KEY_PATH`    | string   | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                                                                                                                                                                                                         |
+| `SECURITY_JWT_PRIVATE_KEY_PATH`   | string   | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                                                                                                                                                                                                             |
+| `SECURITY_JWT_AUTO_GENERATE_KEYS` | boolean? | `true` in `dev`, `local`, `test`   | Generate an RSA key pair when the key files are missing; without it and without a secret the application fails to start.                                                                                                                                     |
+| `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.                                                                                                                                                                                   |
+| `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'30d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the refresh answers a new one, and a refresh token used again (beyond a concurrent refresh within 15 seconds) signs the user out of every session. |
 
 #### OAuth2 general
 
@@ -892,7 +897,7 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 | `AUDIT_RETENTION`         | duration  | `'90d'`     | How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a category, `0` to keep them all.                  |
 | `AUDIT_FLUSH_INTERVAL`    | duration  | `'1s'`      | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                  |
 | `AUDIT_BATCH_SIZE`        | integer   | `100`       | The buffered entries written at once without waiting for the flush interval.                                                                                    |
-| `AUDIT_MAX_BUFFER`        | integer   | `10000`     | The most entries buffered, the oldest ones dropped beyond it (`appweaver.audit.dropped`).                                                                       |
+| `AUDIT_MAX_BUFFER`        | integer   | `10000`     | The most rows buffered, an entry and each of its changes, the oldest entries dropped beyond it (`appweaver.audit.dropped`).                                     |
 | `AUDIT_WRITE_VIA`         | enum      | `'direct'`  | How the batches are written: `direct` to the database, or `queue` as jobs of the `audit` queue.                                                                 |
 | `AUDIT_WRITE_WORKER`      | boolean   | `true`      | Write the batches of the `audit` queue in this instance (`audit.writeVia: 'queue'`).                                                                            |
 | `AUDIT_EXCLUDE_MODELS`    | string[]  | `[]`        | Models whose requests and changes are left out.                                                                                                                 |

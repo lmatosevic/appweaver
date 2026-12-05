@@ -4,6 +4,7 @@ import { createRoutes } from '@appweaver/web';
 // password, and enabled flag
 export default createRoutes({
   modelName: 'User',
+  actions: ['crud', 'files'],
   create: {
     roles: ['Admin']
   },

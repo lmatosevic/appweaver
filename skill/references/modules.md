@@ -317,8 +317,8 @@ The same values as environment variables: `STORAGE_PROVIDER=gcs`, `STORAGE_GCS_B
 
 ## Maintenance jobs
 
-The jobs keeping the data in shape run once per cluster on their schedule, registered with `defineMaintenanceJob` of
-`@appweaver/core` by the framework or by a module or the application:
+The jobs keeping the data in shape run on their schedule in every instance, never two runs of a job at once, registered
+with `defineMaintenanceJob` of `@appweaver/core` by the framework or by a module or the application:
 
 | Job                   | Module | Deletes                                                                                   | Schedule |
 |-----------------------|--------|-------------------------------------------------------------------------------------------|----------|
@@ -330,13 +330,17 @@ The jobs keeping the data in shape run once per cluster on their schedule, regis
 
 A job runs only when it applies (the audit log enabled with a retention, a model with a `purgeAfter`, ...), on a
 timer for an interval, or as a job of the `Scheduler` (`@appweaver/cron`) for a cron expression, and takes a lock of
-the `Memory` provider for its run, so with `redis` one instance runs it and the others skip it. Its deletes run in
-batches of `maintenance.batchSize` (`1000`). `maintenance.jobs.<name>.schedule` and `.enabled` change a job,
+the `Memory` provider for its run, so with `redis` one instance runs it and the others skip it. A run is recorded in
+the `Memory` too, so it happens once per interval (or once per cron tick, within 30 seconds) whatever the instances
+starting at different times, and an interval longer than the 24.8 days of a Node timer is waited in steps. Its deletes
+run in batches of `maintenance.batchSize` (`1000`). `maintenance.jobs.<name>.schedule` and `.enabled` change a job,
 `maintenance.enabled: false` turns them off in an instance, i.e. the API instances of a cluster running them from a
-Kubernetes cron job with `weaver run maintenance <name>` (`weaver run maintenance` lists them).
+Kubernetes cron job with `weaver run maintenance <name>` (`weaver run maintenance` lists them, and refuses a job that
+does not apply, its feature being off).
 
 ```ts
-// src/main.ts or the main of a module
+// src/invites/index.ts, an application file (app.scanFilesPattern), or the main of a module: never src/main.ts,
+// which weaver run does not load
 import { defineMaintenanceJob } from '@appweaver/core';
 
 defineMaintenanceJob({
@@ -349,7 +353,8 @@ defineMaintenanceJob({
 ```
 
 A model removes its soft deleted records once deleted for a time with `softDelete: { purgeAfter: '90d' }`, the rows
-deleted directly, their related rows following the `onDelete` of the database.
+deleted directly, their related rows following the `onDelete` of the database, and the stored files of the `files`
+of the model deleted with them.
 
 ## Package modules
 
@@ -459,7 +464,7 @@ A driver of an external service runs the suite on an in-memory stand-in of its c
 | ------------------------ | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `testMemoryContract`     | `Memory`     | Values and their expiry, `exists` and `delete`, key patterns, locks, the health check                                                                                                               |
 | `testStorageContract`    | `Storage`    | Storing and streaming a file and a byte range, `exists`, `delete`, `url`, the health check                                                                                                          |
-| `testQueueContract`      | `Queue`      | A job processed by a worker and its result, a failed job, a given job id and an ignored send of one still queued, closing a queue, the health check                                                 |
+| `testQueueContract`      | `Queue`      | A job processed by a worker and its result, outside of the context of its sender, a failed job, a given job id and an ignored send of one still queued, closing a queue, the health check           |
 | `testSchedulerContract`  | `Scheduler`  | Adding, starting, stopping and removing a job, an unknown job id (yearly jobs, none ticks)                                                                                                          |
 | `testMailerContract`     | `Mailer`     | Sending an email with every field of the contract, the health check                                                                                                                                 |
 | `testAiDriverContract`   | `AiDriver`   | A text answer, a tool call and a conversation with its result, the JSON mode, a stream and a streamed tool call, the embeddings (unless `embeddings: false`), the capabilities and the health check |
@@ -471,6 +476,11 @@ The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` gl
 mailer suite against a test inbox or a mocked transport, since it sends a real email, and the SMS suite against a test
 number or a mocked API (`jest.spyOn(global, 'fetch')` for Twilio). Set the config the driver reads
 with `configOverrides` of `@appweaver/common` in the factory or a `beforeAll`.
+
+A driver delivering work later in its own process (a timer, an immediate, the events of a connection) creates it in
+`runInRootContext(fn)` of `@appweaver/core`, so a job, a message or a tick never runs as the request that sent it or
+started the loop: with its user, its `withoutPolicies`, its transaction or its request scope. The queue and pub/sub
+suites check it.
 
 ### Adding a module package
 

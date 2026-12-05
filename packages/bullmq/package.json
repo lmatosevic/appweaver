@@ -39,8 +39,9 @@
     "module": "./module.js"
   },
   "dependencies": {
+    "@appweaver/redis": "^2.8.0",
     "bullmq": "5.79.1",
-    "@appweaver/redis": "^2.8.0"
+    "ioredis": "5.11.1"
   },
   "peerDependencies": {
     "@appweaver/common": "^2.8.0",

@@ -1,4 +1,11 @@
-import { capitalize, ResourceModel, withViews } from '@appweaver/common';
+import {
+  capitalize,
+  ConfigurationError,
+  ErrorCode,
+  ResourceModel,
+  withViews
+} from '@appweaver/common';
+import { injectModel } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 
 /**
@@ -47,4 +54,28 @@ export function schemaModels(): ResourceModel[] {
 /** The name of the model a relation reads, through the view of its `output.view`. */
 export function relatedSchemaName(model: string, view?: string): string {
   return `${capitalize(model)}${view ? capitalize(view) : ''}`;
+}
+
+/**
+ * The model a model is read through by a view, narrowed to the fields the view reads (see {@link readableModel}), or
+ * the model itself without a view.
+ *
+ * @param {string} modelName - The model.
+ * @param {string} [view] - The view, i.e. of the call or of the relation leading to the model.
+ * @return {ResourceModel} The readable model.
+ * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a view the model does not declare.
+ */
+export function readModelOf(modelName: string, view?: string): ResourceModel {
+  const model = injectModel(modelName);
+  if (!view) {
+    return model;
+  }
+  const viewed = model.views?.[view];
+  if (!viewed) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The model ${model.name} has no view '${view}'`
+    );
+  }
+  return readableModel(viewed);
 }

@@ -17,6 +17,45 @@ describe('config-report', () => {
   });
 
   describe('readConfigReport', () => {
+    test('names the removed keys of 2.x once, without the sections failing on them', () => {
+      configOverrides.SECURITY_STORE_KEEP_DATABASE_TABLE = true;
+      const removed =
+        "SECURITY_STORE_KEEP_DATABASE_TABLE (config.security.store.keepDatabaseTable): removed in 3.0, use 'OneTimeToken' in DATABASE_KEEP_TABLES (config.database.keepTables) (MIGRATION-v3.md)";
+      const failing = (section: string, errors: string[]) => ({
+        get KEEP_TABLES(): unknown {
+          throw new ConfigurationError(
+            ErrorCode.ConfigurationInvalid,
+            `Invalid config of section "${section}": ${errors.join(', ')}`,
+            { errors }
+          );
+        }
+      });
+
+      try {
+        const { errors } = readConfigReport([
+          {
+            section: 'database',
+            prefix: 'DATABASE_',
+            schema: Type.Object({ KEEP_TABLES: Type.Array(Type.String()) }),
+            values: failing('database', [removed])
+          },
+          {
+            section: 'other',
+            prefix: 'OTHER_',
+            schema: Type.Object({ KEEP_TABLES: Type.Array(Type.String()) }),
+            values: failing('other', ['OTHER_KEEP_TABLES: must be array'])
+          }
+        ]);
+
+        expect(errors).toEqual([
+          removed,
+          'Invalid config of section "other": OTHER_KEEP_TABLES: must be array'
+        ]);
+      } finally {
+        delete configOverrides.SECURITY_STORE_KEEP_DATABASE_TABLE;
+      }
+    });
+
     test('reads every key with its source, hiding the secrets', () => {
       configOverrides.REPORT_PORT = 8080;
 

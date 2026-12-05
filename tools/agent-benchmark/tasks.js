@@ -1,5 +1,10 @@
 // The fixed tasks of the agent benchmark (V3-DOC-04 of PLAN-v3.md), each run in a fresh scaffolded project, its prompt
 // given to the agent as is, then checked by the commands of `check` (each must exit with 0).
+const path = require('path');
+
+/** The command of a check of `checks.js`, run in the project. */
+const check = (name) => `node ${JSON.stringify(path.join(__dirname, 'checks.js'))} ${name}`;
+
 module.exports = [
   {
     name: 'model-relations-routes',
@@ -31,7 +36,7 @@ module.exports = [
       'Add a maintenance job deleting the books not published within 30 days of their creation, once a day, ' +
       'runnable by hand with weaver run.',
     setup: 'model-relations-routes',
-    check: ['npx tsc --noEmit', 'npx weaver run']
+    check: ['npx tsc --noEmit', check('maintenance-job')]
   },
   {
     name: 'realtime-channel',

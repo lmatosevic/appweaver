@@ -43,6 +43,7 @@
     "module": "./module.js"
   },
   "dependencies": {
+    "fastify": "5.12.8",
     "typebox": "1.4.7"
   },
   "peerDependencies": {

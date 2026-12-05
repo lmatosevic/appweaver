@@ -34,7 +34,7 @@ export default createModel({
 
 A spatial field takes no name of another field of the model, nor of the names derived from its own: its columns
 (`<field>MinLng`, `<field>MinLat`, `<field>MaxLng`, `<field>MaxLat`, `<field>Geom`) and its `<field>Distance`. Its name
-can be used in the `omit` and `pick` of the `read`, `create` and `update` options. After adding or changing a geo
+can be used in the `omit` and `pick` of the `read`, `create` and `update` options. After adding or changing a spatial
 field, run `weaver generate` and `weaver migration new <name>`.
 
 ## Values

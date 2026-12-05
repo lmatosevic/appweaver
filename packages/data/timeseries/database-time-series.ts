@@ -6,7 +6,7 @@ import {
   ErrorCode,
   HEALTH_CHECK,
   HealthCheckResult,
-  parseDuration,
+  parseDurationSeconds,
   resolveDatabaseType,
   SeriesDeleteQuery,
   SeriesModel,
@@ -38,8 +38,7 @@ const logger = createLogger('timeseries');
  * the Prisma schema, keyed by the resource and the time, written and queried with SQL over the connection of the
  * database, on SQLite, PostgreSQL, MySQL and SQL Server. The points of a resource are deleted with it by the foreign
  * key of the table, and the points older than the retention of their model (`seriesOptions.retention`, or the
- * `timeseries.database.retention` config) once the application starts, then every `timeseries.database.retentionInterval`,
- * in the instances with `timeseries.database.retentionWorker`.
+ * `timeseries.database.retention` config) by the `timeseriesRetention` maintenance job.
  */
 export class DatabaseTimeSeries extends TimeSeries {
   // The database has its own health check
@@ -104,19 +103,25 @@ export class DatabaseTimeSeries extends TimeSeries {
    * `timeseriesRetention` maintenance job.
    *
    * @param {Date} [now] - The time the retentions count back from.
+   * @param {number} [batchSize=1000] - The most points a delete removes at once, so it never holds a long lock.
    * @return {Promise<number>} The number of points deleted.
    */
-  public async purge(now: Date = new Date()): Promise<number> {
+  public async purge(
+    now: Date = new Date(),
+    batchSize: number = 1000
+  ): Promise<number> {
     let count = 0;
     for (const [model, retention] of this._retentions) {
       try {
-        const deleted: number = await this.client().$executeRaw(
-          expiredStatement(
-            this._dialect,
-            model,
-            new Date(now.getTime() - retention * 1000)
-          )
-        );
+        const before = new Date(now.getTime() - retention * 1000);
+        let deleted = 0;
+        let batch: number;
+        do {
+          batch = await this.client().$executeRaw(
+            expiredStatement(this._dialect, model, before, batchSize)
+          );
+          deleted += batch;
+        } while (batch >= batchSize);
         count += deleted;
         if (deleted > 0) {
           logger.debug(
@@ -196,8 +201,7 @@ export class DatabaseTimeSeries extends TimeSeries {
 
 /** The seconds of a duration, a string or the milliseconds of the config, checked to be one of whole seconds. */
 function seconds(duration: string | number, option: string): number {
-  const value =
-    typeof duration === 'number' ? duration / 1000 : parseDuration(duration);
+  const value = parseDurationSeconds(duration);
   if (!value || !Number.isInteger(value)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,

@@ -52,15 +52,21 @@ describe('extend-routes', () => {
       expect(routes.basePath).toBe('/keys');
     });
 
-    test('creates the routes of a model without any', () => {
-      extendRoutes('Key', { defaults: { roles: ['Admin'] } });
+    test('replaces the actions of the routes', () => {
+      extendRoutes('Key', { actions: ['find'] });
+      const routes = createRoutes({ modelName: 'Key', actions: ['crud'] });
 
       applyRoutesExtensions();
 
-      expect(context.resource.routes.get('Key')?.config).toMatchObject({
-        modelName: 'Key',
-        defaults: { roles: ['Admin'] }
-      });
+      expect(routes.config.actions).toEqual(['find']);
+    });
+
+    test('creates no routes for a model without any', () => {
+      extendRoutes('ApiKey', { defaults: { roles: ['Admin'] } });
+
+      applyRoutesExtensions();
+
+      expect(context.resource.routes.has('ApiKey')).toBe(false);
     });
   });
 });

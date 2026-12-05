@@ -33,7 +33,7 @@ export default createModel({
 ```ts
 function createModel(
   config: ResourceModelConfig,
-  override?: Partial<ResourceModelConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -761,11 +761,14 @@ const config = {
 | `image`                 | ImageConfig            | Image compression and resize settings. Only applies to image MIME types (excluding GIF).                                                                                                    |
 | `versions`              | false \| object        | Previous versions kept with `storage.versions.enabled`, `false` for none, `{ maxCount, maxAge }` overriding the config ([File versions](./storage.md#file-versions)).                       |
 
-The type of an upload is read from its first bytes, never taken from the client alone: a content whose signature
-contradicts its declared type (an HTML page or an SVG image declared `image/png`, a text declared `application/pdf`)
-is rejected with `FILE_UNSUPPORTED_TYPE`, a declared `application/octet-stream` takes the type of its content, and a
-type the content holds keeps its declared name (a Word document in its ZIP signature). The `mimeType` of the field is
-checked against that type. A content without a signature (a text, a JSON or CSV file) keeps its declared type.
+The first bytes of an upload are checked against its declared type for a content a browser could run: an HTML page or
+an SVG image declared as anything else (`image/png`, `text/plain`, `application/xml`), or a Windows or ELF executable
+declared as anything but an executable, is rejected with `FILE_UNSUPPORTED_TYPE`. Any other content keeps its declared
+type, under its usual name (`image/jpg` as `image/jpeg`, `audio/x-wav` as `audio/wav`, `audio/mp3` as `audio/mpeg`),
+whether its first bytes show that type, another harmless one or none (an MP3 without an ID3 tag, a WebM declared
+`audio/webm`). A text type (`text/*`, JSON, XML, CSV) is checked for markup only, so a CSV starting with `BM` is never
+taken for a BMP image. A declared `application/octet-stream` takes the type its content shows. The `mimeType` of the
+field is checked against the stored type.
 
 #### Available namePattern variables
 
@@ -930,7 +933,9 @@ update: {
 ```
 
 A field left out accepts `set` only, its value. The amount is a positive number (an integer for `int` and `bigInt`),
-and the `minimum` and `maximum` of the field are not checked against the result. A field without `set` is left out of
+at most the range of the field (`maximum - minimum`) when it declares both, else the largest value of its type
+(2147483647 for `int`, `Number.MAX_SAFE_INTEGER` for `bigInt`); the `minimum` and `maximum` of the field are not
+checked against the result. A field without `set` is left out of
 the `<Model>Replace` input (`PUT`). A service call takes the same form,
 `injectService('Post').update(id, { viewCount: { increment: 1 } })`, and the hooks receive it as sent.
 
@@ -938,7 +943,9 @@ the `<Model>Replace` input (`PUT`). A service call takes the same form,
 
 A model declares named views, each a narrower projection for one audience: the fields it reads (within the `read` of
 the model, `audit: false` leaving the audit fields out) and the fields it writes (within its `create` and `update`),
-with their write operations. A view only removes fields, never adds them. The model itself is the full shape.
+with their write operations. A view only removes fields, never adds them. The model itself is the full shape. The
+`write.operations` of a view name fields it writes, among the operations the `update.operations` of the model allow
+them (a field the model leaves out accepts any), so a view cannot `set` a field the model only increments.
 
 ```ts
 export default createModel({
@@ -955,7 +962,8 @@ export default createModel({
 
 A view has the schemas of the model under its own names (`PostPublic`, `PostPublicSingle`, `PostPublicCreate`,
 `PostPublicQueryFilter`, ...), and `weaver generate` writes its types (`PostPublic`, `PostPublicUpdate`,
-`PostPublicQuery`, `PostPublicSort`). What binds to it:
+`PostPublicQuery`, `PostPublicSort`). The application fails to start when one of these names is taken by a model
+(`PostPublic`), another view or a schema of the model (a view named `single` and `PostSingle`). What binds to it:
 
 - **Routes**: `createRoutes({ modelName: 'Post', view: 'public', ... })` registers routes of their own (at
   `public/posts` unless `path` is set) answering the shape of the view, taking only the fields it writes, and
@@ -963,14 +971,21 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
   generated client. Their resource events stay on the routes of the model (`events` is refused on a view).
 - **Policy**: `createPolicy({ modelName: 'Post', view: 'public', readRestrictions, checkAccess, writeRestrictions })`
   applies on the calls through the view beside the policy of the model: both read restrictions apply, both access
-  checks must allow, the write restrictions of the view are merged over those of the model. In code,
-  `runInView('public', () => service.query(...))` of `@appweaver/data` calls the service through a view, and
-  `currentView()` tells the view of the current call.
+  checks must allow, the write restrictions of both apply, those of the model winning on a field both set. In code,
+  `runInView('Post', 'public', () => service.query(...))` of `@appweaver/data` calls the service of the model through
+  a view, and `currentView('Post')` tells the view of the current call of the model: a call of another model it makes,
+  i.e. in a hook, runs outside of the view.
 - **Relations**: `output: { type: 'always', view: 'public' }` reads the related record through a view of its model,
-  i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter of the relation is
-  the one of the view.
-- **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape and
-  calling through it.
+  i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter and the sort of
+  the relation are the ones of the view (`author.email` is refused when the view leaves `email` out). A call through a
+  view (its routes, its MCP tools, `runInView`) sorts by the fields the view reads only, while the default sort of
+  the service (`-createdAt`) still applies.
+- **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape,
+  filtering, sorting and aggregating by the fields it reads, and calling through it.
+- **Aggregates**: a call through a view aggregates the fields it reads and ranges over its date fields only
+  (`dateField`, the default `createdAt` included once `from`, `to` or `interval` is given).
+- **Export**: the `export` route of a view reads every batch through it and writes the columns of its shape, and an
+  export of any model writes a relation in the shape its `output.view` or `omit` gives it, like the responses.
 
 ### Export config
 
@@ -1061,7 +1076,10 @@ unique: [{ fields: ['slug'], where: '"deletedAt" IS NULL' }];           // uniqu
 
 Prisma has no expression index, so `weaver generate` writes them into the repeatable SQL migration
 `database/sql/indexes/generated.sql`, which `weaver migrate` applies ([database.md](./database.md#sql-migrations)).
-An index removed from a model stays in the database until a SQL migration drops it.
+An index without a `name` is named after its definition (`<table>_<hash>_idx`), so a changed `type`, `ops`, `where` or
+expression creates a new index; the next file drops the one no longer generated, removed or renamed, and an index
+changed under its `name` is dropped before it is created again. Commit and apply every generated version: the drop is
+in the file of the next `weaver generate` only.
 
 ### Generated columns
 
@@ -1086,7 +1104,8 @@ Prisma cannot create a generated column, so `weaver generate` writes it into `da
 applied by `weaver migrate`. Once the database has it, the next `weaver generate` reads its expression back as the
 database renders it (`prisma db pull`) and declares it in the Prisma schema, so Prisma never drops it, with the index of
 the column by its name. The workflow of a new column is `weaver generate`, `weaver migrate`, then `weaver generate`
-again; `weaver migration check` then reports no migration. Query it with raw SQL:
+again; `weaver migration check` then reports no migration. A changed `dbType` or expression drops the column and adds it
+again (its indexes applied again with it); a column removed from a model stays until a SQL migration drops it. Query it with raw SQL:
 
 ```ts
 const products = await injectService('Product').client.$queryRaw`
@@ -1178,7 +1197,7 @@ export default createService({
 ```ts
 function createService(
   config: ResourceServiceConfig,
-  override?: Partial<ResourceServiceConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1301,7 +1320,7 @@ request is validated; the service methods check the same limits. A JSON body is 
 | `_in`, `_nin`                   | Included / not included in the given list.                                                                                             |
 | `_between`                      | Inside the inclusive `[min, max]` range.                                                                                               |
 | `_like`                         | SQL LIKE pattern with `%` wildcards (`Luk%` → starts with, `%avatar%` → contains, `%png` → ends with, no wildcard → equals).           |
-| `_ilike`                        | Case-insensitive `_like`: `mode: 'insensitive'` on PostgreSQL, the collation elsewhere (insensitive by default, ASCII only on SQLite). |
+| `_ilike`                        | Case-insensitive `_like`: `mode: 'insensitive'` on PostgreSQL, the collation on MySQL and SQL Server (insensitive by default). On SQLite a pattern with a wildcard ignores the ASCII case (`LIKE`, like `_like`), one without compares exactly. |
 | `_starts`, `_ends`, `_contains` | Starts with / ends with / contains the given string.                                                                                   |
 | `_exists`                       | Not null (`true`) or null (`false`).                                                                                                   |
 | `_not`                          | Negates a nested operator object or plain value.                                                                                       |
@@ -1437,7 +1456,7 @@ const posts = await postService.query({ sort });
 const config = {
   resultCount: 50, // Items in this page
   totalCount: 123, // Items matching the filter, up to resource.countLimit; null unless totalCount was asked
-  totalCountExact: true, // false when the count stopped at resource.countLimit; null when not counted
+  totalCountExact: true, // false when the count stopped at resource.countLimit or a full-text search at resource.textSearchMaxMatches; null when not counted
   nextCursor: '...', // Cursor of the following page, absent on the last page
   prevCursor: '...', // Cursor of the preceding page, absent on the first page
   items: [] // Page data
@@ -1518,7 +1537,7 @@ covers every record of the filter. `interval` splits the range into periods, an 
 keeping the time of day across daylight saving time changes. Without `from` the periods start at the earliest record
 of the filter truncated to the unit, without `to` they end after the latest one, and a filter matching no record
 answers no period. Without `interval` the response holds the `total` only (`items: []`). A range of more than
-`resource.aggregateMaxPeriods` periods (1000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
+`resource.aggregateMaxPeriods` periods (1000, at most 10,000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
 
 **One statement**: the aggregate runs as one SQL statement, the records grouped by period, the total in a row of its
 own, and `first` and `last` taken with window functions. A filter it cannot express in SQL (a relation, a JSON or a list
@@ -1607,12 +1626,19 @@ export default createService({
 ```
 
 - Every word of the text (a run of letters and digits, at most 16, the rest of the text ignored) must match the start
-  of a word of one of the fields, case and diacritics ignored: `trail vele` matches "Walking the Velebit trail".
+  of a word of one of the fields, the case ignored: `trail vele` matches "Walking the Velebit trail". The diacritics
+  are ignored on SQLite, kept on PostgreSQL (unless the `language` is a configuration with `unaccent`), and compared
+  by the collation on MySQL and the accent sensitivity of the catalog on SQL Server.
 - The query keeps the `resource.textSearchMaxMatches` (1,000) most relevant matches, then applies the rest of the
-  filter, the policy and the sort, so a count of a broad search stops there.
-- The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`), a GIN index of the
+  filter, the policy and the sort, so a broad search may miss records the filter and the policy would keep. Its count
+  stops there too, answered with `totalCountExact: false` when the search reached the limit.
+- The index, per database: an FTS5 table kept in line by triggers on SQLite (`<table>_fts_<hash>`, keyed by the
+  integer id, or by a table of the keys `<table>_fts_<hash>_keys` for a string id, whose `rowid` a table copy
+  renumbers), set up again when a Prisma migration redefining the table dropped its triggers, and left out of the
+  migrations by `weaver migration new` and `weaver migration check`, a GIN index of the
   `to_tsvector` of the fields on PostgreSQL, a `FULLTEXT` index on MySQL (the words shorter than `innodb_ft_min_token_size`,
-  3 by default, and its stop words are not indexed), and a full-text index of the primary key on SQL Server, which
+  3 by default, and its stop words are not indexed, and Prisma sees it as a drift, see
+  [database.md](./database.md)), and a full-text index of the primary key on SQL Server, which
   needs the Full-Text Search feature installed and fills the index in the background, a new record matching a moment
   later. A change of the fields replaces the index when the application starts; on SQL Server a change of the
   `language` alone is not detected, drop the index (`DROP FULLTEXT INDEX ON [Post]`) to have it created again.
@@ -1685,7 +1711,7 @@ export default createRoutes({
 ```ts
 function createRoutes(
   config: ResourceRoutesConfig,
-  override?: Partial<ResourceRoutesConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1693,7 +1719,7 @@ function createRoutes(
 |---------------------|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `modelName`         | string                       | Model name to bind routes to (required).                                                                                                                                                                                                                                               |
 | `path`              | string                       | Custom base URL path (default: derived from model name).                                                                                                                                                                                                                               |
-| `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export` and the bulk actions are registered only when listed. The file and series routes follow the fields of the model. |
+| `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export`, the bulk, file and series actions are registered only when listed: `files` stands for `fileUpload`, `fileDelete`, `fileVersions` and `fileVersionDelete`, `series` for `seriesWrite`, `seriesQuery` and `seriesDelete` (see [File and series routes](#file-and-series-routes)). |
 | `defaults`          | QueryRouteConfig             | Config applied to every route (see [Route defaults](#route-defaults)).                                                                                                                                                                                                                 |
 | `find`              | ReadRouteConfig              | `GET /:id` - Find single resource by ID.                                                                                                                                                                                                                                               |
 | `query`             | QueryRouteConfig             | `POST /query` - Query resources with filters.                                                                                                                                                                                                                                          |
@@ -1716,6 +1742,23 @@ function createRoutes(
 | `bulkDelete`        | BulkRouteConfig              | `DELETE /bulk` - Delete many (with the `bulkDelete` action).                                                                                                                                                                                                                           |
 | `events`            | ResourceEventsConfig         | The `create`, `update` and `delete` events exposed to the realtime connections (`{ actions, public?, roles?, permissions? }`, an action as an object `{ action, public?, roles?, permissions? }` with its own access), none unless set ([realtime.md](./realtime.md#resource-events)). |
 | `mcp`               | ResourceMcpConfig            | The actions exposed as tools of the MCP server of `@appweaver/mcp` (`{ actions, description?, exclude?, maxLimit?, public?, roles?, permissions? }`, `update` and `delete` only with `mcp.destructiveEnabled`), none unless set ([mcp.md](./mcp.md)).                                  |
+
+### File and series routes
+
+The routes of the file fields and of the time series fields are registered only when `actions` lists them, and only
+for a model having such fields: `['crud', 'files']`, or a single one, `['find', 'query', 'fileVersions']`. A route
+group without them, i.e. a read only one, has none, whatever the fields of its model. The routes of a view
+(`view`) serve the files only when the view reads (`fileVersions`) or writes (`fileUpload`, `fileDelete`,
+`fileVersionDelete`) every file field of the model, since these routes take any of them, and the time series routes
+are never registered for a view.
+
+```ts
+export default createRoutes({
+  modelName: 'Product',
+  actions: ['crud', 'files', 'series'],
+  fileUpload: { roles: ['Admin'] }
+});
+```
 
 ### Route defaults
 
@@ -1773,15 +1816,18 @@ The scopes:
   route, which would serve one user's response to another.
 - `user`: an entry per user, the default of an authenticated route.
 - `shared`: an authenticated route answering every user alike, one entry for all of them, served to every user the
-  route lets in. A resource route accepts it only when neither the policy of its model nor the one of a model its
-  responses include has `readRestrictions` or `checkAccess`, failing at startup otherwise; a virtual field reading the
+  route lets in. A resource route accepts it only when neither the policy of its model (and of its `view`) nor the one
+  of a model its responses include or count (and of the view a relation reads) has `readRestrictions` or `checkAccess`,
+  failing at startup otherwise; a virtual field reading the
   current user must not be on it either. On a custom route the application is the judge.
 
 The cache key of a resource route is built from the model, the route and the request (and the user in the `user`
-scope), so the invalidation of the model's writes reaches it. A cached response replays only the headers describing
-its payload (`content-type`, `content-disposition`, `content-language`, `etag`, `last-modified`); the others, such as
-the CORS origin or the rate limit counters, are set again for every request. A custom `key`, with `modelName` and
-`relations`, is an option of the `cache` of the custom routes of [`registerRoute`](#registerroute) only.
+scope, with the API key it authenticated with, whose scope may narrow its roles), so the invalidation of the model's
+writes reaches it. A cached response replays only the headers describing its payload (`content-type`,
+`content-disposition`, `content-language`, `etag`, `last-modified`, `cache-control`, `vary`); the others, such as the
+CORS origin or the rate limit counters, are set again for every request. A custom `key`, with `modelName` and
+`relations`, is an option of the `cache` of the custom routes of [`registerRoute`](#registerroute) only: it replaces
+the request in the key, never the scope (the user in the `user` scope) nor the models evicting the entry.
 
 ### Query route config (query, aggregate)
 
@@ -1832,9 +1878,11 @@ Without a precondition, the last of two concurrent updates of a field wins. A mo
 audit fields) answers `find`, `create`, `update` and `replace` with an `ETag`, its `updatedAt` quoted
 (`"2026-11-01T12:00:00.000Z"`). A client sending it back as `If-Match` on `PATCH`, `PUT` or `DELETE /:id` writes only
 the version it read: a record changed since answers `412 RESOURCE_PRECONDITION_FAILED`, with the `updatedAt` it has
-now in its details. `If-Match` also takes the `updatedAt` of the record as the client read it (with or without quotes,
-`W/` ignored), a list of them, or `*` for any version. The write is made with the read `updatedAt` in its condition, so a
-concurrent write in between fails it too. The header is optional: a request without it writes as before.
+now in its details. `If-Match` also takes the `updatedAt` of the record as the client read it (with or without quotes),
+a list of them, or `*` for any version. A weak tag (`W/"..."`) never matches, `If-Match` comparing the tags strongly
+(RFC 9110). The write is made with the read `updatedAt` in its condition, so a concurrent write in between fails it
+too. The header is optional: a request without it writes as before. The bulk routes ignore `If-Match`: a bulk write
+has no precondition, so a client needing one writes the records one at a time.
 
 ```ts
 const post = await client.post.find(1);
@@ -1935,7 +1983,7 @@ export default createPolicy({
 ```ts
 function createPolicy(
   config: ResourcePolicyConfig,
-  override?: Partial<ResourcePolicyConfig>
+  override?: boolean // replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1956,7 +2004,9 @@ Every policy callback may be `async` (return a promise), e.g. to look up a team 
 The `readRestrictions` of a model also apply where another model includes its records (`output.type: 'always'` or
 `'single'`), called with the `query` action: a list relation and its count read only the records they let the user
 read, and a single relation they hide is `null` (matched in memory, or with one query per related model for a
-relation filter). Its `checkAccess` is not called for the included records.
+relation filter). Its `checkAccess` is not called for the included records. A filter through a relation matches the
+records they let the user read only, at every level: `author.posts._some.status` quantifies over the posts the user
+reads, so it cannot tell the hidden ones apart, and `_every` holds for those.
 
 ### File policy
 
@@ -1977,7 +2027,9 @@ The policies apply to the calls of a request (HTTP, realtime, MCP) and to the ca
 application's own calls, outside of a request and of `runAs` (a queue worker, a scheduled job, a seeder, a task, a
 test calling a service), run as the system: the access checks, the read and write restrictions and the file checks are
 skipped (`isSystemCall()` of `@appweaver/core`), so a policy receives a `null` user only for an anonymous request, or
-for `runAs(null, fn)`. To apply the policies of a user in a job, run it with `runAs(user, fn)`.
+for `runAs(null, fn)`. To apply the policies of a user in a job, run it with `runAs(user, fn)`, which applies them
+even inside `withoutPolicies`, and `runAsSystem(fn)` of `@appweaver/core` runs a function as the application again,
+outside of the auth context of the call.
 
 Inside a request, code acting on behalf of the system rather than the requesting user, such as a custom flow, runs
 resource and file service calls with `withoutPolicies`. The service hooks, validation, events, and cache invalidation
@@ -1993,8 +2045,28 @@ const pending = await withoutPolicies(() =>
 );
 ```
 
-The internal access covers every call made while the function runs, including the calls made by the service hooks.
-`arePoliciesSkipped()` tells whether the current call runs with it, or as the system.
+The internal access covers every call made while the function runs, including the calls made by the service hooks,
+until a `runAs(user, fn)` inside it. `arePoliciesSkipped()` tells whether the current call runs with it, or as the
+system. Both are exported by `@appweaver/core` too.
+
+A test calling a service directly is the application's own call, so it skips the policies too. A test file of the
+policies calls `runTestsAsAnonymous()` of `@appweaver/testing` once at its top level: every `test` and `it` (with
+`.only`, `.skip` and `.each`) then runs as an anonymous request (`runAs(null, ...)`), a test sets its user with
+`runAs(user, fn)`, and one of the application's own calls runs it in `runAsSystem(fn)`.
+
+```ts
+import { injectService, runAs } from '@appweaver/core';
+import { runTestsAsAnonymous } from '@appweaver/testing';
+
+runTestsAsAnonymous();
+
+const admin = { id: 1, email: 'admin@example.com', roles: [adminRole] };
+
+test('hides the drafts from an anonymous user', async () => {
+  await expect(injectService('Post').query({})).resolves.toMatchObject({ total: 1 });
+  await expect(runAs(admin, () => injectService('Post').query({}))).resolves.toMatchObject({ total: 2 });
+});
+```
 
 ---
 
@@ -2038,7 +2110,7 @@ export default extendRoutes('ApiKey', {
 | `extendModel`   | Field by field: a new field is added (optional or with a default), the options of an existing one overridden (its `type` never changes); `index` and `unique` added; the `omit`/`pick` lists, the update `operations` and the `export` merged. A field cannot be removed. |
 | `extendService` | The hooks run after the ones of the service (before and after hooks alike); `textSearch` replaces its own. Without a service, the model gets one with the hooks.                                                                                                          |
 | `extendPolicy`  | `checkAccess`, `events` and the file and series checks must all pass; the `readRestrictions` of both apply (`AND`); the `writeRestrictions` of the extended policy win. Without a policy, the extension is the policy.                                                    |
-| `extendRoutes`  | `defaults` and the config of every route merged option by option; `path`, `mcp` and `events` replaced. Without routes, the model gets the routes of the extension.                                                                                                        |
+| `extendRoutes`  | `defaults` and the config of every route merged option by option; `actions`, `path`, `mcp` and `events` replaced. Without routes (i.e. the key routes off), nothing is registered and a warning is logged: `createRoutes` creates routes.                                 |
 
 The extensions apply once every resource is loaded, in the order they were declared, so the files of the application
 extend the models of the modules loaded after them. An extension of a model the application does not have (i.e. of
@@ -2076,7 +2148,7 @@ registerRoute(
 
 | Property          | Type                     | Description                                                                                            |
 |-------------------|--------------------------|--------------------------------------------------------------------------------------------------------|
-| `exclude`         | boolean                  | Skip the registration of a file or series route, though the model has its fields.                      |
+| `exclude`         | boolean                  | Skip the registration of a file or series route, though `actions` lists it.                            |
 | `public`          | boolean                  | No authentication required.                                                                            |
 | `roles`           | string[]                 | Required roles.                                                                                        |
 | `permissions`     | string[]                 | Required permissions.                                                                                  |

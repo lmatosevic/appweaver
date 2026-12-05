@@ -46,9 +46,12 @@ function appHost(): string {
 }
 
 /**
- * Checks whether the provided URL is accessible based on the user's JWT payload `scope` property.
+ * Checks whether the provided URL is accessible based on the user's JWT payload `scope` property. The URL is the route
+ * the request matched (`request.routeOptions.url`), not the URL of the request: the router ignores the case and
+ * decodes the path, so a query string, another case or an encoded character would otherwise pass as another path.
+ * Both are compared without their query string, case and repeated or trailing slashes.
  *
- * @param {string} url - The URL path being accessed.
+ * @param {string} url - The route being accessed, i.e. `/auth/refresh`.
  * @param {AuthScope} authScope - The `scope` property from the decoded JWT payload.
  * @return {boolean} Returns true if the URL is accessible based on the scope; false otherwise.
  */
@@ -103,10 +106,21 @@ export function checkScopeAccess(url: string, authScope: AuthScope): boolean {
     return false;
   }
 
-  const { allowedPaths, disallowedPaths } = scopeConfig;
+  const path = normalizePath(url);
+  const allowed = scopeConfig.allowedPaths?.map(normalizePath);
+  const disallowed = scopeConfig.disallowedPaths?.map(normalizePath);
 
   return (
-    (allowedPaths !== undefined && allowedPaths.includes(url)) ||
-    (disallowedPaths !== undefined && !disallowedPaths.includes(url))
+    (allowed !== undefined && allowed.includes(path)) ||
+    (disallowed !== undefined && !disallowed.includes(path))
   );
+}
+
+/** A path as the router matches it: without its query string, in lower case, without repeated or trailing slashes. */
+function normalizePath(url: string): string {
+  const path = url
+    .split('?')[0]
+    .toLowerCase()
+    .replace(/\/{2,}/g, '/');
+  return path.length > 1 ? path.replace(/\/$/, '') : path;
 }

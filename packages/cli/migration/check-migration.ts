@@ -4,6 +4,7 @@ import path from 'node:path';
 import { buildPrismaSchema, validateRelations } from '../generate';
 import { readGeneratedDefaults } from '../generate/generated-columns';
 import { planMigrations } from '../migrate/plan-migrations';
+import { withExternalTables } from './external-tables';
 import {
   spatialStorage,
   importPackage,
@@ -102,6 +103,13 @@ async function reportSqlDrops(sql: string): Promise<boolean> {
     `\nThe migration would drop the ${dropped.join(', ')} of the SQL migrations, which Prisma does not know: ` +
       'declare it in the model (an index type, ops or where), or keep it with a trigger.'
   );
+  if (dropped.some((object) => object.includes(' of the redefined table '))) {
+    console.error(
+      'SQLite redefines a table by copying it, dropping the indexes, columns and triggers of the SQL migrations ' +
+        'with it: create the migration with --create-only, then a SQL migration creating them again ' +
+        '(weaver migration new <name> --sql), applied after it by weaver migrate.'
+    );
+  }
   return false;
 }
 
@@ -160,10 +168,11 @@ async function diffModels(
     );
   }
 
-  const diff = await diffSchema(
-    first ? '--from-empty' : '--from-config-datasource',
-    schema
-  );
+  const diff = first
+    ? await diffSchema('--from-empty', schema)
+    : await withExternalTables('migration check', (configArgs) =>
+        diffSchema('--from-config-datasource', schema, configArgs)
+      );
   if (diff.code !== 0 && diff.code !== 2) {
     return error(`${diff.stdout}\n${diff.stderr}`.trim());
   }
@@ -180,11 +189,13 @@ async function diffModels(
  *
  * @param {string} from - The source flag of `prisma migrate diff`, i.e. `--from-config-datasource`.
  * @param {string} schema - The content of the schema.
+ * @param {string[]} [configArgs=[]] - The arguments selecting the Prisma config, i.e. the one of the external tables.
  * @return The exit code of `prisma migrate diff --exit-code` (`0` without a difference, `2` with one) and its output.
  */
 async function diffSchema(
   from: string,
-  schema: string
+  schema: string,
+  configArgs: string[] = []
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'weaver-check-'));
   const schemaPath = path.join(dir, 'schema.prisma');
@@ -193,6 +204,7 @@ async function diffSchema(
     return await runProcessOutput('prisma', [
       'migrate',
       'diff',
+      ...configArgs,
       from,
       '--to-schema',
       `"${schemaPath}"`,

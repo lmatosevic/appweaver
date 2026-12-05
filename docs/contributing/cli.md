@@ -6,9 +6,12 @@ The commands of the CLIs, their options and what they run. Every CLI follows the
 ## `weaver`
 
 All commands are available via `weaver <command>`. Every command takes `-h, --help`, and the program takes
-`-v, --version`. The commands printing a report (`config print`, `config check`, `module list`, `run` without a task,
-`doctor`) take `--json`, printing it with `printJson` of `utils/output-util.ts` (`JSON_OPTION_DESCRIPTION`) as one line
-on stdout with the same exit code; a new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching environment variable.
+`-v, --version`. The commands printing a report (`config print`, `config check`, `doctor`, `module list`, `routes`, `run`
+without a task) take `--json` described by `JSON_OPTION_DESCRIPTION` of `utils/output-util.ts`, building the report in
+`buildJsonReport` (whatever is printed meanwhile, the `console.log` of an application or task file, goes to stderr) and
+printing it with `printJson` as one JSON document on one line of stdout, with the same exit code; the errors go to
+stderr. A new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching
+environment variable.
 
 ---
 
@@ -66,8 +69,10 @@ with exit code 1.
 
 #### `weaver config check`
 
-Parses every section and exits with 1, listing the errors, when one is invalid. An error names only the invalid keys of
-its section, each with its environment variable and JSON path. Run it in CI for the deployed environment,
+Parses every section and exits with 1, listing the errors, when one is invalid or a key of 2.x removed or renamed in
+3.0 is still set (`removedConfigKeys` of `common/config/removed-keys.ts`, also checked at startup). An error names only
+the invalid keys of its section, each with its environment variable and JSON path, and a removed key with its
+replacement. A key removed in a later release is added to that table. Run it in CI for the deployed environment,
 `NODE_ENV=prod weaver config check`.
 
 ---
@@ -87,9 +92,12 @@ weaver doctor [--no-database] [--json]
 
 `doctor/doctor-checks.ts` holds the checks that read files only (`checkRuntime`, `checkPackages`, `checkEnvFile`,
 `checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
-since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`). A
+since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`, and
+`sql-migrations`, with `pendingSqlMigrations` of `migrate/sql-migrations.ts`, the dry run of the SQL migrations). A
 check returns `{ name, status: 'pass' | 'warn' | 'fail', message, hint }`; only a `fail` sets the exit code. A new
-check is a function of the first file when it reads files only.
+check is a function of the first file when it reads files only. `checkSkill` compares every file of the skill with
+`outdatedSkillFiles` of `@appweaver/skill`, in the `AGENT_DIRS` the package lists, the list `weaver skill sync` writes
+to.
 
 ---
 
@@ -146,9 +154,9 @@ weaver migrate [--no-setup] [--fix-checksums] [--dry-run]
 ```
 
 Executes `prisma migrate deploy` with `database.migrationUrl` (`migrationUrl()` of `@appweaver/data/config`, the `url`
-of `prisma.config.ts`), or `database.url` when not set. On PostgreSQL it then runs `setupDatabase` of
-`@appweaver/data/internal` with the same URL, setting up the TimescaleDB hypertables and the PostGIS geometry triggers,
-which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
+of `prisma.config.ts`), or `database.url` when not set. It then runs `setupDatabase` of `@appweaver/data/internal`
+with the same URL on every database, setting up the TimescaleDB hypertables, the PostGIS geometry triggers and the
+full-text indexes, which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
 in place runs no DDL, and one finding them out of date fails with `CONFIGURATION_INVALID` (`isPrivilegeError`).
 `--no-setup` skips the setup. Between the two it applies the SQL migrations (`cli/migrate/sql-migrations.ts`,
 `runSqlMigrations` of `@appweaver/data/internal`, `data/sql-migration/`): the files of `database.sqlDirPath` and of the
@@ -179,10 +187,18 @@ weaver migration new <name> [--sql] [--database <type>] [--create-only]
 ```
 
 With `--sql`, creates the SQL migration `<timestamp>_<name>[.<database>].sql` in `database.sqlDirPath` instead.
-Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created
-(`checkSqlDrops` of `migration/check-migration.ts`, which `weaver migration check` runs too), then executes
+Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created, or
+redefines a SQLite table holding a column, an index or a trigger of one (`checkSqlDrops` of
+`migration/check-migration.ts`, which `weaver migration check` runs too, `droppedSqlObjects` of data), only warning
+with `--create-only`, then executes
 `prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
 applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
+The FTS5 tables of the full-text indexes of SQLite, which the application creates, would be a drift Prisma resets
+the database for, so `withExternalTables` (`migration/external-tables.ts`) lists them (`listFullTextTables` of
+`@appweaver/data/internal`, with the migration URL) and, when there are any, writes `.weaver-prisma.config.ts`
+beside the `prisma.config.*` of the project, importing it and adding them to its `tables.external` (with
+`experimental.externalTables`), passes it with `--config` and removes it afterwards. `weaver migration check` does
+the same for its diff with the database.
 
 #### `weaver migration check`
 
@@ -300,11 +316,13 @@ when the `@appweaver/web` module is not installed or disabled.
 Create the files of a resource (`resource/resource-files.ts`), the same files the skill describes for a model.
 
 ```
-weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+weaver resource new <name> [--no-service] [--no-routes] [--no-policy] [--dry-run]
 ```
 
-`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase and the route
-path its plural, `pluralize`), and `writeResourceFiles` refuses an existing file. A change of the conventions of a
+`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase), the four of
+`skill/GUIDELINES.md` by default, refusing the routes without the service they call, and `writeResourceFiles` refuses
+an existing file. The routes leave their path to `createRoutes` (the plural of the model name), and are left out with a
+warning when `@appweaver/web` is not enabled; without `@appweaver/data` the command fails (`discoverProjectModules`). A change of the conventions of a
 resource (`createRoutes`, `createPolicy`) is reflected in its templates.
 
 ---
@@ -318,9 +336,13 @@ weaver routes [--model <name>] [--json]
 ```
 
 Creates the application without starting it (`routes/routes-command.ts`), reads the routes the server registered with
-their config (`HttpServer.routes()` of `@appweaver/web`, recorded by an `onRoute` hook, `server/route-registry.ts`) and
-the `events` and `mcp` of the routes config of every model (`routes/routes-report.ts`). Fails with a message when the
-`@appweaver/web` module is disabled.
+their resolved config and the security of their schema (`HttpServer.routes()` of `@appweaver/web`, recorded by an
+`onRoute` hook, `server/route-registry.ts`) and the `events` and `mcp` of the routes config of every model and view
+(`routes/routes-report.ts`). A resource route belongs to the resource routes of its model whose prefix
+(`resourceRoutesPrefix` of `@appweaver/web`, the one `createServer` registers them under) is the longest one of its URL,
+so the routes of a view are a section of their own. The access of an event or a tool is resolved with `routeAccess` of
+`@appweaver/web`, in the order `@appweaver/realtime` and `@appweaver/mcp` use, and the cache of a route from its
+`cache` (`{ ttl, scope }`) and the `cache` config. Fails with a message when the `@appweaver/web` module is disabled.
 
 ---
 
@@ -351,9 +373,10 @@ order of their keys, so a `TaskError` rejects an integer key, a required argumen
 `default`, and a variadic one before the last.
 
 The application is created without starting it, its server, health listener and scheduled jobs forced off, and is
-started only once the arguments parse. A task logs like the application, the other commands keep the framework
-logs silent (`WEAVER_CLI`, set by `weaver.ts`). The command exits with the number the task returns (`0` otherwise, `1` when it
-throws).
+started only once the arguments parse. A task logs like the application, on stderr (`LOG_STREAM=stderr` unless
+set), the other commands keep the framework logs silent (`WEAVER_CLI`), both set by `setCliLogEnv` of
+`utils/cli-env.ts`, the first import of `weaver.ts`. The command exits with the number the task returns (`0` otherwise,
+`1` when it throws).
 
 ---
 
@@ -421,7 +444,9 @@ Run the ESLint (`.` by default) and the Prettier (`./**/*.ts` by default, `--wri
 
 Without a subcommand, runs the tests: the Jest of `@appweaver/tooling` on Node (`--e2e` with
 `test/e2e/jest.e2e-config.json` and the JUnit report `e2e.xml`, `--coverage`, `-w, --watch`, the patterns passed on),
-`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`). Its subcommands set up the test
+`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`), with `NODE_ENV=test` unless the shell
+set it (`shellEnv` of `@appweaver/common`, the environment before the `.env` files were loaded, since the `NODE_ENV=dev`
+of a `.env` file would run them with the config of development). Its subcommands set up the test
 environment: `setup`, `reset`, and `teardown`, all run with `NODE_ENV=test`.
 
 #### `weaver test setup`
@@ -513,7 +538,7 @@ weaver upgrade [packages...] [options]
 | Option                       | Description                                                                           | Default  |
 |------------------------------|---------------------------------------------------------------------------------------|----------|
 | `--no-companions`            | Skip upgrading the companion packages (Prisma and its adapters, TypeBox, TypeScript). | upgraded |
-| `--tooling`                  | Also upgrade the tooling packages (ESLint, Jest, SWC, Prettier…).                     | false    |
+| `--tooling`                  | Also upgrade the tooling packages outside `@appweaver/tooling` (`@types/bun`).        | false    |
 | `--no-skill`                 | Skip upgrading AI agent skill files in agent directories (`.claude`, `.agents`, …).   | upgraded |
 | `--target-version <version>` | The version to upgrade the packages to.                                               | `latest` |
 | `--dry-run`                  | Print the packages that would be upgraded without installing them.                    | false    |

@@ -14,6 +14,7 @@ import { runInView } from '../../resource/view-scope';
 import { context } from '@appweaver/core/internal';
 import { ResourceService } from '../../resource/resource-service';
 import { AuditService } from '../../audit/audit-service';
+import { FullTextService } from '../../search/full-text-service';
 import { FileService } from '../../storage/file-service';
 import { DatabaseSpatialEngine } from '../../spatial/spatial-engine';
 import { SpatialService } from '../../spatial/spatial-service';
@@ -138,7 +139,7 @@ describe('resource-service', () => {
       const posts = new ViewPostService();
       db.setResult('Post', 'findMany', []);
 
-      await runInView('public', () => posts.query({}));
+      await runInView('Post', 'public', () => posts.query({}));
       expect(JSON.stringify(db.lastQuery('findMany').args.where)).toContain(
         '"status":"Published"'
       );
@@ -150,9 +151,103 @@ describe('resource-service', () => {
 
       db.setResult('Post', 'findFirst', { id: 1, title: 'Secret' });
       await expect(
-        runInView('public', () => posts.find(1))
+        runInView('Post', 'public', () => posts.find(1))
       ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
       await expect(posts.find(1)).resolves.toMatchObject({ id: 1 });
+    });
+
+    test('keeps the write restrictions of the model over those of the view', async () => {
+      createPolicy({
+        modelName: 'Post',
+        view: 'public',
+        writeRestrictions: () => ({ title: 'View', views: 0 })
+      });
+      class RestrictedPostService extends ResourceService<any> {
+        constructor() {
+          super('Post');
+        }
+        protected async writeRestrictions(): Promise<any> {
+          return { title: 'Model' };
+        }
+      }
+      const posts = new RestrictedPostService();
+      db.setResult('Post', 'create', { id: 1 });
+      db.setResult('Post', 'findFirst', { id: 1 });
+
+      await runInView('Post', 'public', () => posts.create({ title: 'Sent' }));
+      expect(db.lastQuery('create').args.data).toMatchObject({
+        title: 'Model',
+        views: 0
+      });
+    });
+
+    test('sorts a call through a view by the fields it reads only', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' }, views: { type: 'int' } },
+          views: { public: { read: { omit: ['views'], audit: false } } }
+        },
+        true
+      );
+      linkModels();
+      db.setResult('Post', 'findMany', []);
+
+      await expect(
+        runInView('Post', 'public', () => service.query({ sort: '-views' }))
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidSort });
+      // The default sort is the service's own
+      await runInView('Post', 'public', () => service.query({}));
+      expect(db.lastQuery('findMany').args.orderBy).toEqual([
+        { createdAt: 'desc' },
+        { id: 'asc' }
+      ]);
+      await expect(service.query({ sort: '-views' })).resolves.toBeDefined();
+    });
+  });
+
+  describe('relation filters', () => {
+    test('match the related records the policy of their model lets the user read only', async () => {
+      createModel(
+        {
+          name: 'User',
+          scalars: { email: { type: 'string' } },
+          relations: {
+            posts: { model: 'Post', type: 'oneToMany', mappedBy: 'author' }
+          }
+        },
+        true
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { status: { type: 'string' } },
+          relations: {
+            author: { model: 'User', type: 'manyToOne', mappedBy: 'posts' }
+          }
+        },
+        true
+      );
+      linkModels();
+      class PublishedPostService extends PostService {
+        protected async readRestrictions() {
+          return { status: 'Published' };
+        }
+      }
+      const posts = new PublishedPostService();
+      context.resource.services.set('Post', posts);
+      db.setResult('Post', 'findMany', []);
+
+      // The drafts of the author of a published post cannot be told apart by a filter
+      await posts.query({
+        filter: { author: { posts: { _some: { status: 'Draft' } } } }
+      });
+
+      expect(JSON.stringify(db.lastQuery('findMany').args.where)).toContain(
+        JSON.stringify({
+          some: { AND: [{ status: 'Draft' }, { status: 'Published' }] }
+        })
+      );
     });
   });
 
@@ -331,6 +426,48 @@ describe('resource-service', () => {
         expect(result.totalCountExact).toBe(false);
       } finally {
         delete configOverrides.RESOURCE_COUNT_LIMIT;
+      }
+    });
+
+    test('counts in the order of the primary key out of SQLite', async () => {
+      configOverrides.DATABASE_TYPE = DatabaseType.PostgreSQL;
+      try {
+        await service.query({ totalCount: true, sort: '-title' });
+
+        expect(db.lastQuery('count').args.orderBy).toBeUndefined();
+      } finally {
+        delete configOverrides.DATABASE_TYPE;
+      }
+    });
+
+    test('counts a full-text search cut at resource.textSearchMaxMatches as not exact', async () => {
+      class SearchService extends PostService {
+        protected textSearchQuery(searchText: string): any {
+          return new FullTextService().filter('Post', searchText);
+        }
+      }
+      const match = jest.spyOn(FullTextService.prototype, 'match');
+      configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES = 2;
+      try {
+        const search = () =>
+          new SearchService().query({
+            totalCount: true,
+            filter: { searchText: 'first' } as any
+          });
+        match.mockResolvedValue([1, 2]);
+        await expect(search()).resolves.toMatchObject({
+          totalCount: 1,
+          totalCountExact: false
+        });
+
+        match.mockResolvedValue([1]);
+        await expect(search()).resolves.toMatchObject({
+          totalCount: 1,
+          totalCountExact: true
+        });
+      } finally {
+        match.mockRestore();
+        delete configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES;
       }
     });
 
@@ -1775,6 +1912,31 @@ describe('resource-service', () => {
       expect(data).not.toHaveProperty('secret');
     });
 
+    test('resets only the fields the view of the call writes', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: {
+            title: { type: 'string' },
+            status: { type: 'string', default: 'draft' },
+            summary: { type: 'string', required: false }
+          },
+          views: { editor: { write: { pick: ['title', 'summary'] } } }
+        },
+        true
+      );
+      linkModels();
+
+      await runInView('Post', 'editor', () =>
+        service.replace(1, { title: 'Replaced' })
+      );
+
+      expect(db.lastQuery('update').args.data).toEqual({
+        title: 'Replaced',
+        summary: null
+      });
+    });
+
     test('leaves an optional relation left out untouched', async () => {
       defineArticle();
 
@@ -2410,6 +2572,34 @@ describe('resource-service', () => {
       await service.aggregate({ select: { views: { sum: true } } });
 
       expect(db.lastQuery('aggregate').args._sum).toEqual({ views: true });
+    });
+
+    test('aggregates a call through a view over the fields it reads only', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { views: { type: 'int' }, rating: { type: 'int' } },
+          views: { public: { read: { omit: ['rating'], audit: false } } }
+        },
+        true
+      );
+      linkModels();
+      const aggregate = (options: any) =>
+        runInView('Post', 'public', () => service.aggregate(options));
+
+      await expect(
+        aggregate({ select: { views: { sum: true } } })
+      ).resolves.toBeDefined();
+      await expect(
+        aggregate({ select: { rating: { sum: true } } })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidAggregate });
+      // The default date field the view does not read, once a range uses it
+      await expect(
+        aggregate({
+          select: { views: { sum: true } },
+          from: '2026-01-01T00:00:00.000Z'
+        })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidAggregate });
     });
 
     test('maps the aggregation results back to the response format', async () => {

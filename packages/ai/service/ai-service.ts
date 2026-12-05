@@ -2,25 +2,49 @@ import { Static, TSchema, Type } from 'typebox';
 import { Value } from 'typebox/value';
 import {
   AiError,
+  AuthError,
+  AuthSource,
+  AuthType,
+  AuthUser,
   ConfigurationError,
+  convertValue,
   createLogger,
   ErrorCode,
   HEALTH_CHECK,
   HealthCheckConfig,
   HealthCheckResult,
   IHealthCheck,
+  IResourceService,
   isAppweaverError,
+  isResourceAuthService,
   LIFECYCLE,
   OnInit,
+  readMarker,
+  RESOURCE_NAME,
   PubSub,
   Queue,
   QueueJob,
   QueueJobOptions,
+  ResourceId,
   TemplateEngine,
   TemplateError,
   uuidv4
 } from '@appweaver/common';
-import { inject, JobErrorData, JobResults } from '@appweaver/core';
+import {
+  arePoliciesSkipped,
+  currentApiKey,
+  currentAuthSource,
+  currentAuthType,
+  currentAuthUser,
+  inject,
+  injectService,
+  JobErrorData,
+  JobResults,
+  runAs,
+  runAsSystem,
+  withoutPolicies
+} from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
 import { aiConfig } from '../config';
 import { AiDriver } from '../driver/ai-driver';
 import { ModelRegistry, ResolvedModel } from '../driver/model-registry';
@@ -67,6 +91,23 @@ type AiJob = {
   prompt: AiQueuedPrompt;
   /** The ID of the stream the parts are published to, for a queued stream */
   stream?: string;
+  /** The user of the call queuing the job, which its worker runs as, none for the application's own call */
+  caller?: AiJobCaller;
+};
+
+/**
+ * The auth context of the call queuing a job, a JSON value: the user by their ID, with the ids of the roles and the
+ * permissions the call held (narrowed to the scope of its API key), never the record of the user.
+ */
+type AiJobCaller = {
+  user: {
+    id: ResourceId;
+    roles: ResourceId[];
+    permissions: ResourceId[];
+  } | null;
+  authType: AuthType | null;
+  authSource: AuthSource | null;
+  apiKey: { id: ResourceId } | null;
 };
 
 /** A message of a queued stream: parts, then the result. */
@@ -350,7 +391,7 @@ export class AiService implements OnInit, IHealthCheck {
     options?: QueueJobOptions
   ): Promise<string | undefined> {
     const job = await this.queue().sendJob(
-      { prompt: queuedPrompt(prompt) },
+      { prompt: queuedPrompt(prompt), caller: jobCaller() },
       'generate',
       options
     );
@@ -369,7 +410,7 @@ export class AiService implements OnInit, IHealthCheck {
     prompt: AiQueuedPrompt,
     options?: QueueJobOptions
   ): Promise<AiResult> {
-    const data = { prompt: queuedPrompt(prompt) };
+    const data = { prompt: queuedPrompt(prompt), caller: jobCaller() };
     const queue = this.queue();
     return this._results!.wait((jobId) =>
       queue.sendJob(data, 'generate', { ...options, jobId })
@@ -390,7 +431,11 @@ export class AiService implements OnInit, IHealthCheck {
     options: Omit<QueueJobOptions, 'attempts'> & { signal?: AbortSignal } = {}
   ): AiStream {
     const { signal: abortSignal, ...jobOptions } = options;
-    const data = { prompt: queuedPrompt(prompt), stream: uuidv4() };
+    const data = {
+      prompt: queuedPrompt(prompt),
+      stream: uuidv4(),
+      caller: jobCaller()
+    };
     const channel = `ai:stream:${data.stream}`;
     return new AiStream(
       async function* (this: AiService, signal: AbortSignal) {
@@ -621,7 +666,7 @@ export class AiService implements OnInit, IHealthCheck {
             isError: true
           };
         }
-        const args = Value.Convert(
+        const args = convertValue(
           tool.parameters,
           Value.Default(
             tool.parameters,
@@ -773,9 +818,25 @@ export class AiService implements OnInit, IHealthCheck {
     return this._pubsub;
   }
 
-  /** @internal */
+  /**
+   * Runs a job as the user of the call that queued it, so its tools apply the policies of that user, or as the
+   * application for its own call. The user is loaded as they are now, holding no more than the call held: a user
+   * deleted or disabled since fails the job, one without an auth model runs it anonymously.
+   *
+   * @internal
+   */
   private async processJob(job: QueueJob<AiJob, AiResult>): Promise<AiResult> {
-    const { prompt, stream } = job.data;
+    const { caller } = job.data;
+    const run = () => this.runJob(job.data);
+    if (!caller) {
+      return runAsSystem(run);
+    }
+    const { user, ...context } = caller;
+    return runAs(user ? await callerUser(user) : null, run, context);
+  }
+
+  /** @internal */
+  private async runJob({ prompt, stream }: AiJob): Promise<AiResult> {
     if (!stream) {
       return this.generate(prompt);
     }
@@ -1013,6 +1074,91 @@ function checkObject(
   value = Value.Default(schema, value);
   const errors = schemaErrors(schema, value);
   return errors.length ? { valid: false, errors } : { valid: true, value };
+}
+
+/**
+ * The auth context of the call queuing a job, which its worker runs in: none for the application's own call, or one
+ * skipping the policies (`withoutPolicies`), which the worker runs as the application.
+ */
+function jobCaller(): AiJobCaller | undefined {
+  if (arePoliciesSkipped()) {
+    return undefined;
+  }
+  const user = currentAuthUser();
+  const apiKey = currentApiKey<{ id?: ResourceId }>();
+  return {
+    user: user
+      ? {
+          id: user.id,
+          roles: (user.roles ?? []).map(({ id }) => id),
+          permissions: [
+            ...(user.permissions ?? []),
+            ...(user.roles ?? []).flatMap((role) => role.permissions ?? [])
+          ].map(({ id }) => id)
+        }
+      : null,
+    authType: currentAuthType() ?? null,
+    authSource: currentAuthSource() ?? null,
+    apiKey: apiKey?.id !== undefined ? { id: apiKey.id } : null
+  };
+}
+
+/**
+ * The user of a queued call as they are now, without their password hash, narrowed to the roles and the permissions
+ * the call held: a role or a permission lost since is lost by the job, and one gained is not given to it.
+ *
+ * @throws {AuthError} `AUTH_UNAUTHORIZED` for a user deleted or disabled since the call.
+ */
+async function callerUser(
+  caller: NonNullable<AiJobCaller['user']>
+): Promise<AuthUser | null> {
+  const service = authService();
+  if (!service) {
+    return null;
+  }
+
+  let found: AuthUser | null = null;
+  try {
+    found = await withoutPolicies(() => service.find(caller.id));
+  } catch (e) {
+    if (
+      !isAppweaverError(e) ||
+      (e.code as ErrorCode) !== ErrorCode.ResourceNotFound
+    ) {
+      throw e;
+    }
+  }
+  if (!found || found.enabled === false) {
+    throw new AuthError(
+      ErrorCode.AuthUnauthorized,
+      'The user of the queued call no longer exists or is disabled'
+    );
+  }
+
+  const { passwordHash: _passwordHash, ...user } = found;
+  const roleIds = new Set(caller.roles.map(String));
+  const permissionIds = new Set(caller.permissions.map(String));
+  const held = <T extends { id: ResourceId }>(items: T[] = []) =>
+    items.filter(({ id }) => permissionIds.has(String(id)));
+  return {
+    ...user,
+    roles: (user.roles ?? [])
+      .filter(({ id }) => roleIds.has(String(id)))
+      .map((role) => ({ ...role, permissions: held(role.permissions) })),
+    ...(user.permissions ? { permissions: held(user.permissions) } : {})
+  };
+}
+
+/** The service of the auth model, none in an application without one. */
+function authService(): IResourceService<AuthUser, AuthUser> | undefined {
+  for (const service of context.resource.services.values()) {
+    if (isResourceAuthService(service)) {
+      return injectService(
+        readMarker(service, RESOURCE_NAME) as string
+      ) as unknown as IResourceService<AuthUser, AuthUser>;
+    }
+  }
+  return undefined;
 }
 
 /** Checks that a queued prompt names its tools, carrying no functions. */

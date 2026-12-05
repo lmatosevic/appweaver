@@ -2,48 +2,52 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  pluralize,
   resourceFiles,
   writeResourceFiles
 } from '../../resource/resource-files';
 
-const all = { routes: true, service: true, policy: true };
+const all = { service: true, routes: true, policy: true };
 
 describe('resource-files', () => {
   describe('resourceFiles', () => {
-    test('creates the model and the routes by default', () => {
-      const files = resourceFiles('blog-post', {
-        routes: true,
-        service: false,
-        policy: false
-      });
+    test('creates the four files of a resource', () => {
+      const files = resourceFiles('blog-post', all);
 
-      expect(Object.keys(files)).toEqual([
-        path.join('src', 'resources', 'blog-post', 'model.ts'),
-        path.join('src', 'resources', 'blog-post', 'routes.ts')
-      ]);
-      const [model, routes] = Object.values(files);
+      expect(Object.keys(files)).toEqual(
+        ['model.ts', 'service.ts', 'routes.ts', 'policy.ts'].map((file) =>
+          path.join('src', 'resources', 'blog-post', file)
+        )
+      );
+      const [model, service, routes] = Object.values(files);
       expect(model).toContain("name: 'BlogPost'");
+      expect(service).toContain("modelName: 'BlogPost'");
       expect(routes).toContain("modelName: 'BlogPost'");
-      expect(routes).toContain("path: '/blog-posts'");
       expect(routes).toContain("roles: ['Admin']");
     });
 
-    test('adds the service and the policy, and leaves the routes out', () => {
+    test('leaves the path of the routes to the framework', () => {
+      // The framework serves Person under /people, which a path of its own got wrong
+      const routes = Object.values(resourceFiles('person', all))[2];
+
+      expect(routes).not.toContain('path:');
+    });
+
+    test('leaves out the parts not asked for', () => {
       const files = resourceFiles(
         'category',
-        { routes: false, service: true, policy: true },
+        { service: false, routes: false, policy: false },
         'app'
       );
 
       expect(Object.keys(files)).toEqual([
-        path.join('app', 'resources', 'category', 'model.ts'),
-        path.join('app', 'resources', 'category', 'service.ts'),
-        path.join('app', 'resources', 'category', 'policy.ts')
+        path.join('app', 'resources', 'category', 'model.ts')
       ]);
-      expect(Object.values(files).join('\n')).toContain(
-        "modelName: 'Category'"
-      );
+    });
+
+    test('refuses the routes without the service they call', () => {
+      expect(() =>
+        resourceFiles('category', { ...all, service: false })
+      ).toThrow('--no-routes');
     });
 
     test.each(['BlogPost', 'blog_post', 'blog--post', '1post', ''])(
@@ -52,20 +56,6 @@ describe('resource-files', () => {
         expect(() => resourceFiles(name, all)).toThrow('kebab-case');
       }
     );
-  });
-
-  describe('pluralize', () => {
-    test.each([
-      ['post', 'posts'],
-      ['category', 'categories'],
-      ['day', 'days'],
-      ['box', 'boxes'],
-      ['address', 'addresses'],
-      ['search-match', 'search-matches'],
-      ['wish', 'wishes']
-    ])('pluralizes %s as %s', (name, plural) => {
-      expect(pluralize(name)).toBe(plural);
-    });
   });
 
   describe('writeResourceFiles', () => {

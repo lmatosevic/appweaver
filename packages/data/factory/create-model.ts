@@ -1,5 +1,6 @@
 import { TObject, TProperties, TSchema, Type } from 'typebox';
 import {
+  FieldType,
   AnyJson,
   AuditFields,
   callerSource,
@@ -15,6 +16,7 @@ import {
   hasSoftDelete,
   IdField,
   InputType,
+  isNumber,
   isPlainObject,
   isRelationArray,
   isResourceAuthModel,
@@ -22,7 +24,7 @@ import {
   Nullable,
   OperationConfig,
   OutputType,
-  parseDuration,
+  parseDurationSeconds,
   pickProperties,
   RelationConfig,
   RelationField,
@@ -188,6 +190,12 @@ function viewModelConfig(
     viewConfig.write,
     'write'
   );
+  validateViewWriteOperations(
+    config,
+    view,
+    viewConfig.write?.operations ?? {},
+    updatable
+  );
   const operations = {
     ...(config.update?.operations ?? {}),
     ...(viewConfig.write?.operations ?? {})
@@ -238,6 +246,7 @@ function viewModelConfig(
 }
 
 function validateModelConfig(config: ResourceModelConfig): void {
+  validateScalarTypes(config);
   validateSeries(config);
   validateGeo(config);
   validateFileVersions(config);
@@ -276,6 +285,33 @@ function normalizeRelations(config: ResourceModelConfig): ResourceModelConfig {
   return { ...config, relations };
 }
 
+const SCALAR_TYPES: FieldType[] = [
+  'string',
+  'int',
+  'bigInt',
+  'float',
+  'boolean',
+  'dateTime',
+  'json',
+  'enum'
+];
+
+/**
+ * Checks the type of every scalar of a model, so a misspelled one (`integer`) fails with its name.
+ *
+ * @throws {ConfigurationError} For a scalar of an unknown type.
+ */
+function validateScalarTypes(config: ResourceModelConfig): void {
+  for (const [field, scalar] of Object.entries(config.scalars ?? {})) {
+    if (!SCALAR_TYPES.includes(scalar.type)) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `Scalar '${config.name}.${field}' has the unknown type '${scalar.type}', one of ${SCALAR_TYPES.join(', ')}`
+      );
+    }
+  }
+}
+
 const SERIES_RESERVED_NAMES = ['time', 'resourceId'];
 const SERIES_TYPES = ['float', 'int', 'boolean'];
 const SERIES_INGESTS = ['direct', 'queue', 'auto'];
@@ -312,7 +348,7 @@ function validateSeries(config: ResourceModelConfig): void {
     if (duration === undefined) {
       continue;
     }
-    const seconds = parseDuration(duration);
+    const seconds = parseDurationSeconds(duration);
     if (!seconds || !Number.isInteger(seconds)) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
@@ -363,7 +399,7 @@ function validateFileVersions(config: ResourceModelConfig): void {
         `File versions of '${config.name}.${field}' have the maxCount ${maxCount}, not a whole number of 0 or more`
       );
     }
-    if (maxAge && !parseDuration(maxAge)) {
+    if (maxAge && !parseDurationSeconds(maxAge)) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
         `File versions of '${config.name}.${field}' have the maxAge '${maxAge}', not a duration, i.e. 30d`
@@ -745,32 +781,77 @@ const NUMERIC_TYPES = ['int', 'bigInt', 'float'];
  * @throws {ConfigurationError} For an operation of a field that is not a numeric scalar of the update input.
  */
 function validateWriteOperations(config: ResourceModelConfig): void {
-  const operations: Record<string, WriteOperation[] | undefined> =
-    config.update?.operations ?? {};
+  checkWriteOperations(
+    config,
+    config.update?.operations ?? {},
+    (name) =>
+      config.update?.pick
+        ? config.update.pick.includes(name)
+        : !config.update?.omit?.includes(name),
+    (name) => `The update operations of '${capitalize(config.name)}.${name}'`
+  );
+}
+
+/**
+ * Checks the `write.operations` of a view like those of the model, each one naming a field the view writes, and
+ * within the operations the model allows the field, so a view never lifts one of them (`set` of a field the model
+ * only increments).
+ *
+ * @throws {ConfigurationError} For an operation the model would refuse, or of a field the view does not write.
+ */
+function validateViewWriteOperations(
+  config: ResourceModelConfig,
+  view: string,
+  operations: Record<string, WriteOperation[] | undefined>,
+  updatable: string[]
+): void {
+  const label = (name: string) =>
+    `The write operations of '${capitalize(config.name)}.${name}' in the view '${view}'`;
+  checkWriteOperations(
+    config,
+    operations,
+    (name) => updatable.includes(name),
+    label
+  );
+  for (const [name, ops] of Object.entries(operations)) {
+    const allowed = config.update?.operations?.[name];
+    const lifted = allowed
+      ? (ops ?? []).filter((op) => !allowed.includes(op))
+      : [];
+    if (lifted.length > 0) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `${label(name)} must be among the update operations of the model (${allowed!.join(', ')}), not ${lifted.join(', ')}`
+      );
+    }
+  }
+}
+
+function checkWriteOperations(
+  config: ResourceModelConfig,
+  operations: Record<string, WriteOperation[] | undefined>,
+  writable: (name: string) => boolean,
+  label: (name: string) => string
+): void {
   for (const [name, ops] of Object.entries(operations)) {
     const field = config.scalars?.[name];
-    const fieldName = `'${capitalize(config.name)}.${name}'`;
     if (!field || !NUMERIC_TYPES.includes(field.type) || field.array) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `The update operations of ${fieldName} need a numeric scalar field (int, bigInt or float)`
+        `${label(name)} need a numeric scalar field (int, bigInt or float)`
       );
     }
-    if (
-      config.update?.pick
-        ? !config.update.pick.includes(name)
-        : config.update?.omit?.includes(name)
-    ) {
+    if (!writable(name)) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `The update operations of ${fieldName} need the field in the update input`
+        `${label(name)} need the field in the update input`
       );
     }
     const unknown = (ops ?? []).filter((op) => !WRITE_OPERATIONS.includes(op));
     if (!ops?.length || unknown.length > 0) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `The update operations of ${fieldName} must be a non-empty list of ${WRITE_OPERATIONS.join(', ')}`
+        `${label(name)} must be a non-empty list of ${WRITE_OPERATIONS.join(', ')}`
       );
     }
   }
@@ -778,7 +859,7 @@ function validateWriteOperations(config: ResourceModelConfig): void {
 
 /**
  * Replaces the schema of every field with `update.operations` by the operations it accepts: its value for `set`, and
- * `{ increment: n }` or `{ decrement: n }` with a positive number.
+ * `{ increment: n }` or `{ decrement: n }` with a positive number, at most the range of the field (see `amountMaximum`).
  */
 function withWriteOperations(
   type: TObject,
@@ -792,10 +873,12 @@ function withWriteOperations(
     if (!field) {
       continue;
     }
+    const scalar = config.scalars?.[name];
+    const maximum = amountMaximum(scalar);
     const amount =
-      config.scalars?.[name]?.type === 'float'
-        ? Type.Number({ exclusiveMinimum: 0 })
-        : Type.Integer({ minimum: 1 });
+      scalar?.type === 'float'
+        ? Type.Number({ exclusiveMinimum: 0, maximum })
+        : Type.Integer({ minimum: 1, maximum });
     const variants: TSchema[] = ops.map((op) =>
       op === 'set'
         ? // The value itself, not optional inside the union
@@ -807,6 +890,23 @@ function withWriteOperations(
     );
   }
   return type;
+}
+
+/** The largest amount of an increment or a decrement: the range of the field when it declares one, else its type. */
+function amountMaximum(scalar?: ScalarField): number {
+  const bound =
+    scalar?.type === 'int'
+      ? 2147483647
+      : scalar?.type === 'bigInt'
+        ? Number.MAX_SAFE_INTEGER
+        : Number.MAX_VALUE;
+  const { minimum, maximum } = (scalar ?? {}) as {
+    minimum?: number;
+    maximum?: number;
+  };
+  return isNumber(minimum) && isNumber(maximum)
+    ? Math.min(bound, maximum - minimum)
+    : bound;
 }
 
 /** Removes the fields a replacement cannot set, the ones whose `update.operations` leave `set` out. */

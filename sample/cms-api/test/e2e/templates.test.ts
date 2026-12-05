@@ -127,6 +127,28 @@ describe('Templates and locales', () => {
       expect(response.body).toContain('1 Kommentar');
     });
 
+    test('counts a view of the page, keeping the version of the post', async () => {
+      const before = await posts.client.findFirst({
+        where: { slug: 'trails-and-peaks' }
+      });
+
+      await app.server.inject({
+        method: 'GET',
+        url: '/api/posts/trails-and-peaks/page'
+      });
+
+      // The view is counted after the page is sent
+      let after = before;
+      for (let i = 0; i < 50 && after.viewCount === before.viewCount; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        after = await posts.client.findFirst({
+          where: { slug: 'trails-and-peaks' }
+        });
+      }
+      expect(after.viewCount).toBe(before.viewCount + 1);
+      expect(after.updatedAt).toEqual(before.updatedAt);
+    });
+
     test('responds with a problem for an unknown post', async () => {
       const response = await app.server.inject({
         method: 'GET',

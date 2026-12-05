@@ -4,7 +4,7 @@ import { catalogEditors } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Person',
   path: '/people',
-  actions: ['crud', 'export'],
+  actions: ['crud', 'files', 'export'],
   find: {
     public: true,
     cache: { ttl: 600_000 }

@@ -7,8 +7,8 @@ export type ResourceFiles = Record<string, string>;
 
 /** The parts of a resource besides its model. */
 export type ResourceParts = {
-  routes: boolean;
   service: boolean;
+  routes: boolean;
   policy: boolean;
 };
 
@@ -16,13 +16,13 @@ const RESOURCE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 /**
  * Creates the files of a resource in `<sourcePath>/resources/<name>/`, where the default patterns of
- * `resource.modelPattern` and the others find them: the model, and the routes, service and policy asked for.
+ * `resource.modelPattern` and the others find them: the model, and the service, routes and policy asked for.
  *
  * @param {string} name - The kebab-case name of the resource, i.e. `blog-post` for the `BlogPost` model.
  * @param {ResourceParts} parts - The files besides the model.
  * @param {string} [sourcePath='./src'] - The source directory of the project.
  * @return {ResourceFiles} The files of the resource.
- * @throws {Error} When the name is not kebab-case.
+ * @throws {Error} When the name is not kebab-case, or the routes are asked for without the service they call.
  */
 export function resourceFiles(
   name: string,
@@ -32,6 +32,11 @@ export function resourceFiles(
   if (!RESOURCE_NAME.test(name)) {
     throw new Error(
       `Resource name must be kebab-case and singular, i.e. product or blog-post: ${name}`
+    );
+  }
+  if (parts.routes && !parts.service) {
+    throw new Error(
+      'The routes of a resource call its service: leave the routes out too with --no-routes'
     );
   }
 
@@ -54,22 +59,6 @@ export default createModel({
 `
   };
 
-  if (parts.routes) {
-    files[path.join(directory, 'routes.ts')] =
-      `import { createRoutes } from '@appweaver/web';
-
-export default createRoutes({
-  modelName: '${modelName}',
-  path: '/${pluralize(name)}',
-  // Every route of the resource, for the admins only. A route opens with its own
-  // config, i.e. find: { public: true }, or query: { roles: ['Admin', 'Editor'] }
-  defaults: {
-    roles: ['Admin']
-  }
-});
-`;
-  }
-
   if (parts.service) {
     files[path.join(directory, 'service.ts')] =
       `import { createService } from '@appweaver/data';
@@ -79,6 +68,22 @@ export default createService({
   // Runs before the record is written, i.e. to derive or check a value
   beforeCreate: (data) => {
     data.name = data.name.trim();
+  }
+});
+`;
+  }
+
+  if (parts.routes) {
+    files[path.join(directory, 'routes.ts')] =
+      `import { createRoutes } from '@appweaver/web';
+
+// Served under the plural of the model name in kebab-case, i.e. /blog-posts
+export default createRoutes({
+  modelName: '${modelName}',
+  // Every route of the resource, for the admins only. A route opens with its own
+  // config, i.e. find: { public: true }, or query: { roles: ['Admin', 'Editor'] }
+  defaults: {
+    roles: ['Admin']
   }
 });
 `;
@@ -126,15 +131,4 @@ export function writeResourceFiles(
     fs.mkdirSync(path.dirname(path.join(rootPath, file)), { recursive: true });
     fs.writeFileSync(path.join(rootPath, file), content);
   }
-}
-
-/** The plural of the last word of a kebab-case name, the path of its routes. */
-export function pluralize(name: string): string {
-  if (/[^aeiou]y$/.test(name)) {
-    return `${name.slice(0, -1)}ies`;
-  }
-  if (/(s|x|z|ch|sh)$/.test(name)) {
-    return `${name}es`;
-  }
-  return `${name}s`;
 }

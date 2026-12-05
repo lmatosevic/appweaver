@@ -3,7 +3,7 @@ import { ResourceModel } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { createSchemaModel } from '@appweaver/core';
 import { aggregateFields } from '../utils/aggregate-util';
-import { schemaModels } from './view-util';
+import { readableModel, schemaModels } from './view-util';
 
 /** The schema name the numeric field operator object is registered under. */
 export const AGGREGATE_NUMERIC_SCHEMA_NAME = 'AggregateNumericOperators';
@@ -110,7 +110,8 @@ export function buildAggregateSelectSchema(model: ResourceModel): TObject {
  * date fields of the model when it declares any.
  */
 export function aggregateDateFieldSchema(model: ResourceModel): TSchema {
-  const dateFields = aggregateFields(model)
+  // A view ranges over the date fields it reads only
+  const dateFields = aggregateFields(readableModel(model))
     .filter(([, type]) => type === 'date')
     .map(([fieldName]) => fieldName);
 

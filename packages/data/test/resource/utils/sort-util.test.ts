@@ -235,6 +235,43 @@ describe('sort-util', () => {
         expect(map('owner.age')).toEqual([{ owner: { age: 'asc' } }]);
       });
 
+      test('limits the fields to the readable ones of the views', () => {
+        resetContext();
+        createModel({
+          name: 'User',
+          scalars: { email: { type: 'string' }, age: { type: 'int' } },
+          views: { public: { read: { omit: ['email'] } } }
+        });
+        createModel({
+          name: 'Post',
+          scalars: { title: { type: 'string' }, views: { type: 'int' } },
+          relations: {
+            author: {
+              model: 'User',
+              type: 'oneToMany',
+              owner: true,
+              output: { type: 'always', view: 'public' }
+            }
+          },
+          views: { brief: { read: { omit: ['views'] } } }
+        });
+        linkModels();
+
+        // The related model through the view of its relation
+        expect(() => map('author.email')).toThrow(
+          /'email' is not a sortable field of the UserPublic model/
+        );
+        expect(map('author.age')).toEqual([{ author: { age: 'asc' } }]);
+        // The model through the view of the call
+        expect(() => mapSortValues('views', 'Post', 'query', 'brief')).toThrow(
+          /'views' is not a sortable field of the PostBrief model/
+        );
+        expect(mapSortValues('title', 'Post', 'query', 'brief')).toEqual([
+          { title: 'asc' }
+        ]);
+        expect(map('views')).toEqual([{ views: 'asc' }]);
+      });
+
       test('throws for a hidden scalar field', () => {
         expect(() => map('secret')).toThrow(
           /'secret' is not a sortable field of the Post model/

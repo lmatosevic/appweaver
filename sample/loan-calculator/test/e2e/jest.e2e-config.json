@@ -6,7 +6,7 @@
   "transform": {
     "^.+\\.(t|m?j)s$": ["@swc/jest"]
   },
-  "transformIgnorePatterns": ["/node_modules/(?!(content-disposition|cookie|@fastify/cookie|typebox)/)"],
+  "transformIgnorePatterns": ["/node_modules/(?!(?:content-disposition|cookie|@fastify/cookie|typebox)/)(?!.*/node_modules/)"],
   "moduleNameMapper": {
     "^@/(.*)$": "<rootDir>/src/$1",
     "^@db/(.*)$": "<rootDir>/database/$1"

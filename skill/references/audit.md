@@ -107,11 +107,14 @@ The `email` and `phone` of the auth model take `redact` too, to keep the contact
 The entries are buffered and written in batches (`audit.flushInterval`, `audit.batchSize`), so a request never waits
 for its entry, and flushed when the application stops. The flush runs `audit.flushInterval` after an entry is buffered,
 so an idle application runs no timer. A batch failing is retried once with the next flush. Beyond
-`audit.maxBuffer` buffered entries the oldest ones are dropped with a warning, counted in the `appweaver.audit.dropped`
-metric (`appweaver.audit.written` counts the written ones).
+`audit.maxBuffer` buffered rows (an entry and each of its changes) the oldest entries are dropped with a warning, and a
+request making more changes keeps its first ones, counted in the `appweaver.audit.dropped` metric
+(`appweaver.audit.written` counts the written ones). The flushes write outside of the call adding the entry (its
+transaction), and the services are destroyed before the drivers, so the last flush reaches the queue or the database.
 
-A request only buffers the two states of a changed record: the diff is computed when the batch is written, so an
-update changing nothing is left out then. With `audit.writeVia: 'queue'` a batch is sent as a job of the `audit` queue
+A request only buffers the two states of a changed record, copied when the change is recorded (their JSON form, a
+relation as the ids of its records): the diff is computed when the batch is written, so an update changing nothing is
+left out then. With `audit.writeVia: 'queue'` a batch is sent as a job of the `audit` queue
 (BullMQ across instances) instead of written, and the instances with `audit.writeWorker` (the default) write it, so the
 API instances run no insert: `audit.writeWorker: false` on them, `true` on a worker instance.
 
@@ -183,11 +186,8 @@ export default createService({ modelName: 'AuditLog' });
 // routes.ts: read-only, for the admins, reading the audit log left out of it
 export default createRoutes({
   modelName: 'AuditLog',
-  defaults: { roles: ['Admin'], audit: false },
-  create: { exclude: true },
-  update: { exclude: true },
-  delete: { exclude: true },
-  export: { exclude: true }
+  actions: ['find', 'query'],
+  defaults: { roles: ['Admin'], audit: false }
 });
 
 // policy.ts: append-only, so no service call changes the history either

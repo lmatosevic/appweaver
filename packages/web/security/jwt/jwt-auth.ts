@@ -71,9 +71,10 @@ export const jwtAuth = fastifyPlugin(async (server: Server) => {
       );
     }
 
+    // The route matched, since the URL of the request may spell it otherwise
     authService.authorize(
       authUser,
-      request.url,
+      request.routeOptions.url ?? request.url,
       request.routeOptions.config,
       payload
     );

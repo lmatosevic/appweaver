@@ -65,10 +65,23 @@ if `SECURITY_JWT_SECRET` is set.
 ### Token lifetimes and refresh rotation
 
 The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`).
-A refresh token carries an ID (`jti`) and is used once: `POST /auth/refresh` answers a new pair, and the ID of the
-used token is kept in the `Memory` provider until it expires (`redis` to share it between instances). A refresh token
-used again was copied, so the user is signed out of every session (`logoutAt`) and the refresh answers
-`401 AUTH_REFRESH_TOKEN_REUSED`. A client keeps the last refresh token it received, and refreshes once at a time.
+A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
+answers a new pair, and the `Memory` provider keeps the IDs of the current refresh tokens of every session under
+`refresh:<sid>` for the refresh lifetime (`redis` to share it between instances). The token a refresh replaced is
+accepted once more within 15 seconds, for a concurrent refresh (two tabs): it forks the session into two chains, and
+each new token goes on with its own, so both clients keep refreshing. A session keeps at most 10 chains, dropping the
+one refreshed least recently, and the chains whose token expired. Any other use of a replaced token means it was
+copied: the session ends, the user is signed out of every session
+(`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the `Memory` no longer
+holds (expired, evicted, or issued before 3.0 without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
+client keeps the last refresh token it received, and refreshes once at a time.
+
+A refresh issues the tokens of the scope a sign-in of the user would have now: the `enroll` scope once a forced user
+has to enrol a method (the grace period ended, or a role of `forcedRoles` was added), the `twoFactor` scope when the
+user has to pass 2FA and the session did not (the refresh token of a session that passed 2FA, or skipped it on a
+trusted device, carries `tfa`), ending the session. A client handles the answer of a refresh like the one of a login.
+The tokens carry their issue time in milliseconds (`iatMs`), so a token issued before a logout, even within the same
+second, is refused.
 
 ### Token types and scopes
 
@@ -251,10 +264,8 @@ import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'ApiKey',
-  defaults: { auth: ['jwt'], roles: ['Developer'] },
-  replace: { exclude: true },
-  aggregate: { exclude: true },
-  export: { exclude: true }
+  actions: ['find', 'query', 'create', 'update', 'delete'],
+  defaults: { auth: ['jwt'], roles: ['Developer'] }
 });
 ```
 
@@ -387,12 +398,20 @@ otherwise the callback fails with `403 OAUTH2_EMAIL_UNVERIFIED`. The providers r
 | Google                  | `verified_email` (v2 user info) or `email_verified` (OpenID Connect)   |
 | Apple, LinkedIn, custom | the `email_verified` claim (`true` or `"true"`), unverified without it |
 | GitLab                  | `confirmed_at` of the user                                             |
-| GitHub, Facebook, X     | always: they return only a verified (confirmed) address                |
+| GitHub, X               | always: they return only a verified (confirmed) address                |
+| Facebook                | never: the Graph API does not say whether it confirmed the address     |
 | Microsoft               | never: Microsoft Graph does not say, and a tenant sets `mail` freely   |
 
-A user registered by an OAuth2 sign-in gets `verifiedEmail` from the provider, so a Microsoft user verifies the address
-through the account routes like a password user. A local `verifiedEmail: false` does not block the sign-in of an
-existing user; the exchange marks the address verified only when the provider verified it. A provider of an
+A user registered by an OAuth2 sign-in gets `verifiedEmail` from the provider, so a Facebook or Microsoft user verifies
+the address through the account routes like a password user. A local `verifiedEmail: false` does not block the sign-in
+of an existing user; the exchange marks the address verified only when the provider verified it.
+
+Whoever registers first with an address the provider did not verify may be someone else than its owner (pre-account
+takeover). So when the owner proves an address that was unverified, the accounts linked before are unlinked: a sign-in
+with a provider that verified it, on an account without a password or without the password confirming it, unlinks
+every other provider account of the user and signs out every session, and a password reset unlinks every provider
+account (and marks the address verified). A user who linked a Facebook or Microsoft account before verifying the
+address through the account routes keeps it. A provider of an
 application (`createOAuth2Plugin`) returns `emailVerified` from its `extractUserInfo`, unverified when left out.
 
 ### Connected accounts
@@ -454,9 +473,13 @@ export default createAuthService({
 (`{ name, mimeType, size, data: Buffer }`). `SECURITY_OAUTH2_FETCH_AVATAR_ENABLED=false` (JSON:
 `security.oauth2.fetchAvatarEnabled`) skips the download, leaving `avatarFile` `undefined`. The download is best-effort:
 failures are logged and registration proceeds without the file. Since the URL comes from a profile, it is fetched only
-over HTTPS, never from a local host or a private address, a host name being resolved and refused when any of its
-addresses is private, the connection made to the checked address (so a second resolution cannot rebind it), following at most 3 redirects to such URLs (the access token of Microsoft only to the URL itself), within 10 seconds
-and 5 MB, and kept only as a JPEG, PNG, GIF, WebP or AVIF image.
+over HTTPS, never from a local host, a private or special-purpose address (loopback, private networks, link-local and
+cloud metadata, CGNAT, documentation, benchmarking, multicast and reserved ranges, and the IPv4 address an IPv6
+address embeds: IPv4-mapped, IPv4-compatible, NAT64 and 6to4; Teredo refused), a host name being resolved and refused
+when any of its addresses is such, the connection made to the checked address (so a second resolution cannot rebind
+it), following at most 3 redirects to such URLs (the access token of Microsoft only to the URL itself), within 10
+seconds and 5 MB, and kept only as a JPEG, PNG, GIF, WebP or AVIF image. On Bun, whose `fetch` cannot be made to connect
+to the checked address, the avatar is never downloaded (`avatarFile` stays `undefined`, a warning logged).
 
 **`registrationFiles` callback** — an optional callback on `createAuthService` that attaches the avatar (or any other
 file) to a newly registered user. A file must be linked to an existing resource, so it cannot be part of the
@@ -662,8 +685,10 @@ With `forced` (and `forcedRoles` for some roles only), a user without a method o
 - verifies with the `defaultMethod` when they have its verified channel: a verified email for `Email`, a verified phone
   for `Sms` (never `Totp`, which needs a setup), so no code is ever sent to an unverified address;
 - otherwise must enrol: the sign-in answers the tokens of the `enroll` scope with `twoFactorEnroll: true`, which reach
-  only the 2FA setup (`GET`/`POST /2fa/methods`, `/2fa/totp/setup`, `/2fa/totp/confirm`), the email and phone
-  verification routes, `/auth/me` and `/auth/logout`, and are never refreshed. Once a method is enabled, the client
+  only the 2FA setup (`GET`/`POST /auth/account/two-factor/methods`, `/auth/account/two-factor/totp/setup`,
+  `/auth/account/two-factor/totp/confirm`), the email and phone
+  verification routes, `/auth/me` and `/auth/logout`, and are never refreshed into the `auth` scope (a refresh of a
+  session whose user has to enrol now answers them too). Once a method is enabled, the client
   signs in again and passes the challenge;
 - during the `gracePeriod` (a duration, from the creation of the account or `forcedSince`, the later) still signs in
   fully, the tokens telling the end of it in `enrollBy`.
@@ -767,7 +792,8 @@ it there on the next sign-ins. The verification asks for it, and the exchange an
 A valid token of that user skips the challenge of `POST /auth/login` and of the exchange of an OAuth2 sign-in
 (`POST /auth/exchange-token { token, deviceToken }`), answering the tokens of the `auth` scope. With `rotate` (the
 default) a new device token replaces the one sent, so a stolen copy stops working once the device signs in again; the
-client stores the last one. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
+client stores the last one. The new token keeps the expiration of the device (`deviceTokenExpiresIn` is what is left of
+it), so rotating never extends the trust, and of concurrent sign-ins with the same token only one replaces it. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
 
 | Key                                   | Default | Meaning                                                        |
 |---------------------------------------|---------|----------------------------------------------------------------|
@@ -777,9 +803,10 @@ client stores the last one. An unknown, expired or foreign token is ignored: the
 | `rememberDevice.rotate`               | `true`  | Replace the token on every sign-in it skips 2FA for            |
 
 Only the SHA-256 of a token is stored, in the `TrustedDevice` framework model (with the 2FA models, kept by
-`database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A device is no longer
-trusted after a logout of every session, a password change or reset (the `logoutAt` of the user), and every device of a
-user is forgotten when a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. The
+`database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A logout keeps the
+devices trusted; every device of a user is forgotten when the password is changed (`POST /auth/change-password`) or
+reset, a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. A password changed
+through the resource routes of the auth model leaves them: call `TrustedDeviceService.forgetAll` in the hook doing it. The
 device is identified by its token alone, never fingerprinted. A remembered device never skips the enrolment of a forced
 user, basic auth still refuses 2FA users, and the MCP sign-in page keeps asking for the code. The user lists and
 forgets their devices:
@@ -827,6 +854,7 @@ the user, enabled again for the new number. The routes are registered only with 
 | `GET`    | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | List the trusted devices.                          |
 | `DELETE` | `/auth/account/two-factor/devices/:id`     | JWT (auth scope) | -          | Forget a trusted device.                           |
 | `DELETE` | `/auth/account/two-factor/devices`         | JWT (auth scope) | -          | Forget every trusted device.                       |
+| `DELETE` | `/auth/account/two-factor/users/:id`       | JWT (resetRoles) | -          | Reset the 2FA of a user who lost every method.     |
 | `POST`   | `/auth/account/send-verify-phone`          | JWT (auth scope) | 5/15min    | Send a phone verification code by SMS.             |
 | `POST`   | `/auth/account/verify-phone`               | JWT (auth scope) | 12/window  | Verify the phone number.                           |
 

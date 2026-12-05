@@ -6,7 +6,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'LeaveRequest',
   path: '/leave-requests',
-  actions: ['crud', 'aggregate', 'export'],
+  actions: ['crud', 'files', 'aggregate', 'export'],
   aggregate: {
     permissions: [Permission.LeaveManage]
   },

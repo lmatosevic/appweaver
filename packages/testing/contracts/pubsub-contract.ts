@@ -1,4 +1,6 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { PubSub } from '@appweaver/common';
+import { currentAuthUser, runAs } from '@appweaver/core';
 import { ContractFactory, runner, wait } from './contract-util';
 
 /**
@@ -81,6 +83,23 @@ export function testPubSubContract(
 
       expect(removed.messages).toEqual([]);
       expect(kept.messages).toEqual(['after']);
+    });
+
+    test('delivers a message outside of the context of its publisher', async () => {
+      const marker = new AsyncLocalStorage<string>();
+      const contexts: unknown[] = [];
+      await pubsub.subscribe('contract-contexts', () => {
+        contexts.push(currentAuthUser(), marker.getStore());
+      });
+
+      await marker.run('publisher', () =>
+        runAs({ id: 'publisher' } as never, () =>
+          pubsub.publish('contract-contexts', 1)
+        )
+      );
+      await wait(50);
+
+      expect(contexts).toEqual([undefined, undefined]);
     });
 
     test('reports an unknown subscription', async () => {

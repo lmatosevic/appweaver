@@ -2,7 +2,8 @@ import { linkModels, resetContext } from '@appweaver/testing';
 import { createModel } from '../../../factory/create-model';
 import {
   hideRestrictedRelations,
-  restrictInclusions
+  restrictInclusions,
+  restrictRelationFilters
 } from '../../../resource/utils/inclusion-util';
 
 describe('inclusion-util', () => {
@@ -134,6 +135,71 @@ describe('inclusion-util', () => {
       await expect(
         hideRestrictedRelations(records, 'Post', new Map(), jest.fn())
       ).resolves.toBe(records);
+    });
+  });
+
+  describe('restrictRelationFilters', () => {
+    const restrict = (where: Record<string, any>) =>
+      restrictRelationFilters(where, 'Post', restrictionsOf);
+
+    test('quantifies a list relation over the readable records only', async () => {
+      expect(
+        await restrict({
+          tags: { some: { name: 'a' } },
+          notes: { some: { text: 'b' } }
+        })
+      ).toEqual({
+        tags: { some: { AND: [{ name: 'a' }, { visible: true }] } },
+        // A related model without restrictions is left as it is
+        notes: { some: { text: 'b' } }
+      });
+      expect(
+        await restrict({
+          tags: { none: { name: 'a' }, every: { name: 'b' } }
+        })
+      ).toEqual({
+        tags: {
+          none: { AND: [{ name: 'a' }, { visible: true }] },
+          every: { OR: [{ NOT: { visible: true } }, { name: 'b' }] }
+        }
+      });
+    });
+
+    test('matches a readable single related record only, through every level', async () => {
+      expect(
+        await restrict({
+          OR: [
+            { author: { team: { name: 'x' } } },
+            { author: { is: { active: false } } },
+            { author: { isNot: null } },
+            { author: { is: null } }
+          ]
+        })
+      ).toEqual({
+        OR: [
+          {
+            author: {
+              AND: [
+                {
+                  team: {
+                    AND: [{ name: 'x' }, { members: { some: { id: 1 } } }]
+                  }
+                },
+                { active: true }
+              ]
+            }
+          },
+          { author: { is: { AND: [{ active: false }, { active: true }] } } },
+          { author: { is: { active: true } } },
+          { author: { is: null } }
+        ]
+      });
+    });
+
+    test('leaves the fields and the plain values as they are', async () => {
+      const where = { title: 'a', author: 1, AND: [{ title: 'b' }] };
+
+      expect(await restrict(where)).toEqual(where);
     });
   });
 });

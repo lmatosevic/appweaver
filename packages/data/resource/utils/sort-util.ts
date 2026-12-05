@@ -17,6 +17,7 @@ import {
 } from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
 import { mapRelationInclusions } from './relation-util';
+import { readModelOf } from '../schemas/view-util';
 
 /** A single sort entry, holding a dot notation field path and its direction. */
 type SortEntry = [path: string, direction: 'asc' | 'desc'];
@@ -40,6 +41,8 @@ const defaultAuditFields: AuditFields = {
  * @param {string} resourceName - The name of the model the sort is applied on.
  * @param {ActionType} [action] - The action the sort is applied on, deciding which relations are included in the
  * response and are therefore available to sort by. Defaults to the query action.
+ * @param {string} [view] - The view the model is read through, whose readable fields alone can be sorted by, like
+ * those of the view a relation reads its model through.
  * @return {Object[]} One `orderBy` entry per field, in the order the fields were listed, each holding the single path
  * of that field mapped to `asc` or `desc`. Two fields of the same relation get an entry each, since a database order
  * entry accepts a single field path.
@@ -49,15 +52,17 @@ const defaultAuditFields: AuditFields = {
 export function mapSortValues(
   sort: QuerySort,
   resourceName: string,
-  action: ActionType = 'query'
+  action: ActionType = 'query',
+  view?: string
 ): any[] {
   const inclusions = mapRelationInclusions(resourceName, action);
+  const model = readModelOf(resourceName, view);
 
   const orderBy: any[] = [];
   const mappedPaths = new Set<string>();
 
   for (const [path, direction] of sortEntries(sort)) {
-    const mappedPath = mapSortPath(resourceName, path, inclusions);
+    const mappedPath = mapSortPath(model, path, inclusions);
 
     // Every field gets an entry of its own, since a database order entry holds
     // a single field path, even when several of them share a relation. A field
@@ -80,15 +85,17 @@ export function mapSortValues(
  * @param {QuerySort} sort - The sort input to map, as a comma-separated field list or a sort object.
  * @param {string} resourceName - The name of the model the sort is applied on.
  * @param {ActionType} [action] - The action the sort is applied on. Defaults to the query action.
+ * @param {string} [view] - The view the model is read through (see {@link mapSortValues}).
  * @return {Object[]} The `orderBy` entries, ending in a unique one.
  * @throws {ResourceError} `RESOURCE_INVALID_SORT` under the same conditions as {@link mapSortValues}.
  */
 export function mapStableSortValues(
   sort: QuerySort,
   resourceName: string,
-  action: ActionType = 'query'
+  action: ActionType = 'query',
+  view?: string
 ): any[] {
-  const orderBy = mapSortValues(sort, resourceName, action);
+  const orderBy = mapSortValues(sort, resourceName, action, view);
 
   if (!orderBy.some((entry) => 'id' in entry)) {
     orderBy.push({ id: 'asc' });
@@ -162,9 +169,10 @@ export function sortEntries(
 /**
  * Resolves a single sort field path against the model it is applied on, validating every segment and rewriting the
  * relation counts to their `_count` form. Relation segments are additionally checked against the relations the action
- * includes in its response, since a relation that is not included cannot be sorted by.
+ * includes in its response, since a relation that is not included cannot be sorted by, and a related model is read
+ * through the view of its relation, so only its readable fields can be sorted by.
  *
- * @param {string} resourceName - The name of the model the path starts at.
+ * @param {ResourceModel} startModel - The model the path starts at, narrowed to the fields it reads.
  * @param {string} path - The dot notation field path to resolve.
  * @param {Object} inclusions - The `include` clause of the action, as built by {@link mapRelationInclusions}.
  * @return {string|undefined} The resolved dot notation path, or undefined when the field is the `createdAt` audit
@@ -173,7 +181,7 @@ export function sortEntries(
  * action does not include in its response.
  */
 function mapSortPath(
-  resourceName: string,
+  startModel: ResourceModel,
   path: string,
   inclusions: Record<string, any>
 ): string | undefined {
@@ -181,21 +189,12 @@ function mapSortPath(
 
   const mappedSegments: string[] = [];
 
-  let modelName = resourceName;
+  let model = startModel;
   let modelInclusions = inclusions;
   // The fields the relation leading to the current model leaves out of its output
   let omitted: string[] = [];
 
   for (const [index, field] of segments.entries()) {
-    const model = injectModel(modelName, false);
-    if (!model) {
-      throw new ResourceError(
-        ErrorCode.ResourceInvalidSort,
-        `Cannot sort by the '${path}' field, the '${modelName}' model is not loaded`,
-        { model: modelName, field: path }
-      );
-    }
-
     // Sorting by a field the relation omits would reveal its order
     if (omitted.includes(field)) {
       throw new ResourceError(
@@ -280,7 +279,7 @@ function mapSortPath(
 
     mappedSegments.push(field);
     omitted = ('model' in relation ? relation.output?.omit : undefined) ?? [];
-    modelName = capitalize(relatedModelName(model, field));
+    model = relatedModel(model, field, path);
     modelInclusions = isPlainObject(inclusion) ? inclusion.include : undefined;
   }
 
@@ -303,14 +302,29 @@ function relationField(
 }
 
 /**
- * Resolves the model name a relation or file field of a model points at.
+ * Resolves the model a relation or file field of a model points at, read through the view of the relation.
  *
  * @param {ResourceModel} model - The model the relation belongs to.
  * @param {string} field - The name of the relation field.
- * @return {string} The name of the related model, which is always `File` for a file field.
+ * @param {string} path - The sort path, for the error.
+ * @return {ResourceModel} The related model, which is always `File` for a file field.
+ * @throws {ResourceError} `RESOURCE_INVALID_SORT` if the related model is not loaded.
  */
-function relatedModelName(model: ResourceModel, field: string): string {
-  return model.config.relations?.[field]?.model ?? 'File';
+function relatedModel(
+  model: ResourceModel,
+  field: string,
+  path: string
+): ResourceModel {
+  const relation = model.config.relations?.[field];
+  const modelName = capitalize(relation?.model ?? 'File');
+  if (!injectModel(modelName, false)) {
+    throw new ResourceError(
+      ErrorCode.ResourceInvalidSort,
+      `Cannot sort by the '${path}' field, the '${modelName}' model is not loaded`,
+      { model: modelName, field: path }
+    );
+  }
+  return readModelOf(modelName, relation?.output?.view);
 }
 
 /**

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   appConfig,
+  checkRemovedConfigKeys,
   ErrorCode,
   findFilesByPattern,
   importModule,
@@ -187,11 +188,13 @@ export function moduleDirectories(
 /**
  * Parses the config sections the enabled modules declare in their `config`, so an invalid value fails the start of
  * the application instead of the first read of its key. The sections of a driver module, with providers but no
- * contracts of its own, are parsed only when one of its providers is selected.
+ * contracts of its own, are parsed only when one of its providers is selected. A key of 2.x removed or renamed in
+ * 3.0 still set fails it first.
  *
- * @throws {ConfigurationError} For the first section with an invalid or missing value.
+ * @throws {ConfigurationError} For a removed key set, or the first section with an invalid or missing value.
  */
 export function checkModuleConfig(): void {
+  checkRemovedConfigKeys();
   for (const module of context.modules.enabled) {
     const used =
       !module.providers?.length ||

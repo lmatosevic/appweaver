@@ -165,7 +165,7 @@ The runtime every application has, with neither a server nor a database. Organiz
 | `mailer/`      | `EmailService`, rendering the template emails, and the `json` mailer of development and tests                                                                                                  |
 | `sms/`         | `SmsService`, sending the text messages through the `sms` queue, and the `json` SMS sender of development and tests                                                                            |
 | `task/`        | `createTask` and `isTask`, the tasks `weaver run` lists and runs by name                                                                                                                       |
-| `maintenance/` | `defineMaintenanceJob` and `MaintenanceService`: the jobs deleting the expired data, once per cluster under a lock of the `Memory`, on a timer or the `Scheduler`                              |
+| `maintenance/` | `defineMaintenanceJob` and `MaintenanceService`: the jobs deleting the expired data, once per cluster and interval under a lock of the `Memory`, on a timer or the `Scheduler`                  |
 | `tasks/`       | The tasks of the core module, `weaver run maintenance [job]`                                                                                                                                   |
 | `template/`    | The template config and `registerTemplate` / `registerTemplateHelper`, the engine is `@appweaver/handlebars`                                                                                   |
 | `locale/`      | Locale service — translating the dotted keys of the nested JSON translation files, with the framework's own English translations                                                               |
@@ -345,7 +345,9 @@ lost (`refresh`). Redeeming a ticket loads the user as it is now (`utils/auth-us
 event reaches a user when `ResourceService.checkEventAccess` passes as that user: the `events` callback of
 the policy, or the `checkAccess` of a `find` and the `readRestrictions` matched in memory (`matchesWhere` of
 `data/resource/utils/where-util.ts`), with a `count` of the database for a relation filter: one query per event and
-distinct subscribed user, a known cost left to the `events` callback of a busy model. The protocol, the close codes and
+distinct subscribed user, a known cost left to the `events` callback of a busy model. The record of an event is
+computed once per distinct subscribed user too, as that user (`utils/event-record.ts`): its relations restricted by the
+`inclusionRestrictions` of their models, never the ones of the writer. The protocol, the close codes and
 the client are documented in `skill/references/realtime.md`.
 
 A stream checks a subscriber once, when it subscribes (and on a `refresh`), never per chunk: a chunk is encoded once
@@ -439,7 +441,11 @@ package scaffolded with `npm create @appweaver module`. A change of a contract's
 so every driver is held to it.
 
 The test of the `postgis` engine of the spatial fields also runs on a real PostGIS database when `SPATIAL_TEST_POSTGIS_URL`
-is set.
+is set, the test of the aggregate statement on the databases of `AGGREGATE_TEST_POSTGRES_URL`, `AGGREGATE_TEST_MYSQL_URL`
+and `AGGREGATE_TEST_SQLSERVER_URL`, the one of the full-text search on those of `FULLTEXT_TEST_POSTGRES_URL`,
+`FULLTEXT_TEST_MYSQL_URL` and `FULLTEXT_TEST_SQLSERVER_URL` (a SQL Server with the Full-Text Search feature), and the
+lock of the SQL migrations on those of `SQL_MIGRATION_TEST_POSTGRES_URL`, `SQL_MIGRATION_TEST_MYSQL_URL` and
+`SQL_MIGRATION_TEST_SQLSERVER_URL`.
 
 ## `packages/cli`
 

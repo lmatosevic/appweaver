@@ -1,4 +1,3 @@
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -16,8 +15,11 @@ import { PrismaDatabase } from '../../database/prisma-database';
 import { fullTextDialect } from '../../search/full-text-dialect';
 import {
   FullTextService,
-  isFullTextSearch
+  isFullTextSearch,
+  isTruncatedTextSearch
 } from '../../search/full-text-service';
+import { fullTextTables } from '../../search/full-text-tables';
+import { rawClientDir } from '../support/raw-client';
 
 // Inside the repository, so a generated client resolves the Prisma runtime
 const dir = path.join(process.cwd(), 'temp', `fts-${process.pid}`);
@@ -42,13 +44,15 @@ const QUOTES: Record<string, (name: string) => string> = {
 function declareModel(
   table: string,
   textSearch: unknown,
-  name: string = 'Article'
+  name: string = 'Article',
+  id?: Record<string, unknown>
 ): void {
   context.resource.models.set(name, {
     name,
     config: {
       name,
       tableName: table,
+      id,
       scalars: {
         title: { type: 'string' },
         body: { type: 'string', required: false },
@@ -64,22 +68,6 @@ function declareModel(
       static [CONFIG] = { modelName: name, textSearch };
     } as any
   );
-}
-
-/** The Prisma client of a database type: the one of data on SQLite, otherwise one generated without any model. */
-function clientDir(type: DatabaseType): string {
-  if (type === DatabaseType.Sqlite) {
-    return path.join(__dirname, '../../prisma/client');
-  }
-  const output = path.join(dir, type, 'client');
-  const schemaPath = path.join(dir, type, 'schema.prisma');
-  fs.mkdirSync(path.dirname(schemaPath), { recursive: true });
-  fs.writeFileSync(
-    schemaPath,
-    `datasource db {\n  provider = "${type}"\n}\n\ngenerator client {\n  provider = "prisma-client"\n  output = "${output.replace(/\\/g, '/')}"\n}\n`
-  );
-  execSync(`npx prisma generate --schema "${schemaPath}"`, { stdio: 'ignore' });
-  return output;
 }
 
 /**
@@ -126,7 +114,7 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
       configOverrides.DATABASE_URL = url!;
       configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH = path.relative(
         process.cwd(),
-        clientDir(type)
+        rawClientDir(dir, type)
       );
       resetContext();
       db = new PrismaDatabase();
@@ -220,6 +208,12 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
       configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES = 1;
       try {
         expect(await search('velebit')).toHaveLength(1);
+        // SQL Server populated its index for the search above
+        const cut = await service.filter('Article', 'velebit');
+        expect(isTruncatedTextSearch(cut)).toBe(true);
+        configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES = 2;
+        const kept = await service.filter('Article', 'coast');
+        expect(isTruncatedTextSearch(kept)).toBe(false);
       } finally {
         delete configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES;
       }
@@ -251,6 +245,111 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
 }
 
 testFullText(DatabaseType.Sqlite, `file:${path.join(dir, 'fts.db')}`);
+
+describe('FullTextService on SQLite', () => {
+  const table = 'FtsNote';
+  let db: PrismaDatabase;
+  let service: FullTextService;
+
+  const execute = (sql: string) => db.client<any>().$executeRawUnsafe(sql);
+  const query = (sql: string) =>
+    db.client<any>().$queryRawUnsafe(sql) as Promise<any[]>;
+  const insert = (id: string, title: string) =>
+    execute(
+      `INSERT INTO "${table}" ("id", "title", "slug") VALUES ('${id}', '${title}', '${id}')`
+    );
+
+  beforeAll(async () => {
+    configOverrides.DATABASE_TYPE = DatabaseType.Sqlite;
+    configOverrides.DATABASE_URL = `file:${path.join(dir, 'fts-keys.db')}`;
+    configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH = path.relative(
+      process.cwd(),
+      rawClientDir(dir, DatabaseType.Sqlite)
+    );
+    resetContext();
+    db = new PrismaDatabase();
+    define(db, Database);
+    await execute(
+      `CREATE TABLE "${table}" ("id" TEXT NOT NULL PRIMARY KEY, "title" TEXT, "body" TEXT, "slug" TEXT)`
+    );
+    await insert('a', 'Walking the Velebit trail');
+    await insert('b', 'Island hopping');
+    await insert('c', 'Velebit in winter');
+    declareModel(table, { mode: 'fts', fields: ['title'] }, 'Article', {
+      type: 'string'
+    });
+    service = new FullTextService();
+    await service.setup();
+  }, 60_000);
+
+  afterAll(async () => {
+    await db.disconnect();
+    delete configOverrides.DATABASE_TYPE;
+    delete configOverrides.DATABASE_URL;
+    delete configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH;
+  });
+
+  test('keys the index of a string id by the id, the rowid not being stable', async () => {
+    await execute(`DELETE FROM "${table}" WHERE "id" = 'a'`);
+    await execute('VACUUM');
+    await insert('d', 'Velebit in spring');
+
+    expect((await service.match('Article', 'velebit'))?.sort()).toEqual([
+      'c',
+      'd'
+    ]);
+    await execute(`UPDATE "${table}" SET "title" = 'Harbour' WHERE "id" = 'c'`);
+    expect(await service.match('Article', 'velebit')).toEqual(['d']);
+    expect(await service.match('Article', 'harbour')).toEqual(['c']);
+  });
+
+  test('sets up the index again once a table redefinition dropped its triggers', async () => {
+    // A Prisma migration redefining a table of SQLite copies its rows, renumbering their rowids, and drops its
+    // triggers with the table
+    await execute(
+      `CREATE TABLE "new_${table}" ("id" TEXT NOT NULL PRIMARY KEY, "title" TEXT, "body" TEXT, "slug" TEXT)`
+    );
+    await execute(
+      `INSERT INTO "new_${table}" ("id", "title", "body", "slug") SELECT "id", "title", "body", "slug" FROM "${table}"`
+    );
+    await execute(`DROP TABLE "${table}"`);
+    await execute(`ALTER TABLE "new_${table}" RENAME TO "${table}"`);
+    service = new FullTextService();
+
+    await expect(service.setup()).resolves.toEqual(['Article']);
+    expect(await service.match('Article', 'harbour')).toEqual(['c']);
+    await insert('e', 'Velebit by night');
+    expect((await service.match('Article', 'velebit'))?.sort()).toEqual([
+      'd',
+      'e'
+    ]);
+    await expect(service.setup()).resolves.toEqual([]);
+  });
+
+  test('lists the tables of the indexes Prisma leaves alone', async () => {
+    const name = fullTextDialect(DatabaseType.Sqlite).indexName({
+      name: 'Article',
+      table,
+      fields: ['title'],
+      stringId: true
+    });
+    const tables = await fullTextTables(db.client<any>(), DatabaseType.Sqlite);
+
+    expect(tables).toContain(name);
+    expect(tables).toContain(`${name}_keys`);
+    expect(tables).toContain(`${name}_data`);
+    expect(tables).not.toContain(table);
+    expect(
+      (await query(`SELECT name FROM sqlite_master WHERE type = 'table'`))
+        .map(({ name }) => name)
+        .filter((name) => !tables.includes(name))
+    ).toEqual([table]);
+    await expect(
+      fullTextTables(db.client<any>(), DatabaseType.PostgreSQL)
+    ).resolves.toEqual([]);
+  });
+});
+
 testFullText(DatabaseType.PostgreSQL, process.env.FULLTEXT_TEST_POSTGRES_URL);
 testFullText(DatabaseType.MySQL, process.env.FULLTEXT_TEST_MYSQL_URL);
 testFullText(DatabaseType.SQLServer, process.env.FULLTEXT_TEST_SQLSERVER_URL);
@@ -309,7 +408,13 @@ describe('full-text-service', () => {
       declareModel('Note', { title: { contains: '{input}' } }, 'Note');
 
       expect(new FullTextService().models()).toEqual([
-        { name: 'Article', table: 'Article', fields: ['title'] }
+        {
+          name: 'Article',
+          table: 'Article',
+          fields: ['title'],
+          language: undefined,
+          stringId: false
+        }
       ]);
     });
 

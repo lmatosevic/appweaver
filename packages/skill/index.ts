@@ -62,3 +62,51 @@ export function syncSkill(projectDir: string, agentDirs?: string[]): string[] {
     return target;
   });
 }
+
+/**
+ * Compares the skill files of an agent directory of a project with the ones of the package: every file of the skill,
+ * `SKILL.md`, `GUIDELINES.md` and `references/`.
+ *
+ * @param {string} projectDir - The root directory of the project.
+ * @param {string} agentDir - The agent directory, relative to the project (`.claude`).
+ * @return {string[]} The files changed, missing, or left from an older version, relative to the skill directory and
+ * sorted; empty when the skill is up to date.
+ */
+export function outdatedSkillFiles(
+  projectDir: string,
+  agentDir: string
+): string[] {
+  const source = skillDir();
+  const target = path.join(projectDir, agentDir, 'skills', SKILL_NAME);
+  const files = new Set([...listFiles(source), ...listFiles(target)]);
+  return [...files]
+    .filter(
+      (file) =>
+        readFile(path.join(source, file)) !== readFile(path.join(target, file))
+    )
+    .sort();
+}
+
+/** The files of a directory and its subdirectories, relative to it with `/` separators. */
+function listFiles(dir: string): string[] {
+  if (!fs.existsSync(dir)) {
+    return [];
+  }
+  return fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path
+        .relative(dir, path.join(entry.parentPath, entry.name))
+        .split(path.sep)
+        .join('/')
+    );
+}
+
+function readFile(file: string): string | undefined {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+}

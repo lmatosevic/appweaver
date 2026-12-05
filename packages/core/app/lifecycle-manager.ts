@@ -11,6 +11,7 @@ import {
   isConstructor
 } from '@appweaver/common';
 import { context, inject, injectAllWhere, injectCreated } from '../context';
+import { DefinitionEntry } from '../types/application-context';
 import { HealthService } from '../health/health-service';
 
 const logger = createLogger('app');
@@ -56,6 +57,8 @@ export abstract class LifecycleManager {
    * Releases resources and cleans up any initialized services.
    * This method ensures that all registered services perform their individual cleanup operations.
    * The services stop serving requests first, so none of the requests in flight reaches a destroyed service.
+   * The services are destroyed before the drivers, so the last writes of a service (i.e. the audit log) reach the
+   * queue or the database before they close.
    * Only the services already created are shut down and destroyed, since the others hold no resources.
    * It also sets the initialized state to false.
    *
@@ -75,10 +78,16 @@ export abstract class LifecycleManager {
     }
 
     const destroyServices = createdServices<OnDestroy>(isLifecycleDestroy);
-
-    await runHooks('onDestroy', destroyServices, (service) =>
-      service.onDestroy()
+    const drivers = new Set(
+      createdServices<OnDestroy>(isLifecycleDestroy, isDriver)
     );
+
+    await runHooks(
+      'onDestroy',
+      destroyServices.filter((service) => !drivers.has(service)),
+      (service) => service.onDestroy()
+    );
+    await runHooks('onDestroy', [...drivers], (service) => service.onDestroy());
     this._initialized = false;
   }
 }
@@ -106,8 +115,19 @@ async function runHooks<T extends object>(
 }
 
 /** Returns the created instances of the definitions matching a lifecycle check, without creating the other ones. */
-function createdServices<T>(matches: (value: unknown) => boolean): T[] {
+function createdServices<T>(
+  matches: (value: unknown) => boolean,
+  selects: (def: DefinitionEntry) => boolean = () => true
+): T[] {
   return context.definitions
+    .filter(selects)
     .map((def) => def.value)
     .filter((value) => !isConstructor(value) && matches(value)) as T[];
+}
+
+/** Whether a definition is the provider of a contract, i.e. the queue or the database. */
+function isDriver(def: DefinitionEntry): boolean {
+  return (
+    typeof def.name === 'string' && context.modules.providers.has(def.name)
+  );
 }

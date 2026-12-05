@@ -21,6 +21,7 @@ import { validateFileNamePatterns } from '../utils/file-util';
 import {
   validateRelationOmits,
   validateScalarDefaults,
+  validateSchemaNames,
   validateSoftDeleteCascades
 } from '../utils/model-util';
 import { ResourceContext } from '@appweaver/core';
@@ -135,6 +136,10 @@ async function loadModels(
   // Reject an omitted relation field the related model does not have, which
   // would leave the field it was meant to hide in the output
   validateRelationOmits(models);
+
+  // Reject a view whose model takes the name of a model or of another schema, which would replace its schemas, its
+  // service and its policy
+  validateSchemaNames(models);
 
   // Map model variants to schemas using their corresponding suffixes
   const resourceModels: Record<string, TSchema> = {};

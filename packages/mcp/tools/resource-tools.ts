@@ -18,6 +18,7 @@ import {
   AggregateDateSchema,
   AggregateNumericSchema,
   projectRecord,
+  readableModel,
   runInView
 } from '@appweaver/data';
 import { routeAccess } from '@appweaver/web';
@@ -123,7 +124,8 @@ function resourceTool(
   const service = () => injectService(modelName as never) as any;
   const project = (record: unknown) => projectResult(model, record, config);
   const id = idSchema(model);
-  const visible = fields(model, config.exclude);
+  // A view filters, sorts and aggregates by the fields it reads only
+  const visible = fields(readableModel(model), config.exclude);
   const about = config.description ? ` ${config.description}` : '';
   const tool = (
     summary: string,
@@ -136,7 +138,7 @@ function resourceTool(
     readOnly: READ_ACTIONS.has(action),
     destructive: action === 'update' || action === 'delete',
     access,
-    call: (...args) => runInView(view, () => call(...args)),
+    call: (...args) => runInView(modelName, view, () => call(...args)),
     cache:
       READ_ACTIONS.has(action) && config.cache !== false
         ? {

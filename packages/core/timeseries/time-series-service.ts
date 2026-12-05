@@ -6,7 +6,7 @@ import {
   LIFECYCLE,
   ModelName,
   OnReady,
-  parseDuration,
+  parseDurationSeconds,
   Queue,
   QueueJob,
   QueueProcessor,
@@ -450,7 +450,7 @@ export class TimeSeriesService implements OnReady {
 
     let bucket: number | undefined;
     if (query.bucket !== undefined && query.bucket !== '') {
-      bucket = parseDuration(query.bucket);
+      bucket = parseDurationSeconds(query.bucket);
       if (!bucket || bucket < 1 || !Number.isInteger(bucket)) {
         throw new TimeSeriesError(
           ErrorCode.TimeSeriesInvalidBucket,

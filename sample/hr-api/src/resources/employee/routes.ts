@@ -6,7 +6,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'Employee',
   path: '/employees',
-  actions: ['crud', 'aggregate', 'export'],
+  actions: ['crud', 'files', 'aggregate', 'export'],
   query: {
     cache: { ttl: 30_000 }
   },

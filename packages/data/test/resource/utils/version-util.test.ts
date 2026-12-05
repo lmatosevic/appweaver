@@ -25,7 +25,6 @@ describe('assertVersion', () => {
 
   test.each([
     ['the tag', tag],
-    ['the weak tag', `W/${tag}`],
     ['the field', '2026-11-01T12:00:00.000Z'],
     ['one of a list', `"2020-01-01T00:00:00.000Z", ${tag}`],
     ['any version', '*'],
@@ -36,6 +35,8 @@ describe('assertVersion', () => {
 
   test.each([
     ['an older version', '"2026-11-01T11:59:59.999Z"'],
+    ['the weak tag', `W/${tag}`],
+    ['a list of weak tags only', `W/"2020-01-01T00:00:00.000Z", W/${tag}`],
     ['an older Date', new Date('2026-11-01T11:00:00.000Z')],
     ['no date', '"abc"']
   ])('fails for %s', (_, ifMatch) => {

@@ -47,6 +47,8 @@ type CacheVariant = { id: string; encoded: string };
 // The headers describing the payload itself. The others belong to the request that produced it (the CORS origin, the
 // rate limit counters, the cookies, the request ID) and are set again for every request instead
 const CACHED_HEADERS = [
+  'cache-control',
+  'vary',
   'content-type',
   'content-disposition',
   'content-language',
@@ -135,7 +137,7 @@ export default fastifyPlugin((server: Server) => {
       return { encoding, payload: Buffer.from(stored.encoded, 'base64') };
     }
 
-    const payload = compressPayload(request, entry.payload, encoding);
+    const payload = await compressPayload(request, entry.payload, encoding);
     const ttl = (entry.expiresAt ?? 0) - Date.now();
     if (ttl > 0) {
       const variant: CacheVariant = {
@@ -174,7 +176,7 @@ export default fastifyPlugin((server: Server) => {
       !reply.hasHeader('content-encoding') &&
       responseEncoding(request, reply, Buffer.byteLength(payload));
     if (encoding) {
-      const compressed = compressPayload(request, payload, encoding);
+      const compressed = await compressPayload(request, payload, encoding);
       response = compressed;
       entry.encoding = encoding;
       entry.encoded = compressed.toString('base64');
@@ -267,21 +269,17 @@ function buildCacheKey(
   const scope = cache.scope ?? (config.public ? 'public' : 'user');
   const user: AuthUser | undefined =
     scope === 'user' ? (currentAuthUser() ?? undefined) : undefined;
+  // A custom key replaces the request, never the scope or the models evicting the entry
+  const custom = isFunction(cache.key) ? cache.key(req, user) : cache.key;
 
-  if (isFunction(cache.key)) {
-    return cache.key(req, user);
-  }
-  return (
-    cache.key ||
-    cacheService.buildCacheKey({
-      baseKey: scope === 'shared' ? 'req:shared' : 'req',
-      method: req.method,
-      url: req.raw.url,
-      body: req.body as string,
-      modelName: cache.modelName,
-      relations: cache.relations,
-      skipInvalidation: cache.skipInvalidation,
-      authUser: user
-    })
-  );
+  return cacheService.buildCacheKey({
+    baseKey: scope === 'shared' ? 'req:shared' : 'req',
+    ...(custom
+      ? { url: custom }
+      : { method: req.method, url: req.raw.url, body: req.body as string }),
+    modelName: cache.modelName,
+    relations: cache.relations,
+    skipInvalidation: cache.skipInvalidation,
+    authUser: user
+  });
 }

@@ -236,7 +236,6 @@ export const twoFactorChallengeSchema = {
       ErrorCode.AccountPhoneNotVerified,
       ErrorCode.AccountFeatureUnavailable,
       ErrorCode.SmsSendFailed,
-      ErrorCode.QueueUnavailable,
       ErrorCode.QueueJobTimeout,
       ErrorCode.MemoryUnavailable
     )

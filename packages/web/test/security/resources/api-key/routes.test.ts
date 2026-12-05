@@ -29,11 +29,21 @@ describe('api-key routes', () => {
     expect(routes.config).toMatchObject({
       modelName: 'ApiKey',
       actions: ['crud'],
-      defaults: { auth: ['jwt'] },
+      defaults: { auth: ['jwt'], compress: false },
       create: { errorCodes: ['AUTH_API_KEY_PERMISSION_DENIED'] },
       update: { errorCodes: ['AUTH_API_KEY_PERMISSION_DENIED'] },
       replace: { errorCodes: ['AUTH_API_KEY_PERMISSION_DENIED'] }
     });
+  });
+
+  test('never compresses the responses carrying a plain key', async () => {
+    const routes = await loadRoutes({ SECURITY_API_KEY_ENABLED: 'true' });
+    const { resolveRouteConfig } =
+      await import('../../../../resource/utils/route-config-util');
+
+    for (const route of ['create', 'find', 'query', 'update'] as const) {
+      expect(resolveRouteConfig(route, routes.config).compress).toBe(false);
+    }
   });
 
   test('leaves the routes out with routesEnabled off', async () => {

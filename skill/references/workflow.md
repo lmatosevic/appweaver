@@ -34,7 +34,7 @@ The framework models are generated only when used: `Role`, `Permission`, `ApiKey
 ## Run database migrations
 
 ```sh
-weaver migrate                        # run pending migrations and SQL migrations, then set up the hypertables and geometry triggers
+weaver migrate                        # run pending migrations and SQL migrations, then set up the hypertables, geometry triggers and full-text indexes
 weaver migrate --dry-run              # print the pending migrations and their SQL, without applying them
 weaver migration check                # check if the models need a new migration, print its SQL (exit code 1)
 weaver migration new <name>           # create a new migration
@@ -97,7 +97,7 @@ weaver upgrade --target-version 1.2.3          # upgrade to a specific version
 weaver upgrade --no-skill                      # skip upgrading AI agent skill files (.claude, .agents, …)
 weaver upgrade --force                         # force upgrade despite peerDependency mismatches
 weaver upgrade --no-companions                 # skip the companion packages (prisma, typebox, typescript, …)
-weaver upgrade --tooling                       # also upgrade the tooling packages (eslint, jest, prettier, …)
+weaver upgrade --tooling                       # also upgrade @types/bun (eslint, jest, prettier come with @appweaver/tooling)
 weaver upgrade --dry-run                       # print the upgrades without installing them
 weaver skill sync                              # copy the installed @appweaver/skill into the agent directories
 ```

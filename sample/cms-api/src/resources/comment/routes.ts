@@ -3,7 +3,7 @@ import { createRoutes } from '@appweaver/web';
 export default createRoutes({
   modelName: 'Comment',
   path: '/comments',
-  actions: ['crud', 'export'],
+  actions: ['crud', 'files', 'export'],
   find: {
     public: true
   },

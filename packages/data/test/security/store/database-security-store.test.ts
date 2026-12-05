@@ -232,6 +232,40 @@ describe('database-security-store', () => {
       });
     });
 
+    test('counts every wrong code however many concurrent uses wrote first', async () => {
+      const states = Array.from({ length: 9 }, (_, attempts) => ({
+        ...validToken,
+        data: { userId: 7, attempts }
+      }));
+      const findUnique = jest.fn();
+      const updateMany = jest.fn();
+      for (const state of states) {
+        findUnique.mockResolvedValueOnce(state);
+        updateMany.mockResolvedValueOnce({ count: 0 });
+      }
+      findUnique.mockResolvedValueOnce({
+        ...validToken,
+        data: { userId: 7, attempts: 9 }
+      });
+      updateMany.mockResolvedValueOnce({ count: 1 });
+      db.setResult('OneTimeToken', 'findUnique', findUnique);
+      db.setResult('OneTimeToken', 'updateMany', updateMany);
+
+      await expect(
+        store.useOneTimeToken('token', 'verifyEmail', (data: any) => ({
+          valid: false,
+          message: 'Invalid code',
+          data: { ...data, attempts: data.attempts + 1 }
+        }))
+      ).rejects.toThrow('Invalid code');
+
+      expect(updateMany).toHaveBeenCalledTimes(10);
+      expect(db.lastQuery('updateMany').args.data.data).toEqual({
+        userId: 7,
+        attempts: 10
+      });
+    });
+
     test('revokes a token failing validation', async () => {
       const error = new Error('Too many attempts');
 

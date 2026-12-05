@@ -4,7 +4,7 @@ import { Role, staff } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Team',
   path: '/teams',
-  actions: ['crud'],
+  actions: ['crud', 'series'],
   find: {
     roles: staff,
     cache: { ttl: 300_000 }

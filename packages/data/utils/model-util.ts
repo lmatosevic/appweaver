@@ -8,6 +8,7 @@ import {
   isNumber,
   isString,
   ResourceModel,
+  resourceModelProps,
   ScalarField,
   softDeleteCascadeErrors
 } from '@appweaver/common';
@@ -100,6 +101,53 @@ export function validateRelationOmits(
         .map((error) => `  - ${error}`)
         .join('\n')}`,
       { errors }
+    );
+  }
+}
+
+/**
+ * Validates that the schemas of the models and their views have names of their own: the model of a view is named
+ * `<Model><View>`, so a view could otherwise take the name of a model (`PostPublic`), of the view of another model or
+ * of a schema of its own model (the view `single` of `Post` and `PostSingle`), and replace its schemas, its service
+ * and its policy.
+ *
+ * @param {Record<string, ResourceModel>} models - All loaded models keyed by name, with their views.
+ * @throws {ConfigurationError} `CONFIGURATION_INVALID` listing the names declared twice.
+ */
+export function validateSchemaNames(
+  models: Record<string, ResourceModel>
+): void {
+  const owners = new Map<string, string>();
+  const errors: string[] = [];
+
+  const declare = (model: ResourceModel, owner: string) => {
+    for (const suffix of Object.keys(resourceModelProps)) {
+      const name = `${model.name}${suffix}`;
+      const other = owners.get(name);
+      if (other && other !== owner) {
+        errors.push(`${name} is a schema of both ${other} and ${owner}`);
+      } else {
+        owners.set(name, owner);
+      }
+    }
+  };
+
+  for (const model of Object.values(models)) {
+    declare(model, `the model ${model.name}`);
+  }
+  for (const model of Object.values(models)) {
+    for (const [view, viewModel] of Object.entries(model.views ?? {})) {
+      declare(viewModel, `the view '${view}' of ${model.name}`);
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Invalid resource model view names:\n${[...new Set(errors)]
+        .map((error) => `  - ${error}`)
+        .join('\n')}`,
+      { errors: [...new Set(errors)] }
     );
   }
 }

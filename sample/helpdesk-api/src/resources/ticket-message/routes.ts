@@ -10,7 +10,7 @@ const staffAndIntegrations = {
 export default createRoutes({
   modelName: 'TicketMessage',
   path: '/messages',
-  actions: ['crud'],
+  actions: ['crud', 'files'],
   find: staffAndIntegrations,
   query: staffAndIntegrations,
   create: staffAndIntegrations,

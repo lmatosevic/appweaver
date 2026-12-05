@@ -283,8 +283,8 @@ Resource model defines all aspects of the domain model: database table fields, r
 data transfer objects. The exported model is used to construct Prisma schema, generate TypeScript types for all model
 variations, define schema for CRUD routes, and input/output arguments to resource service methods.
 
-`weaver resource new <name>` creates the `model.ts` and `routes.ts` of a new resource (`--service` and `--policy` add
-those files), to edit before `weaver generate`.
+`weaver resource new <name>` creates the `model.ts`, `service.ts`, `routes.ts` and `policy.ts` of a new resource
+(`--no-service`, `--no-routes` and `--no-policy` leave them out), to edit before `weaver generate`.
 
 ```ts
 // src/resources/product/model.ts
@@ -523,8 +523,8 @@ export default createRoutes({
 
 `actions` lists the routes of the resource: `crud` (the default) stands for `find`, `query`, `create`, `update`,
 `replace` and `delete`; `aggregate`, `export` and the bulk routes are registered only when listed, i.e.
-`actions: ['crud', 'aggregate', 'export']`. The file and time series routes follow the fields of the model (`exclude`
-leaves one out). The `events` and `mcp` of the routes list their actions the same way, none unless set.
+`actions: ['crud', 'aggregate', 'export']`. The file and time series routes of a model with such fields too: `files`
+and `series` (`['crud', 'files']`), never for a read only route group that does not list them. The `events` and `mcp` of the routes list their actions the same way, none unless set.
 `weaver routes` prints every route, event and tool of every model, with its access and cache.
 
 The `method` option of `query` and `aggregate` (`post` by default, `get`, or `get-post`) registers a GET route taking

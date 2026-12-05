@@ -6,6 +6,7 @@ import {
   hasFileVersioning,
   sanitizeFilename,
   sanitizeFileSegment,
+  sizeInBytes,
   validateFileNamePatterns
 } from '../../utils/file-util';
 
@@ -207,6 +208,15 @@ describe('file-util', () => {
       expect(fileVersioning(undefined)).toBeUndefined();
     });
 
+    test('reads a max age without a unit as milliseconds, like the config', () => {
+      configOverrides.STORAGE_VERSIONS_ENABLED = true;
+
+      expect(fileVersioning({ versions: { maxAge: '86400000' } })).toEqual({
+        maxCount: 10,
+        maxAge: 86_400
+      });
+    });
+
     test('keeps a version without a max age by default', () => {
       configOverrides.STORAGE_VERSIONS_ENABLED = true;
 
@@ -229,6 +239,15 @@ describe('file-util', () => {
       ).toBe(true);
       expect(hasFileVersioning({ image: { versions: false } })).toBe(false);
       expect(hasFileVersioning(undefined)).toBe(false);
+    });
+  });
+
+  describe('sizeInBytes', () => {
+    test('reads a size string or a number of bytes', () => {
+      expect(sizeInBytes('5MB')).toBe(5 * 1024 ** 2);
+      expect(sizeInBytes(2048)).toBe(2048);
+      expect(sizeInBytes('big')).toBe(0);
+      expect(sizeInBytes()).toBe(0);
     });
   });
 });

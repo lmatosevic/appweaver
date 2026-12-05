@@ -47,7 +47,10 @@ async function server(
     });
   }
   app.register(schemas);
-  app.register(resourceRoutes('Sensor', routesConfig), { prefix: '/sensors' });
+  app.register(
+    resourceRoutes('Sensor', { actions: ['crud', 'series'], ...routesConfig }),
+    { prefix: '/sensors' }
+  );
   await app.ready();
   return app;
 }
@@ -403,6 +406,47 @@ describe('series-routes', () => {
 
     expect(write.status).toBe(404);
     expect(remove.status).toBe(404);
+  });
+
+  test('registers the series routes of the listed actions only', async () => {
+    app = await server({ actions: ['crud', 'seriesQuery'] });
+
+    const write = await request('POST', '/sensors/1/series', {
+      points: [{ errors: 1 }]
+    });
+    const query = await request('GET', '/sensors/1/series?fields=errors');
+
+    expect(write.status).toBe(404);
+    expect(query.status).toBe(200);
+  });
+
+  test('registers no series route without a series action', async () => {
+    app = await server({ actions: ['crud'] });
+
+    const query = await request('GET', '/sensors/1/series?fields=errors');
+
+    expect(query.status).not.toBe(200);
+  });
+
+  test('registers no series route for a view', async () => {
+    resetContext();
+    createModel({
+      name: 'Sensor',
+      scalars: { name: { type: 'string' } },
+      series: { errors: { type: 'int' } },
+      views: { public: { write: { pick: [] } } }
+    });
+    linkModels();
+    context.resource.services.set('Sensor', service as any);
+    define(store, TimeSeries);
+    define(TimeSeriesService);
+    app = await server({ view: 'public', actions: ['find', 'series'] });
+
+    const write = await request('POST', '/sensors/1/series', {
+      points: [{ errors: 1 }]
+    });
+
+    expect(write.status).toBe(404);
   });
 
   test('registers no series route with the time series disabled', async () => {
