@@ -19,6 +19,8 @@ import {
   isResourceAuthService,
   LIFECYCLE,
   OnInit,
+  readMarker,
+  RESOURCE_NAME,
   PubSub,
   Queue,
   QueueJob,
@@ -1149,12 +1151,11 @@ async function callerUser(
 
 /** The service of the auth model, none in an application without one. */
 function authService(): IResourceService<AuthUser, AuthUser> | undefined {
-  for (const [name, service] of context.resource.services) {
+  for (const service of context.resource.services.values()) {
     if (isResourceAuthService(service)) {
-      return injectService(name) as unknown as IResourceService<
-        AuthUser,
-        AuthUser
-      >;
+      return injectService(
+        readMarker(service, RESOURCE_NAME) as string
+      ) as unknown as IResourceService<AuthUser, AuthUser>;
     }
   }
   return undefined;

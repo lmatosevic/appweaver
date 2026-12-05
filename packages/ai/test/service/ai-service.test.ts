@@ -8,6 +8,7 @@ import {
   PubSub,
   Queue,
   RESOURCE_AUTH,
+  RESOURCE_NAME,
   RESOURCE_SERVICE_TYPE,
   RESOURCE_TYPE,
   ResourceError,
@@ -734,10 +735,13 @@ describe('ai-service', () => {
 
     describe('runs the tools of a queued call as the user of the call', () => {
       const permission = (id: number) => ({ id, name: `p${id}` });
+      const created = new Date(0);
       const role = (id: number, permissions: number[]) => ({
         id,
         name: `r${id}`,
-        permissions: permissions.map(permission)
+        permissions: permissions.map(permission),
+        createdAt: created,
+        updatedAt: created
       });
       const user = {
         id: 7,
@@ -754,6 +758,7 @@ describe('ai-service', () => {
         context.resource.services.set('User', {
           [RESOURCE_TYPE]: RESOURCE_SERVICE_TYPE,
           [RESOURCE_AUTH]: true,
+          [RESOURCE_NAME]: 'User',
           find: async () => {
             if (stored instanceof Error) {
               throw stored;
