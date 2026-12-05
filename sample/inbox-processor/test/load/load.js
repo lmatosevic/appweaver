@@ -1,6 +1,6 @@
 // The entries of the inbox processor on SQLite with Redis (BullMQ): the public reads of the processed entries.
 
-// The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md), given the
+// The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md), given the
 // scenario helpers of the harness
 module.exports = ({ resourceScenarios, collectIds }) => ({
   database: 'sqlite',

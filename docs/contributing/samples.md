@@ -171,7 +171,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   of a sample to a size and load-tests it with autocannon, `probe` measures its idle timer wake-ups and memory, and
   `load-summary` prints the reports of `reports/load` as tables (`npm run samples:manage -- load cms-api -- --setup
 --size 100k`). Each sample holds its load definition in `test/load/load.js`, the scripts are in `tools/load`
-  (`tools/load/README.md`). Never run them with `--parallel`.
+  ([load-tests.md](./load-tests.md)). Never run them with `--parallel`.
 - The Node samples build before their end-to-end tests (`pree2e`), since the application loads the compiled `dist/src`.
 - The Bun sample runs its scripts with `bun run`. Bun runs every test file in one process, where the application
   context is frozen once an application starts, so its end-to-end files share one application instead of resetting the

@@ -1,6 +1,6 @@
 // The standard scenarios: the posts of the CMS, read anonymously through the public routes, every request
 // with a random value in its filter so the response cache never answers, except in `query-cached`.
-// The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md)
+// The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md)
 module.exports = () => ({
   database: 'sqlite',
   services: ['redis'],

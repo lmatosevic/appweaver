@@ -1,10 +1,9 @@
 # Load tests of the samples
 
-The load-test harness: the scenarios of every sample on its own database, the numbers a change of performance is
-compared to. It is run by hand, never by the CI of a pull request, through the `load`,
-`probe` and `load-summary` operations of `tools/manage-samples.js` (`npm run samples:manage`), which run the scripts of
-this directory in the directory of every sample having a load definition (`test/load/load.js`), or of the samples
-named. The options of a script come after `--`. Run the samples one at a time, never with `--parallel`: several share
+The load-test harness (`tools/load`): the scenarios of every sample on its own database, the numbers a change of
+performance is compared to. It is run by hand, never by the CI of a pull request, through the `load`, `probe` and
+`load-summary` operations of `tools/manage-samples.js` (`npm run samples:manage`), which run the scripts of
+`tools/load` in the directory of every sample having a load definition (`test/load/load.js`), or of the samples named. The options of a script come after `--`. Run the samples one at a time, never with `--parallel`: several share
 the ports of PostgreSQL and Redis, and the load of one would skew the numbers of another.
 
 ```bash
@@ -63,19 +62,19 @@ harness (`resourceScenarios`, `collectIds`) and returns the definition:
 | `prepare`   | `async (api) => context`: the IDs the scenarios pick from, read through the API                             |
 | `scenarios` | `{ name, description, method, path, body, auth, headers }`, `path` and `body` being values or functions of the context, called for every request |
 
-`lib/scenarios.js` builds the standard scenarios of a resource (`find`, `query` with and without the count, a deep
+`tools/load/lib/scenarios.js` builds the standard scenarios of a resource (`find`, `query` with and without the count, a deep
 page within `resource.maxOffset` (`RESOURCE_MAX_OFFSET` of the environment, 10,000 by default), a filter with a sort, the text search, a relation filter, the cached query, uncompressed and with `Accept-Encoding: gzip`, a one-year aggregate), each request
 carrying a random value so the response cache never answers, except in `query-cached`.
 
 ## The probe
 
-The `probe` operation (`probe.js`) starts the application with a preload (`lib/probe-preload.js`) that counts the timer
-callbacks by the code that created each timer, and reports:
+The `probe` operation (`tools/load/probe.js`) starts the application with a preload (`tools/load/lib/probe-preload.js`)
+that counts the timer callbacks by the code that created each timer, and reports:
 
 - the time to readiness, the RSS and heap after startup and after the idle window (after a forced GC);
 - the timer wake-ups of `--idle` seconds of idle, by origin;
 - with `--soak <seconds>`, the scenarios run in turn between two heap snapshots, and the 25 largest growths by
-  constructor (`lib/heap-diff.js`); `--keep-snapshots` keeps the `.heapsnapshot` files for the DevTools.
+  constructor (`tools/load/lib/heap-diff.js`); `--keep-snapshots` keeps the `.heapsnapshot` files for the DevTools.
 
 The probe runs on Node only: Bun implements neither `async_hooks.createHook` nor the IPC with a Node parent.
 `loan-calculator` has neither a server nor a database and is not part of either tool.

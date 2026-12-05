@@ -186,7 +186,7 @@ read the part of a package before changing it. The rules below apply to every ch
   e2e file registers `afterAll(resetTestData, 10_000)` after the hook stopping the application. `npm run
 samples:manage -- <operation> [samples...]` runs an operation in every sample (`run generate`, `regenerate:db`,
   `load`, `probe`); run `npm run build` first.
-- **Load tests**: `tools/load/README.md`.
+- **Load tests**: [docs/contributing/load-tests.md](./docs/contributing/load-tests.md).
 - **Releases**: semantic-release, run by hand from the Release workflow on `main`
   ([docs/contributing/releasing.md](./docs/contributing/releasing.md)). The commit prefix sets the version:
 

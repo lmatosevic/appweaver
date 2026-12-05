@@ -1,7 +1,7 @@
 // The product catalog of the webshop on PostgreSQL (TimescaleDB image) with Redis: the public reads see the active
 // products only, an admin aggregates the prices.
 
-// The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md), given the
+// The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md), given the
 // scenario helpers of the harness
 module.exports = ({ resourceScenarios, collectIds }) => ({
   database: 'postgresql',

@@ -2,7 +2,7 @@
 // The load test of the sample of the working directory, run in every sample with a load
 // definition (test/load/load.js) by the `load` operation of tools/manage-samples.js: seeds the main model of the sample
 // to a size, starts the built application, runs the scenarios of its definition with autocannon, and writes a JSON
-// report. See tools/load/README.md.
+// report. See docs/contributing/load-tests.md.
 //
 //   npm run samples:manage -- load cms-api
 //   npm run samples:manage -- load cms-api -- --size 100k --connections 1,20

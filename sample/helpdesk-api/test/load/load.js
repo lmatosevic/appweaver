@@ -1,6 +1,6 @@
 // The tickets of the helpdesk on MySQL (MariaDB), read by an agent: the staff reads every ticket.
 
-// The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md), given the
+// The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md), given the
 // scenario helpers of the harness
 module.exports = ({ resourceScenarios, collectIds }) => ({
   database: 'mysql',

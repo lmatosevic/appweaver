@@ -1,6 +1,6 @@
 // The employees of the HR API on SQL Server, UUIDv7 IDs, read by the admin with the permissions of HR.
 
-// The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md), given the
+// The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md), given the
 // scenario helpers of the harness
 module.exports = ({ resourceScenarios, collectIds }) => ({
   database: 'sqlserver',

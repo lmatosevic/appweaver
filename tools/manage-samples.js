@@ -47,7 +47,7 @@ const operations = {
     command: (sampleDir, [command]) => command,
     appliesTo: () => true
   },
-  // The load tests of tools/load (tools/load/README.md), of the samples with a test/load/load.js
+  // The load tests of tools/load (docs/contributing/load-tests.md), of the samples with a test/load/load.js
   load: {
     params: [],
     options: true,

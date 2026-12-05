@@ -1,6 +1,6 @@
 // The public catalog of the movies API, on Bun and SQLite through libsql: three genres per movie.
 
-// The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md), given the
+// The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md), given the
 // scenario helpers of the harness
 module.exports = ({ resourceScenarios, collectIds }) => ({
   database: 'sqlite (libsql)',

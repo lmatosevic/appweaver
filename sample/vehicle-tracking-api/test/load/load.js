@@ -4,7 +4,7 @@
 // Around Zagreb, where the fleet of the seeders drives
 const area = { minLng: 15.8, minLat: 45.7, maxLng: 16.15, maxLat: 45.9 };
 
-// The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md), given the
+// The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md), given the
 // scenario helpers of the harness
 module.exports = ({ resourceScenarios, collectIds }) => ({
   database: 'postgresql',
