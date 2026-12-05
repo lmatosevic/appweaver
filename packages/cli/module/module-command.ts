@@ -175,7 +175,7 @@ export function moduleCommand(program: Command): void {
         result,
         command,
         `Added modules: ${added.join(', ')}`,
-        moduleNextSteps(added)
+        moduleNextSteps(added, project.context)
       );
     });
 

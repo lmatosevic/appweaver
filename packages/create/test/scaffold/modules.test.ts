@@ -1,10 +1,12 @@
 import {
   findDependents,
   moduleNextSteps,
+  modules,
   parseModuleNames,
   resolveModules,
   sortModules
 } from '../../scaffold/modules';
+import { moduleNames } from '../../scaffold/types';
 
 describe('modules', () => {
   describe('parseModuleNames', () => {
@@ -77,18 +79,61 @@ describe('modules', () => {
   });
 
   describe('moduleNextSteps', () => {
-    test('tells to generate and migrate for the models of the payments', () => {
-      const steps = moduleNextSteps(['data', 'payments']);
+    const context = {
+      name: 'my-app',
+      port: 5000,
+      runtime: 'node',
+      database: 'postgresql'
+    } as const;
 
-      expect(steps).toHaveLength(2);
-      expect(steps[0]).toContain(
-        'Run "weaver generate", then "weaver migration new payments"'
+    test('tells to migrate for the models of a module', () => {
+      const steps = moduleNextSteps(['payments'], context);
+
+      expect(steps).toEqual([
+        'Run "weaver generate", then "weaver migration new add_payments" to add to the database: the models of the payments.',
+        expect.stringContaining('PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY')
+      ]);
+    });
+
+    test('tells of one migration for every module changing the database', () => {
+      const steps = moduleNextSteps(
+        ['data', 'web', 'redis', 'payments'],
+        context
       );
-      expect(steps[1]).toContain('PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY');
+
+      expect(steps).toEqual([
+        'Run "weaver generate", then "weaver migration new add_data_web_payments" to add to the database: ' +
+          'the table of the seeders, the User model with its roles, permissions, API keys and tokens, ' +
+          'the models of the payments.',
+        'Run "npm run seed" once the database is migrated, to create the roles and the admin user.',
+        expect.stringContaining('PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY')
+      ]);
+    });
+
+    test('names the seed script of the runtime of the project', () => {
+      const steps = moduleNextSteps(['web'], { ...context, runtime: 'bun' });
+
+      expect(steps[1]).toContain('Run "bun run seed"');
+    });
+
+    test('tells of the migration of the series fields, once a model has some', () => {
+      expect(moduleNextSteps(['timeseries'], context)).toEqual([
+        expect.stringMatching(
+          /^Run "weaver generate", then "weaver migration new <name>" once a model declares series fields/
+        )
+      ]);
     });
 
     test('lists nothing for the modules ready once they are added', () => {
-      expect(moduleNextSteps(['redis', 'queue'])).toEqual([]);
+      expect(moduleNextSteps(['redis', 'queue', 'mailer'], context)).toEqual(
+        []
+      );
+    });
+
+    test('tells of a migration for every module with models or tables of its own', () => {
+      const migrated = moduleNames.filter((name) => modules[name].migrates);
+
+      expect(migrated).toEqual(['data', 'web', 'payments']);
     });
   });
 });

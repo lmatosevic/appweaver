@@ -261,8 +261,11 @@ weaver module remove <modules...> [options] (alias: rm)
 | `--dry-run`         | Print the file changes without applying them                 | false     |
 | `-f, --force`       | `add` only: overwrite the existing files instead of skipping | false     |
 
-`add` ends with the `nextSteps` of the added modules (`moduleNextSteps` of `@appweaver/create/scaffold`), what a
-module leaves to do by hand: `payments` tells to generate and migrate for its models and to set the Stripe keys.
+`add` ends with the next steps of the added modules (`moduleNextSteps` of `@appweaver/create/scaffold`), what they
+leave to do by hand: one `weaver generate` and `weaver migration new add_<modules>` step for the modules declaring
+`migrates` (what they add to the database: `data`, `web`, `payments`), then the `nextSteps` of each module (the
+seeders of `web`, the Stripe keys of `payments`, the series tables of `timeseries`). A new scaffold module with
+models or tables of its own declares `migrates`.
 | `--verbose`         | Verbose output                                               | false     |
 
 `add` brings in the required modules too, `remove` refuses to remove a module a remaining one requires. Removing a

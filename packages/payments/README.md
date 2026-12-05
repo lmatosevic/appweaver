@@ -46,8 +46,8 @@ npm install @appweaver/payments @appweaver/stripe
 ```
 
 or `weaver module add payments` in a project created with `@appweaver/create`. Then generate the Prisma client and
-migrate the database (`weaver generate`, `weaver migration new payments`, which the command prints as its next
-steps) for the models of the module (`PaymentCustomer`, `PaymentMethod`, `Payment`, `PaymentTransaction`,
+migrate the database (`weaver generate`, `weaver migration new add_payments`, which the command prints as its
+next steps) for the models of the module (`PaymentCustomer`, `PaymentMethod`, `Payment`, `PaymentTransaction`,
 `PaymentPlan`, `PaymentSubscription`, `PaymentInvoice`, `PaymentEvent`, `PaymentWebhookEvent`).
 
 ## Configuration

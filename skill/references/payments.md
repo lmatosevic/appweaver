@@ -10,7 +10,7 @@ payment.
 ```sh
 weaver module add payments   # or: npm install @appweaver/payments @appweaver/stripe
 weaver generate              # the models of the module join the Prisma schema
-weaver migration new payments
+weaver migration new add_payments
 ```
 
 `weaver module add payments` ends with these two steps as its `Next steps`.

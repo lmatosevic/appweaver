@@ -171,10 +171,23 @@ describe('module-command', () => {
       expect(added).toBeGreaterThan(-1);
       expect(logs.slice(added + 1)).toEqual([
         '\nNext steps:',
-        expect.stringContaining(
-          '  - Run "weaver generate", then "weaver migration new payments"'
-        ),
+        '  - Run "weaver generate", then "weaver migration new add_data_payments" to add to the database: ' +
+          'the table of the seeders, the models of the payments.',
         expect.stringContaining('  - Set PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY')
+      ]);
+    });
+
+    test('prints one migration for the modules changing the database, then their own steps', async () => {
+      await run('add', 'web', 'timeseries');
+
+      const added = logs.indexOf('\nAdded modules: data, web, timeseries');
+      expect(added).toBeGreaterThan(-1);
+      expect(logs.slice(added + 1)).toEqual([
+        '\nNext steps:',
+        '  - Run "weaver generate", then "weaver migration new add_data_web" to add to the database: ' +
+          'the table of the seeders, the User model with its roles, permissions, API keys and tokens.',
+        '  - Run "npm run seed" once the database is migrated, to create the roles and the admin user.',
+        expect.stringContaining('once a model declares series fields')
       ]);
     });
 

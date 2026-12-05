@@ -429,9 +429,23 @@ their values to `appweaver.json`, their files, and what they add to the other en
 differs is skipped and reported. Adding `locales` restores the `t` calls of the scaffolded templates still holding
 the English texts. The dependencies are installed when `package.json` changed. `--database` picks the database of
 the `data` module (`weaver module add data --database postgresql`), SQLite by default; it is refused once `data` is
-enabled, and reported as ignored when `data` is not added. The command ends with the `Next steps` of a module that
-leaves something to do by hand: `payments` tells to run `weaver generate` and `weaver migration new payments` for its
-models, and to set the Stripe keys.
+enabled, and reported as ignored when `data` is not added.
+
+The command ends with its `Next steps`, what the added modules leave to do by hand. The modules changing the
+database share one migration step, naming what each adds:
+
+```
+Next steps:
+  - Run "weaver generate", then "weaver migration new add_data_web" to add to the database: the table of the seeders, the User model with its roles, permissions, API keys and tokens.
+  - Run "npm run seed" once the database is migrated, to create the roles and the admin user.
+```
+
+| Module       | Next steps                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| `data`       | The migration of the table of the seeders                                                    |
+| `web`        | The migration of the `User` model and the auth data model, then the seeders (`npm run seed`) |
+| `payments`   | The migration of the models of the payments, and the Stripe keys to set in `.env`            |
+| `timeseries` | A migration once a model declares `series` fields, each getting its `<Model>Series` table    |
 
 A name that is not a scaffold module, with a scope, a `-` or a `/`, is a module package
 (`weaver module add @acme/appweaver-gcs`), installed with
