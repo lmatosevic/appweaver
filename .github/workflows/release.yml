@@ -25,8 +25,19 @@ defaults:
     shell: bash
 
 jobs:
+  # Every check of the CI workflow on the commit released, a dry run included, before anything is published
+  ci:
+    name: CI
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    # The token of the coverage upload
+    secrets: inherit
+
   release:
     name: Release
+    needs: ci
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     container: node:24

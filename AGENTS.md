@@ -105,7 +105,8 @@ describe('Feature Verification', () => {
   and every push to it, in `node:24` containers set up by `.github/actions/setup` (npm 12, `npm ci`):
   `npm run format:check` and `npm run lint` (each after `npm run build`, since the samples import the built packages
   and take their Prettier and ESLint configs from the built `@appweaver/tooling`),
-  `npm run check:circular` and `npm run check:unused`, then `npm test`. The `Vulnerabilities` workflow
+  `npm run check:circular` and `npm run check:unused`, then `npm test`. The `Release` workflow calls it first and
+  publishes only once it passes. The `Vulnerabilities` workflow
   (`.github/workflows/vulnerabilities.yml`) runs osv-scanner over the lockfiles of the monorepo and the samples every
   Monday and by hand, never on a pull request. The test job uploads the coverage to Codecov (the `CODECOV_TOKEN` secret),
   which the coverage badge of the READMEs reads and which reports the coverage diff of every pull request in its

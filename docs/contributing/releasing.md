@@ -9,7 +9,9 @@ publishing.
 
 The `Release` workflow (`.github/workflows/release.yml`) runs it by hand from the Actions page of GitHub, on `main`
 only, with the `NPM_TOKEN` secret of the repository (a granular token bypassing 2FA) and the `GITHUB_TOKEN` of the
-workflow; its `dry-run` input prints the next version without releasing it. Locally:
+workflow; its `dry-run` input prints the next version without releasing it. It first runs every job of the `CI`
+workflow (`.github/workflows/ci.yml`, called with `workflow_call`) on the commit it releases, a dry run included, and
+releases only once they all pass, so a commit whose CI failed or never finished is never published. Locally:
 
 ```bash
 # From the repository root:

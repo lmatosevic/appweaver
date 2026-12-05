@@ -6,9 +6,12 @@ on:
   # The merged commits too, for the status and the coverage badges of the README
   push:
     branches: [main]
+  # Run by the Release workflow before it publishes, on the commit it releases
+  workflow_call:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The name of the calling workflow when called, so the checks of a release never wait for or cancel the push run
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   # A new commit of a pull request supersedes the run of the previous one
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
