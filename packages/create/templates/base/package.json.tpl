@@ -10,6 +10,7 @@
     "dev": "weaver start --watch",
     "generate": "weaver generate --config-schema",
     "test": "weaver test --coverage",
+    "pree2e": "weaver build",
     "e2e": "weaver test --e2e",
     "format": "weaver format",
     "lint": "weaver lint"

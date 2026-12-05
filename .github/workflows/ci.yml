@@ -58,6 +58,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: npm run check:unused
+      # The types and defaults of skill/references/configuration.md follow the config schemas
+      - run: npm run docs:config -- --check
 
   test:
     name: Unit tests

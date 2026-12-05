@@ -63,6 +63,36 @@ export async function listTasks(): Promise<string> {
 }
 
 /**
+ * Lists the tasks of the application and of the enabled modules as data, for `weaver run --json`.
+ *
+ * @return {Promise<Object>} The tasks with their file relative to the project, and the files failing to load.
+ */
+export async function listTaskEntries(): Promise<{
+  tasks: {
+    name: string;
+    description?: string;
+    module?: string;
+    file: string;
+  }[];
+  failed: { file: string; error: string }[];
+}> {
+  await createTaskApp();
+  const { tasks, failed } = await loadTasks();
+  return {
+    tasks: tasks.map(({ name, task, module, file }) => ({
+      name,
+      description: task.description,
+      module,
+      file: path.relative(process.cwd(), file)
+    })),
+    failed: failed.map(({ file, error }) => ({
+      file: path.relative(process.cwd(), file),
+      error: error.message
+    }))
+  };
+}
+
+/**
  * Formats the tasks like `weaver run` prints them.
  *
  * @param {TaskList} list - The tasks and the files failing to load.

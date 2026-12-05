@@ -35,12 +35,14 @@ if (!isBunProcess() && appConfig.RUNTIME === Runtime.Bun) {
 import { Command } from 'commander';
 import { buildCommand } from './build';
 import { configCommand } from './config';
+import { doctorCommand } from './doctor';
 import { formatCommand, lintCommand } from './tooling';
 import { generateCommand } from './generate';
 import { migrateCommand } from './migrate';
 import { migrationCommand } from './migration';
 import { moduleCommand } from './module';
 import { openapiCommand } from './openapi';
+import { resourceCommand } from './resource';
 import { routesCommand } from './routes';
 import { runCommand } from './run';
 import { seedCommand } from './seed';
@@ -65,6 +67,8 @@ buildCommand(program);
 
 configCommand(program);
 
+doctorCommand(program);
+
 formatCommand(program);
 
 generateCommand(program);
@@ -79,6 +83,7 @@ moduleCommand(program);
 
 openapiCommand(program);
 
+resourceCommand(program);
 routesCommand(program);
 
 runCommand(program);

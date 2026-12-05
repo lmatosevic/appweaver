@@ -1,0 +1,622 @@
+# CLI reference: `weaver` and `weaver-client`
+
+The commands of the CLIs, their options and what they run. Every CLI follows the conventions of `AGENTS.md`
+(section 1). The user documentation of the commands is `skill/references/cli.md`, kept in step with this file.
+
+## `weaver`
+
+All commands are available via `weaver <command>`. Every command takes `-h, --help`, and the program takes
+`-v, --version`. The commands printing a report (`config print`, `config check`, `module list`, `run` without a task,
+`doctor`) take `--json`, printing it with `printJson` of `utils/output-util.ts` (`JSON_OPTION_DESCRIPTION`) as one line
+on stdout with the same exit code; a new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching environment variable.
+
+---
+
+### `weaver build` (alias: `b`)
+
+Build the application in the current project.
+
+```
+weaver build [options]
+```
+
+| Option                 | Description                     | Default               |
+|------------------------|---------------------------------|-----------------------|
+| `-p, --project <path>` | TypeScript project config file. | `tsconfig.build.json` |
+
+1. Removes the build directory (`APP_BUILD_PATH`, `./dist` by default).
+2. Runs `tsc -p <project>`.
+3. Runs `tsc-alias` to resolve path aliases in emitted JS.
+
+---
+
+### `weaver config` (alias: `cfg`)
+
+Inspect the configuration of the application. Every subcommand creates the application without starting it, so the
+enabled modules and the application files have defined their config sections (`configSections` of
+`@appweaver/common`).
+
+```
+weaver config schema [options]
+weaver config print
+weaver config check
+```
+
+#### `weaver config schema`
+
+| Option                     | Description                    | Default                   |
+|----------------------------|--------------------------------|---------------------------|
+| `-o, --output-path <path>` | Output path of the JSON Schema | `./appweaver.schema.json` |
+
+Writes the JSON Schema of `appweaver.json` (`config/config-schema.ts`): every key under its camelCase name in the
+nested object of its section, with its type and default, under `config` and each `environments.<env>`.
+`weaver generate` writes the same file from the sections the enabled modules list in their manifests, without creating
+the application, so only a section defined outside a module needs `weaver config schema`. The `$schema` of
+`appweaver.json` points to it, so the editor knows the sections of the installed module packages too. The
+`loggers` of the enabled modules become the suggested keys of `log.levels`, any other name still allowed.
+
+#### `weaver config print`
+
+Prints the environment, then every flattened key sorted by name, with its source and value (`config/config-report.ts`).
+The source comes from `configSource(key)` of `@appweaver/common`: `override` (`configOverrides`), `env` (the
+environment and the `.env` files), `json` (the `appweaver*.json` files) or `default`. A value is hidden as `********`
+when its key ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or its schema has the
+`secret: true` option (`Type.String({ secret: true })`). The errors of the sections failing to parse follow the table,
+with exit code 1.
+
+#### `weaver config check`
+
+Parses every section and exits with 1, listing the errors, when one is invalid. An error names only the invalid keys of
+its section, each with its environment variable and JSON path. Run it in CI for the deployed environment,
+`NODE_ENV=prod weaver config check`.
+
+---
+
+### `weaver doctor`
+
+Check the project, printing every check with its status and the command fixing it, exiting with 1 on a failed one.
+
+```
+weaver doctor [--no-database] [--json]
+```
+
+| Option          | Description                                               | Default |
+| --------------- | --------------------------------------------------------- | ------- |
+| `--no-database` | Skip the migration status, which connects to the database | checked |
+| `--json`        | Print the checks as JSON                                  | false   |
+
+`doctor/doctor-checks.ts` holds the checks that read files only (`checkRuntime`, `checkPackages`, `checkEnvFile`,
+`checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
+since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`). A
+check returns `{ name, status: 'pass' | 'warn' | 'fail', message, hint }`; only a `fail` sets the exit code. A new
+check is a function of the first file when it reads files only.
+
+---
+
+### `weaver generate` (alias: `g`)
+
+Generate TypeScript types and/or a Prisma schema from resource model files, and the JSON Schema of `appweaver.json`.
+
+```
+weaver generate [options]
+```
+
+| Option                        | Description                                        | Default                   |
+|-------------------------------|----------------------------------------------------|---------------------------|
+| `--types`                     | Generate the TypeScript types                      | —                         |
+| `--prisma-schema`             | Generate the Prisma schema (and client)            | —                         |
+| `--config-schema`             | Generate the JSON Schema of `appweaver.json`       | —                         |
+| `--no-config-schema`          | Leave the config schema out of a run without flags | written                   |
+| `--model-pattern <pattern>`   | Glob of the model files                            | from config               |
+| `--types-path <path>`         | Output path of the types                           | from config               |
+| `--prisma-schema-path <path>` | Output path of the Prisma schema                   | from config               |
+| `--client-dir <dir>`          | Output directory of the Prisma client              | from config               |
+| `--config-schema-path <path>` | Output path of the JSON Schema of `appweaver.json` | `./appweaver.schema.json` |
+| `--no-registry`               | Skip registering the model types                   | registered                |
+| `--no-prune`                  | Keep the framework models not used                 | pruned                    |
+| `--verbose`                   | Verbose output                                     | false                     |
+
+The flags select the outputs; with none it generates all three, the types and the Prisma schema only when
+`@appweaver/data` is enabled, so a core application (`sample/loan-calculator`) gets its config schema from `weaver
+generate` or `weaver generate --config-schema`, which never loads `@appweaver/data`. The config schema
+(`appweaver.schema.json`, like `weaver config schema`) holds the config sections the enabled modules list. The generated
+types register every model in the `ResourceRegistry` of `@appweaver/common`, so the factories and `injectService` infer
+the model types from a model name, and without any model the file holds only `export {};`. On SQLite a `json` default is
+written as the quoted SQL literal `@default(dbgenerated("'{}'"))`, since the migrations of Prisma write a plain JSON
+default unquoted. The models come from the project and from the `resources` of the enabled modules. The framework models
+are left out unless used: `Role`, `Permission`, `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod` and
+`TwoFactorRecoveryCode` without an auth model, `File` without a model declaring `files`, `Seeder` without a seeders
+directory (`data/resource/utils/prune-util.ts`). The `npm run generate` of `packages/data` passes
+`--types --prisma-schema`, `--no-registry` and `--no-prune`, since the registry and the config belong to the application
+and data keeps every model.
+
+The registry belongs to the application, so a model is registered once: run in a module package (its `package.json` has
+the `appweaver.module` field), `weaver generate` never writes the registry, and in an application it leaves out the
+models of a module package whose declaration files already augment `ResourceRegistry`, with a warning naming them
+(`shipsResourceRegistry` of `utils/loader-util.ts`).
+
+---
+
+### `weaver migrate`
+
+Apply pending database migrations (production / CI).
+
+```
+weaver migrate [--no-setup] [--fix-checksums] [--dry-run]
+```
+
+Executes `prisma migrate deploy` with `database.migrationUrl` (`migrationUrl()` of `@appweaver/data/config`, the `url`
+of `prisma.config.ts`), or `database.url` when not set. On PostgreSQL it then runs `setupDatabase` of
+`@appweaver/data/internal` with the same URL, setting up the TimescaleDB hypertables and the PostGIS geometry triggers,
+which the application otherwise sets up at startup. Both change only what differs, so an application user finding them
+in place runs no DDL, and one finding them out of date fails with `CONFIGURATION_INVALID` (`isPrivilegeError`).
+`--no-setup` skips the setup. Between the two it applies the SQL migrations (`cli/migrate/sql-migrations.ts`,
+`runSqlMigrations` of `@appweaver/data/internal`, `data/sql-migration/`): the files of `database.sqlDirPath` and of the
+`sql` directories of the module manifests, `<version>_<name>[.<database>].sql` and the repeatable `functions/`,
+`views/` and `triggers/`, recorded in the `SqlMigration` model (`_sql_migrations`, pruned without a directory), a
+versioned file changed after it was applied failing unless `--fix-checksums` (D22 of `PLAN-v3.md`). `weaver test
+setup|reset` and `weaver migration reset` apply them after the reset.
+
+Prisma has no dry run of `migrate deploy`, so `--dry-run` (`migrate/plan-migrations.ts`) parses the pending migrations
+from the output of `prisma migrate status` (all the migrations of `DATABASE_MIGRATIONS_DIR_PATH` on `P1003`, a database
+that does not exist) and prints the `migration.sql` of each one. Any other status failure is printed with the exit code
+of Prisma. While migrations are pending, that output names neither a failed migration (`P3009` on deploy) nor a database
+without a migration history (`P3005` when it has tables), so the plan reads both from the diagnosis of the schema engine
+in the debug log of the status (`DEBUG=prisma:migrate:status`), and relies on the output alone when Prisma logs none.
+
+---
+
+### `weaver migration`
+
+Database migration commands for development.
+
+#### `weaver migration new <name>`
+
+Create a new database migration.
+
+```
+weaver migration new <name> [--sql] [--database <type>] [--create-only]
+```
+
+With `--sql`, creates the SQL migration `<timestamp>_<name>[.<database>].sql` in `database.sqlDirPath` instead.
+Otherwise it first fails when the Prisma migration would drop a column or an index a SQL migration created
+(`checkSqlDrops` of `migration/check-migration.ts`, which `weaver migration check` runs too), then executes
+`prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
+applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
+
+#### `weaver migration check`
+
+Check whether the models need a new migration, printing the SQL `weaver migration new` would create.
+
+```
+weaver migration check [options]
+```
+
+| Option                      | Description                        | Default     |
+|-----------------------------|------------------------------------|-------------|
+| `--model-pattern <pattern>` | Glob of the model files            | from config |
+| `--no-prune`                | Keep the framework models not used | pruned      |
+
+`migration/check-migration.ts` builds the Prisma schema from the models with `buildPrismaSchema` (the content
+`generatePrismaSchema` writes), so a schema file out of date with the models is told apart, writes it to a temporary
+file and runs `prisma migrate diff --from-config-datasource --to-schema <file> --script --exit-code`. The database
+stands for the migrations, since Prisma diffs a migrations directory only with a shadow database URL, so the check
+first fails on pending migrations (`planMigrations`). A project without a migration and a database is compared
+`--from-empty`. It exits with `0` (no migration needed), `1` (needed, the SQL is printed) or `2` (the check cannot
+run), like `diff`.
+
+#### `weaver migration reset`
+
+Reset the database (drops all data and re-applies migrations). Allowed only in the `dev` and `test` environments
+unless `--force` is passed.
+
+```
+weaver migration reset [options]
+```
+
+| Option        | Description                                  | Default |
+|---------------|----------------------------------------------|---------|
+| `-y, --yes`   | Skip the confirmation prompt                 | false   |
+| `-f, --force` | Force reset for non-development environments | false   |
+
+Executes `prisma migrate reset` (with `--force` when `-y` or `-f` is passed).
+
+Every `weaver migration` and `weaver test` command calls `setAiDangerousActionConsent` before `prisma migrate dev` or
+`prisma migrate reset`, giving Prisma the consent of `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` for an AI agent
+unless `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Call it before any new Prisma command that may lose data.
+
+---
+
+### `weaver module` (alias: `mod`)
+
+Add and remove the optional modules of `@appweaver/create` (`data`, `web`, `redis`, `queue`, `scheduler`, `mailer`,
+`sms`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`) in the current project, with the scaffold templates
+of `@appweaver/create/scaffold`, install module packages, and create local modules.
+
+```
+weaver module list                         (alias: ls)
+weaver module new <name> [--dry-run]
+weaver module add <modules...> [options]
+weaver module remove <modules...> [options] (alias: rm)
+```
+
+| Option              | Description                                                  | Default   |
+|---------------------|--------------------------------------------------------------|-----------|
+| `--database <type>` | `add` only: the database of the `data` module                | `sqlite`  |
+| `--no-install`      | Skip the installation of the dependencies                    | installed |
+| `--dry-run`         | Print the file changes without applying them                 | false     |
+| `-f, --force`       | `add` only: overwrite the existing files instead of skipping | false     |
+| `--verbose`         | Verbose output                                               | false     |
+
+`add` brings in the required modules too, `remove` refuses to remove a module a remaining one requires. Removing a
+module deletes its files (the whole `templates/`, `locales/` or `database/` directory, the Docker files) and reverts its
+`appweaver.json` values and packages; in `src/` and `database/seeders/` it deletes only the unchanged files of `web`
+(the `User` resource and its admin seeder), keeping the changed ones with a warning, like a changed base file a module
+replaced (the e2e test of `web`). Removing `data` warns of the files written in `database/migrations/` and
+`database/seeders/` it deletes with `database/` (the `projectDirs` of the module). With `--database` and no `data`
+added, `add` reports the option as ignored. The enabled modules are read from the project's
+dependencies, and for `locales` and `docker` from the `locales/` directory and the `Dockerfile`.
+
+`new <name>` creates a local module in `<APP_SOURCE_PATH>/modules/<name>/` (`module/local-module.ts`), enabled by
+`APP_MODULES_PATTERN`: `module.ts` (the manifest, with its `loggers` and commented `providers` and `services`),
+`config.ts` (the section
+named after the camelCase of the name, `audit-log` → `auditLog`, with an `ENABLED` key) and `main.ts`. The name must be
+kebab-case, and the command fails without writing anything when a file of the module exists. `--dry-run` prints the
+files.
+
+`add` also takes package names (`module/package-module.ts`): a name that is not a scaffold module, with a scope, a `-`
+or a `/`, is a package (any other name is a scaffold module, so a typo is reported as unknown). The packages are
+installed with `npm install --ignore-scripts <packages...>` (`bun add` on Bun), so
+their install scripts never run, then each is described from the manifest of the `appweaver.module` field of its
+`package.json`: the providers it brings, selected in the provider key of their contract, and the modules it requires.
+A package without the field or a valid manifest is reported as not a module. With `--dry-run` the command prints the
+install command instead, and with `--no-install` it only adds the packages to `package.json` and the lockfile
+(`--package-lock-only`, `--lockfile-only` on Bun). A manifest is marked with `Symbol.for('appweaver.module')`, so
+`isModule` recognizes it
+whichever copy of `@appweaver/common` defined it.
+
+---
+
+### `weaver openapi` (alias: `oa`)
+
+Generate the application's OpenAPI specification schema. Creates the application without starting it.
+
+```
+weaver openapi [options]
+```
+
+| Option                     | Description                                    | Default          |
+|----------------------------|------------------------------------------------|------------------|
+| `-o, --output-path <path>` | Output path of the OpenAPI specification       | `./openapi.json` |
+| `--format <format>`        | Format of the specification (`json` or `yaml`) | `json`           |
+
+With `--format yaml` and the default output path, the specification is written to `./openapi.yaml`. Fails with a message
+when the `@appweaver/web` module is not installed or disabled.
+
+---
+
+### `weaver resource new`
+
+Create the files of a resource (`resource/resource-files.ts`), the same files the skill describes for a model.
+
+```
+weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]
+```
+
+`resourceFiles` returns the files of the name (kebab-case and singular, the model name its PascalCase and the route
+path its plural, `pluralize`), and `writeResourceFiles` refuses an existing file. A change of the conventions of a
+resource (`createRoutes`, `createPolicy`) is reflected in its templates.
+
+---
+
+### `weaver routes`
+
+Print every route, realtime event and MCP tool of every model, with its access and cache, then the other routes.
+
+```
+weaver routes [--model <name>] [--json]
+```
+
+Creates the application without starting it (`routes/routes-command.ts`), reads the routes the server registered with
+their config (`HttpServer.routes()` of `@appweaver/web`, recorded by an `onRoute` hook, `server/route-registry.ts`) and
+the `events` and `mcp` of the routes config of every model (`routes/routes-report.ts`). Fails with a message when the
+`@appweaver/web` module is disabled.
+
+---
+
+### `weaver run` (alias: `r`)
+
+Run a one-shot task with the application, by its name or its file, or list the tasks without one.
+
+```
+weaver run
+weaver run <task> [args...]
+```
+
+A task is the default export of a file created with `createTask` of `@appweaver/core` (`task/create-task.ts`): its
+`run` function and the optional `name`, `description`, `arguments` and `options`, whose values are typed from their
+declarations. A plain default function, `(args: string[]) => number | void`, is wrapped into a task receiving the raw
+arguments, and a file exporting neither is a helper, skipped (`run/load-tasks.ts`).
+
+- **By name**: `weaver run reports:daily` finds the task in `APP_TASKS_DIR_PATH` (`<srcPath>/tasks`, the build output
+  on Node) and the `tasks` directories of the enabled modules, named by its `name` or its path (`reports/daily.ts` is
+  `reports:daily`). A task of the application replaces a module task of the same name, any other duplicate fails.
+- **By file**: a target with a directory or a script extension, a `.ts` path running from the build output on Node.
+- **List**: `weaver run` without a task prints the tasks with their descriptions and modules, and the failed files.
+
+The arguments after the task are passed through to a Commander command built from its declarations
+(`run/parse-task-args.ts`), so `weaver run <task> --help` shows its usage, and a camelCase option is its kebab-case
+flag. A task declaring no `arguments` or `options` takes any, read from `argv`. The values fill the `arguments` in the
+order of their keys, so a `TaskError` rejects an integer key, a required argument after an optional one or with a
+`default`, and a variadic one before the last.
+
+The application is created without starting it, its server, health listener and scheduled jobs forced off, and is
+started only once the arguments parse. A task logs like the application, the other commands keep the framework
+logs silent (`WEAVER_CLI`, set by `weaver.ts`). The command exits with the number the task returns (`0` otherwise, `1` when it
+throws).
+
+---
+
+### `weaver seed` (alias: `sd`)
+
+Seed the database with initial data.
+
+```
+weaver seed [options]
+```
+
+| Option                 | Description                                                | Default               |
+|------------------------|------------------------------------------------------------|-----------------------|
+| `--build-project`      | Build the project before seeding                           | false                 |
+| `-p, --project <path>` | TypeScript project config file used by `--build-project`   | `tsconfig.build.json` |
+| `--seeders-dir <dir>`  | Seeders directory                                          | from config           |
+| `--continue-on-error`  | Continue on seeder errors                                  | false                 |
+| `--fix-warnings`       | Fix seeder warnings (wrong checksum, deleted seeder files) | false                 |
+| `--dry-run`            | Print the pending seeders and the warnings to fix          | false                 |
+
+The seeders of the enabled modules run first, each recorded under its module name (`billing/1-plans`), then the
+seeders of the application. A missing seeders directory is skipped with a warning (its recorded seeders are not
+reported as deleted), and only no accessible directory at all stops the command. With `--dry-run` (the `dryRun` of
+`createSeeder`), the `Seeder` lists the pending seeders without importing them, and reports the warnings and the fixes
+it would make without writing to the database. It reads the recorded seeders in one query, and on a dry run of a
+database not migrated yet (`P1003`, `P2021`) lists every seeder as pending.
+
+---
+
+### `weaver start` (alias: `s`)
+
+Start the application.
+
+```
+weaver start [options]
+```
+
+| Option                 | Description                                          | Default               |
+|------------------------|------------------------------------------------------|-----------------------|
+| `-w, --watch`          | Watch mode — recompiles and restarts on file changes | false                 |
+| `-p, --project <path>` | TypeScript project config file used in watch mode    | `tsconfig.build.json` |
+
+- **Normal mode**: `node <APP_BUILD_PATH>/<APP_MAIN_FILE_PATH>` (`./dist/src/main.js` by default), or `bun` for the Bun
+  runtime.
+- **Watch mode**: `tsc-watch` with alias resolution and server restart on each successful build, and on every change in
+  the template and translation directories (`TEMPLATE_PATH`, `LOCALE_PATH`) while the last build succeeded. The Bun
+  runtime runs the TypeScript sources directly and restarts on every change in `APP_SOURCE_PATH`, `TEMPLATE_PATH` and
+  `LOCALE_PATH`. A burst of changes restarts the server once, and a directory that does not exist is not watched.
+
+---
+
+### `weaver lint` and `weaver format`
+
+```
+weaver lint [--fix] [patterns...]
+weaver format [--check] [patterns...]
+```
+
+Run the ESLint (`.` by default) and the Prettier (`./**/*.ts` by default, `--write` unless `--check`) of the project's
+`@appweaver/tooling`, resolved by its `toolBin` from the package itself, with `node` (`tooling/run-tool.ts`).
+
+---
+
+### `weaver test` (alias: `t`)
+
+Without a subcommand, runs the tests: the Jest of `@appweaver/tooling` on Node (`--e2e` with
+`test/e2e/jest.e2e-config.json` and the JUnit report `e2e.xml`, `--coverage`, `-w, --watch`, the patterns passed on),
+`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`). Its subcommands set up the test
+environment: `setup`, `reset`, and `teardown`, all run with `NODE_ENV=test`.
+
+#### `weaver test setup`
+
+Set up a temporary test database and storage directory.
+
+```
+weaver test setup [options]
+```
+
+| Option                        | Description                    | Default     |
+|-------------------------------|--------------------------------|-------------|
+| `--temp-dir <dir>`            | Temporary directory            | `./temp`    |
+| `--model-pattern <pattern>`   | Glob of the model files        | from config |
+| `--prisma-schema-path <path>` | Prisma schema output path      | from config |
+| `--client-dir <dir>`          | Prisma client output directory | from config |
+| `--migration-name <name>`     | Initial migration name         | `init_test` |
+| `--verbose`                   | Verbose output                 | false       |
+
+Steps: removes temp dir → creates storage dir → generates schema → resets the test database (`prisma migrate reset
+--force`, since a database server keeps the tables of the last run) → runs initial migration. The storage, schema, and
+client paths must lie inside the temporary directory.
+
+#### `weaver test reset`
+
+Reset test database contents and/or file storage without tearing down the directory.
+
+```
+weaver test reset [options]
+```
+
+| Option             | Description         | Default  |
+|--------------------|---------------------|----------|
+| `--database`       | Reset database      | —        |
+| `--storage`        | Reset file storage  | —        |
+| `--temp-dir <dir>` | Temporary directory | `./temp` |
+| `--verbose`        | Verbose output      | false    |
+
+With no flags, resets **both** database and storage. The database is reset with `prisma migrate reset`, which Prisma
+refuses to run for an AI agent without the user's consent, which the command gives unless
+`DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false` (see `weaver migration`).
+
+#### `weaver test teardown`
+
+Remove the temporary test directory entirely.
+
+```
+weaver test teardown [options]
+```
+
+| Option             | Description         | Default  |
+|--------------------|---------------------|----------|
+| `--temp-dir <dir>` | Temporary directory | `./temp` |
+| `--verbose`        | Verbose output      | false    |
+
+The test database of a server (PostgreSQL, MySQL, SQL Server) is kept, since `weaver test setup` resets it.
+
+---
+
+### `weaver skill`
+
+Manage the AI agent skill files of the project.
+
+```
+weaver skill sync [--dry-run]
+```
+
+`sync` copies the skill of the project's `@appweaver/skill` dev dependency (`SKILL.md`, `GUIDELINES.md` and
+`references/`) into the `skills/appweaver/` of every agent directory the project has (`.claude`, `.junie`, `.kiro`,
+`.pi`, `.github`, `.opencode`, `.agents`), replacing the files of the previous version (`syncSkill` of
+`@appweaver/skill`). The project's own `AGENTS.md` or `CLAUDE.md` is never touched. Without the package it exits with 1,
+naming the install command. `weaver upgrade` runs it after the packages are installed, unless `--no-skill`, and
+`npm create @appweaver` adds the package with the agent files of `--agent`.
+
+---
+
+### `weaver upgrade` (alias: `up`)
+
+Upgrade Appweaver packages in the current project.
+
+```
+weaver upgrade [packages...] [options]
+```
+
+| Argument      | Description                                                                                                              | Default                               |
+|---------------|--------------------------------------------------------------------------------------------------------------------------|---------------------------------------|
+| `[packages…]` | One or more package names to upgrade (e.g. `@appweaver/core @appweaver/cli`). Only `@appweaver/*` packages are upgraded. | All installed `@appweaver/*` packages |
+
+| Option                       | Description                                                                           | Default  |
+|------------------------------|---------------------------------------------------------------------------------------|----------|
+| `--no-companions`            | Skip upgrading the companion packages (Prisma and its adapters, TypeBox, TypeScript). | upgraded |
+| `--tooling`                  | Also upgrade the tooling packages (ESLint, Jest, SWC, Prettier…).                     | false    |
+| `--no-skill`                 | Skip upgrading AI agent skill files in agent directories (`.claude`, `.agents`, …).   | upgraded |
+| `--target-version <version>` | The version to upgrade the packages to.                                               | `latest` |
+| `--dry-run`                  | Print the packages that would be upgraded without installing them.                    | false    |
+| `-f, --force`                | Force upgrade despite `peerDependency` version mismatches.                            | false    |
+| `--verbose`                  | Print verbose output.                                                                 | false    |
+
+The companion packages the project already has are bumped to the exact versions in the `scaffoldDependencies` of the
+target `@appweaver/cli` release (`npm view` / `bun info`), in the same install as the `@appweaver/*` packages so the
+peer ranges resolve together. Missing packages are never added and newer ones never downgraded. A failed lookup falls
+back to upgrading only the `@appweaver/*` packages.
+
+---
+
+## `weaver-client`
+
+All commands are available via `weaver-client <command>`. The program takes `-v, --version` and `-h, --help`.
+
+---
+
+### `weaver-client generate` (alias: `g`)
+
+Generate TypeScript types and/or a typed client class from an OpenAPI v3 schema.
+
+```
+weaver-client generate <schema-path> [options]
+```
+
+`<schema-path>` accepts a local file path, relative or absolute (including a Windows drive path such as
+`C:\api\openapi.json`), or a URL (`http://`, `https://`, `file://`). The schema may be JSON or YAML.
+
+| Option                     | Description                                                                                  | Default                   |
+|----------------------------|----------------------------------------------------------------------------------------------|---------------------------|
+| `--types-only`             | Generate TypeScript types only, skip client class generation                                 | false                     |
+| `--client-only`            | Generate the client class only, skip TypeScript types generation                             | false                     |
+| `-o, --output-path <path>` | Output path of the client (and of the types with `--types-only`)                             | `./generated/client.ts`   |
+| `--types-path <path>`      | Output path of the types, the output path for a single file                                  | `<output>.types.ts`       |
+| `--client-path <path>`     | Output path for generated client class only                                                  | same as `--output-path`   |
+| `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
+| `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
+| `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
+| `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
+
+The client and its types are written to two files by default (`client.ts`, `client.types.ts`), the client re-exporting
+the types. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`; the types
+of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single, ...>`, `utils/derive-util.ts`);
+a resource client lists its omitted or its used operations (`{ only: [...] }`), whichever is shorter, and the file and
+time series operations of a model without them are left out by `InapplicableOperations` of the runtime.
+
+**Example:**
+
+```bash
+# Generate types + client from a local OpenAPI file
+weaver-client generate ./openapi.json --output-path ./src/generated/client.ts
+
+# Generate types only from a running server
+weaver-client generate http://localhost:3000/openapi.json --types-only --output-path ./src/types/api.ts
+
+# Separate output paths with a custom class name
+weaver-client generate ./openapi.json \
+  --types-path ./src/types/api.ts \
+  --client-path ./src/client.ts \
+  --client-name CmsApiClient
+```
+
+**Typical workflow with an Appweaver API:**
+
+```bash
+# 1. Export the API's OpenAPI spec
+weaver openapi --output-path ./openapi.json
+
+# 2. Generate the typed client
+weaver-client generate ./openapi.json --output-path ./generated/client.ts
+```
+
+```ts
+// 3. Use the generated client
+import { createClient } from './generated/client';
+
+const client = createClient({
+  baseUrl: 'http://localhost:5000',
+  auth: { apiKey: 'myApiKey' }
+});
+const users = await client.user.query({ filter: { enabled: true } });
+```
+
+**Runtime client authentication strategies:**
+
+| Strategy   | Config shape                                       | Notes                                     |
+|------------|----------------------------------------------------|-------------------------------------------|
+| JWT Bearer | `{ jwt: string \| JwtAuthConfig \| AuthFn }`       | Optional refresh token support            |
+| API Key    | `{ apiKey: string \| ApiKeyAuthConfig \| AuthFn }` | Configurable header (default `X-Api-Key`) |
+| HTTP Basic | `{ basic: string \| BasicAuthConfig \| AuthFn }`   | Base64-encodes username:password          |
+
+**Generated module clients and their operations:**
+
+| Client            | Key operations                                                                                                                                                         |
+|-------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `ResourceClient`  | `find`, `query`, `aggregate`, `create`, `update`, `replace`, `delete`, `export`, `uploadFiles`, `deleteFiles`, `bulkCreate`, `bulkUpdate`, `bulkReplace`, `bulkDelete` |
+| `AuthClient`      | `login`, `logout`, `refresh`, `changePassword`, `exchangeToken`, `me`                                                                                                  |
+| `AccountClient`   | `sendVerifyEmail`, `verifyEmail`, `verifyEmailRedirect`, `sendResetPassword`, `resetPassword`, `sendVerifyPhone`, `verifyPhone`                                        |
+| `TwoFactorClient` | `challenge`, `verify`, `listMethods`, `enableMethod`, `orderMethods`, `disableMethod`, `setupTotp`, `confirmTotp`, `generateRecoveryCodes`                             |
+| `HealthClient`    | `check`, `ready`                                                                                                                                                       |
+| `FilesClient`     | `public`, `protected`                                                                                                                                                  |
+| `RealtimeClient`  | `subscribe`, `on`, `observe`, `send`, `emit`, `connect`, `disconnect`, `onStateChange`, `onError`                                                                      |
+
+---

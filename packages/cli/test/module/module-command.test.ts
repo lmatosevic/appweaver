@@ -80,6 +80,25 @@ describe('module-command', () => {
     });
   });
 
+  describe('module list --json', () => {
+    test('lists the modules as JSON', async () => {
+      await run('list', '--json');
+
+      const list = JSON.parse(logs[0]);
+      expect(list).toContainEqual(
+        expect.objectContaining({ name: 'docker', enabled: true })
+      );
+      expect(list).toContainEqual(
+        expect.objectContaining({
+          name: 'queue',
+          enabled: false,
+          packages: ['@appweaver/bullmq'],
+          requires: ['redis']
+        })
+      );
+    });
+  });
+
   describe('module new', () => {
     test('creates a local module', async () => {
       await run('new', 'billing');

@@ -105,6 +105,10 @@ On every authenticated request, the server:
 
 ### Auth routes
 
+The auth routes are at `security.routePrefix` (`/auth`) and the account routes at `security.account.routePrefix`
+(`/auth/account`), never under the `server.apiPrefix` (`/api`) of the resource routes: a test signs in with
+`POST /auth/login` and `{ username, password }`, not `/api/auth/login`.
+
 | Method | Path                    | Auth                | Description                                                                                                 |
 |--------|-------------------------|---------------------|-------------------------------------------------------------------------------------------------------------|
 | `POST` | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |

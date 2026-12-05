@@ -1,0 +1,298 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { glob } from 'glob';
+
+/** The outcome of a check: `fail` exits `weaver doctor` with 1, `warn` only reports. */
+export type CheckStatus = 'pass' | 'warn' | 'fail';
+
+/** The result of a check of `weaver doctor`. */
+export type CheckResult = {
+  name: string;
+  status: CheckStatus;
+  message: string;
+  /** What to run or change to fix it */
+  hint?: string;
+};
+
+/** The lowest Node version of the framework, the `engines` of its packages. */
+const MIN_NODE_VERSION = [24, 7];
+
+/**
+ * Checks the runtime: Node 24.7 or later, or Bun.
+ *
+ * @param {string} nodeVersion - The version of Node (`process.versions.node`).
+ * @param {string} [bunVersion] - The version of Bun when running on it.
+ * @return {CheckResult} The result.
+ */
+export function checkRuntime(
+  nodeVersion: string,
+  bunVersion?: string
+): CheckResult {
+  const name = 'runtime';
+  if (bunVersion) {
+    return { name, status: 'pass', message: `Bun ${bunVersion}` };
+  }
+  const [major, minor] = nodeVersion.split('.').map(Number);
+  const [minMajor, minMinor] = MIN_NODE_VERSION;
+  const supported =
+    major > minMajor || (major === minMajor && minor >= minMinor);
+  return supported
+    ? { name, status: 'pass', message: `Node ${nodeVersion}` }
+    : {
+        name,
+        status: 'fail',
+        message: `Node ${nodeVersion} is older than ${MIN_NODE_VERSION.join('.')}`,
+        hint: `Install Node ${MIN_NODE_VERSION.join('.')} or later`
+      };
+}
+
+/**
+ * Checks that the `@appweaver/*` packages of the project are installed, all at the same version.
+ *
+ * @param {string} projectDir - The root directory of the project.
+ * @return {CheckResult} The result.
+ */
+export function checkPackages(projectDir: string): CheckResult {
+  const name = 'packages';
+  const manifest = readJson(path.join(projectDir, 'package.json'));
+  if (!manifest) {
+    return {
+      name,
+      status: 'fail',
+      message: 'No package.json in the current directory',
+      hint: 'Run weaver from the root of the project'
+    };
+  }
+
+  const declared = Object.keys({
+    ...manifest.dependencies,
+    ...manifest.devDependencies
+  }).filter((pkg) => pkg.startsWith('@appweaver/'));
+  const missing: string[] = [];
+  const versions = new Map<string, string[]>();
+  for (const pkg of declared) {
+    const version = installedVersion(projectDir, pkg);
+    if (!version) {
+      missing.push(pkg);
+      continue;
+    }
+    versions.set(version, [...(versions.get(version) ?? []), pkg]);
+  }
+
+  if (missing.length > 0) {
+    return {
+      name,
+      status: 'fail',
+      message: `Not installed: ${missing.join(', ')}`,
+      hint: 'Run npm install (bun install on Bun)'
+    };
+  }
+  if (versions.size > 1) {
+    const list = [...versions]
+      .map(([version, pkgs]) => `${version} (${pkgs.join(', ')})`)
+      .join('; ');
+    return {
+      name,
+      status: 'warn',
+      message: `The @appweaver packages differ in version: ${list}`,
+      hint: 'Run weaver upgrade to bring them to one version'
+    };
+  }
+  const [version] = versions.keys();
+  return {
+    name,
+    status: 'pass',
+    message:
+      declared.length > 0
+        ? `${declared.length} @appweaver packages at ${version}`
+        : 'No @appweaver packages declared'
+  };
+}
+
+/**
+ * Checks that a project with a `.env.example` has its `.env`.
+ *
+ * @param {string} projectDir - The root directory of the project.
+ * @return {CheckResult} The result.
+ */
+export function checkEnvFile(projectDir: string): CheckResult {
+  const name = 'env';
+  const hasExample = fs.existsSync(path.join(projectDir, '.env.example'));
+  if (!hasExample || fs.existsSync(path.join(projectDir, '.env'))) {
+    return {
+      name,
+      status: 'pass',
+      message: hasExample ? '.env present' : 'No .env.example'
+    };
+  }
+  return {
+    name,
+    status: 'warn',
+    message: 'The project has a .env.example but no .env',
+    hint: 'Copy .env.example to .env and fill in its secrets'
+  };
+}
+
+/**
+ * Checks the files `weaver generate` writes from the models: present, and newer than every model file.
+ *
+ * @param {Object} paths - The model pattern, the generated types path and the Prisma schema path, relative to the
+ * project.
+ * @param {string} projectDir - The root directory of the project.
+ * @return {Promise<CheckResult>} The result.
+ */
+export async function checkGeneratedFiles(
+  paths: { modelPattern: string; typesPath: string; schemaPath: string },
+  projectDir: string
+): Promise<CheckResult> {
+  const name = 'generated';
+  const hint = 'Run weaver generate';
+  const generated = [paths.typesPath, paths.schemaPath];
+  const missing = generated.filter(
+    (file) => !fs.existsSync(path.resolve(projectDir, file))
+  );
+  if (missing.length > 0) {
+    return {
+      name,
+      status: 'fail',
+      message: `Missing: ${missing.join(', ')}`,
+      hint
+    };
+  }
+
+  const models = await glob(paths.modelPattern, {
+    cwd: projectDir,
+    absolute: true
+  });
+  const newestModel = Math.max(0, ...models.map(modifiedAt));
+  const stale = generated.filter(
+    (file) => modifiedAt(path.resolve(projectDir, file)) < newestModel
+  );
+  return stale.length > 0
+    ? {
+        name,
+        status: 'warn',
+        message: `Older than a model file: ${stale.join(', ')}`,
+        hint
+      }
+    : {
+        name,
+        status: 'pass',
+        message: `Types and Prisma schema newer than the ${models.length} model files`
+      };
+}
+
+/**
+ * Checks that the skill files of the agent directories match the project's `@appweaver/skill`.
+ *
+ * @param {string} projectDir - The root directory of the project.
+ * @param {Object} [skill] - The installed `@appweaver/skill`, `undefined` when the project lacks it.
+ * @return {CheckResult} The result.
+ */
+export function checkSkill(
+  projectDir: string,
+  skill?: {
+    AGENT_DIRS: readonly string[];
+    SKILL_NAME: string;
+    skillDir(): string;
+  }
+): CheckResult {
+  const name = 'skill';
+  const skillName = skill?.SKILL_NAME ?? 'appweaver';
+  const agentDirs = (
+    skill?.AGENT_DIRS ?? ['.claude', '.agents', '.github', '.junie']
+  ).filter((dir) =>
+    fs.existsSync(path.join(projectDir, dir, 'skills', skillName))
+  );
+  if (agentDirs.length === 0) {
+    return { name, status: 'pass', message: 'No agent skill directory' };
+  }
+  if (!skill) {
+    return {
+      name,
+      status: 'warn',
+      message: `Skill files in ${agentDirs.join(', ')} without the @appweaver/skill package`,
+      hint: 'Run npm install --save-dev @appweaver/skill, then weaver skill sync'
+    };
+  }
+
+  const expected = readText(path.join(skill.skillDir(), 'SKILL.md'));
+  const outdated = agentDirs.filter(
+    (dir) =>
+      readText(path.join(projectDir, dir, 'skills', skillName, 'SKILL.md')) !==
+      expected
+  );
+  return outdated.length > 0
+    ? {
+        name,
+        status: 'warn',
+        message: `Skill files differing from @appweaver/skill: ${outdated.join(', ')}`,
+        hint: 'Run weaver skill sync'
+      }
+    : {
+        name,
+        status: 'pass',
+        message: `Skill files up to date in ${agentDirs.join(', ')}`
+      };
+}
+
+/**
+ * Formats the results as the lines `weaver doctor` prints.
+ *
+ * @param {CheckResult[]} results - The results.
+ * @return {string[]} The lines.
+ */
+export function formatCheckResults(results: CheckResult[]): string[] {
+  const marks: Record<CheckStatus, string> = {
+    pass: 'ok  ',
+    warn: 'warn',
+    fail: 'FAIL'
+  };
+  const width = Math.max(0, ...results.map((result) => result.name.length));
+  return results.flatMap((result) => [
+    `${marks[result.status]}  ${result.name.padEnd(width)}  ${result.message}`,
+    ...(result.hint && result.status !== 'pass'
+      ? [`      ${' '.repeat(width)}  -> ${result.hint}`]
+      : [])
+  ]);
+}
+
+/** The version of a package installed for a project, looked up in the `node_modules` of its directory and its
+ * parents like Node resolves it, so a hoisted or workspace install is found. */
+function installedVersion(projectDir: string, pkg: string): string | undefined {
+  let dir = path.resolve(projectDir);
+  for (;;) {
+    const version = readJson(
+      path.join(dir, 'node_modules', pkg, 'package.json')
+    )?.version as string | undefined;
+    const parent = path.dirname(dir);
+    if (version || parent === dir) {
+      return version;
+    }
+    dir = parent;
+  }
+}
+
+function readJson(file: string): Record<string, any> | undefined {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+function readText(file: string): string | undefined {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
+function modifiedAt(file: string): number {
+  try {
+    return fs.statSync(file).mtimeMs;
+  } catch {
+    return 0;
+  }
+}

@@ -1,10 +1,17 @@
 jest.mock('../../run/run-task', () => ({
   listTasks: jest.fn(async () => 'Tasks:'),
+  listTaskEntries: jest.fn(async () => ({ tasks: [], failed: [] })),
   runTask: jest.fn(async () => 3)
 }));
 
 import { Command } from 'commander';
-import { TaskError, listTasks, runCommand, runTask } from '../../run';
+import {
+  TaskError,
+  listTaskEntries,
+  listTasks,
+  runCommand,
+  runTask
+} from '../../run';
 
 /** Parses the arguments of `weaver run`, resolving the exit code. */
 async function weaverRun(...args: string[]): Promise<number> {
@@ -37,6 +44,18 @@ describe('run-command', () => {
       expect(await weaverRun()).toBe(0);
       expect(listTasks).toHaveBeenCalled();
       expect(log).toHaveBeenCalledWith('Tasks:');
+    });
+
+    test('lists the tasks as JSON with --json', async () => {
+      expect(await weaverRun('--json')).toBe(0);
+      expect(listTaskEntries).toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith('{"tasks":[],"failed":[]}');
+    });
+
+    test('passes --json after the task on to the task', async () => {
+      expect(await weaverRun('report', '--json')).toBe(3);
+      expect(runTask).toHaveBeenCalledWith('report', ['--json']);
+      expect(listTaskEntries).not.toHaveBeenCalled();
     });
 
     test('runs a task named list', async () => {

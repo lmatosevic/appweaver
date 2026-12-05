@@ -2,8 +2,12 @@
 
 > **Status**: draft for review, refined phase by phase. **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of
 > section 3. **Released since**: v2.10.1 (`main` at `b57cfe1`), phase 1a.
-> **Revision 25**: phase 5 done (`v3/phase-5-modules`): V3-MCP-01, V3-CLIENT-01..03 and the rest of V3-QA-01, merged
+> **Revision 27**: phase 7 done (`v3/phase-7-docs`): V3-DOC-01, V3-DOC-02, V3-DOC-04 (run: the new skill adopted) and V3-DOC-05, with
+> phase 6 merged.
+> **Revision 26**: phase 5 done (`v3/phase-5-modules`): V3-MCP-01, V3-CLIENT-01..03 and the rest of V3-QA-01, merged
 > into `v3/phase-6-performance`.
+> **Revision 25**: phase 7 started on `v3/phase-7-docs` (V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04 done, V3-DOC-02
+> in part; V3-DOC-01, V3-DOC-04 and V3-DOC-05 open), with the sizes of section 6.
 > **Revision 24**: phases 2, 3 and 4 done (`v3/phase-2-toolchain`, `v3/phase-3-conventions`, `v3/phase-4-data-model`),
 > each phase merged into the next; the results of each CR are recorded in its phase below. Phase 6 started on
 > `v3/phase-6-performance` and done there (V3-PERF-03 to V3-PERF-10, V3-SAMPLE-02), with the measurements of section 6.
@@ -108,7 +112,7 @@ Every phase runs in three stages, each ending with a review:
 **Change request format**
 
 | Field      | Content                                                                 |
-|------------|-------------------------------------------------------------------------|
+| ---------- | ----------------------------------------------------------------------- |
 | ID         | `V3-<AREA>-<nn>`, e.g. `V3-DATA-03`                                     |
 | Problem    | What is wrong or missing, with the evidence (section 3 or `file:line`)  |
 | Proposal   | The change, and the alternatives considered                             |
@@ -140,6 +144,7 @@ scenarios it touches rerun, docs.appweaver.co updated.
 
   When a phase merges into `main`, the next pull request is retargeted to `main` and its branch rebased onto it; a
   change asked in the review of an earlier phase is made on its branch and the later branches are rebased.
+
 - **Releasing**: the Release workflow is run by hand, so `main` holds the merged phases unreleased; it is run once,
   after the last phase (section 10), and the `feat!` commits make it 3.0.0. No release is
   run between two phases.
@@ -159,7 +164,7 @@ scenarios it touches rerun, docs.appweaver.co updated.
 ### E1. Build and test baseline
 
 | Measure                                | Result                                                 |
-|----------------------------------------|--------------------------------------------------------|
+| -------------------------------------- | ------------------------------------------------------ |
 | `npm ci`                               | 34 s                                                   |
 | `npm run build` (TypeScript 5.9.3)     | 15 s, of which `tsc -b packages` 13.6 s                |
 | `npm test` (Jest 30 + SWC, coverage)   | 60 s; 312 suites, 4,872 tests (5 skipped), all passing |
@@ -175,7 +180,7 @@ routes never answers, except in `queryCached`. `find` reads a random post.
 **100k posts, one connection (the latency of a single request)**
 
 | Scenario                                             | Req/s | p50    | p97.5  |
-|------------------------------------------------------|-------|--------|--------|
+| ---------------------------------------------------- | ----- | ------ | ------ |
 | `find` by ID                                         | 188   | 4 ms   | 10 ms  |
 | `query`, first page, with the total count            | 15    | 64 ms  | 112 ms |
 | `query`, first page, `totalCount: false`             | 175   | 4 ms   | 12 ms  |
@@ -189,7 +194,7 @@ routes never answers, except in `queryCached`. `find` reads a random post.
 **20 connections**
 
 | Scenario                  | 10k: req/s, p50, p99 | 100k: req/s, p50, p99    |
-|---------------------------|----------------------|--------------------------|
+| ------------------------- | -------------------- | ------------------------ |
 | `find`                    | 299, 59 ms, 147 ms   | 281, 64 ms, 129 ms       |
 | `query` with the count    | 97, 190 ms, 424 ms   | 14, 1,119 ms, 3,983 ms   |
 | `query` without the count | 277, 64 ms, 137 ms   | 211, 66 ms, 153 ms       |
@@ -220,7 +225,7 @@ routes never answers, except in `queryCached`. `find` reads a random post.
 ### E3. CPU profile of the query path (10k posts, `query` with and without the count)
 
 | Share of the samples | Where                                                                                                                                                                                                                              |
-|----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 33%                  | SQLite I/O (`performIO` of the adapter 26.8%, `prepare` 4.8%, better-sqlite3)                                                                                                                                                      |
 | 17%                  | Idle                                                                                                                                                                                                                               |
 | 10.6%                | `@prisma/client` (the query compiler and interpreter)                                                                                                                                                                              |
@@ -235,7 +240,7 @@ cost, and it is avoidable: the projection plan of a model can be compiled once.
 ### E4. Audit log overhead (`cms-api`, which also audits the reads; 10 connections, 8 s, 100k posts)
 
 | Scenario | Audit off: req/s, p99 | Audit on: req/s, p99 | Difference                |
-|----------|-----------------------|----------------------|---------------------------|
+| -------- | --------------------- | -------------------- | ------------------------- |
 | `find`   | 299, 60 ms            | 240, 108 ms          | -20% throughput, p99 x1.8 |
 | `query`  | 362, 51 ms            | 250, 90 ms           | -31% throughput, p99 x1.8 |
 | `create` | 251, 66 ms            | 204, 118 ms          | -19% throughput, p99 x1.8 |
@@ -247,7 +252,7 @@ with the audit on, so the variance is high; the real target is measured on Postg
 ### E5. Idle cost and memory
 
 | Measure                                        | Result                                                                                                                     |
-|------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | RSS after startup                              | 443 MB                                                                                                                     |
 | Heap used / total after startup                | 119 MB / 289 MB                                                                                                            |
 | Heap and RSS of the packages alone (`require`) | 32 MB / 120 MB (`@appweaver/common` takes 285 ms to load)                                                                  |
@@ -261,7 +266,7 @@ snapshot in phase 6.
 ### E6. TypeScript 6 and 7
 
 | Run                                       | Result                                                                                                                                                |
-|-------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript 6.0.3, `tsc --noEmit`          | 1 error: `baseUrl` is deprecated (TS5101)                                                                                                             |
 | TypeScript 7.0.2, `tsc --noEmit`          | 3.3 s (TS 5.9: 11.8 s), after 3 config changes: remove `baseUrl`, list `types` explicitly (`["node", "jest", "bun"]`), set `typeRoots`; then 2 errors |
 | TypeScript 7.0.2, `tsc -b packages`       | 2.9 s (TS 5.9: 13.6 s, x4.7), the same errors plus `moduleResolution: node10` removed (`packages/client/tsconfig.cjs.json`)                           |
@@ -277,7 +282,7 @@ typescript-eslint 8.74 (`typescript >=4.8.4 <6.1.0`, or the 7.1 beta through `@t
 ### E7. Vitest instead of Jest
 
 | Run                                               | Result                                                                                                                                                                                                             |
-|---------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Usage of Jest APIs in tests                       | `jest.fn` 447, `jest.spyOn` 151, `jest.mock` 72, `jest.requireActual` 55, `jest.resetModules` 34, `jest.isolateModules` 4                                                                                          |
 | Vitest 5.1.1, `core` only, `globalThis.jest = vi` | 567 / 570 pass; 7.4 s isolated (Jest: 4.0 s), 2.4 s with `isolate: false`                                                                                                                                          |
 | The 3 failures                                    | the framework `require()`s provider and module files at runtime (`common/utils/module-util.ts`), which Vitest does not transform                                                                                   |
@@ -287,7 +292,7 @@ typescript-eslint 8.74 (`typescript >=4.8.4 <6.1.0`, or the 7.1 beta through `@t
 ### E8. Generated client (`sample/movies-api-bun/client/generated/movies-client.ts`, 7,425 lines)
 
 | Part                                                                | Lines | Share |
-|---------------------------------------------------------------------|-------|-------|
+| ------------------------------------------------------------------- | ----- | ----- |
 | `paths` (from `openapi-typescript`)                                 | 3,117 | 42%   |
 | Exported aliases (`GenreQueryFilter`, `GenreSingle`, ... 136 types) | 3,372 | 45%   |
 | `components`                                                        | 753   | 10%   |
@@ -317,7 +322,7 @@ origin string, and CORS stopped matching at all.
 ### E11. Security probes (anonymous requests to the running sample)
 
 | Probe                                                                         | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|-------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /api/posts/query` with no credentials                                   | returns `Draft` posts with their `content`: the public routes of the reference sample have no read restriction                                                                                                                                                                                                                                                                                                                                                                                                          |
 | The same response                                                             | carries `createdById` and the `updatedAt`, `createdAt` and `createdById` of the author                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Filter `author.passwordHash` (a `hidden` field)                               | rejected (`VALIDATION_FAILED`), correct                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -328,7 +333,7 @@ origin string, and CORS stopped matching at all.
 ### E12. Ecosystem status (npm registry and specifications, 2026-11-24)
 
 | Item                   | Status                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-|------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript             | `latest` 7.0.2 (2026-07-08), 6.0.3 (2026-04-16), `beta` 7.1.0-beta                                                                                                                                                                                                                                                                                                                                                                                |
 | Prisma                 | **8.0.0-rc.35** carries the `latest` tag of `prisma` (2026-11-23), `@prisma/client` `latest` is 7.10.1. GA was expected in October 2026 and slipped. Needs Node 22.18+ and TypeScript 5.9+; `.take`/`.skip` become `.limit`/`.offset`, the legacy `@db.*` attributes are removed, the date types change, each RC ships an upgrade recipe. Our surface: 5 `take`/`skip`, 9 `@db.*` in the schema generator, 29 raw SQL calls, 5 Prisma error codes |
 | Vitest                 | 5.1.1                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -341,7 +346,7 @@ origin string, and CORS stopped matching at all.
 ### E13. Sizes and debt
 
 | Package    | Lines  | Comment lines | `any` | Largest file                                        |
-|------------|--------|---------------|-------|-----------------------------------------------------|
+| ---------- | ------ | ------------- | ----- | --------------------------------------------------- |
 | `data`     | 17,594 | 18%           | 211   | `resource/resource-service.ts` (1,723)              |
 | `web`      | 14,252 | 14%           | 69    | `security/two-factor/two-factor-service.ts` (1,111) |
 | `common`   | 9,790  | 32%           | 58    | `utils/geo-util.ts` (720)                           |
@@ -369,7 +374,7 @@ Config units, counted: ~40 time keys in integer milliseconds, 7 in integer secon
 applied, then `prisma migrate dev` run again with no change of the schema:
 
 | Object created by the hand-written SQL                                                  | Next `migrate dev`                                                       |
-|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `CREATE EXTENSION pg_trgm`                                                              | kept                                                                     |
 | Expression index `ON "Post" (lower("title"))`                                           | kept                                                                     |
 | Partial index `ON "Post" ("id") WHERE "status" = 'Published'`                           | kept                                                                     |
@@ -388,7 +393,7 @@ whatever it can model (columns, indexes on columns) and the schema does not decl
   `ALTER COLUMN "search" DROP DEFAULT`, which PostgreSQL refuses (`column "search" ... is a generated column`), so
   `migrate dev` fails. Declared as `Unsupported("tsvector")? @default(dbgenerated("<expression>"))` with the expression
   exactly as PostgreSQL normalizes it (`to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) ||
-  COALESCE(body, ''::text)))`): kept, no diff. Workable, but the string must match the database's rendering exactly.
+COALESCE(body, ''::text)))`): kept, no diff. Workable, but the string must match the database's rendering exactly.
 
 **Prisma 8.0.0-rc.35** (scaffolded with `prisma orm init --target postgres`):
 
@@ -421,7 +426,7 @@ options, and a per-route `compress` route option (`false` or an object merged ov
 Measured with autocannon in the same process (20 connections, 5 s), so the numbers are relative:
 
 | JSON payload       | Encoding           | Bytes   | Req/s  | p99   | Event loop delay p99 |
-|--------------------|--------------------|---------|--------|-------|----------------------|
+| ------------------ | ------------------ | ------- | ------ | ----- | -------------------- |
 | 2 KB (3 items)     | none               | 2,216   | 50,614 | 1 ms  | 1.6 ms               |
 |                    | gzip (synchronous) | 235     | 19,964 | 5 ms  | 5.3 ms               |
 |                    | gzip, streams only | 235     | 5,406  | 15 ms | 5.6 ms               |
@@ -449,7 +454,7 @@ Every finding is confirmed (C) by a test or a measurement of section 3, or read 
 high, medium, low, or a design or performance finding.
 
 | #   | Finding                                                                                                                                                                                                                                                                                                                                        | Kind                 | Sev.            | Evidence          | CR                                                                              |
-|-----|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------|-----------------|-------------------|---------------------------------------------------------------------------------|
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | --------------- | ----------------- | ------------------------------------------------------------------------------- |
 | F1  | Unbounded filters and a 100 MB JSON body: one anonymous request freezes the server                                                                                                                                                                                                                                                             | Security             | High            | C, E11            | V3-SEC-01                                                                       |
 | F2  | A field omitted by a relation's `output.omit` can still be filtered on: an oracle                                                                                                                                                                                                                                                              | Security             | High            | C, E11            | V3-SEC-02                                                                       |
 | F3  | The response cache replays per-request headers (CORS origin)                                                                                                                                                                                                                                                                                   | Bug                  | Medium          | C, E10            | V3-SEC-03                                                                       |
@@ -586,8 +591,14 @@ export default extendModel('ApiKey', {
   indexes: [{ fields: ['label'] }],
   read: { omit: ['createdById'] }
 });
-export const apiKeyService = extendService('ApiKey', { afterCreate: async (key) => { /* ... */ } });
-export const apiKeyRoutes = extendRoutes('ApiKey', { defaults: { roles: ['Admin', 'User'] } });
+export const apiKeyService = extendService('ApiKey', {
+  afterCreate: async (key) => {
+    /* ... */
+  }
+});
+export const apiKeyRoutes = extendRoutes('ApiKey', {
+  defaults: { roles: ['Admin', 'User'] }
+});
 ```
 
 - Merge field by field: an extension adds fields and overrides the options of existing ones; it cannot remove a field
@@ -624,10 +635,10 @@ other way: every framework model ships its model, service, policy and routes; th
 createRoutes({
   modelName: 'Post',
   path: '/posts',
-  actions: ['find', 'query', 'create', 'update', 'delete', 'export'],  // REST; default: 'crud'
+  actions: ['find', 'query', 'create', 'update', 'delete', 'export'], // REST; default: 'crud'
   find: { public: true },
-  events: { actions: ['create', 'update'] },                          // none unless listed
-  mcp: { actions: ['find', 'query'], view: 'public' }                  // none unless listed
+  events: { actions: ['create', 'update'] }, // none unless listed
+  mcp: { actions: ['find', 'query'], view: 'public' } // none unless listed
 });
 ```
 
@@ -642,7 +653,7 @@ createRoutes({
 ### D5. Secure and realistic defaults — **decided, the table below**
 
 | Key                                           | Today                     | v3                                                                                                                                                                                                         | Why       |
-|-----------------------------------------------|---------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|
+| --------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | Audit fields in responses                     | shown                     | shown (decided, revision 16); left out where a response should not carry them: per model (`read.omit`, as the framework's `Role` does), per view (`read.audit: false`, D1) or per relation (`output.omit`) | F10       |
 | `security.jwt.expiresIn` / `refreshExpiresIn` | 7 d / 60 d                | 15 min / 30 d, refresh rotation with reuse detection (decided: short-lived tokens refreshed regularly)                                                                                                     | F11       |
 | `security.jwt.autoGenerateKeys`               | `true`                    | `true` in `dev` and `test` only; otherwise fail at startup without keys or a secret                                                                                                                        | F6        |
@@ -939,7 +950,7 @@ file changed after it was applied fails `weaver migrate` (like a seeder's checks
 - `weaver migrate`: the Prisma migrations, then the SQL migrations, then `setupDatabase`.
   `--dry-run` lists the pending SQL files with their content.
 - `weaver migration new <name> --sql [--database <type>]` scaffolds a file; `weaver migration new <name>
-  --create-only` creates a Prisma migration to edit (option A).
+--create-only` creates a Prisma migration to edit (option A).
 - `weaver test setup`, `weaver test reset` and `weaver migration reset` apply them after the reset, so the tests and a
   reset database have them.
 - Module packages ship theirs (`sql` of the manifest), applied before the application's, each tracked under its module
@@ -982,7 +993,7 @@ config, the routes and the errors while the code says `twoFactor` (`TwoFactorSer
 one with its new name):
 
 | Today                                                                                                         | v3                                                                                                                                        |
-|---------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Model key `geo: { location: { type: 'point' } }`                                                              | `spatial: { location: { type: 'point' } }` (decided, revision 10)                                                                         |
 | `GeoConfig`, `GeoField`, `GeoFieldType`, `GeoFilterOperators`, `GeoConditionSchema`, `GeoColumns`, `GeoModel` | `SpatialConfig`, `SpatialField`, `SpatialFieldType`, `SpatialFilterOperators`, `SpatialConditionSchema`, `SpatialColumns`, `SpatialModel` |
 | `geoColumns`, `geoFieldSchema`, `geoStorage`, `geoDistance`, `geoModelOf`, `hasGeo`                           | `spatialColumns`, `spatialFieldSchema`, `spatialStorage`, `spatialDistance`, `spatialModelOf`, `hasSpatialFields`                         |
@@ -1030,7 +1041,7 @@ microseconds, which is faster than handing them to any thread.
 **Config** (`server.compression`, sizes with the `Size` type of D11):
 
 | Key                  | Default                       | Meaning                                                                                                                      |
-|----------------------|-------------------------------|------------------------------------------------------------------------------------------------------------------------------|
+| -------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`            | `true`                        | Off when a reverse proxy or a CDN compresses already (documented)                                                            |
 | `threshold`          | `'1KB'`                       | Smaller responses are sent as they are                                                                                       |
 | `encodings`          | `['zstd', 'gzip']`            | In the server's order of preference, among those the client accepts; `br` and `deflate` opt-in (brotli is half as fast, E15) |
@@ -1045,12 +1056,14 @@ The compressible content types are the plugin's (`mime-db`), so images, videos a
 ```ts
 createRoutes({
   modelName: 'Post',
-  defaults: { compress: { threshold: '4KB' } },   // every route of the model
-  export: { compress: true },                     // the CSV export, streamed and compressed in the thread pool
+  defaults: { compress: { threshold: '4KB' } }, // every route of the model
+  export: { compress: true }, // the CSV export, streamed and compressed in the thread pool
   find: { compress: false }
 });
 
-registerRoute((router) => router.get('/report', { config: { compress: false } }, handler));
+registerRoute((router) =>
+  router.get('/report', { config: { compress: false } }, handler)
+);
 ```
 
 `RouteConfig` gets the option, `registerRoute` and the resource routes map it onto the `compress` route option the plugin
@@ -1079,7 +1092,7 @@ CSV export streamed), the config examples, the skill and a load scenario with co
 ### D21. Other decisions
 
 | Topic                             | Decision                                                                                                                                   |
-|-----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | OAuth2 providers as one record    | **Rejected**: nine near-identical sections, but each carries its URLs and defaults; churn without gain                                     |
 | Merging the small driver packages | **Rejected**: each isolates a heavy dependency (`sharp`, `nodemailer`, ...)                                                                |
 | Node engine                       | Keep `>= 24.7`                                                                                                                             |
@@ -1094,7 +1107,7 @@ CSV export streamed), the config examples, the skill and a load scenario with co
 ## 6. Phases and stages
 
 | Phase | Name                         | Output                                                                 | Gate                                           |
-|-------|------------------------------|------------------------------------------------------------------------|------------------------------------------------|
+| ----- | ---------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
 | 0     | Preparation                  | Migration guide, load-test harness, baselines                          | Baselines of every sample recorded             |
 | 1     | Security fixes and audit     | 2.10.1 (released) for F1-F4, F7, F9; per-module findings               | Register reviewed, CRs ordered                 |
 | 2     | Toolchain and platform       | `noImplicitAny`, `tsx`, tooling package, TypeBox 1, skill package      | CI green, samples and scaffolds build          |
@@ -1114,7 +1127,7 @@ to 8 is merged before phase 2, so nothing is written twice against the old toolc
 ### Phase 0: Preparation (no behavior change)
 
 | Step | CR         | Work                                                                                                                                                                                                                                                |
-|------|------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1  | V3-PROC-01 | The stacked phase branches and pull requests (section 2); no change to `release.config.js`                                                                                                                                                          |
 | 0.2  | V3-PROC-02 | `MIGRATION-v3.md` skeleton, one section per breaking CR                                                                                                                                                                                             |
 | 0.3  | V3-PERF-01 | `tools/load/`: the seeder (10k, 100k, 1M rows per model shape), the scenarios of E2, autocannon, a JSON report; the `load`, `probe` and `load-summary` operations of `npm run samples:manage`, the definitions in the samples (`test/load/load.js`) |
@@ -1151,7 +1164,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 ##### `cms-api` (sqlite, node)
 
 | Scenario                | 10k, 20 conn.: req/s, p50, p99 | 100k, 1 conn.: req/s, p50, p99 | 100k, 20 conn.: req/s, p50, p99 |
-|-------------------------|--------------------------------|--------------------------------|---------------------------------|
+| ----------------------- | ------------------------------ | ------------------------------ | ------------------------------- |
 | `find`                  | 594.4, 29 ms, 67 ms            | 314.2, 2 ms, 16 ms             | 599, 28 ms, 71 ms               |
 | `query-count`           | 114.3, 166 ms, 280 ms          | 10.4, 98 ms, 127 ms            | 8.2, 1664 ms, 6927 ms           |
 | `query`                 | 194.6, 95 ms, 186 ms           | 145.2, 6 ms, 17 ms             | 201.3, 91 ms, 184 ms            |
@@ -1165,7 +1178,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 ##### `helpdesk-api` (mysql, node)
 
 | Scenario            | 10k, 20 conn.: req/s, p50, p99 | 100k, 1 conn.: req/s, p50, p99 | 100k, 20 conn.: req/s, p50, p99 |
-|---------------------|--------------------------------|--------------------------------|---------------------------------|
+| ------------------- | ------------------------------ | ------------------------------ | ------------------------------- |
 | `find`              | 567.2, 34 ms, 58 ms            | 370.1, 2 ms, 6 ms              | 801.1, 24 ms, 44 ms             |
 | `query-count`       | 173, 110 ms, 180 ms            | 17.9, 52 ms, 86 ms             | 71.7, 276 ms, 367 ms            |
 | `query`             | 199.7, 95 ms, 163 ms           | 22.4, 41 ms, 63 ms             | 89.6, 212 ms, 403 ms            |
@@ -1178,7 +1191,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 ##### `hr-api` (sqlserver, node)
 
 | Scenario            | 10k, 20 conn.: req/s, p50, p99 | 100k, 1 conn.: req/s, p50, p99 | 100k, 20 conn.: req/s, p50, p99 |
-|---------------------|--------------------------------|--------------------------------|---------------------------------|
+| ------------------- | ------------------------------ | ------------------------------ | ------------------------------- |
 | `find`              | 198.4, 94 ms, 239 ms           | 129, 7 ms, 16 ms               | 245.2, 78 ms, 127 ms            |
 | `query-count`       | 112.9, 171 ms, 253 ms          | 21.6, 44 ms, 68 ms             | 69.6, 286 ms, 421 ms            |
 | `query`             | 120.8, 161 ms, 250 ms          | 89, 10 ms, 18 ms               | 112.9, 168 ms, 252 ms           |
@@ -1191,7 +1204,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 ##### `inbox-processor` (sqlite, node)
 
 | Scenario            | 10k, 20 conn.: req/s, p50, p99 | 100k, 1 conn.: req/s, p50, p99 | 100k, 20 conn.: req/s, p50, p99  |
-|---------------------|--------------------------------|--------------------------------|----------------------------------|
+| ------------------- | ------------------------------ | ------------------------------ | -------------------------------- |
 | `find`              | 2,237, 7 ms, 22 ms             | 1,717.4, 0 ms, 1 ms            | 2,369.5, 7 ms, 18 ms             |
 | `query-count`       | 272.4, 69 ms, 149 ms           | 31.1, 31 ms, 47 ms             | 34.5, 532 ms, 3998 ms            |
 | `query`             | 357, 51 ms, 122 ms             | 57, 16 ms, 27 ms               | 59, 301 ms, 2234 ms              |
@@ -1204,7 +1217,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 ##### `movies-api-bun` (sqlite (libsql), bun)
 
 | Scenario                | 10k, 20 conn.: req/s, p50, p99 | 100k, 1 conn.: req/s, p50, p99 | 100k, 20 conn.: req/s, p50, p99 |
-|-------------------------|--------------------------------|--------------------------------|---------------------------------|
+| ----------------------- | ------------------------------ | ------------------------------ | ------------------------------- |
 | `find`                  | 630, 29 ms, 56 ms              | 546.6, 1 ms, 5 ms              | 614.3, 30 ms, 64 ms             |
 | `query-count`           | 80.1, 241 ms, 336 ms           | 15.3, 64 ms, 87 ms             | 13.8, 1438 ms, 1510 ms          |
 | `query`                 | 107.8, 176 ms, 314 ms          | 19.5, 50 ms, 73 ms             | 16.7, 1025 ms, 2420 ms          |
@@ -1218,7 +1231,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 ##### `vehicle-tracking-api` (postgresql, node)
 
 | Scenario            | 10k, 20 conn.: req/s, p50, p99 | 100k, 1 conn.: req/s, p50, p99 | 100k, 20 conn.: req/s, p50, p99 |
-|---------------------|--------------------------------|--------------------------------|---------------------------------|
+| ------------------- | ------------------------------ | ------------------------------ | ------------------------------- |
 | `find`              | 1,044.3, 17 ms, 36 ms          | 397.2, 2 ms, 5 ms              | 892.3, 21 ms, 37 ms             |
 | `query-count`       | 243.7, 79 ms, 125 ms           | 21.6, 45 ms, 57 ms             | 62.1, 314 ms, 461 ms            |
 | `query`             | 302.9, 62 ms, 109 ms           | 37.1, 25 ms, 34 ms             | 73.1, 265 ms, 439 ms            |
@@ -1232,7 +1245,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 ##### `webshop-api` (postgresql, node)
 
 | Scenario            | 10k, 20 conn.: req/s, p50, p99 | 100k, 1 conn.: req/s, p50, p99 | 100k, 20 conn.: req/s, p50, p99 |
-|---------------------|--------------------------------|--------------------------------|---------------------------------|
+| ------------------- | ------------------------------ | ------------------------------ | ------------------------------- |
 | `find`              | 646.2, 29 ms, 58 ms            | 204, 4 ms, 8 ms                | 825.3, 23 ms, 39 ms             |
 | `query-count`       | 246, 78 ms, 143 ms             | 23.4, 40 ms, 73 ms             | 91.6, 217 ms, 298 ms            |
 | `query`             | 333.8, 57 ms, 100 ms           | 133.7, 7 ms, 12 ms             | 294.2, 64 ms, 138 ms            |
@@ -1243,7 +1256,7 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
 | `aggregate-year`    | 213.6, 90 ms, 141 ms           | 9.2, 107 ms, 144 ms            | 38, 528 ms, 688 ms              |
 
 | Sample                 | Ready | RSS / heap after startup | Wake-ups in 60 s of idle (by origin)                 | Soak: heap, RSS                   |
-|------------------------|-------|--------------------------|------------------------------------------------------|-----------------------------------|
+| ---------------------- | ----- | ------------------------ | ---------------------------------------------------- | --------------------------------- |
 | `cms-api`              | 2.8 s | 448 MB / 118 MB          | 13 (bullmq 10, node 2, cron 1)                       | 113 MB → 121 MB, 651 MB → 1398 MB |
 | `helpdesk-api`         | 2.3 s | 346 MB / 83 MB           | 102360 (@appweaver/core 102238, mariadb 120, node 2) | 79 MB → 82 MB, 494 MB → 837 MB    |
 | `hr-api`               | 2.3 s | 403 MB / 100 MB          | 52766 (@appweaver/core 52745, tarn 19, node 2)       | 98 MB → 146 MB, 577 MB → 1080 MB  |
@@ -1272,7 +1285,6 @@ The numbers of `cms-api` differ from E2: since 2.10.1 its anonymous reads see th
   doubles under the soak (a high-water mark), the heap grows by 2 to 8 MB, except `hr-api` (98 → 146 MB in 60 s),
   to follow up with a longer soak in phase 6.
 
-
 ### Phase 1: Security fixes and audit
 
 **Stage 1a: patches for 2.10.x** (P0, released before any v3 work lands). **Released in v2.10.1**: the
@@ -1283,7 +1295,7 @@ commits, merged as `bed401b`), with `@fastify/static` 10.1.12 (`1af4c5a`) and th
 at 100k posts:
 
 | Probe (E2, E10, E11)                                | 2.10.0                         | The branch                                                                                   |
-|-----------------------------------------------------|--------------------------------|----------------------------------------------------------------------------------------------|
+| --------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
 | 7.9 MB filter of 300k conditions                    | server frozen 19.5 s, then 500 | `400 RESOURCE_FILTER_TOO_COMPLEX` in 0.16 s, others served at once                           |
 | 12 MB JSON body                                     | parsed                         | `413` in 3 ms                                                                                |
 | Filter or sort on `author.email` (relation-omitted) | an oracle (103,666 vs 0)       | `400`                                                                                        |
@@ -1298,7 +1310,7 @@ F37 is left to phase 3, and V3-BUG-01 became a fix rather than a warning: `defin
 name, the loader was what kept the other definition.
 
 | CR           | Fix                                                                                                                                                                                                                                 |
-|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | V3-SEC-01    | Filter limits (`maxConditions`, `maxDepth`, `maxListValues`) with a `400 RESOURCE_FILTER_TOO_COMPLEX`; a JSON body limit separate from the upload limit (keeping `100M` for multipart in 2.x); `data` reading a web key fixed (F37) |
 | V3-SEC-02    | The filter and sort schemas of a relation leave out the fields of its `output.omit`                                                                                                                                                 |
 | V3-SEC-03    | The cache stores an allow list of headers                                                                                                                                                                                           |
@@ -1335,7 +1347,7 @@ register (section 4) and become CRs. Specific items:
 **Stage 1b: done** on `v3/phase-1-review` (pull request into `v3/phase-0-preparation`), one commit per CR:
 
 | CR          | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-|-------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | V3-SEC-05   | F8 confirmed and fixed: every provider reports `emailVerified` (Google, Apple, LinkedIn and custom issuers by their claims, GitLab by `confirmed_at`, GitHub, Facebook and X always, Microsoft never); a provider account links to a user without a password only by a verified address (`403 OAUTH2_EMAIL_UNVERIFIED`), and a sign-in marks the email verified only when the provider did. Breaking for the `extractUserInfo` of an application's own provider (`MIGRATION-v3.md` 18)                                                                                                                                                                                                                                         |
 | V3-SEC-07a  | F47 fixed: every uploaded file but a PDF served with a sandboxing CSP; the `Content-Disposition` of the files and the CSV export built per RFC 6266                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | V3-SEC-07b  | F48 fixed: the avatar fetched over HTTPS only, never from a local host or a private address literal, through at most 3 checked redirects (the token never sent to a redirect), within 10 s and 5 MB, a raster image only; F54 left for phase 5                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -1351,7 +1363,7 @@ register (section 4) and become CRs. Specific items:
 The checklist, item by item (R: read in the code, T: covered by a test):
 
 | Item                                                                                                                                                                              | Result                                 |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | Counts and aggregates honor `readRestrictions` (`queryConditions` of every read)                                                                                                  | OK (R)                                 |
 | An included relation honors the policy of its model                                                                                                                               | F57 → V3-DATA-12 (phase 4, with views) |
 | Input: JSON bodies (`secure-json-parse` of Fastify), `_like` matched in memory without a regular expression (no ReDoS)                                                            | OK (R)                                 |
@@ -1382,11 +1394,12 @@ The checklist, item by item (R: read in the code, T: covered by a test):
 ### Phase 2: Toolchain and platform
 
 | Step | CR  | Work |
-|------|-----|------|
+| ---- | --- | ---- |
+
 **Entry**: phase 1 closed. TypeScript 5.9, Prisma on the latest 7.x.
 
 | Step | CR         | Work                                                                                                                                      |        |                                     |
-|------|------------|-------------------------------------------------------------------------------------------------------------------------------------------|--------|-------------------------------------|
+| ---- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------- |
 | 2.1  | V3-TOOL-02 | Tool check on the TypeScript 7.1 beta: typescript-eslint, `openapi-typescript`, `typebox-codegen`, madge (D12); its result kept v3 on 5.9 |        |                                     |
 | 2.2  | V3-TOOL-01 | Decorator flags removed, `noImplicitAny: true` (108 fixes), on TypeScript 5.9                                                             |        |                                     |
 | 2.3  | V3-TOOL-03 | `ts-node` replaced by `tsx` in `cli/utils/loader-util.ts`                                                                                 |        |                                     |
@@ -1401,7 +1414,7 @@ sample and every scaffold combination building and passing its e2e tests on its 
 **Implementation** on `v3/phase-2-toolchain` (pull request into `v3/phase-1-review`), one commit per CR:
 
 | CR         | Result                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-|------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | V3-TOOL-02 | The tool check on `7.1.0-beta` below: typescript-eslint, `openapi-typescript`, madge and `typebox-codegen` are not ready for it, so v3 stays on 5.9 (revision 22)                                                                                                                                                                                                                                                                      |
 | V3-TOOL-01 | The decorator flags removed and `noImplicitAny` on (the symbol marks typed as `ResourceMarks`), for the monorepo, the samples and the scaffolds; `MIGRATION-v3.md` 2. The 7.1 beta was built and tested in this phase, then reverted with its config changes (revision 22)                                                                                                                                                             |
 | V3-TOOL-03 | `tsx` (its CommonJS `register`) loads the models of `weaver generate`; the output of `cms-api` and `webshop-api` unchanged                                                                                                                                                                                                                                                                                                             |
@@ -1413,7 +1426,7 @@ sample and every scaffold combination building and passing its e2e tests on its 
 The tool check (V3-TOOL-02, D12), kept as the evidence of revision 22:
 
 | Tool                      | On TypeScript 7.1.0-beta                                                                                                                                                                                                                                                         |
-|---------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | typescript-eslint 8.74    | The classic backend needs `typescript <6.1`: it runs on the 5.9 copy (the root, the nested one of `@appweaver/tooling`). Its tsgo backend is experimental and needs TypeScript 6.0 beside `@typescript/native`                                                                   |
 | `openapi-typescript` 7.13 | Needs the compiler API (`ts.factory`, the printer): `@appweaver/client` keeps `typescript` 5.9.3 as its dependency, nested in a project on 7.1. TypeScript 7 rejects its CommonJS declarations (`export =` beside named exports), so the client types its values by the ESM ones |
 | `typebox-codegen` 0.11    | `ModelToTypeScript` runs without the compiler API (checked with 7.1 at the root of a project); replaced in V3-TOOL-06 anyway                                                                                                                                                     |
@@ -1438,7 +1451,7 @@ under ESLint 10 72 s.
 `~kind`, the `Type.Is*` guards, `typebox/format` and `typebox/compile`, `Type.Date` is gone. The implementation:
 
 | Change                   | How                                                                                                                                                                                                                                                                                                                                                                                                     |
-|--------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Type.Composite`         | `Composite` of `@appweaver/common`: `Type.Evaluate(Type.Intersect(...))` rebuilt with the given options only, as 0.34 did                                                                                                                                                                                                                                                                               |
 | The keywords of a schema | `SchemaNode` (`TSchema & Record<string, any>`) and `schemaNode()` of `@appweaver/common`, typed where the framework reads them; no module augmentation of TypeBox                                                                                                                                                                                                                                       |
 | `Type.Module`            | TypeBox 1 inlines every reference a module can resolve, which would inline every model into every other in the OpenAPI document and the serializers. `linkSchemas` of `@appweaver/common` keeps the 0.34 shape (`{ $defs, $ref }`, the references kept) and evaluates the `Omit`, `Pick`, `Partial` and `Required` of a reference, which TypeBox 1 defers; `removeComputedKeywords` is no longer needed |
@@ -1460,7 +1473,7 @@ its first requests): its timeout is raised.
 ### Phase 3: Conventions and defaults
 
 | Step | CR           | Work                                                                                       |
-|------|--------------|--------------------------------------------------------------------------------------------|
+| ---- | ------------ | ------------------------------------------------------------------------------------------ |
 | 3.1  | V3-CONV-01   | `Duration` and `Size` types on every duration and size key, the units out of the key names |
 | 3.2  | V3-CONV-02   | `actions` on REST, events and MCP; the bulk flags removed; `weaver routes`                 |
 | 3.3  | V3-CONV-03   | The maintenance job registry, locks, `maintenance.*`, batched deletes                      |
@@ -1477,7 +1490,7 @@ its first requests): its timeout is raised.
 Deviations from the steps above:
 
 | CR         | Deviation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | V3-CONV-02 | `weaver routes` (V3-CLI-01) landed with it, reading the routes the server registered (`HttpServer.routes()`)                                                                                                                                                                                                                                                                                                                                                                                                  |
 | V3-CONV-04 | The refresh tokens carry an ID used once through a lock of the `Memory` provider, a reused one signing its user out (`AUTH_REFRESH_TOKEN_REUSED`); `registerPasswordCheck` adds the breached password check of the application, no HIBP client in the framework                                                                                                                                                                                                                                               |
 | V3-CONV-07 | The periods are split by a `CASE` over their starts (two levels, groups of the square root of the periods), not by a date truncation per database: it keeps the periods of any start, month and DST included, and runs the same on the four databases. A `where` is compiled to SQL for the scalar conditions; a relation, JSON or list filter falls back to one Prisma aggregation per period. `step` and `safeIncrement` gave way to `interval` (`'1d'`), `resource.aggregateMaxPeriods` bounds the periods |
@@ -1492,19 +1505,19 @@ two-factor and query end-to-end tests of `cms-api`.
 Each item starts with an RFC section in this file (the API, the merge and composition rules, the generated types, the
 OpenAPI output, the migration), approved before its code.
 
-| Step | CR         | Work                                                                                                                                                       |                                     |
-|------|------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|
-| 4.1  | V3-DATA-01 | `extendModel`, `extendService`, `extendPolicy`, `extendRoutes`; duplicates fail                                                                            |                                     |
-| 4.2  | V3-DATA-02 | Views: model, routes (registry keyed by model and view), policies, relations, MCP, events, export, filters limited to the view, generated types and client |                                     |
-| 4.3  | V3-DATA-03 | `increment` / `decrement` write operations                                                                                                                 |                                     |
-| 4.4  | V3-DATA-04 | Framework models: optional audit routes, the ApiKey policy without `user!`                                                                                 |                                     |
-| 4.5  | V3-DATA-05 | Audit off the hot path (D8)                                                                                                                                |                                     |
-| 4.6  | V3-WEB-01  | Cache scopes (D7)                                                                                                                                          |                                     |
-| 4.7  | V3-WEB-02  | Forced 2FA lifecycle (D6)                                                                                                                                  |                                     |
-| 4.7b | V3-WEB-03  | Remembered 2FA devices (D6b), with V3-WEB-02                                                                                                               |                                     |
-| 4.8  | V3-DATA-07 | SQL migration layer (D22), with `weaver migrate`, `weaver test setup                                                                                       | reset` and `weaver migration reset` |
-| 4.9  | V3-DATA-08 | Index options and generated fields in the model (D22 C), after V3-DATA-07                                                                                  |                                     |
-| 4.10 | V3-WEB-04  | Response compression (D24): `server.compression`, the `compress` route option, the exclusions                                                              |                                     |
+| Step | CR         | Work                                                                                                                                                       |                                   |
+| ---- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 4.1  | V3-DATA-01 | `extendModel`, `extendService`, `extendPolicy`, `extendRoutes`; duplicates fail                                                                            |                                   |
+| 4.2  | V3-DATA-02 | Views: model, routes (registry keyed by model and view), policies, relations, MCP, events, export, filters limited to the view, generated types and client |                                   |
+| 4.3  | V3-DATA-03 | `increment` / `decrement` write operations                                                                                                                 |                                   |
+| 4.4  | V3-DATA-04 | Framework models: optional audit routes, the ApiKey policy without `user!`                                                                                 |                                   |
+| 4.5  | V3-DATA-05 | Audit off the hot path (D8)                                                                                                                                |                                   |
+| 4.6  | V3-WEB-01  | Cache scopes (D7)                                                                                                                                          |                                   |
+| 4.7  | V3-WEB-02  | Forced 2FA lifecycle (D6)                                                                                                                                  |                                   |
+| 4.7b | V3-WEB-03  | Remembered 2FA devices (D6b), with V3-WEB-02                                                                                                               |                                   |
+| 4.8  | V3-DATA-07 | SQL migration layer (D22), with `weaver migrate`, `weaver test setup                                                                                       | reset`and`weaver migration reset` |
+| 4.9  | V3-DATA-08 | Index options and generated fields in the model (D22 C), after V3-DATA-07                                                                                  |                                   |
+| 4.10 | V3-WEB-04  | Response compression (D24): `server.compression`, the `compress` route option, the exclusions                                                              |                                   |
 
 **Gate 4**: `cms-api` rewritten on views and `extend*` as the showcase; the samples and the scaffolds on the new APIs.
 
@@ -1512,7 +1525,7 @@ OpenAPI output, the migration), approved before its code.
 item's RFC is the API it shipped with, recorded here; the deviations from the decisions are marked.
 
 | CR         | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-|------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | V3-WEB-04  | `@fastify/compress` 9.3.0, `server.compression` (`enabled`, `threshold`, `encodings`, `levels`, `syncThreshold`, `respectNoTransform`), the `compress` route option of `createRoutes` and `registerRoute`; the routes under `security.routePrefix` and `security.account.routePrefix`, the MCP OAuth routes, the MCP endpoint and the realtime routes uncompressed; the request bodies never decompressed. `threshold` and `syncThreshold` are size strings until V3-CONV-01                                                                                                                                                                                                 |
 | V3-DATA-04 | `audit.routes.enabled` (off) and `audit.routes.roles` (`Admin`): read-only `/audit-logs` and `/audit-changes` (`find`, `query`), with the service and the append-only policy of the models; the ApiKey policy denies an anonymous call instead of `user!`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | V3-DATA-06 | A call outside of an auth context (neither a request nor `runAs`) is the application's own and skips the policies, `isSystemCall()` of core; `runTestsAsAnonymous()` of `@appweaver/testing` for the tests of the policies; `cms-api` drops its request scope check. `MIGRATION-v3.md` 14                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1542,7 +1555,7 @@ ticked.
 phase 1b first:
 
 | CR           | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | V3-CORE-01   | `JobResults.wait` bounded by `queue.waitTimeout` (30 s) or its `timeout` option, the subscription included, failing with the new `QUEUE_JOB_TIMEOUT` (504); a subscription that never came is attempted again by the next call                                                                                                                                                                                                                                                                                                                                                                                                |
 | V3-CLI-07    | `weaver run <task>` leaves the framework logs to `log.level` and `log.levels`; the other commands and the task list stay silent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | V3-WEB-05    | The database security store writes a failed validation only over the state it read (its expiration moved back a millisecond as the version) and validates again over a concurrent one; the memory store validates under a lock of the `Memory`. Every wrong code of parallel guesses is counted                                                                                                                                                                                                                                                                                                                               |
@@ -1557,7 +1570,7 @@ phase 1b first:
 ### Phase 6: Performance
 
 | Step | CR         | Work                                                                                       | Target (SQLite 100k unless noted)                               |
-|------|------------|--------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| ---- | ---------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
 | 6.1  | V3-PERF-03 | Projection compiled once per model and view, one pass per record                           | `projectVirtualFields` out of the top 20 functions              |
 | 6.2  | V3-PERF-04 | The find+count `$transaction` measured and dropped where it only adds cost; bounded count  | `query` with count < 15 ms                                      |
 | 6.3  | V3-PERF-05 | Full-text search mode; relation filter SQL and the indexes of implicit many-to-many tables | text search < 20 ms with FTS                                    |
@@ -1573,23 +1586,23 @@ phase 1b first:
 a 4 vCPU container (Node 24.22.3, SQLite through `better-sqlite3`, a local Redis 7 and PostgreSQL 16, no Docker), so the
 absolute numbers differ from the phase 0 machine; the comparisons below are runs of the same container.
 
-| CR                                               | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|--------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| V3-PERF-03                                       | A projection plan per model (its virtual values, its relation and file fields), compiled on first use and keyed by the linked schema; one pass per record replaces the soft delete pass and the virtual pass (`projectReadRecord`, `hideDeletedRelations` removed). A post with an author, a category and two tags: 5.4-6.0 µs down to 1.6 µs a record (micro-benchmark, 100 records a page). The nested records are projected before the virtual fields of their parent. The CPU profile of the target is left to the views (V3-DATA-02), which change the plan again                                                                                                                                                  |
-| V3-PERF-04                                       | Measured at 100k posts: the batch `$transaction` around the page and the count costs 0.1 ms on PostgreSQL against two parallel queries, and nothing beyond the noise on SQLite, so it stays (the page and the count stay consistent). The real cost was the bounded count: Prisma orders a count with a `take` by id, so SQLite read every match and sorted it (139 ms); counted in the order of the page, it stops at the limit along the index of the sort (23 ms; 2 ms either way on PostgreSQL). `query-count`: 6.3 → 34.6 req/s (1 connection), 4.8 → 38 (20). **Miss**: the target of 15 ms; the scenario's `title <> random` filter reads every row it counts (27 ms p50), the same count without it takes 18 ms |
-| V3-PERF-06                                       | The probe of `cms-api` (60 s idle): 0 wake-ups from the framework, against 60 from the audit flush in E5 (V3-DATA-05 starts its timer with the first entry). The 13 left are BullMQ's lock renewal (8, every `lockRenewTime / 2`, always on), its stalled check (2), the cron job of the sample (1) and Node (2): BullMQ internals needed for the recovery of a stalled job, not changed. The bounded collections review is left to the module reviews of phase 5                                                                                                                                                                                                                                                       |
-| V3-PERF-07                                       | `server.requestTimeout` (60 s, `0` for none) on the `handlerTimeout` of Fastify 5.12, answering `503 REQUEST_TIMEOUT` and aborting `request.signal`; `server.transferTimeout` (an hour) for the file downloads, uploads, exports and static files; the `timeout` route option. The work is not cancelled (Prisma takes no signal, a SQLite query blocks until it ends), which the new "SQLite in production" section of `skill/references/database.md` explains with the numbers of `cms-api`. `MIGRATION-v3.md` 20                                                                                                                                                                                                     |
-| V3-PERF-10                                       | The miss of a cached route compresses the payload once in the negotiated encoding and stores it with the entry; the first hit in another encoding stores a variant under its own key (ending like the entry's, so the invalidation removes it), bound to the entry by an ID and expiring with it. `query-cached-gzip` (new scenario): 719 req/s against 845 uncompressed with 1 connection (-15%, both under 1 ms p50), 1,443 against 1,444 with 20: within the budget under load                                                                                                                                                                                                                                       |
-| Found                                            | The bot check of the auth routes replaced their `4xx`/`5xx` responses instead of merging them: `/auth/login` documented neither `AUTH_INVALID_CREDENTIALS` nor `AUTH_PASSWORD_DISABLED` (fixed, its own commit). The client of `movies-api-bun` is regenerated, with the v3 changes so far                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| V3-PERF-05                                       | `textSearch: { mode: 'fts', fields, language }`: the words of a `searchText` (letters and digits, each a prefix) matched with the full-text index of the database (an FTS5 table kept by triggers on SQLite, a GIN index of the `tsvector` on PostgreSQL, `FULLTEXT` on MySQL, the full-text index of the primary key on SQL Server), set up at the start and by `weaver migrate`, the `resource.textSearchMaxMatches` (1,000) most relevant kept. `query-text-search` (the posts of `cms-api` on it): 5.3 → 124.9 req/s, 184 → 7 ms p50, 19 ms p99 (1 conn.); 4.2 → 190.3 req/s (20). Tested on SQLite, PostgreSQL 16 and MariaDB 11.4; SQL Server only by its SQL (its image has no full-text search). The implicit many-to-many tables already have their indexes (`_AB_unique`, `_B_index`): `query-relation-filter` 83.9 req/s, 10 ms p50 |
-| V3-PERF-08                                       | The idle heap of `cms-api` broken down (`probe --soak --keep-snapshots`, grouped by `summarizeSnapshot`): 39 MB of strings (the sources of the modules, the 4.3 MB base64 of the Prisma query compiler), 36 MB of plain objects, 18 MB of code. The duplicate found: every `registerRoute` built an Ajv instance on its temporary server, every model schema compiled in it and its 1.6 MB pool key kept for the life of the process (5 in `cms-api`); the temporary server now has no-op compilers, the routes being compiled by the server they are copied to. Idle heap 138 → 130 MB, RSS 258 → 243 MB. **Missed**: the -30% target; what is left is the libraries (Prisma, Fastify, BullMQ) and the schemas the routes need, an application with more `registerRoute` files saving more |
-| V3-PERF-09                                       | Every sample at 10k rows on its own database (Docker Compose, `--setup --teardown`, 1 and 20 connections, 5 s), 0 errors and 0 non-2xx in all of them; the reports are in `reports/load` and the budgets in the table below. Only `cms-api` has a phase 0 baseline (E2), its comparison is the table above; the other samples start their budgets here. Their database and Redis ports are read from `DB_PORT` and `REDIS_PORT`, so the run goes beside a local PostgreSQL or Redis |
-| V3-SAMPLE-02                                     | The scenarios of every sample run the queries of its policies: no case like F41 (a policy query without an index). The slowest at one connection are bounded by the database, not a missing index: the deep page of SQL Server (`OFFSET`, 86 ms), the `contains` text search of SQL Server and PostgreSQL (66 ms, 43 ms, the `fts` mode of V3-PERF-05 being opt-in) and the counts of 10k rows (19 to 42 ms). `query-cached` equals `query` in `helpdesk-api` and `vehicle-tracking-api`, whose list routes declare no cache |
+| CR           | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V3-PERF-03   | A projection plan per model (its virtual values, its relation and file fields), compiled on first use and keyed by the linked schema; one pass per record replaces the soft delete pass and the virtual pass (`projectReadRecord`, `hideDeletedRelations` removed). A post with an author, a category and two tags: 5.4-6.0 µs down to 1.6 µs a record (micro-benchmark, 100 records a page). The nested records are projected before the virtual fields of their parent. The CPU profile of the target is left to the views (V3-DATA-02), which change the plan again                                                                                                                                                                                                                                                                         |
+| V3-PERF-04   | Measured at 100k posts: the batch `$transaction` around the page and the count costs 0.1 ms on PostgreSQL against two parallel queries, and nothing beyond the noise on SQLite, so it stays (the page and the count stay consistent). The real cost was the bounded count: Prisma orders a count with a `take` by id, so SQLite read every match and sorted it (139 ms); counted in the order of the page, it stops at the limit along the index of the sort (23 ms; 2 ms either way on PostgreSQL). `query-count`: 6.3 → 34.6 req/s (1 connection), 4.8 → 38 (20). **Miss**: the target of 15 ms; the scenario's `title <> random` filter reads every row it counts (27 ms p50), the same count without it takes 18 ms                                                                                                                        |
+| V3-PERF-06   | The probe of `cms-api` (60 s idle): 0 wake-ups from the framework, against 60 from the audit flush in E5 (V3-DATA-05 starts its timer with the first entry). The 13 left are BullMQ's lock renewal (8, every `lockRenewTime / 2`, always on), its stalled check (2), the cron job of the sample (1) and Node (2): BullMQ internals needed for the recovery of a stalled job, not changed. The bounded collections review is left to the module reviews of phase 5                                                                                                                                                                                                                                                                                                                                                                              |
+| V3-PERF-07   | `server.requestTimeout` (60 s, `0` for none) on the `handlerTimeout` of Fastify 5.12, answering `503 REQUEST_TIMEOUT` and aborting `request.signal`; `server.transferTimeout` (an hour) for the file downloads, uploads, exports and static files; the `timeout` route option. The work is not cancelled (Prisma takes no signal, a SQLite query blocks until it ends), which the new "SQLite in production" section of `skill/references/database.md` explains with the numbers of `cms-api`. `MIGRATION-v3.md` 20                                                                                                                                                                                                                                                                                                                            |
+| V3-PERF-10   | The miss of a cached route compresses the payload once in the negotiated encoding and stores it with the entry; the first hit in another encoding stores a variant under its own key (ending like the entry's, so the invalidation removes it), bound to the entry by an ID and expiring with it. `query-cached-gzip` (new scenario): 719 req/s against 845 uncompressed with 1 connection (-15%, both under 1 ms p50), 1,443 against 1,444 with 20: within the budget under load                                                                                                                                                                                                                                                                                                                                                              |
+| Found        | The bot check of the auth routes replaced their `4xx`/`5xx` responses instead of merging them: `/auth/login` documented neither `AUTH_INVALID_CREDENTIALS` nor `AUTH_PASSWORD_DISABLED` (fixed, its own commit). The client of `movies-api-bun` is regenerated, with the v3 changes so far                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| V3-PERF-05   | `textSearch: { mode: 'fts', fields, language }`: the words of a `searchText` (letters and digits, each a prefix) matched with the full-text index of the database (an FTS5 table kept by triggers on SQLite, a GIN index of the `tsvector` on PostgreSQL, `FULLTEXT` on MySQL, the full-text index of the primary key on SQL Server), set up at the start and by `weaver migrate`, the `resource.textSearchMaxMatches` (1,000) most relevant kept. `query-text-search` (the posts of `cms-api` on it): 5.3 → 124.9 req/s, 184 → 7 ms p50, 19 ms p99 (1 conn.); 4.2 → 190.3 req/s (20). Tested on SQLite, PostgreSQL 16 and MariaDB 11.4; SQL Server only by its SQL (its image has no full-text search). The implicit many-to-many tables already have their indexes (`_AB_unique`, `_B_index`): `query-relation-filter` 83.9 req/s, 10 ms p50 |
+| V3-PERF-08   | The idle heap of `cms-api` broken down (`probe --soak --keep-snapshots`, grouped by `summarizeSnapshot`): 39 MB of strings (the sources of the modules, the 4.3 MB base64 of the Prisma query compiler), 36 MB of plain objects, 18 MB of code. The duplicate found: every `registerRoute` built an Ajv instance on its temporary server, every model schema compiled in it and its 1.6 MB pool key kept for the life of the process (5 in `cms-api`); the temporary server now has no-op compilers, the routes being compiled by the server they are copied to. Idle heap 138 → 130 MB, RSS 258 → 243 MB. **Missed**: the -30% target; what is left is the libraries (Prisma, Fastify, BullMQ) and the schemas the routes need, an application with more `registerRoute` files saving more                                                    |
+| V3-PERF-09   | Every sample at 10k rows on its own database (Docker Compose, `--setup --teardown`, 1 and 20 connections, 5 s), 0 errors and 0 non-2xx in all of them; the reports are in `reports/load` and the budgets in the table below. Only `cms-api` has a phase 0 baseline (E2), its comparison is the table above; the other samples start their budgets here. Their database and Redis ports are read from `DB_PORT` and `REDIS_PORT`, so the run goes beside a local PostgreSQL or Redis                                                                                                                                                                                                                                                                                                                                                            |
+| V3-SAMPLE-02 | The scenarios of every sample run the queries of its policies: no case like F41 (a policy query without an index). The slowest at one connection are bounded by the database, not a missing index: the deep page of SQL Server (`OFFSET`, 86 ms), the `contains` text search of SQL Server and PostgreSQL (66 ms, 43 ms, the `fts` mode of V3-PERF-05 being opt-in) and the counts of 10k rows (19 to 42 ms). `query-cached` equals `query` in `helpdesk-api` and `vehicle-tracking-api`, whose list routes declare no cache                                                                                                                                                                                                                                                                                                                   |
 
 `cms-api` at 100k posts on the phase 6 code (`npm run samples:manage -- load cms-api -- --size 100k --connections 1,20`):
 
 | Scenario                | 1 conn.: req/s, p50, p99 | 20 conn.: req/s, p50, p99 | Phase 5 code, same container (1 conn., 20 conn. req/s) |
-|-------------------------|--------------------------|---------------------------|--------------------------------------------------------|
+| ----------------------- | ------------------------ | ------------------------- | ------------------------------------------------------ |
 | `find`                  | 333.2, 2 ms, 20 ms       | 514.4, 31 ms, 101 ms      | 318.4, 507.2                                           |
 | `query-count`           | 34.6, 27 ms, 44 ms       | 38, 481 ms, 1216 ms       | 6.3, 4.8                                               |
 | `query`                 | 157.7, 5 ms, 22 ms       | 192.8, 97 ms, 277 ms      | 154.5, 206.2                                           |
@@ -1611,27 +1624,41 @@ V3-CONV-07.
 Every sample at 10k rows, one connection: req/s and p50 per scenario. The budget of a scenario is 70% of its req/s
 here, the noise of two runs of the same container staying under 15%.
 
-| Sample (database)                    | find      | query     | query-count | query-deep-page | query-filter-sort | query-text-search | query-cached | aggregate-year | Other                                         |
-|--------------------------------------|-----------|-----------|-------------|-----------------|-------------------|-------------------|--------------|----------------|-----------------------------------------------|
-| `webshop-api` (PostgreSQL)           | 179, 5 ms | 106, 8 ms | 48, 19 ms   | 45, 22 ms       | 95, 9 ms          | 23, 43 ms         | 719, 1 ms    | 183, 4 ms      |                                               |
-| `helpdesk-api` (MySQL)               | 313, 2 ms | 72, 13 ms | 22, 42 ms   | 30, 32 ms       | 128, 7 ms         | 63, 14 ms         | 73, 13 ms    | 193, 4 ms      |                                               |
-| `hr-api` (SQL Server)                | 102, 8 ms | 64, 15 ms | 30, 32 ms   | 12, 86 ms       | 47, 20 ms         | 14, 66 ms         | 929, 0 ms    | 201, 4 ms      |                                               |
-| `inbox-processor` (SQLite)           | 1183, 0 ms | 244, 3 ms | 72, 12 ms  | 45, 22 ms       | 315, 2 ms         | 246, 3 ms         | 308, 2 ms    | 233, 3 ms      |                                               |
-| `movies-api-bun` (SQLite, libsql)    | 348, 2 ms | 63, 14 ms | 34, 26 ms   | 30, 32 ms       | 193, 4 ms         | 167, 5 ms         | 1272, 0 ms   | 253, 3 ms      | `query-relation-filter` 60, 14 ms             |
-| `vehicle-tracking-api` (PostGIS)     | 310, 2 ms | 65, 14 ms | 44, 21 ms   | 55, 17 ms       | 131, 6 ms         | -                 | 67, 13 ms    | 297, 2 ms      | `query-near` 93, 10 ms; `query-within-box` 138, 6 ms |
+| Sample (database)                 | find       | query     | query-count | query-deep-page | query-filter-sort | query-text-search | query-cached | aggregate-year | Other                                                |
+| --------------------------------- | ---------- | --------- | ----------- | --------------- | ----------------- | ----------------- | ------------ | -------------- | ---------------------------------------------------- |
+| `webshop-api` (PostgreSQL)        | 179, 5 ms  | 106, 8 ms | 48, 19 ms   | 45, 22 ms       | 95, 9 ms          | 23, 43 ms         | 719, 1 ms    | 183, 4 ms      |                                                      |
+| `helpdesk-api` (MySQL)            | 313, 2 ms  | 72, 13 ms | 22, 42 ms   | 30, 32 ms       | 128, 7 ms         | 63, 14 ms         | 73, 13 ms    | 193, 4 ms      |                                                      |
+| `hr-api` (SQL Server)             | 102, 8 ms  | 64, 15 ms | 30, 32 ms   | 12, 86 ms       | 47, 20 ms         | 14, 66 ms         | 929, 0 ms    | 201, 4 ms      |                                                      |
+| `inbox-processor` (SQLite)        | 1183, 0 ms | 244, 3 ms | 72, 12 ms   | 45, 22 ms       | 315, 2 ms         | 246, 3 ms         | 308, 2 ms    | 233, 3 ms      |                                                      |
+| `movies-api-bun` (SQLite, libsql) | 348, 2 ms  | 63, 14 ms | 34, 26 ms   | 30, 32 ms       | 193, 4 ms         | 167, 5 ms         | 1272, 0 ms   | 253, 3 ms      | `query-relation-filter` 60, 14 ms                    |
+| `vehicle-tracking-api` (PostGIS)  | 310, 2 ms  | 65, 14 ms | 44, 21 ms   | 55, 17 ms       | 131, 6 ms         | -                 | 67, 13 ms    | 297, 2 ms      | `query-near` 93, 10 ms; `query-within-box` 138, 6 ms |
 
 `reports-worker` has no server: its probe and its health listener are its scenario.
 
 ### Phase 7: AI workflow, docs and migration
 
 | Step | CR            | Work                                                                                                                                                                                                                             |
-|------|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 7.1  | V3-DOC-02     | `SKILL.md` < 5k tokens; the references split per module; `configuration.md` generated from the schema                                                                                                                            |
 | 7.2  | V3-DOC-03     | `AGENTS.md` < 8k tokens; details in `docs/contributing/*.md`                                                                                                                                                                     |
 | 7.3  | V3-DOC-04     | Agent benchmark: fixed tasks on a scaffolded project (a model with relations and routes, a view, a role and its policy, a maintenance job, a realtime channel, an MCP tool), counting turns, tokens and errors, before and after |
 | 7.4  | V3-CLI-02..04 | `weaver doctor`, `weaver resource new`, `--json` output                                                                                                                                                                          |
 | 7.5  | V3-DOC-05     | `MIGRATION-v3.md` complete: every breaking change with its before and after; `weaver upgrade` unchanged (versions and skill files)                                                                                               |
 | 7.6  | V3-DOC-01     | Comments cleanup, package by package                                                                                                                                                                                             |
+
+**Implementation** on `v3/phase-7-docs` (pull request into `v3/phase-6-performance`), one commit per CR. The sizes are
+in characters, a token taken as four.
+
+| CR        | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V3-DOC-03 | `AGENTS.md` from 120 KB (~30k tokens) to 17 KB (~4.4k): the build, test and style rules, and a digest of the rules every change follows (config keys, errors, drivers, telemetry, framework models, scaffolding, commits). The design of the packages, the CLI reference, the samples and the release process move unchanged to `docs/contributing/architecture.md`, `cli.md`, `samples.md` and `releasing.md`, read on demand                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| V3-CLI-04 | `--json` on every report command: `config print` (`{ environment, keys, errors }`), `config check` (`{ environment, valid, errors }`), `module list`, `run` without a task (`{ tasks, failed }`) and `doctor`; one line on stdout, the same exit code (`printJson` of `cli/utils/output-util.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| V3-CLI-02 | `weaver doctor [--no-database] [--json]`: the runtime, the `@appweaver/*` packages installed at one version, the `.env`, the config (creating the application), the generated types and Prisma schema against the model files, the pending migrations (`planMigrations`) and the skill files against `@appweaver/skill`; each `ok`, `warn` or `FAIL` with the command fixing it, exit 1 on a failure. Run on `cms-api`: every check passes but the missing `.env`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| V3-CLI-03 | `weaver resource new <name> [--service] [--policy] [--no-routes] [--dry-run]`: the model (one scalar) and the routes (the `Admin` role) in `<sourcePath>/resources/<name>/`, the service and the policy (an anonymous call reads no record) on demand; the files of a resource generated in `cms-api` pass `weaver generate` and `tsc`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| V3-DOC-02 | `SKILL.md` from 74 KB (~18k tokens) to 10 KB (~2.4k), an index (the layout, the workflow, the rules agents get wrong most, the reference of each task); its patterns and common tasks move unchanged to `references/patterns.md` and `references/workflow.md`. The type and default columns of `configuration.md` are generated from the schemas of the `defineConfig` sections (`tools/config-docs.js`, `npm run docs:config`), the descriptions kept as written for the agents; its first run corrected ~60 rows, and `npm run docs:config -- --check` in the CI fails on a row out of date or a key without one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| V3-DOC-05 | `MIGRATION-v3.md` complete: every breaking change of phases 2 to 6 with its before and after, and the upgrade in seven steps (`weaver upgrade`, `weaver generate`, `weaver migration new`, `weaver doctor`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| V3-DOC-04 | The benchmark: six fixed tasks on a project of `@appweaver/create` (`tools/agent-benchmark/tasks.js`: a model with relations and routes, a view, a role and its policy, a maintenance job, a realtime channel, an MCP tool), run by `tools/agent-benchmark/run.js` with the skill of a directory, counting the turns, the tokens (the cached ones included), the cost, the duration and the failed checks (`docs/contributing/agent-benchmark.md`); `--packages-dir` installs unreleased packages from their tarballs. Three rounds per side with Claude Code on the phase 7 packages, the skill of phase 6 (77 KB `SKILL.md`) against the one of phase 7 (10 KB index and references, with the gaps of a first round fixed: the auth routes at `/auth`, the creator-only policy, the build before the e2e tests), the four tasks adding no module (the realtime and MCP ones would install the published 2.x modules); two runs of each side lost to an interrupted worker were run again. Medians of turns before/after: model with relations and routes 36/27, view 21/22, role and policy 19/16, maintenance job 22/26. Totals of the 12 runs: before $10.43, 18.8M input tokens, 43 min, 12/12 checks passed; after $9.45, 16.3M, 32 min, 11/12 (one view failing `tsc --noEmit`). The new skill costs about 10% less, with the same success rate within the noise: it is adopted |
+| V3-DOC-01 | A scan of the package sources for the references the phases 2 to 6 made stale (`ts-node`, the TypeBox 0.x APIs, the renamed keys and fields, the 2.x versions): none left; the two `eslint-disable` lines without a reason got one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### Phase 8: Release — see section 10.
 
@@ -1765,11 +1792,13 @@ phase 1), V3-QA-02, V3-QA-03, V3-CLI-06. **Done in phase 2** (pull request of `v
 (the config cleanup, TypeScript staying 5.9), V3-TOOL-02, V3-TOOL-03, V3-TOOL-05, V3-TOOL-08, V3-SEC-06; V3-TOOL-06 open. **Done in phase 4** (`v3/phase-4-data-model`): V3-WEB-04, V3-DATA-04,
 V3-DATA-06, V3-DATA-03, V3-DATA-12, V3-WEB-01, V3-DATA-05, V3-DATA-01, V3-WEB-02. **Done in phase 5**
 (`v3/phase-5-modules`): V3-CORE-01, V3-CLI-07, V3-WEB-05, V3-WEB-06, V3-DATA-10, V3-MCP-01, V3-CLIENT-01..03,
-V3-QA-01 (the rest). **Done in phase 6** (`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-06, V3-PERF-07,
-V3-PERF-10, V3-PERF-05, V3-PERF-08 (its target missed, explained), V3-PERF-09, V3-SAMPLE-02. Effort: S < 1 day, M days, L a week, XL more.
+V3-QA-01 (the rest). **Done in phase 6** (`v3/phase-6-performance`): V3-PERF-03, V3-PERF-04, V3-PERF-05, V3-PERF-06,
+V3-PERF-07, V3-PERF-10, V3-PERF-08 (its target missed, explained), V3-PERF-09, V3-SAMPLE-02. **Done in phase 7**
+(`v3/phase-7-docs`): V3-DOC-03, V3-CLI-02, V3-CLI-03, V3-CLI-04, V3-DOC-02, V3-DOC-05, V3-DOC-01, V3-DOC-04 (the
+benchmark, run: the new skill adopted). Effort: S < 1 day, M days, L a week, XL more.
 
 | ID           | Title                                                                                                                                    | Phase  | Prio             | Effort | Breaking             |     |          |
-|--------------|------------------------------------------------------------------------------------------------------------------------------------------|--------|------------------|--------|----------------------|-----|----------|
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- | ------ | -------------------- | --- | -------- |
 | V3-PROC-01   | Stacked phase pull requests into `main` (section 2)                                                                                      | 0      | P1               | S      | No                   |     |          |
 | V3-PROC-02   | `MIGRATION-v3.md`                                                                                                                        | 0      | P1               | S      | No                   |     |          |
 | V3-PERF-01   | Load-test harness and baselines of every sample                                                                                          | 0      | P1               | M      | No                   |     |          |

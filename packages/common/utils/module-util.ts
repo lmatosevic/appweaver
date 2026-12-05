@@ -42,6 +42,7 @@ export function requireModule<T = any>(
   failOnError: boolean = false
 ): ValueOrError<T> {
   try {
+    // A path known only at runtime, loaded synchronously
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const exportedValue = require(sanitizePath(filePath));
     return { value: exportedValue, error: null };

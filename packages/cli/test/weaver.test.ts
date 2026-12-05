@@ -14,11 +14,13 @@ import { Command } from 'commander';
 import { cliConventionViolations } from '@appweaver/testing';
 import { buildCommand } from '../build';
 import { configCommand } from '../config';
+import { doctorCommand } from '../doctor';
 import { generateCommand } from '../generate';
 import { migrateCommand } from '../migrate';
 import { migrationCommand } from '../migration';
 import { moduleCommand } from '../module';
 import { openapiCommand } from '../openapi';
+import { resourceCommand } from '../resource';
 import { routesCommand } from '../routes';
 import { runCommand } from '../run';
 import { seedCommand } from '../seed';
@@ -34,6 +36,7 @@ function createProgram(): Command {
   for (const register of [
     buildCommand,
     configCommand,
+    doctorCommand,
     formatCommand,
     generateCommand,
     lintCommand,
@@ -41,6 +44,7 @@ function createProgram(): Command {
     migrationCommand,
     moduleCommand,
     openapiCommand,
+    resourceCommand,
     routesCommand,
     runCommand,
     seedCommand,
