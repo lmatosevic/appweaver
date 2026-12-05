@@ -129,6 +129,7 @@ export class MaintenanceService implements OnReady, OnDestroy {
     const memory = inject(Memory, false);
     const ranKey = `maintenance:${job.name}:ran`;
     const started = performance.now();
+    const startedAt = Date.now();
     try {
       if (window && memory && (await memory.get(ranKey)) !== null) {
         logger.debug({ job: job.name }, 'Maintenance job run elsewhere');
@@ -137,8 +138,10 @@ export class MaintenanceService implements OnReady, OnDestroy {
       const removed =
         (await job.run({ batchSize: maintenanceConfig.BATCH_SIZE, now })) ?? 0;
       const duration = Math.round(performance.now() - started);
-      if (window) {
-        await memory?.set(ranKey, now.toISOString(), window);
+      // The window counts from the start of the run, so a long run never outlives the next tick of its own instance
+      const remaining = (window ?? 0) - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await memory?.set(ranKey, now.toISOString(), remaining);
       }
       logger.info({ job: job.name, removed, duration }, 'Maintenance job run');
       return { job: job.name, ran: true, removed, duration };

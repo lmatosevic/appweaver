@@ -125,6 +125,21 @@ describe('maintenance-service', () => {
       }
     });
 
+    test('runs a long job on every interval, its run recorded from its start', async () => {
+      jest.useFakeTimers();
+      define(new InMemory(), Memory);
+      const run = jest.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        return 3;
+      });
+      defineMaintenanceJob({ name: 'tokens', schedule: '1h', run });
+
+      service.onReady();
+      await jest.advanceTimersByTimeAsync(3 * 3_600_000 + 5000);
+
+      expect(run).toHaveBeenCalledTimes(4);
+    });
+
     test('runs a job asked by name whatever ran it before, and refuses one that does not apply', async () => {
       define(new InMemory(), Memory);
       const run = job('tokens');
