@@ -25,6 +25,7 @@ import { isArray, isConstructor, isPlainObject } from './type-util';
 import { capitalize } from './string-util';
 import { TSchema } from 'typebox';
 import { SchemaNode } from './schema-util';
+import { parseDurationMs } from './unit-util';
 
 /**
  * Maps every resource model schema name suffix to the {@link ResourceModel}
@@ -460,7 +461,23 @@ export type ReferencingRelation = {
 export function hasSoftDelete(
   config?: Pick<ResourceModelConfig, 'softDelete'>
 ): boolean {
-  return config?.softDelete === true;
+  return !!config?.softDelete;
+}
+
+/**
+ * How long a model keeps its soft deleted records before the `softDeletePurge` maintenance job removes them.
+ *
+ * @param {ResourceModelConfig} [config] - The model configuration.
+ * @return {number | undefined} The milliseconds of its `softDelete.purgeAfter`, `undefined` when they are kept.
+ */
+export function softDeletePurgeAfter(
+  config?: Pick<ResourceModelConfig, 'softDelete'>
+): number | undefined {
+  const purgeAfter =
+    typeof config?.softDelete === 'object'
+      ? config.softDelete.purgeAfter
+      : undefined;
+  return purgeAfter === undefined ? undefined : parseDurationMs(purgeAfter);
 }
 
 /**

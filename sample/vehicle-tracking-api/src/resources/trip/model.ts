@@ -59,7 +59,7 @@ export default createModel({
       required: false
     }
   },
-  geo: {
+  spatial: {
     startPosition: {
       type: 'point'
     },

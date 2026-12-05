@@ -4,6 +4,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'Position',
   path: '/positions',
+  actions: ['crud', 'aggregate', 'export'],
   find: {
     cacheTTL: 300_000
   },

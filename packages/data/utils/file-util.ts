@@ -1,4 +1,6 @@
 import {
+  appConfig,
+  config,
   ConfigurationError,
   ErrorCode,
   FileField,
@@ -8,11 +10,10 @@ import {
   isString,
   normalizeStoragePath,
   parseDuration,
+  parseSize,
   replacePatternVariables,
   ResourceModel,
-  textToBytes,
-  appConfig,
-  config
+  textToBytes
 } from '@appweaver/common';
 import { storageConfig, injectPolicy } from '@appweaver/core';
 import { File } from '../types/generated';
@@ -40,7 +41,12 @@ export function fileVersioning(file?: FileField): FileVersioning | undefined {
 
   const options = file.versions ?? {};
   const maxAge = options.maxAge ?? fileVersionsConfig.MAX_AGE;
-  const seconds = maxAge ? parseDuration(maxAge) : undefined;
+  const seconds =
+    typeof maxAge === 'number'
+      ? maxAge / 1000
+      : maxAge
+        ? parseDuration(maxAge)
+        : undefined;
   if (maxAge && !seconds) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,
@@ -142,7 +148,7 @@ export function maxFileSize(fileConfig: FilesConfig): number {
     .filter((v) => v > 0);
 
   if (!sizes.length) {
-    return textToBytes(config.str('SERVER_BODY_MAX_SIZE', '100M'));
+    return parseSize(config.str('SERVER_BODY_MAX_SIZE', '100M')) ?? 0;
   }
 
   return Math.max(...sizes);

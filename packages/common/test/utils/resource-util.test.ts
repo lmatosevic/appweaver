@@ -1,6 +1,7 @@
 import { Type } from 'typebox';
 import {
   linkSchemas,
+  softDeletePurgeAfter,
   countFieldName,
   defaultScalarValue,
   extractResourceName,
@@ -406,12 +407,27 @@ describe('resource-util', () => {
   describe('hasSoftDelete', () => {
     test('detects a model with soft delete enabled', () => {
       expect(hasSoftDelete({ softDelete: true })).toBe(true);
+      expect(hasSoftDelete({ softDelete: { purgeAfter: '30d' } })).toBe(true);
     });
 
     test('returns false for a model without soft delete', () => {
       expect(hasSoftDelete({})).toBe(false);
       expect(hasSoftDelete({ softDelete: false })).toBe(false);
       expect(hasSoftDelete(undefined)).toBe(false);
+    });
+  });
+
+  describe('softDeletePurgeAfter', () => {
+    test('reads the purgeAfter of the soft delete in milliseconds', () => {
+      expect(softDeletePurgeAfter({ softDelete: { purgeAfter: '1d' } })).toBe(
+        86_400_000
+      );
+      expect(softDeletePurgeAfter({ softDelete: { purgeAfter: 500 } })).toBe(
+        500
+      );
+      expect(softDeletePurgeAfter({ softDelete: true })).toBeUndefined();
+      expect(softDeletePurgeAfter({ softDelete: {} })).toBeUndefined();
+      expect(softDeletePurgeAfter(undefined)).toBeUndefined();
     });
   });
 

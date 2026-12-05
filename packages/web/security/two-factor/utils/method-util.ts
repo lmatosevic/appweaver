@@ -29,7 +29,7 @@ export function effectiveTwoFactorMethods(
  * own.
  *
  * @param {AuthUser} authUser - The user, with their `twoFactorMethods`.
- * @return {boolean} Whether the sign-in issues the tokens of the `2fa` scope.
+ * @return {boolean} Whether the sign-in issues the tokens of the `twoFactor` scope.
  */
 export function isTwoFactorRequired(authUser: AuthUser): boolean {
   return effectiveTwoFactorMethods(authUser).length > 0;

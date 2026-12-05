@@ -4,14 +4,12 @@ import { Role, staff } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'SlaPolicy',
   path: '/sla-policies',
+  actions: ['crud'],
   find: {
     roles: staff
   },
   query: {
     roles: staff
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: [Role.Admin]
@@ -21,8 +19,5 @@ export default createRoutes({
   },
   delete: {
     roles: [Role.Admin]
-  },
-  export: {
-    exclude: true
   }
 });

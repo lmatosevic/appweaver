@@ -2,7 +2,7 @@ import {
   AccountError,
   appConfig,
   AuthError,
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthSource,
   AuthUser,
   createLogger,
@@ -41,7 +41,10 @@ import {
 import { AuthService } from '../auth-service';
 import { sendAccountEmail } from '../account/utils/account-email';
 import { sendAccountSms } from '../account/utils/account-sms';
-import { AuthOTTData, TwoFactorChallengeData } from '../../types/http-auth';
+import {
+  OneTimeTokenData,
+  TwoFactorChallengeData
+} from '../../types/http-auth';
 import {
   codeChallengeValidator,
   generateCode,
@@ -61,8 +64,8 @@ const logger = createLogger('security');
 
 /** The one-time token purposes of the framework a 2FA challenge never issues, so it cannot verify an email or reset
  * a password. */
-const reservedPurposes: string[] = Object.values(AuthOTTPurpose).filter(
-  (purpose) => purpose !== AuthOTTPurpose.Authentication
+const reservedPurposes: string[] = Object.values(OneTimeTokenPurpose).filter(
+  (purpose) => purpose !== OneTimeTokenPurpose.Authentication
 );
 
 /** The challenge method of the recovery codes, never a method a user enables. */
@@ -176,9 +179,9 @@ export class TwoFactorService {
    * the user signed in with, and the `locale` of the message.
    * @return {Promise<TwoFactorChallenge>} The challenge, with where the code was sent.
    * @throws {RequestError} `VALIDATION_FAILED` for a purpose reserved to the framework.
-   * @throws {AccountError} `ACCOUNT_2FA_METHOD_UNAVAILABLE` for a method this application does not offer,
-   * `ACCOUNT_2FA_METHOD_NOT_ENABLED` for one the user has not enabled, `ACCOUNT_PHONE_NOT_VERIFIED` for an SMS code
-   * without a verified phone number, and `ACCOUNT_2FA_METHOD_NOT_ENABLED` for the `Recovery` method of a user without
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE` for a method this application does not offer,
+   * `ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED` for one the user has not enabled, `ACCOUNT_PHONE_NOT_VERIFIED` for an SMS code
+   * without a verified phone number, and `ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED` for the `Recovery` method of a user without
    * an unused recovery code.
    */
   public async sendChallenge(
@@ -190,7 +193,7 @@ export class TwoFactorService {
       locale?: string;
     } = {}
   ): Promise<TwoFactorChallenge> {
-    const purpose = options.purpose ?? AuthOTTPurpose.Authentication;
+    const purpose = options.purpose ?? OneTimeTokenPurpose.Authentication;
     if (reservedPurposes.includes(purpose)) {
       throw new RequestError(
         ErrorCode.ValidationFailed,
@@ -217,13 +220,13 @@ export class TwoFactorService {
             (options.method ?? methods[0]) as TwoFactorMethodType | undefined
           );
 
-    const expiresIn = twoFactorConfig.OTT_TTL;
+    const expiresIn = twoFactorConfig.CHALLENGE_TTL;
     const code =
       method === 'Email' || method === 'Sms' ? generateCode() : undefined;
 
     const challengeId =
       await this._securityStore.generateOneTimeToken<TwoFactorChallengeData>(
-        AuthOTTPurpose.TwoFAVerification,
+        OneTimeTokenPurpose.TwoFactorVerification,
         {
           authUserId: authUser.id,
           method,
@@ -262,7 +265,7 @@ export class TwoFactorService {
    * @param {string} code - The code entered by the user.
    * @return {Promise<{ token: string; expiresIn: number }>} The one-time token, i.e. for `/exchange-token`.
    * @throws {AuthError} `AUTH_INVALID_TOKEN` for an expired challenge or the one of another user.
-   * @throws {AccountError} `ACCOUNT_2FA_CODE_INVALID` for a wrong code, `ACCOUNT_2FA_TOO_MANY_ATTEMPTS` for the last
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_CODE_INVALID` for a wrong code, `ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS` for the last
    * wrong code allowed, which revokes the challenge.
    */
   public async verifyChallenge(
@@ -282,7 +285,7 @@ export class TwoFactorService {
     const data =
       await this._securityStore.useOneTimeToken<TwoFactorChallengeData>(
         challengeId,
-        AuthOTTPurpose.TwoFAVerification,
+        OneTimeTokenPurpose.TwoFactorVerification,
         codeChallengeValidator(authUser.id, (challenge) => {
           if (challenge.method === RECOVERY) {
             return recoveryCodeId !== null;
@@ -306,16 +309,17 @@ export class TwoFactorService {
       await this.notifyRecoveryCodeUsed(authUser);
     }
 
-    const expiresIn = securityConfig.AUTH_OTT_TTL;
-    const token = await this._securityStore.generateOneTimeToken<AuthOTTData>(
-      data.purpose,
-      {
-        authUserId: authUser.id,
-        authSource: data.authSource,
-        twoFactorVerified: true
-      },
-      expiresIn
-    );
+    const expiresIn = securityConfig.EXCHANGE_TOKEN_TTL;
+    const token =
+      await this._securityStore.generateOneTimeToken<OneTimeTokenData>(
+        data.purpose,
+        {
+          authUserId: authUser.id,
+          authSource: data.authSource,
+          twoFactorVerified: true
+        },
+        expiresIn
+      );
 
     logger.debug(
       { id: authUser.id, method: data.method },
@@ -332,8 +336,8 @@ export class TwoFactorService {
    * @param {AuthUser} authUser - The user.
    * @param {TwoFactorMethodType} method - The `Email` or `Sms` method.
    * @return {Promise<TwoFactorMethodType[]>} The enabled methods of the user.
-   * @throws {AccountError} `ACCOUNT_2FA_METHOD_UNAVAILABLE` for a method this application does not offer or the
-   * `Totp` one, `ACCOUNT_2FA_METHOD_ALREADY_ENABLED` for an enabled one, `ACCOUNT_EMAIL_NOT_VERIFIED` or
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE` for a method this application does not offer or the
+   * `Totp` one, `ACCOUNT_TWO_FACTOR_METHOD_ALREADY_ENABLED` for an enabled one, `ACCOUNT_EMAIL_NOT_VERIFIED` or
    * `ACCOUNT_PHONE_NOT_VERIFIED` without the verified address or number.
    */
   public async enableMethod(
@@ -343,7 +347,7 @@ export class TwoFactorService {
     const method = type as TwoFactorMethodType;
     if (method === TwoFactorMethodType.Totp) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodUnavailable,
+        ErrorCode.AccountTwoFactorMethodUnavailable,
         'The TOTP method is enabled by its setup',
         { method, availableMethods: this.availableMethods() }
       );
@@ -352,7 +356,7 @@ export class TwoFactorService {
 
     if ((authUser.twoFactorMethods ?? []).includes(method)) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodAlreadyEnabled,
+        ErrorCode.AccountTwoFactorMethodAlreadyEnabled,
         `The 2FA method '${method}' is already enabled`,
         { method }
       );
@@ -383,7 +387,7 @@ export class TwoFactorService {
    *
    * @param {AuthUser} authUser - The user.
    * @return {Promise<TotpSetup>} The secret and its `otpauth://` URI.
-   * @throws {AccountError} `ACCOUNT_2FA_METHOD_UNAVAILABLE` if TOTP is not offered, `ACCOUNT_2FA_METHOD_ALREADY_ENABLED`
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE` if TOTP is not offered, `ACCOUNT_TWO_FACTOR_METHOD_ALREADY_ENABLED`
    * if it is enabled.
    */
   public async setupTotp(authUser: AuthUser): Promise<TotpSetup> {
@@ -392,7 +396,7 @@ export class TwoFactorService {
     const existing = await this.findMethod(authUser, TwoFactorMethodType.Totp);
     if (existing?.confirmedAt) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodAlreadyEnabled,
+        ErrorCode.AccountTwoFactorMethodAlreadyEnabled,
         `The 2FA method '${TwoFactorMethodType.Totp}' is already enabled`,
         { method: TwoFactorMethodType.Totp }
       );
@@ -435,7 +439,7 @@ export class TwoFactorService {
    * @param {string} code - The code of the authenticator app.
    * @return {Promise<TwoFactorMethodType[]>} The enabled methods of the user.
    * @throws {AuthError} `AUTH_INVALID_TOKEN` without a setup to confirm, or after its `totp.setupTtl`.
-   * @throws {AccountError} `ACCOUNT_2FA_METHOD_ALREADY_ENABLED` if TOTP is enabled, `ACCOUNT_2FA_CODE_INVALID` for a
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_METHOD_ALREADY_ENABLED` if TOTP is enabled, `ACCOUNT_TWO_FACTOR_CODE_INVALID` for a
    * wrong code.
    */
   public async confirmTotp(
@@ -447,7 +451,7 @@ export class TwoFactorService {
     const method = await this.findMethod(authUser, TwoFactorMethodType.Totp);
     if (method?.confirmedAt) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodAlreadyEnabled,
+        ErrorCode.AccountTwoFactorMethodAlreadyEnabled,
         `The 2FA method '${TwoFactorMethodType.Totp}' is already enabled`,
         { method: TwoFactorMethodType.Totp }
       );
@@ -468,7 +472,7 @@ export class TwoFactorService {
     const step = this.verifyTotpCode(method, code);
     if (step === null) {
       throw new AccountError(
-        ErrorCode.Account2FACodeInvalid,
+        ErrorCode.AccountTwoFactorCodeInvalid,
         'Invalid code provided',
         { attemptsLeft: twoFactorConfig.MAX_ATTEMPTS }
       );
@@ -492,7 +496,7 @@ export class TwoFactorService {
    * @param {AuthUser} authUser - The user.
    * @param {TwoFactorMethodType[]} methods - Every enabled method of the user, in the new order.
    * @return {Promise<TwoFactorMethodType[]>} The enabled methods of the user, in the new order.
-   * @throws {AccountError} `ACCOUNT_2FA_METHOD_NOT_ENABLED` unless the methods are the enabled ones of the user, each
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED` unless the methods are the enabled ones of the user, each
    * once.
    */
   public async orderMethods(
@@ -506,7 +510,7 @@ export class TwoFactorService {
       methods.some((method) => !enabled.includes(method as TwoFactorMethodType))
     ) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodNotEnabled,
+        ErrorCode.AccountTwoFactorMethodNotEnabled,
         'The order must list every enabled 2FA method once',
         { enabledMethods: enabled }
       );
@@ -535,7 +539,7 @@ export class TwoFactorService {
    * @return {Promise<TwoFactorMethodType[]>} The remaining methods of the user.
    * @throws {AuthError} `AUTH_PASSWORD_REQUIRED` without the password of a user who has one, `AUTH_INVALID_CREDENTIALS`
    * for a wrong one.
-   * @throws {AccountError} `ACCOUNT_2FA_METHOD_NOT_ENABLED` for a method the user has not enabled.
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED` for a method the user has not enabled.
    */
   public async disableMethod(
     authUser: AuthUser,
@@ -547,7 +551,7 @@ export class TwoFactorService {
     const row = await this.findMethod(authUser, method);
     if (!row?.confirmedAt) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodNotEnabled,
+        ErrorCode.AccountTwoFactorMethodNotEnabled,
         `The 2FA method '${method}' is not enabled`,
         { method, enabledMethods: authUser.twoFactorMethods ?? [] }
       );
@@ -575,8 +579,8 @@ export class TwoFactorService {
    * @return {Promise<RecoveryCodes>} The `recoveryCodes.count` new codes.
    * @throws {AuthError} `AUTH_PASSWORD_REQUIRED` without the password of a user who has one, `AUTH_INVALID_CREDENTIALS`
    * for a wrong one.
-   * @throws {AccountError} `ACCOUNT_2FA_METHOD_UNAVAILABLE` with the recovery codes disabled,
-   * `ACCOUNT_2FA_METHOD_NOT_ENABLED` for a user without a 2FA method.
+   * @throws {AccountError} `ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE` with the recovery codes disabled,
+   * `ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED` for a user without a 2FA method.
    */
   public async generateRecoveryCodes(
     authUser: AuthUser,
@@ -588,7 +592,7 @@ export class TwoFactorService {
     const methods = effectiveTwoFactorMethods(authUser);
     if (methods.length === 0) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodNotEnabled,
+        ErrorCode.AccountTwoFactorMethodNotEnabled,
         'The recovery codes need a 2FA method',
         { method: RECOVERY, enabledMethods: methods }
       );
@@ -713,7 +717,7 @@ export class TwoFactorService {
 
     if (unused === 0) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodNotEnabled,
+        ErrorCode.AccountTwoFactorMethodNotEnabled,
         'The user has no unused recovery code',
         {
           method: RECOVERY,
@@ -777,7 +781,7 @@ export class TwoFactorService {
 
     if (count === 0) {
       throw new AccountError(
-        ErrorCode.Account2FACodeInvalid,
+        ErrorCode.AccountTwoFactorCodeInvalid,
         'The code was already used',
         { attemptsLeft: 0 }
       );
@@ -844,7 +848,7 @@ export class TwoFactorService {
 
     if (!method || !methods.includes(method)) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodNotEnabled,
+        ErrorCode.AccountTwoFactorMethodNotEnabled,
         method
           ? `The 2FA method '${method}' is not enabled for the user`
           : 'The user has no 2FA method enabled',
@@ -862,7 +866,7 @@ export class TwoFactorService {
     const availableMethods = this.availableMethods();
     if (!availableMethods.includes(method as TwoFactorMethodType)) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodUnavailable,
+        ErrorCode.AccountTwoFactorMethodUnavailable,
         `The 2FA method '${method}' is not available`,
         { method, availableMethods }
       );
@@ -889,7 +893,7 @@ export class TwoFactorService {
     purpose: string,
     locale?: string
   ): Promise<void> {
-    const expiresInMinutes = Math.ceil(twoFactorConfig.OTT_TTL / 60_000);
+    const expiresInMinutes = Math.ceil(twoFactorConfig.CHALLENGE_TTL / 60_000);
 
     await sendAccountEmail(
       this._emailService!,
@@ -920,7 +924,7 @@ export class TwoFactorService {
         to: phone,
         template: 'sms/two-factor-code',
         code,
-        expiresInMinutes: Math.ceil(twoFactorConfig.OTT_TTL / 60_000),
+        expiresInMinutes: Math.ceil(twoFactorConfig.CHALLENGE_TTL / 60_000),
         locale
       },
       'sms.twoFactorCode'
@@ -979,7 +983,7 @@ export class TwoFactorService {
 
     if (count === 0) {
       throw new AccountError(
-        ErrorCode.Account2FACodeInvalid,
+        ErrorCode.AccountTwoFactorCodeInvalid,
         'The code was already used',
         { attemptsLeft: 0 }
       );
@@ -1085,7 +1089,7 @@ export class TwoFactorService {
       throw new AccountError(
         ErrorCode.AccountFeatureUnavailable,
         '2FA is not supported',
-        { feature: '2fa' }
+        { feature: 'twoFactor' }
       );
     }
     return this._methodService;
@@ -1095,7 +1099,7 @@ export class TwoFactorService {
   private recoveryCodeService(): TwoFactorRecoveryCodeResourceService {
     if (!this._recoveryCodeService || !recoveryCodesConfig.ENABLED) {
       throw new AccountError(
-        ErrorCode.Account2FAMethodUnavailable,
+        ErrorCode.AccountTwoFactorMethodUnavailable,
         'The recovery codes are not available',
         { method: RECOVERY, availableMethods: this.availableMethods() }
       );

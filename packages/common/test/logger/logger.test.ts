@@ -28,10 +28,10 @@ const defaultConfig: Config = {
   LOG_LEVELS: {},
   LOG_PRETTY: false,
   LOG_ROTATE: true,
-  LOG_ROTATE_SIZE: '100M',
-  LOG_ROTATE_MAX_SIZE: '5G',
+  LOG_ROTATE_SIZE: 100 * 1024 ** 2,
+  LOG_ROTATE_MAX_SIZE: 5 * 1024 ** 3,
   LOG_ROTATE_MAX_FILES: 1000,
-  LOG_ROTATE_INTERVAL: '1d',
+  LOG_ROTATE_INTERVAL: 86_400_000,
   LOG_ROTATE_COMPRESS: true,
   LOG_SYNC: false,
   TELEMETRY_ENABLED: true,
@@ -191,8 +191,8 @@ describe('logger', () => {
       expect(createStream).toHaveBeenCalledWith('appweaver.log', {
         path: LOG_PATH,
         interval: '1d',
-        size: '100M',
-        maxSize: '5G',
+        size: '104857600B',
+        maxSize: '5368709120B',
         maxFiles: 1000,
         compress: 'gzip'
       });
@@ -202,9 +202,9 @@ describe('logger', () => {
     test('applies the configured rotation settings', () => {
       loadLogger({
         LOG_PATH,
-        LOG_ROTATE_INTERVAL: '12h',
-        LOG_ROTATE_SIZE: '10M',
-        LOG_ROTATE_MAX_SIZE: '1G',
+        LOG_ROTATE_INTERVAL: 43_200_000,
+        LOG_ROTATE_SIZE: 10 * 1024 ** 2,
+        LOG_ROTATE_MAX_SIZE: 1024 ** 3,
         LOG_ROTATE_MAX_FILES: 20,
         LOG_ROTATE_COMPRESS: false
       });
@@ -212,11 +212,24 @@ describe('logger', () => {
       expect(createStream).toHaveBeenCalledWith('appweaver.log', {
         path: LOG_PATH,
         interval: '12h',
-        size: '10M',
-        maxSize: '1G',
+        size: '10485760B',
+        maxSize: '1073741824B',
         maxFiles: 20,
         compress: false
       });
+    });
+
+    test.each([
+      [1_800_000, '30m'],
+      [90_000, '90s'],
+      [400, '1s']
+    ])('rotates every %i ms as %s', (interval, expected) => {
+      loadLogger({ LOG_PATH, LOG_ROTATE_INTERVAL: interval });
+
+      expect(createStream).toHaveBeenCalledWith(
+        'appweaver.log',
+        expect.objectContaining({ interval: expected })
+      );
     });
 
     test('writes to a plain file when rotation is disabled', () => {

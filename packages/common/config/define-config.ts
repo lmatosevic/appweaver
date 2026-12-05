@@ -4,10 +4,15 @@ import { CONFIG_NAME } from '../constants';
 import { ConfigurationError, ErrorCode } from '../errors';
 import {
   camelToSnakeCase,
+  ConfigUnit,
+  isArray,
+  isPlainObject,
   parseArray,
+  parseUnit,
   SchemaNode,
   snakeToCamelCase
 } from '../utils';
+import { parseEnvArray } from './env-array';
 import { ConfigEntry } from './config-loader';
 
 /** The values of a config section, typed by its properties. */
@@ -163,7 +168,7 @@ export function defineConfig<P extends TProperties>(
       enumerable: true,
       get: () =>
         Object.prototype.hasOwnProperty.call(configOverrides, prefix + key)
-          ? configOverrides[prefix + key]
+          ? overrideValue(section, prefix + key, properties[key] as SchemaNode)
           : (parsed() as Record<string, unknown>)[key]
     });
   }
@@ -236,10 +241,25 @@ function parseSection<V>(
     schema,
     Value.Convert(schema, Value.Default(schema, structuredClone(input)))
   ) as V;
-  if (!Value.Check(schema, values)) {
-    const errors: string[] = [];
-    const named = new Set<string>();
-    for (const error of Value.Errors(schema, values)) {
+  const errors: string[] = [];
+  const named = new Set<string>();
+  const valid = Value.Check(schema, values);
+  if (valid) {
+    // The durations and sizes, checked by their pattern, read as milliseconds and bytes
+    for (const [key, property] of Object.entries(
+      schema.properties as Record<string, SchemaNode>
+    )) {
+      const record = values as Record<string, unknown>;
+      record[key] = convertUnits(property, record[key], (minimum) => {
+        named.add(key);
+        errors.push(
+          `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
+        );
+      });
+    }
+  }
+  if (!valid || errors.length) {
+    for (const error of valid ? [] : Value.Errors(schema, values)) {
       const key =
         error.instancePath.split('/')[1] ??
         String(
@@ -250,8 +270,15 @@ function parseSection<V>(
         continue;
       }
       named.add(key);
+      const unit = (schema.properties[key] as SchemaNode | undefined)?.unit;
+      const message =
+        unit === 'duration'
+          ? `must be a duration, milliseconds or a string with a unit like '30s', '15m' or '7d'`
+          : unit === 'size'
+            ? `must be a size, bytes or a string with a unit like '64KB' or '5MB'`
+            : error.message;
       errors.push(
-        `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): ${error.message}`
+        `${prefix + key} (config.${section}.${snakeToCamelCase(key.toLowerCase())}): ${message}`
       );
     }
     throw new ConfigurationError(
@@ -262,6 +289,95 @@ function parseSection<V>(
   }
 
   return transform ? transform(values) : values;
+}
+
+/**
+ * The value of an override, a duration or a size converted like a parsed one, failing for one that is not or is under
+ * the minimum of its key.
+ */
+function overrideValue(
+  section: string,
+  key: string,
+  property: SchemaNode
+): unknown {
+  const value = configOverrides[key];
+  const fail = (message: string): never => {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Invalid config of section "${section}": ${key}: ${message}`,
+      { errors: [`${key}: ${message}`] }
+    );
+  };
+  const converted = convertUnits(property, value, (minimum) =>
+    fail(
+      `must be ${minimum} ${property.unit === 'size' ? 'bytes' : 'ms'} or more`
+    )
+  );
+  if (
+    property.unit &&
+    converted !== undefined &&
+    typeof converted !== 'number'
+  ) {
+    fail(`must be a ${property.unit}, not ${JSON.stringify(value)}`);
+  }
+  return converted;
+}
+
+/**
+ * Converts the values of the `Duration` and `Size` keys of a schema into milliseconds and bytes, in its objects,
+ * records and arrays too, reporting a value under the minimum of its key. A value that is not a duration or a size is
+ * kept, for the schema check to name.
+ */
+function convertUnits(
+  schema: SchemaNode,
+  value: unknown,
+  belowMinimum?: (minimum: number) => void
+): unknown {
+  if (value === undefined || value === null) {
+    return value;
+  }
+  if (schema.unit) {
+    // An empty value, i.e. of an override, is no value, as in the environment
+    if (value === '') {
+      return undefined;
+    }
+    const converted = parseUnit(schema.unit as ConfigUnit, value);
+    if (converted === undefined) {
+      return value;
+    }
+    if (schema.unitMinimum !== undefined && converted < schema.unitMinimum) {
+      belowMinimum?.(schema.unitMinimum);
+    }
+    return converted;
+  }
+  if (isArray(value) && schema.items) {
+    return value.map((item) => convertUnits(schema.items, item, belowMinimum));
+  }
+  if (!isPlainObject(value)) {
+    return value;
+  }
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (schema.properties) {
+    return Object.fromEntries(
+      entries.map(([key, item]) => [
+        key,
+        schema.properties[key]
+          ? convertUnits(schema.properties[key], item, belowMinimum)
+          : item
+      ])
+    );
+  }
+  const entry = Object.values(schema.patternProperties ?? {})[0] as
+    | SchemaNode
+    | undefined;
+  return entry
+    ? Object.fromEntries(
+        entries.map(([key, item]) => [
+          key,
+          convertUnits(entry, item, belowMinimum)
+        ])
+      )
+    : value;
 }
 
 /** Reads the value of a key from the environment over the JSON files, converting an environment string. */
@@ -277,7 +393,7 @@ function readSectionValue(key: string, property: SchemaNode): unknown {
 
   if (typeof envValue === 'string' && envValue !== '') {
     if (property.type === 'array') {
-      return parseArray(envValue, property.default);
+      return parseEnvArray(key, envValue, property.default);
     }
     if (property.type === 'boolean') {
       return ['true', 'on', 'yes', '1'].includes(envValue.toLowerCase().trim());
@@ -315,7 +431,11 @@ function readRecordValue(
       } else {
         record[entry.entry] = {
           ...(record[entry.entry] as object),
-          [entry.field]: readEnvString(value, fields![entry.field])
+          [entry.field]: readEnvString(
+            name.slice(`_${CONFIG_NAME}_`.length),
+            value,
+            fields![entry.field]
+          )
         };
       }
     }
@@ -390,12 +510,16 @@ function recordFields(
 }
 
 /** Converts an environment string of an array or a boolean property, the other values being converted on parsing. */
-function readEnvString(value: unknown, property: SchemaNode): unknown {
+function readEnvString(
+  key: string,
+  value: unknown,
+  property: SchemaNode
+): unknown {
   if (typeof value !== 'string') {
     return value;
   }
   if (property.type === 'array') {
-    return parseArray(value);
+    return parseEnvArray(key, value);
   }
   if (property.type === 'boolean') {
     return ['true', 'on', 'yes', '1'].includes(value.toLowerCase().trim());

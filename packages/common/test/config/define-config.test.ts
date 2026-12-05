@@ -1,6 +1,7 @@
 import { Type } from 'typebox';
 import { CONFIG_NAME } from '../../constants';
 import { ConfigurationError } from '../../errors';
+import { Duration, Size } from '../../utils';
 import {
   configOverrides,
   configSections,
@@ -40,8 +41,8 @@ describe('define-config', () => {
       expect(sectionPrefix('server')).toBe('SERVER_');
       expect(sectionPrefix('storage.gcs')).toBe('STORAGE_GCS_');
       expect(sectionPrefix('security.apiKey')).toBe('SECURITY_API_KEY_');
-      expect(sectionPrefix('security.account.2fa')).toBe(
-        'SECURITY_ACCOUNT_2FA_'
+      expect(sectionPrefix('security.account.twoFactor')).toBe(
+        'SECURITY_ACCOUNT_TWO_FACTOR_'
       );
     });
   });
@@ -93,6 +94,27 @@ describe('define-config', () => {
         ENABLED: true,
         HOSTS: ['a', 'b', 'c']
       });
+    });
+
+    test('reads a JSON array of the environment and rejects an ambiguous list', () => {
+      const section = uniqueSection('arrays');
+      const prefix = sectionPrefix(section);
+      setRawConfig({}, raw({ [`${prefix}HOSTS`]: '["a,b", "c"]' }));
+
+      expect(
+        defineConfig(section, { HOSTS: Type.Array(Type.String()) }).HOSTS
+      ).toEqual(['a,b', 'c']);
+
+      const ambiguous = uniqueSection('arrays');
+      setRawConfig(
+        {},
+        raw({ [`${sectionPrefix(ambiguous)}HOSTS`]: '"a","b"' })
+      );
+
+      expect(
+        () =>
+          defineConfig(ambiguous, { HOSTS: Type.Array(Type.String()) }).HOSTS
+      ).toThrow('is a quoted item of the comma-separated list');
     });
 
     test('applies the defaults of the schema to the missing and empty values', () => {
@@ -216,6 +238,89 @@ describe('define-config', () => {
       expect(() =>
         defineConfig(section, { CHILD_NAME: Type.String({ default: 'b' }) })
       ).toThrow(ConfigurationError);
+    });
+
+    test('reads the durations and sizes as milliseconds and bytes, in the records and lists too', () => {
+      const section = uniqueSection('units');
+      const prefix = sectionPrefix(section);
+      setRawConfig(
+        raw({
+          [`${prefix}TTL`]: '15m',
+          [`${prefix}LIMITS_SMALL_SIZE`]: '64KB',
+          [`${prefix}LIMITS_BIG_SIZE`]: 1024,
+          [`${prefix}STEPS`]: ['1s', 250]
+        }),
+        raw({ [`${prefix}MAX`]: '5MB', [`${prefix}DELAY`]: '1500' })
+      );
+
+      const values = defineConfig(section, {
+        TTL: Duration(),
+        DELAY: Duration(),
+        MAX: Size(),
+        FALLBACK: Duration({ default: '2h' }),
+        UNSET: Type.Optional(Duration()),
+        LIMITS: Type.Record(Type.String(), Type.Object({ size: Size() })),
+        STEPS: Type.Array(Duration())
+      });
+
+      expect(values.TTL).toBe(900_000);
+      expect(values.DELAY).toBe(1500);
+      expect(values.MAX).toBe(5 * 1024 ** 2);
+      expect(values.FALLBACK).toBe(7_200_000);
+      expect(values.UNSET).toBeUndefined();
+      expect(values.LIMITS).toEqual({
+        small: { size: 65_536 },
+        big: { size: 1024 }
+      });
+      expect(values.STEPS).toEqual([1000, 250]);
+    });
+
+    test('names a value that is not a duration or a size, or under the minimum', () => {
+      const section = uniqueSection('badunits');
+      const prefix = sectionPrefix(section);
+      setRawConfig(
+        {},
+        raw({ [`${prefix}TTL`]: 'soon', [`${prefix}MAX`]: 'big' })
+      );
+      const short = uniqueSection('shortunits');
+      setRawConfig(
+        raw({ [`${sectionPrefix(short)}TTL`]: '500ms' }),
+        raw({ [`${prefix}TTL`]: 'soon', [`${prefix}MAX`]: 'big' })
+      );
+
+      const values = defineConfig(section, { TTL: Duration(), MAX: Size() });
+      const tooShort = defineConfig(short, {
+        TTL: Duration({ minimum: 1000 })
+      });
+
+      expect(() => values.TTL).toThrow(
+        `${prefix}TTL (config.${section}.ttl): must be a duration`
+      );
+      expect(() => values.TTL).toThrow(
+        `${prefix}MAX (config.${section}.max): must be a size`
+      );
+      expect(() => tooShort.TTL).toThrow('must be 1000 ms or more');
+    });
+
+    test('converts an override, failing for one that is not a duration or under the minimum', () => {
+      const section = uniqueSection('overunits');
+      const prefix = sectionPrefix(section);
+      const values = defineConfig(section, {
+        TTL: Duration({ default: '1s', minimum: 100 }),
+        MAX: Type.Optional(Size())
+      });
+
+      configOverrides[`${prefix}TTL`] = '2m';
+      configOverrides[`${prefix}MAX`] = '';
+      expect(values.TTL).toBe(120_000);
+      expect(values.MAX).toBeUndefined();
+
+      configOverrides[`${prefix}TTL`] = 'later';
+      expect(() => values.TTL).toThrow(
+        `${prefix}TTL: must be a duration, not "later"`
+      );
+      configOverrides[`${prefix}TTL`] = 50;
+      expect(() => values.TTL).toThrow(`${prefix}TTL: must be 100 ms or more`);
     });
 
     test('names the environment variable and the JSON path of an invalid value', () => {

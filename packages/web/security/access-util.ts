@@ -1,4 +1,4 @@
-import { AuthScope, ValidationResult } from '@appweaver/common';
+import { appConfig, AuthScope, ValidationResult } from '@appweaver/common';
 import { accountConfig, securityConfig } from './security-config';
 
 /**
@@ -19,7 +19,7 @@ export function validateRedirectUrl(url: string): ValidationResult {
 
   const checkUrl = new URL(url);
 
-  const allowedHosts = securityConfig.ALLOWED_REDIRECT_HOSTS;
+  const allowedHosts = securityConfig.ALLOWED_REDIRECT_HOSTS ?? [appHost()];
   if (
     !allowedHosts.includes('*') &&
     !allowedHosts.includes(checkUrl.hostname)
@@ -36,6 +36,15 @@ export function validateRedirectUrl(url: string): ValidationResult {
   };
 }
 
+/** The host of `app.hostname`, the one the redirects may lead to by default. */
+function appHost(): string {
+  try {
+    return new URL(appConfig.HOSTNAME).hostname;
+  } catch {
+    return appConfig.HOSTNAME;
+  }
+}
+
 /**
  * Checks whether the provided URL is accessible based on the user's JWT payload `scope` property.
  *
@@ -48,8 +57,8 @@ export function checkScopeAccess(url: string, authScope: AuthScope): boolean {
   const accountPrefix = accountConfig.ROUTE_PREFIX.replace(/\/$/, '');
 
   const refreshPath = `${securityPrefix}/refresh`;
-  const twoFAChallengePath = `${accountPrefix}/2fa/challenge`;
-  const twoFAVerifyPath = `${accountPrefix}/2fa/verify`;
+  const twoFactorChallengePath = `${accountPrefix}/two-factor/challenge`;
+  const twoFactorVerifyPath = `${accountPrefix}/two-factor/verify`;
 
   const scopeConfigs: {
     scope: AuthScope;
@@ -58,15 +67,19 @@ export function checkScopeAccess(url: string, authScope: AuthScope): boolean {
   }[] = [
     {
       scope: AuthScope.Auth,
-      disallowedPaths: [refreshPath, twoFAChallengePath, twoFAVerifyPath]
+      disallowedPaths: [
+        refreshPath,
+        twoFactorChallengePath,
+        twoFactorVerifyPath
+      ]
     },
     {
       scope: AuthScope.Refresh,
       allowedPaths: [refreshPath]
     },
     {
-      scope: AuthScope.TwoFA,
-      allowedPaths: [twoFAChallengePath, twoFAVerifyPath]
+      scope: AuthScope.TwoFactor,
+      allowedPaths: [twoFactorChallengePath, twoFactorVerifyPath]
     }
   ];
 

@@ -1463,6 +1463,20 @@ its first requests): its timeout is raised.
 
 **Gate 3**: every package on the conventions; `MIGRATION-v3.md` covers each change.
 
+**Done** on `v3/phase-3-conventions`, one commit per CR, `MIGRATION-v3.md` sections 5 to 12 and 20b written with each.
+Deviations from the steps above:
+
+| CR          | Deviation                                                                                                   |
+|-------------|-------------------------------------------------------------------------------------------------------------|
+| V3-CONV-02  | `weaver routes` (V3-CLI-01) landed with it, reading the routes the server registered (`HttpServer.routes()`) |
+| V3-CONV-04  | The refresh tokens carry an ID used once through a lock of the `Memory` provider, a reused one signing its user out (`AUTH_REFRESH_TOKEN_REUSED`); `registerPasswordCheck` adds the breached password check of the application, no HIBP client in the framework |
+| V3-CONV-07  | The periods are split by a `CASE` over their starts (two levels, groups of the square root of the periods), not by a date truncation per database: it keeps the periods of any start, month and DST included, and runs the same on the four databases. A `where` is compiled to SQL for the scalar conditions; a relation, JSON or list filter falls back to one Prisma aggregation per period. `step` and `safeIncrement` gave way to `interval` (`'1d'`), `resource.aggregateMaxPeriods` bounds the periods |
+| V3-CONV-08  | The local variables named `geo` and the database names (the `_geo_sync` triggers, the `*Geom` columns) are kept, so an upgraded database needs no migration |
+
+Verified: `npm test` (335 suites, 5,135 tests), lint, format, the circular and unused checks; the aggregate statement
+answers like the Prisma aggregations on SQLite for seven filters and ranges (`aggregate-sql-util.test.ts`); the
+two-factor and query end-to-end tests of `cms-api`.
+
 ### Phase 4: Data model and API design
 
 Each item starts with an RFC section in this file (the API, the merge and composition rules, the generated types, the

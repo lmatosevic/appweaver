@@ -181,7 +181,7 @@ const key = cacheService.buildCacheKey({
 | `CACHE_KEY_PREFIX`            | `string` | `'cache:'`         | Prefix prepended to every key                      |
 | `CACHE_MAX_ITEMS`             | `int`    | `1000`             | Maximum number of entries before eviction kicks in |
 | `CACHE_CACHE_MAX_SIZE`        | `string` | -                  | Maximum size used by the cache.                    |
-| `CACHE_DEFAULT_TTL`           | `int`    | `5000`             | Default TTL in milliseconds                        |
+| `CACHE_DEFAULT_TTL`           | duration | `5000`             | Default TTL, milliseconds or a duration string     |
 | `CACHE_EVICTION_STRATEGY`     | `enum`   | `'lru'`            | `lru`, `lfu`, or `fifo`                            |
 | `CACHE_INVALIDATION_STRATEGY` | `enum`   | `'expire-related'` | `expire-related`, `expire-all`, or `none`          |
 | `CACHE_INVALIDATION_DEFERRED` | `bool`   | `false`            | Fire invalidation in the background (non-blocking) |

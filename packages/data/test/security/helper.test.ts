@@ -27,7 +27,9 @@ import {
   resourceAuthService,
   scopeAuthUser,
   userPermissions,
+  registerPasswordCheck,
   updatePasswordHash,
+  validatePassword,
   validatePasswordComplexity
 } from '../../security/helper';
 
@@ -64,6 +66,27 @@ describe('helper', () => {
 
   afterAll(() => {
     resetContext();
+  });
+
+  describe('validatePassword', () => {
+    test('runs the registered checks after the complexity', async () => {
+      const breached = jest.fn(async (password: string) =>
+        password === 'Breached!Pass1' ? 'The password was breached' : undefined
+      );
+      registerPasswordCheck(breached);
+
+      await expect(validatePassword('Str0ng!Pass')).resolves.toMatchObject({
+        valid: true
+      });
+      await expect(validatePassword('Breached!Pass1')).resolves.toEqual({
+        valid: false,
+        message: 'The password was breached'
+      });
+      await expect(validatePassword('weak')).resolves.toMatchObject({
+        valid: false
+      });
+      expect(breached).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('validatePasswordComplexity', () => {
@@ -281,8 +304,8 @@ describe('helper', () => {
 
   describe('isTwoFactorEnabled', () => {
     afterEach(() => {
-      delete configOverrides.SECURITY_ACCOUNT_2FA_ENABLED;
-      delete configOverrides.SECURITY_ACCOUNT_2FA_KEEP_DATABASE_TABLE;
+      delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
+      delete configOverrides.DATABASE_KEEP_TABLES;
     });
 
     test('reports disabled by default', () => {
@@ -290,14 +313,14 @@ describe('helper', () => {
     });
 
     test('reports enabled when 2FA is turned on', () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
 
       expect(isTwoFactorEnabled()).toBe(true);
     });
 
     test('reports enabled when the database table is kept', () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
-      configOverrides.SECURITY_ACCOUNT_2FA_KEEP_DATABASE_TABLE = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
+      configOverrides.DATABASE_KEEP_TABLES = ['TwoFactorMethod'];
 
       expect(isTwoFactorEnabled()).toBe(true);
     });

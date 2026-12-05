@@ -131,8 +131,8 @@ describe('sqlserver-extension', () => {
       }
     );
 
-    test('serializes and parses the GeoJSON of a geo field', async () => {
-      createModel({ name: 'Store', geo: { location: { type: 'point' } } });
+    test('serializes and parses the GeoJSON of a spatial field', async () => {
+      createModel({ name: 'Store', spatial: { location: { type: 'point' } } });
       const point = { type: 'Point', coordinates: [1, 2] };
 
       const { query } = await run('Store', 'create', {

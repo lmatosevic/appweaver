@@ -190,7 +190,7 @@ the standard every backend ingests, and `configureTelemetry` covers the rest. Wh
 ### Audit log
 
 The audit log (`audit.enabled`) records every request and the changed fields of the records in the `AuditLog` and
-`AuditChange` framework models, kept by `audit.keepDatabaseTable` like the API keys. `AuditService` of
+`AuditChange` framework models, kept by `AuditLog` in `database.keepTables` like the API keys. `AuditService` of
 `packages/data/audit` buffers the entries and writes them in batches, deletes them after the retention of their
 category (`audit.auth`, `.read`, `.write`, `.changes`, `.custom`), and records the diff of every `create`, `update` and
 `delete` of `ResourceService` once its transaction commits. `web/audit/audit-hooks.ts` starts the entry of a request in
@@ -279,6 +279,8 @@ The runtime every application has, with neither a server nor a database. Organiz
 | `mailer/`     | `EmailService`, rendering the template emails, and the `json` mailer of development and tests                                        |
 | `sms/`        | `SmsService`, sending the text messages through the `sms` queue, and the `json` SMS sender of development and tests                  |
 | `task/`       | `createTask` and `isTask`, the tasks `weaver run` lists and runs by name                                                             |
+| `maintenance/` | `defineMaintenanceJob` and `MaintenanceService`: the jobs deleting the expired data, once per cluster under a lock of the `Memory`, on a timer or the `Scheduler` |
+| `tasks/`      | The tasks of the core module, `weaver run maintenance [job]`                                                                         |
 | `template/`   | The template config and `registerTemplate` / `registerTemplateHelper`, the engine is `@appweaver/handlebars`                         |
 | `locale/`     | Locale service — translating the dotted keys of the nested JSON translation files, with the framework's own English translations     |
 | `health/`     | `HealthService` (the checks, and the readiness the lifecycle sets), the `node:http` health listener of an app without web            |
@@ -324,7 +326,7 @@ loads the resources of the application, then the `resources` of the modules.
 | `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                        |
 | `export/`     | `ExportService` (CSV)                                                                                                                                                                      |
 | `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                             |
-| `spatial/`    | The `geo` fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |
+| `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |
 | `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)          |
 | `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                               |
 | `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                 |
@@ -353,9 +355,9 @@ npm run generate      # refresh types/generated.ts, prisma/schema.prisma and pri
 npm run regenerate:db # drop dev.db and prisma/migrations, then recreate the init migration from the new schema
 ```
 
-The `appweaver.json` of `packages/data` (never published) turns on the `KEEP_DATABASE_TABLE` keys of the API keys,
-the security store, the connected accounts and the 2FA methods, so `npm run generate` emits every framework model
-whatever the environment.
+The `appweaver.json` of `packages/data` (never published) lists every framework model `database.keepTables` takes
+(`keepsTable` of `data/database/database-config.ts`), so `npm run generate` emits every framework model whatever the
+environment.
 
 A stale `prisma/client` makes Prisma reject writes with a misleading "Unknown argument" naming an *unrelated* field
 (usually `createdById`) — suspect regeneration before the calling code.
@@ -550,7 +552,7 @@ and Bun, and create a fresh driver for every test.
 package scaffolded with `npm create @appweaver module`. A change of a contract's shared behavior goes into its suite,
 so every driver is held to it.
 
-The test of the `postgis` engine of the geo fields also runs on a real PostGIS database when `SPATIAL_TEST_POSTGIS_URL`
+The test of the `postgis` engine of the spatial fields also runs on a real PostGIS database when `SPATIAL_TEST_POSTGIS_URL`
 is set.
 
 ### `packages/cli`
@@ -814,7 +816,7 @@ models of a module package whose declaration files already augment `ResourceRegi
 
 ---
 
-### `weaver migrate` (alias: `mge`)
+### `weaver migrate`
 
 Apply pending database migrations (production / CI).
 
@@ -838,7 +840,7 @@ in the debug log of the status (`DEBUG=prisma:migrate:status`), and relies on th
 
 ---
 
-### `weaver migration` (alias: `mgn`)
+### `weaver migration`
 
 Database migration commands for development.
 
@@ -961,6 +963,21 @@ weaver openapi [options]
 
 With `--format yaml` and the default output path, the specification is written to `./openapi.yaml`. Fails with a message
 when the `@appweaver/web` module is not installed or disabled.
+
+---
+
+### `weaver routes`
+
+Print every route, realtime event and MCP tool of every model, with its access and cache, then the other routes.
+
+```
+weaver routes [--model <name>] [--json]
+```
+
+Creates the application without starting it (`routes/routes-command.ts`), reads the routes the server registered with
+their config (`HttpServer.routes()` of `@appweaver/web`, recorded by an `onRoute` hook, `server/route-registry.ts`) and
+the `events` and `mcp` of the routes config of every model (`routes/routes-report.ts`). Fails with a message when the
+`@appweaver/web` module is disabled.
 
 ---
 
@@ -1370,7 +1387,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
 | `sample/inbox-processor`      | Node    | SQLite + Redis       | A file and API fed BullMQ pipeline with retries, a local module with a watcher service and routes                                                                                                                                                                                                         |
 | `sample/reports-worker`       | Node    | SQLite               | No server: daily reports by cron, archive job, CSV import and report tasks, the health listener                                                                                                                                                                                                           |
 | `sample/loan-calculator`      | Node    | —                    | Core only (no data, no web): a local module, its config, a cached calculator service, `weaver run` tasks                                                                                                                                                                                                  |
-| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Geo fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                    |
+| `sample/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Spatial fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                    |
 
 - `reports-worker` (`--add scheduler docker --exclude web`) and `loan-calculator` (`--exclude data web`) show the
   applications without a

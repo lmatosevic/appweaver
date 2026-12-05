@@ -1,5 +1,6 @@
 import { TSchema, Type } from 'typebox';
 import {
+  AGGREGATE_INTERVAL_PATTERN,
   AnyJson,
   AuthType,
   BulkRouteConfig,
@@ -8,7 +9,7 @@ import {
   Composite,
   CONFIG_NAME,
   ErrorCode,
-  hasGeo,
+  hasSpatialFields,
   hasSeries,
   Nullable,
   plural,
@@ -54,7 +55,7 @@ export const QueryRequestData = Type.Object({
   page: Type.Optional(Type.Number({ minimum: 1, example: 1 })),
   size: Type.Optional(Type.Number({ minimum: 0, maximum: 2000, example: 50 })),
   cursor: Nullable(Type.String({ example: CURSOR_EXAMPLE })),
-  totalCount: Type.Optional(Type.Boolean({ default: true, example: true }))
+  totalCount: Type.Optional(Type.Boolean({ default: false, example: true }))
 });
 
 // The absent values are returned as null rather than omitted, so a client reads
@@ -62,6 +63,8 @@ export const QueryRequestData = Type.Object({
 export const QueryResponseData = Type.Object({
   resultCount: Type.Number({ example: 10 }),
   totalCount: Nullable(Type.Number({ example: 100 })),
+  // false when the count stopped at resource.countLimit, null when not counted
+  totalCountExact: Nullable(Type.Boolean({ example: true })),
   nextCursor: Nullable(Type.String({ example: CURSOR_EXAMPLE })),
   prevCursor: Nullable(Type.String({ example: CURSOR_EXAMPLE }))
 });
@@ -69,10 +72,20 @@ export const QueryResponseData = Type.Object({
 // The select and dateField properties are declared per model instead, since
 // they reference the aggregatable fields of the aggregated resource
 export const AggregateRequestData = Type.Object({
-  from: Type.Optional(StringDate()),
-  to: Type.Optional(StringDate()),
-  step: Type.Optional(Type.Integer({ minimum: 1, example: 3600 })),
-  safeIncrement: Type.Optional(Type.Boolean({ example: true }))
+  from: Type.Optional(
+    StringDate({ description: 'The start of the range, inclusive' })
+  ),
+  to: Type.Optional(
+    StringDate({ description: 'The end of the range, exclusive' })
+  ),
+  interval: Type.Optional(
+    Type.String({
+      pattern: AGGREGATE_INTERVAL_PATTERN,
+      description:
+        'The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total',
+      example: '1d'
+    })
+  )
 });
 
 // The fields of a result follow the selection of the request, so they are left
@@ -147,7 +160,7 @@ export function createSchema(
     );
 
   // The errors of the geometries written and of the spatial filters
-  const geo = hasGeo(resourceModel.config);
+  const geo = hasSpatialFields(resourceModel.config);
   const geometryErrors = geo ? [ErrorCode.SpatialInvalidGeometry] : [];
   // A filter beyond the complexity limits is refused on every route taking one
   const spatialFilterErrors = [
@@ -314,6 +327,7 @@ export function createSchema(
           'query',
           ErrorCode.ResourceInvalidSort,
           ErrorCode.ResourceInvalidCursor,
+          ErrorCode.ResourceOffsetTooLarge,
           ...spatialFilterErrors
         )
       },
@@ -347,6 +361,7 @@ export function createSchema(
           'query',
           ErrorCode.ResourceInvalidSort,
           ErrorCode.ResourceInvalidCursor,
+          ErrorCode.ResourceOffsetTooLarge,
           ErrorCode.ResourceInvalidQueryParameter,
           ...spatialFilterErrors
         )

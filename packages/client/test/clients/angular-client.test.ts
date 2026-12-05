@@ -42,7 +42,7 @@ describe('angular-client', () => {
       expect(lastRequest().method).toBe('GET');
       expect(new URL(lastRequest().url).pathname).toBe('/api/tags/query');
 
-      await firstValueFrom(client.tag.aggregate({ step: 2 }));
+      await firstValueFrom(client.tag.aggregate({ interval: '1d' }));
       expect(lastRequest().method).toBe('GET');
       expect(new URL(lastRequest().url).pathname).toBe('/api/tags/aggregate');
     });

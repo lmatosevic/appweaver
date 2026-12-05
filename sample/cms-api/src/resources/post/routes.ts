@@ -3,6 +3,7 @@ import { createRoutes } from '@appweaver/web';
 export default createRoutes({
   modelName: 'Post',
   path: '/posts',
+  actions: ['crud', 'aggregate', 'export'],
   find: {
     public: true,
     cacheTTL: 60_000

@@ -1,7 +1,7 @@
 import { TSchema, Type } from 'typebox';
 import {
   GEO_FIELD_GEOMETRIES,
-  GeoField,
+  SpatialField,
   GeoGeometryType,
   Nullable,
   pickProperties
@@ -56,15 +56,15 @@ export function geometrySchema(type: GeoGeometryType): TSchema {
 }
 
 /**
- * The schema of the value of a geo field: a GeoJSON geometry of one of the types of the field, and for the input of a
+ * The schema of the value of a spatial field: a GeoJSON geometry of one of the types of the field, and for the input of a
  * field holding points, a `{ lat, lng }` object too. A field with `required: false` is nullable.
  *
- * @param {GeoField} field - The geo field.
+ * @param {SpatialField} field - The spatial field.
  * @param {boolean} [input=false] - Whether the schema validates an input.
  * @return {TSchema} The schema.
  */
-export function geoFieldSchema(
-  field: GeoField,
+export function spatialFieldSchema(
+  field: SpatialField,
   input: boolean = false
 ): TSchema {
   const types =

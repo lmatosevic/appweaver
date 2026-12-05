@@ -1,4 +1,4 @@
-import { geoDistance, GeoPosition } from '@appweaver/common';
+import { spatialDistance, GeoPosition } from '@appweaver/common';
 import {
   bearing,
   extendPath,
@@ -15,7 +15,7 @@ const c: GeoPosition = [16, 45.002];
 
 describe('lineLength', () => {
   test('sums the segments of the line', () => {
-    expect(lineLength([a, b, c])).toBeCloseTo(geoDistance(a, c), 3);
+    expect(lineLength([a, b, c])).toBeCloseTo(spatialDistance(a, c), 3);
   });
 
   test('is 0 for a single position', () => {
@@ -32,7 +32,7 @@ describe('extendPath', () => {
     const { vertices, added } = extendPath([a], b);
 
     expect(vertices).toEqual([a, b]);
-    expect(added).toBeCloseTo(geoDistance(a, b));
+    expect(added).toBeCloseTo(spatialDistance(a, b));
   });
 
   test('ignores a position closer than the minimum to the last vertex', () => {
@@ -52,7 +52,7 @@ describe('extendPath', () => {
 
     expect(vertices).toHaveLength(MAX_PATH_VERTICES);
     expect(vertices.at(-1)).toEqual(next);
-    expect(added).toBeCloseTo(geoDistance(full.at(-1)!, next));
+    expect(added).toBeCloseTo(spatialDistance(full.at(-1)!, next));
   });
 });
 
@@ -74,7 +74,10 @@ describe('interpolateLine', () => {
     expect(positions[0]).toEqual(a);
     expect(positions.at(-1)).toEqual(c);
     for (let i = 1; i < positions.length - 1; i++) {
-      expect(geoDistance(positions[i - 1], positions[i])).toBeCloseTo(50, 0);
+      expect(spatialDistance(positions[i - 1], positions[i])).toBeCloseTo(
+        50,
+        0
+      );
     }
   });
 
@@ -83,9 +86,9 @@ describe('interpolateLine', () => {
     const positions = interpolateLine([a, b, corner], 100);
 
     // 100 m along the first segment, then 200 m along the line, past its corner
-    expect(geoDistance(a, positions[1])).toBeCloseTo(100, 0);
-    expect(geoDistance(b, positions[2])).toBeCloseTo(
-      200 - geoDistance(a, b),
+    expect(spatialDistance(a, positions[1])).toBeCloseTo(100, 0);
+    expect(spatialDistance(b, positions[2])).toBeCloseTo(
+      200 - spatialDistance(a, b),
       0
     );
     expect(positions.at(-1)).toEqual(corner);

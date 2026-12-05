@@ -4,7 +4,7 @@ import path from 'node:path';
 import { buildPrismaSchema, validateRelations } from '../generate';
 import { planMigrations } from '../migrate/plan-migrations';
 import {
-  geoStorage,
+  spatialStorage,
   importPackage,
   loadModels,
   runProcessOutput,
@@ -56,7 +56,7 @@ export async function checkMigration(
     databaseConfig.SCHEMA_PATH,
     databaseConfig.CLIENT_OUTPUT_DIR_PATH,
     seriesInDatabase(modules),
-    geoStorage(models, spatialProvider)
+    spatialStorage(models, spatialProvider)
   );
   const generated = await fsp
     .readFile(path.resolve(databaseConfig.SCHEMA_PATH), 'utf8')

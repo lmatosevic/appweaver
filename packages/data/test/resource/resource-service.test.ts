@@ -239,9 +239,10 @@ describe('resource-service', () => {
     });
 
     test('returns the items with the result and total counts', async () => {
-      const result = await service.query();
+      const result = await service.query({ totalCount: true });
 
       expect(result.totalCount).toBe(1);
+      expect(result.totalCountExact).toBe(true);
       expect(result.resultCount).toBe(1);
       expect(result.items[0]).toMatchObject({ id: 1, title: 'First' });
     });
@@ -254,6 +255,46 @@ describe('resource-service', () => {
         skip: 40,
         take: 21
       });
+    });
+
+    test('counts nothing by default', async () => {
+      const result = await service.query();
+
+      expect(result.totalCount).toBeNull();
+      expect(result.totalCountExact).toBeNull();
+      expect(db.queries.some((query) => query.method === 'count')).toBe(false);
+    });
+
+    test('counts up to one record past resource.countLimit', async () => {
+      configOverrides.RESOURCE_COUNT_LIMIT = 100;
+      try {
+        db.setResult('Post', 'count', 101);
+
+        const result = await service.query({ totalCount: true });
+
+        expect(db.lastQuery('count').args.take).toBe(101);
+        expect(result.totalCount).toBe(100);
+        expect(result.totalCountExact).toBe(false);
+      } finally {
+        delete configOverrides.RESOURCE_COUNT_LIMIT;
+      }
+    });
+
+    test('refuses an offset page beyond resource.maxOffset', async () => {
+      configOverrides.RESOURCE_MAX_OFFSET = 100;
+      try {
+        await expect(service.query({ page: 3, size: 50 })).resolves.toEqual(
+          expect.objectContaining({ resultCount: 1 })
+        );
+        await expect(
+          service.query({ page: 4, size: 50 })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourceOffsetTooLarge,
+          details: { model: 'Post', offset: 150, max: 100 }
+        });
+      } finally {
+        delete configOverrides.RESOURCE_MAX_OFFSET;
+      }
     });
 
     test('omits the total count when the query opts out of it', async () => {
@@ -2031,7 +2072,7 @@ describe('resource-service', () => {
 
       await service.aggregate({ select: { id: { count: true } } as any });
 
-      expect(db.lastQuery('aggregate').args.where.AND[0].AND).toContainEqual({
+      expect(db.lastQuery('aggregate').args.where.AND).toContainEqual({
         deletedAt: null
       });
     });
@@ -2263,7 +2304,8 @@ describe('resource-service', () => {
         select: { views: { sum: true } },
         dateField: 'createdAt',
         from: '2026-01-01T00:00:00.000Z',
-        to: '2026-01-08T00:00:00.000Z'
+        to: '2026-01-08T00:00:00.000Z',
+        interval: '1d'
       });
 
       expect(result.total).toEqual({ id: { count: 4 }, views: { sum: 8 } });
@@ -2298,16 +2340,100 @@ describe('resource-service', () => {
       expect(unselected).toBeUndefined();
     });
 
-    test('splits the interval into periods', async () => {
+    test('splits the range into the periods of the interval', async () => {
       const result = await service.aggregate({
         select: { views: { sum: true } },
         dateField: 'createdAt',
         from: '2026-01-01T00:00:00.000Z',
-        to: '2026-01-08T00:00:00.000Z'
+        to: '2026-01-08T00:00:00.000Z',
+        interval: '1d'
       });
 
       expect(result.items).toHaveLength(7);
-      expect(result.items[0].date).toBeInstanceOf(Date);
+      expect(result.items[0].date).toEqual(
+        new Date('2026-01-01T00:00:00.000Z')
+      );
+      expect(result.items[6].date).toEqual(
+        new Date('2026-01-07T00:00:00.000Z')
+      );
+    });
+
+    test('aggregates only the total without an interval', async () => {
+      const result = await service.aggregate({
+        select: { views: { sum: true } },
+        from: '2026-01-01T00:00:00.000Z',
+        to: '2026-01-08T00:00:00.000Z'
+      });
+
+      expect(result.items).toEqual([]);
+      expect(db.queries.filter((q) => q.method === 'aggregate')).toHaveLength(
+        1
+      );
+    });
+
+    test('covers every record without a range', async () => {
+      await service.aggregate({ select: { views: { sum: true } } });
+
+      expect(
+        JSON.stringify(db.lastQuery('aggregate').args.where)
+      ).not.toContain('createdAt');
+    });
+
+    test('starts the periods at the earliest record without a range', async () => {
+      db.setResult('Post', 'aggregate', (args: any) =>
+        args._min
+          ? {
+              _min: { createdAt: new Date(2026, 0, 1, 13, 30) },
+              _max: { createdAt: new Date(2026, 0, 3, 8) }
+            }
+          : { _sum: { views: 1 } }
+      );
+
+      const result = await service.aggregate({
+        select: { views: { sum: true } },
+        interval: '1d'
+      });
+
+      expect(result.items.map((item) => item.date)).toEqual([
+        new Date(2026, 0, 1),
+        new Date(2026, 0, 2),
+        new Date(2026, 0, 3)
+      ]);
+    });
+
+    test('returns no periods for a filter matching no record', async () => {
+      db.setResult('Post', 'aggregate', (args: any) =>
+        args._min
+          ? { _min: { createdAt: null }, _max: { createdAt: null } }
+          : { _count: { _all: 0 } }
+      );
+
+      const result = await service.aggregate({
+        select: { views: { sum: true } },
+        interval: '1d'
+      });
+
+      expect(result.items).toEqual([]);
+    });
+
+    test.each([
+      [{ interval: '1 day' }, 'Invalid aggregate interval'],
+      [{ from: 'yesterday' }, "Invalid aggregate from date 'yesterday'"],
+      [
+        {
+          from: '2026-01-01T00:00:00.000Z',
+          to: '2026-01-02T00:00:00.000Z',
+          interval: '1m'
+        },
+        'more than 1000 periods'
+      ]
+    ])('rejects %j', async (options, message) => {
+      await expect(
+        service.aggregate({ select: { views: { sum: true } }, ...options })
+      ).rejects.toMatchObject({
+        code: ErrorCode.ResourceInvalidAggregate,
+        message: expect.stringContaining(message)
+      });
     });
 
     test('applies the date field range to every aggregation', async () => {
@@ -2330,7 +2456,7 @@ describe('resource-service', () => {
         }
       });
 
-      const conditions = db.lastQuery('aggregate').args.where.AND[0].AND;
+      const conditions = db.lastQuery('aggregate').args.where.AND;
       expect(conditions[0]).toEqual({ title: 'First' });
     });
 
@@ -2353,7 +2479,8 @@ describe('resource-service', () => {
           select: { views: { first: true, last: true } },
           dateField: 'createdAt',
           from,
-          to
+          to,
+          interval: '1s'
         });
 
         expect(result.total).toEqual({ views: { first: 3, last: 9 } });
@@ -2574,7 +2701,7 @@ class StoreService extends ResourceService<any, any, any, any, any> {
   }
 }
 
-describe('resource-service with geo fields', () => {
+describe('resource-service with spatial fields', () => {
   let db: DatabaseStub;
   let service: ResourceService<any, any, any, any, any>;
   let match: jest.SpyInstance;
@@ -2592,7 +2719,7 @@ describe('resource-service with geo fields', () => {
     createModel({
       name: 'Store',
       scalars: { name: { type: 'string' } },
-      geo: { location: { type: 'point' } }
+      spatial: { location: { type: 'point' } }
     });
     linkModels();
     define(SpatialService);
@@ -2652,7 +2779,8 @@ describe('resource-service with geo fields', () => {
     const first = await service.query({
       filter: { location: near } as any,
       sort: 'location',
-      size: 2
+      size: 2,
+      totalCount: true
     });
     expect(first.items.map((item: any) => item.id)).toEqual([3, 1]);
     expect(first.items[1].locationDistance).toBe(20);

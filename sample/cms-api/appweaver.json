@@ -63,7 +63,7 @@
         "enabled": true
       },
       "account": {
-        "2fa": {
+        "twoFactor": {
           "enabled": true,
           "totp": {
             "issuer": "CMS"
@@ -78,11 +78,6 @@
         "enabled": true,
         "passwordEnabled": true
       }
-    },
-    "resource": {
-      "bulkCreateEnabled": true,
-      "bulkUpdateEnabled": true,
-      "bulkDeleteEnabled": true
     }
   },
   "environments": {

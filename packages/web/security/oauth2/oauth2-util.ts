@@ -345,7 +345,9 @@ export function createAppleClientSecret(): string {
     {
       iss: teamId,
       iat: issuedAt,
-      exp: issuedAt + oauth2AppleConfig.CLIENT_SECRET_EXPIRES_IN,
+      exp:
+        issuedAt +
+        Math.floor(oauth2AppleConfig.CLIENT_SECRET_EXPIRES_IN / 1000),
       aud: APPLE_TOKEN_AUDIENCE,
       sub: clientId
     },

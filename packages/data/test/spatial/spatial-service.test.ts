@@ -44,12 +44,12 @@ describe('spatial-service', () => {
     createModel({
       name: 'Store',
       scalars: { name: { type: 'string' } },
-      geo: { location: { type: 'point' } },
+      spatial: { location: { type: 'point' } },
       relations: { owner: { model: 'Owner', type: 'oneToMany', owner: true } }
     });
     createModel({
       name: 'Owner',
-      geo: { home: { type: 'point', required: false } },
+      spatial: { home: { type: 'point', required: false } },
       relations: {
         stores: { model: 'Store', type: 'oneToMany', mappedBy: 'owner' }
       },
@@ -75,7 +75,7 @@ describe('spatial-service', () => {
   });
 
   describe('resolveFilter', () => {
-    test('resolves a geo field into the ids it matches', async () => {
+    test('resolves a spatial field into the ids it matches', async () => {
       const { filter, distances } = await service.resolveFilter(
         { name: 'A', location: { _near: near } },
         'Store'
@@ -169,7 +169,7 @@ describe('spatial-service', () => {
       );
     });
 
-    test('rejects the invalid geo conditions', async () => {
+    test('rejects the invalid spatial conditions', async () => {
       for (const value of [
         5,
         { _eq: 1 },
@@ -187,7 +187,7 @@ describe('spatial-service', () => {
   });
 
   describe('match', () => {
-    test('rejects a field that is no geo field', async () => {
+    test('rejects a field that is no spatial field', async () => {
       await expect(
         service.match('Store', 'name', condition)
       ).rejects.toMatchObject({ code: ErrorCode.SpatialInvalidFilter });
@@ -227,7 +227,7 @@ describe('spatial-service', () => {
       postgisMatch.mockRestore();
     });
 
-    test('fails the start on an invalid setup, and skips an app without geo fields', async () => {
+    test('fails the start on an invalid setup, and skips an app without spatial fields', async () => {
       const setup = jest
         .spyOn(DatabaseSpatialEngine.prototype, 'setup')
         .mockRejectedValue(

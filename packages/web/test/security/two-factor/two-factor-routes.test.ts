@@ -52,7 +52,7 @@ describe('two-factor-routes', () => {
 
   afterEach(async () => {
     await server.close();
-    delete configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_ENABLED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED;
   });
 
   const createServer = async (): Promise<Server> => {
@@ -92,7 +92,7 @@ describe('two-factor-routes', () => {
 
   test('leaves out the recovery codes while they are disabled', async () => {
     await server.close();
-    configOverrides.SECURITY_ACCOUNT_2FA_RECOVERY_CODES_ENABLED = false;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_ENABLED = false;
     server = await createServer();
 
     expect(server.hasRoute({ method: 'POST', url: '/recovery-codes' })).toBe(

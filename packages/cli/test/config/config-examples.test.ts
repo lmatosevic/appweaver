@@ -140,7 +140,7 @@ describe('config-examples', () => {
   test('collects the sections of every framework module', () => {
     expect(keys.has('SERVER_PORT')).toBe(true);
     expect(keys.has('SMS_TWILIO_ACCOUNT_SID')).toBe(true);
-    expect(keys.has('SECURITY_ACCOUNT_2FA_METHODS')).toBe(true);
+    expect(keys.has('SECURITY_ACCOUNT_TWO_FACTOR_METHODS')).toBe(true);
   });
 
   describe('appweaver.example.json', () => {

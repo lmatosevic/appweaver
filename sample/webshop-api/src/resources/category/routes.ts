@@ -4,6 +4,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Category',
   path: '/categories',
+  actions: ['crud'],
   find: {
     public: true,
     cacheTTL: 3_600_000
@@ -11,9 +12,6 @@ export default createRoutes({
   query: {
     public: true,
     cacheTTL: 3_600_000
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: [Role.Admin]
@@ -23,8 +21,5 @@ export default createRoutes({
   },
   delete: {
     roles: [Role.Admin]
-  },
-  export: {
-    exclude: true
   }
 });

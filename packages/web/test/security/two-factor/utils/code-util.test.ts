@@ -9,13 +9,13 @@ import {
 
 describe('generateCode', () => {
   afterEach(() => {
-    delete configOverrides.SECURITY_ACCOUNT_2FA_CODE_LENGTH;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_CODE_LENGTH;
   });
 
   test('should generate a code of the configured digits', () => {
     expect(generateCode()).toMatch(/^\d{6}$/);
 
-    configOverrides.SECURITY_ACCOUNT_2FA_CODE_LENGTH = 8;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_CODE_LENGTH = 8;
     expect(generateCode()).toMatch(/^\d{8}$/);
   });
 
@@ -40,7 +40,7 @@ describe('codeChallengeValidator', () => {
   const validate = codeChallengeValidator<any>(1, (data) => data.ok);
 
   afterEach(() => {
-    delete configOverrides.SECURITY_ACCOUNT_2FA_MAX_ATTEMPTS;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS;
   });
 
   test('should accept a matching code of the user', () => {
@@ -70,7 +70,7 @@ describe('codeChallengeValidator', () => {
 
     expect(result.data).toEqual({ authUserId: 1, ok: false, attempts: 2 });
     expect(result.error).toMatchObject({
-      code: ErrorCode.Account2FACodeInvalid,
+      code: ErrorCode.AccountTwoFactorCodeInvalid,
       details: { attemptsLeft: 3 }
     });
   });
@@ -80,13 +80,13 @@ describe('codeChallengeValidator', () => {
   });
 
   test('should revoke the challenge on the last wrong code', () => {
-    configOverrides.SECURITY_ACCOUNT_2FA_MAX_ATTEMPTS = 2;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_MAX_ATTEMPTS = 2;
 
     const result = validate({ authUserId: 1, ok: false, attempts: 1 });
 
     expect(result.revoke).toBe(true);
     expect(result.error).toMatchObject({
-      code: ErrorCode.Account2FATooManyAttempts,
+      code: ErrorCode.AccountTwoFactorTooManyAttempts,
       details: { maxAttempts: 2 }
     });
   });

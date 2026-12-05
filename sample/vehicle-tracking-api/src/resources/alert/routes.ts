@@ -5,6 +5,7 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Alert',
   path: '/alerts',
+  actions: ['find', 'query', 'aggregate', 'delete', 'export'],
   find: {
     roles: [Role.Admin, Role.Dispatcher]
   },
@@ -13,12 +14,6 @@ export default createRoutes({
   },
   aggregate: {
     roles: [Role.Admin, Role.Dispatcher]
-  },
-  create: {
-    exclude: true
-  },
-  update: {
-    exclude: true
   },
   delete: {
     roles: [Role.Admin]

@@ -7,13 +7,13 @@ import { authUser } from '../../../fixtures/server-fixture';
 
 describe('effectiveTwoFactorMethods', () => {
   beforeEach(() => {
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
   });
 
   afterEach(() => {
-    delete configOverrides.SECURITY_ACCOUNT_2FA_ENABLED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_FORCED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_DEFAULT_METHOD;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD;
   });
 
   test('should return the methods of the user', () => {
@@ -27,8 +27,8 @@ describe('effectiveTwoFactorMethods', () => {
   });
 
   test('should return the default method when forced', () => {
-    configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
-    configOverrides.SECURITY_ACCOUNT_2FA_DEFAULT_METHOD = 'Sms';
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_DEFAULT_METHOD = 'Sms';
 
     expect(effectiveTwoFactorMethods(authUser())).toEqual(['Sms']);
     expect(
@@ -37,8 +37,8 @@ describe('effectiveTwoFactorMethods', () => {
   });
 
   test('should return no methods with 2FA disabled', () => {
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
-    configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
 
     expect(
       effectiveTwoFactorMethods(authUser({ twoFactorMethods: ['Totp'] }))
@@ -48,12 +48,12 @@ describe('effectiveTwoFactorMethods', () => {
 
 describe('isTwoFactorRequired', () => {
   beforeEach(() => {
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
   });
 
   afterEach(() => {
-    delete configOverrides.SECURITY_ACCOUNT_2FA_ENABLED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_FORCED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED;
   });
 
   test('should require 2FA for a user with a method', () => {
@@ -63,7 +63,7 @@ describe('isTwoFactorRequired', () => {
   });
 
   test('should require 2FA of every user when forced', () => {
-    configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
 
     expect(isTwoFactorRequired(authUser())).toBe(true);
   });

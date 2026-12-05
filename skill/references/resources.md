@@ -53,9 +53,9 @@ function createModel(config: ResourceModelConfig, override ?: Partial<ResourceMo
 | `export`           | Record\<string, ExportField>   | no       | -                     | CSV export field configuration.                                     |
 | `index`            | string[] \| string[][]         | no       | -                     | Database index definitions (`-field` desc, `+field` asc).           |
 | `unique`           | string[] \| string[][]         | no       | -                     | Composite unique constraints, in the same shape as `index`.         |
-| `softDelete`       | boolean                        | no       | `false`               | Mark deleted records instead of removing them.                      |
+| `softDelete`       | boolean \| `{ purgeAfter }`     | no       | `false`               | Mark deleted records instead of removing them, `purgeAfter` (a duration) removing them once deleted for it. |
 
-The `geo` fields are described in [spatial.md](./spatial.md#declaring-geo-fields), the `series` fields and
+The spatial fields are described in [spatial.md](./spatial.md#declaring-spatial-fields), the `series` fields and
 `seriesOptions` in [timeseries.md](./timeseries.md#declaring-series-fields).
 
 ### ID field
@@ -1097,8 +1097,8 @@ The created service exposes the following methods:
 | `client`    | `ResourceClient` (property)                    | Database client of the model, for operations outside the model contract.                                                                   |
 
 `query` takes the options `filter`, `page` (default `1`), `size` (default `50`), `sort` (default `-createdAt`),
-`cursor`, and `totalCount` (default `true`), and `aggregate` the options `select` (required), `filter`, `dateField`
-(default `createdAt`), `from`, `to`, `step`, and `safeIncrement` (default `true`). Both are the same shape as the bodies
+`cursor`, and `totalCount` (default `false`), and `aggregate` the options `select` (required), `filter`, `dateField`
+(default `createdAt`), `from`, `to`, and `interval` (see [Aggregate selection](#aggregate-selection)). Both are the same shape as the bodies
 of the `POST /query` and `POST /aggregate` routes, and as the query parameters of their GET variants:
 
 ```ts
@@ -1307,7 +1307,8 @@ const posts = await postService.query({ sort });
 ```ts
 const config = {
   resultCount: 50,   // Items in this page
-  totalCount: 123,   // Total items matching filter, omitted when totalCount is false
+  totalCount: 123,   // Items matching the filter, up to resource.countLimit; null unless totalCount was asked
+  totalCountExact: true, // false when the count stopped at resource.countLimit; null when not counted
   nextCursor: '...', // Cursor of the following page, absent on the last page
   prevCursor: '...', // Cursor of the preceding page, absent on the first page
   items: []          // Page data
@@ -1322,10 +1323,10 @@ later pages.
 
 ```ts
 // First page counted, the following ones skipping the count
-let result = await postService.query({ size: 50 });
+let result = await postService.query({ size: 50, totalCount: true });
 
 while (result.nextCursor) {
-  result = await postService.query({ size: 50, cursor: result.nextCursor, totalCount: false });
+  result = await postService.query({ size: 50, cursor: result.nextCursor });
 }
 ```
 
@@ -1337,13 +1338,14 @@ while (result.nextCursor) {
   },
   "size": 50,
   "sort": "-createdAt",
-  "cursor": "eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9",
-  "totalCount": false
+  "cursor": "eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9"
 }
 ```
 
-`totalCount` defaults to `true` and scans every matching record, so count once and send `false` afterward, which returns
-it as `null`.
+`totalCount` defaults to `false` (returned as `null`): ask for it on the first page only, since it scans the matching
+records. The count stops at `resource.countLimit` (10,000), answering that number with `totalCountExact: false`. An
+offset page skipping more than `resource.maxOffset` records (10,000) is refused with `400 RESOURCE_OFFSET_TOO_LARGE`:
+page deeper with the cursors, which never slow down.
 
 A cursor is opaque and bound to the query that issued it: reusing one under a different resource, filter, or sort is
 rejected with a 400.
@@ -1376,13 +1378,26 @@ date scalars of the model together with its numeric `id` and audit fields:
   },
   "dateField": "createdAt",
   "from": "2026-01-01T00:00:00.000Z",
-  "to": "2026-01-08T00:00:00.000Z"
+  "to": "2026-01-08T00:00:00.000Z",
+  "interval": "1d"
 }
 ```
 
+**The range and the periods**: `from` is inclusive and `to` exclusive, on the `dateField`. Without them the aggregate
+covers every record of the filter. `interval` splits the range into periods, an amount and a unit of `s`, `m`, `h`,
+`d`, `w`, `mo` or `y` (`'15m'`, `'1d'`, `'3mo'`), the calendar units (`d` and longer) in the local time of the server,
+keeping the time of day across daylight saving time changes. Without `from` the periods start at the earliest record
+of the filter truncated to the unit, without `to` they end after the latest one, and a filter matching no record
+answers no period. Without `interval` the response holds the `total` only (`items: []`). A range of more than
+`resource.aggregateMaxPeriods` periods (1000) is rejected with `RESOURCE_INVALID_AGGREGATE`.
+
+**One statement**: the aggregate runs as one SQL statement, the records grouped by period, the total in a row of its
+own, and `first` and `last` taken with window functions. A filter it cannot express in SQL (a relation, a JSON or a list
+filter) falls back to one Prisma aggregation per period in a transaction, with up to two extra queries per non-empty
+period for `first` and `last`.
+
 **`first` and `last`** take the value held by the earliest and the latest record of a period, ordered by the aggregated
-`dateField` (ties broken by `id`), or `null` for a period holding no record. The database cannot aggregate them, so each
-non-empty period requesting them costs up to two extra queries.
+`dateField` (ties broken by `id`), or `null` for a period holding no record.
 
 Any other field, an operator its field kind does not support, and an empty selection are rejected with a `400` error.
 Over HTTP the selection is also validated against a generated per-model `<Model>AggregateSelect` schema. The `dateField`
@@ -1425,7 +1440,7 @@ const resp = {
 
 // Each AggregateResult:
 const result = {
-  date: 'Date',
+  date: 'Date', // the start of the period
   result: {
     [field]: {
       count: 123,
@@ -1498,9 +1513,9 @@ export default createRoutes({
   modelName: 'Product',
   path: '/products',
   find: { roles: ['Admin', 'User'], rateLimit: { max: 100 } },
+  actions: ['find', 'query', 'create', 'update', 'replace'], // no delete
   query: { cache: true, cacheTTL: 5000 },
-  create: { permissions: ['product:create'] },
-  delete: { exclude: true }
+  create: { permissions: ['product:create'] }
 });
 ```
 
@@ -1515,6 +1530,7 @@ function createRoutes(config: ResourceRoutesConfig, override ?: Partial<Resource
 |---------------------|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `modelName`         | string                 | Model name to bind routes to (required).                                                                                                                                                                                                                                               |
 | `path`              | string                 | Custom base URL path (default: derived from model name).                                                                                                                                                                                                                               |
+| `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export` and the bulk actions are registered only when listed. The file and series routes follow the fields of the model. |
 | `defaults`          | QueryRouteConfig       | Config applied to every route (see [Route defaults](#route-defaults)).                                                                                                                                                                                                                 |
 | `find`              | ReadRouteConfig        | `GET /:id` - Find single resource by ID.                                                                                                                                                                                                                                               |
 | `query`             | QueryRouteConfig       | `POST /query` - Query resources with filters.                                                                                                                                                                                                                                          |
@@ -1531,10 +1547,10 @@ function createRoutes(config: ResourceRoutesConfig, override ?: Partial<Resource
 | `seriesWrite`       | SeriesWriteRouteConfig | `POST /:id/series`, `POST /series` - Write time series points ([timeseries.md](./timeseries.md)).                                                                                                                                                                                      |
 | `seriesQuery`       | RouteConfig            | `GET /:id/series`, `POST /series/query` - Query time series points.                                                                                                                                                                                                                    |
 | `seriesDelete`      | RouteConfig            | `POST /:id/delete-series` - Delete the time series points of a range.                                                                                                                                                                                                                  |
-| `bulkCreate`        | BulkRouteConfig        | `POST /bulk` - Create many (disabled by default).                                                                                                                                                                                                                                      |
-| `bulkUpdate`        | BulkRouteConfig        | `PATCH /bulk` - Update many (disabled by default).                                                                                                                                                                                                                                     |
-| `bulkReplace`       | BulkRouteConfig        | `PUT /bulk` - Replace many (enabled along with `bulkUpdate`).                                                                                                                                                                                                                          |
-| `bulkDelete`        | BulkRouteConfig        | `DELETE /bulk` - Delete many (disabled by default).                                                                                                                                                                                                                                    |
+| `bulkCreate`        | BulkRouteConfig        | `POST /bulk` - Create many (with the `bulkCreate` action).                                                                                                                                                                                                                             |
+| `bulkUpdate`        | BulkRouteConfig        | `PATCH /bulk` - Update many (with the `bulkUpdate` action).                                                                                                                                                                                                                            |
+| `bulkReplace`       | BulkRouteConfig        | `PUT /bulk` - Replace many (with the `bulkReplace` action, inherits `bulkUpdate`).                                                                                                                                                                                                     |
+| `bulkDelete`        | BulkRouteConfig        | `DELETE /bulk` - Delete many (with the `bulkDelete` action).                                                                                                                                                                                                                           |
 | `events`            | ResourceEventsConfig   | The `create`, `update` and `delete` events exposed to the realtime connections (`{ actions, public?, roles?, permissions? }`, an action as an object `{ action, public?, roles?, permissions? }` with its own access), none unless set ([realtime.md](./realtime.md#resource-events)). |
 | `mcp`               | ResourceMcpConfig      | The actions exposed as tools of the MCP server of `@appweaver/mcp` (`{ actions, description?, exclude?, maxLimit?, public?, roles?, permissions? }`, `update` and `delete` only with `mcp.destructiveEnabled`), none unless set ([mcp.md](./mcp.md)).                                  |
 
@@ -1549,8 +1565,7 @@ options reach only `find`, `query`, and `aggregate`, and `method` only `query` a
 export default createRoutes({
   modelName: 'Product',
   defaults: { roles: ['Admin'], cache: true, rateLimit: { max: 100 } },
-  query: { public: true, cache: false }, // public, not cached, rate limited
-  delete: { exclude: true }
+  query: { public: true, cache: false } // public, not cached, rate limited
 });
 ```
 
@@ -1558,7 +1573,6 @@ export default createRoutes({
 
 | Property          | Type                     | Default | Description                                                                                                                   |
 |-------------------|--------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------|
-| `exclude`         | boolean                  | `false` | Exclude this operation entirely.                                                                                              |
 | `public`          | boolean                  | `false` | No authentication required.                                                                                                   |
 | `roles`           | string[]                 | -       | Required roles (OR logic by default).                                                                                         |
 | `permissions`     | string[]                 | -       | Required permissions (OR logic by default).                                                                                   |
@@ -1620,7 +1634,7 @@ and `afterUpdate` hooks, the cache invalidation, and the `update` event:
   of every field.
 
 The `update` config applies to both routes, and `replace` overrides it for `PUT /:id` only, merged the same way as the
-[route defaults](#route-defaults) (`exclude` included). Setting `replace` alone never affects `PATCH /:id`.
+[route defaults](#route-defaults). Setting `replace` alone never affects `PATCH /:id`.
 
 ```ts
 createRoutes({
@@ -1629,20 +1643,18 @@ createRoutes({
   replace: { roles: ['Admin'] } // PUT: Admin only, same rate limit
 });
 
-createRoutes({ modelName: 'Setting', replace: { exclude: true } }); // PATCH only
-createRoutes({ modelName: 'Profile', update: { exclude: true }, replace: { exclude: false } }); // PUT only
+createRoutes({ modelName: 'Setting', actions: ['find', 'query', 'create', 'update', 'delete'] }); // PATCH only
+createRoutes({ modelName: 'Profile', actions: ['find', 'query', 'create', 'replace', 'delete'] }); // PUT only
 ```
 
 ### Bulk routes (bulkCreate, bulkUpdate, bulkReplace, bulkDelete)
 
-Disabled by default. `RESOURCE_BULK_CREATE_ENABLED`, `RESOURCE_BULK_UPDATE_ENABLED` (both `PATCH` and `PUT /bulk`), and
-`RESOURCE_BULK_DELETE_ENABLED` enable them for every resource, and the route's `exclude` overrides that per resource
-(`exclude: false` enables it). Each bulk route inherits the config of its single route (`create`, `update`, `replace`,
-`delete`, which also excludes it) and takes `maxItems` (default `RESOURCE_BULK_MAX_ITEMS`, `2000`) and `returnRecords`
+Registered when `actions` lists them (`bulkCreate`, `bulkUpdate`, `bulkReplace`, `bulkDelete`). Each bulk route
+inherits the config of its single route (`create`, `update`, `replace`, `delete`) and takes `maxItems` (default `RESOURCE_BULK_MAX_ITEMS`, `2000`) and `returnRecords`
 (default `RESOURCE_BULK_RETURN_RECORDS`, `true`).
 
-`bulkReplace` inherits `update`, `replace`, then `bulkUpdate`, each overriding the previous one, so
-`bulkUpdate: { exclude: false }` enables both `PATCH` and `PUT /bulk`, and `bulkReplace` configures `PUT /bulk` alone.
+`bulkReplace` inherits `update`, `replace`, then `bulkUpdate`, each overriding the previous one, and configures
+`PUT /bulk` alone.
 When `replace` and `bulkUpdate` set the same option group (i.e. `roles`), `bulkUpdate` wins for `PUT /bulk`, so set it
 on `bulkReplace` to keep the replace one.
 
@@ -1665,9 +1677,10 @@ for rate limiting.
 ```ts
 createRoutes({
   modelName: 'Tag',
+  actions: ['crud', 'bulkCreate', 'bulkDelete'],
   delete: { roles: ['Admin'] },
-  bulkCreate: { exclude: false, roles: ['Admin'] },
-  bulkDelete: { exclude: false, maxItems: 500, returnRecords: false } // inherits roles: ['Admin']
+  bulkCreate: { roles: ['Admin'] },
+  bulkDelete: { maxItems: 500, returnRecords: false } // inherits roles: ['Admin']
 });
 ```
 
@@ -1803,7 +1816,7 @@ registerRoute(
 
 | Property                | Type                     | Description                                                                                            |
 |-------------------------|--------------------------|--------------------------------------------------------------------------------------------------------|
-| `exclude`               | boolean                  | Skip registration of this route.                                                                       |
+| `exclude`               | boolean                  | Skip the registration of a file or series route, though the model has its fields.                     |
 | `public`                | boolean                  | No authentication required.                                                                            |
 | `roles`                 | string[]                 | Required roles.                                                                                        |
 | `permissions`           | string[]                 | Required permissions.                                                                                  |

@@ -140,7 +140,8 @@ describe('Catalog', () => {
     ]);
 
     const genres = await injectService('Genre').query({
-      filter: { slug: 'science-fiction' }
+      filter: { slug: 'science-fiction' },
+      totalCount: true
     });
     expect(genres.totalCount).toBe(1);
   });

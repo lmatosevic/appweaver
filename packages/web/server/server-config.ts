@@ -1,5 +1,5 @@
 import { Type } from 'typebox';
-import { defineConfig } from '@appweaver/common';
+import { defineConfig, Duration, Size } from '@appweaver/common';
 
 /** The store of the rate limit counters. */
 export enum RateLimitStore {
@@ -19,10 +19,11 @@ export const serverConfig = defineConfig('server', {
   LISTEN: Type.Boolean({ default: true }),
   /** Base path prefix for all API routes. Default: `'/api'`. */
   API_PREFIX: Type.String({ default: '/api' }),
-  /** Maximum request body size, i.e. of a multipart file upload. Default: `100M`. */
-  BODY_MAX_SIZE: Type.String({ default: '100M' }),
-  /** Maximum size of a JSON request body, parsed at once on the event loop. Default: `10M`. */
-  JSON_BODY_MAX_SIZE: Type.String({ default: '10M' }),
+  /** Maximum request body size, i.e. of a multipart file upload, bytes or a size string. Default: `'100MB'`. */
+  BODY_MAX_SIZE: Size({ default: '100MB', minimum: 1 }),
+  /** Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string. Default:
+   * `'1MB'`. */
+  JSON_BODY_MAX_SIZE: Size({ default: '1MB', minimum: 1 }),
   /** Enable serving static files from the disk. Default: `true`. */
   STATIC_ENABLED: Type.Boolean({ default: true }),
   /** Directory containing static files. Default: `'./public'`. */
@@ -31,8 +32,8 @@ export const serverConfig = defineConfig('server', {
   STATIC_ROUTE_PREFIX: Type.String({ default: '/public' }),
   /** HTTP headers for static files. Format of entry: "{header}: {value}". Default: `[]`. */
   STATIC_RESPONSE_HEADERS: Type.Array(Type.String(), { default: [] }),
-  /** Cache-Control max-age for static files. Default: `'30d'`. */
-  STATIC_MAX_AGE: Type.String({ default: '30d' }),
+  /** Cache-Control max-age for static files, milliseconds or a duration string. Default: `'30d'`. */
+  STATIC_MAX_AGE: Duration({ default: '30d' }),
   /** Host allowed accessing static files (CORS). */
   STATIC_ALLOWED_HOST: Type.Optional(Type.String()),
   /** Trust `X-Forwarded-*` headers from reverse proxies. Default: `true`. */
@@ -51,8 +52,8 @@ export const rateLimitConfig = defineConfig('rateLimit', {
   ENABLED: Type.Boolean({ default: true }),
   /** Maximum requests allowed per time window. Default: `1000`. */
   MAX: Type.Integer({ default: 1000 }),
-  /** Rate limit window in milliseconds. Default: `60000` (1 min). */
-  WINDOW: Type.Integer({ default: 60000 }),
+  /** Rate limit window, milliseconds or a duration string. Default: `60000` (1 min). */
+  WINDOW: Duration({ default: 60000, minimum: 1 }),
   /** IP addresses/patterns exempt from rate limiting. */
   ALLOW_LIST: Type.Optional(Type.Array(Type.String())),
   /** Store of the counters. Values: `auto` (the connection of the `Memory` provider when it has one, i.e. `redis`,
@@ -74,7 +75,8 @@ export const swaggerConfig = defineConfig('swagger', {
 });
 
 export const corsConfig = defineConfig('cors', {
-  /** Allowed origins for CORS requests, where `'*'` allows any origin. Default: `['*']`. */
+  /** Allowed origins for CORS requests, where `'*'` allows any origin, logged as a warning at startup outside of the
+   * `dev`, `local` and `test` environments. Default: `['*']`. */
   ORIGIN: Type.Array(Type.String(), { default: ['*'] }),
   /** Allowed HTTP methods. Default: `['*']`. */
   METHODS: Type.Array(Type.String(), { default: ['*'] }),
@@ -82,8 +84,8 @@ export const corsConfig = defineConfig('cors', {
   ALLOWED_HEADERS: Type.Array(Type.String(), { default: ['*'] }),
   /** Headers exposed to the browser. Default: `['*']`. */
   EXPOSED_HEADERS: Type.Array(Type.String(), { default: ['*'] }),
-  /** Preflight response cache duration in seconds. Default: `86400` (1 day). */
-  MAX_AGE: Type.Integer({ default: 86400 }),
+  /** Preflight response cache duration, milliseconds or a duration string of whole seconds. Default: `'1d'`. */
+  MAX_AGE: Duration({ default: '1d' }),
   /** Allow credentials (cookies, auth headers). Default: `true`. */
   CREDENTIALS: Type.Boolean({ default: true })
 });

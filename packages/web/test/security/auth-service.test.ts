@@ -1,18 +1,19 @@
 import { argon2Sync, randomBytes } from 'node:crypto';
 import {
-  AuthOTTPurpose,
+  OneTimeTokenPurpose,
   AuthScope,
   AuthSource,
   AuthUser,
   CONFIG,
+  ErrorCode,
   Events,
+  Memory,
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
   RESOURCE_NAME,
   RESOURCE_SERVICE_TYPE,
   RESOURCE_TYPE,
-  SecurityStore,
-  ErrorCode
+  SecurityStore
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from '../../security/security-config';
 import { configOverrides } from '@appweaver/common';
@@ -34,6 +35,7 @@ import { AuthService } from '../../security/auth-service';
 import { OAuth2Service } from '../../security/oauth2/oauth2-service';
 import { resetContext } from '@appweaver/testing';
 import { prismaError } from '@appweaver/testing';
+import { InMemory } from '@appweaver/core/drivers';
 
 describe('auth-service', () => {
   let authUserService: any;
@@ -82,7 +84,7 @@ describe('auth-service', () => {
 
   beforeEach(() => {
     resetContext();
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
 
     authUserService = {
       modelName: 'User',
@@ -170,8 +172,8 @@ describe('auth-service', () => {
   });
 
   afterEach(() => {
-    delete configOverrides.SECURITY_ACCOUNT_2FA_FORCED;
-    delete configOverrides.SECURITY_ACCOUNT_2FA_ENABLED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED;
+    delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
   });
 
   afterAll(() => {
@@ -484,8 +486,8 @@ describe('auth-service', () => {
 
       expect(tokens.accessToken).toBe('token-1');
       expect(tokens.refreshToken).toBe('token-2');
-      expect(tokens.expiresIn).toBe(jwtConfig.EXPIRES_IN);
-      expect(tokens.refreshExpiresIn).toBe(jwtConfig.REFRESH_EXPIRES_IN);
+      expect(tokens.expiresIn).toBe(jwtConfig.EXPIRES_IN / 1000);
+      expect(tokens.refreshExpiresIn).toBe(jwtConfig.REFRESH_EXPIRES_IN / 1000);
     });
 
     test('signs the access token with the auth scope', async () => {
@@ -501,6 +503,8 @@ describe('auth-service', () => {
         username: 'user@test.com'
       });
       expect(signedTokens[1].payload.scope).toBe(AuthScope.Refresh);
+      expect(signedTokens[1].payload.jti).toEqual(expect.any(String));
+      expect(signedTokens[0].payload).not.toHaveProperty('jti');
     });
 
     test('issues a 2FA scoped token for a user with a 2FA method', async () => {
@@ -513,7 +517,7 @@ describe('auth-service', () => {
 
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
-      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFA);
+      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       expect(tokens.twoFactorMethods).toEqual(['Totp', 'Email']);
     });
 
@@ -527,9 +531,11 @@ describe('auth-service', () => {
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
       // The refresh route only takes the refresh scope, so it cannot skip the challenge
-      expect(signedTokens[1].payload.scope).toBe(AuthScope.TwoFA);
-      expect(signedTokens[1].options.expiresIn).toBe(jwtConfig.EXPIRES_IN);
-      expect(tokens.refreshExpiresIn).toBe(jwtConfig.EXPIRES_IN);
+      expect(signedTokens[1].payload.scope).toBe(AuthScope.TwoFactor);
+      expect(signedTokens[1].options.expiresIn).toBe(
+        jwtConfig.EXPIRES_IN / 1000
+      );
+      expect(tokens.refreshExpiresIn).toBe(jwtConfig.EXPIRES_IN / 1000);
     });
 
     test('ignores an unconfirmed 2FA method', async () => {
@@ -544,18 +550,18 @@ describe('auth-service', () => {
     });
 
     test('issues a 2FA scoped token with the default method when forced', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(user({ passwordHash }));
 
       const tokens = await service.login('user@test.com', 'Str0ng!Pass');
 
-      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFA);
+      expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       expect(tokens.twoFactorMethods).toEqual(['Email']);
     });
 
     test('issues regular tokens with 2FA disabled', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = false;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = false;
       const passwordHash = await hashPassword('Str0ng!Pass');
       authUserService.single.mockResolvedValue(
         user({ passwordHash, twoFactorMethods: ['Email'] })
@@ -632,7 +638,7 @@ describe('auth-service', () => {
       const tokens = await service.exchangeToken('ott-token');
 
       expect(signedTokens[0].payload).toMatchObject({
-        scope: AuthScope.TwoFA,
+        scope: AuthScope.TwoFactor,
         source: AuthSource.OAuth2Google
       });
       expect(tokens.twoFactorMethods).toEqual(['Sms']);
@@ -668,7 +674,7 @@ describe('auth-service', () => {
 
       expect(securityStore.useOneTimeToken).toHaveBeenCalledWith(
         'ott-token',
-        AuthOTTPurpose.Authentication
+        OneTimeTokenPurpose.Authentication
       );
       expect(tokens.accessToken).toBe('token-1');
       expect(signedTokens[0].payload.source).toBe(AuthSource.OAuth2Google);
@@ -892,6 +898,59 @@ describe('auth-service', () => {
       });
       expect(signedTokens[1].payload.scope).toBe(AuthScope.Refresh);
       expect(tokens).not.toHaveProperty('twoFactorMethods');
+    });
+  });
+
+  describe('useRefreshToken', () => {
+    const payload = (jti?: string) => ({
+      scope: AuthScope.Refresh,
+      source: AuthSource.Password,
+      username: 'user@test.com',
+      sub: 1,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      jti
+    });
+
+    test('uses a refresh token once, signing the user out on a second use', async () => {
+      define(new InMemory(), Memory);
+
+      await expect(
+        service.useRefreshToken(payload('a'))
+      ).resolves.toBeUndefined();
+      expect(authUserService.update).not.toHaveBeenCalled();
+
+      await expect(service.useRefreshToken(payload('a'))).rejects.toMatchObject(
+        {
+          code: ErrorCode.AuthRefreshTokenReused
+        }
+      );
+      expect(authUserService.update).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ logoutAt: expect.any(Date) })
+      );
+      await expect(
+        service.useRefreshToken(payload('b'))
+      ).resolves.toBeUndefined();
+    });
+
+    test('lets a token without an ID through, or without a memory', async () => {
+      await expect(
+        service.useRefreshToken(payload('a'))
+      ).resolves.toBeUndefined();
+      define(new InMemory(), Memory);
+      await expect(service.useRefreshToken(payload())).resolves.toBeUndefined();
+    });
+
+    test('passes on an error of the memory', async () => {
+      define(
+        { lock: jest.fn().mockRejectedValue(new Error('Down')) },
+        Memory as any
+      );
+
+      await expect(service.useRefreshToken(payload('a'))).rejects.toThrow(
+        'Down'
+      );
     });
   });
 

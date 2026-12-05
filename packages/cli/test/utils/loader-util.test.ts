@@ -6,7 +6,7 @@ import {
   isModulePackage,
   loadCliPackageJson,
   loadLocalPackageJson,
-  geoStorage,
+  spatialStorage,
   seriesInDatabase,
   shipsResourceRegistry
 } from '../../utils/loader-util';
@@ -151,18 +151,18 @@ describe('loader-util', () => {
     });
   });
 
-  describe('geoStorage', () => {
-    test('reads the provider only for models with geo fields', () => {
+  describe('spatialStorage', () => {
+    test('reads the provider only for models with spatial fields', () => {
       const provider = jest.fn(() => 'postgis' as const);
       const plain = { Post: { config: { name: 'Post' } } } as any;
       const geo = {
         ...plain,
-        Store: { config: { name: 'Store', geo: { at: { type: 'point' } } } }
+        Store: { config: { name: 'Store', spatial: { at: { type: 'point' } } } }
       };
 
-      expect(geoStorage(plain, provider)).toBe('database');
+      expect(spatialStorage(plain, provider)).toBe('database');
       expect(provider).not.toHaveBeenCalled();
-      expect(geoStorage(geo, provider)).toBe('postgis');
+      expect(spatialStorage(geo, provider)).toBe('postgis');
     });
   });
 

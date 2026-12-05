@@ -37,7 +37,7 @@ describe('basic-auth', () => {
 
   beforeEach(() => {
     resetContext();
-    configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
+    configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
     authenticate = jest.fn().mockImplementation(async (username, password) => {
       if (username !== 'user@test.com' || password !== 'secret') {
         throw new AuthError(
@@ -153,7 +153,7 @@ describe('basic-auth', () => {
     });
 
     test('rejects every user when 2FA is forced', async () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_FORCED = true;
+      configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
       await startServer();
 
       const response = await getMe(credentials('user@test.com', 'secret'));

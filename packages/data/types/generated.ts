@@ -24,6 +24,7 @@ export type AuditChangeSingle = {
   action: string;
   diff: any;
   createdAt: Date;
+  auditLog?: AuditLogSingle;
 };
 
 export type AuditChangeMultiple = {
@@ -33,6 +34,7 @@ export type AuditChangeMultiple = {
   action: string;
   diff: any;
   createdAt: Date;
+  auditLog?: AuditLogSingle;
 };
 
 export type AuditChangeCreate = {

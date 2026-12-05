@@ -14,6 +14,8 @@ export const RESOURCE_ROUTES_TYPE = 'Routes';
 export const RESOURCE_POLICY_TYPE = 'Policy';
 
 export const MODEL = Symbol.for('appweaver.Model');
+export const MAINTENANCE_JOB = Symbol.for('appweaver.MaintenanceJob');
+export const PASSWORD_CHECK = Symbol.for('appweaver.PasswordCheck');
 export const ROUTE = Symbol.for('appweaver.Route');
 export const PLUGIN = Symbol.for('appweaver.Plugin');
 export const CONFIG = Symbol.for('appweaver.Config');
@@ -21,3 +23,16 @@ export const CONFIG = Symbol.for('appweaver.Config');
 export const HEALTH_CHECK = Symbol.for('appweaver.HealthCheck');
 
 export const LIFECYCLE = Symbol.for('appweaver.Lifecycle');
+
+/** The actions of the resource routes of a model by default, `crud` of its `actions`. */
+export const CRUD_ACTIONS = [
+  'find',
+  'query',
+  'create',
+  'update',
+  'replace',
+  'delete'
+] as const;
+
+/** The pattern of an aggregate interval: an amount and a unit of `s`, `m`, `h`, `d`, `w`, `mo` or `y` (`'1d'`). */
+export const AGGREGATE_INTERVAL_PATTERN = '^[1-9][0-9]*(s|m|h|d|w|mo|y)$';

@@ -4,9 +4,7 @@ import { Permission } from '@/features/access/permissions';
 export default createRoutes({
   modelName: 'LeaveBalance',
   path: '/leave-balances',
-  aggregate: {
-    exclude: true
-  },
+  actions: ['crud', 'export'],
   create: {
     permissions: [Permission.LeaveManage]
   },

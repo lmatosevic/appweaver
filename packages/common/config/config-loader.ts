@@ -6,10 +6,10 @@ import { TObject } from 'typebox';
 import {
   camelToSnakeCase,
   isPlainObject,
-  parseArray,
   resolveEnvironment,
   SchemaNode
 } from '../utils';
+import { parseEnvArray } from './env-array';
 import { CONFIG_NAME } from '../constants';
 import { ConfigurationError, ErrorCode } from '../errors';
 
@@ -90,7 +90,7 @@ export function loadConfigFromEnv(schema: TObject): ConfigEntry {
     }
 
     if (schemaProp.type === 'array') {
-      config[name] = parseArray(value, schemaProp.default);
+      config[name] = parseEnvArray(name, value, schemaProp.default);
     } else if (schemaProp.type === 'boolean') {
       config[name] = ['true', 'on', 'yes', '1'].includes(
         value.toLowerCase().trim()

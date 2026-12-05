@@ -4,6 +4,7 @@ import { Role, staff } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Team',
   path: '/teams',
+  actions: ['crud'],
   find: {
     roles: staff,
     cacheTTL: 300_000
@@ -11,9 +12,6 @@ export default createRoutes({
   query: {
     roles: staff,
     cacheTTL: 300_000
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: [Role.Admin]
@@ -23,9 +21,6 @@ export default createRoutes({
   },
   delete: {
     roles: [Role.Admin]
-  },
-  export: {
-    exclude: true
   },
   // The metrics dashboards of the staff, written by the metrics job only,
   // and cleared by an admin

@@ -4,14 +4,12 @@ import { Role } from '@/features/access/roles';
 export default createRoutes({
   modelName: 'Route',
   path: '/routes',
+  actions: ['crud'],
   find: {
     roles: [Role.Admin, Role.Dispatcher, Role.Driver]
   },
   query: {
     roles: [Role.Admin, Role.Dispatcher, Role.Driver]
-  },
-  aggregate: {
-    exclude: true
   },
   create: {
     roles: [Role.Admin, Role.Dispatcher]
@@ -21,8 +19,5 @@ export default createRoutes({
   },
   delete: {
     roles: [Role.Admin]
-  },
-  export: {
-    exclude: true
   }
 });

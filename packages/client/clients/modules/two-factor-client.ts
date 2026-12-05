@@ -20,7 +20,7 @@ export class TwoFactorClient<TwoFactor extends TwoFactorType>
   }
 
   /**
-   * Sends a 2FA challenge to the signed-in user, with the token of the `2fa` scope the login returned: a code by email
+   * Sends a 2FA challenge to the signed-in user, with the token of the `twoFactor` scope the login returned: a code by email
    * or SMS, or none for the authenticator app.
    *
    * @param {Object} request - The method, the default one of the user when missing, and the purpose of the challenge.

@@ -23,7 +23,7 @@ export default createModel({
       maximum: 500
     }
   },
-  geo: {
+  spatial: {
     location: {
       type: 'point',
       example: { type: 'Point', coordinates: [15.9773, 45.8131] }

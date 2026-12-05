@@ -37,9 +37,15 @@ describe('Aggregate selection', () => {
     });
   };
 
-  /** Aggregates the seeded range with the given selection. */
+  /** Aggregates the seeded range with the given selection, per day. */
   const aggregate = async (select: PostAggregate): Promise<any> =>
-    posts.aggregate({ select, dateField: 'createdAt', from, to });
+    posts.aggregate({
+      select,
+      dateField: 'createdAt',
+      from,
+      to,
+      interval: '1d'
+    });
 
   beforeAll(async () => {
     app = await createApp();

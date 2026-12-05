@@ -1,4 +1,4 @@
-import { AuthScope } from '@appweaver/common';
+import { AuthScope, configOverrides } from '@appweaver/common';
 import {
   checkScopeAccess,
   validateRedirectUrl
@@ -6,11 +6,23 @@ import {
 
 describe('access-util', () => {
   describe('validateRedirectUrl', () => {
-    test('accepts any host by default', () => {
-      expect(validateRedirectUrl('https://example.com/callback')).toEqual({
-        valid: true,
-        message: 'URL is valid and allowed'
-      });
+    test('accepts the host of the application by default', () => {
+      configOverrides.APP_HOSTNAME = 'https://app.example.com';
+      try {
+        expect(
+          validateRedirectUrl('https://app.example.com/callback').valid
+        ).toBe(true);
+        expect(validateRedirectUrl('https://example.com/callback')).toEqual({
+          valid: false,
+          message: "The URL hostname 'example.com' is not allowed"
+        });
+        configOverrides.APP_HOSTNAME = 'not a url';
+        expect(validateRedirectUrl('https://example.com/callback').valid).toBe(
+          false
+        );
+      } finally {
+        delete configOverrides.APP_HOSTNAME;
+      }
     });
 
     test('rejects a malformed URL', () => {
@@ -42,32 +54,41 @@ describe('access-util', () => {
 
     test('allows the 2FA verification route only for the 2FA scope', () => {
       expect(
-        checkScopeAccess('/auth/account/2fa/verify', AuthScope.TwoFA)
+        checkScopeAccess('/auth/account/two-factor/verify', AuthScope.TwoFactor)
       ).toBe(true);
-      expect(checkScopeAccess('/auth/account/2fa/verify', AuthScope.Auth)).toBe(
-        false
-      );
-      expect(checkScopeAccess('/api/posts', AuthScope.TwoFA)).toBe(false);
+      expect(
+        checkScopeAccess('/auth/account/two-factor/verify', AuthScope.Auth)
+      ).toBe(false);
+      expect(checkScopeAccess('/api/posts', AuthScope.TwoFactor)).toBe(false);
     });
 
     test('allows the 2FA challenge route only for the 2FA scope', () => {
       expect(
-        checkScopeAccess('/auth/account/2fa/challenge', AuthScope.TwoFA)
+        checkScopeAccess(
+          '/auth/account/two-factor/challenge',
+          AuthScope.TwoFactor
+        )
       ).toBe(true);
       expect(
-        checkScopeAccess('/auth/account/2fa/challenge', AuthScope.Auth)
+        checkScopeAccess('/auth/account/two-factor/challenge', AuthScope.Auth)
       ).toBe(false);
       expect(
-        checkScopeAccess('/auth/account/2fa/challenge', AuthScope.Refresh)
+        checkScopeAccess(
+          '/auth/account/two-factor/challenge',
+          AuthScope.Refresh
+        )
       ).toBe(false);
     });
 
     test('allows the 2FA method routes only for the auth scope', () => {
       expect(
-        checkScopeAccess('/auth/account/2fa/methods', AuthScope.Auth)
+        checkScopeAccess('/auth/account/two-factor/methods', AuthScope.Auth)
       ).toBe(true);
       expect(
-        checkScopeAccess('/auth/account/2fa/methods', AuthScope.TwoFA)
+        checkScopeAccess(
+          '/auth/account/two-factor/methods',
+          AuthScope.TwoFactor
+        )
       ).toBe(false);
     });
 

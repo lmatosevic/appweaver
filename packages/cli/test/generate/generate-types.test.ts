@@ -327,7 +327,7 @@ describe('generate-types', () => {
       expect(types).toContain('relations: never; series: SensorSeries };');
     });
 
-    test('types the geo fields as the geometry types of the framework', async () => {
+    test('types the spatial fields as the geometry types of the framework', async () => {
       const point = Type.Object({ type: Type.Literal('Point') });
       const store = model(
         'Store',
@@ -338,7 +338,7 @@ describe('generate-types', () => {
           shape: point
         }),
         {
-          geo: {
+          spatial: {
             location: { type: 'point' },
             area: { type: 'polygon', required: false },
             shape: { type: 'geometry' },

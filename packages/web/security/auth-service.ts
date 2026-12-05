@@ -1,19 +1,21 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
-  AuthOTTPurpose,
+  AuthError,
+  OneTimeTokenPurpose,
   AuthScope,
   AuthSource,
   AuthUser,
   CONFIG,
+  ContextError,
+  createLogger,
   ErrorCode,
   Events,
-  createLogger,
+  LockError,
+  Memory,
   ResourceId,
   RouteConfig,
   SecurityStore,
-  uncapitalize,
-  AuthError,
-  ContextError
+  uncapitalize
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from './security-config';
 import {
@@ -24,7 +26,7 @@ import {
   hasRoles,
   needsRehash,
   resourceAuthService,
-  validatePasswordComplexity,
+  validatePassword,
   FileService,
   toDatabaseError,
   withoutPolicies,
@@ -51,7 +53,7 @@ import {
 } from './two-factor/utils/method-util';
 import { OAuth2Service } from './oauth2/oauth2-service';
 import type { HttpServer } from '../server/http-server';
-import { AuthOTTData, AuthTokens, JwtPayload } from '../types/http-auth';
+import { OneTimeTokenData, AuthTokens, JwtPayload } from '../types/http-auth';
 
 const logger = createLogger('security');
 
@@ -286,7 +288,7 @@ export class AuthService {
       );
     }
 
-    const result = validatePasswordComplexity(newPassword);
+    const result = await validatePassword(newPassword);
     if (!result.valid) {
       throw new AuthError(ErrorCode.AuthPasswordWeak, result.message, {
         reason: result.message
@@ -412,7 +414,7 @@ export class AuthService {
     const authUser = await this.authenticate(username, password);
 
     if (isTwoFactorRequired(authUser)) {
-      return this.generateAuthTokens(authUser, AuthScope.TwoFA);
+      return this.generateAuthTokens(authUser, AuthScope.TwoFactor);
     }
 
     return this.generateAuthTokens(authUser);
@@ -421,7 +423,7 @@ export class AuthService {
   /**
    * Exchanges an existing token for new authentication tokens. When the one-time token was issued for an OAuth2
    * sign-in that needs confirming, the account password must be supplied alongside it. The tokens of a user who has
-   * to pass 2FA have the `2fa` scope, unless the one-time token was issued by a passed 2FA challenge.
+   * to pass 2FA have the `twoFactor` scope, unless the one-time token was issued by a passed 2FA challenge.
    *
    * @param {string} token - The token to be exchanged for new authentication tokens.
    * @param {string} [password] - The account password, required when the token was flagged for confirmation.
@@ -441,9 +443,9 @@ export class AuthService {
       passwordRequired,
       emailVerified,
       twoFactorVerified
-    } = await this._securityStore.useOneTimeToken<AuthOTTData>(
+    } = await this._securityStore.useOneTimeToken<OneTimeTokenData>(
       token,
-      AuthOTTPurpose.Authentication
+      OneTimeTokenPurpose.Authentication
     );
 
     const authUser = await this.findById(authUserId);
@@ -476,7 +478,7 @@ export class AuthService {
     logger.debug({ id: authUser.id }, 'User token exchanged');
 
     if (!twoFactorVerified && isTwoFactorRequired(authUser)) {
-      return this.generateAuthTokens(authUser, AuthScope.TwoFA, authSource);
+      return this.generateAuthTokens(authUser, AuthScope.TwoFactor, authSource);
     }
 
     return this.generateAuthTokens(authUser, AuthScope.Auth, authSource);
@@ -494,7 +496,7 @@ export class AuthService {
    *                                - `refreshToken` (string): The refresh token for acquiring new access tokens.
    *                                - `expiresIn` (number): The expiration time (in seconds) of the access token.
    *                                - `refreshExpiresIn` (number): The expiration time (in seconds) of the refresh token.
-   *                                - `twoFactorMethods` (string[]): The 2FA methods of the user, for the `2fa` scope.
+   *                                - `twoFactorMethods` (string[]): The 2FA methods of the user, for the `twoFactor` scope.
    * @throws {ContextError} `CONTEXT_SERVER_UNAVAILABLE` if the server instance is not initialized.
    */
   public async generateAuthTokens(
@@ -517,18 +519,22 @@ export class AuthService {
       sub: authUser.id
     };
 
-    // A token of the 2fa scope is never refreshed into the auth scope, so its refresh token keeps the 2fa scope and
+    // A token of the twoFactor scope is never refreshed into the auth scope, so its refresh token keeps the twoFactor scope and
     // the expiration of the access token
-    const twoFactor = scope === AuthScope.TwoFA;
-    const expiresIn = jwtConfig.EXPIRES_IN;
+    const twoFactor = scope === AuthScope.TwoFactor;
+    // In seconds, as the signer takes them and the clients read them
+    const expiresIn = Math.round(jwtConfig.EXPIRES_IN / 1000);
     const refreshExpiresIn = twoFactor
       ? expiresIn
-      : jwtConfig.REFRESH_EXPIRES_IN;
+      : Math.round(jwtConfig.REFRESH_EXPIRES_IN / 1000);
 
     // The signer sets the `iat` claim, in seconds like the expiration
     const accessToken = server.jwt.sign(jwtPayload, { expiresIn });
+    // A refresh token carries an ID, so it is used once (`useRefreshToken`)
     const refreshToken = server.jwt.sign(
-      { ...jwtPayload, scope: twoFactor ? AuthScope.TwoFA : AuthScope.Refresh },
+      twoFactor
+        ? { ...jwtPayload, scope: AuthScope.TwoFactor }
+        : { ...jwtPayload, scope: AuthScope.Refresh, jti: randomUUID() },
       { expiresIn: refreshExpiresIn }
     );
 
@@ -542,6 +548,40 @@ export class AuthService {
     return twoFactor
       ? { ...tokens, twoFactorMethods: effectiveTwoFactorMethods(authUser) }
       : tokens;
+  }
+
+  /**
+   * Uses a refresh token once: its ID is taken in the `Memory` provider until it expires, and a token used again signs
+   * its user out of every session, since it was copied. A token without an ID is let through.
+   *
+   * @param {JwtPayload} payload - The payload of the refresh token.
+   * @throws {AuthError} `AUTH_REFRESH_TOKEN_REUSED` for a token used already.
+   */
+  public async useRefreshToken(payload: JwtPayload): Promise<void> {
+    const memory = inject(Memory, false);
+    if (!payload.jti || !memory) {
+      return;
+    }
+    const remaining = (payload.exp ?? 0) * 1000 - Date.now();
+    try {
+      await memory.lock(`refresh:${payload.jti}`, {
+        expireMs: Math.max(remaining, 1000),
+        retryCount: 0
+      });
+    } catch (error) {
+      if (!(error instanceof LockError)) {
+        throw error;
+      }
+      logger.warn(
+        { id: payload.sub },
+        'A refresh token was used again, the sessions of the user are signed out'
+      );
+      await this.logout(payload.sub);
+      throw new AuthError(
+        ErrorCode.AuthRefreshTokenReused,
+        'The refresh token was used already'
+      );
+    }
   }
 
   /**

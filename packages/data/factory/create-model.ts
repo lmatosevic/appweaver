@@ -11,8 +11,8 @@ import {
   ErrorCode,
   FileField,
   GEO_FIELD_GEOMETRIES,
-  geoColumns,
-  GeoConfig,
+  spatialColumns,
+  SpatialConfig,
   hasSoftDelete,
   IdField,
   InputType,
@@ -36,6 +36,7 @@ import {
   ScalarField,
   SchemaNode,
   SeriesConfig,
+  softDeletePurgeAfter,
   StringDate,
   StringEnum,
   VirtualConfig
@@ -47,7 +48,7 @@ import {
   idSchema as buildIdSchema,
   idValueSchema
 } from '../resource/model-schema';
-import { geoFieldSchema } from '../spatial/geo-schema';
+import { spatialFieldSchema } from '../spatial/spatial-schema';
 
 const logger = createLogger('resource');
 
@@ -74,6 +75,7 @@ export function createModel<
   validateSeries(config);
   validateGeo(config);
   validateFileVersions(config);
+  validateSoftDelete(config);
   const resourceModel = buildModel(config);
 
   logger.debug({ modelName: resourceModel.name }, 'Created resource model');
@@ -174,6 +176,24 @@ function validateSeries(config: ResourceModelConfig): void {
 }
 
 /**
+ * Checks the `purgeAfter` of the soft delete of a model, a duration.
+ *
+ * @throws {ConfigurationError} For a `purgeAfter` that is not a duration.
+ */
+function validateSoftDelete(config: ResourceModelConfig): void {
+  const purgeAfter =
+    typeof config.softDelete === 'object'
+      ? config.softDelete.purgeAfter
+      : undefined;
+  if (purgeAfter !== undefined && softDeletePurgeAfter(config) === undefined) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `Soft delete of '${config.name}' has the purgeAfter '${purgeAfter}', not a duration, i.e. 30d`
+    );
+  }
+}
+
+/**
  * Checks the `versions` of the file fields of a model: a `maxCount` of zero or more, and a `maxAge` duration.
  *
  * @throws {ConfigurationError} For an invalid `maxCount` or `maxAge`.
@@ -200,10 +220,10 @@ function validateFileVersions(config: ResourceModelConfig): void {
 }
 
 /**
- * Checks the geo fields of a model: their types, and names taken by no other field of the model, nor by the columns
+ * Checks the spatial fields of a model: their types, and names taken by no other field of the model, nor by the columns
  * the field keeps beside its own (`<field>MinLng`, `<field>Geom`, ...) and its distance (`<field>Distance`).
  *
- * @throws {ConfigurationError} For a geo field with an unknown type or a name taken by another field.
+ * @throws {ConfigurationError} For a spatial field with an unknown type or a name taken by another field.
  */
 function validateGeo(config: ResourceModelConfig): void {
   const taken = new Set([
@@ -213,18 +233,18 @@ function validateGeo(config: ResourceModelConfig): void {
     ...Object.keys(config.files ?? {}),
     ...Object.keys(config.virtual ?? {})
   ]);
-  const geoFields = Object.keys(config.geo ?? {});
+  const geoFields = Object.keys(config.spatial ?? {});
 
-  for (const [field, geo] of Object.entries(config.geo ?? {})) {
+  for (const [field, geo] of Object.entries(config.spatial ?? {})) {
     if (!GEO_FIELD_GEOMETRIES[geo?.type]) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `Geo field '${config.name}.${field}' has the type '${geo?.type}', not one of ${Object.keys(GEO_FIELD_GEOMETRIES).join(', ')}`
+        `Spatial field '${config.name}.${field}' has the type '${geo?.type}', not one of ${Object.keys(GEO_FIELD_GEOMETRIES).join(', ')}`
       );
     }
     const names = [
       field,
-      ...Object.values(geoColumns(field)),
+      ...Object.values(spatialColumns(field)),
       distanceFieldName(field)
     ];
     const conflict = names.find(
@@ -233,7 +253,7 @@ function validateGeo(config: ResourceModelConfig): void {
     if (conflict || !/^[A-Za-z]\w*$/.test(field)) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `Geo field '${config.name}.${field}' must be an identifier taken by no other field` +
+        `Spatial field '${config.name}.${field}' must be an identifier taken by no other field` +
           (conflict ? `, but '${conflict}' is another field of the model` : '')
       );
     }
@@ -241,13 +261,16 @@ function validateGeo(config: ResourceModelConfig): void {
 }
 
 /**
- * The geo fields of a model, as their input values, or as their output ones, each field followed by its distance from
+ * The spatial fields of a model, as their input values, or as their output ones, each field followed by its distance from
  * the point of its `_near` filter, which a query filtering by it returns.
  */
-function buildGeoSchema(geo: GeoConfig = {}, input: boolean = false): TObject {
+function buildSpatialSchema(
+  spatial: SpatialConfig = {},
+  input: boolean = false
+): TObject {
   const properties: Record<string, TSchema> = {};
-  for (const [name, field] of Object.entries(geo)) {
-    properties[name] = geoFieldSchema(field, input);
+  for (const [name, field] of Object.entries(spatial)) {
+    properties[name] = spatialFieldSchema(field, input);
     if (!input && !field.hidden) {
       properties[distanceFieldName(name)] = Type.Optional(
         Type.Number({
@@ -260,13 +283,13 @@ function buildGeoSchema(geo: GeoConfig = {}, input: boolean = false): TObject {
   return Type.Object(properties);
 }
 
-/** The read restrictions of a model, the distance of a geo field left out or picked with its field. */
+/** The read restrictions of a model, the distance of a spatial field left out or picked with its field. */
 function readOperationConfig(
   config: ResourceModelConfig
 ): OperationConfig | undefined {
   const withDistances = (fields?: string[]) =>
     fields?.flatMap((field) =>
-      config.geo?.[field] ? [field, distanceFieldName(field)] : [field]
+      config.spatial?.[field] ? [field, distanceFieldName(field)] : [field]
     );
   return (
     config.read && {
@@ -308,8 +331,8 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
   const virtualSchema = buildScalarsSchema(config?.virtual);
   const filesSchema = buildFilesSchema(config?.files);
   const relationsSchema = buildRelationsSchema(config?.relations);
-  const geoSchema = buildGeoSchema(config?.geo);
-  const geoInputSchema = buildGeoSchema(config?.geo, true);
+  const geoSchema = buildSpatialSchema(config?.spatial);
+  const geoInputSchema = buildSpatialSchema(config?.spatial, true);
 
   const readModel = Composite(
     [

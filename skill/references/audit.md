@@ -16,8 +16,8 @@ and delete. It is off by default:
 ```
 
 Enabling it adds the `AuditLog` and `AuditChange` models, so run `weaver generate` and `weaver migration new
-add_audit_log` afterwards. `audit.keepDatabaseTable` keeps both tables while the audit log is disabled, like the
-`keepDatabaseTable` of the API keys, so the next migration does not drop the history.
+add_audit_log` afterwards. `AuditLog` in `database.keepTables` keeps both tables while the audit log is disabled, like `ApiKey` does
+for the API keys, so the next migration does not drop the history.
 
 ## Tables
 
@@ -192,6 +192,7 @@ excluded. `sample/cms-api` exposes both models this way.
 
 ## Retention
 
-Every `audit.retentionInterval` the entries older than the retention of their category are deleted with their changes,
-in batches. `audit.retentionWorker: false` leaves the deletes to another instance, or to a task calling
-`AuditService.purge()`.
+The entries older than the retention of their category are deleted with their changes, in batches of
+`maintenance.batchSize`, by the `auditRetention` maintenance job, once per cluster every hour by default
+(`maintenance.jobs.auditRetention.schedule`, see the [maintenance jobs](./modules.md#maintenance-jobs)). `audit.retention:
+0` keeps every entry.

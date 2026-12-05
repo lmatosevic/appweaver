@@ -19,10 +19,8 @@ import { exportConfig } from './export/export-config';
 import { resourceConfig } from './resource/resource-config';
 import {
   apiKeyConfig,
-  connectedAccountConfig,
   passwordConfig,
-  systemConfig,
-  twoFactorModelConfig
+  systemConfig
 } from './security/auth-config';
 import { spatialConfig } from './spatial/spatial-config';
 import { fileVersionsConfig } from './storage/file-versions-config';
@@ -41,8 +39,6 @@ export default defineModule({
     fileVersionsConfig,
     passwordConfig,
     apiKeyConfig,
-    connectedAccountConfig,
-    twoFactorModelConfig,
     systemConfig,
     databaseSeriesConfig,
     timescaleConfig,
@@ -100,7 +96,13 @@ export default defineModule({
     { load: () => import('./spatial/spatial-service'), requires: [Database] },
     { load: () => import('./audit/audit-service'), requires: [Database] }
   ],
-  setup: async (context) =>
-    (await import('./resource/load-data-resources')).loadDataResources(context),
+  setup: async (context) => {
+    (
+      await import('./maintenance/maintenance-jobs')
+    ).defineDataMaintenanceJobs();
+    await (
+      await import('./resource/load-data-resources')
+    ).loadDataResources(context);
+  },
   resources: () => import('./resources')
 });

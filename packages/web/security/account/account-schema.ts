@@ -251,8 +251,8 @@ export const verifyPhoneSchema = {
     ...errorResponses(
       ...authErrorCodes([AuthType.Jwt]),
       ErrorCode.AuthInvalidToken,
-      ErrorCode.Account2FACodeInvalid,
-      ErrorCode.Account2FATooManyAttempts,
+      ErrorCode.AccountTwoFactorCodeInvalid,
+      ErrorCode.AccountTwoFactorTooManyAttempts,
       ErrorCode.MemoryUnavailable
     )
   },

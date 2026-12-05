@@ -3,8 +3,8 @@ import {
   conditionBoxes,
   createLogger,
   ErrorCode,
-  geoColumns,
-  GeoConfig,
+  spatialColumns,
+  SpatialConfig,
   GeoGeometry,
   matchSpatialCondition,
   resolveDatabaseType,
@@ -21,14 +21,14 @@ import { boxOverlapFilter, boxWithinFilter } from './utils/box-util';
 
 const logger = createLogger('spatial');
 
-/** The geo fields of a model and the table holding them. */
-export type GeoModel = {
+/** The spatial fields of a model and the table holding them. */
+export type SpatialModel = {
   /** The model name */
   name: string;
   /** The table name */
   table: string;
-  /** The geo fields */
-  fields: GeoConfig;
+  /** The spatial fields */
+  fields: SpatialConfig;
 };
 
 /** The trigger keeping the geometry columns of a table in line with its GeoJSON. */
@@ -43,30 +43,30 @@ export type GeometryTrigger = {
 const SCAN_BATCH = 1000;
 
 /**
- * Finds the records whose geo field matches a spatial condition, for the `_near`, `_within` and `_intersects`
+ * Finds the records whose spatial field matches a spatial condition, for the `_near`, `_within` and `_intersects`
  * operators of the resource queries.
  */
 export abstract class SpatialEngine {
   constructor(protected readonly _db: PrismaDatabase) {}
 
   /**
-   * Prepares the database for the geo fields of the models, called before the first spatial query.
+   * Prepares the database for the spatial fields of the models, called before the first spatial query.
    *
-   * @param {GeoModel[]} models - The models with geo fields.
+   * @param {SpatialModel[]} models - The models with spatial fields.
    */
-  abstract setup(models: GeoModel[]): Promise<void>;
+  abstract setup(models: SpatialModel[]): Promise<void>;
 
   /**
-   * Finds the records whose geo field matches a condition, ordered by their distance for a `near` condition.
+   * Finds the records whose spatial field matches a condition, ordered by their distance for a `near` condition.
    *
-   * @param {GeoModel} model - The model.
-   * @param {string} field - The geo field.
+   * @param {SpatialModel} model - The model.
+   * @param {string} field - The spatial field.
    * @param {SpatialCondition} condition - The condition.
    * @param {number} limit - The number of matches past which the search stops, returning more than `limit` of them.
    * @return {Promise<SpatialMatch[]>} The matches, with their distances in meters for a `near` condition.
    */
   abstract match(
-    model: GeoModel,
+    model: SpatialModel,
     field: string,
     condition: SpatialCondition,
     limit: number
@@ -74,14 +74,14 @@ export abstract class SpatialEngine {
 }
 
 /**
- * The `database` engine, running on every database: the bounding box columns of a geo field narrow the records in a
+ * The `database` engine, running on every database: the bounding box columns of a spatial field narrow the records in a
  * query of the database, then each geometry is matched in the application.
  */
 export class DatabaseSpatialEngine extends SpatialEngine {
   public async setup(): Promise<void> {}
 
   public async match(
-    model: GeoModel,
+    model: SpatialModel,
     field: string,
     condition: SpatialCondition,
     limit: number
@@ -130,7 +130,7 @@ export class DatabaseSpatialEngine extends SpatialEngine {
 }
 
 /**
- * The `postgis` engine, for PostgreSQL with the PostGIS extension: a trigger keeps a geometry column of each geo field
+ * The `postgis` engine, for PostgreSQL with the PostGIS extension: a trigger keeps a geometry column of each spatial field
  * in line with its GeoJSON, indexed with GiST and queried with the functions of PostGIS. The distances are measured on
  * a sphere, like the `database` engine.
  */
@@ -148,7 +148,7 @@ export class PostgisSpatialEngine extends SpatialEngine {
    * @throws {ConfigurationError} `CONFIGURATION_INVALID` when the PostGIS extension is not installed, or a trigger is
    * out of date and the user of the connection lacks the privileges to replace it.
    */
-  public async setup(models: GeoModel[]): Promise<void> {
+  public async setup(models: SpatialModel[]): Promise<void> {
     if (models.length === 0) {
       return;
     }
@@ -222,12 +222,12 @@ export class PostgisSpatialEngine extends SpatialEngine {
   }
 
   public async match(
-    model: GeoModel,
+    model: SpatialModel,
     field: string,
     condition: SpatialCondition,
     limit: number
   ): Promise<SpatialMatch[]> {
-    const geom = quote(geoColumns(field).geom);
+    const geom = quote(spatialColumns(field).geom);
     const params: unknown[] = [];
     const param = (value: unknown, type: string) => {
       params.push(value);
@@ -280,12 +280,12 @@ export class PostgisSpatialEngine extends SpatialEngine {
 }
 
 /**
- * Builds the trigger of a table writing the geometry column of each geo field from its GeoJSON, on an insert and on
+ * Builds the trigger of a table writing the geometry column of each spatial field from its GeoJSON, on an insert and on
  * an update changing the GeoJSON. Its function reads the columns directly, so a write of the other columns costs a
  * comparison only, and does nothing once a migration dropped one of its columns, until the next start replaces it.
  *
  * @param {string} table - The table name.
- * @param {string[]} fields - The geo fields.
+ * @param {string[]} fields - The spatial fields.
  * @param {string} [schema] - The schema of the table, the one of the connection by default.
  * @return {GeometryTrigger} The source of the function and the statements creating the trigger.
  */
@@ -302,7 +302,7 @@ export function geometryTrigger(
   const geometry = (json: string) =>
     `CASE WHEN jsonb_typeof(${json}::jsonb) = 'object' THEN ST_SetSRID(ST_GeomFromGeoJSON(${json}::text), 4326) END`;
   const assign = (field: string) =>
-    `NEW.${quote(geoColumns(field).geom)} := ${geometry(`NEW.${quote(field)}`)};`;
+    `NEW.${quote(spatialColumns(field).geom)} := ${geometry(`NEW.${quote(field)}`)};`;
 
   const source = [
     '',
@@ -331,7 +331,7 @@ export function geometryTrigger(
       `DROP TRIGGER IF EXISTS ${quote(name)} ON ${qualifiedTable}`,
       `CREATE TRIGGER ${quote(name)} BEFORE INSERT OR UPDATE ON ${qualifiedTable} FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
       ...fields.map((field) => {
-        const geom = quote(geoColumns(field).geom);
+        const geom = quote(spatialColumns(field).geom);
         return (
           `UPDATE ${qualifiedTable} SET ${geom} = ${geometry(quote(field))} ` +
           `WHERE ${geom} IS NULL AND jsonb_typeof(${quote(field)}::jsonb) = 'object'`

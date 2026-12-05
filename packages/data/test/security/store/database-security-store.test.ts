@@ -53,18 +53,10 @@ describe('database-security-store', () => {
       expect(expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 60_000);
     });
 
-    test('deletes the expired tokens before storing a new one', async () => {
-      const before = Date.now();
-
+    test('stores the token alone, the expired ones left to the maintenance job', async () => {
       await store.generateOneTimeToken('verifyEmail', {}, 1000);
 
-      const methods = db.queries.map((query) => query.method);
-      expect(methods).toEqual(['deleteMany', 'create']);
-
-      const expiredBefore = db.lastQuery('deleteMany').args.where.expiresAt
-        .lt as Date;
-      expect(expiredBefore.getTime()).toBeGreaterThanOrEqual(before);
-      expect(expiredBefore.getTime()).toBeLessThanOrEqual(Date.now());
+      expect(db.queries.map((query) => query.method)).toEqual(['create']);
     });
 
     test('generates a different token on every call', async () => {
@@ -72,6 +64,33 @@ describe('database-security-store', () => {
       const second = await store.generateOneTimeToken('verifyEmail', {}, 1000);
 
       expect(first).not.toBe(second);
+    });
+  });
+
+  describe('deleteExpiredTokens', () => {
+    test('deletes the tokens expired before a time, in batches', async () => {
+      let calls = 0;
+      db.setResult('OneTimeToken', 'findMany', () =>
+        calls++ === 0 ? [{ id: 1 }, { id: 2 }] : [{ id: 3 }]
+      );
+      db.setResult('OneTimeToken', 'deleteMany', (args: any) => ({
+        count: args.where.id.in.length
+      }));
+      const now = new Date('2026-12-01T00:00:00.000Z');
+
+      await expect(store.deleteExpiredTokens(now, 2)).resolves.toBe(3);
+      expect(db.lastQuery('findMany').args).toEqual({
+        where: { expiresAt: { lt: now } },
+        select: { id: true },
+        take: 2
+      });
+    });
+
+    test('deletes nothing without an expired token', async () => {
+      db.setResult('OneTimeToken', 'findMany', []);
+
+      await expect(store.deleteExpiredTokens()).resolves.toBe(0);
+      expect(db.queries.map((query) => query.method)).toEqual(['findMany']);
     });
   });
 

@@ -26,5 +26,5 @@ export const movieCommentary = createStream({
   public: true,
   resource: { model: 'Movie', id: (key) => key },
   // A viewer opening the page late reads the notes already given
-  replay: { from: 'all', maxBytes: '64KB' }
+  replay: { from: 'all', maxSize: '64KB' }
 });
