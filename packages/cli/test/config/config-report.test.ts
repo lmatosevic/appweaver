@@ -17,43 +17,46 @@ describe('config-report', () => {
   });
 
   describe('readConfigReport', () => {
-    test('names the removed keys of 2.x once, without the sections failing on them', () => {
-      configOverrides.SECURITY_STORE_KEEP_DATABASE_TABLE = true;
-      const removed =
-        "SECURITY_STORE_KEEP_DATABASE_TABLE (config.security.store.keepDatabaseTable): removed in 3.0, use 'OneTimeToken' in DATABASE_KEEP_TABLES (config.database.keepTables) (https://docs.appweaver.co/v2/help/migrating-to-v3/)";
-      const failing = (section: string, errors: string[]) => ({
-        get KEEP_TABLES(): unknown {
+    test('names each section failing to parse once', () => {
+      const failing = (section: string, error: string) => {
+        const fail = () => {
           throw new ConfigurationError(
             ErrorCode.ConfigurationInvalid,
-            `Invalid config of section "${section}": ${errors.join(', ')}`,
-            { errors }
+            `Invalid config of section "${section}": ${error}`,
+            { errors: [error] }
           );
-        }
-      });
-
-      try {
-        const { errors } = readConfigReport([
-          {
-            section: 'database',
-            prefix: 'DATABASE_',
-            schema: Type.Object({ KEEP_TABLES: Type.Array(Type.String()) }),
-            values: failing('database', [removed])
+        };
+        return {
+          get HOST(): unknown {
+            return fail();
           },
-          {
-            section: 'other',
-            prefix: 'OTHER_',
-            schema: Type.Object({ KEEP_TABLES: Type.Array(Type.String()) }),
-            values: failing('other', ['OTHER_KEEP_TABLES: must be array'])
+          get PORT(): unknown {
+            return fail();
           }
-        ]);
+        };
+      };
+      const schema = Type.Object({ HOST: Type.String(), PORT: Type.Integer() });
 
-        expect(errors).toEqual([
-          removed,
-          'Invalid config of section "other": OTHER_KEEP_TABLES: must be array'
-        ]);
-      } finally {
-        delete configOverrides.SECURITY_STORE_KEEP_DATABASE_TABLE;
-      }
+      const { rows, errors } = readConfigReport([
+        {
+          section: 'database',
+          prefix: 'DATABASE_',
+          schema,
+          values: failing('database', 'DATABASE_PORT: must be integer')
+        },
+        {
+          section: 'other',
+          prefix: 'OTHER_',
+          schema,
+          values: failing('other', 'OTHER_HOST: must be string')
+        }
+      ]);
+
+      expect(rows).toEqual([]);
+      expect(errors).toEqual([
+        'Invalid config of section "database": DATABASE_PORT: must be integer',
+        'Invalid config of section "other": OTHER_HOST: must be string'
+      ]);
     });
 
     test('reads every key with its source, hiding the secrets', () => {

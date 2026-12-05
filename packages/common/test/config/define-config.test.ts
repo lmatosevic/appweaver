@@ -7,10 +7,8 @@ import {
   configSections,
   configSource,
   defineConfig,
-  checkRemovedConfigKeys,
   readConfig,
   readRawConfig,
-  removedConfigKeyErrors,
   sectionPrefix,
   setRawConfig,
   splitRecordEntry
@@ -551,64 +549,6 @@ describe('define-config', () => {
       });
 
       expect(() => values.ORIGIN).toThrow(`${prefix}ORIGIN`);
-    });
-  });
-
-  describe('removedConfigKeyErrors', () => {
-    test('names the removed keys set in the environment or the JSON files with their replacement', () => {
-      setRawConfig(raw({ AUDIT_KEEP_DATABASE_TABLE: true }), {
-        ...raw({ SECURITY_ACCOUNT_2FA_ENABLED: 'true' })
-      });
-
-      expect(removedConfigKeyErrors()).toEqual([
-        `SECURITY_ACCOUNT_2FA_ENABLED (config.security.account.2fa.enabled): removed in 3.0, use SECURITY_ACCOUNT_TWO_FACTOR_ENABLED (config.security.account.twoFactor.enabled) (https://docs.appweaver.co/v2/help/migrating-to-v3/)`,
-        `AUDIT_KEEP_DATABASE_TABLE (config.audit.keepDatabaseTable): removed in 3.0, use 'AuditLog' in DATABASE_KEEP_TABLES (config.database.keepTables) (https://docs.appweaver.co/v2/help/migrating-to-v3/)`
-      ]);
-      expect(removedConfigKeyErrors(['DATABASE_KEEP_TABLES'])).toHaveLength(1);
-      expect(removedConfigKeyErrors(['SERVER_PORT'])).toEqual([]);
-    });
-
-    test('reports a removed key set to false or by an override', () => {
-      configOverrides.RESOURCE_BULK_CREATE_ENABLED = false;
-
-      expect(removedConfigKeyErrors()).toEqual([
-        expect.stringContaining(
-          'RESOURCE_BULK_CREATE_ENABLED (config.resource.bulkCreateEnabled)'
-        )
-      ]);
-    });
-
-    test('ignores the empty values', () => {
-      setRawConfig({}, raw({ QUEUE_KEEP_FAILED_SECONDS: '' }));
-
-      expect(removedConfigKeyErrors()).toEqual([]);
-    });
-  });
-
-  describe('checkRemovedConfigKeys', () => {
-    test('fails when a removed key is set', () => {
-      setRawConfig({}, raw({ EXPORT_CSV_ADD_SEP_ROW: 'true' }));
-
-      expect(() => checkRemovedConfigKeys()).toThrow(
-        /Removed config keys are set: EXPORT_CSV_ADD_SEP_ROW .*EXPORT_CSV_ADD_SEPARATOR_ROW/
-      );
-    });
-
-    test('passes without a removed key', () => {
-      expect(() => checkRemovedConfigKeys()).not.toThrow();
-    });
-  });
-
-  describe('removed keys of a section', () => {
-    test('fail the parsing of the section replacing them instead of falling back to the default', () => {
-      const values = defineConfig('security.account.twoFactor', {
-        ENABLED: Type.Boolean({ default: false })
-      });
-      setRawConfig({}, raw({ SECURITY_ACCOUNT_2FA_ENABLED: 'true' }));
-
-      expect(() => values.ENABLED).toThrow(
-        'Invalid config of section "security.account.twoFactor": SECURITY_ACCOUNT_2FA_ENABLED'
-      );
     });
   });
 

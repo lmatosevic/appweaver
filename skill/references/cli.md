@@ -106,9 +106,8 @@ code 1. `--json` prints `{ environment, keys: [{ key, value, source }], errors }
 
 ### `weaver config check`
 
-Parses every section and exits with 1, listing the errors, when a value is missing or invalid or a key of 2.x removed
-or renamed in 3.0 is still set. An error names only the invalid keys, each with its environment variable and JSON path,
-and a removed key with its replacement. Run it in CI with the deployed environment, so a bad
+Parses every section and exits with 1, listing the errors, when a value is missing or invalid. An error names only the
+invalid keys, each with its environment variable and JSON path. Run it in CI with the deployed environment, so a bad
 value fails the pipeline instead of the startup:
 
 ```sh

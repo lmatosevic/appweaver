@@ -229,14 +229,6 @@ describe('discover-modules', () => {
       expect(() => checkModuleConfig()).toThrow('DISCOVER_MODULES_TEST_KEY');
     });
 
-    test('fails for a key of 2.x removed in 3.0', () => {
-      configOverrides.SECURITY_ACCOUNT_2FA_ENABLED = true;
-
-      expect(() => checkModuleConfig()).toThrow(
-        'SECURITY_ACCOUNT_2FA_ENABLED (config.security.account.2fa.enabled): removed in 3.0, use SECURITY_ACCOUNT_TWO_FACTOR_ENABLED'
-      );
-    });
-
     test('checks the config of a driver module only when it is selected', () => {
       context.modules.enabled.push(
         defineModule({

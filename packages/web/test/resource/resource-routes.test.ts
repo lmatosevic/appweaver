@@ -100,7 +100,7 @@ async function server(
   denyAuth: boolean = false,
   plugin?: (server: any) => void
 ): Promise<FastifyInstance> {
-  // The routes of 2.x by default (the file ones), the bulk ones whose config the test sets too, the bulk replace one with the bulk
+  // The default routes (the file ones), the bulk ones whose config the test sets too, the bulk replace one with the bulk
   // update one
   routesConfig = {
     actions: [

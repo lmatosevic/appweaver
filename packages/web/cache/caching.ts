@@ -32,9 +32,9 @@ export type CacheEntry = {
   headers: Record<string, string | string[]>;
   payload: string;
   /** Identifies this entry, so a compressed variant stored under its own key is never one of a previous entry */
-  id?: string;
+  id: string;
   /** When the entry expires, in milliseconds since the epoch, which its compressed variants expire with */
-  expiresAt?: number;
+  expiresAt: number;
   /** The encoding of the compressed payload stored with the entry, the one the request caching it negotiated */
   encoding?: CompressionEncoding;
   /** The compressed payload, in base64 */
@@ -124,10 +124,10 @@ export default fastifyPlugin((server: Server) => {
     }
 
     const encoding =
-      typeof entry.payload === 'string' && entry.id
+      typeof entry.payload === 'string'
         ? responseEncoding(request, reply, Buffer.byteLength(entry.payload))
         : undefined;
-    if (!encoding || !entry.id) {
+    if (!encoding) {
       return undefined;
     }
 
@@ -138,7 +138,7 @@ export default fastifyPlugin((server: Server) => {
     }
 
     const payload = await compressPayload(request, entry.payload, encoding);
-    const ttl = (entry.expiresAt ?? 0) - Date.now();
+    const ttl = entry.expiresAt - Date.now();
     if (ttl > 0) {
       const variant: CacheVariant = {
         id: entry.id,

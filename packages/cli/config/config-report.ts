@@ -4,7 +4,6 @@ import {
   ConfigSource,
   configSource,
   isSecretName,
-  removedConfigKeyErrors,
   SchemaNode
 } from '@appweaver/common';
 
@@ -19,15 +18,15 @@ export type ConfigRow = {
  * Reads every key of the config sections, hiding the secret values.
  *
  * @param {Iterable<ConfigSectionDefinition>} sections - The registered config sections.
- * @return {{ rows: ConfigRow[]; errors: string[] }} The keys sorted by name, the error of every key of 2.x removed or
- * renamed in 3.0 still set, and the error of every section that fails to parse.
+ * @return {{ rows: ConfigRow[]; errors: string[] }} The keys sorted by name, and the error of every section that fails
+ * to parse.
  */
 export function readConfigReport(sections: Iterable<ConfigSectionDefinition>): {
   rows: ConfigRow[];
   errors: string[];
 } {
   const rows: ConfigRow[] = [];
-  const errors = removedConfigKeyErrors();
+  const errors: string[] = [];
 
   for (const { prefix, schema, values } of sections) {
     for (const [shortKey, property] of Object.entries(schema.properties)) {
@@ -37,13 +36,7 @@ export function readConfigReport(sections: Iterable<ConfigSectionDefinition>): {
         value = values[shortKey];
       } catch (error) {
         const message = (error as Error).message;
-        // A section failing on removed keys only names the ones listed first
-        const keys = (error as { details?: { errors?: string[] } }).details
-          ?.errors;
-        if (
-          !errors.includes(message) &&
-          !keys?.every((key) => errors.includes(key))
-        ) {
+        if (!errors.includes(message)) {
           errors.push(message);
         }
         continue;

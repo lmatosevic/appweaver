@@ -162,10 +162,8 @@ databaseConfig.URL; // string
 
 A section is parsed on the first access of one of its values, with the defaults of its schema, then kept frozen. A
 missing or invalid value throws a `ConfigurationError` (`CONFIGURATION_INVALID`) naming only the invalid keys of the
-section, each with its environment variable and JSON path. A key of 2.x removed or renamed in 3.0 that is still set
-(`SECURITY_ACCOUNT_2FA_ENABLED`, `AUDIT_KEEP_DATABASE_TABLE`, ...) fails the start of the application, the parsing of
-the section replacing it and `weaver generate`, naming the old key and its replacement, instead of being ignored.
-`weaver config check` finds them before the startup (see [Inspecting the config](#inspecting-the-config)).
+section, each with its environment variable and JSON path. A key no section declares is ignored. `weaver config check`
+finds the invalid values before the startup (see [Inspecting the config](#inspecting-the-config)).
 
 ### Application config
 

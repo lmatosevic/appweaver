@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { configOverrides } from '@appweaver/common';
 import { sourceLoggerNames } from '@appweaver/testing';
 import * as sections from '../config';
 import manifest from '../module';
@@ -18,17 +17,6 @@ describe('module', () => {
     expect([...(manifest.loggers ?? [])].sort()).toEqual(
       sourceLoggerNames(path.join(__dirname, '..'))
     );
-  });
-
-  test('refuses to load the models while a removed key of 2.x is set', async () => {
-    configOverrides.SECURITY_ACCOUNT_2FA_KEEP_DATABASE_TABLE = true;
-    try {
-      await expect(manifest.resources!()).rejects.toThrow(
-        'SECURITY_ACCOUNT_2FA_KEEP_DATABASE_TABLE'
-      );
-    } finally {
-      delete configOverrides.SECURITY_ACCOUNT_2FA_KEEP_DATABASE_TABLE;
-    }
   });
 
   test('loads the models', async () => {

@@ -210,7 +210,7 @@ describe('caching', () => {
       });
     });
 
-    test('stores no variant of an expired entry, or of an entry of 2.x', async () => {
+    test('stores no variant of an expired entry', async () => {
       await compressingServer();
       await get();
       const [entryKey] = [...store.keys()];
@@ -218,11 +218,6 @@ describe('caching', () => {
 
       const response = await get('gzip');
       expect(response.headers['content-encoding']).toBe('gzip');
-      expect(store.size).toBe(1);
-
-      delete store.get(entryKey).id;
-      const plugin = await get('gzip');
-      expect(plugin.headers['content-encoding']).toBe('gzip');
       expect(store.size).toBe(1);
     });
 

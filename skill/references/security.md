@@ -73,7 +73,7 @@ each new token goes on with its own, so both clients keep refreshing. A session 
 one refreshed least recently, and the chains whose token expired. Any other use of a replaced token means it was
 copied: the session ends, the user is signed out of every session
 (`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the `Memory` no longer
-holds (expired, evicted, or issued before 3.0 without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
+holds (expired, evicted, or without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
 client keeps the last refresh token it received, and refreshes once at a time.
 
 A refresh issues the tokens of the scope a sign-in of the user would have now: the `enroll` scope once a forced user
