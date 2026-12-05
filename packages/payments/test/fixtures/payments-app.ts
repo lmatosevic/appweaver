@@ -8,6 +8,8 @@ import {
   configOverrides,
   Database,
   ErrorCode,
+  MODEL,
+  Model,
   Queue,
   QueueJob,
   QueueJobOptions,
@@ -409,9 +411,12 @@ export const admin = {
  * Builds a server with the routes of the payments, authenticating the `Authorization: Bearer <user JSON>` header and
  * checking the roles of a route as the authentication of the web module does.
  */
-export async function startPaymentsServer(): Promise<Server> {
+export async function startPaymentsServer(
+  setup?: (server: Server) => void
+): Promise<Server> {
   registerPaymentRoutes();
   const server = fastify() as unknown as Server;
+  setup?.(server);
   server.register(fastifyRequestContext, {
     createAsyncResource: () =>
       runInAuthContext(() => new AsyncResource('appweaver-request'))
@@ -441,6 +446,9 @@ export async function startPaymentsServer(): Promise<Server> {
       done();
     }
   );
+  for (const model of injectAll<Model>(MODEL)) {
+    server.addSchema({ ...model.schema, $id: model.name });
+  }
   for (const route of injectAll<any>(ROUTE)) {
     server.register(route, {
       prefix: route.apiPrefix === false ? '' : '/api/'

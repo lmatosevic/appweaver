@@ -163,6 +163,28 @@ describe('module-command', () => {
       });
     });
 
+    test('prints what is left to do by hand for an added module', async () => {
+      await run('add', 'payments');
+
+      expect(logs).toContain('Adding module data, required by payments.');
+      const added = logs.indexOf('\nAdded modules: data, payments');
+      expect(added).toBeGreaterThan(-1);
+      expect(logs.slice(added + 1)).toEqual([
+        '\nNext steps:',
+        expect.stringContaining(
+          '  - Run "weaver generate", then "weaver migration new payments"'
+        ),
+        expect.stringContaining('  - Set PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY')
+      ]);
+    });
+
+    test('prints no next steps for a module ready once it is added, or in a dry run', async () => {
+      await run('add', 'queue');
+      await run('add', 'payments', '--dry-run');
+
+      expect(logs).not.toContain('\nNext steps:');
+    });
+
     test('prints the changes of a dry run without applying them', async () => {
       await run('add', 'templates', 'mailer', '--dry-run');
 

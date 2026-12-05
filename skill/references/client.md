@@ -226,6 +226,9 @@ export class CMSAPIClient extends FetchClient<Type.paths> {
 
   public files = this.filesClient('/files');
 
+  // Only for an API with the routes of @appweaver/payments
+  public payments = this.paymentsClient<Type.PaymentsModuleType>('/api');
+
   // Resource with some operations excluded (compile-time Omit)
   public apiKey = this.resourceClient<
     Type.ApiKeyResourceModuleType,
@@ -590,6 +593,53 @@ if (session.twoFactorMethods) {
   await client.auth.exchangeToken({ token });
 }
 ```
+
+### `PaymentsClient`
+
+`client.payments` is generated for an API with `@appweaver/payments` and its `payments.routes.enabled`, described in
+[payments.md](./payments.md#routes). The paths are under the API prefix (`/api`).
+
+| Method                                       | HTTP                                      | Description                                                   |
+|----------------------------------------------|-------------------------------------------|---------------------------------------------------------------|
+| `setupPaymentMethod(request?, options?)`     | `POST /payment-methods/setup`             | Start saving a payment method, returns `{ nextAction }`       |
+| `setDefaultPaymentMethod(id, options?)`      | `POST /payment-methods/{id}/default`      | Charge the subscriptions of the user to a saved method        |
+| `removePaymentMethod(id, options?)`          | `DELETE /payment-methods/{id}`            | Remove a saved method, at the gateway too                     |
+| `subscribe(request, options?)`               | `POST /payment-subscriptions/subscribe`   | Subscribe to a plan, returns `{ subscription, nextAction }`   |
+| `subscribeCheckout(request, options?)`       | `POST /payment-subscriptions/checkout`    | Subscribe on the page of the gateway (`redirect` next action) |
+| `cancelSubscription(id, request?, options?)` | `POST /payment-subscriptions/{id}/cancel` | Cancel at the end of the period, or at once (`atPeriodEnd`)   |
+| `resumeSubscription(id, options?)`           | `POST /payment-subscriptions/{id}/resume` | Keep a subscription canceled with the end of its period       |
+| `changePlan(id, request, options?)`          | `POST /payment-subscriptions/{id}/plan`   | Move a subscription to another plan                           |
+| `portal(request?, options?)`                 | `POST /payments/portal`                   | The `url` of the billing page of the gateway                  |
+| `refund(id, request?, options?)`             | `POST /payments/{id}/refund`              | Admin roles: refund a payment, returns the ledger entry       |
+| `capture(id, request?, options?)`            | `POST /payments/{id}/capture`             | Admin roles: capture an authorized payment                    |
+| `cancel(id, options?)`                       | `POST /payments/{id}/cancel`              | Admin roles: cancel a payment that is not paid                |
+| `sync(id, options?)`                         | `POST /payments/{id}/sync`                | Admin roles: read a payment from its gateway again            |
+
+```ts
+// Save a card: confirm the client secret with the library of the gateway (Stripe.js)
+const { nextAction } = await client.payments.setupPaymentMethod();
+if (nextAction.type === 'confirm') {
+  const stripe = await loadStripe(nextAction.publicKey!);
+  await stripe!.confirmSetup({ elements, clientSecret: nextAction.clientSecret! });
+}
+
+const { subscription, nextAction: next } = await client.payments.subscribe({
+  plan: 'pro-monthly'
+});
+if (next.type === 'redirect') {
+  window.location.href = next.url!;
+}
+await client.payments.cancelSubscription(subscription.id);
+
+const { url } = await client.payments.portal({ returnUrl: window.location.href });
+```
+
+- The records are read with their resource clients, `find` and `query` only: `client.payment`,
+  `client.paymentMethod`, `client.paymentSubscription`, `client.paymentInvoice`, `client.paymentTransaction` and
+  `client.paymentPlan`. The operations answering with a record are typed by them (`PaymentSubscriptionSingle`).
+- The types of the bodies and the answers are `Payments<Name>` (`PaymentsSubscribeRequest`, `PaymentsNextAction`).
+- There is no operation creating a one-time payment: the application sets its amount in a route of its own, called
+  as a [custom request](#custom-request-generated).
 
 ### `HealthClient`
 

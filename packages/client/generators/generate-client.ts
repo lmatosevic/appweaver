@@ -9,11 +9,15 @@ import {
   AUTH_MODULE_TYPE,
   AUTH_OPERATIONS,
   CONFIG_FIELD,
+  CONFIG_MODULE_FIELD,
   CONFIG_RESOURCE_FIELD,
   FILE_OPERATIONS,
   FRAMEWORKS,
   HEALTH_MODULE_TYPE,
   HEALTH_OPERATIONS,
+  PAYMENTS_MODULE_TYPE,
+  PAYMENTS_OPERATION_PATHS,
+  PAYMENTS_OPERATIONS,
   PROBLEM_DETAILS_TITLE,
   REALTIME_MODULE_TYPE,
   RESOURCE_FILE_OPERATIONS,
@@ -31,6 +35,7 @@ export type SchemaRoutes = {
   auth: string[];
   account: string[];
   twoFactor: string[];
+  payments: string[];
   health: string[];
   files: string[];
   custom: { method: HttpMethod; path: string; operationName: string }[];
@@ -168,6 +173,19 @@ export async function generateClient(
     });
   }
 
+  // Add payments client
+  if (schemaRoutes.payments.length > 0) {
+    const genericTypes = makeGenericTypes(
+      PAYMENTS_MODULE_TYPE,
+      PAYMENTS_OPERATIONS,
+      schemaRoutes.payments
+    );
+    clientMethods.push({
+      name: 'payments',
+      expression: `this.paymentsClient${genericTypes}('${paymentsPrefix(config)}')`
+    });
+  }
+
   // Add health client
   if (schemaRoutes.health.length > 0) {
     const genericTypes = makeGenericTypes(
@@ -274,8 +292,8 @@ export async function generateClient(
 }
 
 /**
- * Sorts the routes of an OpenAPI schema into the operations of the module clients (auth, account, two-factor, health,
- * files), of the resource clients, and the custom routes, the only ones called by their path.
+ * Sorts the routes of an OpenAPI schema into the operations of the module clients (auth, account, two-factor,
+ * payments, health, files), of the resource clients, and the custom routes, the only ones called by their path.
  *
  * @param {OpenAPI3} schemaObject - The OpenAPI schema.
  * @return {SchemaRoutes} The routes of the schema by client.
@@ -290,6 +308,7 @@ export function collectSchemaRoutes(schemaObject: OpenAPI3): SchemaRoutes {
     auth: [],
     account: [],
     twoFactor: [],
+    payments: [],
     health: [],
     files: [],
     custom: []
@@ -625,6 +644,20 @@ function routeDetails(
       }
     }
 
+    // The routes of the payments are among the ones of the API, so they are told by the mark of their module
+    if (operation[CONFIG_MODULE_FIELD] === 'payments') {
+      const operationName = routeOperation(
+        path,
+        method,
+        paymentsPrefix(config),
+        PAYMENTS_OPERATIONS,
+        PAYMENTS_OPERATION_PATHS
+      );
+      if (operationName) {
+        return { type: 'payments', operationName };
+      }
+    }
+
     // Try to detect resource routes using resource name and route prefix
     const resourceName = operation[CONFIG_RESOURCE_FIELD];
     const resourcePath = config.resourcePaths.find(
@@ -650,6 +683,11 @@ function routeDetails(
     type: 'custom',
     operationName: createOperationName(path, method, config)
   };
+}
+
+/** The path the payments routes are under: the prefix of the API, empty for an API at the root. */
+function paymentsPrefix(config: RoutePathConfig): string {
+  return config.routePrefixes.api.replace(/\/$/, '');
 }
 
 /**

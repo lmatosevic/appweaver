@@ -227,6 +227,72 @@ export const TWO_FACTOR_TYPES = [
   'devicesResponse'
 ] as const;
 
+/** Custom OpenAPI extension key naming the framework module of an operation, i.e. `payments`. */
+export const CONFIG_MODULE_FIELD = 'x-appweaver-module';
+
+/** Type name used when generating the TypeScript module type for the payments module. */
+export const PAYMENTS_MODULE_TYPE = 'PaymentsModuleType';
+
+/** Maps the payments operation names to HTTP methods used for matching OpenAPI paths to `PaymentsClient` methods. */
+export const PAYMENTS_OPERATIONS = {
+  setupPaymentMethod: 'post',
+  setDefaultPaymentMethod: 'post',
+  removePaymentMethod: 'delete',
+  subscribe: 'post',
+  subscribeCheckout: 'post',
+  cancelSubscription: 'post',
+  resumeSubscription: 'post',
+  changePlan: 'post',
+  portal: 'post',
+  refund: 'post',
+  capture: 'post',
+  cancel: 'post',
+  sync: 'post'
+} as const;
+
+/** The paths of the payments operations, relative to the API prefix, without their last path parameter. */
+export const PAYMENTS_OPERATION_PATHS: Record<
+  keyof typeof PAYMENTS_OPERATIONS,
+  string
+> = {
+  setupPaymentMethod: 'payment-methods/setup',
+  setDefaultPaymentMethod: 'payment-methods/{id}/default',
+  removePaymentMethod: 'payment-methods',
+  subscribe: 'payment-subscriptions/subscribe',
+  subscribeCheckout: 'payment-subscriptions/checkout',
+  cancelSubscription: 'payment-subscriptions/{id}/cancel',
+  resumeSubscription: 'payment-subscriptions/{id}/resume',
+  changePlan: 'payment-subscriptions/{id}/plan',
+  portal: 'payments/portal',
+  refund: 'payments/{id}/refund',
+  capture: 'payments/{id}/capture',
+  cancel: 'payments/{id}/cancel',
+  sync: 'payments/{id}/sync'
+};
+
+/** Expected type keys for the payments module. */
+export const PAYMENTS_TYPES = [
+  'setupRequest',
+  'setupResponse',
+  'subscribeRequest',
+  'checkoutRequest',
+  'subscriptionResponse',
+  'cancelSubscriptionRequest',
+  'changePlanRequest',
+  'portalRequest',
+  'portalResponse',
+  'refundRequest',
+  'captureRequest'
+] as const;
+
+/** The type keys of the records the payments operations answer with, and the resources they are the records of. */
+export const PAYMENTS_RECORD_TYPES = {
+  payment: 'Payment',
+  paymentMethod: 'PaymentMethod',
+  subscription: 'PaymentSubscription',
+  transaction: 'PaymentTransaction'
+} as const;
+
 /** Type name used when generating the TypeScript module type for the health module. */
 export const HEALTH_MODULE_TYPE = 'HealthModuleType';
 

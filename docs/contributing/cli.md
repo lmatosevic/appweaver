@@ -260,6 +260,9 @@ weaver module remove <modules...> [options] (alias: rm)
 | `--no-install`      | Skip the installation of the dependencies                    | installed |
 | `--dry-run`         | Print the file changes without applying them                 | false     |
 | `-f, --force`       | `add` only: overwrite the existing files instead of skipping | false     |
+
+`add` ends with the `nextSteps` of the added modules (`moduleNextSteps` of `@appweaver/create/scaffold`), what a
+module leaves to do by hand: `payments` tells to generate and migrate for its models and to set the Stripe keys.
 | `--verbose`         | Verbose output                                               | false     |
 
 `add` brings in the required modules too, `remove` refuses to remove a module a remaining one requires. Removing a
@@ -638,6 +641,7 @@ const users = await client.user.query({ filter: { enabled: true } });
 | `AuthClient`      | `login`, `logout`, `refresh`, `changePassword`, `exchangeToken`, `me`                                                                                                  |
 | `AccountClient`   | `sendVerifyEmail`, `verifyEmail`, `verifyEmailRedirect`, `sendResetPassword`, `resetPassword`, `sendVerifyPhone`, `verifyPhone`                                        |
 | `TwoFactorClient` | `challenge`, `verify`, `listMethods`, `enableMethod`, `orderMethods`, `disableMethod`, `setupTotp`, `confirmTotp`, `generateRecoveryCodes`                             |
+| `PaymentsClient`  | `setupPaymentMethod`, `setDefaultPaymentMethod`, `removePaymentMethod`, `subscribe`, `subscribeCheckout`, `cancelSubscription`, `resumeSubscription`, `changePlan`, `portal`, `refund`, `capture`, `cancel`, `sync` |
 | `HealthClient`    | `check`, `ready`                                                                                                                                                       |
 | `FilesClient`     | `public`, `protected`                                                                                                                                                  |
 | `RealtimeClient`  | `subscribe`, `on`, `observe`, `send`, `emit`, `connect`, `disconnect`, `onStateChange`, `onError`                                                                      |

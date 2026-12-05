@@ -1,5 +1,6 @@
 import {
   findDependents,
+  moduleNextSteps,
   parseModuleNames,
   resolveModules,
   sortModules
@@ -72,6 +73,22 @@ describe('modules', () => {
       expect(findDependents(['redis', 'queue'], ['redis', 'queue'])).toEqual(
         []
       );
+    });
+  });
+
+  describe('moduleNextSteps', () => {
+    test('tells to generate and migrate for the models of the payments', () => {
+      const steps = moduleNextSteps(['data', 'payments']);
+
+      expect(steps).toHaveLength(2);
+      expect(steps[0]).toContain(
+        'Run "weaver generate", then "weaver migration new payments"'
+      );
+      expect(steps[1]).toContain('PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY');
+    });
+
+    test('lists nothing for the modules ready once they are added', () => {
+      expect(moduleNextSteps(['redis', 'queue'])).toEqual([]);
     });
   });
 });

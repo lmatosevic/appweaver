@@ -40,6 +40,8 @@ export type ModuleDefinition = {
   marker?: string;
   /** The appweaver.json value whose presence marks a module without packages and files as enabled. */
   configMarker?: string;
+  /** What is left to do by hand once the module is added to a project, printed by `weaver module add`. */
+  nextSteps?: string[];
 };
 
 const bunE2eScript =
@@ -206,7 +208,11 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     enabledConfig: () => [
       ['environments.test.payments.defaultGateway', 'fake']
     ],
-    disabledConfig: []
+    disabledConfig: [],
+    nextSteps: [
+      'Run "weaver generate", then "weaver migration new payments": the payments add their models to the Prisma schema and their tables to the database.',
+      'Set PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY, PAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY and PAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET in .env to take the payments with Stripe, on the built-in fake gateway until then.'
+    ]
   },
   templates: {
     name: 'templates',
@@ -401,4 +407,15 @@ export function findDependents(
     }
   }
   return dependents;
+}
+
+/**
+ * Lists what is left to do by hand once modules are added to a project, i.e. migrating the database for the models
+ * of a module.
+ *
+ * @param {ModuleName[]} added - The added modules.
+ * @return {string[]} The steps, in the order of the modules.
+ */
+export function moduleNextSteps(added: ModuleName[]): string[] {
+  return added.flatMap((name) => modules[name].nextSteps ?? []);
 }

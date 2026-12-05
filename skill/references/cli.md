@@ -429,7 +429,9 @@ their values to `appweaver.json`, their files, and what they add to the other en
 differs is skipped and reported. Adding `locales` restores the `t` calls of the scaffolded templates still holding
 the English texts. The dependencies are installed when `package.json` changed. `--database` picks the database of
 the `data` module (`weaver module add data --database postgresql`), SQLite by default; it is refused once `data` is
-enabled, and reported as ignored when `data` is not added.
+enabled, and reported as ignored when `data` is not added. The command ends with the `Next steps` of a module that
+leaves something to do by hand: `payments` tells to run `weaver generate` and `weaver migration new payments` for its
+models, and to set the Stripe keys.
 
 A name that is not a scaffold module, with a scope, a `-` or a `/`, is a module package
 (`weaver module add @acme/appweaver-gcs`), installed with

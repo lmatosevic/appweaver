@@ -13,6 +13,8 @@ weaver generate              # the models of the module join the Prisma schema
 weaver migration new payments
 ```
 
+`weaver module add payments` ends with these two steps as its `Next steps`.
+
 The module requires `@appweaver/data`, uses the `Queue` (the `payments` queue, so install `@appweaver/bullmq` in
 production: the jobs of the `memory` queue are lost on a restart, and delivered again a minute later by a maintenance
 job) and, for its routes and webhooks, `@appweaver/web`. It works without a server, i.e. in a worker.
@@ -554,6 +556,10 @@ API prefix and the OpenAPI document:
 - The bodies of the user routes take `gateway` and `country` to select the gateway.
 - There is no route creating a one-time payment, on purpose: the amount comes from the application. Add your own
   route calling `createPayment` or `createCheckout`, as in [a payment the client confirms](#a-payment-the-client-confirms).
+- The generated client calls the routes with `client.payments` (`subscribe`, `setupPaymentMethod`, `portal`,
+  `refund`, ...) and reads the records with their resource clients, see
+  [client.md](./client.md#paymentsclient). The bodies and the answers are the `Payments<Name>` models of the OpenAPI
+  document (`PaymentsSubscribeRequest`, `PaymentsNextAction`).
 
 ## Data models
 

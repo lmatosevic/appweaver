@@ -3,6 +3,7 @@ import { Type } from 'typebox';
 import {
   appConfig,
   AuthUser,
+  CONFIG_NAME,
   createLogger,
   ErrorCode,
   PaymentError,
@@ -22,9 +23,15 @@ import { isPaymentAdmin } from '../resources/policies';
 import { PaymentEvents } from '../service/payment-events';
 import { PaymentsService } from '../service/payments-service';
 import { SubscriptionsService } from '../service/subscriptions-service';
-import { paymentSchemas as schemas } from './payment-schemas';
+import { paymentRouteSchemas } from './payment-schemas';
 
 const logger = createLogger('payments');
+
+/** Marks the routes the payments helper of the generated client calls, among the ones of the application. */
+const OPERATION = {
+  tags: ['Payments'],
+  [`x-${CONFIG_NAME}-module`]: 'payments'
+};
 
 /** The codes the routes calling a gateway answer with. */
 const GATEWAY_ERRORS = [
@@ -189,16 +196,16 @@ async function fakeCheckout(
 
 /** The routes of an authenticated user: saving a card, their payment methods, subscriptions and billing page. */
 function registerUserRoutes(): void {
+  const schemas = paymentRouteSchemas();
   registerRoute((router: Router) => {
     const payments = () => inject(PaymentsService);
     const subscriptions = () => inject(SubscriptionsService);
-    const tags = ['Payments'];
 
     router.post(
       '/payment-methods/setup',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Start saving a payment method',
           description:
             'Starts saving a payment method of the user without a payment. The client confirms the ' +
@@ -218,7 +225,7 @@ function registerUserRoutes(): void {
       '/payment-methods/:id/default',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Set the default payment method',
           description:
             'Makes a saved payment method the one the subscriptions of the user are charged to.',
@@ -239,7 +246,7 @@ function registerUserRoutes(): void {
       '/payment-methods/:id',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Remove a payment method',
           description: 'Removes a saved payment method, at the gateway too.',
           params: schemas.Id,
@@ -260,7 +267,7 @@ function registerUserRoutes(): void {
       '/payment-subscriptions/subscribe',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Subscribe to a plan',
           description:
             'Subscribes the user to a plan, charged to a saved payment method. A subscription whose first ' +
@@ -292,7 +299,7 @@ function registerUserRoutes(): void {
       '/payment-subscriptions/checkout',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Subscribe on the page of the gateway',
           description:
             'Starts a subscription on a hosted page of the gateway, where the user enters their payment ' +
@@ -319,7 +326,7 @@ function registerUserRoutes(): void {
       '/payment-subscriptions/:id/cancel',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Cancel a subscription',
           description:
             'Cancels a subscription of the user: with the period they paid for, or at once with ' +
@@ -343,7 +350,7 @@ function registerUserRoutes(): void {
       '/payment-subscriptions/:id/resume',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Keep a canceled subscription',
           description:
             'Keeps a subscription that was canceled with the end of its period.',
@@ -362,7 +369,7 @@ function registerUserRoutes(): void {
       '/payment-subscriptions/:id/plan',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Change the plan of a subscription',
           description:
             'Moves a subscription of the user to another plan of its gateway, the difference charged or ' +
@@ -389,7 +396,7 @@ function registerUserRoutes(): void {
       '/payments/portal',
       {
         schema: {
-          tags,
+          ...OPERATION,
           summary: 'Open the billing page of the gateway',
           description:
             'Creates a session of the page of the gateway where the user manages their payment methods, ' +
@@ -414,10 +421,10 @@ function registerUserRoutes(): void {
 
 /** The routes of the admin roles: capturing, canceling, refunding and reading a payment again. */
 function registerAdminRoutes(): void {
+  const schemas = paymentRouteSchemas();
   registerRoute(
     (router: Router) => {
       const payments = () => inject(PaymentsService);
-      const tags = ['Payments'];
       const errorCodes = [
         ...GATEWAY_ERRORS,
         ErrorCode.PaymentNotFound,
@@ -428,7 +435,7 @@ function registerAdminRoutes(): void {
         '/payments/:id/refund',
         {
           schema: {
-            tags,
+            ...OPERATION,
             summary: 'Refund a payment',
             description:
               'Refunds a paid payment, all of it or the amount of the body, and answers with the ledger entry ' +
@@ -453,7 +460,7 @@ function registerAdminRoutes(): void {
         '/payments/:id/capture',
         {
           schema: {
-            tags,
+            ...OPERATION,
             summary: 'Capture an authorized payment',
             description:
               'Takes the money of an authorized payment, all of it or the amount of the body, the rest released.',
@@ -473,7 +480,7 @@ function registerAdminRoutes(): void {
         '/payments/:id/cancel',
         {
           schema: {
-            tags,
+            ...OPERATION,
             summary: 'Cancel a payment',
             description:
               'Cancels a payment that is not paid, releasing its authorization.',
@@ -489,7 +496,7 @@ function registerAdminRoutes(): void {
         '/payments/:id/sync',
         {
           schema: {
-            tags,
+            ...OPERATION,
             summary: 'Read a payment from its gateway',
             description:
               'Reads a payment from its gateway and applies its state, i.e. after a webhook that never arrived.',

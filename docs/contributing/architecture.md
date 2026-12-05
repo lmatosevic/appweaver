@@ -525,7 +525,7 @@ A type-safe HTTP client generator and runtime library for consuming Appweaver-co
 - **Code generator** — reads an OpenAPI v3 schema (JSON or YAML, from a file or URL) and emits typed TypeScript
   interfaces and a client class tailored to the API's resources, auth, account, health, and file routes.
 - **Runtime library** — provides `FetchClient` and a set of module clients (`ResourceClient`, `AuthClient`,
-  `AccountClient`, `TwoFactorClient`, `HealthClient`, `FilesClient`) that wrap `openapi-fetch` with built-in
+  `AccountClient`, `TwoFactorClient`, `PaymentsClient`, `HealthClient`, `FilesClient`) that wrap `openapi-fetch` with built-in
   authentication strategies (JWT
   Bearer, API key, HTTP Basic), timeout handling, and middleware support. `RealtimeClient` is the WebSocket or SSE
   connection of `@appweaver/realtime`, typed by its channels, resource events and actions.

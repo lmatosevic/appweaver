@@ -23,6 +23,9 @@ import {
   HEALTH_TYPES,
   RESOURCE_MODULE_TYPE,
   RESOURCE_TYPES,
+  PAYMENTS_MODULE_TYPE,
+  PAYMENTS_RECORD_TYPES,
+  PAYMENTS_TYPES,
   TWO_FACTOR_MODULE_TYPE,
   TWO_FACTOR_TYPES
 } from '../constants';
@@ -564,6 +567,10 @@ function combineModuleTypes(
   // (e.g., { verifyRequest: TwoFactorVerifyRequest })
   const twoFactorTypes: Record<string, string> = {};
 
+  // Map of used payments types in generated schema
+  // (e.g., { subscribeRequest: PaymentsSubscribeRequest })
+  const paymentsTypes: Record<string, string> = {};
+
   // Map of used health types in generated schema
   // (e.g., { checkResponse: HealthCheckResponse })
   const healthTypes: Record<string, string> = {};
@@ -661,6 +668,22 @@ function combineModuleTypes(
     typeContent
   );
 
+  // Find all used payments types, and the resource types of the records the operations answer with
+  collectUsedTypes(
+    PAYMENTS_TYPES,
+    paymentsTypes,
+    (type) => `Payments${capitalize(type)}`,
+    typeContent
+  );
+  const hasPayments = Object.values(paymentsTypes).some((t) => t !== 'never');
+  for (const [type, resource] of Object.entries(PAYMENTS_RECORD_TYPES)) {
+    paymentsTypes[type] = typeContent.includes(
+      `export type ${resource}Single = {`
+    )
+      ? `${resource}Single`
+      : 'Record<string, unknown>';
+  }
+
   // Find all used health types
   collectUsedTypes(
     HEALTH_TYPES,
@@ -675,6 +698,10 @@ function combineModuleTypes(
     buildModuleType(ACCOUNT_MODULE_TYPE, accountTypes),
     buildModuleType(TWO_FACTOR_MODULE_TYPE, twoFactorTypes),
     buildModuleType(HEALTH_MODULE_TYPE, healthTypes),
+    // Only of an API with the payments routes
+    ...(hasPayments
+      ? [buildModuleType(PAYMENTS_MODULE_TYPE, paymentsTypes)]
+      : []),
     ...Object.entries(resourceTypes).map(([name, types]) =>
       buildModuleType(`${name}${RESOURCE_MODULE_TYPE}`, types)
     )

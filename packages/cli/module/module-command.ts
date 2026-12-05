@@ -8,6 +8,7 @@ import {
   loadProject,
   ModuleChangeResult,
   moduleNames,
+  moduleNextSteps,
   modules,
   parseDatabaseType,
   parseModuleNames,
@@ -173,7 +174,8 @@ export function moduleCommand(program: Command): void {
         project,
         result,
         command,
-        `Added modules: ${added.join(', ')}`
+        `Added modules: ${added.join(', ')}`,
+        moduleNextSteps(added)
       );
     });
 
@@ -297,7 +299,8 @@ async function applyChanges(
   project: LoadedProject,
   result: ModuleChangeResult,
   command: Command,
-  message: string
+  message: string,
+  nextSteps: string[] = []
 ): Promise<void> {
   const dryRun = !!command.getOptionValue('dryRun');
   const install = command.getOptionValue('install');
@@ -333,6 +336,10 @@ async function applyChanges(
   }
 
   console.log(`\n${message}`);
+  if (nextSteps.length > 0) {
+    console.log('\nNext steps:');
+    nextSteps.forEach((step) => console.log(`  - ${step}`));
+  }
 }
 
 function printTable(rows: string[][]): void {

@@ -1,3 +1,4 @@
+import fastifySwagger from '@fastify/swagger';
 import { configOverrides, createLogger } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';
@@ -352,6 +353,68 @@ describe('payment-routes', () => {
           defaults: { errorCodes: [], audit: false }
         }))
       );
+    });
+
+    test('documents the routes for the payments helper of the generated client', async () => {
+      app = await usePayments({ PAYMENTS_ROUTES_ENABLED: true });
+      server = await startPaymentsServer((instance) =>
+        instance.register(fastifySwagger, {
+          openapi: {
+            components: {
+              securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } }
+            }
+          }
+        })
+      );
+
+      const document = (
+        server as unknown as { swagger(): Record<string, any> }
+      ).swagger();
+      const operations = Object.entries<Record<string, any>>(
+        document.paths
+      ).flatMap(([path, item]) =>
+        Object.entries(item).map(([method, operation]) => ({
+          route: `${method} ${path}`,
+          module: operation['x-appweaver-module']
+        }))
+      );
+      const titles = Object.values<{ title: string }>(
+        document.components.schemas
+      ).map((schema) => schema.title);
+
+      // The webhook and return routes are no part of the API
+      expect(operations.map(({ route }) => route).sort()).toEqual([
+        'delete /api/payment-methods/{id}',
+        'post /api/payment-methods/setup',
+        'post /api/payment-methods/{id}/default',
+        'post /api/payment-subscriptions/checkout',
+        'post /api/payment-subscriptions/subscribe',
+        'post /api/payment-subscriptions/{id}/cancel',
+        'post /api/payment-subscriptions/{id}/plan',
+        'post /api/payment-subscriptions/{id}/resume',
+        'post /api/payments/portal',
+        'post /api/payments/{id}/cancel',
+        'post /api/payments/{id}/capture',
+        'post /api/payments/{id}/refund',
+        'post /api/payments/{id}/sync'
+      ]);
+      expect(operations.every(({ module }) => module === 'payments')).toBe(
+        true
+      );
+      expect(titles.sort()).toEqual([
+        'PaymentsCancelSubscriptionRequest',
+        'PaymentsCaptureRequest',
+        'PaymentsChangePlanRequest',
+        'PaymentsCheckoutRequest',
+        'PaymentsNextAction',
+        'PaymentsPortalRequest',
+        'PaymentsPortalResponse',
+        'PaymentsRefundRequest',
+        'PaymentsSetupRequest',
+        'PaymentsSetupResponse',
+        'PaymentsSubscribeRequest',
+        'PaymentsSubscriptionResponse'
+      ]);
     });
 
     test('asks for a user', async () => {
