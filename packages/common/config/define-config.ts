@@ -225,7 +225,7 @@ export function removedConfigKeyErrors(checkedBy?: string[]): string[] {
     )
     .map(
       ({ key, path, use }) =>
-        `${key} (config.${path}): removed in 3.0, use ${use} (MIGRATION-v3.md)`
+        `${key} (config.${path}): removed in 3.0, use ${use} (https://docs.appweaver.co/v2/help/migrating-to-v3/)`
     );
 }
 

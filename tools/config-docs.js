@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the type and the default of the config keys in skill/references/configuration.md from the schemas of the
-// config sections of the framework packages (V3-DOC-02 of PLAN-v3.md), so the reference follows the code. The
+// config sections of the framework packages, so the reference follows the code. The
 // descriptions, the prose and the order of the tables stay as written for the agents; a key without a row is
 // reported, to be placed by hand. A default the schema computes (no literal) keeps the value written in its row.
 //

@@ -20,7 +20,7 @@ describe('config-report', () => {
     test('names the removed keys of 2.x once, without the sections failing on them', () => {
       configOverrides.SECURITY_STORE_KEEP_DATABASE_TABLE = true;
       const removed =
-        "SECURITY_STORE_KEEP_DATABASE_TABLE (config.security.store.keepDatabaseTable): removed in 3.0, use 'OneTimeToken' in DATABASE_KEEP_TABLES (config.database.keepTables) (MIGRATION-v3.md)";
+        "SECURITY_STORE_KEEP_DATABASE_TABLE (config.security.store.keepDatabaseTable): removed in 3.0, use 'OneTimeToken' in DATABASE_KEEP_TABLES (config.database.keepTables) (https://docs.appweaver.co/v2/help/migrating-to-v3/)";
       const failing = (section: string, errors: string[]) => ({
         get KEEP_TABLES(): unknown {
           throw new ConfigurationError(

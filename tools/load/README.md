@@ -1,7 +1,7 @@
 # Load tests of the samples
 
-The load-test harness of `PLAN-v3.md` (V3-PERF-01, V3-PERF-02): the scenarios of every sample on its own database,
-the numbers each phase of v3 is compared to. It is run by hand, never by the CI of a pull request, through the `load`,
+The load-test harness: the scenarios of every sample on its own database, the numbers a change of performance is
+compared to. It is run by hand, never by the CI of a pull request, through the `load`,
 `probe` and `load-summary` operations of `tools/manage-samples.js` (`npm run samples:manage`), which run the scripts of
 this directory in the directory of every sample having a load definition (`test/load/load.js`), or of the samples
 named. The options of a script come after `--`. Run the samples one at a time, never with `--parallel`: several share
@@ -14,7 +14,7 @@ npm run samples:manage -- load cms-api -- --size 100k --connections 1,20 # once 
 npm run samples:manage -- load webshop-api -- --setup --teardown         # starts and stops its Compose services
 npm run samples:manage -- load -- --setup --teardown --size 10k          # every sample, one after another
 npm run samples:manage -- probe cms-api -- --idle 60 --soak 120          # idle wake-ups, memory, heap over a soak
-npm run samples:manage -- load-summary                                   # the reports as the tables of PLAN-v3.md
+npm run samples:manage -- load-summary                                   # the reports as Markdown tables
 ```
 
 ## What a run does
@@ -73,7 +73,7 @@ The `probe` operation (`probe.js`) starts the application with a preload (`lib/p
 callbacks by the code that created each timer, and reports:
 
 - the time to readiness, the RSS and heap after startup and after the idle window (after a forced GC);
-- the timer wake-ups of `--idle` seconds of idle, by origin (the measure of E5);
+- the timer wake-ups of `--idle` seconds of idle, by origin;
 - with `--soak <seconds>`, the scenarios run in turn between two heap snapshots, and the 25 largest growths by
   constructor (`lib/heap-diff.js`); `--keep-snapshots` keeps the `.heapsnapshot` files for the DevTools.
 

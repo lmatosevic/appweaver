@@ -561,8 +561,8 @@ describe('define-config', () => {
       });
 
       expect(removedConfigKeyErrors()).toEqual([
-        `SECURITY_ACCOUNT_2FA_ENABLED (config.security.account.2fa.enabled): removed in 3.0, use SECURITY_ACCOUNT_TWO_FACTOR_ENABLED (config.security.account.twoFactor.enabled) (MIGRATION-v3.md)`,
-        `AUDIT_KEEP_DATABASE_TABLE (config.audit.keepDatabaseTable): removed in 3.0, use 'AuditLog' in DATABASE_KEEP_TABLES (config.database.keepTables) (MIGRATION-v3.md)`
+        `SECURITY_ACCOUNT_2FA_ENABLED (config.security.account.2fa.enabled): removed in 3.0, use SECURITY_ACCOUNT_TWO_FACTOR_ENABLED (config.security.account.twoFactor.enabled) (https://docs.appweaver.co/v2/help/migrating-to-v3/)`,
+        `AUDIT_KEEP_DATABASE_TABLE (config.audit.keepDatabaseTable): removed in 3.0, use 'AuditLog' in DATABASE_KEEP_TABLES (config.database.keepTables) (https://docs.appweaver.co/v2/help/migrating-to-v3/)`
       ]);
       expect(removedConfigKeyErrors(['DATABASE_KEEP_TABLES'])).toHaveLength(1);
       expect(removedConfigKeyErrors(['SERVER_PORT'])).toEqual([]);

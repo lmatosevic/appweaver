@@ -4,10 +4,10 @@
 
 The project is a TypeScript monorepo using `tsc -b` for builds.
 
-- **TypeScript**: TypeScript 5.9 for the monorepo, the published packages and the scaffolded projects, v3 included
-  (`PLAN-v3.md`, D12): the tools needing the compiler API (typescript-eslint, `openapi-typescript` of the client
-  generator, madge) do not support TypeScript 7. `noImplicitAny` is on (from `strict`): an object built key by key is
-  typed `Record<string, unknown>`, and a symbol a factory sets is a key of `ResourceMarks`.
+- **TypeScript**: TypeScript 5.9 for the monorepo, the published packages and the scaffolded projects, v3 included:
+  the tools needing the compiler API (typescript-eslint, `openapi-typescript` of the client generator, madge) do not
+  support TypeScript 7. `noImplicitAny` is on (from `strict`): an object built key by key is typed
+  `Record<string, unknown>`, and a symbol a factory sets is a key of `ResourceMarks`.
 - **Initial Setup**: Run `npm install` to install all dependencies.
 - **Building**: Run `npm run build` from the root. This performs:
   - `prebuild`: Removes the `dist` folders of all packages (`clean:packages`).
@@ -185,7 +185,7 @@ read the part of a package before changing it. The rules below apply to every ch
   e2e file registers `afterAll(resetTestData, 10_000)` after the hook stopping the application. `npm run
 samples:manage -- <operation> [samples...]` runs an operation in every sample (`run generate`, `regenerate:db`,
   `load`, `probe`); run `npm run build` first.
-- **Load tests**: `tools/load/README.md`; the numbers of each phase are recorded in `PLAN-v3.md`.
+- **Load tests**: `tools/load/README.md`.
 - **Releases**: semantic-release, run by hand from the Release workflow on `main`
   ([docs/contributing/releasing.md](./docs/contributing/releasing.md)). The commit prefix sets the version:
 

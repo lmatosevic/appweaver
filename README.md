@@ -178,8 +178,8 @@ After upgrading Appweaver packages in a project, skill files are refreshed autom
 weaver upgrade    # upgrades packages and refreshes agent skill files
 ```
 
-Upgrading a project from 2.x to 3.0 is a migration of its code and config, which [`MIGRATION-v3.md`](./MIGRATION-v3.md)
-lists change by change.
+Upgrading a project from 2.x to 3.0 is a migration of its code and config, which the
+[migration guide](https://docs.appweaver.co/v2/help/migrating-to-v3/) lists change by change.
 
 ---
 

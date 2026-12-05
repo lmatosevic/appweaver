@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The agent benchmark of PLAN-v3.md (V3-DOC-04): runs every task of tasks.js in a fresh project scaffolded with
+// The agent benchmark: runs every task of tasks.js in a fresh project scaffolded with
 // `@appweaver/create` (with the skill files of the agent), through the headless CLI of the agent, and records the turns,
 // the tokens, the duration and the failed checks of each one in a JSON report, so a run before a documentation change
 // compares with a run after it.

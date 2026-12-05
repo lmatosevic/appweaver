@@ -1,9 +1,8 @@
 name: Vulnerabilities
 
-# The known vulnerabilities of the lockfiles of the monorepo and the samples (V3-TOOL-00 of PLAN-v3.md), on a schedule
-# and by hand, never on a pull request: most come with the transitive dependencies of the published releases the
-# samples are locked to, which no pull request introduces or can fix on its own, and they are triaged with the
-# dependency upgrades (V3-SEC-06).
+# The known vulnerabilities of the lockfiles of the monorepo and the samples, on a schedule and by hand, never on a
+# pull request: most come with the transitive dependencies of the published releases the samples are locked to, which
+# no pull request introduces or can fix on its own, and they are triaged with the dependency upgrades.
 on:
   schedule:
     # Mondays at 06:17 UTC

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The idle and memory probe of the sample of the working directory (V3-PERF-02 of PLAN-v3.md, the measures of E5),
+// The idle and memory probe of the sample of the working directory,
 // run by the `probe` operation of tools/manage-samples.js: starts the built
 // application with a preload counting the timer callbacks, records the memory after startup, the timer wake-ups of an
 // idle window by the code that created each timer, and optionally the heap growth over a soak of the load scenarios.
