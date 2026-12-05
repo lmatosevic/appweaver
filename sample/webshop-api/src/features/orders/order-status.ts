@@ -1,6 +1,7 @@
 import {
   ApplicationError,
   AuthUser,
+  createLogger,
   ErrorCode,
   ResourceError
 } from '@appweaver/common';
@@ -10,10 +11,13 @@ import db from '@db/client';
 import { OrderSingle } from '@/types';
 import { Role } from '@/features/access/roles';
 import { ShopErrors } from '@/errors';
+import { releaseOrderPayment } from '@/features/payments/order-payments';
 import { sendOrderEmail } from './order-emails';
 import { releaseOrder } from './order-release';
 
 type OrderStatus = OrderSingle['status'];
+
+const logger = createLogger('orders');
 
 /**
  * Moves an order from one of the expected states to the next one, failing
@@ -76,8 +80,8 @@ export async function deliverOrder(orderId: string): Promise<OrderSingle> {
 }
 
 /**
- * Cancels an order that has not shipped yet, giving its stock and coupon
- * back. Customers cancel their own orders, admins any of them.
+ * Cancels an order that has not shipped yet, giving its stock, its coupon and
+ * its money back. Customers cancel their own orders, admins any of them.
  */
 export async function cancelOrder(
   orderId: string,
@@ -110,6 +114,15 @@ export async function cancelOrder(
 
     await releaseOrder(tx, order);
   });
+
+  // After the order has moved, so a payment made right now is refunded by its
+  // `payment.succeeded` handler. A refund the gateway refuses is left to the
+  // staff, the order stays cancelled
+  try {
+    await releaseOrderPayment(orderId);
+  } catch (e) {
+    logger.error(e, `The payment of order ${orderId} was not released`);
+  }
 
   await inject(CacheService).invalidateCache('Order', 'update');
   await inject(CacheService).invalidateCache('Product', 'update');

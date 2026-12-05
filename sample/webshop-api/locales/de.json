@@ -20,7 +20,7 @@
     },
     "paymentFailed": {
       "subject": "Zahlung für Bestellung {number} fehlgeschlagen",
-      "message": "Die Zahlung wurde abgelehnt, daher wurde die Bestellung nicht aufgegeben. Bitte versuchen Sie es mit einer anderen Karte erneut."
+      "message": "Die Zahlung wurde nicht abgeschlossen, daher wurde die Bestellung nicht aufgegeben. Bitte bestellen Sie erneut."
     },
     "shipped": {
       "subject": "Bestellung {number} ist unterwegs",

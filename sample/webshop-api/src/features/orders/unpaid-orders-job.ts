@@ -9,7 +9,7 @@ const logger = createLogger('orders');
 export const UNPAID_ORDER_TTL_MINUTES = 30;
 
 // Every five minutes, so reserved stock does not stay locked by an abandoned
-// payment
+// payment, whose page is closed at the gateway with the order
 inject(Scheduler).addJob({
   // Names the runs of the job in the logs and its traces
   name: 'orders:cancel-unpaid',

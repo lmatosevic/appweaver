@@ -36,3 +36,66 @@ export const ProductStatus = {
 } as const
 
 export type ProductStatus = (typeof ProductStatus)[keyof typeof ProductStatus]
+
+
+export const PaymentStatus = {
+  pending: 'pending',
+  requiresAction: 'requiresAction',
+  processing: 'processing',
+  authorized: 'authorized',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  canceled: 'canceled'
+} as const
+
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus]
+
+
+export const PaymentCaptureMethod = {
+  automatic: 'automatic',
+  manual: 'manual'
+} as const
+
+export type PaymentCaptureMethod = (typeof PaymentCaptureMethod)[keyof typeof PaymentCaptureMethod]
+
+
+export const PaymentTransactionType = {
+  authorization: 'authorization',
+  capture: 'capture',
+  charge: 'charge',
+  refund: 'refund',
+  dispute: 'dispute'
+} as const
+
+export type PaymentTransactionType = (typeof PaymentTransactionType)[keyof typeof PaymentTransactionType]
+
+
+export const PaymentTransactionStatus = {
+  pending: 'pending',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  canceled: 'canceled',
+  won: 'won',
+  lost: 'lost'
+} as const
+
+export type PaymentTransactionStatus = (typeof PaymentTransactionStatus)[keyof typeof PaymentTransactionStatus]
+
+
+export const PaymentEventStatus = {
+  pending: 'pending',
+  delivered: 'delivered',
+  failed: 'failed'
+} as const
+
+export type PaymentEventStatus = (typeof PaymentEventStatus)[keyof typeof PaymentEventStatus]
+
+
+export const PaymentWebhookEventStatus = {
+  received: 'received',
+  processed: 'processed',
+  failed: 'failed',
+  ignored: 'ignored'
+} as const
+
+export type PaymentWebhookEventStatus = (typeof PaymentWebhookEventStatus)[keyof typeof PaymentWebhookEventStatus]

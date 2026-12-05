@@ -5,6 +5,7 @@ import {
   ADDRESS,
   createRoles,
   eventually,
+  payOrder,
   PASSWORD,
   product,
   registerCustomer,
@@ -99,6 +100,7 @@ describe('Storefront', () => {
         shippingAddress: ADDRESS
       }
     });
+    await payOrder(app, buyer.auth, order.id);
     await eventually(
       async () =>
         (

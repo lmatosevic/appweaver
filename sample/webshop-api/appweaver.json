@@ -33,6 +33,19 @@
     "timeseries": {
       "provider": "timescale"
     },
+    "payments": {
+      "currency": "EUR",
+      "successUrl": "${SHOP_URL:-http://localhost:5002}/public/payment.html",
+      "subscriptions": {
+        "enabled": false
+      },
+      "routes": {
+        "enabled": true
+      },
+      "emails": {
+        "enabled": false
+      }
+    },
     "ai": {
       "endpoints": {
         "openai": {
@@ -106,6 +119,9 @@
       },
       "telemetry": {
         "enabled": false
+      },
+      "payments": {
+        "defaultGateway": "fake"
       },
       "ai": {
         "aliases": {

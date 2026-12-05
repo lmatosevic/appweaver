@@ -940,6 +940,9 @@
                 "memory": {
                   "$ref": "#/definitions/logLevel"
                 },
+                "payments": {
+                  "$ref": "#/definitions/logLevel"
+                },
                 "pubsub": {
                   "$ref": "#/definitions/logLevel"
                 },
@@ -980,6 +983,13 @@
             },
             "path": {
               "type": "string"
+            },
+            "stream": {
+              "enum": [
+                "stdout",
+                "stderr"
+              ],
+              "default": "stdout"
             },
             "rotate": {
               "type": "boolean",
@@ -1198,6 +1208,303 @@
                   ],
                   "unit": "duration",
                   "default": 10000
+                }
+              }
+            }
+          }
+        },
+        "payments": {
+          "type": "object",
+          "properties": {
+            "gateways": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "driver": {
+                      "type": "string"
+                    },
+                    "secretKey": {
+                      "type": "string",
+                      "secret": true
+                    },
+                    "publicKey": {
+                      "type": "string"
+                    },
+                    "webhookSecret": {
+                      "type": "string",
+                      "secret": true
+                    },
+                    "apiVersion": {
+                      "type": "string"
+                    },
+                    "apiUrl": {
+                      "type": "string"
+                    },
+                    "countries": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "currencies": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "timeout": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration"
+                    },
+                    "maxRetries": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "default": {}
+            },
+            "defaultGateway": {
+              "type": "string"
+            },
+            "currency": {
+              "type": "string",
+              "default": "USD"
+            },
+            "currencies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": []
+            },
+            "successUrl": {
+              "type": "string"
+            },
+            "cancelUrl": {
+              "type": "string"
+            },
+            "pendingTtl": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": "1d"
+            },
+            "reconcileAfter": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": "15m"
+            },
+            "eventRetention": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": "90d"
+            },
+            "eventMaxAttempts": {
+              "type": "integer",
+              "default": 5,
+              "minimum": 1
+            },
+            "timeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 30000
+            },
+            "maxRetries": {
+              "type": "integer",
+              "default": 2,
+              "minimum": 0
+            },
+            "queueConcurrency": {
+              "type": "integer",
+              "default": 4,
+              "minimum": 1
+            },
+            "healthCheckGateways": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": []
+            },
+            "emails": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "receipt": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "failed": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "refunded": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "actionRequired": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "subscriptionCanceled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "trialEnding": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            },
+            "routes": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "adminRoles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [
+                    "Admin"
+                  ]
+                }
+              }
+            },
+            "subscriptions": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "gracePeriod": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "3d"
+                },
+                "prorate": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            },
+            "webhooks": {
+              "type": "object",
+              "properties": {
+                "tolerance": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "5m"
+                },
+                "bodyMaxSize": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                    }
+                  ],
+                  "unit": "size",
+                  "unitMinimum": 1,
+                  "default": "1MB"
+                },
+                "refetch": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "maxAttempts": {
+                  "type": "integer",
+                  "default": 5,
+                  "minimum": 1
+                },
+                "retention": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "30d"
                 }
               }
             }
@@ -1440,10 +1747,16 @@
               "default": 10000,
               "minimum": 0
             },
-            "aggregateMaxPeriods": {
+            "textSearchMaxMatches": {
               "type": "integer",
               "default": 1000,
               "minimum": 1
+            },
+            "aggregateMaxPeriods": {
+              "type": "integer",
+              "default": 1000,
+              "minimum": 1,
+              "maximum": 10000
             }
           }
         },
@@ -2767,6 +3080,10 @@
                   "default": true
                 },
                 "audit": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "payments": {
                   "type": "boolean",
                   "default": true
                 },

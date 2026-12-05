@@ -49,7 +49,7 @@ registerRoute(
           tags: ['Orders'],
           summary: 'Place an order',
           description:
-            'Reserves the stock, applies the coupon, and places the order, which is paid in the background.',
+            'Reserves the stock, applies the coupon, and places the order, which is then paid with `POST /orders/{id}/pay`.',
           body: Type.Ref('CheckoutRequest'),
           response: {
             201: Type.Ref('OrderSingle'),

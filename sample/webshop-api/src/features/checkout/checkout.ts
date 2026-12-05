@@ -3,14 +3,13 @@ import {
   ApplicationError,
   AuthUser,
   ErrorCode,
-  Events,
   RequestError
 } from '@appweaver/common';
 import { CacheService, inject, injectService } from '@appweaver/core';
 import { runTransaction } from '@appweaver/data';
 import db from '@db/client';
 import { Coupon, Prisma } from '@db/client/client';
-import { Order, OrderSingle } from '@/types';
+import { OrderSingle } from '@/types';
 import { ShopErrors } from '@/errors';
 import { recordStock } from '@/features/catalog/product-history';
 import { couponProblem, priceOrder } from './pricing';
@@ -35,8 +34,8 @@ export type CheckoutRequest = {
 /**
  * Places an order in one transaction: the products are checked and their
  * stock reserved, the coupon is applied and redeemed, and the prices are
- * copied onto the order lines. The order then waits for its payment, which the
- * payment worker picks up from the resource event emitted once it commits.
+ * copied onto the order lines. The order then waits for its payment, made on
+ * the page of the payment gateway, see the payments feature.
  */
 export async function checkout(
   customer: AuthUser,
@@ -139,16 +138,10 @@ export async function checkout(
       }
     });
 
-    // Both wait for the commit. The stock is written past the product service,
-    // so its cached listings are dropped here, and the payment worker picks the
-    // order up from the event, see the payments feature
+    // The stock is written past the product service, so its cached listings
+    // are dropped here, once the transaction commits
     await inject(CacheService).invalidateCache('Product', 'update');
-    inject(Events).emitResourceEvent<Order>('Order', 'create', {
-      current: created as unknown as Order
-    });
 
-    // Read before the commit, so the response shows the order as placed rather
-    // than racing the payment worker that charges it right after
     return injectService('Order').find(created.id);
   });
 }

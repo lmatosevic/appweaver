@@ -20,7 +20,7 @@
     },
     "paymentFailed": {
       "subject": "Payment for order {number} failed",
-      "message": "The payment was declined, so the order was not placed. Please try again with another card."
+      "message": "The payment was not completed, so the order was not placed. Please order again."
     },
     "shipped": {
       "subject": "Order {number} is on its way",
