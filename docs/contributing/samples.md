@@ -145,6 +145,12 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   its `database/postgres-init.sh`.
 - The seeders, tests and examples of the samples use English names.
 - The driver adapters of all the samples are root dev dependencies, so the samples run on the root `node_modules`.
+- Like a generated project, every sample takes its lint, format and test tooling from its `@appweaver/tooling` dev
+  dependency: the `eslintConfig` of its `eslint.config.mjs`, the `prettier` key of its `package.json` and the
+  `@appweaver/tooling` preset of its Jest configs, run by its `lint`, `format` and `test` scripts (`weaver lint`,
+  `weaver format`, `weaver test`). In the monorepo they resolve the `node_modules/@appweaver/tooling` of the last
+  build, so `npm run format`, `npm run format:check` and `npm run lint` need `npm run build` first. A sample keeps
+  only the options of its own beside the preset (the database setup of its e2e config, a test timeout).
 - Each sample also declares every package it needs (`@appweaver/data`, `@appweaver/web` and the driver packages it
   uses, `@appweaver/sharp` for the image transforms), locked in its own `package-lock.json` (`bun.lock` for the Bun
   sample) to the published `@appweaver/*` release, so its Docker image builds with a clean install outside the
