@@ -96,7 +96,12 @@ describe('event-record', () => {
               required: false,
               output: { view: 'public' }
             },
-            editors: { model: 'User', type: 'many' }
+            editors: { model: 'User', type: 'many', output: { count: true } },
+            reviewers: {
+              model: 'User',
+              type: 'many',
+              output: { view: 'public', count: true }
+            }
           }
         } as never,
         true
@@ -112,14 +117,21 @@ describe('event-record', () => {
           id: 1,
           title: 'Hello',
           author: { id: 3, active: false },
-          editors: [{ id: 5, active: false }]
+          editors: [{ id: 5, active: false }],
+          editorsCount: 1,
+          reviewers: [{ id: 6, active: false }],
+          reviewersCount: 1
         })
       );
 
       expect(record).toMatchObject({
         author: null,
-        editors: [{ id: 5, active: false }]
+        editors: [{ id: 5, active: false }],
+        editorsCount: 1,
+        reviewers: []
       });
+      // The count of the view's relation would tell the hidden records apart
+      expect(record).not.toHaveProperty('reviewersCount');
       expect(inclusionRestrictions).toHaveBeenCalledWith('public');
     });
 
