@@ -6,6 +6,40 @@ import {
   OnInit
 } from '../interfaces';
 import { HEALTH_CHECK, LIFECYCLE } from '../constants';
+import { ErrorCode } from '../errors/error-code';
+import { MemoryError } from '../errors/module-errors';
+
+/**
+ * The JSON a memory stores for a value, the format of every driver, so other processes and tools read it as it is.
+ * A value JSON cannot hold (a circular reference, a BigInt, `undefined` or a function) fails instead of being
+ * stored changed: an application storing an object graph turns it into JSON itself.
+ *
+ * @param {string} key - The key the value is stored under, named by the error.
+ * @param {unknown} value - The value to store.
+ * @return {string} The JSON of the value.
+ * @throws {MemoryError} `MEMORY_VALUE_INVALID` for a value JSON cannot hold.
+ */
+export function serializeMemoryValue(key: string, value: unknown): string {
+  let json: string | undefined;
+  try {
+    json = JSON.stringify(value);
+  } catch (error) {
+    throw new MemoryError(
+      ErrorCode.MemoryValueInvalid,
+      `The value of the memory key ${key} is not JSON: ${(error as Error).message}`,
+      { key },
+      { cause: error }
+    );
+  }
+  if (json === undefined) {
+    throw new MemoryError(
+      ErrorCode.MemoryValueInvalid,
+      `The value of the memory key ${key} is not JSON: ${typeof value}`,
+      { key }
+    );
+  }
+  return json;
+}
 
 /**
  * A key-value store with locks, kept in the process (`memory`) or on a server shared by the processes (`redis`). The
@@ -47,9 +81,10 @@ export abstract class Memory<Options = any, Client = any>
    * Stores a value under the given key.
    *
    * @param {string} key - The key to store under.
-   * @param {Object} value - The value to store.
+   * @param {Object} value - The value to store, as JSON (see {@link serializeMemoryValue}).
    * @param {number} [ttl] - Optional time-to-live in milliseconds.
    * @return `true` if stored successfully, `false` otherwise.
+   * @throws {MemoryError} `MEMORY_VALUE_INVALID` for a value JSON cannot hold.
    */
   abstract set(key: string, value: any, ttl?: number): Promise<boolean>;
 

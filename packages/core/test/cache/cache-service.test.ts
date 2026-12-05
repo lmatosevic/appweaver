@@ -7,7 +7,6 @@ import {
   ResourceModel
 } from '@appweaver/common';
 import { recordTelemetry, TelemetryRecorder } from '@appweaver/testing';
-import { stringify } from 'flatted';
 import { Cache as CoreCache } from '../../cache/cache';
 import { CacheService } from '../../cache/cache-service';
 import { context } from '../../context/context';
@@ -242,22 +241,22 @@ describe('cache-service', () => {
         baseKey: 'route',
         method: 'POST',
         url: '/api/posts/query',
-        body: body as any
+        body
       });
 
       expect(key).toBe(
-        `route:POST:/api/posts/query:${makeHash(stringify(body))}:inv`
+        `route:POST:/api/posts/query:${makeHash(JSON.stringify(body))}:inv`
       );
     });
 
     test('produces different keys for different bodies', () => {
       const first = service.buildCacheKey({
         baseKey: 'route',
-        body: { page: 1 } as any
+        body: { page: 1 }
       });
       const second = service.buildCacheKey({
         baseKey: 'route',
-        body: { page: 2 } as any
+        body: { page: 2 }
       });
 
       expect(first).not.toBe(second);

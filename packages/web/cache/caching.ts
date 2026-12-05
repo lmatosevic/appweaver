@@ -276,7 +276,7 @@ function buildCacheKey(
     baseKey: scope === 'shared' ? 'req:shared' : 'req',
     ...(custom
       ? { url: custom }
-      : { method: req.method, url: req.raw.url, body: req.body as string }),
+      : { method: req.method, url: req.raw.url, body: req.body }),
     modelName: cache.modelName,
     relations: cache.relations,
     skipInvalidation: cache.skipInvalidation,

@@ -11,7 +11,6 @@ import {
   telemetryEnabled
 } from '@appweaver/common';
 import { cacheConfig } from './cache-config';
-import { stringify } from 'flatted';
 import { context } from '../context';
 import { inject, injectModel } from '../context';
 import { afterCommit, currentTransaction } from '../context';
@@ -165,7 +164,7 @@ export class CacheService {
    * @param {string} data.baseKey The base key that serves as the starting point of the cache key.
    * @param {string} [data.method] The HTTP method (e.g., GET, POST) associated with the key.
    * @param {string} [data.url] The URL associated with the request.
-   * @param {string} [data.body] The stringified request body, which will be hashed if present.
+   * @param {unknown} [data.body] The request body, or the arguments of a call, hashed as JSON if present.
    * @param {string} [data.modelName] The name of the model to associate with the cache key.
    * @param {string[]} [data.relations] A list of related model names to associate with the cache key.
    * @param {boolean} [data.skipInvalidation] Whether to skip invalidation logic for this cache key.
@@ -178,14 +177,14 @@ export class CacheService {
     baseKey: string;
     method?: string;
     url?: string;
-    body?: string;
+    body?: unknown;
     modelName?: string;
     relations?: string[];
     skipInvalidation?: boolean;
     authUser?: AuthUser;
   }): string {
     const userPrefix = data.authUser ? userCacheKey(data.authUser) : '';
-    const bodyHash = data.body ? makeHash(stringify(data.body)) : '';
+    const bodyHash = data.body ? makeHash(JSON.stringify(data.body)) : '';
 
     // Extract model relations based on route cache config so they can be used to
     // evict cache entries when related data changes

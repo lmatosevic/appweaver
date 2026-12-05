@@ -33,6 +33,7 @@ startup.
 | [14. The system context of the application's own calls](#14-the-system-context-of-the-applications-own-calls)        | V3-DATA-06                 | Policies                                    | done   |
 | [14b. Included relations follow the policy of their model](#14b-included-relations-follow-the-policy-of-their-model) | V3-DATA-12                 | Relations of models with `readRestrictions` | done   |
 | [15. Cache scopes](#15-cache-scopes)                                                                                 | V3-WEB-01                  | `cache` of the routes                       | done   |
+| [15b. Memory values are plain JSON](#15b-memory-values-are-plain-json)                                               | V3-WEB-01                  | The `redis` memory, circular values         | done   |
 | [16. Forced 2FA](#16-forced-2fa)                                                                                     | V3-WEB-02                  | `forced` of the 2FA config                  | done   |
 | [16b. Remembered devices](#16b-remembered-devices)                                                                   | V3-WEB-03                  | Applications with 2FA                       | done   |
 | [17. Generated client](#17-generated-client)                                                                         | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output             | done   |
@@ -718,6 +719,37 @@ its model evict it (`cacheService.invalidateCache('Employee', 'update')`), or ma
 of the `Cache`). An entry of the `user` scope is kept per user and API key, and a cached response replays its
 `cache-control` and `vary` headers too. A `shared` scope also fails at startup on a policy with `readRestrictions` or
 `checkAccess` of a model the responses only count (`output: { type: 'none', count: true }`).
+
+## 15b. Memory values are plain JSON
+
+**What changed** (V3-WEB-01, F22): the `Memory` providers store a value as plain JSON (`JSON.stringify`), no longer
+in the format of `flatted`, which kept circular references at the cost of every read and write (14 times slower to
+read a 10 KB object). A value JSON cannot hold (a circular reference, a `BigInt`, `undefined` or a function) fails
+with `MEMORY_VALUE_INVALID` naming its key instead of being stored, also through the `Cache` and the
+`CacheService`. A `Date` is read back as its ISO string, as before.
+
+**Who is affected**: applications with the `redis` memory provider, whose entries of 2.x read as the wrong value, and
+code storing a circular structure in the `Memory` or the cache.
+
+**Before**:
+
+```ts
+const node: any = { id: 1 };
+node.parent = node;
+await inject(Memory).set('tree', node); // flatted kept the reference
+```
+
+**After**:
+
+```ts
+// The reference becomes an ID, resolved after the read
+await inject(Memory).set('tree', { id: 1, parentId: 1 });
+```
+
+**Steps**: turn a circular value into JSON before storing it. With the `redis` provider, delete the keys 2.x stored
+before the first 3.0 instance starts, and never run 2.x and 3.0 instances on one Redis: every key but the queue's
+(`bull:*` with `@appweaver/bullmq`), or the whole database when it holds nothing else (`FLUSHDB`). The refresh
+sessions are among them, so the users sign in again.
 
 ## 16. Forced 2FA
 

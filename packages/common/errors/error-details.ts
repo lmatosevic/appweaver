@@ -145,6 +145,7 @@ export interface ErrorDetailsMap {
   [ErrorCode.LocaleLoadFailed]: { path: string };
 
   [ErrorCode.MemoryUnavailable]: { retryAfter?: number };
+  [ErrorCode.MemoryValueInvalid]: { key: string };
 
   [ErrorCode.RealtimeChannelUnknown]: { channel: string };
   [ErrorCode.RealtimeSubscriptionDenied]: { channel: string };

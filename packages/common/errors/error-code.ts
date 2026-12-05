@@ -159,6 +159,7 @@ export enum ErrorCode {
 
   // Memory
   MemoryUnavailable = 'MEMORY_UNAVAILABLE',
+  MemoryValueInvalid = 'MEMORY_VALUE_INVALID',
 
   // Time series
   TimeSeriesNotEnabled = 'TIMESERIES_NOT_ENABLED',
