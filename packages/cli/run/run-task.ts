@@ -65,7 +65,8 @@ export async function listTasks(): Promise<string> {
 /**
  * Lists the tasks of the application and of the enabled modules as data, for `weaver run --json`.
  *
- * @return {Promise<Object>} The tasks with their file relative to the project, and the files failing to load.
+ * @return {Promise<Object>} The tasks with their file relative to the project (`/` separated on every platform), and the
+ * files failing to load.
  */
 export async function listTaskEntries(): Promise<{
   tasks: {
@@ -83,10 +84,10 @@ export async function listTaskEntries(): Promise<{
       name,
       description: task.description,
       module,
-      file: path.relative(process.cwd(), file)
+      file: projectPath(file)
     })),
     failed: failed.map(({ file, error }) => ({
-      file: path.relative(process.cwd(), file),
+      file: projectPath(file),
       error: error.message
     }))
   };
@@ -128,4 +129,9 @@ async function createTaskApp() {
   // The application the task runs in may already listen on the health port
   configOverrides.HEALTH_CHECK_PORT = 0;
   return createApp({ autoStart: false });
+}
+
+/** A file relative to the project, `/` separated so the report reads the same on Windows. */
+function projectPath(file: string): string {
+  return path.relative(process.cwd(), file).split(path.sep).join('/');
 }

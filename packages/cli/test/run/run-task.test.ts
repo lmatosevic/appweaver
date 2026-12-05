@@ -188,10 +188,10 @@ describe('run-task', () => {
       });
       expect(failed).toEqual([
         {
-          file: path.relative(
-            process.cwd(),
-            path.join(fixtures, 'app/tasks/broken.js')
-          ),
+          file: path
+            .relative(process.cwd(), path.join(fixtures, 'app/tasks/broken.js'))
+            .split(path.sep)
+            .join('/'),
           error: 'Broken task'
         }
       ]);

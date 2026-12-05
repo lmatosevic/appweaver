@@ -25,7 +25,11 @@ describe('config', () => {
 
         expect(process.env.SHELL_ENV_TEST).toBe('dev');
         expect(shellEnv.SHELL_ENV_TEST).toBeUndefined();
-        expect(shellEnv.PATH).toBe(process.env.PATH);
+        // PATH is `Path` in a Windows shell, a key process.env reads in any case and its copy does not
+        const pathKey = Object.keys(shellEnv).find(
+          (key) => key.toUpperCase() === 'PATH'
+        )!;
+        expect(shellEnv[pathKey]).toBe(process.env.PATH);
       });
     });
   });

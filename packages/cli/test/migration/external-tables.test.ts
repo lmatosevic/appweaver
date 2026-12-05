@@ -20,7 +20,8 @@ import {
 // Inside the repository, so the config resolves the Prisma packages
 const root = process.cwd();
 const dir = path.join(root, 'temp', `external-tables-${process.pid}`);
-const prisma = path.join(root, 'node_modules', '.bin', 'prisma');
+// Its JS entry run by Node, since the .bin shim of Windows is a .cmd file execFileSync cannot run
+const prisma = path.join(root, 'node_modules', 'prisma', 'build', 'index.js');
 
 const SCHEMA =
   'datasource db {\n  provider = "sqlite"\n}\n\nmodel Post {\n  id    Int    @id @default(autoincrement())\n  title String\n}\n';
@@ -77,8 +78,9 @@ describe('external-tables', () => {
       createDatabase();
       const diff = (configArgs: string[]) =>
         execFileSync(
-          prisma,
+          process.execPath,
           [
+            prisma,
             'migrate',
             'diff',
             ...configArgs,
@@ -87,7 +89,13 @@ describe('external-tables', () => {
             'schema.prisma',
             '--script'
           ],
-          { cwd: dir, encoding: 'utf8', stdio: 'pipe' }
+          {
+            cwd: dir,
+            encoding: 'utf8',
+            stdio: 'pipe',
+            // Its detached update check would keep the directory busy, which Windows then cannot remove
+            env: { ...process.env, CHECKPOINT_DISABLE: '1' }
+          }
         );
 
       expect(diff([])).toContain(`DROP TABLE "${FTS}"`);
