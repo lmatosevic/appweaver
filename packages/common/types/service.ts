@@ -105,6 +105,17 @@ export type ResourceServiceConfig<T = any, C = any, U = any> = {
   afterUpdate?: (resource: T, previous: T) => ServiceHookResponse;
   /** Hook called after deleting a resource */
   afterDelete?: (resource: T) => ServiceHookResponse;
-  /** Prisma filter or factory for full-text search */
-  textSearch?: any | ((input: string) => any);
+  /** The text search of the `searchText` of a query filter: a full-text index of the fields (`{ mode: 'fts' }`), or a
+   * Prisma filter, its `'{input}'` replaced with the text, or a function building one */
+  textSearch?: FullTextSearchConfig | any | ((input: string) => any);
+};
+
+/** The full-text index of the text fields of a model, matching the words of a `searchText`. */
+export type FullTextSearchConfig = {
+  /** Matches the text with the full-text index of the database (FTS5, `tsvector`, `FULLTEXT`, SQL Server full-text) */
+  mode: 'fts';
+  /** The text fields indexed */
+  fields: string[];
+  /** The text search configuration of PostgreSQL (default: `simple`), and the language of the columns on SQL Server */
+  language?: string;
 };

@@ -4,7 +4,6 @@ import { createModel } from '../../../factory/create-model';
 import {
   assertLiveRelationTargets,
   cascadedRecords,
-  hideDeletedRelations,
   liveInclusionFilter,
   liveRelationFilter,
   mergeAffectedRecords,
@@ -156,39 +155,6 @@ describe('delete-util', () => {
     test('returns undefined for a model without soft delete', () => {
       expect(liveInclusionFilter('Label')).toBeUndefined();
       expect(liveInclusionFilter()).toBeUndefined();
-    });
-  });
-
-  describe('hideDeletedRelations', () => {
-    test('replaces a soft deleted single relation with null', () => {
-      const post = {
-        id: 1,
-        category: { id: 2, deletedAt: new Date() },
-        tags: [{ id: 3, deletedAt: null }]
-      };
-
-      expect(hideDeletedRelations(post, 'Post')).toEqual({
-        id: 1,
-        category: null,
-        tags: [{ id: 3, deletedAt: null }]
-      });
-    });
-
-    test('walks the nested relations', () => {
-      const comment = {
-        id: 1,
-        post: { id: 2, deletedAt: null, category: { deletedAt: new Date() } }
-      };
-
-      expect(hideDeletedRelations(comment, 'Comment')).toEqual({
-        id: 1,
-        post: { id: 2, deletedAt: null, category: null }
-      });
-    });
-
-    test('keeps a live single relation', () => {
-      const post = { id: 1, category: { id: 2, deletedAt: null } };
-      expect(hideDeletedRelations(post, 'Post')).toEqual(post);
     });
   });
 

@@ -1,8 +1,10 @@
-import { FastifyRequest } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import fastifyPlugin from 'fastify-plugin';
 import { requestContext } from '@fastify/request-context';
 import {
   AuthUser,
+  CompressionEncoding,
   ConfigurationError,
   ErrorCode,
   isFunction,
@@ -10,7 +12,17 @@ import {
   RouteCacheConfig,
   RouteConfig
 } from '@appweaver/common';
-import { CacheService, inject, currentAuthUser } from '@appweaver/core';
+import {
+  CacheService,
+  cacheConfig,
+  inject,
+  currentAuthUser
+} from '@appweaver/core';
+import {
+  acceptsEncoding,
+  compressPayload,
+  responseEncoding
+} from '../server/compression';
 import { Server } from '../types/server';
 
 type FullRouteConfig = RouteConfig & RouteCacheConfig;
@@ -19,7 +31,18 @@ export type CacheEntry = {
   statusCode: number;
   headers: Record<string, string | string[]>;
   payload: string;
+  /** Identifies this entry, so a compressed variant stored under its own key is never one of a previous entry */
+  id?: string;
+  /** When the entry expires, in milliseconds since the epoch, which its compressed variants expire with */
+  expiresAt?: number;
+  /** The encoding of the compressed payload stored with the entry, the one the request caching it negotiated */
+  encoding?: CompressionEncoding;
+  /** The compressed payload, in base64 */
+  encoded?: string;
 };
+
+/** A compressed variant of an entry in another encoding, stored under its own key by the first hit asking for it. */
+type CacheVariant = { id: string; encoded: string };
 
 // The headers describing the payload itself. The others belong to the request that produced it (the CORS origin, the
 // rate limit counters, the cookies, the request ID) and are set again for every request instead
@@ -63,12 +86,66 @@ export default fastifyPlugin((server: Server) => {
     const entry = await cacheService.getCachedValue<CacheEntry>(key);
     if (entry) {
       requestContext.set('cached', true);
-      return reply
-        .code(entry.statusCode)
-        .headers(entry.headers)
-        .send(entry.payload);
+      reply.code(entry.statusCode).headers(entry.headers);
+
+      // The compression plugin leaves a payload with a Content-Encoding as it is
+      const encoded = await compressedVariant(request, reply, key, entry);
+      if (encoded) {
+        return reply
+          .header('content-encoding', encoded.encoding)
+          .header('vary', varyAcceptEncoding(reply))
+          .send(encoded.payload);
+      }
+      return reply.send(entry.payload);
     }
   });
+
+  /**
+   * The compressed payload of an entry in the encoding a request negotiates: the one stored with the entry, a variant
+   * stored by an earlier hit, or one compressed now and stored until the entry expires.
+   */
+  async function compressedVariant(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    key: string,
+    entry: CacheEntry
+  ): Promise<{ encoding: CompressionEncoding; payload: Buffer } | undefined> {
+    if (
+      entry.encoding &&
+      entry.encoded &&
+      acceptsEncoding(request, entry.encoding)
+    ) {
+      return {
+        encoding: entry.encoding,
+        payload: Buffer.from(entry.encoded, 'base64')
+      };
+    }
+
+    const encoding =
+      typeof entry.payload === 'string' && entry.id
+        ? responseEncoding(request, reply, Buffer.byteLength(entry.payload))
+        : undefined;
+    if (!encoding || !entry.id) {
+      return undefined;
+    }
+
+    const storedKey = variantKey(key, encoding);
+    const stored = await cacheService.getCachedValue<CacheVariant>(storedKey);
+    if (stored?.id === entry.id) {
+      return { encoding, payload: Buffer.from(stored.encoded, 'base64') };
+    }
+
+    const payload = compressPayload(request, entry.payload, encoding);
+    const ttl = (entry.expiresAt ?? 0) - Date.now();
+    if (ttl > 0) {
+      const variant: CacheVariant = {
+        id: entry.id,
+        encoded: payload.toString('base64')
+      };
+      await cacheService.addToCache(storedKey, variant, ttl, true);
+    }
+    return { encoding, payload };
+  }
 
   server.addHook('onSend', async (request, reply, payload) => {
     const key = cacheKeys.get(request);
@@ -81,17 +158,34 @@ export default fastifyPlugin((server: Server) => {
       return payload;
     }
 
-    await cacheService.addToCache(
-      key,
-      {
-        statusCode: reply.statusCode,
-        headers: cachedHeaders(reply.getHeaders()),
-        payload
-      },
-      routeCache(getRouteConfig(request))?.ttl
-    );
+    const ttl = routeCache(getRouteConfig(request))?.ttl;
+    const entry: CacheEntry = {
+      statusCode: reply.statusCode,
+      headers: cachedHeaders(reply.getHeaders()),
+      payload: payload as string,
+      id: randomUUID(),
+      expiresAt: Date.now() + (ttl ?? cacheConfig.DEFAULT_TTL)
+    };
 
-    return payload;
+    // Compressed once here, and stored with the entry, instead of on every hit
+    let response: unknown = payload;
+    const encoding =
+      typeof payload === 'string' &&
+      !reply.hasHeader('content-encoding') &&
+      responseEncoding(request, reply, Buffer.byteLength(payload));
+    if (encoding) {
+      const compressed = compressPayload(request, payload, encoding);
+      response = compressed;
+      entry.encoding = encoding;
+      entry.encoded = compressed.toString('base64');
+      reply
+        .header('content-encoding', encoding)
+        .header('vary', varyAcceptEncoding(reply));
+    }
+
+    await cacheService.addToCache(key, entry, ttl);
+
+    return response;
   });
 });
 
@@ -102,6 +196,32 @@ export function routeCache(config: RouteCacheConfig): RouteCache | undefined {
     return undefined;
   }
   return cache === true ? {} : cache;
+}
+
+/**
+ * The key of the compressed variant of an entry, ending like the key of the entry so the invalidation of its models
+ * removes it too.
+ */
+function variantKey(key: string, encoding: CompressionEncoding): string {
+  return key.endsWith(':inv')
+    ? `${key.slice(0, -4)}:${encoding}:inv`
+    : `${key}:${encoding}`;
+}
+
+/** The Vary header of a reply with `Accept-Encoding` added. */
+function varyAcceptEncoding(reply: FastifyReply): string {
+  const vary = reply.getHeader('vary');
+  const values = (Array.isArray(vary) ? vary.join(',') : `${vary ?? ''}`)
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (
+    values.includes('*') ||
+    values.some((value) => value.toLowerCase() === 'accept-encoding')
+  ) {
+    return values.join(', ');
+  }
+  return [...values, 'accept-encoding'].join(', ');
 }
 
 function cachedHeaders(

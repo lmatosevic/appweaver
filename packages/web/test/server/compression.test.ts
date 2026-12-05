@@ -5,7 +5,11 @@ import {
 } from 'node:zlib';
 import { configOverrides } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
-import { registerCompression } from '../../server/compression';
+import {
+  acceptsEncoding,
+  registerCompression,
+  responseEncoding
+} from '../../server/compression';
 import { Server } from '../../types/server';
 import { createTestServer } from '../fixtures/server-fixture';
 
@@ -174,6 +178,62 @@ describe('compression', () => {
       });
       expect(response.statusCode).toBe(200);
       expect(response.body).toBe('plain');
+    });
+  });
+
+  describe('responseEncoding', () => {
+    const request = (url: string, config: object = {}, encoding = 'gzip') =>
+      ({
+        headers: { 'accept-encoding': encoding },
+        routeOptions: { url, config }
+      }) as any;
+    const reply = (type = 'application/json') =>
+      ({
+        getHeader: (name: string) =>
+          name === 'content-type' ? type : undefined
+      }) as any;
+
+    test('negotiates the encoding of a compressed route', () => {
+      expect(responseEncoding(request('/posts'), reply(), 4096)).toBe('gzip');
+      expect(
+        responseEncoding(request('/posts'), reply('text/event-stream'), 4096)
+      ).toBeUndefined();
+    });
+
+    test('leaves the authentication routes uncompressed unless they set it', () => {
+      expect(
+        responseEncoding(request('/auth/login'), reply(), 4096)
+      ).toBeUndefined();
+      expect(
+        responseEncoding(request('/auth/me', { compress: true }), reply(), 4096)
+      ).toBe('gzip');
+    });
+
+    test('compresses nothing when the compression is disabled', () => {
+      overrides.SERVER_COMPRESSION_ENABLED = false;
+      expect(
+        responseEncoding(request('/posts'), reply(), 4096)
+      ).toBeUndefined();
+      delete overrides.SERVER_COMPRESSION_ENABLED;
+    });
+
+    test('reads no encoding from a request without the header', () => {
+      const plain = {
+        headers: {},
+        routeOptions: { url: '/posts', config: {} }
+      };
+      expect(responseEncoding(plain as any, reply(), 4096)).toBeUndefined();
+      expect(acceptsEncoding(plain as any, 'gzip')).toBe(false);
+    });
+
+    test('ignores an empty token and reads a malformed quality as zero', () => {
+      expect(
+        responseEncoding(
+          request('/posts', {}, ', gzip;q=x, zstd'),
+          reply(),
+          4096
+        )
+      ).toBe('zstd');
     });
   });
 });

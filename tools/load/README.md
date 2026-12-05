@@ -41,6 +41,10 @@ Every command the harness runs in a sample (Docker Compose, `weaver`, the applic
 end-to-end tests of the sample would then read. The empty values and `NODE_ENV` are left out. A sample with a `.env`
 reads its own.
 
+The samples publish their database and Redis on the host ports of `DB_PORT` and `REDIS_PORT`, which their URLs read
+too, so a run beside a local PostgreSQL or Redis sets other ports in the environment of the command:
+`REDIS_PORT=6380 DB_PORT=5434 npm run samples:manage -- load webshop-api -- --setup`.
+
 ## A sample definition
 
 `test/load/load.js` in the directory of the sample, exporting a function that receives the scenario helpers of the
@@ -55,10 +59,10 @@ harness (`resourceScenarios`, `collectIds`) and returns the definition:
 | `env`       | Environment variables of the application under load, i.e. `RATE_LIMIT_ENABLED: 'false'`                    |
 | `seed`      | `model` (the Prisma delegate), `prepare(helpers)` (the IDs the rows refer to), `row({ index, runId, refs, random })`, and `after({ insertedIds, rows, link, ... })` for the implicit many-to-many tables |
 | `prepare`   | `async (api) => context`: the IDs the scenarios pick from, read through the API                             |
-| `scenarios` | `{ name, description, method, path, body, auth }`, `path` and `body` being values or functions of the context, called for every request |
+| `scenarios` | `{ name, description, method, path, body, auth, headers }`, `path` and `body` being values or functions of the context, called for every request |
 
 `lib/scenarios.js` builds the standard scenarios of a resource (`find`, `query` with and without the count, a deep
-page, a filter with a sort, the text search, a relation filter, the cached query, a one-year aggregate), each request
+page, a filter with a sort, the text search, a relation filter, the cached query, uncompressed and with `Accept-Encoding: gzip`, a one-year aggregate), each request
 carrying a random value so the response cache never answers, except in `query-cached`.
 
 ## The probe

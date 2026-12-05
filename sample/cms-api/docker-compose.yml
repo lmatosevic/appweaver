@@ -11,7 +11,7 @@ services:
       start_period: 5s
       start_interval: 5s
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     networks:
@@ -27,6 +27,7 @@ services:
       - .env
     environment:
       REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
     command: [ "migrations" ]
     volumes:
       - ./storage:/usr/app/storage
@@ -48,6 +49,7 @@ services:
       - .env
     environment:
       REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
     command: [ "seed" ]
     volumes:
       - ./storage:/usr/app/storage
@@ -85,6 +87,7 @@ services:
     environment:
       SERVER_HOST: "0.0.0.0"
       REDIS_HOST: "redis"
+      REDIS_PORT: "6379"
     networks:
       - cms-api
 

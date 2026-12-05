@@ -506,6 +506,10 @@ export default createService({
 });
 ```
 
+Beyond a few thousand records, use the full-text mode, `textSearch: { mode: 'fts', fields: ['title', 'content'] }`:
+the words of the text are matched with the full-text index of the database, which the application sets up when it
+starts and `weaver migrate` creates (see [resources.md](./references/resources.md#text-search-example)).
+
 The types `weaver generate` emits register every model by name, so the factories and `injectService` infer the model
 types from the model name alone: the hooks of `createService({ modelName: 'Product' })` receive `Product`,
 `ProductCreate`, and `ProductUpdate` values, and a misspelled model name fails to compile. Never pass the types as

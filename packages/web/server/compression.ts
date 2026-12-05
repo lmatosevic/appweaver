@@ -1,8 +1,10 @@
-import { constants } from 'node:zlib';
+import zlib, { constants } from 'node:zlib';
+import { FastifyReply, FastifyRequest } from 'fastify';
 import fastifyCompress, { FastifyCompressOptions } from '@fastify/compress';
 import {
   CompressionEncoding,
   RouteCompressConfig,
+  RouteConfig,
   textToBytes
 } from '@appweaver/common';
 import { accountConfig, securityConfig } from '../security/security-config';
@@ -15,6 +17,20 @@ type CompressOptions = Pick<
 >;
 
 const DEFAULT_LEVELS = { zstd: 3, br: 4, gzip: 6 };
+
+// The content types compressed by the encoding of a cached response, as mime-db marks them compressible
+const COMPRESSIBLE_TYPE =
+  /^(?:text\/(?!event-stream)|application\/(?:json|xml|javascript|x-www-form-urlencoded)|[^;]*\+(?:json|xml))/i;
+
+/** The compression of the responses of a route, `undefined` when it is not compressed. */
+type RouteCompression = {
+  threshold: number;
+  encodings: CompressionEncoding[];
+  levels: typeof DEFAULT_LEVELS;
+};
+
+// The compression of a route, by its config
+const routeCompressions = new WeakMap<object, RouteCompression | null>();
 
 /**
  * Registers the response compression of `server.compression`, every route taking the `compress` option of its
@@ -80,6 +96,169 @@ function compressOptions(
       params: { [constants.BROTLI_PARAM_QUALITY]: merged.br }
     }
   };
+}
+
+/**
+ * The encoding a response of a route is compressed with for a request, the one the plugin of the compression would
+ * choose, so a cached response is stored compressed once instead of being compressed again on every hit.
+ *
+ * @param {FastifyRequest} request - The request.
+ * @param {FastifyReply} reply - The reply, with its headers set.
+ * @param {number} size - The size of the uncompressed payload, in bytes.
+ * @return {CompressionEncoding | undefined} The encoding, or `undefined` when the response is sent uncompressed.
+ */
+export function responseEncoding(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  size: number
+): CompressionEncoding | undefined {
+  const compression = routeCompression(request);
+  if (
+    !compression ||
+    size < compression.threshold ||
+    request.headers['x-no-compression'] !== undefined ||
+    !COMPRESSIBLE_TYPE.test(String(reply.getHeader('content-type') ?? '')) ||
+    (compressionConfig.RESPECT_NO_TRANSFORM &&
+      /(?:^|,)\s*no-transform\s*(?:,|$)/i.test(
+        String(reply.getHeader('cache-control') ?? '')
+      ))
+  ) {
+    return undefined;
+  }
+  return negotiateEncoding(
+    request.headers['accept-encoding'],
+    compression.encodings
+  );
+}
+
+/**
+ * Whether a request accepts a content encoding.
+ *
+ * @param {FastifyRequest} request - The request.
+ * @param {CompressionEncoding} encoding - The encoding.
+ * @return {boolean} Whether its `Accept-Encoding` header accepts it.
+ */
+export function acceptsEncoding(
+  request: FastifyRequest,
+  encoding: CompressionEncoding
+): boolean {
+  return (
+    request.headers['x-no-compression'] === undefined &&
+    negotiateEncoding(request.headers['accept-encoding'], [encoding]) ===
+      encoding
+  );
+}
+
+/**
+ * Compresses a payload with the levels of the compression of its route.
+ *
+ * @param {FastifyRequest} request - The request of the response.
+ * @param {string | Buffer} payload - The payload.
+ * @param {CompressionEncoding} encoding - The encoding.
+ * @return {Buffer} The compressed payload.
+ */
+export function compressPayload(
+  request: FastifyRequest,
+  payload: string | Buffer,
+  encoding: CompressionEncoding
+): Buffer {
+  const levels = routeCompression(request)?.levels ?? DEFAULT_LEVELS;
+  switch (encoding) {
+    case 'zstd':
+      return zlib.zstdCompressSync(payload, {
+        params: { [constants.ZSTD_c_compressionLevel]: levels.zstd }
+      });
+    case 'br':
+      return zlib.brotliCompressSync(payload, {
+        params: { [constants.BROTLI_PARAM_QUALITY]: levels.br }
+      });
+    case 'gzip':
+      return zlib.gzipSync(payload, { level: levels.gzip });
+    default:
+      return zlib.deflateSync(payload, { level: levels.gzip });
+  }
+}
+
+/** The compression of the route of a request, resolved once per route. */
+function routeCompression(
+  request: FastifyRequest
+): RouteCompression | undefined {
+  if (!compressionConfig.ENABLED) {
+    return undefined;
+  }
+
+  const config: RouteConfig = request.routeOptions.config;
+  let compression = routeCompressions.get(config);
+  if (compression === undefined) {
+    compression = resolveRouteCompression(
+      config.compress,
+      request.routeOptions.url ?? ''
+    );
+    routeCompressions.set(config, compression);
+  }
+  return compression ?? undefined;
+}
+
+function resolveRouteCompression(
+  compress: RouteConfig['compress'],
+  url: string
+): RouteCompression | null {
+  if (
+    compress === false ||
+    (compress === undefined &&
+      [securityConfig.ROUTE_PREFIX, accountConfig.ROUTE_PREFIX].some((prefix) =>
+        isUnder(url, prefix.replace(/\/$/, ''))
+      ))
+  ) {
+    return null;
+  }
+
+  const config = compress === true || compress === undefined ? {} : compress;
+  const threshold = config.threshold ?? compressionConfig.THRESHOLD;
+  return {
+    threshold:
+      typeof threshold === 'number' ? threshold : textToBytes(threshold),
+    encodings: config.encodings ?? compressionConfig.ENCODINGS,
+    levels: { ...DEFAULT_LEVELS, ...compressionConfig.LEVELS, ...config.levels }
+  };
+}
+
+/**
+ * Chooses the encoding of the highest quality an `Accept-Encoding` header gives, the first of the preferred ones on a
+ * tie, as `@fastify/accept-negotiator` does.
+ */
+function negotiateEncoding(
+  header: string | string[] | undefined,
+  preferred: CompressionEncoding[]
+): CompressionEncoding | undefined {
+  if (header === undefined) {
+    return undefined;
+  }
+
+  const qualities = new Map<string, number>();
+  for (const part of String(header).toLowerCase().split(',')) {
+    const [token, ...params] = part.split(';').map((value) => value.trim());
+    if (!token) {
+      continue;
+    }
+    const q = params.find((param) => param.startsWith('q='));
+    const quality = q ? Number(q.slice(2)) : 1;
+    qualities.set(
+      token === 'x-gzip' ? 'gzip' : token,
+      Number.isNaN(quality) ? 0 : quality
+    );
+  }
+
+  let best: CompressionEncoding | undefined;
+  let bestQuality = 0;
+  for (const encoding of preferred) {
+    const quality = qualities.get(encoding) ?? qualities.get('*') ?? 0;
+    if (quality > bestQuality) {
+      best = encoding;
+      bestQuality = quality;
+    }
+  }
+  return best;
 }
 
 function isUnder(url: string, prefix: string): boolean {

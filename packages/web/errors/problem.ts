@@ -57,7 +57,8 @@ const FASTIFY_CODES: Record<string, ErrorCode> = {
   FST_PARTS_LIMIT: ErrorCode.FileLimitExceeded,
   FST_FIELDS_LIMIT: ErrorCode.FileLimitExceeded,
   FST_BASIC_AUTH_MISSING_OR_BAD_AUTHORIZATION_HEADER:
-    ErrorCode.AuthInvalidHeader
+    ErrorCode.AuthInvalidHeader,
+  FST_ERR_HANDLER_TIMEOUT: ErrorCode.RequestTimeout
 };
 
 /** The rule and the message of the field errors of a database violation. */

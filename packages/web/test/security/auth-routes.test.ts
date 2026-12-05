@@ -152,6 +152,10 @@ describe('auth-routes', () => {
       expect(JSON.stringify(schemaOf('/login').response)).toContain(
         ErrorCode.RecaptchaMissing
       );
+      // Beside the codes of the route, not instead of them
+      expect(JSON.stringify(schemaOf('/login').response)).toContain(
+        ErrorCode.AuthInvalidCredentials
+      );
       expect(schemaOf('/refresh').headers.properties).toEqual({});
 
       const response = await server.inject({

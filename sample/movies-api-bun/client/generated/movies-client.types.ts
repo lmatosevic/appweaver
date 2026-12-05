@@ -28,6 +28,7 @@ export type paths = routeErrors & {
         400: components['responses']['BadRequestError_a06dd6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -72,6 +73,7 @@ export type paths = routeErrors & {
         404: components['responses']['ResourceNotFoundError'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     put?: never;
@@ -115,6 +117,7 @@ export type paths = routeErrors & {
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
       };
     };
     delete?: never;
@@ -127,107 +130,107 @@ export type paths = routeErrors & {
 export type webhooks = Record<string, never>;
 export type components = {
   schemas: {
-    'def-237': AggregateDateOperators;
-    'def-236': AggregateNumericOperators;
+    'def-238': AggregateDateOperators;
+    'def-237': AggregateNumericOperators;
     'def-181': AuthenticationResponse;
     'def-184': ChangePasswordRequest;
     'def-4': CreditCreate;
     'def-2': CreditMultiple;
-    'def-212': CreditQueryFilter;
-    'def-251': CreditQueryRequest;
-    'def-250': CreditQueryResponse;
-    'def-224': CreditQuerySort;
+    'def-213': CreditQueryFilter;
+    'def-252': CreditQueryRequest;
+    'def-251': CreditQueryResponse;
+    'def-225': CreditQuerySort;
     'def-6': CreditReplace;
     'def-1': CreditSingle;
     'def-5': CreditUpdate;
-    'def-223': FileQueryFilter;
-    'def-235': FileQuerySort;
+    'def-224': FileQueryFilter;
+    'def-236': FileQuerySort;
     'def-166': FileSingle;
     'def-19': GenreCreate;
     'def-17': GenreMultiple;
-    'def-213': GenreQueryFilter;
-    'def-256': GenreQueryRequest;
-    'def-255': GenreQueryResponse;
-    'def-225': GenreQuerySort;
+    'def-214': GenreQueryFilter;
+    'def-257': GenreQueryRequest;
+    'def-256': GenreQueryResponse;
+    'def-226': GenreQuerySort;
     'def-22': GenreRelationCreate;
     'def-21': GenreReplace;
     'def-16': GenreSingle;
     'def-20': GenreUpdate;
-    'def-209': HealthCheckResponse;
-    'def-208': HealthCheckResult;
+    'def-210': HealthCheckResponse;
+    'def-209': HealthCheckResult;
     'def-186': HealthReadyResponse;
-    'def-207': InfoResponse;
+    'def-208': InfoResponse;
     'def-182': LoginRequest;
     'def-183': LogoutResponse;
-    'def-263': MovieAggregateRequest;
-    'def-262': MovieAggregateResponse;
-    'def-240': MovieAggregateSelect;
+    'def-264': MovieAggregateRequest;
+    'def-263': MovieAggregateResponse;
+    'def-241': MovieAggregateSelect;
     'def-34': MovieCreate;
-    'def-264': MovieExportRequest;
+    'def-265': MovieExportRequest;
     'def-43': MovieFileDelete;
     'def-41': MovieFiles;
     'def-42': MovieFileUpload;
     'def-32': MovieMultiple;
-    'def-214': MovieQueryFilter;
-    'def-261': MovieQueryRequest;
-    'def-260': MovieQueryResponse;
-    'def-226': MovieQuerySort;
+    'def-215': MovieQueryFilter;
+    'def-262': MovieQueryRequest;
+    'def-261': MovieQueryResponse;
+    'def-227': MovieQuerySort;
     'def-36': MovieReplace;
     'def-31': MovieSingle;
     'def-35': MovieUpdate;
-    'def-221': PermissionQueryFilter;
+    'def-222': PermissionQueryFilter;
     'def-136': PermissionSingle;
     'def-49': PersonCreate;
-    'def-269': PersonExportRequest;
+    'def-270': PersonExportRequest;
     'def-58': PersonFileDelete;
     'def-56': PersonFiles;
     'def-57': PersonFileUpload;
     'def-47': PersonMultiple;
-    'def-215': PersonQueryFilter;
-    'def-266': PersonQueryRequest;
-    'def-265': PersonQueryResponse;
-    'def-227': PersonQuerySort;
+    'def-216': PersonQueryFilter;
+    'def-267': PersonQueryRequest;
+    'def-266': PersonQueryResponse;
+    'def-228': PersonQuerySort;
     'def-51': PersonReplace;
     'def-46': PersonSingle;
     'def-50': PersonUpdate;
     'def-180': ProblemDetails;
-    'def-210': QueryCondition;
-    'def-273': ReviewAggregateRequest;
-    'def-272': ReviewAggregateResponse;
-    'def-242': ReviewAggregateSelect;
+    'def-211': QueryCondition;
+    'def-274': ReviewAggregateRequest;
+    'def-273': ReviewAggregateResponse;
+    'def-243': ReviewAggregateSelect;
     'def-64': ReviewCreate;
-    'def-274': ReviewExportRequest;
+    'def-275': ReviewExportRequest;
     'def-62': ReviewMultiple;
-    'def-216': ReviewQueryFilter;
-    'def-271': ReviewQueryRequest;
-    'def-270': ReviewQueryResponse;
-    'def-228': ReviewQuerySort;
+    'def-217': ReviewQueryFilter;
+    'def-272': ReviewQueryRequest;
+    'def-271': ReviewQueryResponse;
+    'def-229': ReviewQuerySort;
     'def-66': ReviewReplace;
     'def-61': ReviewSingle;
     'def-65': ReviewUpdate;
-    'def-220': RoleQueryFilter;
+    'def-221': RoleQueryFilter;
     'def-121': RoleSingle;
-    'def-278': UserAggregateRequest;
-    'def-277': UserAggregateResponse;
-    'def-243': UserAggregateSelect;
+    'def-279': UserAggregateRequest;
+    'def-278': UserAggregateResponse;
+    'def-244': UserAggregateSelect;
     'def-79': UserCreate;
     'def-88': UserFileDelete;
     'def-86': UserFiles;
     'def-87': UserFileUpload;
     'def-77': UserMultiple;
-    'def-217': UserQueryFilter;
-    'def-276': UserQueryRequest;
-    'def-275': UserQueryResponse;
-    'def-229': UserQuerySort;
+    'def-218': UserQueryFilter;
+    'def-277': UserQueryRequest;
+    'def-276': UserQueryResponse;
+    'def-230': UserQuerySort;
     'def-81': UserReplace;
     'def-76': UserSingle;
     'def-80': UserUpdate;
     'def-94': WatchlistEntryCreate;
     'def-92': WatchlistEntryMultiple;
-    'def-218': WatchlistEntryQueryFilter;
-    'def-281': WatchlistEntryQueryRequest;
-    'def-280': WatchlistEntryQueryResponse;
-    'def-230': WatchlistEntryQuerySort;
+    'def-219': WatchlistEntryQueryFilter;
+    'def-282': WatchlistEntryQueryRequest;
+    'def-281': WatchlistEntryQueryResponse;
+    'def-231': WatchlistEntryQuerySort;
     'def-96': WatchlistEntryReplace;
     'def-91': WatchlistEntrySingle;
     'def-95': WatchlistEntryUpdate;
@@ -295,6 +298,16 @@ export type components = {
         };
       };
     };
+    RequestTimeoutError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'REQUEST_TIMEOUT';
+        };
+      };
+    };
     ResourceNotFoundError: {
       headers: {
         [name: string]: unknown;
@@ -335,6 +348,7 @@ export const ErrorCode = {
   RouteNotFound: 'ROUTE_NOT_FOUND',
   RateLimited: 'RATE_LIMITED',
   RequestFailed: 'REQUEST_FAILED',
+  RequestTimeout: 'REQUEST_TIMEOUT',
   ConfigurationInvalid: 'CONFIGURATION_INVALID',
   ContextDefinitionMissing: 'CONTEXT_DEFINITION_MISSING',
   ContextDefinitionDuplicate: 'CONTEXT_DEFINITION_DUPLICATE',
@@ -362,6 +376,8 @@ export const ErrorCode = {
   ResourceFilterTooComplex: 'RESOURCE_FILTER_TOO_COMPLEX',
   ResourceInvalidAggregate: 'RESOURCE_INVALID_AGGREGATE',
   ResourceInvalidCursor: 'RESOURCE_INVALID_CURSOR',
+  ResourceOffsetTooLarge: 'RESOURCE_OFFSET_TOO_LARGE',
+  ResourcePreconditionFailed: 'RESOURCE_PRECONDITION_FAILED',
   ResourceInvalidQueryParameter: 'RESOURCE_INVALID_QUERY_PARAMETER',
   ResourceInvalidRelation: 'RESOURCE_INVALID_RELATION',
   ResourceDeleteRestricted: 'RESOURCE_DELETE_RESTRICTED',
@@ -370,6 +386,7 @@ export const ErrorCode = {
   AuthInvalidHeader: 'AUTH_INVALID_HEADER',
   AuthInvalidToken: 'AUTH_INVALID_TOKEN',
   AuthTokenExpired: 'AUTH_TOKEN_EXPIRED',
+  AuthRefreshTokenReused: 'AUTH_REFRESH_TOKEN_REUSED',
   AuthForbidden: 'AUTH_FORBIDDEN',
   AuthScopeForbidden: 'AUTH_SCOPE_FORBIDDEN',
   AuthUserNotFound: 'AUTH_USER_NOT_FOUND',
@@ -390,11 +407,12 @@ export const ErrorCode = {
   AccountPhoneNotVerified: 'ACCOUNT_PHONE_NOT_VERIFIED',
   AccountPhoneAlreadyVerified: 'ACCOUNT_PHONE_ALREADY_VERIFIED',
   AccountPhoneNotSet: 'ACCOUNT_PHONE_NOT_SET',
-  Account2FAMethodUnavailable: 'ACCOUNT_2FA_METHOD_UNAVAILABLE',
-  Account2FAMethodNotEnabled: 'ACCOUNT_2FA_METHOD_NOT_ENABLED',
-  Account2FAMethodAlreadyEnabled: 'ACCOUNT_2FA_METHOD_ALREADY_ENABLED',
-  Account2FACodeInvalid: 'ACCOUNT_2FA_CODE_INVALID',
-  Account2FATooManyAttempts: 'ACCOUNT_2FA_TOO_MANY_ATTEMPTS',
+  AccountTwoFactorMethodUnavailable: 'ACCOUNT_TWO_FACTOR_METHOD_UNAVAILABLE',
+  AccountTwoFactorMethodNotEnabled: 'ACCOUNT_TWO_FACTOR_METHOD_NOT_ENABLED',
+  AccountTwoFactorMethodAlreadyEnabled:
+    'ACCOUNT_TWO_FACTOR_METHOD_ALREADY_ENABLED',
+  AccountTwoFactorCodeInvalid: 'ACCOUNT_TWO_FACTOR_CODE_INVALID',
+  AccountTwoFactorTooManyAttempts: 'ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS',
   OAuth2ProviderError: 'OAUTH2_PROVIDER_ERROR',
   OAuth2EmailUnavailable: 'OAUTH2_EMAIL_UNAVAILABLE',
   OAuth2EmailUnverified: 'OAUTH2_EMAIL_UNVERIFIED',
@@ -427,6 +445,7 @@ export const ErrorCode = {
   ExportFailed: 'EXPORT_FAILED',
   QueueClosed: 'QUEUE_CLOSED',
   QueueUnavailable: 'QUEUE_UNAVAILABLE',
+  QueueJobTimeout: 'QUEUE_JOB_TIMEOUT',
   MailerSendFailed: 'MAILER_SEND_FAILED',
   MailerSenderMissing: 'MAILER_SENDER_MISSING',
   SmsSendFailed: 'SMS_SEND_FAILED',
@@ -566,6 +585,10 @@ export type AuthenticationResponse = {
   expiresIn: number;
   refreshExpiresIn: number;
   twoFactorMethods?: AuthenticationResponseTwoFactorMethods[];
+  twoFactorEnroll?: boolean;
+  enrollBy?: string;
+  deviceToken?: string;
+  deviceTokenExpiresIn?: number;
 };
 
 export type ChangePasswordRequest = {
@@ -632,6 +655,7 @@ export type CreditQueryRequest = {
 export type CreditQueryResponse = {
   resultCount: number;
   totalCount?: number | null;
+  totalCountExact?: boolean | null;
   nextCursor?: string | null;
   prevCursor?: string | null;
   items: CreditMultiple[];
@@ -765,6 +789,7 @@ export type GenreQueryRequest = {
 export type GenreQueryResponse = {
   resultCount: number;
   totalCount?: number | null;
+  totalCountExact?: boolean | null;
   nextCursor?: string | null;
   prevCursor?: string | null;
   items: GenreMultiple[];
@@ -825,6 +850,7 @@ export type InfoResponse = {
 export type LoginRequest = {
   username: string;
   password: string;
+  deviceToken?: string;
 };
 
 export type LogoutResponse = {
@@ -837,8 +863,7 @@ export type MovieAggregateRequest = {
   dateField?: MovieAggregateRequestDateField;
   from?: string;
   to?: string;
-  step?: number;
-  safeIncrement?: boolean;
+  interval?: string;
 };
 
 export type MovieAggregateResponse = {
@@ -979,6 +1004,7 @@ export type MovieQueryRequest = {
 export type MovieQueryResponse = {
   resultCount: number;
   totalCount?: number | null;
+  totalCountExact?: boolean | null;
   nextCursor?: string | null;
   prevCursor?: string | null;
   items: MovieMultiple[];
@@ -1145,6 +1171,7 @@ export type PersonQueryRequest = {
 export type PersonQueryResponse = {
   resultCount: number;
   totalCount?: number | null;
+  totalCountExact?: boolean | null;
   nextCursor?: string | null;
   prevCursor?: string | null;
   items: PersonMultiple[];
@@ -1238,8 +1265,7 @@ export type ReviewAggregateRequest = {
   dateField?: ReviewAggregateRequestDateField;
   from?: string;
   to?: string;
-  step?: number;
-  safeIncrement?: boolean;
+  interval?: string;
 };
 
 export type ReviewAggregateResponse = {
@@ -1317,6 +1343,7 @@ export type ReviewQueryRequest = {
 export type ReviewQueryResponse = {
   resultCount: number;
   totalCount?: number | null;
+  totalCountExact?: boolean | null;
   nextCursor?: string | null;
   prevCursor?: string | null;
   items: ReviewMultiple[];
@@ -1387,8 +1414,7 @@ export type UserAggregateRequest = {
   dateField?: UserAggregateRequestDateField;
   from?: string;
   to?: string;
-  step?: number;
-  safeIncrement?: boolean;
+  interval?: string;
 };
 
 export type UserAggregateResponse = {
@@ -1491,6 +1517,7 @@ export type UserQueryRequest = {
 export type UserQueryResponse = {
   resultCount: number;
   totalCount?: number | null;
+  totalCountExact?: boolean | null;
   nextCursor?: string | null;
   prevCursor?: string | null;
   items: UserMultiple[];
@@ -1607,6 +1634,7 @@ export type WatchlistEntryQueryRequest = {
 export type WatchlistEntryQueryResponse = {
   resultCount: number;
   totalCount?: number | null;
+  totalCountExact?: boolean | null;
   nextCursor?: string | null;
   prevCursor?: string | null;
   items: WatchlistEntryMultiple[];
@@ -1828,90 +1856,94 @@ export type RealtimeModuleType = {
 export type routeErrors = {
   '/auth/login': { post: { errors: RouteErrors1 } };
   '/auth/logout': { post: { errors: RouteErrors2 } };
-  '/auth/refresh': { post: { errors: RouteErrors1 } };
-  '/auth/change-password': { post: { errors: RouteErrors1 } };
+  '/auth/refresh': { post: { errors: RouteErrors3 } };
+  '/auth/change-password': { post: { errors: RouteErrors4 } };
   '/auth/me': { get: { errors: RouteErrors2 } };
-  '/health/check': { get: { errors: RouteErrors2 } };
-  '/health/ready': { get: { errors: RouteErrors1 } };
-  '/files/public/{*}': { get: { errors: RouteErrors3 } };
-  '/files/protected/{*}': { get: { errors: RouteErrors3 } };
+  '/health/check': { get: { errors: RouteErrors5 } };
+  '/health/ready': { get: { errors: RouteErrors6 } };
+  '/files/public/{*}': { get: { errors: RouteErrors7 } };
+  '/files/protected/{*}': { get: { errors: RouteErrors7 } };
   '/api/credits/{id}': {
-    get: { errors: RouteErrors4 };
-    patch: { errors: RouteErrors5 };
-    put: { errors: RouteErrors5 };
-    delete: { errors: RouteErrors6 };
+    get: { errors: RouteErrors8 };
+    patch: { errors: RouteErrors9 };
+    put: { errors: RouteErrors9 };
+    delete: { errors: RouteErrors10 };
   };
-  '/api/credits/query': { post: { errors: RouteErrors7 } };
-  '/api/credits': { post: { errors: RouteErrors8 } };
+  '/api/credits/query': { post: { errors: RouteErrors11 } };
+  '/api/credits': { post: { errors: RouteErrors12 } };
   '/api/genres/{id}': {
-    get: { errors: RouteErrors4 };
-    patch: { errors: RouteErrors5 };
-    put: { errors: RouteErrors5 };
-    delete: { errors: RouteErrors6 };
+    get: { errors: RouteErrors8 };
+    patch: { errors: RouteErrors9 };
+    put: { errors: RouteErrors9 };
+    delete: { errors: RouteErrors10 };
   };
-  '/api/genres/query': { post: { errors: RouteErrors7 } };
-  '/api/genres': { post: { errors: RouteErrors8 } };
+  '/api/genres/query': { post: { errors: RouteErrors11 } };
+  '/api/genres': { post: { errors: RouteErrors12 } };
   '/api/movies/{id}': {
-    get: { errors: RouteErrors4 };
-    patch: { errors: RouteErrors5 };
-    put: { errors: RouteErrors5 };
-    delete: { errors: RouteErrors6 };
+    get: { errors: RouteErrors8 };
+    patch: { errors: RouteErrors9 };
+    put: { errors: RouteErrors9 };
+    delete: { errors: RouteErrors10 };
   };
-  '/api/movies/query': { post: { errors: RouteErrors7 } };
-  '/api/movies/aggregate': { post: { errors: RouteErrors9 } };
-  '/api/movies': { post: { errors: RouteErrors8 } };
-  '/api/movies/export': { post: { errors: RouteErrors10 } };
-  '/api/movies/{id}/files': { post: { errors: RouteErrors11 } };
-  '/api/movies/{id}/delete-files': { post: { errors: RouteErrors12 } };
+  '/api/movies/query': { post: { errors: RouteErrors11 } };
+  '/api/movies/aggregate': { post: { errors: RouteErrors13 } };
+  '/api/movies': { post: { errors: RouteErrors12 } };
+  '/api/movies/export': { post: { errors: RouteErrors14 } };
+  '/api/movies/{id}/files': { post: { errors: RouteErrors15 } };
+  '/api/movies/{id}/delete-files': { post: { errors: RouteErrors16 } };
   '/api/people/{id}': {
-    get: { errors: RouteErrors4 };
-    patch: { errors: RouteErrors5 };
-    put: { errors: RouteErrors5 };
-    delete: { errors: RouteErrors6 };
+    get: { errors: RouteErrors8 };
+    patch: { errors: RouteErrors9 };
+    put: { errors: RouteErrors9 };
+    delete: { errors: RouteErrors10 };
   };
-  '/api/people/query': { post: { errors: RouteErrors7 } };
-  '/api/people': { post: { errors: RouteErrors8 } };
-  '/api/people/export': { post: { errors: RouteErrors10 } };
-  '/api/people/{id}/files': { post: { errors: RouteErrors11 } };
-  '/api/people/{id}/delete-files': { post: { errors: RouteErrors12 } };
+  '/api/people/query': { post: { errors: RouteErrors11 } };
+  '/api/people': { post: { errors: RouteErrors12 } };
+  '/api/people/export': { post: { errors: RouteErrors14 } };
+  '/api/people/{id}/files': { post: { errors: RouteErrors15 } };
+  '/api/people/{id}/delete-files': { post: { errors: RouteErrors16 } };
   '/api/reviews/{id}': {
-    get: { errors: RouteErrors4 };
-    patch: { errors: RouteErrors5 };
-    put: { errors: RouteErrors5 };
-    delete: { errors: RouteErrors6 };
+    get: { errors: RouteErrors8 };
+    patch: { errors: RouteErrors9 };
+    put: { errors: RouteErrors9 };
+    delete: { errors: RouteErrors10 };
   };
-  '/api/reviews/query': { post: { errors: RouteErrors7 } };
-  '/api/reviews/aggregate': { post: { errors: RouteErrors9 } };
-  '/api/reviews': { post: { errors: RouteErrors8 } };
-  '/api/reviews/export': { post: { errors: RouteErrors10 } };
+  '/api/reviews/query': { post: { errors: RouteErrors11 } };
+  '/api/reviews/aggregate': { post: { errors: RouteErrors13 } };
+  '/api/reviews': { post: { errors: RouteErrors12 } };
+  '/api/reviews/export': { post: { errors: RouteErrors14 } };
   '/api/users/{id}': {
-    get: { errors: RouteErrors13 };
-    patch: { errors: RouteErrors5 };
-    put: { errors: RouteErrors5 };
-    delete: { errors: RouteErrors6 };
+    get: { errors: RouteErrors17 };
+    patch: { errors: RouteErrors9 };
+    put: { errors: RouteErrors9 };
+    delete: { errors: RouteErrors10 };
   };
-  '/api/users/query': { post: { errors: RouteErrors14 } };
-  '/api/users/aggregate': { post: { errors: RouteErrors15 } };
-  '/api/users': { post: { errors: RouteErrors8 } };
-  '/api/users/{id}/files': { post: { errors: RouteErrors11 } };
-  '/api/users/{id}/delete-files': { post: { errors: RouteErrors12 } };
+  '/api/users/query': { post: { errors: RouteErrors18 } };
+  '/api/users/aggregate': { post: { errors: RouteErrors19 } };
+  '/api/users': { post: { errors: RouteErrors12 } };
+  '/api/users/{id}/files': { post: { errors: RouteErrors15 } };
+  '/api/users/{id}/delete-files': { post: { errors: RouteErrors16 } };
   '/api/watchlist/{id}': {
-    get: { errors: RouteErrors13 };
-    patch: { errors: RouteErrors5 };
-    put: { errors: RouteErrors5 };
-    delete: { errors: RouteErrors6 };
+    get: { errors: RouteErrors17 };
+    patch: { errors: RouteErrors9 };
+    put: { errors: RouteErrors9 };
+    delete: { errors: RouteErrors10 };
   };
-  '/api/watchlist/query': { post: { errors: RouteErrors14 } };
-  '/api/watchlist': { post: { errors: RouteErrors8 } };
+  '/api/watchlist/query': { post: { errors: RouteErrors18 } };
+  '/api/watchlist': { post: { errors: RouteErrors12 } };
   '/api/realtime/ticket': { post: { errors: RouteErrors2 } };
-  '/api/realtime/actions/{name}': { post: { errors: RouteErrors1 } };
-  '/api/realtime/events': { get: { errors: RouteErrors1 } };
+  '/api/realtime/actions/{name}': { post: { errors: RouteErrors20 } };
+  '/api/realtime/events': { get: { errors: RouteErrors20 } };
 };
 
 export type RouteErrors1 =
+  | 'AUTH_INVALID_CREDENTIALS'
+  | 'AUTH_PASSWORD_DISABLED'
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
+  | 'MEMORY_UNAVAILABLE'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'VALIDATION_FAILED';
 export type RouteErrors2 =
   | 'AUTH_FORBIDDEN'
@@ -1923,8 +1955,54 @@ export type RouteErrors2 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'VALIDATION_FAILED';
 export type RouteErrors3 =
+  | 'AUTH_FORBIDDEN'
+  | 'AUTH_INVALID_HEADER'
+  | 'AUTH_INVALID_TOKEN'
+  | 'AUTH_REFRESH_TOKEN_REUSED'
+  | 'AUTH_SCOPE_FORBIDDEN'
+  | 'AUTH_TOKEN_EXPIRED'
+  | 'AUTH_UNAUTHORIZED'
+  | 'INTERNAL_ERROR'
+  | 'MALFORMED_REQUEST'
+  | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
+  | 'VALIDATION_FAILED';
+export type RouteErrors4 =
+  | 'AUTH_FORBIDDEN'
+  | 'AUTH_INVALID_HEADER'
+  | 'AUTH_INVALID_TOKEN'
+  | 'AUTH_PASSWORD_DISABLED'
+  | 'AUTH_PASSWORD_INVALID'
+  | 'AUTH_PASSWORD_WEAK'
+  | 'AUTH_SCOPE_FORBIDDEN'
+  | 'AUTH_TOKEN_EXPIRED'
+  | 'AUTH_UNAUTHORIZED'
+  | 'INTERNAL_ERROR'
+  | 'MALFORMED_REQUEST'
+  | 'MEMORY_UNAVAILABLE'
+  | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
+  | 'VALIDATION_FAILED';
+export type RouteErrors5 =
+  | 'AUTH_FORBIDDEN'
+  | 'AUTH_INVALID_HEADER'
+  | 'AUTH_INVALID_TOKEN'
+  | 'AUTH_SCOPE_FORBIDDEN'
+  | 'AUTH_TOKEN_EXPIRED'
+  | 'AUTH_UNAUTHORIZED'
+  | 'INTERNAL_ERROR'
+  | 'MALFORMED_REQUEST'
+  | 'RATE_LIMITED'
+  | 'VALIDATION_FAILED';
+export type RouteErrors6 =
+  | 'INTERNAL_ERROR'
+  | 'MALFORMED_REQUEST'
+  | 'RATE_LIMITED'
+  | 'VALIDATION_FAILED';
+export type RouteErrors7 =
   | 'AUTH_INVALID_TOKEN'
   | 'AUTH_TOKEN_EXPIRED'
   | 'FILE_FORBIDDEN'
@@ -1933,17 +2011,19 @@ export type RouteErrors3 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'VALIDATION_FAILED';
-export type RouteErrors4 =
+export type RouteErrors8 =
   | 'DATABASE_OPERATION_FAILED'
   | 'DATABASE_UNAVAILABLE'
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FORBIDDEN'
   | 'RESOURCE_NOT_FOUND'
   | 'VALIDATION_FAILED';
-export type RouteErrors5 =
+export type RouteErrors9 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -1962,12 +2042,14 @@ export type RouteErrors5 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_DELETE_RESTRICTED'
   | 'RESOURCE_FORBIDDEN'
   | 'RESOURCE_INVALID_RELATION'
   | 'RESOURCE_NOT_FOUND'
+  | 'RESOURCE_PRECONDITION_FAILED'
   | 'VALIDATION_FAILED';
-export type RouteErrors6 =
+export type RouteErrors10 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -1980,21 +2062,25 @@ export type RouteErrors6 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_DELETE_RESTRICTED'
   | 'RESOURCE_FORBIDDEN'
   | 'RESOURCE_NOT_FOUND'
+  | 'RESOURCE_PRECONDITION_FAILED'
   | 'VALIDATION_FAILED';
-export type RouteErrors7 =
+export type RouteErrors11 =
   | 'DATABASE_OPERATION_FAILED'
   | 'DATABASE_UNAVAILABLE'
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FILTER_TOO_COMPLEX'
   | 'RESOURCE_INVALID_CURSOR'
   | 'RESOURCE_INVALID_SORT'
+  | 'RESOURCE_OFFSET_TOO_LARGE'
   | 'VALIDATION_FAILED';
-export type RouteErrors8 =
+export type RouteErrors12 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -2012,19 +2098,21 @@ export type RouteErrors8 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FORBIDDEN'
   | 'RESOURCE_INVALID_RELATION'
   | 'VALIDATION_FAILED';
-export type RouteErrors9 =
+export type RouteErrors13 =
   | 'DATABASE_OPERATION_FAILED'
   | 'DATABASE_UNAVAILABLE'
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FILTER_TOO_COMPLEX'
   | 'RESOURCE_INVALID_AGGREGATE'
   | 'VALIDATION_FAILED';
-export type RouteErrors10 =
+export type RouteErrors14 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -2037,10 +2125,11 @@ export type RouteErrors10 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FILTER_TOO_COMPLEX'
   | 'RESOURCE_INVALID_SORT'
   | 'VALIDATION_FAILED';
-export type RouteErrors11 =
+export type RouteErrors15 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -2062,10 +2151,11 @@ export type RouteErrors11 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FORBIDDEN'
   | 'RESOURCE_NOT_FOUND'
   | 'VALIDATION_FAILED';
-export type RouteErrors12 =
+export type RouteErrors16 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -2082,10 +2172,11 @@ export type RouteErrors12 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FORBIDDEN'
   | 'RESOURCE_NOT_FOUND'
   | 'VALIDATION_FAILED';
-export type RouteErrors13 =
+export type RouteErrors17 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -2097,10 +2188,11 @@ export type RouteErrors13 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FORBIDDEN'
   | 'RESOURCE_NOT_FOUND'
   | 'VALIDATION_FAILED';
-export type RouteErrors14 =
+export type RouteErrors18 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -2112,11 +2204,13 @@ export type RouteErrors14 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FILTER_TOO_COMPLEX'
   | 'RESOURCE_INVALID_CURSOR'
   | 'RESOURCE_INVALID_SORT'
+  | 'RESOURCE_OFFSET_TOO_LARGE'
   | 'VALIDATION_FAILED';
-export type RouteErrors15 =
+export type RouteErrors19 =
   | 'AUTH_FORBIDDEN'
   | 'AUTH_INVALID_HEADER'
   | 'AUTH_INVALID_TOKEN'
@@ -2128,6 +2222,13 @@ export type RouteErrors15 =
   | 'INTERNAL_ERROR'
   | 'MALFORMED_REQUEST'
   | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'RESOURCE_FILTER_TOO_COMPLEX'
   | 'RESOURCE_INVALID_AGGREGATE'
+  | 'VALIDATION_FAILED';
+export type RouteErrors20 =
+  | 'INTERNAL_ERROR'
+  | 'MALFORMED_REQUEST'
+  | 'RATE_LIMITED'
+  | 'REQUEST_TIMEOUT'
   | 'VALIDATION_FAILED';

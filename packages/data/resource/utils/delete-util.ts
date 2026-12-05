@@ -151,42 +151,6 @@ export function liveInclusionFilter(
 }
 
 /**
- * Replaces the soft deleted records in the single relations of a resource with null, recursively. Unlike the list
- * relations, a single relation cannot be filtered when it is read.
- *
- * @param {Object} resource - The resource as returned by the database client.
- * @param {string} resourceName - The name of the model describing the resource.
- * @return {Object} A copy of the resource without the soft deleted related records, or the resource itself if it
- * holds no relations.
- */
-export function hideDeletedRelations<T>(resource: T, resourceName: string): T {
-  const relations = injectModel(resourceName, false)?.config?.relations;
-  if (!isPlainObject(resource) || !relations) {
-    return resource;
-  }
-
-  const projected = { ...resource } as Record<string, any>;
-
-  for (const [key, relation] of Object.entries(relations)) {
-    const value = projected[key];
-    const relatedName = capitalize(relation.model);
-
-    if (isArray(value)) {
-      projected[key] = value.map((item: any) =>
-        hideDeletedRelations(item, relatedName)
-      );
-    } else if (isPlainObject(value)) {
-      projected[key] =
-        value.deletedAt != null && isSoftDeleteModel(relatedName)
-          ? null
-          : hideDeletedRelations(value, relatedName);
-    }
-  }
-
-  return projected as T;
-}
-
-/**
  * Builds the column values marking a record as soft deleted now by the current user, who is only recorded when the
  * application defines an auth model.
  *

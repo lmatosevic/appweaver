@@ -25,6 +25,7 @@ jest.mock('../../resource/resource-loader', () => ({
 }));
 
 import { setupDatabase } from '../../database/setup-database';
+import { FullTextService } from '../../search/full-text-service';
 import { PostgisSpatialEngine } from '../../spatial/spatial-engine';
 import { SpatialService } from '../../spatial/spatial-service';
 import { TimescaleTimeSeries } from '../../timeseries/timescale-time-series';
@@ -112,6 +113,20 @@ describe('setup-database', () => {
 
       expect(seriesSetup).toHaveBeenCalledWith([contractSeriesModel]);
       expect(geoSetup).toHaveBeenCalledWith([geoModel]);
+      expect(disconnect).toHaveBeenCalled();
+    });
+
+    test('sets up the full-text indexes', async () => {
+      defineModels([], []);
+      const textModel = { name: 'Post', table: 'Post', fields: ['title'] };
+      const setup = jest.fn(async () => ['Post']);
+      define({ models: () => [textModel], setup }, FullTextService);
+
+      await expect(
+        setupDatabase({ scanPath: 'packages/data' })
+      ).resolves.toMatchObject({ built: true, parts: ['full-text indexes'] });
+
+      expect(setup).toHaveBeenCalledWith([textModel]);
       expect(disconnect).toHaveBeenCalled();
     });
 

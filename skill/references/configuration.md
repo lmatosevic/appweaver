@@ -367,24 +367,31 @@ See [logging](./logging.md) for the loggers and the levels per module.
 
 ### Server (SERVER\_\*)
 
-| Property                                | Type     | Default      | Description                                                                                          |
-|-----------------------------------------|----------|--------------|------------------------------------------------------------------------------------------------------|
-| `SERVER_PORT`                           | integer  | `5000`       | HTTP server listening port.                                                                          |
-| `SERVER_HOST`                           | string   | `'0.0.0.0'`  | HTTP server listening host/IP.                                                                       |
-| `SERVER_LISTEN`                         | boolean  | `true`       | Listen when the app starts, `false` serves only `app.server.inject()` (e2e tests).                   |
-| `SERVER_API_PREFIX`                     | string   | `'/api'`     | Base path prefix for all API routes.                                                                 |
-| `SERVER_BODY_MAX_SIZE`                  | size     | `'100MB'`    | Maximum request body size, i.e. of a multipart file upload, bytes or a size string.                  |
-| `SERVER_JSON_BODY_MAX_SIZE`             | size     | `'1MB'`      | Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string.       |
-| `SERVER_STATIC_ENABLED`                 | boolean  | `true`       | Enable serving static files from disk.                                                               |
-| `SERVER_STATIC_DIR_PATH`                | string   | `'./public'` | Directory containing static files.                                                                   |
-| `SERVER_STATIC_ROUTE_PREFIX`            | string   | `'/public'`  | URL prefix for static file routes.                                                                   |
-| `SERVER_STATIC_RESPONSE_HEADERS`        | string[] | `[]`         | HTTP headers for static files. Format: "{header}: {value}"                                           |
-| `SERVER_STATIC_MAX_AGE`                 | duration | `'30d'`      | Cache-Control max-age for static files, milliseconds or a duration string.                           |
-| `SERVER_STATIC_ALLOWED_HOST`            | string?  | -            | Host allowed to access static files (CORS).                                                          |
-| `SERVER_TRUST_PROXY`                    | boolean  | `true`       | Trust `X-Forwarded-*` headers from reverse proxies.                                                  |
-| `SERVER_REQUEST_LOGGING_ENABLED`        | boolean  | `false`      | Enable HTTP request/response logging.                                                                |
-| `SERVER_ERROR_DATABASE_MESSAGE_ENABLED` | boolean  | `false`      | Append the message of the database to the detail of a database error response, in every environment. |
-| `SERVER_ERROR_RESPONSE_MAX_COUNT`       | integer  | `20`         | Maximum validation errors per response. Above `1` every failure is reported, else only the first.    |
+| Property                                | Type     | Default      | Description                                                                                                            |
+|-----------------------------------------|----------|--------------|------------------------------------------------------------------------------------------------------------------------|
+| `SERVER_PORT`                           | integer  | `5000`       | HTTP server listening port.                                                                                            |
+| `SERVER_HOST`                           | string   | `'0.0.0.0'`  | HTTP server listening host/IP.                                                                                         |
+| `SERVER_LISTEN`                         | boolean  | `true`       | Listen when the app starts, `false` serves only `app.server.inject()` (e2e tests).                                     |
+| `SERVER_API_PREFIX`                     | string   | `'/api'`     | Base path prefix for all API routes.                                                                                   |
+| `SERVER_BODY_MAX_SIZE`                  | size     | `'100MB'`    | Maximum request body size, i.e. of a multipart file upload, bytes or a size string.                                    |
+| `SERVER_JSON_BODY_MAX_SIZE`             | size     | `'1MB'`      | Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string.                         |
+| `SERVER_STATIC_ENABLED`                 | boolean  | `true`       | Enable serving static files from disk.                                                                                 |
+| `SERVER_STATIC_DIR_PATH`                | string   | `'./public'` | Directory containing static files.                                                                                     |
+| `SERVER_STATIC_ROUTE_PREFIX`            | string   | `'/public'`  | URL prefix for static file routes.                                                                                     |
+| `SERVER_STATIC_RESPONSE_HEADERS`        | string[] | `[]`         | HTTP headers for static files. Format: "{header}: {value}"                                                             |
+| `SERVER_STATIC_MAX_AGE`                 | duration | `'30d'`      | Cache-Control max-age for static files, milliseconds or a duration string.                                             |
+| `SERVER_STATIC_ALLOWED_HOST`            | string?  | -            | Host allowed to access static files (CORS).                                                                            |
+| `SERVER_REQUEST_TIMEOUT`                | duration | `60000`      | Time a request may take to respond before `503 REQUEST_TIMEOUT`, milliseconds or a duration string, `0` for none.      |
+| `SERVER_TRANSFER_TIMEOUT`               | duration | `3600000`    | The timeout of the file downloads, uploads, exports and static files, milliseconds or a duration string, `0` for none. |
+| `SERVER_TRUST_PROXY`                    | boolean  | `true`       | Trust `X-Forwarded-*` headers from reverse proxies.                                                                    |
+| `SERVER_REQUEST_LOGGING_ENABLED`        | boolean  | `false`      | Enable HTTP request/response logging.                                                                                  |
+| `SERVER_ERROR_DATABASE_MESSAGE_ENABLED` | boolean  | `false`      | Append the message of the database to the detail of a database error response, in every environment.                   |
+| `SERVER_ERROR_RESPONSE_MAX_COUNT`       | integer  | `20`         | Maximum validation errors per response. Above `1` every failure is reported, else only the first.                      |
+
+A route sets its own timeout with its `timeout` option (`createRoutes({ query: { timeout: 5000 } })`,
+`registerRoute(handler, { timeout: 0 })`). The timeout answers the client and aborts `request.signal`, but the work of
+the request runs on: Prisma takes no signal, and a SQLite query blocks the event loop until it ends (see
+[database.md](database.md#sqlite-in-production)).
 
 ### Response compression (SERVER_COMPRESSION\_\*)
 
@@ -402,7 +409,8 @@ A route overrides it with its `compress` option: `false`, or `{ threshold, encod
 `registerRoute(handler, { compress: false })`). The authentication routes (`security.routePrefix`,
 `security.account.routePrefix`), the MCP OAuth routes and the realtime routes are never compressed unless they set it:
 a token compressed beside reflected input is exposed to the BREACH attack, and a stream is written as it goes. The
-request bodies are never decompressed.
+request bodies are never decompressed. A cached response (the `cache` route option) is stored compressed in the
+encoding of the request caching it, beside the uncompressed payload, so a hit in that encoding is not compressed again.
 
 ### Rate limiting (RATE*LIMIT*\*)
 
@@ -491,6 +499,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer  | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                                 |
 | `RESOURCE_COUNT_LIMIT`              | integer  | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.                      |
 | `RESOURCE_MAX_OFFSET`               | integer  | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors).                |
+| `RESOURCE_TEXT_SEARCH_MAX_MATCHES`  | integer  | `1000`                                | Records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most relevant.    |
 | `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer  | `1000`                                | Periods an aggregate splits its range into by its `interval`, `400 RESOURCE_INVALID_AGGREGATE` beyond. |
 
 ### Data export (EXPORT\_\*)

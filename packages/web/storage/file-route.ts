@@ -8,6 +8,7 @@ import {
   FileName,
   FileVersionQuery
 } from './file-schema';
+import { transferTimeout } from '../server/request-timeout';
 import { Server } from '../types/server';
 import {
   contentDisposition,
@@ -70,7 +71,8 @@ export function files(server: Server): void {
   }>(
     '/public/*',
     {
-      schema: createFileAccessSchema(true)
+      schema: createFileAccessSchema(true),
+      config: { timeout: transferTimeout() }
     },
     async (request, reply) => {
       const data = await fileService.download(
@@ -95,6 +97,7 @@ export function files(server: Server): void {
     '/protected/*',
     {
       schema: createFileAccessSchema(false),
+      config: { timeout: transferTimeout() },
       onRequest: authenticate()
     },
     async (request, reply) => {

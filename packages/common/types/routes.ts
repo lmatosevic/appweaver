@@ -82,6 +82,9 @@ export type RouteConfig = {
   /** The response compression of the route: `false` sends it as it is, an object overrides the `server.compression`
    * config for it (default: the config; `false` for the authentication routes) */
   compress?: boolean | RouteCompressConfig;
+  /** The time the route may take to respond, in milliseconds, `0` for none (default: `server.requestTimeout`, or
+   * `server.transferTimeout` for the routes transferring files) */
+  timeout?: number;
 } & CaptchaConfig;
 
 /** A content encoding of the response compression. */

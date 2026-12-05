@@ -8,6 +8,7 @@ import {
 import { discoverModules, inject, TimeSeriesService } from '@appweaver/core';
 import { loadProviders } from '@appweaver/core/internal';
 import { loadResources } from '../resource/resource-loader';
+import { FullTextService } from '../search/full-text-service';
 import { spatialProvider } from '../spatial/spatial-config';
 import { PostgisSpatialEngine } from '../spatial/spatial-engine';
 import { SpatialService } from '../spatial/spatial-service';
@@ -30,9 +31,10 @@ export type SetupDatabaseResult = {
 
 /**
  * Sets up the parts of the database the Prisma migrations do not hold, which the application otherwise sets up when
- * it starts: the hypertables and the policies of the `timescale` time series provider, and the geometry triggers of
- * the `postgis` spatial provider. Run by `weaver migrate` with the user of `database.migrationUrl`, so the user of the
- * application needs no privilege to change the schema.
+ * it starts: the hypertables and the policies of the `timescale` time series provider, the geometry triggers of the
+ * `postgis` spatial provider, and the full-text indexes of the `textSearch: { mode: 'fts' }` services. Run by
+ * `weaver migrate` with the user of `database.migrationUrl`, so the user of the application needs no privilege to
+ * change the schema.
  *
  * @param {SetupDatabaseParams} [params={}] - The setup parameters.
  * @return {Promise<SetupDatabaseResult>} The parts set up, and whether the models were built.
@@ -69,8 +71,14 @@ export async function setupDatabase(
   const spatial = inject(SpatialService, false);
   const geoModels =
     spatial && spatialProvider() === 'postgis' ? spatial.models() : [];
+  const fullText = inject(FullTextService, false);
+  const textModels = fullText?.models() ?? [];
   const parts: string[] = [];
-  if (seriesModels.length === 0 && geoModels.length === 0) {
+  if (
+    seriesModels.length === 0 &&
+    geoModels.length === 0 &&
+    textModels.length === 0
+  ) {
     return { scanPath, built: true, parts };
   }
 
@@ -83,6 +91,10 @@ export async function setupDatabase(
     if (geoModels.length > 0) {
       await new PostgisSpatialEngine(db).setup(geoModels);
       parts.push('spatial geometry triggers');
+    }
+    if (textModels.length > 0) {
+      await fullText!.setup(textModels);
+      parts.push('full-text indexes');
     }
   } finally {
     await db.disconnect();

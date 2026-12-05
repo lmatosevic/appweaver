@@ -125,7 +125,7 @@ module.exports = () => ({
     },
     {
       name: 'query-text-search',
-      description: '`query`, `searchText` (`contains` on 3 text columns)',
+      description: '`query`, `searchText` (the full-text index of 3 text columns)',
       method: 'POST',
       path: '/api/posts/query',
       body: (c) => ({ filter: { searchText: `${c.random.word()} ${c.random.token()}`.slice(0, 12) }, totalCount: false })
@@ -145,6 +145,14 @@ module.exports = () => ({
       description: '`query`, cached (the same request every time)',
       method: 'POST',
       path: '/api/posts/query',
+      body: { totalCount: false }
+    },
+    {
+      name: 'query-cached-gzip',
+      description: '`query`, cached, `Accept-Encoding: gzip`',
+      method: 'POST',
+      path: '/api/posts/query',
+      headers: { 'accept-encoding': 'gzip' },
       body: { totalCount: false }
     },
     {

@@ -16,6 +16,7 @@ export enum ErrorCode {
   RouteNotFound = 'ROUTE_NOT_FOUND',
   RateLimited = 'RATE_LIMITED',
   RequestFailed = 'REQUEST_FAILED',
+  RequestTimeout = 'REQUEST_TIMEOUT',
 
   // Configuration and application context
   ConfigurationInvalid = 'CONFIGURATION_INVALID',
@@ -230,4 +231,5 @@ export type RequestErrorCode =
   | ErrorCode.PayloadTooLarge
   | ErrorCode.RouteNotFound
   | ErrorCode.RateLimited
-  | ErrorCode.RequestFailed;
+  | ErrorCode.RequestFailed
+  | ErrorCode.RequestTimeout;

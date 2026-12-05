@@ -39,7 +39,7 @@ describe('error-schema', () => {
       });
       expect(codesOf(responses['5xx'])).toEqual({
         500: [ErrorCode.InternalError],
-        503: [ErrorCode.DatabaseUnavailable]
+        503: [ErrorCode.DatabaseUnavailable, ErrorCode.RequestTimeout]
       });
     });
 
@@ -109,7 +109,8 @@ describe('error-schema', () => {
         '400',
         '404',
         '429',
-        '500'
+        '500',
+        '503'
       ]);
       expect(documented[404].description).toBe('Not Found');
       expect(narrowedCodes(documented[404])).toEqual([

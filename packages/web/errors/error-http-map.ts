@@ -17,6 +17,7 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
   [ErrorCode.PayloadTooLarge]: { status: 413, title: 'Payload too large' },
   [ErrorCode.RouteNotFound]: { status: 404, title: 'Route not found' },
   [ErrorCode.RateLimited]: { status: 429, title: 'Too many requests' },
+  [ErrorCode.RequestTimeout]: { status: 503, title: 'Request timed out' },
   [ErrorCode.RequestFailed]: { status: 400, title: 'Request failed' },
 
   [ErrorCode.ConfigurationInvalid]: {

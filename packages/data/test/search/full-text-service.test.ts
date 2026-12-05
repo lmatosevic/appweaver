@@ -1,0 +1,353 @@
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  CONFIG,
+  ConfigurationError,
+  configOverrides,
+  Database,
+  DatabaseType,
+  ErrorCode
+} from '@appweaver/common';
+import { define } from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
+import { resetContext } from '@appweaver/testing';
+import { PrismaDatabase } from '../../database/prisma-database';
+import { fullTextDialect } from '../../search/full-text-dialect';
+import {
+  FullTextService,
+  isFullTextSearch
+} from '../../search/full-text-service';
+
+// Inside the repository, so a generated client resolves the Prisma runtime
+const dir = path.join(process.cwd(), 'temp', `fts-${process.pid}`);
+
+const TABLES: Record<string, string> = {
+  [DatabaseType.Sqlite]:
+    'CREATE TABLE %table ("id" INTEGER PRIMARY KEY, "title" TEXT, "body" TEXT, "slug" TEXT)',
+  [DatabaseType.PostgreSQL]:
+    'CREATE TABLE %table ("id" SERIAL PRIMARY KEY, "title" TEXT, "body" TEXT, "slug" TEXT)',
+  [DatabaseType.MySQL]:
+    'CREATE TABLE %table (`id` INT AUTO_INCREMENT PRIMARY KEY, `title` VARCHAR(255), `body` TEXT, `slug` VARCHAR(255)) ENGINE=InnoDB',
+  [DatabaseType.SQLServer]:
+    'CREATE TABLE %table ([id] INT IDENTITY PRIMARY KEY, [title] NVARCHAR(255), [body] NVARCHAR(MAX), [slug] NVARCHAR(255))'
+};
+
+const QUOTES: Record<string, (name: string) => string> = {
+  [DatabaseType.MySQL]: (name) => `\`${name}\``,
+  [DatabaseType.SQLServer]: (name) => `[${name}]`
+};
+
+/** Declares the model of the test, its service searching the fields given. */
+function declareModel(
+  table: string,
+  textSearch: unknown,
+  name: string = 'Article'
+): void {
+  context.resource.models.set(name, {
+    name,
+    config: {
+      name,
+      tableName: table,
+      scalars: {
+        title: { type: 'string' },
+        body: { type: 'string', required: false },
+        slug: { type: 'string' },
+        tags: { type: 'string', array: true },
+        views: { type: 'int' }
+      }
+    }
+  } as any);
+  context.resource.services.set(
+    name,
+    class {
+      static [CONFIG] = { modelName: name, textSearch };
+    } as any
+  );
+}
+
+/** The Prisma client of a database type: the one of data on SQLite, otherwise one generated without any model. */
+function clientDir(type: DatabaseType): string {
+  if (type === DatabaseType.Sqlite) {
+    return path.join(__dirname, '../../prisma/client');
+  }
+  const output = path.join(dir, type, 'client');
+  const schemaPath = path.join(dir, type, 'schema.prisma');
+  fs.mkdirSync(path.dirname(schemaPath), { recursive: true });
+  fs.writeFileSync(
+    schemaPath,
+    `datasource db {\n  provider = "${type}"\n}\n\ngenerator client {\n  provider = "prisma-client"\n  output = "${output.replace(/\\/g, '/')}"\n}\n`
+  );
+  execSync(`npx prisma generate --schema "${schemaPath}"`, { stdio: 'ignore' });
+  return output;
+}
+
+/**
+ * Runs the full-text search on a database: SQLite always, the others when their URL is set
+ * (`FULLTEXT_TEST_POSTGRES_URL`, `FULLTEXT_TEST_MYSQL_URL`, `FULLTEXT_TEST_SQLSERVER_URL`, a SQL Server with the
+ * full-text search installed).
+ */
+function testFullText(type: DatabaseType, url: string | undefined): void {
+  (url ? describe : describe.skip)(`FullTextService on ${type}`, () => {
+    const table = `FtsArticle${process.pid}`;
+    const quote = QUOTES[type] ?? ((name: string) => `"${name}"`);
+    let db: PrismaDatabase;
+    let service: FullTextService;
+
+    const execute = (sql: string) => db.client<any>().$executeRawUnsafe(sql);
+    const insert = (title: string, body: string | null = null) =>
+      execute(
+        `INSERT INTO ${quote(table)} (${quote('title')}, ${quote('body')}, ${quote('slug')}) VALUES ` +
+          `('${title}', ${body === null ? 'NULL' : `'${body}'`}, '${title.toLowerCase().replace(/ /g, '-')}')`
+      );
+    const indexes = async () =>
+      (
+        (await db.client<any>().$queryRaw(
+          fullTextDialect(type).listIndexes({
+            name: 'Article',
+            table,
+            fields: []
+          })
+        )) as { name: string }[]
+      ).map(({ name }) => name);
+    // SQL Server populates its index in the background
+    const search = async (text: string) => {
+      for (let attempt = 0; ; attempt++) {
+        const ids = await service.match('Article', text);
+        if (type !== DatabaseType.SQLServer || ids?.length || attempt > 20) {
+          return ids?.map(Number);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    };
+
+    beforeAll(async () => {
+      configOverrides.DATABASE_TYPE = type;
+      configOverrides.DATABASE_URL = url!;
+      configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH = path.relative(
+        process.cwd(),
+        clientDir(type)
+      );
+      resetContext();
+      db = new PrismaDatabase();
+      define(db, Database);
+      if (type === DatabaseType.SQLServer) {
+        await execute(
+          `IF OBJECT_ID('${table}') IS NOT NULL AND EXISTS (SELECT 1 FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID('${table}')) DROP FULLTEXT INDEX ON [${table}]`
+        );
+      }
+      await execute(`DROP TABLE IF EXISTS ${quote(table)}`);
+      await execute(TABLES[type].replace('%table', quote(table)));
+      await insert('Walking the Velebit trail', 'Five days along the coast');
+      await insert('Island hopping', 'Ferries from Split to Vis');
+      await insert(
+        'Velebit in winter',
+        'Snow on the Velebit ridge, the trail closed'
+      );
+      declareModel(table, { mode: 'fts', fields: ['title', 'body'] });
+      service = new FullTextService();
+    }, 120_000);
+
+    afterAll(async () => {
+      if (type === DatabaseType.Sqlite) {
+        for (const name of await indexes()) {
+          for (const statement of fullTextDialect(type).drop(
+            { name: 'Article', table, fields: [] },
+            name
+          )) {
+            await execute(statement);
+          }
+        }
+      }
+      if (type === DatabaseType.SQLServer) {
+        await execute(`DROP FULLTEXT INDEX ON [${table}]`).catch(() => {});
+      }
+      await execute(`DROP TABLE IF EXISTS ${quote(table)}`);
+      await db.disconnect();
+      delete configOverrides.DATABASE_TYPE;
+      delete configOverrides.DATABASE_URL;
+      delete configOverrides.DATABASE_CLIENT_OUTPUT_DIR_PATH;
+      delete configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES;
+    });
+
+    test('creates the index once, filling it with the stored records', async () => {
+      await expect(service.setup()).resolves.toEqual(['Article']);
+      const created = await indexes();
+      expect(created).toHaveLength(1);
+
+      await expect(service.setup()).resolves.toEqual([]);
+      expect(await indexes()).toEqual(created);
+
+      expect(await search('coast')).toEqual([1]);
+    }, 60_000);
+
+    test('matches every word as a prefix, the most relevant first', async () => {
+      expect((await search('velebit'))?.sort()).toEqual([1, 3]);
+      expect(await search('VELEB trail snow')).toEqual([3]);
+      expect(await search('ferries split')).toEqual([2]);
+      expect(await search('ferries velebit')).toEqual([]);
+      // The relevance of MySQL counts the words of the whole table, too few here
+      const mostRelevant = (await search('velebit'))?.[0];
+      expect(type === DatabaseType.MySQL || mostRelevant === 3).toBe(true);
+    }, 30_000);
+
+    test('ignores the syntax of the database in the text', async () => {
+      await expect(service.match('Article', '"*:() & | !')).resolves.toBe(
+        undefined
+      );
+      expect(await search('"ferries" + (split)*')).toEqual([2]);
+    });
+
+    test('follows the inserts, updates and deletes', async () => {
+      await insert('Lighthouse weekend');
+      expect(await search('lighthouse')).toEqual([4]);
+
+      await execute(
+        `UPDATE ${quote(table)} SET ${quote('title')} = 'Harbour weekend' WHERE ${quote('id')} = 4`
+      );
+      expect(await search('harbour')).toEqual([4]);
+      // The change tracking of SQL Server updates its index in the background
+      const tracked = type !== DatabaseType.SQLServer;
+      const oldTitle = await search('lighthouse');
+      expect(tracked ? oldTitle : []).toEqual([]);
+
+      await execute(`DELETE FROM ${quote(table)} WHERE ${quote('id')} = 4`);
+      const deleted = await search('harbour');
+      expect(tracked ? deleted : []).toEqual([]);
+    }, 30_000);
+
+    test('keeps the most relevant matches of resource.textSearchMaxMatches', async () => {
+      configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES = 1;
+      try {
+        expect(await search('velebit')).toHaveLength(1);
+      } finally {
+        delete configOverrides.RESOURCE_TEXT_SEARCH_MAX_MATCHES;
+      }
+    });
+
+    test('builds the condition of the matched ids', async () => {
+      await expect(service.filter('Article', 'ferries')).resolves.toEqual({
+        id: { in: [expect.anything()] }
+      });
+      await expect(service.filter('Article', '!')).resolves.toEqual({});
+      await expect(service.filter('Other', 'ferries')).resolves.toEqual({});
+    });
+
+    test('replaces the index of changed fields', async () => {
+      const before = await indexes();
+      declareModel(table, {
+        mode: 'fts',
+        fields: ['title', 'body', 'slug']
+      });
+      service = new FullTextService();
+
+      await expect(service.setup()).resolves.toEqual(['Article']);
+      const after = await indexes();
+      expect(after).toHaveLength(1);
+      expect(after).not.toEqual(before);
+      expect(await search('hopping ferries')).toEqual([2]);
+    }, 60_000);
+  });
+}
+
+testFullText(DatabaseType.Sqlite, `file:${path.join(dir, 'fts.db')}`);
+testFullText(DatabaseType.PostgreSQL, process.env.FULLTEXT_TEST_POSTGRES_URL);
+testFullText(DatabaseType.MySQL, process.env.FULLTEXT_TEST_MYSQL_URL);
+testFullText(DatabaseType.SQLServer, process.env.FULLTEXT_TEST_SQLSERVER_URL);
+
+beforeAll(() => {
+  fs.mkdirSync(dir, { recursive: true });
+});
+
+afterAll(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe('full-text-service', () => {
+  describe('isFullTextSearch', () => {
+    test('tells the full-text mode from a filter or a function', () => {
+      expect(isFullTextSearch({ mode: 'fts', fields: ['title'] })).toBe(true);
+      expect(isFullTextSearch({ title: { contains: '{input}' } })).toBe(false);
+      expect(isFullTextSearch(() => ({}))).toBe(false);
+      expect(isFullTextSearch(undefined)).toBe(false);
+    });
+  });
+
+  describe('FullTextService', () => {
+    const stubDatabase = (error?: Error) => {
+      const client = {
+        $queryRaw: jest.fn(async () => {
+          if (error) {
+            throw error;
+          }
+          return [];
+        }),
+        $executeRawUnsafe: jest.fn(async () => 0)
+      };
+      define(
+        {
+          client: () => client,
+          transaction: (fn: (tx: unknown) => unknown) => fn(client)
+        },
+        Database
+      );
+      return client;
+    };
+
+    beforeEach(() => {
+      configOverrides.DATABASE_TYPE = DatabaseType.Sqlite;
+      resetContext();
+    });
+
+    afterEach(() => {
+      delete configOverrides.DATABASE_TYPE;
+    });
+
+    test('lists the models of the services with the full-text mode', () => {
+      stubDatabase();
+      declareModel('Article', { mode: 'fts', fields: ['title'] });
+      declareModel('Note', { title: { contains: '{input}' } }, 'Note');
+
+      expect(new FullTextService().models()).toEqual([
+        { name: 'Article', table: 'Article', fields: ['title'] }
+      ]);
+    });
+
+    test('rejects a field that is not a text field of the model', async () => {
+      stubDatabase();
+      for (const fields of [['views'], ['tags'], ['missing'], []]) {
+        declareModel('Article', { mode: 'fts', fields });
+        const error = await new FullTextService().setup().catch((e) => e);
+        expect(error).toBeInstanceOf(ConfigurationError);
+        expect(error.code).toBe(ErrorCode.ConfigurationInvalid);
+      }
+    });
+
+    test('fails the start without the privileges to create an index', async () => {
+      stubDatabase(Object.assign(new Error('denied'), { code: '42501' }));
+      declareModel('Article', { mode: 'fts', fields: ['title'] });
+
+      await expect(new FullTextService().onInit()).rejects.toThrow(
+        /lacks the privileges/
+      );
+    });
+
+    test('sets up the index again on the next search after a failure', async () => {
+      const client = stubDatabase(new Error('unreachable'));
+      declareModel('Article', { mode: 'fts', fields: ['title'] });
+      const service = new FullTextService();
+
+      await expect(service.onInit()).resolves.toBeUndefined();
+      await expect(service.match('Article', 'velebit')).rejects.toThrow(
+        'unreachable'
+      );
+      expect(client.$queryRaw).toHaveBeenCalledTimes(2);
+    });
+
+    test('sets up nothing without a model', async () => {
+      const client = stubDatabase();
+      await new FullTextService().onInit();
+      expect(client.$queryRaw).not.toHaveBeenCalled();
+    });
+  });
+});

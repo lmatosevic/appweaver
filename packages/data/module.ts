@@ -96,6 +96,10 @@ export default defineModule({
     },
     { load: () => import('./export/export-service'), requires: [Database] },
     { load: () => import('./spatial/spatial-service'), requires: [Database] },
+    {
+      load: () => import('./search/full-text-service'),
+      requires: [Database]
+    },
     { load: () => import('./audit/audit-service'), requires: [Database] }
   ],
   setup: async (context) => {

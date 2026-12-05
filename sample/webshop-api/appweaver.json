@@ -10,11 +10,11 @@
       "port": 5002
     },
     "database": {
-      "url": "postgresql://${DB_USER:-webshop-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:5432/${DB_NAME:-webshop-api}"
+      "url": "postgresql://${DB_USER:-webshop-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:${DB_PORT:-5432}/${DB_NAME:-webshop-api}"
     },
     "memory": {
       "redis": {
-        "url": "redis://${REDIS_HOST:-localhost}:6379/0"
+        "url": "redis://${REDIS_HOST:-localhost}:${REDIS_PORT:-6379}/0"
       }
     },
     "mailer": {
@@ -84,7 +84,7 @@
         "listen": false
       },
       "database": {
-        "url": "postgresql://${DB_USER:-webshop-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:5432/${DB_NAME:-webshop-api}-test",
+        "url": "postgresql://${DB_USER:-webshop-api}:${DB_PASSWORD}@${DB_HOST:-localhost}:${DB_PORT:-5432}/${DB_NAME:-webshop-api}-test",
         "schemaPath": "./temp/database/schema.prisma",
         "migrationsDirPath": "./temp/database/migrations",
         "clientOutputDirPath": "./temp/database/client"

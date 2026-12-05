@@ -28,9 +28,10 @@ import {
   ResourceServiceConfig,
   WriteOptions
 } from '@appweaver/common';
-import { define, injectPolicy, currentAuthUser } from '@appweaver/core';
+import { define, inject, injectPolicy, currentAuthUser } from '@appweaver/core';
 import { ResourceService } from '../resource/resource-service';
 import { bindTextSearch } from '../resource/utils/text-search-util';
+import { FullTextService, isFullTextSearch } from '../search/full-text-service';
 
 const logger = createLogger('resource');
 
@@ -162,6 +163,10 @@ export function createService<
     }
 
     protected textSearchQuery(searchText: string): any {
+      if (isFullTextSearch(config.textSearch)) {
+        return inject(FullTextService).filter(name, searchText);
+      }
+
       if (isFunction(config.textSearch)) {
         return config.textSearch(searchText);
       }

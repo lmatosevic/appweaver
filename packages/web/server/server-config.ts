@@ -36,6 +36,13 @@ export const serverConfig = defineConfig('server', {
   STATIC_MAX_AGE: Duration({ default: '30d' }),
   /** Host allowed accessing static files (CORS). */
   STATIC_ALLOWED_HOST: Type.Optional(Type.String()),
+  /** The time a request may take from its routing to its response, milliseconds or a duration string, before it answers `503`
+   * `REQUEST_TIMEOUT` and its `request.signal` is aborted; `0` for none. The work of the request is not cancelled: a
+   * synchronous SQLite query runs to its end. A route sets its own with its `timeout` option. Default: `60000`. */
+  REQUEST_TIMEOUT: Duration({ default: 60_000, minimum: 0 }),
+  /** The timeout of the routes transferring files: the file downloads and uploads, the exports and the static files,
+   * milliseconds or a duration string; `0` for none. Default: `3600000` (an hour). */
+  TRANSFER_TIMEOUT: Duration({ default: 3_600_000, minimum: 0 }),
   /** Trust `X-Forwarded-*` headers from reverse proxies. Default: `true`. */
   TRUST_PROXY: Type.Boolean({ default: true }),
   /** Enable HTTP request/response logging. Default: `false`. */

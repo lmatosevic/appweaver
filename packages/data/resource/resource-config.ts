@@ -59,6 +59,9 @@ export const resourceConfig = defineConfig(
     /** Maximum number of records an offset page (`page`) skips, a deeper page being read with the cursors. Default:
      * `10000`. */
     MAX_OFFSET: Type.Integer({ default: 10000, minimum: 0 }),
+    /** Maximum number of records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most
+     * relevant ones, under the 2,100 parameters of a query of SQL Server. Default: `1000`. */
+    TEXT_SEARCH_MAX_MATCHES: Type.Integer({ default: 1000, minimum: 1 }),
     /** Maximum number of periods an aggregate splits its range into by its `interval`. Default: `1000`. */
     AGGREGATE_MAX_PERIODS: Type.Integer({ default: 1000, minimum: 1 })
   },
