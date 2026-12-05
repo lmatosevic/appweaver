@@ -65,20 +65,28 @@ const logger = createLogger('security');
 
 const AUTH_KEY = 'auth';
 
-/** The current refresh token of a session, kept in the `Memory` provider under `refresh:<sid>`. */
-type RefreshSession = {
-  /** The ID of the current refresh token */
+/** A chain of the refresh tokens of a session, held by one client: two concurrent refreshes fork the chain. */
+type RefreshBranch = {
+  /** The ID of the current refresh token of the chain */
   jti: string;
+  /** When the current token was issued, in milliseconds */
+  issuedAt: number;
   /** The ID of the token the current one replaced */
   previous?: string;
-  /** When the current token replaced the previous one, in milliseconds */
-  rotatedAt?: number;
-  /** The ID of the token a concurrent refresh with the previous token issued, current as well */
-  alternate?: string;
+  /** Set once a concurrent refresh with the previous token forked the chain, which it does once */
+  forked?: boolean;
+};
+
+/** The refresh tokens of a session, kept in the `Memory` provider under `refresh:<sid>`. */
+type RefreshSession = {
+  branches: RefreshBranch[];
 };
 
 /** The time the replaced refresh token of a session is still accepted once, for a concurrent refresh. */
 const REFRESH_REUSE_GRACE = 15_000;
+
+/** The most chains a session keeps, the one rotated least recently dropped beyond them. */
+const REFRESH_MAX_BRANCHES = 10;
 
 /** Checked when the user has no password hash, so the response time does not reveal which users exist. Created on
  * first use, with the same cost as every other password hash. */
@@ -571,7 +579,9 @@ export class AuthService {
     if (session && memory) {
       await memory.set(
         `refresh:${session.sid}`,
-        { jti: session.jti } satisfies RefreshSession,
+        {
+          branches: [{ jti: session.jti, issuedAt: Date.now() }]
+        } satisfies RefreshSession,
         jwtConfig.REFRESH_EXPIRES_IN
       );
     }
@@ -775,10 +785,12 @@ export class AuthService {
   }
 
   /**
-   * Uses the refresh token of a session, replacing it with the token of the given ID, or ending the session without
-   * one. The replaced token is accepted once more within {@link REFRESH_REUSE_GRACE}; any other token of the session
-   * was copied, so the session ends and the user is signed out of every session. Without a `Memory` provider the
-   * tokens are not tracked.
+   * Uses the refresh token of a session, replacing it with the token of the given ID in its chain, or ending the
+   * session without one. A token its chain replaced is accepted once more within {@link REFRESH_REUSE_GRACE}, for a
+   * concurrent refresh, forking a chain of its own, so two clients holding the tokens of the two refreshes both go on.
+   * Any other token of the session was copied, so the session ends and the user is signed out of every session. The
+   * chains whose token expired are dropped, and the one rotated least recently beyond {@link REFRESH_MAX_BRANCHES}.
+   * Without a `Memory` provider the tokens are not tracked.
    *
    * @internal
    */
@@ -808,17 +820,39 @@ export class AuthService {
       }
 
       const now = Date.now();
+      const branches = (state.branches ?? []).filter(
+        (branch) => branch.issuedAt + jwtConfig.REFRESH_EXPIRES_IN > now
+      );
+      const rotated: RefreshBranch | undefined = nextJti
+        ? { jti: nextJti, issuedAt: now, previous: payload.jti }
+        : undefined;
+      const current = branches.findIndex(({ jti }) => jti === payload.jti);
+      // The chain the token was just replaced in, unless a concurrent refresh forked it already
+      const replacedIn = branches.findIndex(
+        ({ previous, forked, issuedAt }) =>
+          previous === payload.jti &&
+          !forked &&
+          now - issuedAt <= REFRESH_REUSE_GRACE
+      );
+
       let next: RefreshSession | undefined;
-      if (payload.jti === state.jti || payload.jti === state.alternate) {
-        next = nextJti
-          ? { jti: nextJti, previous: payload.jti, rotatedAt: now }
-          : undefined;
-      } else if (
-        payload.jti === state.previous &&
-        !state.alternate &&
-        now - (state.rotatedAt ?? 0) <= REFRESH_REUSE_GRACE
-      ) {
-        next = nextJti ? { ...state, alternate: nextJti } : undefined;
+      if (current !== -1) {
+        next = rotated && {
+          branches: branches.map((branch, index) =>
+            index === current ? rotated : branch
+          )
+        };
+      } else if (replacedIn !== -1) {
+        next = rotated && {
+          branches: [
+            ...branches.map((branch, index) =>
+              index === replacedIn ? { ...branch, forked: true } : branch
+            ),
+            { ...rotated, forked: true }
+          ]
+            .sort((a, b) => b.issuedAt - a.issuedAt)
+            .slice(0, REFRESH_MAX_BRANCHES)
+        };
       } else {
         reused = true;
       }

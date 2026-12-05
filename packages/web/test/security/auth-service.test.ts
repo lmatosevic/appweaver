@@ -1137,7 +1137,7 @@ describe('auth-service', () => {
         sid: expect.any(String)
       });
       await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
-        jti: payload.jti
+        branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
       });
     });
 
@@ -1183,6 +1183,57 @@ describe('auth-service', () => {
       await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
         reused
       );
+    });
+
+    test('continues both chains of a concurrent refresh, each signing out on a reuse of its replaced token', async () => {
+      const first = await signIn();
+      const now = Date.now();
+      jest.spyOn(Date, 'now').mockReturnValue(now);
+
+      await service.refreshTokens(user(), first);
+      const one = refreshPayload();
+      await service.refreshTokens(user(), first);
+      const two = refreshPayload();
+
+      // Each client goes on with its own token, one after the other
+      jest.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+      await service.refreshTokens(user(), two);
+      const twoNext = refreshPayload();
+      await service.refreshTokens(user(), one);
+      const oneNext = refreshPayload();
+      await service.refreshTokens(user(), twoNext);
+      await service.refreshTokens(user(), oneNext);
+      expect(authUserService.update).not.toHaveBeenCalled();
+
+      // A token its chain replaced, past the grace, was copied
+      await expect(service.refreshTokens(user(), one)).rejects.toMatchObject(
+        reused
+      );
+    });
+
+    test('drops the chains whose token expired, and the oldest beyond ten', async () => {
+      const first = await signIn();
+      const now = Date.now();
+      const spy = jest.spyOn(Date, 'now').mockReturnValue(now);
+
+      // Every refresh with a current token is forked once with the token it replaced
+      let current = first;
+      for (let i = 0; i < 11; i++) {
+        spy.mockReturnValue(now + i * 1000);
+        await service.refreshTokens(user(), current);
+        const next = refreshPayload();
+        await service.refreshTokens(user(), current);
+        current = next;
+      }
+      const branches = async () =>
+        (await memory.get<{ branches: unknown[] }>(`refresh:${first.sid}`))!
+          .branches;
+      expect(await branches()).toHaveLength(10);
+
+      // The two chains of the last fork outlive the others
+      spy.mockReturnValue(now + 10_000 + jwtConfig.REFRESH_EXPIRES_IN - 1);
+      await service.refreshTokens(user(), current);
+      expect(await branches()).toHaveLength(2);
     });
 
     test('rejects the token of a session that ended without signing out', async () => {
@@ -1260,7 +1311,7 @@ describe('auth-service', () => {
         'Server instance not initialized'
       );
       await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
-        jti: payload.jti
+        branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
       });
     });
 

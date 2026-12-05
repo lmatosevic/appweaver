@@ -66,10 +66,12 @@ if `SECURITY_JWT_SECRET` is set.
 
 The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`).
 A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
-answers a new pair, and the `Memory` provider keeps the ID of the current refresh token of every session under
+answers a new pair, and the `Memory` provider keeps the IDs of the current refresh tokens of every session under
 `refresh:<sid>` for the refresh lifetime (`redis` to share it between instances). The token a refresh replaced is
-accepted once more within 15 seconds, for a concurrent refresh (two tabs), and either new token continues the session.
-Any other use of a replaced token means it was copied: the session ends, the user is signed out of every session
+accepted once more within 15 seconds, for a concurrent refresh (two tabs): it forks the session into two chains, and
+each new token goes on with its own, so both clients keep refreshing. A session keeps at most 10 chains, dropping the
+one refreshed least recently, and the chains whose token expired. Any other use of a replaced token means it was
+copied: the session ends, the user is signed out of every session
 (`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the `Memory` no longer
 holds (expired, evicted, or issued before 3.0 without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
 client keeps the last refresh token it received, and refreshes once at a time.
