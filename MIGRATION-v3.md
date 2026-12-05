@@ -712,10 +712,12 @@ registerRoute(handler, { permissions: ['report:read'], cache: { scope: 'shared',
 cached in 2.x, so it becomes `cache: { ttl }`.
 
 A custom `key` replaces the request in the key, no longer the whole key: the entry keeps its scope (the user in the
-`user` scope) and the models of `modelName` and `relations` still evict it, which a 2.x `cacheKey` dropped. An entry
-of the `user` scope is kept per user and API key, and a cached response replays its `cache-control` and `vary`
-headers too. A `shared` scope also fails at startup on a policy with `readRestrictions` or `checkAccess` of a model
-the responses only count (`output: { type: 'none', count: true }`).
+`user` scope) and the models of `modelName` and `relations` still evict it, which a 2.x `cacheKey` dropped. Code
+removing such an entry by its key (`cacheService.removeCachedValue('report')`) no longer finds it: let a change of
+its model evict it (`cacheService.invalidateCache('Employee', 'update')`), or match it (`deleteMatching('*report*')`
+of the `Cache`). An entry of the `user` scope is kept per user and API key, and a cached response replays its
+`cache-control` and `vary` headers too. A `shared` scope also fails at startup on a policy with `readRestrictions` or
+`checkAccess` of a model the responses only count (`output: { type: 'none', count: true }`).
 
 ## 16. Forced 2FA
 
