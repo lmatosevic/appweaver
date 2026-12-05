@@ -1727,7 +1727,7 @@ the package at the release, published for the first time (`tools/lock-samples.js
 
 The policy of a related view after phase 8: a relation reading through a view (`output.view`) applies the `readRestrictions` of the view's policy beside the model's, in its include, count, single record, relation filters and realtime event records (the restrictions read per model and view, inside `runInView`).
 
-Still open after phase 8: the MySQL `FULLTEXT` and PostgreSQL generated-column drift (B3), the docs site, the changelog of the reverted TypeScript 7.1 commits (to edit by hand at the release).
+Still open after phase 8: the MySQL `FULLTEXT` and PostgreSQL generated-column drift (B3), left in v3 with the workarounds of `database.md` and `resources.md` and fixed with the move to Prisma 8 once it is stable (its migrations, planned from schema to schema, no longer drop the objects the schema does not describe; E14), the docs site, the changelog of the reverted TypeScript 7.1 commits (to edit by hand at the release).
 
 ---
 
