@@ -1,4 +1,4 @@
-// The scenarios of E2 (PLAN-v3.md): the posts of the CMS, read anonymously through the public routes, every request
+// The standard scenarios: the posts of the CMS, read anonymously through the public routes, every request
 // with a random value in its filter so the response cache never answers, except in `query-cached`.
 // The load definition of the sample, run by `npm run samples:manage -- load` (tools/load/README.md)
 module.exports = () => ({
@@ -65,7 +65,7 @@ module.exports = () => ({
     const last = await api.post('/api/posts/query', { sort: ['-id'], size: 1, totalCount: false });
     const tags = await api.get('/api/tags/query?size=50&totalCount=false');
     const categories = await api.post('/api/categories/query', { size: 50, totalCount: false });
-    // Anonymous reads see the published posts only (V3-SAMPLE-01), so `find` picks among those
+    // Anonymous reads see the published posts only, so `find` picks among those
     const published = [];
     for (let page = 1; page <= 10; page++) {
       const result = await api.post('/api/posts/query', { page, size: 100, sort: ['id'], totalCount: false }, { auth: false });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Prints the latest load and probe reports (reports/load) of the sample of the working directory as the Markdown tables
-// of PLAN-v3.md, run by the `load-summary` operation of tools/manage-samples.js: its scenarios at each size and
+// Prints the latest load and probe reports (reports/load) of the sample of the working directory as Markdown tables,
+// run by the `load-summary` operation of tools/manage-samples.js: its scenarios at each size and
 // connection count, then the idle and memory measures of its probe.
 //
 //   npm run samples:manage -- load-summary

@@ -167,7 +167,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   the first failure, or with `-p, --parallel` (anywhere before `--`) all at once, every output line prefixed with its
   sample and every failure reported at the end. A new operation is an entry of its `operations`, with the names of its
   `params`, and `options: true` when the words after `--` are optional options of its command.
-- The load tests of `PLAN-v3.md` are operations of `samples:manage` too, never root scripts: `load` seeds the main model
+- The load tests are operations of `samples:manage` too, never root scripts: `load` seeds the main model
   of a sample to a size and load-tests it with autocannon, `probe` measures its idle timer wake-ups and memory, and
   `load-summary` prints the reports of `reports/load` as tables (`npm run samples:manage -- load cms-api -- --setup
 --size 100k`). Each sample holds its load definition in `test/load/load.js`, the scripts are in `tools/load`

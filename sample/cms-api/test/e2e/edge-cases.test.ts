@@ -4,9 +4,9 @@ import { hashPassword } from '@appweaver/data';
 import { resetTestData } from './support/reset';
 
 /**
- * The edge cases of V3-QA-01 (PLAN-v3.md) the other suites leave out, against the real database: concurrent writes,
+ * The edge cases the other suites leave out, against the real database: concurrent writes,
  * ties in a sort, null against empty, dates with an offset, case-insensitive matching, and tokens outliving a change
- * of their user. A test asserting a behavior the plan changes in v3 says so.
+ * of their user. A test asserting a behavior changed in 3.0 says so.
  */
 describe('Edge cases', () => {
   let app: Application;

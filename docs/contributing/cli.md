@@ -162,7 +162,7 @@ in place runs no DDL, and one finding them out of date fails with `CONFIGURATION
 `runSqlMigrations` of `@appweaver/data/internal`, `data/sql-migration/`): the files of `database.sqlDirPath` and of the
 `sql` directories of the module manifests, `<version>_<name>[.<database>].sql` and the repeatable `functions/`,
 `views/` and `triggers/`, recorded in the `SqlMigration` model (`_sql_migrations`, pruned without a directory), a
-versioned file changed after it was applied failing unless `--fix-checksums` (D22 of `PLAN-v3.md`). `weaver test
+versioned file changed after it was applied failing unless `--fix-checksums`. `weaver test
 setup|reset` and `weaver migration reset` apply them after the reset.
 
 Prisma has no dry run of `migrate deploy`, so `--dry-run` (`migrate/plan-migrations.ts`) parses the pending migrations
@@ -192,7 +192,7 @@ redefines a SQLite table holding a column, an index or a trigger of one (`checkS
 `migration/check-migration.ts`, which `weaver migration check` runs too, `droppedSqlObjects` of data), only warning
 with `--create-only`, then executes
 `prisma migrate dev --name <name>`, with `--create-only` when given: the migration is created without being
-applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate, see D22 of `PLAN-v3.md`).
+applied, so its `migration.sql` can be edited first (custom SQL Prisma does not generate).
 The FTS5 tables of the full-text indexes of SQLite, which the application creates, would be a drift Prisma resets
 the database for, so `withExternalTables` (`migration/external-tables.ts`) lists them (`listFullTextTables` of
 `@appweaver/data/internal`, with the migration URL) and, when there are any, writes `.weaver-prisma.config.ts`

@@ -15,7 +15,7 @@ function deepPageMax(size) {
 }
 
 /**
- * The standard scenarios of a resource, the ones of E2 (PLAN-v3.md), so every sample is measured the same way. Each
+ * The standard scenarios of a resource, so every sample is measured the same way. Each
  * request carries a random value (`bust`, a string field compared with `_ne`, or a random query string for `find`),
  * so the response cache of a route never answers, except in `query-cached`.
  *
@@ -84,7 +84,7 @@ function resourceScenarios(options) {
     );
   }
   scenarios.push(query('query-cached', '`query`, cached (the same request every time)', { totalCount: false }));
-  // The cached response compressed, within 10% of the uncompressed one (V3-PERF-10)
+  // The cached response compressed, within 10% of the uncompressed one
   scenarios.push({
     ...query('query-cached-gzip', '`query`, cached, `Accept-Encoding: gzip`', { totalCount: false }),
     headers: { 'accept-encoding': 'gzip' }

@@ -29,7 +29,7 @@ export type MatchingIds = (
 
 /**
  * Restricts the relations of an `include` clause to the related records the read restrictions of their policies let
- * the current user read (F57): a list relation and a relation count read only those, and the restrictions of the
+ * the current user read: a list relation and a relation count read only those, and the restrictions of the
  * single relations, which Prisma cannot filter while it reads them, are returned for
  * {@link hideRestrictedRelations}.
  *

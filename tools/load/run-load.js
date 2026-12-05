@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The load test of the sample of the working directory (V3-PERF-01 of PLAN-v3.md), run in every sample with a load
+// The load test of the sample of the working directory, run in every sample with a load
 // definition (test/load/load.js) by the `load` operation of tools/manage-samples.js: seeds the main model of the sample
 // to a size, starts the built application, runs the scenarios of its definition with autocannon, and writes a JSON
 // report. See tools/load/README.md.

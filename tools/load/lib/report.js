@@ -1,4 +1,4 @@
-/** The results of a report as a Markdown table, the form of the baselines of PLAN-v3.md. */
+/** The results of a report as a Markdown table. */
 function formatTable(report) {
   const rows = [
     ['Scenario', 'Conn.', 'Req/s', 'p50', 'p97.5', 'p99', 'Errors'],

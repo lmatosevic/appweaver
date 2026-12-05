@@ -1,6 +1,6 @@
 # Agent benchmark
 
-The benchmark of V3-DOC-04 (`PLAN-v3.md`): fixed tasks an AI agent does in a project scaffolded with
+Fixed tasks an AI agent does in a project scaffolded with
 `@appweaver/create`, its skill files included, measured by the turns, the tokens, the duration and the checks failed
 once the agent ends. It tells whether a change of the skill (`skill/`) or of the framework makes the agents do the
 common work with less effort and fewer mistakes, by comparing a run before the change with a run after it.
@@ -47,4 +47,4 @@ and runs the checks in the project. The report, `reports/agent-benchmark/<label>
 | `failedChecks`                | The checks that did not exit with 0: the mistakes left behind   |
 
 An agent session varies from run to run: run every task three times on each side and compare the medians, never one
-run against one. The results of a comparison are recorded in the phase of `PLAN-v3.md` that made the change.
+run against one. Record the results of a comparison in the pull request that makes the change.

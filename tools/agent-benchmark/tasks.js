@@ -1,4 +1,4 @@
-// The fixed tasks of the agent benchmark (V3-DOC-04 of PLAN-v3.md), each run in a fresh scaffolded project, its prompt
+// The fixed tasks of the agent benchmark, each run in a fresh scaffolded project, its prompt
 // given to the agent as is, then checked by the commands of `check` (each must exit with 0).
 const path = require('path');
 

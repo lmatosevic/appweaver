@@ -10,7 +10,7 @@ process.env.LOG_SYNC = 'true';
 // on every run.
 process.setMaxListeners(0);
 
-// No test installs packages in the repository (V3-QA-02 of PLAN-v3.md): a
+// No test installs packages in the repository: a
 // test of a command installing packages mocks the installation, or runs it in
 // a temporary project given as the explicit cwd. A test relying on
 // process.chdir() alone would install into the repository under a runner
