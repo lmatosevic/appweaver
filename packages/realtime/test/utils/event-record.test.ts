@@ -76,6 +76,53 @@ describe('event-record', () => {
       });
     });
 
+    test('restricts a relation read through a view by the policy of the view', async () => {
+      createModel(
+        {
+          name: 'User',
+          scalars: { email: { type: 'string' }, active: { type: 'boolean' } },
+          views: { public: { read: { omit: ['email'] } } }
+        },
+        true
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: {
+              model: 'User',
+              type: 'one',
+              required: false,
+              output: { view: 'public' }
+            },
+            editors: { model: 'User', type: 'many' }
+          }
+        } as never,
+        true
+      );
+      linkModels();
+      const inclusionRestrictions = jest.fn(async (view?: string) =>
+        view === 'public' ? { active: true } : {}
+      );
+      context.resource.services.set('User', { inclusionRestrictions } as never);
+
+      const record = await runAs(reader, () =>
+        subscriberRecord('Post', {
+          id: 1,
+          title: 'Hello',
+          author: { id: 3, active: false },
+          editors: [{ id: 5, active: false }]
+        })
+      );
+
+      expect(record).toMatchObject({
+        author: null,
+        editors: [{ id: 5, active: false }]
+      });
+      expect(inclusionRestrictions).toHaveBeenCalledWith('public');
+    });
+
     test('hides a related record only the database could match', async () => {
       context.resource.services.set('User', {
         inclusionRestrictions: async () => ({ posts: { some: { id: 1 } } })

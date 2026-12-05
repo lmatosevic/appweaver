@@ -977,7 +977,8 @@ A view has the schemas of the model under its own names (`PostPublic`, `PostPubl
   i.e. in a hook, runs outside of the view.
 - **Relations**: `output: { type: 'always', view: 'public' }` reads the related record through a view of its model,
   i.e. the public view of the author of a post, instead of listing the fields to `omit`; the filter and the sort of
-  the relation are the ones of the view (`author.email` is refused when the view leaves `email` out). A call through a
+  the relation are the ones of the view (`author.email` is refused when the view leaves `email` out), and the
+  `readRestrictions` of the policy of the view restrict the related records beside those of the model. A call through a
   view (its routes, its MCP tools, `runInView`) sorts by the fields the view reads only, while the default sort of
   the service (`-createdAt`) still applies.
 - **MCP**: the `mcp` of the routes of a view exposes tools of their own (`post_public_find`), reading its shape,
@@ -2006,7 +2007,9 @@ The `readRestrictions` of a model also apply where another model includes its re
 read, and a single relation they hide is `null` (matched in memory, or with one query per related model for a
 relation filter). Its `checkAccess` is not called for the included records. A filter through a relation matches the
 records they let the user read only, at every level: `author.posts._some.status` quantifies over the posts the user
-reads, so it cannot tell the hidden ones apart, and `_every` holds for those.
+reads, so it cannot tell the hidden ones apart, and `_every` holds for those. A relation reading its records through a
+view (`output.view`) applies the `readRestrictions` of the policy of that view too
+(`createPolicy({ modelName: 'User', view: 'public' })`), in its list, count, single record, filter and resource events.
 
 ### File policy
 
