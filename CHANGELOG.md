@@ -1,3 +1,34 @@
+## [3.0.0](https://github.com/lmatosevic/appweaver/compare/v2.10.1...v3.0.0) (2026-12-05)
+
+### ⚠ BREAKING CHANGES
+
+* circular values are no longer stored, and Redis entries written by 2.x must be deleted on upgrade.
+* file and time series routes need the files/series actions; 2.x refresh tokens answer 401 and useRefreshToken becomes refreshTokens; Facebook emails are unverified; parseDuration and textToBytes are removed and a bare number in seriesOptions, versions.maxAge and a series bucket is milliseconds.
+* a request times out after server.requestTimeout (60s, transfers server.transferTimeout) with 503 REQUEST_TIMEOUT; projectReadRecord and hideDeletedRelations are removed.
+* an upload whose content contradicts its declared type is rejected with FILE_UNSUPPORTED_TYPE; weaver-client writes its types to client.types.ts without doc comments unless --comments, and paths holds only the custom routes.
+* the application's own calls outside a request skip the policies; included relations are read through their model's policy; the cache* route options become one scoped cache option; a duplicate model, service, policy or routes fails (use extend*); forced 2FA enrols users without a verified channel.
+* totalCount defaults to false and offsets stop at resource.maxOffset; the keepDatabaseTable keys become database.keepTables; duration and size keys take units; createRoutes registers only its listed actions (no bulk flags); shorter token lifetimes with single-use refresh tokens; aggregate takes a range and interval; abbreviated names renamed (2FA → twoFactor, geo → spatial).
+* TypeBox 1.x replaces 0.x; projects lint, format and test with @appweaver/tooling and compile with noImplicitAny, without the decorator flags; uuidv5 is removed.
+* an OAuth2 account links to a user without a password only by a provider-verified email; a custom provider's extractUserInfo must return emailVerified.
+
+### Features
+
+* add weaver doctor, weaver resource new and --json reports, slim AGENTS.md and SKILL.md, generate the configuration reference and complete the migration guide ([ecd17e0](https://github.com/lmatosevic/appweaver/commit/ecd17e0eef566b98621758c62eec804ee23cfbd8))
+* bound queue job waits, sniff upload types, resolve OAuth2 avatar hosts, MCP 2026-07-28 and a smaller generated client ([d94f3b7](https://github.com/lmatosevic/appweaver/commit/d94f3b73ce760d8ca78a043c4dbfc92f667c0078))
+* model views, response compression, extend* models, scoped route cache, atomic increments, SQL migrations, If-Match, index options and forced 2FA enrolment ([567ab53](https://github.com/lmatosevic/appweaver/commit/567ab539e208f266cd6bac4d9804367e88c280d4))
+* move to TypeBox 1.x, add @appweaver/tooling and @appweaver/skill, use tsx and node:crypto tokens ([e5ade78](https://github.com/lmatosevic/appweaver/commit/e5ade78aebc128261e62a42cc5a784668f8f79a3))
+* one-pass record projection, ordered bounded counts, compressed cache entries, request timeouts and full-text search ([d03cd63](https://github.com/lmatosevic/appweaver/commit/d03cd630c731fe00099302404bb83bebd6306bff))
+* opt-in counts, duration and size units, model actions, cluster maintenance jobs, secure defaults and full names ([4e43ffd](https://github.com/lmatosevic/appweaver/commit/4e43ffd4ce1158367caf6344ac3ffaef59213ea2))
+
+### Bug Fixes
+
+* apply the policy of a related view to the relations reading through it ([ac793db](https://github.com/lmatosevic/appweaver/commit/ac793db5d614d64b482a0a3ca9fe9f0de238a21d))
+* close view and cache leaks, rotate refresh tokens per session, unlink pre-takeover OAuth2 accounts, fix migrations, maintenance and aggregates ([f7331b2](https://github.com/lmatosevic/appweaver/commit/f7331b21bf5a212d1df76a6b71380b801cb63438))
+* fix path handling in projectPath function ([1c91428](https://github.com/lmatosevic/appweaver/commit/1c914289458a15bab183a2c63f240febed82d76f))
+* harden OAuth2 linking, uploads and avatars, fix the queue shutdown and idle loop and _ilike ([13480ff](https://github.com/lmatosevic/appweaver/commit/13480fff228cc6dfee618308f7127c93748649bc))
+* rename swagger group Auth to Authentication ([0c8e82b](https://github.com/lmatosevic/appweaver/commit/0c8e82bacea3b87962676567225afd8561e4d803))
+* store memory values as plain JSON, drop flatted and move the samples onto @appweaver/tooling ([162dd07](https://github.com/lmatosevic/appweaver/commit/162dd07cde89fa81f224e37d1abc370b6996b768))
+
 ## [2.10.1](https://github.com/lmatosevic/appweaver/compare/v2.10.0...v2.10.1) (2026-11-28)
 
 ### Bug Fixes
