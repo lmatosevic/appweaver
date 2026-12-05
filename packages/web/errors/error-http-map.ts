@@ -339,6 +339,11 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
 
   [ErrorCode.MemoryUnavailable]: { status: 503, title: 'Memory unavailable' },
 
+  [ErrorCode.MemoryValueInvalid]: {
+    status: 500,
+    title: 'Memory value invalid'
+  },
+
   [ErrorCode.RealtimeTicketInvalid]: {
     status: 401,
     title: 'Invalid realtime ticket'

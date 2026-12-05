@@ -242,6 +242,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `LOCALE_LOAD_FAILED`                        | 500    | Locale loading failed                    |
 | `LOCK_NOT_ACQUIRED`                         | 503    | Resource is locked                       |
 | `MEMORY_UNAVAILABLE`                        | 503    | Memory unavailable                       |
+| `MEMORY_VALUE_INVALID`                      | 500    | Memory value invalid                     |
 | `TIMESERIES_NOT_ENABLED`                    | 404    | Time series not enabled                  |
 | `TIMESERIES_INVALID_FIELD`                  | 400    | Invalid time series field                |
 | `TIMESERIES_INVALID_VALUE`                  | 400    | Invalid time series value                |

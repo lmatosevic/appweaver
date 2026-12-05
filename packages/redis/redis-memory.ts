@@ -1,6 +1,5 @@
 import { setTimeout } from 'node:timers/promises';
 import { Redis as RedisClient, RedisOptions } from 'ioredis';
-import { parse, stringify } from 'flatted';
 import {
   ErrorCode,
   HealthCheckConfig,
@@ -8,7 +7,8 @@ import {
   createLogger,
   Memory,
   uuidv4,
-  LockError
+  LockError,
+  serializeMemoryValue
 } from '@appweaver/common';
 import { CircuitBreaker } from './circuit-breaker';
 import { guardClient } from './client-guard';
@@ -97,11 +97,11 @@ export class RedisMemory extends Memory<RedisOptions, RedisClient> {
 
   public async get<T = any>(key: string): Promise<T | null> {
     const value = await this._client.get(key);
-    return value ? (parse(value) as T) : null;
+    return value ? (JSON.parse(value) as T) : null;
   }
 
   public async set(key: string, value: any, ttl?: number): Promise<boolean> {
-    const jsonValue = stringify(value);
+    const jsonValue = serializeMemoryValue(key, value);
     const result = ttl
       ? await this._client.set(key, jsonValue, 'PX', ttl)
       : await this._client.set(key, jsonValue);

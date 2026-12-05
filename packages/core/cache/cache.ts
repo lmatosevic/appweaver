@@ -3,6 +3,8 @@ import {
   CacheEntryMeta,
   CacheEvictionStrategy,
   createLogger,
+  ErrorCode,
+  isAppweaverError,
   Memory
 } from '@appweaver/common';
 import { cacheConfig } from './cache-config';
@@ -75,7 +77,8 @@ export abstract class Cache extends CommonCache {
    * value while the memory is unavailable or failing, so callers keep working
    * without the cache, otherwise the error is thrown. Entries written before an
    * outage may miss invalidations made during it, so the whole cache is cleared
-   * once the memory is available again.
+   * once the memory is available again. A value no memory can store is thrown,
+   * the error of its caller and not an outage.
    *
    * @internal
    */
@@ -92,6 +95,9 @@ export abstract class Cache extends CommonCache {
     try {
       return await this.run(action);
     } catch (error) {
+      if (isAppweaverError(error) && error.is(ErrorCode.MemoryValueInvalid)) {
+        throw error;
+      }
       this.markUnavailable(error);
       return fallback;
     }

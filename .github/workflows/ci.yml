@@ -27,6 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      # The samples take their Prettier config from @appweaver/tooling, copied built to node_modules/@appweaver
+      - run: npm run build
       - run: npm run format:check
 
   lint:

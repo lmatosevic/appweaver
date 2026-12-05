@@ -32,7 +32,7 @@ export async function cachedToolCall<T>(
   const key = cacheService.buildCacheKey({
     baseKey: 'mcp',
     url: tool.name,
-    body: args as string,
+    body: args,
     modelName: tool.cache.modelName,
     relations: tool.cache.relations,
     authUser: user ?? undefined

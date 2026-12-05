@@ -1,8 +1,10 @@
 # Appweaver v3.0.0 Plan
 
-> **Status**: phases 0 to 7 done; phase 8 hardening done on `v3/phase-8-hardening`, the merge and the release left.
+> **Status**: phases 0 to 8 done and merged into `main`, F22 done after them; the release left.
 > **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of section 3. **Released since**: v2.10.1 (`main` at
 > `b57cfe1`), phase 1a.
+> **Revision 29**: F22 done: the memory stores plain JSON, `flatted` removed; the samples on `@appweaver/tooling` (section
+> 6, phase 8).
 > **Revision 28**: phase 8 hardening: the review of the stack and its fixes (section 6, phase 8).
 > **Revision 27**: phase 7 done (`v3/phase-7-docs`): V3-DOC-01, V3-DOC-02, V3-DOC-04 (run: the new skill adopted) and V3-DOC-05, with
 > phase 6 merged.
@@ -1715,7 +1717,14 @@ installed from the packed packages passing.
 | Docs                                | `exclude: true` replaced by `actions`, the `override` signature, the MIGRATION paths and install steps, `security.md` routes, the README links MIGRATION, `packages/tooling/README.md`                                                                                                                                                                                       |
 | Process                             | knip checks the package manifests (`fastify`, `ioredis` declared)                                                                                                                                                                                                                                                                                                            |
 
-Still open after phase 8: the MySQL `FULLTEXT` and PostgreSQL generated-column drift (B3), the policy of a related view on an included relation (only the related model's applies), F22, the docs site, the samples on `@appweaver/tooling`, the changelog of the reverted TypeScript 7.1 commits (to edit by hand at the release).
+F22 done after phase 8: both `Memory` drivers store plain JSON through `serializeMemoryValue` of `@appweaver/common`, a value JSON cannot hold failing with `MEMORY_VALUE_INVALID` (thrown by the cache too, never taken for an outage), and `flatted` removed. A cached response, already a string, costs the same; a 10 KB object reads in 33 µs instead of 467 µs and writes in 16 µs instead of 149 µs. `MIGRATION-v3.md` 15b.
+
+The samples on `@appweaver/tooling` after phase 8: their ESLint, Prettier, SWC and Jest setups and the dev
+dependencies of their tools replaced by the configs and the `@appweaver/tooling` dev dependency of a generated project, their
+`lint`, `format` and `test` scripts the `weaver` commands, the `Format` job of the CI building first. Their lockfiles get
+the package at the release, published for the first time (`tools/lock-samples.js`).
+
+Still open after phase 8: the MySQL `FULLTEXT` and PostgreSQL generated-column drift (B3), the policy of a related view on an included relation (only the related model's applies), the docs site, the changelog of the reverted TypeScript 7.1 commits (to edit by hand at the release).
 
 ---
 

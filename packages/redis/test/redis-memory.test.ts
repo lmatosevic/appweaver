@@ -184,8 +184,10 @@ describe('redis-memory', () => {
   });
 
   describe('get / set', () => {
-    test('stores and reads back a serialized value', async () => {
+    test('stores and reads back a value as plain JSON', async () => {
       expect(await redis.set('post', { id: 1, tags: ['a'] })).toBe(true);
+
+      expect(client.set).toHaveBeenCalledWith('post', '{"id":1,"tags":["a"]}');
 
       expect(await redis.get('post')).toEqual({ id: 1, tags: ['a'] });
       expect(await redis.get('missing')).toBeNull();
@@ -194,7 +196,7 @@ describe('redis-memory', () => {
     test('expires a value after the given TTL', async () => {
       await redis.set('post', 1, 5000);
 
-      expect(client.set).toHaveBeenCalledWith('post', '[1]', 'PX', 5000);
+      expect(client.set).toHaveBeenCalledWith('post', '1', 'PX', 5000);
     });
   });
 

@@ -1,11 +1,11 @@
 import { setTimeout } from 'node:timers/promises';
-import { parse, stringify } from 'flatted';
 import {
   ErrorCode,
   HealthCheckResult,
   Memory,
   uuidv4,
-  LockError
+  LockError,
+  serializeMemoryValue
 } from '@appweaver/common';
 import { memoryConfig } from './memory-config';
 
@@ -68,13 +68,13 @@ export class InMemory extends Memory {
       return null;
     }
 
-    return parse(entry.value) as T;
+    return JSON.parse(entry.value) as T;
   }
 
   public async set(key: string, value: any, ttl?: number): Promise<boolean> {
+    const jsonValue = serializeMemoryValue(key, value);
     this.sweepExpired();
 
-    const jsonValue = stringify(value);
     const expiresAt = ttl ? Date.now() + ttl : undefined;
 
     // Removed first, so its size is not counted twice and it moves to the end of the eviction order

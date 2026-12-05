@@ -289,6 +289,18 @@ describe('cache', () => {
       await expect(flakyCache.get('posts:1')).resolves.toBeNull();
     });
 
+    test('throws a value no memory can store, without clearing the cache', async () => {
+      await flakyCache.set('posts:1', { id: 1 });
+      const value: Record<string, unknown> = {};
+      value.self = value;
+
+      await expect(flakyCache.set('posts:2', value)).rejects.toMatchObject({
+        code: 'MEMORY_VALUE_INVALID'
+      });
+      await expect(flakyCache.get('posts:1')).resolves.toEqual({ id: 1 });
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
     test('logs the error only once per outage', async () => {
       flaky.available = false;
 

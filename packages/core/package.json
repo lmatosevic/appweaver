@@ -48,7 +48,6 @@
     "node": ">= 24.7"
   },
   "dependencies": {
-    "flatted": "3.4.2",
     "typebox": "1.4.7"
   },
   "devDependencies": {

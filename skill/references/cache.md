@@ -82,7 +82,9 @@ const keys = await cache.keys('session:*');
 
 The `Memory` provider the cache stores its entries in (`memory` or `redis`, injected with `inject(Memory)`) offers
 the same `get`, `set`, `has`, `delete`, `deleteMatching`, and `keys` methods, along with `sizeBytes(key)` and
-`lock(resource)`.
+`lock(resource)`. Both store a value as plain JSON: a `Date` is read back as its ISO string, and a value JSON cannot
+hold (a circular reference, a `BigInt`, `undefined`) fails with `MEMORY_VALUE_INVALID` naming its key, so turn an
+object graph into JSON (references into IDs) before storing it.
 
 ---
 

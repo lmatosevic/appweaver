@@ -44,15 +44,30 @@ describe('in-memory', () => {
       await expect(memory.get('key')).resolves.toEqual({ id: 1 });
     });
 
-    test('supports circular structures', async () => {
-      const value: any = { id: 1 };
-      value.self = value;
+    test('stores the value as plain JSON, counting its bytes', async () => {
+      const value = { id: 1, name: 'Žana', at: new Date(0) };
 
       await memory.set('key', value);
-      const stored = await memory.get<any>('key');
 
-      expect(stored.id).toBe(1);
-      expect(stored.self).toBe(stored);
+      await expect(memory.get('key')).resolves.toEqual({
+        id: 1,
+        name: 'Žana',
+        at: '1970-01-01T00:00:00.000Z'
+      });
+      await expect(memory.sizeBytes('key')).resolves.toBe(
+        Buffer.byteLength(JSON.stringify(value))
+      );
+    });
+
+    test('refuses a value JSON cannot hold, counting nothing for it', async () => {
+      const value: Record<string, unknown> = { id: 1 };
+      value.self = value;
+
+      await expect(memory.set('key', value)).rejects.toMatchObject({
+        code: 'MEMORY_VALUE_INVALID',
+        details: { key: 'key' }
+      });
+      await expect(memory.has('key')).resolves.toBe(false);
     });
 
     test('returns null for an unknown key', async () => {

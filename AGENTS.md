@@ -103,7 +103,8 @@ describe('Feature Verification', () => {
     interface from `packages/common` it implements. Never on plain functions, constants or types.
 - **Continuous integration**: the `CI` workflow (`.github/workflows/ci.yml`) runs on every pull request to `main`
   and every push to it, in `node:24` containers set up by `.github/actions/setup` (npm 12, `npm ci`):
-  `npm run format:check`, `npm run lint` (after `npm run build`, since the samples import the built packages),
+  `npm run format:check` and `npm run lint` (each after `npm run build`, since the samples import the built packages
+  and take their Prettier and ESLint configs from the built `@appweaver/tooling`),
   `npm run check:circular` and `npm run check:unused`, then `npm test`. The `Vulnerabilities` workflow
   (`.github/workflows/vulnerabilities.yml`) runs osv-scanner over the lockfiles of the monorepo and the samples every
   Monday and by hand, never on a pull request. The test job uploads the coverage to Codecov (the `CODECOV_TOKEN` secret),

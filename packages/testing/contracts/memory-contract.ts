@@ -38,6 +38,22 @@ export function testMemoryContract(
       await expect(memory.get('contract:missing')).resolves.toBeNull();
     });
 
+    test('refuses a value JSON cannot hold, keeping the stored one', async () => {
+      const circular: Record<string, unknown> = { id: 1 };
+      circular.self = circular;
+      await memory.set('contract:value', 'kept');
+
+      for (const value of [circular, { id: 1n }, undefined]) {
+        await expect(memory.set('contract:value', value)).rejects.toMatchObject(
+          {
+            code: 'MEMORY_VALUE_INVALID',
+            details: { key: 'contract:value' }
+          }
+        );
+      }
+      await expect(memory.get('contract:value')).resolves.toBe('kept');
+    });
+
     test('expires a value after its time to live', async () => {
       await memory.set('contract:ttl', 'value', 50);
 
