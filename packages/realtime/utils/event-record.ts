@@ -21,11 +21,12 @@ export async function subscriberRecord(
   record: unknown
 ): Promise<unknown> {
   const restrictions = new Map<string, Promise<Where | undefined>>();
-  const restrictionsOf = (model: string) => {
-    if (!restrictions.has(model)) {
-      restrictions.set(model, readRestrictions(model));
+  const restrictionsOf = (model: string, view?: string) => {
+    const key = view ? `${model}.${view}` : model;
+    if (!restrictions.has(key)) {
+      restrictions.set(key, readRestrictions(model, view));
     }
-    return restrictions.get(model)!;
+    return restrictions.get(key)!;
   };
   return projectRecord(
     modelName,
@@ -36,7 +37,7 @@ export async function subscriberRecord(
 async function restrict(
   modelName: string,
   record: unknown,
-  restrictionsOf: (model: string) => Promise<Where | undefined>,
+  restrictionsOf: (model: string, view?: string) => Promise<Where | undefined>,
   depth: number
 ): Promise<unknown> {
   const relations = injectModel(modelName, false)?.config?.relations;
@@ -47,7 +48,7 @@ async function restrict(
   const restricted: Where = { ...(record as Where) };
   for (const [key, relation] of Object.entries(relations)) {
     const related = capitalize(relation.model);
-    const where = await restrictionsOf(related);
+    const where = await restrictionsOf(related, relation.output?.view);
     if (where && relation.output?.count) {
       delete restricted[`${key}Count`];
     }
@@ -70,11 +71,14 @@ async function restrict(
   return restricted;
 }
 
-/** The read restrictions of a model for the current user, none when it has none. */
-async function readRestrictions(model: string): Promise<Where | undefined> {
+/** The read restrictions of a model, through a view of it when given, for the current user, none when it has none. */
+async function readRestrictions(
+  model: string,
+  view?: string
+): Promise<Where | undefined> {
   const service = injectService(model as never, false) as
-    | { inclusionRestrictions?: () => Promise<Where> }
+    | { inclusionRestrictions?: (view?: string) => Promise<Where> }
     | undefined;
-  const where = await service?.inclusionRestrictions?.();
+  const where = await service?.inclusionRestrictions?.(view);
   return where && Object.keys(where).length > 0 ? where : undefined;
 }

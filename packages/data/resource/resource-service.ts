@@ -88,7 +88,7 @@ import {
 } from './utils/aggregate-util';
 import { assertVersion } from './utils/version-util';
 import { isTruncatedTextSearch } from '../search/full-text-service';
-import { callModel, currentView, viewPolicy } from './view-scope';
+import { callModel, currentView, runInView, viewPolicy } from './view-scope';
 import { readModelOf } from './schemas/view-util';
 import {
   aggregateDialect,
@@ -1300,13 +1300,22 @@ export abstract class ResourceService<
   /**
    * Returns the read restrictions of a `query` of this model for the current
    * user, which the other models apply to the records of this model they
-   * include, or none when the call runs with internal access.
+   * include, or none when the call runs with internal access. Through a view,
+   * those of the policy of the view are added, as for a relation reading the
+   * model through it (`output.view`).
    *
+   * @param {string} [view] - The view the records are read through.
    * @return {Promise<Object>} The restrictions, in the native Prisma filter
    * syntax.
    */
-  public async inclusionRestrictions(): Promise<Record<string, any>> {
-    return (await this.applyReadRestrictions('query', {})) ?? {};
+  public async inclusionRestrictions(
+    view?: string
+  ): Promise<Record<string, any>> {
+    return runInView(
+      this._client.name,
+      view,
+      async () => (await this.applyReadRestrictions('query', {})) ?? {}
+    );
   }
 
   /**
@@ -2090,13 +2099,14 @@ function setDistances(resources: any[], distances: SpatialDistances): void {
   }
 }
 
-/** The read restrictions of a related model for the current user, those of its `query` action. */
+/** The read restrictions of a related model for the current user, those of its `query` action, through a view of it. */
 async function relatedRestrictions(
-  modelName: string
+  modelName: string,
+  view?: string
 ): Promise<Record<string, any> | undefined> {
   return (
     injectService(modelName, false) as ResourceService | undefined
-  )?.inclusionRestrictions?.();
+  )?.inclusionRestrictions?.(view);
 }
 
 /** The model delegate of a Prisma client, or of the client of a transaction, by its model key. */

@@ -83,6 +83,87 @@ describe('inclusion-util', () => {
       expect(spy).toHaveBeenCalledTimes(1);
     });
 
+    test('reads the restrictions of a relation through its view, apart from the model', async () => {
+      createModel(
+        {
+          name: 'User',
+          scalars: { active: { type: 'boolean' }, public: { type: 'boolean' } },
+          views: { public: { read: { omit: ['active'] } } }
+        },
+        true
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: {
+              model: 'User',
+              type: 'manyToOne',
+              required: false,
+              output: { type: 'always', view: 'public' }
+            },
+            editors: { model: 'User', type: 'manyToMany' },
+            reviewers: {
+              model: 'User',
+              type: 'manyToMany',
+              output: { type: 'always', view: 'public' }
+            }
+          }
+        },
+        true
+      );
+      linkModels();
+      const viewRestrictionsOf = jest.fn(
+        async (model: string, view?: string) =>
+          view
+            ? { AND: [{ active: true }, { public: true }] }
+            : { active: true }
+      );
+
+      const { include, restrictions } = await restrictInclusions(
+        { author: true, editors: true, reviewers: true },
+        'Post',
+        viewRestrictionsOf
+      );
+
+      expect(include).toEqual({
+        author: true,
+        editors: { where: { active: true } },
+        reviewers: { where: { AND: [{ active: true }, { public: true }] } }
+      });
+      expect([...restrictions.keys()].sort()).toEqual(['User', 'User.public']);
+      expect(viewRestrictionsOf).toHaveBeenCalledTimes(2);
+      expect(viewRestrictionsOf).toHaveBeenCalledWith('User', 'public');
+
+      // The single relation is hidden by the restrictions of its view
+      const records = [
+        { id: 1, author: { id: 4, active: true, public: false } }
+      ];
+      const visible = await hideRestrictedRelations(
+        records,
+        'Post',
+        restrictions,
+        jest.fn()
+      );
+      expect(visible[0].author).toBeNull();
+
+      // A relation filter matches the records of the view
+      await expect(
+        restrictRelationFilters(
+          { reviewers: { some: { id: 2 } } },
+          'Post',
+          viewRestrictionsOf
+        )
+      ).resolves.toEqual({
+        reviewers: {
+          some: {
+            AND: [{ id: 2 }, { AND: [{ active: true }, { public: true }] }]
+          }
+        }
+      });
+    });
+
     test('leaves a clause without restrictions as it is', async () => {
       const { include, restrictions } = await restrictInclusions(
         { notes: true, tags: true },

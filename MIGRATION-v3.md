@@ -675,6 +675,8 @@ the soft deleted records were left out, so a model including another one read pa
 relation matches only those records too, at every level of the filter (`author.posts._some.status: 'Draft'` no longer
 tells the drafts of an author apart).
 
+A relation reading through a view (`output.view`) applies the `readRestrictions` of the policy of that view too.
+
 **Who is affected**: clients reading a relation whose model has `readRestrictions`, i.e. the comments of a post an
 anonymous user cannot read, which now come with `post: null`, and clients filtering by such a relation.
 

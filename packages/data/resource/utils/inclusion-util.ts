@@ -9,11 +9,17 @@ import { matchesWhere } from './where-util';
 
 type Where = Record<string, any>;
 
-/** The read restrictions of the related models of an inclusion, by model name, the models without any left out. */
+/**
+ * The read restrictions of the related models of an inclusion, by the key of {@link restrictionKey} (the model name, or
+ * the model and the view a relation reads it through), the models without any left out.
+ */
 export type InclusionRestrictions = Map<string, Where>;
 
-/** Reads the read restrictions of a model for the current user, or none. */
-export type RestrictionsOf = (modelName: string) => Promise<Where | undefined>;
+/** Reads the read restrictions of a model, through a view of it when given, for the current user, or none. */
+export type RestrictionsOf = (
+  modelName: string,
+  view?: string
+) => Promise<Where | undefined>;
 
 /** Reads the ids of the records of a model matching a filter. */
 export type MatchingIds = (
@@ -39,17 +45,15 @@ export async function restrictInclusions(
 ): Promise<{ include: Where; restrictions: InclusionRestrictions }> {
   const restrictions: InclusionRestrictions = new Map();
   const read = new Map<string, Where | undefined>();
-  const restrictionOf = async (model: string) => {
-    if (!read.has(model)) {
-      const where = await restrictionsOf(model);
-      read.set(
-        model,
-        where && Object.keys(where).length > 0 ? where : undefined
-      );
+  const restrictionOf = async (model: string, view?: string) => {
+    const key = restrictionKey(model, view);
+    if (!read.has(key)) {
+      const where = await restrictionsOf(model, view);
+      read.set(key, where && Object.keys(where).length > 0 ? where : undefined);
     }
-    const where = read.get(model);
+    const where = read.get(key);
     if (where) {
-      restrictions.set(model, where);
+      restrictions.set(key, where);
     }
     return where;
   };
@@ -64,7 +68,7 @@ export async function restrictInclusions(
         continue;
       }
       const related = capitalize(relation.model);
-      const where = await restrictionOf(related);
+      const where = await restrictionOf(related, relation.output?.view);
       const nested = isPlainObject(value) ? (value as Where) : {};
       const next: Where = { ...nested };
       if (nested.include) {
@@ -84,7 +88,10 @@ export async function restrictInclusions(
       for (const [key, value] of Object.entries(counts)) {
         const relation = relations[key];
         const where = relation
-          ? await restrictionOf(capitalize(relation.model))
+          ? await restrictionOf(
+              capitalize(relation.model),
+              relation.output?.view
+            )
           : undefined;
         const current = isPlainObject(value)
           ? ((value as Where).where as Where | undefined)
@@ -120,16 +127,17 @@ export async function restrictRelationFilters(
   restrictionsOf: RestrictionsOf
 ): Promise<Where> {
   const read = new Map<string, Promise<Where | undefined>>();
-  const restrictionOf = (model: string) => {
-    if (!read.has(model)) {
+  const restrictionOf = (model: string, view?: string) => {
+    const key = restrictionKey(model, view);
+    if (!read.has(key)) {
       read.set(
-        model,
-        restrictionsOf(model).then((found) =>
+        key,
+        restrictionsOf(model, view).then((found) =>
           found && Object.keys(found).length > 0 ? found : undefined
         )
       );
     }
-    return read.get(model)!;
+    return read.get(key)!;
   };
   const and = (condition: unknown, restriction?: Where) =>
     restriction ? { AND: [condition, restriction] } : condition;
@@ -151,7 +159,7 @@ export async function restrictRelationFilters(
         restricted[key] = value;
       } else {
         const related = capitalize(relation.model);
-        const restriction = await restrictionOf(related);
+        const restriction = await restrictionOf(related, relation.output?.view);
         restricted[key] = isRelationArray(relation)
           ? await restrictList(value as Where, related, restriction)
           : await restrictSingle(value as Where, related, restriction);
@@ -247,10 +255,13 @@ export async function hideRestrictedRelations<T>(
   const hidden = new Map<object, Set<string>>();
   const hide = (parent: object, key: string) =>
     hidden.set(parent, (hidden.get(parent) ?? new Set()).add(key));
-  // The single relations the database decides, by related model
+  // The single relations the database decides, by the key of their restriction
   const pending = new Map<
     string,
-    Array<{ parent: Where; key: string; id: unknown }>
+    {
+      related: string;
+      entries: Array<{ parent: Where; key: string; id: unknown }>;
+    }
   >();
 
   const walk = (record: unknown, modelName: string) => {
@@ -269,16 +280,17 @@ export async function hideRestrictedRelations<T>(
       if (!isPlainObject(value)) {
         continue;
       }
-      const where = restrictions.get(related);
+      const restriction = restrictionKey(related, relation.output?.view);
+      const where = restrictions.get(restriction);
       const matched = where ? matchesWhere(value as Where, where) : true;
       if (matched === false) {
         hide(parent, key);
         continue;
       }
       if (matched === undefined) {
-        const list = pending.get(related) ?? [];
-        list.push({ parent, key, id: (value as Where).id });
-        pending.set(related, list);
+        const group = pending.get(restriction) ?? { related, entries: [] };
+        group.entries.push({ parent, key, id: (value as Where).id });
+        pending.set(restriction, group);
       }
       walk(value, related);
     }
@@ -286,12 +298,12 @@ export async function hideRestrictedRelations<T>(
 
   records.forEach((record) => walk(record, resourceName));
 
-  for (const [related, entries] of pending) {
+  for (const [restriction, { related, entries }] of pending) {
     const ids = [...new Set(entries.map((entry) => entry.id))];
     const allowed = new Set(
       (
         await matchingIds(uncapitalize(related), {
-          AND: [{ id: { in: ids } }, restrictions.get(related)!]
+          AND: [{ id: { in: ids } }, restrictions.get(restriction)!]
         })
       ).map((row) => row.id)
     );
@@ -325,4 +337,16 @@ export async function hideRestrictedRelations<T>(
     return copied ?? object;
   };
   return records.map((record) => copy(record) as T);
+}
+
+/**
+ * The key of the read restrictions of a related model in {@link InclusionRestrictions}: the model name, or the model
+ * and the view a relation reads it through, whose policy restricts it further.
+ *
+ * @param {string} modelName - The related model.
+ * @param {string} [view] - The view of the relation (`output.view`).
+ * @return {string} The key, i.e. `User` or `User.public`.
+ */
+function restrictionKey(modelName: string, view?: string): string {
+  return view ? `${modelName}.${view}` : modelName;
 }

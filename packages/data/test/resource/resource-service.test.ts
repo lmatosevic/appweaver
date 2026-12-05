@@ -156,6 +156,79 @@ describe('resource-service', () => {
       await expect(posts.find(1)).resolves.toMatchObject({ id: 1 });
     });
 
+    test('restricts a relation read through a view by the policy of the view', async () => {
+      createModel(
+        {
+          name: 'User',
+          scalars: { email: { type: 'string' }, active: { type: 'boolean' } },
+          views: { public: { read: { omit: ['email'] } } }
+        },
+        true
+      );
+      createModel(
+        {
+          name: 'Tag',
+          scalars: { name: { type: 'string' }, visible: { type: 'boolean' } },
+          views: { public: { read: { omit: ['name'] } } }
+        },
+        true
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: {
+              model: 'User',
+              type: 'manyToOne',
+              required: false,
+              output: { type: 'always', view: 'public' }
+            },
+            tags: {
+              model: 'Tag',
+              type: 'manyToMany',
+              output: { type: 'always', view: 'public', count: true }
+            }
+          }
+        },
+        true
+      );
+      linkModels();
+      createPolicy({
+        modelName: 'User',
+        view: 'public',
+        readRestrictions: () => ({ active: true })
+      });
+      createPolicy({
+        modelName: 'Tag',
+        view: 'public',
+        readRestrictions: () => ({ visible: true })
+      });
+      class ModelService extends ResourceService<any> {}
+      const users = new ModelService('User');
+      context.resource.services.set('User', users);
+      context.resource.services.set('Tag', new ModelService('Tag'));
+      const posts = new PostService();
+      db.setResult('Post', 'findMany', [
+        { id: 1, title: 'A', author: { id: 4, active: false }, tags: [] }
+      ]);
+      db.setResult('Post', 'count', 1);
+
+      const result = await posts.query({});
+
+      const include = db.lastQuery('findMany').args.include;
+      expect(JSON.stringify(include.tags)).toContain('{"visible":true}');
+      expect(include._count.select.tags).toEqual({
+        where: { visible: true }
+      });
+      expect(result.items[0].author).toBeNull();
+      // The model alone has no restrictions, its view adds the ones of its policy
+      await expect(users.inclusionRestrictions()).resolves.toEqual({});
+      await expect(users.inclusionRestrictions('public')).resolves.toEqual({
+        active: true
+      });
+    });
+
     test('keeps the write restrictions of the model over those of the view', async () => {
       createPolicy({
         modelName: 'Post',

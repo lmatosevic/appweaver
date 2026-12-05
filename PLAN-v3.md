@@ -3,6 +3,7 @@
 > **Status**: phases 0 to 8 done and merged into `main`, F22 done after them; the release left.
 > **Baseline**: v2.10.0 (`main` at `f26fc6b`), the measurements of section 3. **Released since**: v2.10.1 (`main` at
 > `b57cfe1`), phase 1a.
+> **Revision 30**: the policy of a related view applied to its included relations (section 6, phase 8).
 > **Revision 29**: F22 done: the memory stores plain JSON, `flatted` removed; the samples on `@appweaver/tooling` (section
 > 6, phase 8).
 > **Revision 28**: phase 8 hardening: the review of the stack and its fixes (section 6, phase 8).
@@ -1724,7 +1725,9 @@ dependencies of their tools replaced by the configs and the `@appweaver/tooling`
 `lint`, `format` and `test` scripts the `weaver` commands, the `Format` job of the CI building first. Their lockfiles get
 the package at the release, published for the first time (`tools/lock-samples.js`).
 
-Still open after phase 8: the MySQL `FULLTEXT` and PostgreSQL generated-column drift (B3), the policy of a related view on an included relation (only the related model's applies), the docs site, the changelog of the reverted TypeScript 7.1 commits (to edit by hand at the release).
+The policy of a related view after phase 8: a relation reading through a view (`output.view`) applies the `readRestrictions` of the view's policy beside the model's, in its include, count, single record, relation filters and realtime event records (the restrictions read per model and view, inside `runInView`).
+
+Still open after phase 8: the MySQL `FULLTEXT` and PostgreSQL generated-column drift (B3), left in v3 with the workarounds of `database.md` and `resources.md` and fixed with the move to Prisma 8 once it is stable (its migrations, planned from schema to schema, no longer drop the objects the schema does not describe; E14), the docs site, the changelog of the reverted TypeScript 7.1 commits (to edit by hand at the release).
 
 ---
 
