@@ -43,6 +43,30 @@ export class MemorySecurityStore extends SecurityStore {
     validateContent?: (value: T) => TokenValidationResult<T>
   ): Promise<T> {
     const tokenKey = this.tokenKey(token, purpose);
+    // A validation may count a failure into the data (a wrong code), so concurrent uses read and write it in turn
+    const lock = validateContent
+      ? await this._memory.lock(tokenKey, {
+          expireMs: 5000,
+          retryCount: 50,
+          retryDelay: 20
+        })
+      : undefined;
+    try {
+      return await this.consume(tokenKey, validateContent);
+    } finally {
+      await lock?.release();
+    }
+  }
+
+  /**
+   * Validates and removes a token, only the one of concurrent uses removing it getting its data.
+   *
+   * @internal
+   */
+  private async consume<T>(
+    tokenKey: string,
+    validateContent?: (value: T) => TokenValidationResult<T>
+  ): Promise<T> {
     const stored = await this._memory.get<StoredToken<T>>(tokenKey);
 
     if (stored === null) {

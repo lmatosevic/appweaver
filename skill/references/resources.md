@@ -761,6 +761,12 @@ const config = {
 | `image`                 | ImageConfig            | Image compression and resize settings. Only applies to image MIME types (excluding GIF).                                                                                                    |
 | `versions`              | false \| object        | Previous versions kept with `storage.versions.enabled`, `false` for none, `{ maxCount, maxAge }` overriding the config ([File versions](./storage.md#file-versions)).                       |
 
+The type of an upload is read from its first bytes, never taken from the client alone: a content whose signature
+contradicts its declared type (an HTML page or an SVG image declared `image/png`, a text declared `application/pdf`)
+is rejected with `FILE_UNSUPPORTED_TYPE`, a declared `application/octet-stream` takes the type of its content, and a
+type the content holds keeps its declared name (a Word document in its ZIP signature). The `mimeType` of the field is
+checked against that type. A content without a signature (a text, a JSON or CSV file) keeps its declared type.
+
 #### Available namePattern variables
 
 Default pattern is: `{name}-{hash}.{extension}`.

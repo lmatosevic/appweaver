@@ -14,7 +14,12 @@ import {
   resetContext,
   TelemetryRecorder
 } from '@appweaver/testing';
-import { availableTools, handleMcpMessage } from '../../server/mcp-server';
+import {
+  availableTools,
+  handleMcpMessage,
+  MCP_META_PROTOCOL_VERSION,
+  MCP_PROTOCOL_VERSIONS
+} from '../../server/mcp-server';
 import { createMcpTool } from '../../tools/create-tool';
 import { admin, user, usePosts } from '../fixtures/mcp-app';
 
@@ -63,6 +68,27 @@ describe('mcp-server', () => {
         jsonrpc: '2.0',
         id: 7,
         error: { code: -32601, message: 'Method not found: resources/list' }
+      });
+    });
+
+    test('serves a request of the protocol version of its _meta without initialize', async () => {
+      const meta = (version: string) => ({
+        _meta: { [MCP_META_PROTOCOL_VERSION]: version }
+      });
+
+      await expect(send('ping', meta('2026-07-28'))).resolves.toEqual({
+        jsonrpc: '2.0',
+        id: 7,
+        result: {}
+      });
+      await expect(send('tools/list', meta('2000-01-01'))).resolves.toEqual({
+        jsonrpc: '2.0',
+        id: 7,
+        error: {
+          code: -32602,
+          message: 'Unsupported protocol version: "2000-01-01"',
+          data: { supported: MCP_PROTOCOL_VERSIONS, requested: '2000-01-01' }
+        }
       });
     });
 

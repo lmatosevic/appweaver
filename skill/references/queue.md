@@ -184,6 +184,10 @@ const report = await results.wait((jobId) =>
 );
 ```
 
+A caller waits `queue.waitTimeout` (30 s) at most, its `timeout` option replacing it, for the subscription to the
+results and the result together: beyond it the call fails with `QUEUE_JOB_TIMEOUT` (`504`), the job left to run, and a
+subscription that never came is attempted again by the next call.
+
 ---
 
 ## `QueueJob` shape

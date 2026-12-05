@@ -6,7 +6,11 @@ import { apiKeyConfig } from '@appweaver/data/config';
 import { authErrorCodes, registerRoute, Router } from '@appweaver/web';
 import { mcpConfig, mcpOAuth2Config } from '../config';
 import { resourceMetadataUrl, routePath } from '../oauth/oauth-util';
-import { handleMcpMessage } from '../server/mcp-server';
+import {
+  handleMcpMessage,
+  isSupportedVersion,
+  MCP_PROTOCOL_VERSIONS
+} from '../server/mcp-server';
 import { registerOAuthRoutes } from './oauth-routes';
 
 /**
@@ -48,10 +52,23 @@ export function registerMcpRoutes(): void {
         (async (request: FastifyRequest, reply: FastifyReply) => {
           const controller = new AbortController();
           request.raw.once('close', () => controller.abort());
+          const version = request.headers['mcp-protocol-version'];
+          if (typeof version === 'string' && !isSupportedVersion(version)) {
+            return reply.code(400).send({
+              jsonrpc: '2.0',
+              id: null,
+              error: {
+                code: -32600,
+                message: `Unsupported protocol version: ${version}`,
+                data: { supported: MCP_PROTOCOL_VERSIONS, requested: version }
+              }
+            });
+          }
           const response = await handleMcpMessage(
             request.body,
             currentAuthUser() ?? null,
-            controller.signal
+            controller.signal,
+            version as string | undefined
           );
           return response ? response : reply.code(202).send();
         }) as never

@@ -163,7 +163,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `RESOURCE_INVALID_AGGREGATE`                | 400    | Invalid aggregation                      |
 | `RESOURCE_INVALID_CURSOR`                   | 400    | Invalid pagination cursor                |
 | `RESOURCE_OFFSET_TOO_LARGE`                 | 400    | Page offset too large                    |
-| `RESOURCE_PRECONDITION_FAILED` | 412 | Resource changed since it was read |
+| `RESOURCE_PRECONDITION_FAILED`              | 412    | Resource changed since it was read       |
 | `RESOURCE_INVALID_QUERY_PARAMETER`          | 400    | Invalid query parameter                  |
 | `RESOURCE_INVALID_RELATION`                 | 400    | Invalid relation                         |
 | `RESOURCE_DELETE_RESTRICTED`                | 409    | Delete restricted                        |
@@ -230,6 +230,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `EXPORT_FAILED`                             | 500    | Export failed                            |
 | `QUEUE_CLOSED`                              | 503    | Queue closed                             |
 | `QUEUE_UNAVAILABLE`                         | 503    | Queue unavailable                        |
+| `QUEUE_JOB_TIMEOUT`                         | 504    | Queue job timed out                      |
 | `MAILER_SEND_FAILED`                        | 502    | Email sending failed                     |
 | `MAILER_SENDER_MISSING`                     | 500    | Email sender missing                     |
 | `SMS_SEND_FAILED`                           | 502    | SMS sending failed                       |

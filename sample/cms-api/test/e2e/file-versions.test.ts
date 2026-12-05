@@ -65,7 +65,8 @@ describe('File versions', () => {
     name: 'galleryImages',
     fileName: `${value}.gif`,
     type: 'image/gif',
-    value
+    // The signature of a GIF, the type of an upload being read from its content
+    value: `GIF89a${value}`
   });
 
   const download = (url: string) =>
@@ -146,6 +147,25 @@ describe('File versions', () => {
       const missing = await download(`${second.url}?version=3`);
       expect(missing.statusCode).toBe(404);
       expect(missing.json().code).toBe('FILE_VERSION_NOT_FOUND');
+    });
+
+    test('keeps a unicode file name, served under its UTF-8 name', async () => {
+      const comment = await seedComment();
+      const name = 'résumé 日本.txt';
+
+      const uploaded = (
+        await upload(`comments/${comment.id}`, [
+          { name: 'attachment', fileName: name, value: 'unicode' }
+        ])
+      ).json().attachment;
+      const served = await download(uploaded.url);
+
+      expect(uploaded.originalName).toBe(name);
+      expect(served.body).toBe('unicode');
+      // The stored name, with its hash, in UTF-8 and with an ASCII fallback
+      expect(served.headers['content-disposition']).toMatch(
+        /^inline; filename="resume __-\w+\.txt"; filename\*=UTF-8''r%C3%A9sum%C3%A9%20%E6%97%A5%E6%9C%AC-\w+\.txt$/
+      );
     });
 
     test('lists the versions of a file, newest first', async () => {
@@ -285,7 +305,9 @@ describe('File versions', () => {
       expect(found.galleryImages.map((file: any) => file.name).sort()).toEqual(
         [b.name, replaced.name].sort()
       );
-      expect((await download(`${replaced.url}?version=1`)).body).toBe('a1');
+      expect((await download(`${replaced.url}?version=1`)).body).toBe(
+        'GIF89aa1'
+      );
     });
 
     test('deleting the latest version links the previous one again', async () => {
@@ -323,7 +345,7 @@ describe('File versions', () => {
       expect(found.galleryImages.map((file: any) => file.name)).toEqual([
         first.name
       ]);
-      expect((await download(first.url)).body).toBe('a1');
+      expect((await download(first.url)).body).toBe('GIF89aa1');
     });
 
     test('a failed upload restores the files it replaced', async () => {
@@ -346,7 +368,7 @@ describe('File versions', () => {
       expect(found.galleryImages).toMatchObject([
         { name: first.name, version: 1, supersededAt: null }
       ]);
-      expect((await download(first.url)).body).toBe('a1');
+      expect((await download(first.url)).body).toBe('GIF89aa1');
     });
 
     test('keeps at most the max count of versions', async () => {
@@ -370,7 +392,9 @@ describe('File versions', () => {
         posts.client
       );
       expect(versions.map((file) => file.version)).toEqual([5, 4, 3]);
-      expect((await download(`${current.url}?version=3`)).body).toBe('v3');
+      expect((await download(`${current.url}?version=3`)).body).toBe(
+        'GIF89av3'
+      );
       expect((await download(`${current.url}?version=2`)).statusCode).toBe(404);
     });
   });

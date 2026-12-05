@@ -34,7 +34,7 @@ startup.
 | [15. Cache scopes](#15-cache-scopes)                                                                                 | V3-WEB-01                  | `cache` of the routes                       | done    |
 | [16. Forced 2FA](#16-forced-2fa)                                                                                     | V3-WEB-02                  | `forced` of the 2FA config                  | done    |
 | [16b. Remembered devices](#16b-remembered-devices)                                                                   | V3-WEB-03                  | Applications with 2FA                       | done    |
-| [17. Generated client](#17-generated-client)                                                                         | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output             | pending |
+| [17. Generated client](#17-generated-client)                                                                         | V3-CLIENT-01, V3-CLIENT-03 | `weaver-client generate` output             | done    |
 | [18. OAuth2 sign-in and unverified emails](#18-oauth2-sign-in-and-unverified-emails)                                 | V3-SEC-05                  | OAuth2 providers                            | done    |
 | [19. Changes already released in 2.10.1](#19-changes-already-released-in-2101)                                       | V3-SEC-01..04              | Filters, body size, CSV export              | done    |
 | [20. Smaller API changes](#20-smaller-api-changes)                                                                   | per CR                     | The utilities named                         | done    |
@@ -629,8 +629,26 @@ devices (`security.account.twoFactor.rememberDevice`, off by default), a relatio
 
 ## 17. Generated client
 
-_pending_ (V3-CLIENT-01, V3-CLIENT-03, D19): the types in their own file by default (`client.types.ts`), the per-model
-aliases derived from generic types, doc comments opt-in (`--comments`).
+**What changed** (V3-CLIENT-01..03, D19): `weaver-client generate` writes the types into their own file by default
+(`client.ts` and `client.types.ts`), the client re-exporting them. The types have no doc comments unless `--comments`.
+`paths` holds the custom routes only, the module and resource routes keeping their error codes in `routeErrors`. The
+types of a resource equal to another one are derived from it (`PostUpdate = Partial<PostCreate>`,
+`PostMultiple = Omit<PostSingle, 'comments'>`). A resource module type holds only the kinds of types its resource has
+(no `never` entries), and a resource client lists its used operations (`{ only: [...] }`) when shorter than the omitted
+ones, the file and time series operations of a model without them left out by the library. The movies sample client
+went from 7,425 to under 2,300 lines.
+
+**Who is affected**: every project committing a generated client, and code reading the types of a module or resource
+route from `paths` (`paths['/api/posts/{id}']['get']`).
+
+**Before**: one file with every route in `paths` and the doc comments.
+
+**After**: two files without comments; `RouteErrorCode` and `client.isRouteError` type every route as before.
+
+**Steps**: regenerate the client; import the types from the client file (it re-exports them) or from
+`client.types.ts`; for a single file, pass the output path as `--types-path` too; add `--comments` to keep the doc
+comments; read a request or response type by its name (`PostCreate`) or from the module type
+(`PostResourceModuleType['create']`) instead of `paths`.
 
 ## 18. OAuth2 sign-in and unverified emails
 
@@ -674,6 +692,12 @@ Released in 2.10.1 (phase 1a); listed here for a project upgrading from an older
 - **Response compression** (V3-WEB-04, D24): the responses of 1 KB and more are compressed with `zstd` or `gzip` when
   the client accepts it (`server.compression`). Set `server.compression.enabled: false` when a reverse proxy or a CDN
   compresses them already, or `compress: false` on a route sending a body a client reads as it comes.
+
+- **The type of an upload** (V3-DATA-10, F53): read from its first bytes. A file whose content contradicts its
+  declared type is rejected with `FILE_UNSUPPORTED_TYPE` (a test uploading a text named `image.png` sends the bytes of
+  a real image), and a declared `application/octet-stream` is stored with the type of its content.
+- **`QUEUE_JOB_TIMEOUT`** (V3-CORE-01): `sendSmsAndWait`, `sendEmailAndWait` and `generateQueued` fail after
+  `queue.waitTimeout` (30 s) instead of waiting forever.
 
 ## 20b. Array environment variables
 

@@ -305,6 +305,7 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
 
   [ErrorCode.QueueClosed]: { status: 503, title: 'Queue closed' },
   [ErrorCode.QueueUnavailable]: { status: 503, title: 'Queue unavailable' },
+  [ErrorCode.QueueJobTimeout]: { status: 504, title: 'Queue job timed out' },
 
   [ErrorCode.MailerSendFailed]: { status: 502, title: 'Email sending failed' },
   [ErrorCode.MailerSenderMissing]: {

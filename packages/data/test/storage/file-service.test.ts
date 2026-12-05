@@ -90,13 +90,51 @@ describe('file-service', () => {
   });
 
   describe('saveBuffer', () => {
+    test('rejects a content contradicting its declared type, an HTML page named a PDF', async () => {
+      await expect(
+        service.saveBuffer(
+          'avatar',
+          {
+            name: 'avatar.pdf',
+            mimeType: 'application/pdf',
+            data: Buffer.from('<html><script>alert(1)</script>')
+          },
+          resource,
+          client
+        )
+      ).rejects.toMatchObject({
+        code: ErrorCode.FileUnsupportedType,
+        details: { mimeType: 'application/pdf' }
+      });
+      expect(storage.store).not.toHaveBeenCalled();
+    });
+
+    test('stores a declared octet stream with the type of its content', async () => {
+      await service.saveBuffer(
+        'avatar',
+        {
+          name: 'avatar.bin',
+          mimeType: 'application/octet-stream',
+          data: Buffer.from('%PDF-avatar content')
+        },
+        resource,
+        client
+      );
+
+      expect(storage.store).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        { contentType: 'application/pdf' }
+      );
+    });
+
     test('stores the buffer and links the file to the resource field', async () => {
       const file = await service.saveBuffer(
         'avatar',
         {
           name: 'avatar.pdf',
           mimeType: 'application/pdf',
-          data: Buffer.from('avatar content')
+          data: Buffer.from('%PDF-avatar content')
         },
         resource,
         client
@@ -116,7 +154,7 @@ describe('file-service', () => {
               create: expect.objectContaining({
                 originalName: 'avatar.pdf',
                 mimeType: 'application/pdf',
-                sizeBytes: 14,
+                sizeBytes: 19,
                 resourceField: 'avatar',
                 resourceName: 'User',
                 resourceId: '1'
@@ -128,7 +166,7 @@ describe('file-service', () => {
 
       // The bytes written to storage, counted while they are streamed there
       expect(file).toMatchObject({
-        sizeBytes: 14,
+        sizeBytes: 19,
         checksum: expect.any(String),
         url: expect.stringContaining('/avatar-')
       });
@@ -149,7 +187,7 @@ describe('file-service', () => {
             name: 'avatar.pdf',
             mimeType: 'application/pdf',
             size: 100,
-            data: Buffer.from('tiny')
+            data: Buffer.from('%PDF-')
           },
           resource,
           client
@@ -173,7 +211,7 @@ describe('file-service', () => {
         {
           name: 'avatar.pdf',
           mimeType: 'application/pdf',
-          data: Buffer.from('avatar content')
+          data: Buffer.from('%PDF-avatar content')
         },
         resource,
         client
@@ -193,7 +231,7 @@ describe('file-service', () => {
           {
             name: 'avatar.pdf',
             mimeType: 'application/pdf',
-            data: Buffer.from('avatar content')
+            data: Buffer.from('%PDF-avatar content')
           },
           resource,
           client
@@ -210,7 +248,7 @@ describe('file-service', () => {
           {
             name: 'avatar.txt',
             mimeType: 'text/plain',
-            data: Buffer.from('avatar content')
+            data: Buffer.from('%PDF-avatar content')
           },
           resource,
           client
@@ -234,7 +272,7 @@ describe('file-service', () => {
           {
             name: 'avatar.pdf',
             mimeType: 'application/pdf',
-            data: Buffer.from('avatar content')
+            data: Buffer.from('%PDF-avatar content')
           },
           resource,
           client
@@ -254,7 +292,7 @@ describe('file-service', () => {
           {
             name: 'avatar.pdf',
             mimeType: 'application/pdf',
-            data: Buffer.from('avatar content')
+            data: Buffer.from('%PDF-avatar content')
           },
           resource,
           client

@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 
-process.env.WEAVER_CLI = 'true';
+// The framework logs stay silent behind the output of a command, except for a task run with the application, which
+// logs like it (a task run by a cron job of Kubernetes leaves its logs)
+const [command, task] = process.argv.slice(2);
+if (
+  !((command === 'run' || command === 'r') && task && !task.startsWith('-'))
+) {
+  process.env.WEAVER_CLI = 'true';
+}
 
 import { spawnSync } from 'node:child_process';
 import { Runtime, appConfig } from '@appweaver/common';

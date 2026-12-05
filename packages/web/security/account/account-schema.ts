@@ -134,6 +134,7 @@ export const sendEmailVerificationSchema = {
       ErrorCode.AccountEmailAlreadyVerified,
       ErrorCode.AuthInvalidRedirectUrl,
       ErrorCode.QueueUnavailable,
+      ErrorCode.QueueJobTimeout,
       ErrorCode.MemoryUnavailable
     )
   },
@@ -192,6 +193,7 @@ export const sendResetPasswordSchema = {
       ErrorCode.AccountFeatureUnavailable,
       ErrorCode.AuthInvalidRedirectUrl,
       ErrorCode.QueueUnavailable,
+      ErrorCode.QueueJobTimeout,
       ErrorCode.MemoryUnavailable
     )
   },

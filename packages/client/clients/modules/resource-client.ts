@@ -1,18 +1,13 @@
 import { BaseModule, RequestOptions } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { FileDataResponse } from '../responses';
-import { RESOURCE_OPERATIONS, RESOURCE_TYPES } from '../../constants';
+import {
+  RESOURCE_FILE_OPERATIONS,
+  RESOURCE_OPERATIONS,
+  RESOURCE_SERIES_OPERATIONS,
+  RESOURCE_TYPES
+} from '../../constants';
 import { BulkItem, BulkResponse, ResourceId } from '../../types';
-
-/** The resource types added after the first release, optional so that a client generated before them still compiles. */
-type OptionalResourceTypes =
-  | 'replace'
-  | 'fileVersionDelete'
-  | 'seriesWrite'
-  | 'seriesBulkWrite'
-  | 'seriesQuery'
-  | 'seriesPoints'
-  | 'seriesBulkPoints';
 
 /** A file uploaded as a new version of a current file of its field, named by `replace`. */
 export type FileReplace = {
@@ -73,11 +68,52 @@ export type SeriesWriteOptions = RequestOptions & {
   direct?: boolean;
 };
 
-export type ResourceType = Record<
-  Exclude<(typeof RESOURCE_TYPES)[number], OptionalResourceTypes>,
-  unknown
-> &
-  Partial<Record<OptionalResourceTypes, unknown>>;
+/** The types of a resource by kind, a kind its model does not have left out (or `never`, as older clients set it). */
+export type ResourceType = { single: unknown } & Partial<
+  Record<Exclude<(typeof RESOURCE_TYPES)[number], 'single'>, unknown>
+>;
+
+/** Whether a resource has a type of a kind, neither left out nor `never`. */
+type HasType<Resource, Kind extends string> = Kind extends keyof Resource
+  ? [NonNullable<Resource[Kind]>] extends [never]
+    ? false
+    : true
+  : false;
+
+type FileOperations = (typeof RESOURCE_FILE_OPERATIONS)[number];
+
+type SeriesOperations = (typeof RESOURCE_SERIES_OPERATIONS)[number];
+
+/** The operations a resource cannot have: those of the files or the time series its model does not declare. */
+export type InapplicableOperations<Resource> =
+  | (HasType<Resource, 'files'> extends true ? never : FileOperations)
+  | (HasType<Resource, 'seriesQuery'> extends true ? never : SeriesOperations);
+
+/** The operations of a resource client: the omitted ones, or the used ones only (`{ only: [...] }`). */
+export type ResourceOperationSelection =
+  | readonly (keyof ResourceInterface)[]
+  | { only: readonly (keyof ResourceInterface)[] };
+
+/** The operations a selection leaves out. */
+export type OmittedOperations<Selection extends ResourceOperationSelection> =
+  Selection extends { only: readonly (infer Used)[] }
+    ? Exclude<keyof ResourceInterface, Used>
+    : Selection extends readonly (infer Omitted)[]
+      ? Omitted
+      : never;
+
+/** A resource client without the operations its selection leaves out or its resource cannot have. */
+export type SelectedResourceClient<
+  Resource extends ResourceType,
+  Selection extends ResourceOperationSelection = []
+> = [OmittedOperations<Selection> | InapplicableOperations<Resource>] extends [
+  never
+]
+  ? ResourceClient<Resource>
+  : Omit<
+      ResourceClient<Resource>,
+      OmittedOperations<Selection> | InapplicableOperations<Resource>
+    >;
 
 /** The response of a bulk request: the records by default, or the {@link BulkResponse} of a server configured to
  * return only their count (`RESOURCE_BULK_RETURN_RECORDS`, or the `returnRecords` option of the route). */

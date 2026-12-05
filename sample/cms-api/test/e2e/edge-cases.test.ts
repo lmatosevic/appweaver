@@ -258,6 +258,22 @@ describe('Edge cases', () => {
       ).toBe(403);
     });
 
+    test('keeps a user whose role is deleted, without the role', async () => {
+      const { id, auth } = await signIn('edge-deleted-role@example.com', [
+        'Admin',
+        'EdgeDeleted'
+      ]);
+
+      await inject<any>(Database)
+        .client()
+        .role.delete({ where: { name: 'EdgeDeleted' } });
+
+      const me = await request('GET', '/auth/me', undefined, auth);
+      expect(me.status).toBe(200);
+      const user = await users.find(id, { include: { roles: true } });
+      expect(user.roles.map((role: any) => role.name)).toEqual(['Admin']);
+    });
+
     test('rejects the token of a disabled user', async () => {
       const { id, auth } = await signIn('edge-disabled@example.com');
 

@@ -1020,7 +1020,8 @@ order of their keys, so a `TaskError` rejects an integer key, a required argumen
 `default`, and a variadic one before the last.
 
 The application is created without starting it, its server, health listener and scheduled jobs forced off, and is
-started only once the arguments parse. The command exits with the number the task returns (`0` otherwise, `1` when it
+started only once the arguments parse. A task logs like the application, the other commands keep the framework
+logs silent (`WEAVER_CLI`, set by `weaver.ts`). The command exits with the number the task returns (`0` otherwise, `1` when it
 throws).
 
 ---
@@ -1216,12 +1217,19 @@ weaver-client generate <schema-path> [options]
 |----------------------------|----------------------------------------------------------------------------------------------|---------------------------|
 | `--types-only`             | Generate TypeScript types only, skip client class generation                                 | false                     |
 | `--client-only`            | Generate the client class only, skip TypeScript types generation                             | false                     |
-| `-o, --output-path <path>` | Output path for both types and client (used when `--types-path`/`--client-path` are omitted) | `./generated/client.ts`   |
-| `--types-path <path>`      | Output path for generated TypeScript types only                                              | same as `--output-path`   |
+| `-o, --output-path <path>` | Output path of the client (and of the types with `--types-only`)                             | `./generated/client.ts`   |
+| `--types-path <path>`      | Output path of the types, the output path for a single file                                  | `<output>.types.ts`       |
 | `--client-path <path>`     | Output path for generated client class only                                                  | same as `--output-path`   |
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
 | `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
+| `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
+
+The client and its types are written to two files by default (`client.ts`, `client.types.ts`), the client re-exporting
+the types. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`; the types
+of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single, ...>`, `utils/derive-util.ts`);
+a resource client lists its omitted or its used operations (`{ only: [...] }`), whichever is shorter, and the file and
+time series operations of a model without them are left out by `InapplicableOperations` of the runtime.
 
 **Example:**
 

@@ -81,6 +81,23 @@ export const RESOURCE_OPERATIONS = {
   deleteSeries: 'post'
 } as const;
 
+/** The operations of the files of a resource, which a model without files cannot have. */
+export const RESOURCE_FILE_OPERATIONS = [
+  'uploadFiles',
+  'deleteFiles',
+  'fileVersions',
+  'deleteFileVersions'
+] as const;
+
+/** The operations of the time series of a resource, which a model without series cannot have. */
+export const RESOURCE_SERIES_OPERATIONS = [
+  'writeSeries',
+  'writeManySeries',
+  'querySeries',
+  'queryManySeries',
+  'deleteSeries'
+] as const;
+
 /** Expected type keys for a resource used for type inference. */
 export const RESOURCE_TYPES = [
   'single',

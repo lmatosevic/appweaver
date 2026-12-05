@@ -578,6 +578,21 @@
               ],
               "default": "fixed"
             },
+            "waitTimeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1,
+              "default": 30000
+            },
             "provider": {
               "type": "string",
               "default": "auto"

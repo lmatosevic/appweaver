@@ -908,28 +908,22 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 
 ### Job queue (QUEUE\_\*)
 
-| Property                     | Type      | Default   | Description                                                                                                   |
-|------------------------------|-----------|-----------|---------------------------------------------------------------------------------------------------------------|
-| `QUEUE_KEEP_COMPLETED_COUNT` | integer   | `0`       | Number of completed jobs to retain in the queue.                                                              |
-| `QUEUE_KEEP_COMPLETED`       | duration? | -         | How long the completed jobs are kept, milliseconds or a duration string (`'1h'`). Unlimited when unset.       |
-| `QUEUE_KEEP_FAILED_COUNT`    | integer   | `50`      | Number of failed jobs to retain in the queue.                                                                 |
-| `QUEUE_KEEP_FAILED`          | duration? | -         | How long the failed jobs are kept, milliseconds or a duration string (`'7d'`). Unlimited when unset.          |
-| `QUEUE_RETRY_ATTEMPTS`       | integer   | `3`       | Number of retry attempts for failed jobs.                                                                     |
-| `QUEUE_RETRY_BACKOFF`        | duration  | `3000`    | Initial backoff delay between retries, milliseconds or a duration string.                                     |
-| `QUEUE_RETRY_BACKOFF_TYPE`   | enum      | `'fixed'` | Retry backoff type. Values: `fixed`, `exponential`.                                                           |
-| `QUEUE_PROVIDER`             | string    | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path. |
-
-### Maintenance (MAINTENANCE\_\*)
-
-The jobs deleting the expired data (see the [maintenance jobs](./modules.md#maintenance-jobs)), each run once per
-cluster on its schedule.
-
-| Property                 | Type     | Default | Description                                                                                                                                                                              |
-|--------------------------|----------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `MAINTENANCE_ENABLED`    | boolean  | `true`  | Run the maintenance jobs on their schedule in this instance, `false` for the instances leaving them to another one or to `weaver run maintenance`.                                       |
-| `MAINTENANCE_BATCH_SIZE` | integer  | `1000`  | The most records a delete of a job removes at once, so a purge never holds a long lock.                                                                                                  |
-| `MAINTENANCE_LOCK_TTL`   | duration | `'1h'`  | How long a run holds the lock keeping the other instances from running the job, released when it ends.                                                                                   |
-| `MAINTENANCE_JOBS`       | record   | `{}`    | The `schedule` (an interval, or a cron expression needing the `Scheduler`) and the `enabled` switch of each job by its name, i.e. `MAINTENANCE_JOBS_AUDIT_RETENTION_SCHEDULE=0 3 * * *`. |
+| Property                     | Type      | Default   | Description                                                                                                                                                                              |
+|------------------------------|-----------|-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `QUEUE_KEEP_COMPLETED_COUNT` | integer   | `0`       | Number of completed jobs to retain in the queue.                                                                                                                                         |
+| `QUEUE_KEEP_COMPLETED`       | duration? | -         | How long the completed jobs are kept, milliseconds or a duration string (`'1h'`). Unlimited when unset.                                                                                  |
+| `QUEUE_KEEP_FAILED_COUNT`    | integer   | `50`      | Number of failed jobs to retain in the queue.                                                                                                                                            |
+| `QUEUE_KEEP_FAILED`          | duration? | -         | How long the failed jobs are kept, milliseconds or a duration string (`'7d'`). Unlimited when unset.                                                                                     |
+| `QUEUE_RETRY_ATTEMPTS`       | integer   | `3`       | Number of retry attempts for failed jobs.                                                                                                                                                |
+| `QUEUE_RETRY_BACKOFF`        | duration  | `3000`    | Initial backoff delay between retries, milliseconds or a duration string.                                                                                                                |
+| `QUEUE_RETRY_BACKOFF_TYPE`   | enum      | `'fixed'` | Retry backoff type. Values: `fixed`, `exponential`.                                                                                                                                      |
+| `QUEUE_WAIT_TIMEOUT`         | duration  | `30000`   | How long a caller waits for the result of a job it sent, i.e. a text message sent with `sendAndWait`, before it fails with `QUEUE_JOB_TIMEOUT`, milliseconds or a duration string.       |
+| `QUEUE_PROVIDER`             | string    | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path.                                                                            |
+| Property                     | Type      | Default   | Description                                                                                                                                                                              |
+| `MAINTENANCE_ENABLED`        | boolean   | `true`    | Run the maintenance jobs on their schedule in this instance, `false` for the instances leaving them to another one or to `weaver run maintenance`.                                       |
+| `MAINTENANCE_BATCH_SIZE`     | integer   | `1000`    | The most records a delete of a job removes at once, so a purge never holds a long lock.                                                                                                  |
+| `MAINTENANCE_LOCK_TTL`       | duration  | `'1h'`    | How long a run holds the lock keeping the other instances from running the job, released when it ends.                                                                                   |
+| `MAINTENANCE_JOBS`           | record    | `{}`      | The `schedule` (an interval, or a cron expression needing the `Scheduler`) and the `enabled` switch of each job by its name, i.e. `MAINTENANCE_JOBS_AUDIT_RETENTION_SCHEDULE=0 3 * * *`. |
 
 ### Scheduler (SCHEDULER\_\*)
 
