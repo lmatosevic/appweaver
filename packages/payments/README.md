@@ -97,6 +97,10 @@ The gateway of a payment is the one it names, else the one `setPaymentGatewayRes
 `payments.routes` (the REST routes, off by default), `payments.subscriptions` (grace period, proration) and
 `payments.emails` (a switch per email).
 
+An application taking one-time payments only sets `payments.subscriptions.enabled: false` before its first
+`weaver generate`: the plan, subscription and invoice models then get no tables, the `SubscriptionsService` fails
+with `PAYMENT_SUBSCRIPTIONS_DISABLED`, and the routes and webhook events of the subscriptions are left out.
+
 Point the webhook endpoint of each account to `https://<host>/payments/webhooks/<gateway>`, i.e.
 `/payments/webhooks/stripe` and `/payments/webhooks/stripeUs` above. The route is always registered, verifies the
 signature against the `webhookSecret` of its gateway, and answers once the event is stored.

@@ -59,7 +59,8 @@ export type ChangePlanOptions = {
 /**
  * The recurring payments: the plans, synchronized from the recurring prices of the gateways, and the subscriptions
  * of the users to them. The gateway renews a subscription and retries a failed renewal on its own; its webhooks
- * move the records, announced as `subscription.*` and `invoice.*` events.
+ * move the records, announced as `subscription.*` and `invoice.*` events. With `payments.subscriptions.enabled` off
+ * every call but `createPortalSession` fails with `PAYMENT_SUBSCRIPTIONS_DISABLED`.
  *
  * @example
  * const subscriptions = inject(SubscriptionsService);
@@ -88,8 +89,11 @@ export class SubscriptionsService {
    *
    * @param {string} [gateway] - The name of the gateway. Default: every gateway with prices.
    * @return {Promise<PaymentPlanRecord[]>} The plans of the gateways read.
+   * @throws {PaymentError} `PAYMENT_SUBSCRIPTIONS_DISABLED` with `payments.subscriptions.enabled` off, as every
+   * method reading or writing a plan, a subscription or an invoice.
    */
   public async syncPlans(gateway?: string): Promise<PaymentPlanRecord[]> {
+    this.enabled();
     const plans: PaymentPlanRecord[] = [];
     for (const provider of gateway ? [gateway] : this._registry.names()) {
       const driver = await this._registry.gateway(provider);
@@ -137,7 +141,8 @@ export class SubscriptionsService {
    * @param {string} [gateway] - The name of a gateway. Default: the plans of every gateway.
    * @return {Promise<PaymentPlanRecord[]>} The active plans, the cheapest first.
    */
-  public listPlans(gateway?: string): Promise<PaymentPlanRecord[]> {
+  public async listPlans(gateway?: string): Promise<PaymentPlanRecord[]> {
+    this.enabled();
     return this._store.plans.list(
       { active: true, ...(gateway ? { provider: gateway } : {}) },
       { orderBy: { amount: 'asc' } }
@@ -156,6 +161,7 @@ export class SubscriptionsService {
     key: string,
     gateway: string
   ): Promise<PaymentPlanRecord> {
+    this.enabled();
     const plan = await this._store.plans.find({
       key,
       provider: gateway,
@@ -182,6 +188,7 @@ export class SubscriptionsService {
    * the error of the gateway.
    */
   public async subscribe(input: SubscribeInput): Promise<SubscriptionResult> {
+    this.enabled();
     const customer = await this._payments.ensureCustomer(input);
     const { provider } = customer;
     await this._payments.require(provider, 'subscriptions');
@@ -235,6 +242,7 @@ export class SubscriptionsService {
   public async createCheckout(
     input: SubscriptionCheckoutInput
   ): Promise<SubscriptionResult> {
+    this.enabled();
     const customer = await this._payments.ensureCustomer(input);
     const { provider } = customer;
     await this._payments.require(provider, 'subscriptions');
@@ -285,6 +293,7 @@ export class SubscriptionsService {
    * @throws {PaymentError} `PAYMENT_SUBSCRIPTION_NOT_FOUND` for an unknown subscription.
    */
   public async getSubscription(id: string): Promise<PaymentSubscriptionRecord> {
+    this.enabled();
     const subscription = await this._store.subscriptions.findById(id);
     if (!subscription) {
       throw new PaymentError(
@@ -303,10 +312,11 @@ export class SubscriptionsService {
    * @param {string} [plan] - The key of a plan. Default: any plan.
    * @return {Promise<PaymentSubscriptionRecord | null>} The subscription, `null` without one.
    */
-  public findSubscription(
+  public async findSubscription(
     userId: string | number,
     plan?: string
   ): Promise<PaymentSubscriptionRecord | null> {
+    this.enabled();
     return this._store.subscriptions.find(
       {
         userId: String(userId),
@@ -331,6 +341,7 @@ export class SubscriptionsService {
     plan?: string,
     now: Date = new Date()
   ): Promise<boolean> {
+    this.enabled();
     const graceStart = new Date(
       now.valueOf() - paymentsSubscriptionsConfig.GRACE_PERIOD
     );
@@ -446,7 +457,8 @@ export class SubscriptionsService {
    * @param {string} id - The ID of the subscription.
    * @return {Promise<PaymentInvoiceRecord[]>} The invoices.
    */
-  public listInvoices(id: string): Promise<PaymentInvoiceRecord[]> {
+  public async listInvoices(id: string): Promise<PaymentInvoiceRecord[]> {
+    this.enabled();
     return this._store.invoices.list(
       { subscriptionId: id },
       { orderBy: { createdAt: 'desc' } }
@@ -489,6 +501,7 @@ export class SubscriptionsService {
    * @return {Promise<number>} The number of subscriptions read.
    */
   public async reconcile(now: Date, limit: number): Promise<number> {
+    this.enabled();
     const before = new Date(now.valueOf() - paymentsConfig.RECONCILE_AFTER);
     const stale = await this._store.subscriptions.list(
       {
@@ -526,6 +539,16 @@ export class SubscriptionsService {
       }
     }
     return handled;
+  }
+
+  /** Fails a call needing the models of the subscriptions, which have no tables when they are off. @internal */
+  private enabled(): void {
+    if (!paymentsSubscriptionsConfig.ENABLED) {
+      throw new PaymentError(
+        ErrorCode.PaymentSubscriptionsDisabled,
+        'The subscriptions are disabled, enable them with the payments.subscriptions.enabled config'
+      );
+    }
   }
 
   /** Stores the subscription before the gateway is called, so its webhooks always find it. @internal */

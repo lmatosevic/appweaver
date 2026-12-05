@@ -93,6 +93,10 @@ export const paymentsRoutesConfig = defineConfig('payments.routes', {
 export const paymentsSubscriptionsConfig = defineConfig(
   'payments.subscriptions',
   {
+    /** Enable the recurring payments. Off, the `PaymentPlan`, `PaymentSubscription` and `PaymentInvoice` models get no
+     * tables, the `SubscriptionsService` fails with `PAYMENT_SUBSCRIPTIONS_DISABLED`, the routes of the subscriptions
+     * are not registered and the webhook events of the subscriptions and invoices are ignored. Default: `true`. */
+    ENABLED: Type.Boolean({ default: true }),
     /** How long a subscription whose renewal failed still counts as active, while the gateway retries the payment,
      * milliseconds or a duration string. Default: `'3d'`. */
     GRACE_PERIOD: Duration({ default: '3d' }),

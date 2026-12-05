@@ -424,6 +424,34 @@ their payment methods, subscriptions and invoices themselves; what they change t
 a `Payment` of its own, linked to the subscription (`subscriptionId`) and its `PaymentInvoice`, announced as
 `payment.succeeded` and `invoice.paid`. A canceled subscription fails a change with `PAYMENT_INVALID_STATE`.
 
+### One-time payments only
+
+The subscriptions are on by default. An application taking one-time payments only, i.e. a webshop, turns them off and
+gets three tables less:
+
+```jsonc
+{ "config": { "payments": { "subscriptions": { "enabled": false } } } }
+```
+
+With `payments.subscriptions.enabled: false`:
+
+- The `PaymentPlan`, `PaymentSubscription` and `PaymentInvoice` models are not loaded, so `weaver generate` writes no
+  table of theirs, and `Payment` and `PaymentCustomer` have no relation to them (`Payment` has no `subscriptionId`).
+  The other six models, the one-time payments, the saved payment methods, the refunds, the webhooks and the emails
+  work as before.
+- Every method of the `SubscriptionsService` fails with `PAYMENT_SUBSCRIPTIONS_DISABLED`, but `createPortalSession`.
+  The `payments-sync-plans` task fails the same way.
+- The `/payment-subscriptions/*`, `/payment-invoices/*` and `/payment-plans/*` routes are not registered, and the
+  generated client has no `subscribe`, `subscribeCheckout`, `cancelSubscription`, `resumeSubscription` or
+  `changePlan` on `client.payments`.
+- The webhook events of the subscriptions and invoices are stored as `ignored`, no `subscription.*` or `invoice.*`
+  event is announced, and `paymentsReconcile` reads the payments only. A payment of a subscription started at the
+  gateway itself, for a known customer, is still recorded, as any other payment.
+
+Set it before the first `weaver generate`. Changing it later changes the database: run `weaver generate` and
+`weaver migration new <name>` again. Turning the subscriptions off drops the three tables **with their data**, and the
+subscriptions running at the gateway keep charging the customers there, so cancel them first.
+
 ## Events
 
 `onPaymentEvent(type | type[] | '*', handler)` listens to what happens to the payments, whatever caused it: a call of
@@ -549,6 +577,8 @@ API prefix and the OpenAPI document:
 | `POST /payments/portal`                                                 | Answers the `url` of the billing page of the gateway (`{ returnUrl? }`)                                                       |
 | `POST /payments/:id/refund`, `/:id/capture`, `/:id/cancel`, `/:id/sync` | The admin roles only (`payments.routes.adminRoles`): refund `{ amount?, reason? }`, capture `{ amount? }`, cancel, read again |
 
+- The routes of the subscriptions, the invoices and the plans are registered with `payments.subscriptions.enabled`
+  only, see [one-time payments only](#one-time-payments-only).
 - The record routes are read-only, and their policies show a user their own records (`userId`), the admin roles the
   records of everyone. A record of another user answers `404`. `isPaymentAdmin(user)` tells the admin roles.
 - A model of the module the application defines its own routes for (`createRoutes({ modelName: 'Payment', ... })`)
@@ -578,6 +608,8 @@ with its own `Payment` model renames it first.
 | `PaymentEvent`        | The outbox of the events of `onPaymentEvent`: `type`, `status` (`pending`, `delivered`, `failed`), `attempts`, `lastError`                                                                                             |
 | `PaymentWebhookEvent` | The inbox of the webhooks: `providerEventId`, `type`, `status` (`received`, `processed`, `failed`, `ignored`), `attempts`, `lastError`, `payload`                                                                      |
 
+- `PaymentPlan`, `PaymentSubscription` and `PaymentInvoice` exist with `payments.subscriptions.enabled` only, see
+  [one-time payments only](#one-time-payments-only).
 - Every record carries the `provider` (the name of its gateway) and the ID of its object there
   (`providerPaymentId`, `providerSubscriptionId`, ...), unique together.
 - Every amount (`amount`, `amountCaptured`, `amountRefunded`, `fee`, `amountDue`, `amountPaid`) is a `bigInt` column of
@@ -686,6 +718,7 @@ A `PaymentError` of `@appweaver/common`, mapped to the status below by the web m
 | `PAYMENT_METHOD_NOT_FOUND`       | 404    | An unknown payment method, or one of another customer                                  | `id`                                                            |
 | `PAYMENT_PLAN_UNKNOWN`           | 404    | No active plan of the key at the gateway                                               | `plan`                                                          |
 | `PAYMENT_SUBSCRIPTION_NOT_FOUND` | 404    | An unknown subscription                                                                | `id`                                                            |
+| `PAYMENT_SUBSCRIPTIONS_DISABLED` | 501    | A call of the `SubscriptionsService` with `payments.subscriptions.enabled` off         |                                                                 |
 | `PAYMENT_WEBHOOK_INVALID`        | 400    | A webhook with a missing, wrong or expired signature                                   | `gateway`, `reason`                                             |
 
 ```ts

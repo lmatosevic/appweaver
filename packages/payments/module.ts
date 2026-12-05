@@ -43,7 +43,13 @@ export default defineModule({
     (
       await import('./maintenance/payment-maintenance-jobs')
     ).definePaymentMaintenanceJobs(),
-  resources: () => import('./resources'),
+  // The models of the subscriptions get no tables with `payments.subscriptions.enabled` off
+  resources: async () => ({
+    ...(await import('./resources')),
+    ...(paymentsSubscriptionsConfig.ENABLED
+      ? await import('./resources/subscriptions')
+      : {})
+  }),
   web: async () =>
     (await import('./web/payment-routes')).registerPaymentRoutes(),
   tasks: path.join(__dirname, 'tasks'),

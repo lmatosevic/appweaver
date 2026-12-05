@@ -50,13 +50,15 @@ const NextAction = Type.Object(
 
 const Record = Type.Object({}, { additionalProperties: true });
 
+/** A body or an answer as a model of the OpenAPI document, named `Payments<Name>`. */
+const model = <T extends TObject>(name: string, schema: T): T =>
+  createSchemaModel(schema, { name: `Payments${name}` });
+
 /**
  * Builds the schemas of the routes. The bodies and the answers are models of the OpenAPI document, named
  * `Payments<Name>`, which the generated client names its types after.
  */
 export function paymentRouteSchemas() {
-  const model = <T extends TObject>(name: string, schema: T): T =>
-    createSchemaModel(schema, { name: `Payments${name}` });
   const nextAction = createSchemaModel(NextAction);
 
   return {
@@ -80,6 +82,39 @@ export function paymentRouteSchemas() {
       'PortalResponse',
       Type.Object({ url: Type.String() })
     ),
+    RefundBody: model(
+      'RefundRequest',
+      Type.Object({
+        amount: Type.Optional(
+          Type.Integer({
+            description:
+              'The amount in minor units. Default: what is left of the payment.',
+            minimum: 1
+          })
+        ),
+        reason: Type.Optional(Type.String({ maxLength: 500 }))
+      })
+    ),
+    CaptureBody: model(
+      'CaptureRequest',
+      Type.Object({
+        amount: Type.Optional(
+          Type.Integer({
+            description:
+              'A part of the authorized amount, in minor units. Default: all.',
+            minimum: 1
+          })
+        )
+      })
+    )
+  };
+}
+
+/** Builds the schemas of the routes of the subscriptions, models of the OpenAPI document as the other ones. */
+export function subscriptionRouteSchemas() {
+  const nextAction = createSchemaModel(NextAction);
+
+  return {
     SubscribeBody: model(
       'SubscribeRequest',
       Type.Object({
@@ -122,31 +157,6 @@ export function paymentRouteSchemas() {
       Type.Object({
         plan: Type.String({ description: 'The key of the new plan' }),
         quantity: Type.Optional(Type.Integer({ minimum: 1 }))
-      })
-    ),
-    RefundBody: model(
-      'RefundRequest',
-      Type.Object({
-        amount: Type.Optional(
-          Type.Integer({
-            description:
-              'The amount in minor units. Default: what is left of the payment.',
-            minimum: 1
-          })
-        ),
-        reason: Type.Optional(Type.String({ maxLength: 500 }))
-      })
-    ),
-    CaptureBody: model(
-      'CaptureRequest',
-      Type.Object({
-        amount: Type.Optional(
-          Type.Integer({
-            description:
-              'A part of the authorized amount, in minor units. Default: all.',
-            minimum: 1
-          })
-        )
       })
     )
   };

@@ -1,5 +1,11 @@
 import { createModel } from '@appweaver/data';
-import { audit, internal, provider, text } from '../model-util';
+import {
+  audit,
+  internal,
+  provider,
+  subscriptionRelations,
+  text
+} from '../model-util';
 
 // The customer of a gateway, kept once its user is deleted, since the payments outlive them
 export default createModel({
@@ -36,14 +42,16 @@ export default createModel({
       ...internal,
       output: { type: 'none' }
     },
-    subscriptions: {
-      model: 'PaymentSubscription',
-      type: 'oneToMany',
-      mappedBy: 'customer',
-      required: false,
-      ...internal,
-      output: { type: 'none' }
-    }
+    ...subscriptionRelations({
+      subscriptions: {
+        model: 'PaymentSubscription',
+        type: 'oneToMany',
+        mappedBy: 'customer',
+        required: false,
+        ...internal,
+        output: { type: 'none' }
+      }
+    })
   },
   unique: [['provider', 'providerCustomerId']],
   index: [['userId', 'provider']]

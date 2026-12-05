@@ -5,6 +5,7 @@ import {
   currency,
   internal,
   provider,
+  subscriptionRelations,
   text
 } from '../model-util';
 
@@ -71,15 +72,17 @@ export default createModel({
       ...internal,
       output: { type: 'none' }
     },
-    subscription: {
-      model: 'PaymentSubscription',
-      type: 'manyToOne',
-      mappedBy: 'payments',
-      required: false,
-      onDelete: 'setNull',
-      ...internal,
-      output: { type: 'none' }
-    },
+    ...subscriptionRelations({
+      subscription: {
+        model: 'PaymentSubscription',
+        type: 'manyToOne',
+        mappedBy: 'payments',
+        required: false,
+        onDelete: 'setNull',
+        ...internal,
+        output: { type: 'none' }
+      }
+    }),
     // The ledger of the payment: its charge, refunds and disputes
     transactions: {
       model: 'PaymentTransaction',
@@ -89,14 +92,16 @@ export default createModel({
       ...internal,
       output: { type: 'single' }
     },
-    invoices: {
-      model: 'PaymentInvoice',
-      type: 'oneToMany',
-      mappedBy: 'payment',
-      required: false,
-      ...internal,
-      output: { type: 'none' }
-    }
+    ...subscriptionRelations({
+      invoices: {
+        model: 'PaymentInvoice',
+        type: 'oneToMany',
+        mappedBy: 'payment',
+        required: false,
+        ...internal,
+        output: { type: 'none' }
+      }
+    })
   },
   unique: [['provider', 'providerPaymentId']],
   index: [

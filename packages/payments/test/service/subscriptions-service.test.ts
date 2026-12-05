@@ -648,4 +648,48 @@ describe('SubscriptionsService', () => {
       });
     });
   });
+
+  describe('with the subscriptions off', () => {
+    beforeEach(async () => {
+      app = await usePayments({ PAYMENTS_SUBSCRIPTIONS_ENABLED: false });
+    });
+
+    test('fails every call reading or writing a plan, a subscription or an invoice', async () => {
+      const { subscriptions } = app;
+      const calls: (() => Promise<unknown>)[] = [
+        () => subscriptions.syncPlans(),
+        () => subscriptions.listPlans(),
+        () => subscriptions.getPlan('pro', 'fake'),
+        () => subscriptions.subscribe({ userId: 1, plan: 'pro' }),
+        () => subscriptions.createCheckout({ userId: 1, plan: 'pro' }),
+        () => subscriptions.getSubscription('s1'),
+        () => subscriptions.findSubscription(1),
+        () => subscriptions.isActive(1),
+        () => subscriptions.cancel('s1'),
+        () => subscriptions.resume('s1'),
+        () => subscriptions.changePlan('s1', 'pro'),
+        () => subscriptions.sync('s1'),
+        () => subscriptions.listInvoices('s1'),
+        () => subscriptions.reconcile(new Date(), 10)
+      ];
+
+      for (const call of calls) {
+        await expect(call()).rejects.toMatchObject({
+          code: 'PAYMENT_SUBSCRIPTIONS_DISABLED',
+          message: expect.stringContaining('payments.subscriptions.enabled')
+        });
+      }
+      // Nothing was created at the gateway before failing
+      expect(app.tables.PaymentCustomer.all()).toEqual([]);
+    });
+
+    test('still opens the billing page of the gateway', async () => {
+      await expect(
+        app.subscriptions.createPortalSession(
+          { userId: 1 },
+          'https://app.test/account'
+        )
+      ).resolves.toBe('https://app.test/account');
+    });
+  });
 });

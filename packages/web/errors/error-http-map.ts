@@ -497,6 +497,10 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 404,
     title: 'Subscription not found'
   },
+  [ErrorCode.PaymentSubscriptionsDisabled]: {
+    status: 501,
+    title: 'Subscriptions disabled'
+  },
   [ErrorCode.PaymentWebhookInvalid]: {
     status: 400,
     title: 'Invalid payment webhook'

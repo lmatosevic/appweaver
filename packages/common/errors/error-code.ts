@@ -231,6 +231,7 @@ export enum ErrorCode {
   PaymentMethodNotFound = 'PAYMENT_METHOD_NOT_FOUND',
   PaymentPlanUnknown = 'PAYMENT_PLAN_UNKNOWN',
   PaymentSubscriptionNotFound = 'PAYMENT_SUBSCRIPTION_NOT_FOUND',
+  PaymentSubscriptionsDisabled = 'PAYMENT_SUBSCRIPTIONS_DISABLED',
   PaymentWebhookInvalid = 'PAYMENT_WEBHOOK_INVALID'
 }
 

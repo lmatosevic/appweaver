@@ -21,6 +21,7 @@ import {
   SubscriptionStatus,
   TransactionType
 } from '../types';
+import { paymentsSubscriptionsConfig } from '../config';
 import { canTransition } from '../utils/status-util';
 import { isUniqueViolation, PaymentStore } from './payment-store';
 
@@ -146,14 +147,12 @@ export class PaymentSync {
         amountRefunded: Math.max(payment.amountRefunded, local.amountRefunded),
         livemode: payment.livemode,
         paymentMethodId,
-        subscriptionId:
-          local.subscriptionId ??
-          (await this.localSubscriptionId(provider, payment)),
+        ...(await this.subscriptionRef(provider, payment, local)),
         failureCode: payment.failureCode ?? null,
         failureMessage: payment.failureMessage ?? null,
         receiptUrl: payment.receiptUrl ?? local.receiptUrl
       };
-      if (payment.invoiceId) {
+      if (payment.invoiceId && paymentsSubscriptionsConfig.ENABLED) {
         await this._store.invoices.updateWhere(
           { provider, providerInvoiceId: payment.invoiceId, paymentId: null },
           { paymentId: local.id }
@@ -634,7 +633,7 @@ export class PaymentSync {
         }
       }
       const subscriptionId = checkout.metadata?.[SUBSCRIPTION_METADATA_KEY];
-      if (subscriptionId) {
+      if (subscriptionId && paymentsSubscriptionsConfig.ENABLED) {
         await this._store.subscriptions.updateWhere(
           {
             id: subscriptionId,
@@ -698,12 +697,6 @@ export class PaymentSync {
       );
       return null;
     }
-    const subscription = payment.subscriptionId
-      ? await this._store.subscriptions.find({
-          provider,
-          providerSubscriptionId: payment.subscriptionId
-        })
-      : null;
     try {
       return await this._store.payments.create({
         provider,
@@ -714,7 +707,7 @@ export class PaymentSync {
         livemode: payment.livemode,
         userId: customer.userId,
         customerId: customer.id,
-        subscriptionId: subscription?.id ?? null,
+        ...(await this.subscriptionRef(provider, payment)),
         metadata: payment.metadata
       });
     } catch (e) {
@@ -728,18 +721,30 @@ export class PaymentSync {
     }
   }
 
-  /** @internal */
-  private async localSubscriptionId(
+  /**
+   * The subscription a payment of a gateway belongs to, as the column of its record: the one the record has, or the
+   * record of the subscription of the gateway. Nothing with the subscriptions off, when the column does not exist.
+   *
+   * @internal
+   */
+  private async subscriptionRef(
     provider: string,
-    payment: GatewayPayment
-  ): Promise<string | null> {
+    payment: GatewayPayment,
+    local?: PaymentRecord
+  ): Promise<Pick<Partial<PaymentRecord>, 'subscriptionId'>> {
+    if (!paymentsSubscriptionsConfig.ENABLED) {
+      return {};
+    }
+    if (local?.subscriptionId) {
+      return { subscriptionId: local.subscriptionId };
+    }
     const subscription = payment.subscriptionId
       ? await this._store.subscriptions.find({
           provider,
           providerSubscriptionId: payment.subscriptionId
         })
       : null;
-    return subscription?.id ?? null;
+    return { subscriptionId: subscription?.id ?? null };
   }
 
   /** The ID of the record of the payment method paying, saved from its details when it is not known yet. @internal */

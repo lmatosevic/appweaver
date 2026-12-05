@@ -53,6 +53,17 @@ describe('payment-maintenance-jobs', () => {
       expect(jobs.paymentsReconcile.applies!()).toBe(false);
     });
 
+    test('reconciles the payments only with the subscriptions off', async () => {
+      const payments = { reconcile: jest.fn(async () => 3) };
+      const subscriptions = { reconcile: jest.fn(async () => 2) };
+      define(payments, PaymentsService);
+      define(subscriptions, SubscriptionsService);
+      configOverrides.PAYMENTS_SUBSCRIPTIONS_ENABLED = false;
+
+      await expect(jobs.paymentsReconcile.run(run)).resolves.toBe(3);
+      expect(subscriptions.reconcile).not.toHaveBeenCalled();
+    });
+
     test('queues the unfinished work and deletes the old events', async () => {
       const events = {
         requeue: jest.fn(async () => 4),

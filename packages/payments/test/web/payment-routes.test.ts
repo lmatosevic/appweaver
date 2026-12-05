@@ -417,6 +417,68 @@ describe('payment-routes', () => {
       ]);
     });
 
+    test('leaves out the routes of the subscriptions when they are off', async () => {
+      app = await usePayments({
+        PAYMENTS_ROUTES_ENABLED: true,
+        PAYMENTS_SUBSCRIPTIONS_ENABLED: false,
+        PAYMENTS_SUCCESS_URL: 'https://shop.test/account'
+      });
+      server = await startPaymentsServer((instance) =>
+        instance.register(fastifySwagger, {
+          openapi: {
+            components: {
+              securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } }
+            }
+          }
+        })
+      );
+
+      const document = (
+        server as unknown as { swagger(): Record<string, any> }
+      ).swagger();
+      const routes = Object.entries<Record<string, any>>(
+        document.paths
+      ).flatMap(([path, item]) =>
+        Object.keys(item).map((method) => `${method} ${path}`)
+      );
+      const titles = Object.values<{ title: string }>(
+        document.components.schemas
+      ).map((schema) => schema.title);
+      const subscribe = await post(
+        '/api/payment-subscriptions/subscribe',
+        user,
+        {
+          plan: 'pro'
+        }
+      );
+      const portal = await post('/api/payments/portal', user, {});
+
+      expect(routes.sort()).toEqual([
+        'delete /api/payment-methods/{id}',
+        'post /api/payment-methods/setup',
+        'post /api/payment-methods/{id}/default',
+        'post /api/payments/portal',
+        'post /api/payments/{id}/cancel',
+        'post /api/payments/{id}/capture',
+        'post /api/payments/{id}/refund',
+        'post /api/payments/{id}/sync'
+      ]);
+      expect(titles.sort()).toEqual([
+        'PaymentsCaptureRequest',
+        'PaymentsNextAction',
+        'PaymentsPortalRequest',
+        'PaymentsPortalResponse',
+        'PaymentsRefundRequest',
+        'PaymentsSetupRequest',
+        'PaymentsSetupResponse'
+      ]);
+      expect(
+        jest.mocked(createRoutes).mock.calls.map(([config]) => config.modelName)
+      ).toEqual(['Payment', 'PaymentMethod', 'PaymentTransaction']);
+      expect(subscribe.statusCode).toBe(404);
+      expect(portal.json()).toEqual({ url: 'https://shop.test/account' });
+    });
+
     test('asks for a user', async () => {
       await start();
 

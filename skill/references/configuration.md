@@ -1113,10 +1113,11 @@ of a gateway is stored with every record it creates and ends the URL of its webh
 
 #### Subscriptions (PAYMENTS_SUBSCRIPTIONS\_\*)
 
-| Property                              | Type     | Default | Description                                                                                                                |
-|---------------------------------------|----------|---------|----------------------------------------------------------------------------------------------------------------------------|
-| `PAYMENTS_SUBSCRIPTIONS_GRACE_PERIOD` | duration | `'3d'`  | How long a subscription whose renewal failed still counts as active for `isActive`, while the gateway retries the payment. |
-| `PAYMENTS_SUBSCRIPTIONS_PRORATE`      | boolean  | `true`  | Charge or credit the difference of a plan change for the rest of the period.                                               |
+| Property                              | Type     | Default | Description                                                                                                                                                                                                                                                                                                                                             |
+|---------------------------------------|----------|---------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `PAYMENTS_SUBSCRIPTIONS_ENABLED`      | boolean  | `true`  | Enable the recurring payments. `false` for one-time payments only: the `PaymentPlan`, `PaymentSubscription` and `PaymentInvoice` models get no tables, the `SubscriptionsService` fails with `PAYMENT_SUBSCRIPTIONS_DISABLED`, the routes of the subscriptions are not registered and the webhook events of the subscriptions and invoices are ignored. |
+| `PAYMENTS_SUBSCRIPTIONS_GRACE_PERIOD` | duration | `'3d'`  | How long a subscription whose renewal failed still counts as active for `isActive`, while the gateway retries the payment.                                                                                                                                                                                                                              |
+| `PAYMENTS_SUBSCRIPTIONS_PRORATE`      | boolean  | `true`  | Charge or credit the difference of a plan change for the rest of the period.                                                                                                                                                                                                                                                                            |
 
 #### Emails (PAYMENTS_EMAILS\_\*)
 

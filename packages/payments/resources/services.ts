@@ -11,13 +11,6 @@ export const paymentService = createService({ modelName: 'Payment' });
 export const paymentTransactionService = createService({
   modelName: 'PaymentTransaction'
 });
-export const paymentPlanService = createService({ modelName: 'PaymentPlan' });
-export const paymentSubscriptionService = createService({
-  modelName: 'PaymentSubscription'
-});
-export const paymentInvoiceService = createService({
-  modelName: 'PaymentInvoice'
-});
 export const paymentEventService = createService({ modelName: 'PaymentEvent' });
 export const paymentWebhookEventService = createService({
   modelName: 'PaymentWebhookEvent'

@@ -9,7 +9,11 @@ import {
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { runTransaction } from '@appweaver/data';
-import { paymentsConfig, paymentsWebhooksConfig } from '../config';
+import {
+  paymentsConfig,
+  paymentsSubscriptionsConfig,
+  paymentsWebhooksConfig
+} from '../config';
 import { onFakePaymentEvent } from '../gateway/fake-gateway';
 import { gatewayRegistry } from '../gateway/gateway-registry';
 import {
@@ -136,7 +140,8 @@ export class PaymentEvents implements OnInit {
     event: GatewayEvent,
     queue: boolean = true
   ): Promise<PaymentWebhookEventRecord | null> {
-    const ignored = event.data.kind === 'ignored';
+    const ignored =
+      event.data.kind === 'ignored' || !this.applies(event.data.kind);
     let record: PaymentWebhookEventRecord;
     try {
       record = await this._store.webhookEvents.create({
@@ -393,15 +398,19 @@ export class PaymentEvents implements OnInit {
     const payment = await found(record.paymentId, (id) =>
       store.payments.findById(id)
     );
+    // The models of the subscriptions have no tables when they are off
+    const subscriptions = paymentsSubscriptionsConfig.ENABLED;
     const subscription = await found(
-      record.subscriptionId ?? payment?.subscriptionId ?? null,
+      subscriptions
+        ? (record.subscriptionId ?? payment?.subscriptionId ?? null)
+        : null,
       (id) => store.subscriptions.findById(id)
     );
     const paymentMethod = await found(
       record.paymentMethodId ?? payment?.paymentMethodId ?? null,
       (id) => store.methods.findById(id)
     );
-    const invoice = await found(record.invoiceId, (id) =>
+    const invoice = await found(subscriptions ? record.invoiceId : null, (id) =>
       store.invoices.findById(id)
     );
     const customer = await found(
@@ -460,6 +469,9 @@ export class PaymentEvents implements OnInit {
     provider: string,
     data: GatewayEventData
   ): Promise<Step[]> {
+    if (!this.applies(data.kind)) {
+      return [];
+    }
     const gateway = await this._registry.gateway(provider);
     const refetch = paymentsWebhooksConfig.REFETCH;
     switch (data.kind) {
@@ -500,7 +512,7 @@ export class PaymentEvents implements OnInit {
           return [{ data: { kind: 'checkout', checkout } }];
         }
         const steps: Step[] = [];
-        if (checkout.subscriptionId) {
+        if (checkout.subscriptionId && this.applies('subscription')) {
           steps.push({
             data: {
               kind: 'subscription',
@@ -529,6 +541,14 @@ export class PaymentEvents implements OnInit {
       default:
         return [{ data }];
     }
+  }
+
+  /** Tells whether the objects of a kind are applied: the ones of the subscriptions only when they are on. @internal */
+  private applies(kind: GatewayEventData['kind']): boolean {
+    return (
+      paymentsSubscriptionsConfig.ENABLED ||
+      (kind !== 'subscription' && kind !== 'invoice')
+    );
   }
 
   /** @internal */

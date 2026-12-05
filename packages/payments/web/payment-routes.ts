@@ -15,6 +15,7 @@ import { createRoutes, registerRoute, Router, Server } from '@appweaver/web';
 import {
   paymentsConfig,
   paymentsRoutesConfig,
+  paymentsSubscriptionsConfig,
   paymentsWebhooksConfig
 } from '../config';
 import { FakePaymentGateway } from '../gateway/fake-gateway';
@@ -23,7 +24,10 @@ import { isPaymentAdmin } from '../resources/policies';
 import { PaymentEvents } from '../service/payment-events';
 import { PaymentsService } from '../service/payments-service';
 import { SubscriptionsService } from '../service/subscriptions-service';
-import { paymentRouteSchemas } from './payment-schemas';
+import {
+  paymentRouteSchemas,
+  subscriptionRouteSchemas
+} from './payment-schemas';
 
 const logger = createLogger('payments');
 
@@ -49,10 +53,10 @@ const SUBSCRIPTION_ERRORS = [
 ];
 
 /** The read-only routes of the records of the payments, with the policies showing a user their own. */
-const RESOURCES = [
-  'Payment',
-  'PaymentMethod',
-  'PaymentTransaction',
+const RESOURCES = ['Payment', 'PaymentMethod', 'PaymentTransaction'];
+
+/** The ones of the subscriptions, registered with `payments.subscriptions.enabled`. */
+const SUBSCRIPTION_RESOURCES = [
   'PaymentSubscription',
   'PaymentInvoice',
   'PaymentPlan'
@@ -63,14 +67,18 @@ type IdParams = { id: string };
 /**
  * Registers the web part of the payments: the webhook endpoint of every gateway (`POST /payments/webhooks/<gateway>`)
  * and the return route of the hosted pages (`GET /payments/return/<id>`), both at the root of the server, and with
- * `payments.routes.enabled` the routes of the records and of the actions of a user and of the admin roles.
+ * `payments.routes.enabled` the routes of the records and of the actions of a user and of the admin roles, the ones
+ * of the subscriptions with `payments.subscriptions.enabled` only.
  */
 export function registerPaymentRoutes(): void {
   define(Object.assign(webhookRoutes, { apiPrefix: false }), ROUTE, 'append');
   if (!paymentsRoutesConfig.ENABLED) {
     return;
   }
-  for (const modelName of RESOURCES) {
+  const resources = paymentsSubscriptionsConfig.ENABLED
+    ? [...RESOURCES, ...SUBSCRIPTION_RESOURCES]
+    : RESOURCES;
+  for (const modelName of resources) {
     // The application may define the routes of a model itself
     if (context.resource.routes.has(modelName)) {
       continue;
@@ -82,6 +90,9 @@ export function registerPaymentRoutes(): void {
     });
   }
   registerUserRoutes();
+  if (paymentsSubscriptionsConfig.ENABLED) {
+    registerSubscriptionRoutes();
+  }
   registerAdminRoutes();
 }
 
@@ -194,7 +205,7 @@ async function fakeCheckout(
   );
 }
 
-/** The routes of an authenticated user: saving a card, their payment methods, subscriptions and billing page. */
+/** The routes of an authenticated user: saving a card, their payment methods and billing page. */
 function registerUserRoutes(): void {
   const schemas = paymentRouteSchemas();
   registerRoute((router: Router) => {
@@ -262,6 +273,39 @@ function registerUserRoutes(): void {
         return reply.code(204).send(null);
       }
     );
+
+    router.post(
+      '/payments/portal',
+      {
+        schema: {
+          ...OPERATION,
+          summary: 'Open the billing page of the gateway',
+          description:
+            'Creates a session of the page of the gateway where the user manages their payment methods, ' +
+            'subscriptions and invoices, and answers with its URL.',
+          body: schemas.PortalBody,
+          response: { 200: schemas.PortalResponse }
+        },
+        config: { errorCodes: GATEWAY_ERRORS }
+      },
+      async (request) => {
+        const { returnUrl, ...choice } = request.body;
+        return {
+          url: await subscriptions().createPortalSession(
+            customer(choice),
+            returnUrl
+          )
+        };
+      }
+    );
+  });
+}
+
+/** The routes of the subscriptions of an authenticated user, registered with `payments.subscriptions.enabled`. */
+function registerSubscriptionRoutes(): void {
+  const schemas = { ...paymentRouteSchemas(), ...subscriptionRouteSchemas() };
+  registerRoute((router: Router) => {
+    const subscriptions = () => inject(SubscriptionsService);
 
     router.post(
       '/payment-subscriptions/subscribe',
@@ -389,31 +433,6 @@ function registerUserRoutes(): void {
           request.body.plan,
           { quantity: request.body.quantity }
         );
-      }
-    );
-
-    router.post(
-      '/payments/portal',
-      {
-        schema: {
-          ...OPERATION,
-          summary: 'Open the billing page of the gateway',
-          description:
-            'Creates a session of the page of the gateway where the user manages their payment methods, ' +
-            'subscriptions and invoices, and answers with its URL.',
-          body: schemas.PortalBody,
-          response: { 200: schemas.PortalResponse }
-        },
-        config: { errorCodes: GATEWAY_ERRORS }
-      },
-      async (request) => {
-        const { returnUrl, ...choice } = request.body;
-        return {
-          url: await subscriptions().createPortalSession(
-            customer(choice),
-            returnUrl
-          )
-        };
       }
     );
   });

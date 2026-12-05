@@ -614,4 +614,115 @@ describe('PaymentEvents', () => {
       });
     });
   });
+
+  describe('with the subscriptions off', () => {
+    const webhookEvent = (kind: string, payload: Record<string, unknown>) =>
+      app.tables.PaymentWebhookEvent.create({
+        data: {
+          provider: 'fake',
+          providerEventId: `evt_${kind}`,
+          type: `${kind}.updated`,
+          kind,
+          status: 'received',
+          payload
+        }
+      });
+
+    beforeEach(async () => {
+      app = await usePayments({ PAYMENTS_SUBSCRIPTIONS_ENABLED: false });
+    });
+
+    test('ignores the events of a subscription, and records its payment as any other one', async () => {
+      const customer = await app.payments.ensureCustomer({
+        userId: 1,
+        email: 'ana@test.com'
+      });
+      await app.gateway.attachPaymentMethod(customer.providerCustomerId);
+      app.gateway.addPrice({ id: 'price_pro', key: 'pro' });
+      // A subscription started at the gateway itself, i.e. on its dashboard
+      await app.gateway.createSubscription({
+        customerId: customer.providerCustomerId,
+        priceId: 'price_pro',
+        idempotencyKey: 'dashboard-1'
+      });
+
+      await expect(app.settle()).resolves.toEqual([]);
+
+      const ignored = app.tables.PaymentWebhookEvent.all().filter(
+        ({ kind }) => kind === 'subscription' || kind === 'invoice'
+      );
+      expect(ignored.map(({ kind }) => kind)).toEqual(
+        expect.arrayContaining(['subscription', 'invoice'])
+      );
+      for (const event of ignored) {
+        expect(event).toMatchObject({ status: 'ignored', payload: null });
+      }
+      const payment = app.tables.Payment.one()!;
+      expect(payment).toMatchObject({
+        status: 'succeeded',
+        customerId: customer.id,
+        userId: '1'
+      });
+      expect(payment).not.toHaveProperty('subscriptionId');
+      expect(types()).toContain('payment.succeeded');
+      expect(
+        types().filter((type) => /^(subscription|invoice)\./.test(type))
+      ).toEqual([]);
+      expect(received.at(-1)).toMatchObject({ customer: { id: customer.id } });
+    });
+
+    test('applies nothing of a subscription event stored before they were turned off', async () => {
+      const subscription = await webhookEvent('subscription', {
+        kind: 'subscription',
+        subscription: { id: 'sub_9' }
+      });
+      const invoice = await webhookEvent('invoice', {
+        kind: 'invoice',
+        invoice: { id: 'in_9' }
+      });
+
+      await expect(
+        app.events.processWebhook(subscription.id)
+      ).resolves.toMatchObject({ status: 'processed' });
+      await expect(
+        app.events.processWebhook(invoice.id)
+      ).resolves.toMatchObject({ status: 'processed' });
+      expect(received).toEqual([]);
+    });
+
+    test('applies the payment of a completed checkout only', async () => {
+      configOverrides.PAYMENTS_WEBHOOKS_REFETCH = false;
+      // The subscription of the page is unknown to the gateway: reading it would fail
+      const record = await webhookEvent('checkout', {
+        kind: 'checkout',
+        checkout: { id: 'cs_1', status: 'complete', subscriptionId: 'sub_9' }
+      });
+
+      await expect(app.events.processWebhook(record.id)).resolves.toMatchObject(
+        { status: 'processed' }
+      );
+    });
+
+    test('loads an event without the records of the subscriptions', async () => {
+      const event = await app.events.load({
+        id: 'e1',
+        type: 'invoice.paid',
+        provider: 'fake',
+        status: 'pending',
+        attempts: 0,
+        userId: '1',
+        paymentId: null,
+        transactionId: null,
+        paymentMethodId: null,
+        subscriptionId: 's1',
+        invoiceId: 'i1',
+        lastError: null,
+        deliveredAt: null,
+        createdAt: new Date(0)
+      });
+
+      expect(event.subscription).toBeUndefined();
+      expect(event.invoice).toBeUndefined();
+    });
+  });
 });

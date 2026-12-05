@@ -597,7 +597,9 @@ if (session.twoFactorMethods) {
 ### `PaymentsClient`
 
 `client.payments` is generated for an API with `@appweaver/payments` and its `payments.routes.enabled`, described in
-[payments.md](./payments.md#routes). The paths are under the API prefix (`/api`).
+[payments.md](./payments.md#routes). The paths are under the API prefix (`/api`). An API with
+`payments.subscriptions.enabled: false` has no subscription routes, so its client has none of the five subscription
+methods below.
 
 | Method                                       | HTTP                                      | Description                                                   |
 |----------------------------------------------|-------------------------------------------|---------------------------------------------------------------|

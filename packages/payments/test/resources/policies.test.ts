@@ -3,14 +3,16 @@ import {
   isPaymentAdmin,
   paymentCustomerPolicy,
   paymentEventPolicy,
-  paymentInvoicePolicy,
   paymentMethodPolicy,
-  paymentPlanPolicy,
   paymentPolicy,
-  paymentSubscriptionPolicy,
   paymentTransactionPolicy,
   paymentWebhookEventPolicy
 } from '../../resources/policies';
+import {
+  paymentInvoicePolicy,
+  paymentPlanPolicy,
+  paymentSubscriptionPolicy
+} from '../../resources/subscriptions';
 
 const user = (id: number, ...roles: string[]) =>
   ({ id, roles: roles.map((name) => ({ name })) }) as unknown as AuthUser;

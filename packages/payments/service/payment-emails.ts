@@ -5,7 +5,11 @@ import {
   LocaleService,
   TranslationParams
 } from '@appweaver/core';
-import { paymentsConfig, paymentsEmailsConfig } from '../config';
+import {
+  paymentsConfig,
+  paymentsEmailsConfig,
+  paymentsSubscriptionsConfig
+} from '../config';
 import { PaymentEvent, PaymentEventType } from '../types';
 import { formatAmount } from '../utils/money-util';
 import { PaymentStore } from './payment-store';
@@ -148,7 +152,9 @@ async function emailData(
     : null;
   const invoice =
     event.invoice ??
-    (payment ? await store.invoices.find({ paymentId: payment.id }) : null);
+    (payment && paymentsSubscriptionsConfig.ENABLED
+      ? await store.invoices.find({ paymentId: payment.id })
+      : null);
   const date = (value: Date | null | undefined) =>
     value
       ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(value)

@@ -93,6 +93,13 @@ const MODELS: Record<string, { unique: string[][]; defaults: Row }> = {
   }
 };
 
+/** The models left out with `payments.subscriptions.enabled` off. */
+const SUBSCRIPTION_MODELS = [
+  'PaymentPlan',
+  'PaymentSubscription',
+  'PaymentInvoice'
+];
+
 /** The records of a model in memory, behind the methods of the database client the payments call. */
 export class MemoryTable {
   rows: Row[] = [];
@@ -322,8 +329,12 @@ export async function usePayments(overrides: Record<string, unknown> = {}) {
   const tables = Object.fromEntries(
     Object.keys(MODELS).map((model) => [model, new MemoryTable(model)])
   ) as Record<string, MemoryTable>;
+  // The models of the subscriptions have no services when they are off, so a call reaching their tables fails
+  const withSubscriptions = overrides.PAYMENTS_SUBSCRIPTIONS_ENABLED !== false;
   for (const [model, table] of Object.entries(tables)) {
-    context.resource.services.set(model, { client: table } as never);
+    if (withSubscriptions || !SUBSCRIPTION_MODELS.includes(model)) {
+      context.resource.services.set(model, { client: table } as never);
+    }
   }
 
   let depth = 0;

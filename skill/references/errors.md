@@ -303,6 +303,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `PAYMENT_METHOD_NOT_FOUND`                  | 404    | Payment method not found                        |
 | `PAYMENT_PLAN_UNKNOWN`                      | 404    | Payment plan unknown                            |
 | `PAYMENT_SUBSCRIPTION_NOT_FOUND`            | 404    | Subscription not found                          |
+| `PAYMENT_SUBSCRIPTIONS_DISABLED`            | 501    | Subscriptions disabled                          |
 | `PAYMENT_WEBHOOK_INVALID`                   | 400    | Invalid payment webhook                         |
 
 `REQUEST_FAILED` keeps the 4xx status of an error a Fastify plugin raised with no code of its own.

@@ -1,5 +1,9 @@
 import { defineMaintenanceJob, inject } from '@appweaver/core';
-import { paymentsConfig, paymentsWebhooksConfig } from '../config';
+import {
+  paymentsConfig,
+  paymentsSubscriptionsConfig,
+  paymentsWebhooksConfig
+} from '../config';
 import { PaymentEvents } from '../service/payment-events';
 import { PaymentsService } from '../service/payments-service';
 import { SubscriptionsService } from '../service/subscriptions-service';
@@ -17,7 +21,9 @@ export function definePaymentMaintenanceJobs(): void {
     applies: () => paymentsConfig.RECONCILE_AFTER > 0,
     run: async ({ now, batchSize }) =>
       (await inject(PaymentsService).reconcile(now, batchSize)) +
-      (await inject(SubscriptionsService).reconcile(now, batchSize))
+      (paymentsSubscriptionsConfig.ENABLED
+        ? await inject(SubscriptionsService).reconcile(now, batchSize)
+        : 0)
   });
 
   defineMaintenanceJob({

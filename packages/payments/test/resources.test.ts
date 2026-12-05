@@ -2,6 +2,7 @@ import { ResourceModel } from '@appweaver/common';
 import { buildPrismaSchema } from '@appweaver/cli/generate/generate-prisma-schema';
 import { context } from '@appweaver/core/internal';
 import { linkModels, resetContext } from '@appweaver/testing';
+import manifest from '../module';
 
 // The utils barrel of the CLI loads `fkill` (ESM only), which the schema builder never calls
 jest.mock('../../cli/utils', () => {
@@ -18,7 +19,7 @@ describe('resources', () => {
 
   beforeAll(async () => {
     resetContext();
-    await import('../resources');
+    await manifest.resources!();
     linkModels();
     const models: Record<string, ResourceModel> = Object.fromEntries(
       context.resource.models

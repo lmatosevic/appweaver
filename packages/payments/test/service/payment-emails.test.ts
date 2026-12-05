@@ -128,6 +128,27 @@ describe('sendPaymentEmail', () => {
       expect(html).not.toContain('emails.payments');
     });
 
+    test('sends the receipt with the subscriptions off', async () => {
+      app = await usePayments({
+        APP_NAME: 'Shop',
+        PAYMENTS_SUBSCRIPTIONS_ENABLED: false,
+        PAYMENTS_SUCCESS_URL: 'https://shop.test/orders'
+      });
+      define(engine, TemplateEngine);
+      define({ sendEmail }, EmailService);
+      await paid();
+
+      await expect(sendPaymentEmail(event('payment.succeeded'))).resolves.toBe(
+        true
+      );
+
+      expect(sendEmail.mock.calls.at(-1)![0]).toMatchObject({
+        to: 'ana@test.com',
+        template: 'emails/payment-receipt',
+        data: { amount: '€19.99', plan: '', link: 'https://shop.test/orders' }
+      });
+    });
+
     test('tells of a failed renewal with its next attempt', async () => {
       const subscription = await subscribed();
       await app.gateway.renewSubscription(

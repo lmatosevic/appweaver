@@ -876,4 +876,53 @@ describe('PaymentSync', () => {
       expect(app.tables.Payment.one()).toMatchObject({ status: 'pending' });
     });
   });
+
+  describe('with the subscriptions off', () => {
+    beforeEach(async () => {
+      app = await usePayments({ PAYMENTS_SUBSCRIPTIONS_ENABLED: false });
+      sync = new PaymentSync(new PaymentStore());
+    });
+
+    test('records the payment of a subscription of the gateway without its subscription and invoice', async () => {
+      const { id: customerId } = await customer();
+      const payment = gatewayPayment({
+        customerId: 'cus_1',
+        subscriptionId: 'sub_1',
+        invoiceId: 'in_1',
+        chargeId: 'ch_1'
+      });
+
+      const { record, events } = await sync.applyPayment('fake', payment);
+      const again = await sync.applyPayment('fake', {
+        ...payment,
+        receiptUrl: 'https://pay.test/receipt'
+      });
+
+      expect(record).toMatchObject({ status: 'succeeded', customerId });
+      expect(record).not.toHaveProperty('subscriptionId');
+      expect(types(events)).toEqual(['payment.succeeded']);
+      expect(again.record).toMatchObject({
+        receiptUrl: 'https://pay.test/receipt'
+      });
+      expect(again.record).not.toHaveProperty('subscriptionId');
+    });
+
+    test('cancels the payment of an expired page, leaving its subscription', async () => {
+      const waiting = await payment({
+        providerPaymentId: null,
+        providerCheckoutId: 'cs_1'
+      });
+
+      const events = await sync.expireCheckout('fake', {
+        id: 'cs_1',
+        status: 'expired',
+        metadata: { [SUBSCRIPTION_METADATA_KEY]: 's1' }
+      });
+
+      expect(types(events)).toEqual(['payment.canceled']);
+      expect(app.tables.Payment.one({ id: waiting.id })).toMatchObject({
+        status: 'canceled'
+      });
+    });
+  });
 });

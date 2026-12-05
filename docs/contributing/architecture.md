@@ -461,6 +461,12 @@ The rules the module keeps:
 - **Events** are delivered at least once by the `payments` queue, then the email of the event is sent
   (`sendPaymentEmail`, following `sendAccountEmail`: the template when the engine has it, otherwise the plain text of
   the translations).
+- **Subscriptions are optional** (`payments.subscriptions.enabled`, on by default). Their models, services and
+  policies are in `resources/subscriptions.ts`, which the `resources` of the manifest loads only when they are on, and
+  the relations to them (`subscriptionRelations` of `resources/model-util.ts`) are read from the config when the model
+  files load, so the CLI generates a schema without them. Code outside of `SubscriptionsService` reaching
+  `PaymentStore.plans`, `subscriptions` or `invoices` checks the config first, and writes no `subscriptionId` on a
+  payment, a column that does not exist then.
 - The service classes are `PaymentsService` and `SubscriptionsService`, never `PaymentService`, which is the resource
   service name of the `Payment` model (`injectService('Payment')`).
 

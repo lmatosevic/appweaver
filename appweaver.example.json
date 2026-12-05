@@ -599,6 +599,7 @@
         "adminRoles": ["Admin"]
       },
       "subscriptions": {
+        "enabled": true,
         "gracePeriod": "3d",
         "prorate": true
       },
