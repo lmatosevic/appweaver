@@ -47,7 +47,7 @@ export const OAuth2CallbackRequest = Type.Object(
  */
 export function createOAuth2RedirectSchema(providerName: string): RouteSchema {
   return {
-    tags: ['Auth'],
+    tags: ['Authentication'],
     summary: `Redirect to ${providerName} authentication page`,
     description: `Redirect to ${providerName} authentication page`,
     querystring: OAuth2RedirectQuery,
@@ -69,7 +69,7 @@ export function createOAuth2CallbackSchema(
   formPost: boolean = false
 ): RouteSchema {
   return {
-    tags: ['Auth'],
+    tags: ['Authentication'],
     summary: `Authenticate identity from ${providerName} callback`,
     description: `Authenticate identity from ${providerName} callback`,
     ...(formPost

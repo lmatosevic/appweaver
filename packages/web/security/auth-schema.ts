@@ -119,7 +119,7 @@ export const ExchangeTokenRequest = Type.Object(
 );
 
 export const loginSchema = {
-  tags: ['Auth'],
+  tags: ['Authentication'],
   summary: 'Login identity',
   description: 'Login identity',
   response: {
@@ -134,7 +134,7 @@ export const loginSchema = {
 };
 
 export const refreshSchema = {
-  tags: ['Auth'],
+  tags: ['Authentication'],
   security: [{ bearer: [] }],
   summary: 'Refresh identity token',
   description:
@@ -153,7 +153,7 @@ export const refreshSchema = {
 };
 
 export const logoutSchema = {
-  tags: ['Auth'],
+  tags: ['Authentication'],
   security: [{ bearer: [] }],
   summary: 'Logout identity',
   description: 'Logout identity',
@@ -164,7 +164,7 @@ export const logoutSchema = {
 };
 
 export const changePasswordSchema = {
-  tags: ['Auth'],
+  tags: ['Authentication'],
   security: authSchema(),
   summary: 'Change identity password',
   description: 'Change identity password',
@@ -182,7 +182,7 @@ export const changePasswordSchema = {
 };
 
 export const exchangeTokenSchema = {
-  tags: ['Auth'],
+  tags: ['Authentication'],
   summary: 'Exchange one time token for access token',
   description: 'Exchange one time token for access token',
   response: {
@@ -379,7 +379,7 @@ export function captchaHeaderSchema(captchaConfig: CaptchaConfig): TObject {
  */
 export function createCurrentAuthUserSchema(modelSchema: TSchema): RouteSchema {
   return {
-    tags: ['Auth'],
+    tags: ['Authentication'],
     security: authSchema(),
     summary: 'Return currently authorized identity',
     description: 'Return currently authorized identity',
