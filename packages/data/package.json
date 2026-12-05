@@ -23,7 +23,20 @@
   },
   "keywords": [
     "appweaver",
-    "appweaver-module"
+    "appweaver-module",
+    "prisma",
+    "orm",
+    "database",
+    "crud",
+    "postgresql",
+    "mysql",
+    "mariadb",
+    "sqlite",
+    "sql-server",
+    "audit-log",
+    "seeding",
+    "file-storage",
+    "time-series"
   ],
   "repository": {
     "type": "git",

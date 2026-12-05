@@ -18,7 +18,13 @@
   ],
   "keywords": [
     "appweaver",
-    "agent-skill"
+    "agent-skill",
+    "agent-skills",
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "cursor",
+    "llm"
   ],
   "repository": {
     "type": "git",

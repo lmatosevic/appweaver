@@ -17,7 +17,8 @@
     "appweaver",
     "appweaver-module",
     "twilio",
-    "sms"
+    "sms",
+    "notifications"
   ],
   "repository": {
     "type": "git",

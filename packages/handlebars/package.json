@@ -15,7 +15,10 @@
   },
   "keywords": [
     "appweaver",
-    "appweaver-module"
+    "appweaver-module",
+    "handlebars",
+    "template-engine",
+    "email-templates"
   ],
   "repository": {
     "type": "git",

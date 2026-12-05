@@ -33,6 +33,15 @@
   "bin": {
     "weaver-client": "./cjs/weaver-client.js"
   },
+  "keywords": [
+    "appweaver",
+    "api-client",
+    "sdk",
+    "openapi",
+    "typescript",
+    "code-generation",
+    "rest-api"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/lmatosevic/appweaver.git",

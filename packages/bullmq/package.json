@@ -15,7 +15,12 @@
   },
   "keywords": [
     "appweaver",
-    "appweaver-module"
+    "appweaver-module",
+    "bullmq",
+    "queue",
+    "background-jobs",
+    "job-queue",
+    "redis"
   ],
   "repository": {
     "type": "git",

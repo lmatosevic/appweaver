@@ -15,7 +15,10 @@
   },
   "keywords": [
     "appweaver",
-    "appweaver-module"
+    "appweaver-module",
+    "cron",
+    "scheduler",
+    "scheduled-jobs"
   ],
   "repository": {
     "type": "git",

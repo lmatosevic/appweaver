@@ -15,7 +15,11 @@
   },
   "keywords": [
     "appweaver",
-    "appweaver-module"
+    "appweaver-module",
+    "sharp",
+    "image-processing",
+    "thumbnails",
+    "images"
   ],
   "repository": {
     "type": "git",

@@ -18,6 +18,9 @@
     "appweaver-module",
     "ai",
     "llm",
+    "ai-agents",
+    "tool-calling",
+    "embeddings",
     "openai",
     "ollama",
     "openrouter"

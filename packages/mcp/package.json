@@ -17,9 +17,12 @@
     "appweaver",
     "appweaver-module",
     "mcp",
+    "mcp-server",
     "model-context-protocol",
     "ai",
-    "agents"
+    "ai-agents",
+    "llm",
+    "oauth"
   ],
   "repository": {
     "type": "git",

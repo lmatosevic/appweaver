@@ -20,7 +20,8 @@
     "llm",
     "openai",
     "ollama",
-    "openrouter"
+    "openrouter",
+    "embeddings"
   ],
   "repository": {
     "type": "git",

@@ -19,6 +19,16 @@
   "rootFields": [
     "scaffoldDependencies"
   ],
+  "keywords": [
+    "appweaver",
+    "cli",
+    "backend",
+    "prisma",
+    "migrations",
+    "code-generation",
+    "scaffolding",
+    "ai-agents"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/lmatosevic/appweaver.git",

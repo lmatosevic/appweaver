@@ -26,7 +26,11 @@
     "appweaver",
     "eslint-config",
     "prettier-config",
-    "jest-preset"
+    "jest-preset",
+    "eslint",
+    "prettier",
+    "jest",
+    "swc"
   ],
   "repository": {
     "type": "git",

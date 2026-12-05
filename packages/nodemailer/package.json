@@ -15,7 +15,11 @@
   },
   "keywords": [
     "appweaver",
-    "appweaver-module"
+    "appweaver-module",
+    "nodemailer",
+    "email",
+    "smtp",
+    "mailer"
   ],
   "repository": {
     "type": "git",

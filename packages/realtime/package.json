@@ -18,7 +18,9 @@
     "appweaver-module",
     "realtime",
     "websocket",
-    "sse"
+    "sse",
+    "server-sent-events",
+    "pubsub"
   ],
   "repository": {
     "type": "git",

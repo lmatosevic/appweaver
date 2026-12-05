@@ -16,7 +16,10 @@
   "keywords": [
     "appweaver",
     "appweaver-module",
-    "opentelemetry"
+    "opentelemetry",
+    "observability",
+    "tracing",
+    "metrics"
   ],
   "repository": {
     "type": "git",

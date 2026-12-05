@@ -29,6 +29,18 @@
     },
     "./package.json": "./package.json"
   },
+  "keywords": [
+    "appweaver",
+    "backend",
+    "framework",
+    "nodejs",
+    "typescript",
+    "dependency-injection",
+    "ioc",
+    "modules",
+    "lifecycle",
+    "ai-first"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/lmatosevic/appweaver.git",

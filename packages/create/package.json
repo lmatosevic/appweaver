@@ -26,6 +26,19 @@
   "rootFields": [
     "scaffoldDependencies"
   ],
+  "keywords": [
+    "appweaver",
+    "create-app",
+    "scaffolding",
+    "starter",
+    "boilerplate",
+    "template",
+    "backend",
+    "nodejs",
+    "typescript",
+    "ai-agents",
+    "claude-code"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/lmatosevic/appweaver.git",

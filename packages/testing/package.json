@@ -15,7 +15,10 @@
   },
   "keywords": [
     "appweaver",
-    "testing"
+    "testing",
+    "jest",
+    "test-helpers",
+    "contract-testing"
   ],
   "repository": {
     "type": "git",

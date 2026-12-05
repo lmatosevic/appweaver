@@ -19,7 +19,16 @@
   },
   "keywords": [
     "appweaver",
-    "appweaver-module"
+    "appweaver-module",
+    "fastify",
+    "rest-api",
+    "openapi",
+    "swagger",
+    "authentication",
+    "authorization",
+    "jwt",
+    "oauth",
+    "problem-details"
   ],
   "repository": {
     "type": "git",
