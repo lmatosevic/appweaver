@@ -273,6 +273,12 @@ its gateway, since they may be back before the webhook, and redirects to `paymen
 status and never fulfills an order: `payment.succeeded` does. `successUrl` and `cancelUrl` of the input replace the
 return route. An expired page cancels its payment.
 
+`cancelPayment` of a payment whose page is still open closes the page at the gateway first (`expireCheckout` of the
+driver), so it cannot be paid afterwards. A page paid in the meantime is applied instead, and the call fails with
+`PAYMENT_INVALID_STATE`: `payment.succeeded` then decides what happens with the money, i.e. a refund for an order
+cancelled meanwhile. The `sample/webshop-api` application of the repository pays its orders this way
+(`src/features/payments/order-payments.ts`).
+
 ### Manual capture
 
 ```ts
@@ -315,7 +321,7 @@ recorded the same way.
 | `findPayments(reference, type?)`          | The payments of what the application sells, the newest first                                |
 | `listTransactions(id)`                    | The ledger of a payment: its authorization, charge, capture, refunds and disputes           |
 | `syncPayment(id)`                         | Reads the payment from its gateway and applies its state, returning it with its next action |
-| `cancelPayment(id)`                       | Cancels a payment that is not paid                                                          |
+| `cancelPayment(id)`                       | Cancels a payment that is not paid, closing its hosted checkout page                        |
 | `gateways()` / `selectGateway(selection)` | The names of the gateways, and the one a selection resolves to                              |
 | `gateway(name?)` / `publicKey(name?)`     | The driver of a gateway, and its public key                                                 |
 
@@ -760,7 +766,8 @@ The message of a decline is the one of the provider, written for the customer. T
 A driver extends `PaymentGateway` of `@appweaver/payments`, created once per gateway with its `GatewayConfig`. It
 implements the customers, `createPayment`, `getPayment`, `cancelPayment`, `refundPayment`, `verifyWebhook` and
 `checkHealth`, declares its `capabilities` (`checkout`, `manualCapture`, `savedMethods`, `subscriptions`, `portal`,
-`prices`) and overrides the methods of the ones it has; the others throw `PAYMENT_CAPABILITY_UNSUPPORTED`. It speaks
+`prices`) and overrides the methods of the ones it has (`createCheckout`, `getCheckout` and `expireCheckout` for
+`checkout`); the others throw `PAYMENT_CAPABILITY_UNSUPPORTED`. It speaks
 minor units and the statuses of the module, sends the idempotency key of every write, normalizes its webhook events
 into `GatewayEventData`, and throws a `PaymentError` (`PAYMENT_DECLINED`, `PAYMENT_REQUEST_INVALID`,
 `PAYMENT_GATEWAY_UNAVAILABLE`, `PAYMENT_GATEWAY_FAILED`). Its module provides it by its driver name:

@@ -539,19 +539,30 @@ export class PaymentsService implements OnInit, IHealthCheck {
   }
 
   /**
-   * Cancels a payment that is not paid, releasing its authorization.
+   * Cancels a payment that is not paid, releasing its authorization. The hosted page of a payment is closed at the
+   * gateway first, so it cannot be paid once its payment is canceled.
    *
    * @param {string} id - The ID of the payment.
    * @return {Promise<PaymentRecord>} The payment.
-   * @throws {PaymentError} `PAYMENT_NOT_FOUND`, `PAYMENT_INVALID_STATE` for a paid or canceled payment.
+   * @throws {PaymentError} `PAYMENT_NOT_FOUND`, `PAYMENT_INVALID_STATE` for a paid or canceled payment, also one
+   * paid on its hosted page in the meantime.
    */
   public async cancelPayment(id: string): Promise<PaymentRecord> {
-    const record = await this.getPayment(id);
+    let record = await this.getPayment(id);
     if (isFinalStatus(record.status)) {
       throw invalidState(record, 'cancel');
     }
+    if (!record.providerPaymentId && record.providerCheckoutId) {
+      record = await this.closeCheckout(record);
+      if (record.status === 'canceled') {
+        return record;
+      }
+      if (isFinalStatus(record.status)) {
+        throw invalidState(record, 'cancel');
+      }
+    }
     if (!record.providerPaymentId) {
-      // Never reached the gateway, or waits on a hosted page that expires on its own
+      // Never reached the gateway, or waited on a hosted page that is closed now
       const moved = await this._store.payments.updateWhere(
         { id, status: record.status },
         { status: 'canceled', canceledAt: new Date() }
@@ -973,6 +984,20 @@ export class PaymentsService implements OnInit, IHealthCheck {
       payment: applied.record ?? (await this.getPayment(recordId)),
       nextAction: this.withPublicKey(provider, payment.nextAction)
     };
+  }
+
+  /**
+   * Closes the hosted page of a payment at its gateway, and applies a payment made on the page in the meantime.
+   *
+   * @internal
+   */
+  private async closeCheckout(record: PaymentRecord): Promise<PaymentRecord> {
+    const checkout = await this.call(
+      record.provider,
+      'expireCheckout',
+      (gateway) => gateway.expireCheckout(record.providerCheckoutId!)
+    );
+    return checkout.paymentId ? (await this.resume(record)).payment : record;
   }
 
   /** Reads a payment from its gateway, the state and the next action it has now. @internal */

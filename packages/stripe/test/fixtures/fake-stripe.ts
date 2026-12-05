@@ -286,6 +286,13 @@ export class FakeStripe {
         return this.createSession(body);
       case 'GET checkout_sessions/:id':
         return { ...this.find(this.sessions, id, 'checkout.session') };
+      case 'POST checkout_sessions/:id/expire':
+        return {
+          ...Object.assign(this.find(this.sessions, id, 'checkout.session'), {
+            status: 'expired',
+            url: null
+          })
+        };
       case 'POST setup_intents': {
         this.find(this.customers, body.customer, 'customer');
         const setupId = this.id('seti');

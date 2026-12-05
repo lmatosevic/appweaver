@@ -461,6 +461,9 @@ The rules the module keeps:
 - **Events** are delivered at least once by the `payments` queue, then the email of the event is sent
   (`sendPaymentEmail`, following `sendAccountEmail`: the template when the engine has it, otherwise the plain text of
   the translations).
+- **Cancelling** a payment that has only a hosted checkout page (no payment at the gateway yet) closes the page
+  first (`expireCheckout` of the driver), so the canceled payment cannot be paid afterwards; a page paid in the
+  meantime is applied, and the cancellation fails with `PAYMENT_INVALID_STATE`.
 - **Subscriptions are optional** (`payments.subscriptions.enabled`, on by default). Their models, services and
   policies are in `resources/subscriptions.ts`, which the `resources` of the manifest loads only when they are on, and
   the relations to them (`subscriptionRelations` of `resources/model-util.ts`) are read from the config when the model

@@ -334,6 +334,18 @@ export class StripeGateway extends PaymentGateway {
     );
   }
 
+  public expireCheckout(checkoutId: string): Promise<GatewayCheckout> {
+    return this.run('expireCheckout', async () => {
+      // Only an open session can be expired, a paid or expired one is returned as it is
+      const session = await this.client.checkout.sessions.retrieve(checkoutId);
+      return toCheckout(
+        session.status === 'open'
+          ? await this.client.checkout.sessions.expire(checkoutId)
+          : session
+      );
+    });
+  }
+
   public createSetup(
     customerId: string,
     idempotencyKey?: string

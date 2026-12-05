@@ -23,7 +23,7 @@ provider on the official [Stripe SDK](https://www.npmjs.com/package/stripe):
 
 - PaymentIntents confirmed by Stripe.js (cards, wallets, 3D Secure) or charged to a saved payment method, with manual
   captures, cancellations and refunds
-- Checkout Sessions for one-time payments and subscriptions
+- Checkout Sessions for one-time payments and subscriptions, expired when their payment is canceled
 - SetupIntents saving a payment method, and the default payment method of a customer
 - Billing subscriptions, their invoices, the recurring prices read into the plans, and the customer portal
 - the signed webhooks, verified with the signing secret of their endpoint

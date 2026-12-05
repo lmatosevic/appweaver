@@ -648,6 +648,49 @@ describe('StripeGateway', () => {
     );
   });
 
+  describe('expireCheckout', () => {
+    const session = () =>
+      gateway.createCheckout({
+        mode: 'payment',
+        successUrl: 'https://app.test/success',
+        cancelUrl: 'https://app.test/cancel',
+        idempotencyKey: 'checkout-4',
+        amount: 100
+      });
+
+    test('expires an open session', async () => {
+      const created = await session();
+
+      const expired = await gateway.expireCheckout(created.id);
+
+      expect(expired).toMatchObject({
+        id: created.id,
+        status: 'expired',
+        url: undefined
+      });
+      expect(
+        server.last('POST', `/checkout/sessions/${created.id}/expire`)
+      ).toBeDefined();
+    });
+
+    test('returns a paid session as it is', async () => {
+      const created = await session();
+      Object.assign(server.sessions.get(created.id)!, {
+        status: 'complete',
+        payment_intent: 'pi_1'
+      });
+      const requests = server.requests.length;
+
+      const checkout = await gateway.expireCheckout(created.id);
+
+      expect(checkout).toMatchObject({ status: 'complete', paymentId: 'pi_1' });
+      // Only read, never expired
+      expect(
+        server.requests.slice(requests).map(({ method }) => method)
+      ).toEqual(['GET']);
+    });
+  });
+
   describe('createSetup', () => {
     test('creates a SetupIntent for later payments', async () => {
       const { customer } = await withCard();

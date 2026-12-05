@@ -308,6 +308,9 @@ export function testPaymentGatewayContract<T extends PaymentGateway>(
         await expect(gateway.getCheckout('any')).rejects.toMatchObject(
           UNSUPPORTED
         );
+        await expect(gateway.expireCheckout('any')).rejects.toMatchObject(
+          UNSUPPORTED
+        );
         return;
       }
 
@@ -320,6 +323,30 @@ export function testPaymentGatewayContract<T extends PaymentGateway>(
       await expect(gateway.getCheckout(checkout.id)).resolves.toMatchObject({
         id: checkout.id,
         status: 'open'
+      });
+    });
+
+    test('closes an open checkout page, once', async () => {
+      if (!gateway.supports('checkout')) {
+        return;
+      }
+      const checkout = await gateway.createCheckout({
+        mode: 'payment',
+        successUrl: 'https://example.com/success',
+        cancelUrl: 'https://example.com/cancel',
+        idempotencyKey: key('expired-checkout'),
+        amount: 2500,
+        currency,
+        description: 'Contract checkout'
+      });
+
+      const expired = await gateway.expireCheckout(checkout.id);
+      const again = await gateway.expireCheckout(checkout.id);
+
+      expect(expired).toMatchObject({ id: checkout.id, status: 'expired' });
+      expect(again).toMatchObject({ id: checkout.id, status: 'expired' });
+      await expect(gateway.getCheckout(checkout.id)).resolves.toMatchObject({
+        status: 'expired'
       });
     });
 

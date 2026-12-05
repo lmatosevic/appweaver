@@ -519,6 +519,84 @@ describe('PaymentsService', () => {
       ).rejects.toMatchObject({ code: 'PAYMENT_INVALID_STATE' });
     });
 
+    test('closes the hosted page of a canceled payment', async () => {
+      const { payment } = await app.payments.createCheckout({ amount: 300 });
+
+      const canceled = await app.payments.cancelPayment(payment.id);
+      await app.settle();
+
+      expect(canceled).toMatchObject({
+        status: 'canceled',
+        canceledAt: expect.any(Date)
+      });
+      await expect(
+        app.gateway.getCheckout(payment.providerCheckoutId!)
+      ).resolves.toMatchObject({ status: 'expired' });
+      // The page cannot be paid anymore
+      await app.gateway.completeCheckout(payment.providerCheckoutId!);
+      await app.settle();
+      expect(app.tables.Payment.one()).toMatchObject({
+        status: 'canceled',
+        amountCaptured: 0
+      });
+      expect(received.map((event) => event.type)).toEqual(['payment.canceled']);
+    });
+
+    test('refuses to cancel a payment paid on its page in the meantime', async () => {
+      const { payment } = await app.payments.createCheckout({ amount: 300 });
+      const { onFakePaymentEvent } = await import('../../gateway/fake-gateway');
+      // The webhooks of the paid page are still on their way
+      onFakePaymentEvent(undefined);
+      await app.gateway.completeCheckout(payment.providerCheckoutId!);
+
+      await expect(
+        app.payments.cancelPayment(payment.id)
+      ).rejects.toMatchObject({
+        code: 'PAYMENT_INVALID_STATE',
+        details: { status: 'succeeded' }
+      });
+      await app.settle();
+
+      expect(app.tables.Payment.one()).toMatchObject({
+        status: 'succeeded',
+        amountCaptured: 300
+      });
+      expect(received.map((event) => event.type)).toEqual([
+        'payment.succeeded'
+      ]);
+    });
+
+    test('cancels the payment a closed page left open at the gateway', async () => {
+      const { payment } = await app.payments.createCheckout({ amount: 300 });
+      // A page whose payment the gateway created with it, as some providers do
+      const pending = await app.gateway.createPayment({
+        amount: 300,
+        currency: 'USD',
+        captureMethod: 'automatic',
+        idempotencyKey: 'page-payment'
+      });
+      jest.spyOn(app.gateway, 'expireCheckout').mockResolvedValueOnce({
+        id: payment.providerCheckoutId!,
+        status: 'expired',
+        paymentId: pending.id
+      });
+      jest.spyOn(app.gateway, 'getCheckout').mockResolvedValueOnce({
+        id: payment.providerCheckoutId!,
+        status: 'expired',
+        paymentId: pending.id
+      });
+
+      const canceled = await app.payments.cancelPayment(payment.id);
+
+      expect(canceled).toMatchObject({
+        status: 'canceled',
+        providerPaymentId: pending.id
+      });
+      await expect(app.gateway.getPayment(pending.id)).resolves.toMatchObject({
+        status: 'canceled'
+      });
+    });
+
     test('cancels a payment that never reached the gateway', async () => {
       jest
         .spyOn(app.gateway, 'createPayment')

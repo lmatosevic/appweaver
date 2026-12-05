@@ -230,6 +230,29 @@ describe('FakePaymentGateway', () => {
     });
   });
 
+  describe('expireCheckout', () => {
+    test('closes an open checkout, which cannot be paid anymore', async () => {
+      const created = await gateway.createCheckout({
+        mode: 'payment',
+        successUrl: 'https://app.test/success',
+        cancelUrl: 'https://app.test/cancel',
+        idempotencyKey: 'checkout-closed',
+        amount: 100
+      });
+
+      const expired = await gateway.expireCheckout(created.id);
+      const again = await gateway.expireCheckout(created.id);
+      const paid = await gateway.completeCheckout(created.id);
+
+      expect(expired).toMatchObject({ status: 'expired', url: undefined });
+      expect(again).toEqual(expired);
+      expect(paid).toMatchObject({ status: 'expired' });
+      expect(
+        gateway.events.filter((event) => event.type === 'checkout.expired')
+      ).toHaveLength(1);
+    });
+  });
+
   describe('completeCheckout', () => {
     const checkout = (input: Record<string, unknown> = {}) =>
       gateway.createCheckout({

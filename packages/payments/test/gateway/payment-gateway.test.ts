@@ -59,6 +59,7 @@ describe('PaymentGateway', () => {
         })
     ],
     ['getCheckout', 'checkout', () => gateway.getCheckout('cs_1')],
+    ['expireCheckout', 'checkout', () => gateway.expireCheckout('cs_1')],
     ['createSetup', 'savedMethods', () => gateway.createSetup('cus_1')],
     [
       'listPaymentMethods',

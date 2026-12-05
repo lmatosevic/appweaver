@@ -278,6 +278,19 @@ export class FakePaymentGateway extends PaymentGateway {
     return publicCheckout(this.find(this._checkouts, checkoutId, 'checkout'));
   }
 
+  public async expireCheckout(checkoutId: string): Promise<GatewayCheckout> {
+    const checkout = this.find(this._checkouts, checkoutId, 'checkout');
+    if (checkout.status === 'open') {
+      checkout.status = 'expired';
+      checkout.url = undefined;
+      this.emit('checkout.expired', {
+        kind: 'checkout',
+        checkout: publicCheckout(checkout)
+      });
+    }
+    return publicCheckout(checkout);
+  }
+
   public async createSetup(customerId: string): Promise<GatewaySetup> {
     this.find(this._customers, customerId, 'customer');
     const id = this.id('seti');

@@ -96,6 +96,14 @@ export abstract class PaymentGateway {
     return this.unsupported('checkout');
   }
 
+  /**
+   * Closes a hosted page that is still open, so it cannot be paid anymore, and returns the page as it is then: a
+   * page that was paid or expired before is returned unchanged.
+   */
+  public async expireCheckout(checkoutId: string): Promise<GatewayCheckout> {
+    return this.unsupported('checkout');
+  }
+
   /** Starts saving a payment method of a customer, confirmed by the client. */
   public async createSetup(
     customerId: string,
