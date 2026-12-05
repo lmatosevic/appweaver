@@ -33,12 +33,12 @@
     "lint": "node tools/lint.js",
     "lint:fix": "npm run lint -- --fix",
     "check:circular": "madge --circular packages",
+    "check:unused": "knip && knip --config knip.packages.json --production",
     "prerelease": "node tools/check-tokens.js && npm run build -- --sourceMap false",
     "release": "semantic-release --no-ci",
     "postrelease": "git push --follow-tags",
     "samples:lock": "node tools/lock-samples.js",
     "samples:manage": "node tools/manage-samples.js",
-    "check:unused": "knip && knip --config knip.packages.json --production",
     "docs:config": "node tools/config-docs.js"
   },
   "dependencies": {
