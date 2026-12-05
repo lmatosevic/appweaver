@@ -8,6 +8,7 @@ export const moduleNames = [
   'scheduler',
   'mailer',
   'sms',
+  'payments',
   'templates',
   'locales',
   'timeseries',

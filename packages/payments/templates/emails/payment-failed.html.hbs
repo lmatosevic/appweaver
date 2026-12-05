@@ -1,0 +1,37 @@
+{{#> layouts/email.html title=(t "emails.payments.failed.subject" amount=amount plan=plan date=date)}}
+<p>{{t "emails.greeting"}}</p>
+<p>{{t "emails.payments.failed.message" amount=amount plan=plan date=date}}</p>
+<table
+  role="presentation"
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  style="margin: 24px 0; border-top: 1px solid #e4e7eb; font-size: 14px; line-height: 20px"
+>
+  {{#if description}}
+    <tr>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; color: #52606d">{{t "emails.payments.labels.description"}}</td>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; text-align: right; color: #1f2933">{{description}}</td>
+    </tr>
+  {{/if}}
+  {{#if plan}}
+    <tr>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; color: #52606d">{{t "emails.payments.labels.plan"}}</td>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; text-align: right; color: #1f2933">{{plan}}</td>
+    </tr>
+  {{/if}}
+  {{#if reason}}
+    <tr>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; color: #52606d">{{t "emails.payments.labels.reason"}}</td>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; text-align: right; color: #1f2933">{{reason}}</td>
+    </tr>
+  {{/if}}
+  {{#if retry}}
+    <tr>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; color: #52606d">{{t "emails.payments.labels.retry"}}</td>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; text-align: right; color: #1f2933">{{retry}}</td>
+    </tr>
+  {{/if}}
+</table>
+<p>{{t "emails.payments.failed.hint"}}</p>
+{{/layouts/email.html}}

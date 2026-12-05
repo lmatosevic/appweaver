@@ -44,6 +44,9 @@
       "path": "./opentelemetry/tsconfig.build.json"
     },
     {
+      "path": "./payments/tsconfig.build.json"
+    },
+    {
       "path": "./realtime/tsconfig.build.json"
     },
     {
@@ -54,6 +57,9 @@
     },
     {
       "path": "./skill/tsconfig.build.json"
+    },
+    {
+      "path": "./stripe/tsconfig.build.json"
     },
     {
       "path": "./testing/tsconfig.build.json"

@@ -214,7 +214,24 @@ export enum ErrorCode {
   McpOriginDenied = 'MCP_ORIGIN_DENIED',
   McpInputInvalid = 'MCP_INPUT_INVALID',
   McpResultTooLarge = 'MCP_RESULT_TOO_LARGE',
-  McpRateLimited = 'MCP_RATE_LIMITED'
+  McpRateLimited = 'MCP_RATE_LIMITED',
+
+  // Payments
+  PaymentGatewayUnknown = 'PAYMENT_GATEWAY_UNKNOWN',
+  PaymentGatewayFailed = 'PAYMENT_GATEWAY_FAILED',
+  PaymentGatewayUnavailable = 'PAYMENT_GATEWAY_UNAVAILABLE',
+  PaymentRequestInvalid = 'PAYMENT_REQUEST_INVALID',
+  PaymentCapabilityUnsupported = 'PAYMENT_CAPABILITY_UNSUPPORTED',
+  PaymentDeclined = 'PAYMENT_DECLINED',
+  PaymentNotFound = 'PAYMENT_NOT_FOUND',
+  PaymentInvalidState = 'PAYMENT_INVALID_STATE',
+  PaymentAmountInvalid = 'PAYMENT_AMOUNT_INVALID',
+  PaymentCurrencyUnsupported = 'PAYMENT_CURRENCY_UNSUPPORTED',
+  PaymentRefundExceeded = 'PAYMENT_REFUND_EXCEEDED',
+  PaymentMethodNotFound = 'PAYMENT_METHOD_NOT_FOUND',
+  PaymentPlanUnknown = 'PAYMENT_PLAN_UNKNOWN',
+  PaymentSubscriptionNotFound = 'PAYMENT_SUBSCRIPTION_NOT_FOUND',
+  PaymentWebhookInvalid = 'PAYMENT_WEBHOOK_INVALID'
 }
 
 /** The error codes starting with the prefix of a module, i.e. `'RESOURCE'`. */

@@ -137,6 +137,7 @@ read the part of a package before changing it. The rules below apply to every ch
 | `@appweaver/web`                                                  | Fastify, the resource routes, authentication, problem details, Swagger                 |
 | `@appweaver/redis`, `bullmq`, `cron`, `nodemailer`, `twilio`, ... | One driver each, carrying the library it wraps                                         |
 | `@appweaver/realtime`, `mcp`, `ai`, `openai`, `opentelemetry`     | WebSocket and SSE, the MCP server, the AI models, the OpenTelemetry SDK                |
+| `@appweaver/payments`, `stripe`                                   | The payments on several gateways at once, their webhooks and emails, the Stripe driver |
 | `@appweaver/cli`, `client`, `create`                              | `weaver`, `weaver-client` and `create-appweaver`                                       |
 | `@appweaver/testing`, `skill`, `tooling`                          | Test helpers and contract suites, the agent skill, the lint/format/test tools          |
 

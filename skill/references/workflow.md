@@ -118,6 +118,7 @@ of the version the project's `@appweaver/cli` is at:
 weaver module list                     # the modules, whether enabled, their packages and requirements
 weaver module add redis queue docker   # add modules with the modules they require, and install them
 weaver module add sms                  # the Twilio SMS sender, logging the messages in dev and test
+weaver module add payments             # the payments with the Stripe driver, the fake gateway until its keys are set
 weaver module add web --database mysql # add the server and the database (data) it requires, on MySQL
 weaver module add templates --dry-run  # print the files and configuration it would change
 weaver module add docker --force       # overwrite the existing files instead of skipping them

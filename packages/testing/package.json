@@ -41,17 +41,22 @@
   "peerDependencies": {
     "@appweaver/ai": "^2.8.0",
     "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0"
+    "@appweaver/core": "^2.8.0",
+    "@appweaver/payments": "^2.8.0"
   },
   "peerDependenciesMeta": {
     "@appweaver/ai": {
+      "optional": true
+    },
+    "@appweaver/payments": {
       "optional": true
     }
   },
   "devDependencies": {
     "@appweaver/ai": "^2.8.0",
     "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0"
+    "@appweaver/core": "^2.8.0",
+    "@appweaver/payments": "^2.8.0"
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",

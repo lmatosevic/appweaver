@@ -66,6 +66,7 @@ refused). A module installs its packages, and a module required by an added one 
 | `scheduler`      | `@appweaver/cron`                                                                                              | scheduler disabled                          |
 | `mailer`         | `@appweaver/nodemailer`, the account email templates with `templates`, their texts with `locales`              | mailer disabled                             |
 | `sms`            | `@appweaver/twilio`, the `json` SMS sender in dev and test, the Twilio keys of `.env`                          | SMS 2FA and phone verification disabled     |
+| `payments`       | `@appweaver/payments`, `@appweaver/stripe`, requires `data`, the Stripe keys of `.env`, `fake` gateway in test | no online payments                          |
 | `templates`      | `@appweaver/handlebars` and `templates/`                                                                       | no template engine                          |
 | `locales`        | `locales/en.json`, empty without the mailer                                                                    | English texts written into the templates    |
 | `timeseries`     | The time series of the models in the database, requires `data`, TimescaleDB (image included) on PostgreSQL     | time series in the database (`auto`)        |

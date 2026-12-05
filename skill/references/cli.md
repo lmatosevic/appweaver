@@ -551,7 +551,9 @@ weaver run src/tasks/orders/count.ts Paid  # run the task of a file
 ```
 
 The tasks of the enabled modules are listed and run too (see [modules](./modules.md)), a task of the application
-replacing a module task of the same name. A plain default function, `(args: string[]) => number | void`, still works,
+replacing a module task of the same name: `maintenance` of core, and with `@appweaver/payments` the tasks
+`payments-sync-plans [gateway]` (reads the recurring prices of the gateways into the plans) and
+`payments-replay [id]` (processes the failed webhook events again, see [payments](./payments.md)). A plain default function, `(args: string[]) => number | void`, still works,
 receiving the raw arguments. On Node the tasks run from the build output (`dist/src/tasks/`), so build first.
 
 ---

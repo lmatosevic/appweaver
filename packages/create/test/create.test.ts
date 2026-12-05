@@ -886,6 +886,32 @@ describe('create', () => {
       );
     });
 
+    test('adds the payments with the Stripe driver, on the fake gateway in test', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'payments,sms'
+      );
+
+      const { dependencies } = readJson('my-app', 'package.json');
+      expect(dependencies).toHaveProperty('@appweaver/payments');
+      expect(dependencies).toHaveProperty('@appweaver/stripe');
+      expect(dependencies).not.toHaveProperty('stripe');
+
+      const { config, environments } = readJson('my-app', 'appweaver.json');
+      expect(config).not.toHaveProperty('payments');
+      expect(environments.dev).not.toHaveProperty('payments');
+      expect(environments.test.payments).toEqual({ defaultGateway: 'fake' });
+      // After the Twilio account, whichever module is added first
+      expect(read('my-app', '.env')).toMatch(
+        /SMS_SENDER=\n\n# Stripe account[^\n]*\nPAYMENTS_GATEWAYS_STRIPE_SECRET_KEY=\nPAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY=\nPAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET=\n$/
+      );
+      expect(read('my-app', '.env.example')).toBe(read('my-app', '.env'));
+    });
+
     test('adds the modules a module requires', async () => {
       const logs = await run(
         'MyApp',

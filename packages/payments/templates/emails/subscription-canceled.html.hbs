@@ -1,0 +1,24 @@
+{{#> layouts/email.html title=(t "emails.payments.subscriptionCanceled.subject" amount=amount plan=plan date=date)}}
+<p>{{t "emails.greeting"}}</p>
+<p>{{t "emails.payments.subscriptionCanceled.message" amount=amount plan=plan date=date}}</p>
+<table
+  role="presentation"
+  width="100%"
+  cellpadding="0"
+  cellspacing="0"
+  style="margin: 24px 0; border-top: 1px solid #e4e7eb; font-size: 14px; line-height: 20px"
+>
+  {{#if plan}}
+    <tr>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; color: #52606d">{{t "emails.payments.labels.plan"}}</td>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; text-align: right; color: #1f2933">{{plan}}</td>
+    </tr>
+  {{/if}}
+  {{#if date}}
+    <tr>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; color: #52606d">{{t "emails.payments.labels.date"}}</td>
+      <td style="padding: 10px 0; border-bottom: 1px solid #e4e7eb; text-align: right; color: #1f2933">{{date}}</td>
+    </tr>
+  {{/if}}
+</table>
+{{/layouts/email.html}}

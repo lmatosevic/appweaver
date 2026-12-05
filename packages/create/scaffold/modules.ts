@@ -196,6 +196,18 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     ],
     disabledConfig: []
   },
+  payments: {
+    name: 'payments',
+    description:
+      'Online payments through Stripe: one-time and recurring payments, saved payment methods, refunds, webhooks and the payment emails, on the built-in fake gateway until the Stripe keys are set',
+    packages: ['@appweaver/payments', '@appweaver/stripe'],
+    requires: ['data'],
+    // Never a real gateway while testing, whatever keys the environment holds
+    enabledConfig: () => [
+      ['environments.test.payments.defaultGateway', 'fake']
+    ],
+    disabledConfig: []
+  },
   templates: {
     name: 'templates',
     description:

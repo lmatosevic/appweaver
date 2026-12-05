@@ -19,6 +19,8 @@ const packages = [
   'opentelemetry',
   'realtime',
   'mcp',
+  'payments',
+  'stripe',
   'testing',
   'tooling',
   'create',

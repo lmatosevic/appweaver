@@ -36,6 +36,8 @@ export const telemetryInstrumentationsConfig = defineConfig(
     /** Trace and measure the calls of the MCP server. Default: `true`. */
     MCP: Type.Boolean({ default: true }),
     /** Count the audit log entries written and dropped. Default: `true`. */
-    AUDIT: Type.Boolean({ default: true })
+    AUDIT: Type.Boolean({ default: true }),
+    /** Trace the requests to the payment gateways, and count the payments and the webhook events. Default: `true`. */
+    PAYMENTS: Type.Boolean({ default: true })
   }
 );
