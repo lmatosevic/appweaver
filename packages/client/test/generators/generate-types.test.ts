@@ -1,5 +1,8 @@
 import { generateTypes } from '../../generators/generate-types';
-import { createOpenApiSchema } from '../fixtures/openapi-schema';
+import {
+  createOpenApiSchema,
+  createPaymentsOpenApiSchema
+} from '../fixtures/openapi-schema';
 import { createRealtimeOpenApiSchema } from '../fixtures/realtime-spec';
 
 describe('generate-types', () => {
@@ -207,6 +210,29 @@ describe('generate-types', () => {
       );
       expect(twoFactor).toContain('methodsResponse: TwoFactorMethodsResponse');
       expect(twoFactor).toContain('verifyRequest: never');
+    });
+
+    test('builds the payments module type of an API with the payments routes', async () => {
+      expect(types).not.toContain('PaymentsModuleType');
+
+      const generated = await generateTypes(createPaymentsOpenApiSchema());
+      const payments = moduleType(generated, 'PaymentsModuleType');
+
+      expect(payments).toContain('setupRequest: PaymentsSetupRequest');
+      expect(payments).toContain('setupResponse: PaymentsSetupResponse');
+      expect(payments).toContain(
+        'subscriptionResponse: PaymentsSubscriptionResponse'
+      );
+      expect(payments).toContain('portalRequest: never');
+      // The records are the ones of their resources, when the API has their routes
+      expect(payments).toContain('subscription: PaymentSubscriptionSingle');
+      expect(payments).toContain('payment: Record<string, unknown>');
+      expect(payments).toContain('transaction: Record<string, unknown>');
+      // The routes of the payments client are left out of the paths, with their error codes kept
+      expect(generated).not.toContain('"/api/payment-methods/setup"');
+      expect(extractType(generated, 'routeErrors')).toContain(
+        "'/api/payment-methods/setup'"
+      );
     });
 
     test('builds a module type for every resource', () => {

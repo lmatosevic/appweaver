@@ -117,6 +117,10 @@ const translationFile = 'locales/en.json';
 const twilioEnv =
   '\n# Twilio account of the SMS sender, used outside the dev and test environments\nSMS_TWILIO_ACCOUNT_SID=\nSMS_TWILIO_AUTH_TOKEN=\nSMS_SENDER=\n';
 
+/** The Stripe account of the payments: without it the built-in fake gateway takes them, outside of production. */
+const stripeEnv =
+  '\n# Stripe account of the payments, the built-in fake gateway is used while empty, outside of production\nPAYMENTS_GATEWAYS_STRIPE_SECRET_KEY=\nPAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY=\nPAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET=\n';
+
 /** The secret signing the tokens, required outside the dev, local and test environments, which generate keys. */
 const jwtEnv =
   '\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n';
@@ -137,12 +141,12 @@ const integrations: ModuleIntegration[] = [
     modules: ['web'],
     enable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        // Before the Twilio account, so the order does not depend on the module added first
+        // Before the Twilio and Stripe accounts, so the order does not depend on the module added first
         addText(
           scaffold,
           file,
           jwtEnv,
-          firstPresent(scaffold, file, [twilioEnv])
+          firstPresent(scaffold, file, [twilioEnv, stripeEnv])
         );
       }
     },
@@ -158,13 +162,13 @@ const integrations: ModuleIntegration[] = [
     enable: (scaffold) => {
       const { database, name } = scaffold.context;
       for (const file of ['.env', '.env.example']) {
-        // Before the secret of the tokens and the Twilio account, so the order does not depend on the module added
-        // first
+        // Before the secret of the tokens and the Twilio and Stripe accounts, so the order does not depend on the
+        // module added first
         addText(
           scaffold,
           file,
           getSecretsEnv(database, name),
-          firstPresent(scaffold, file, [jwtEnv, twilioEnv])
+          firstPresent(scaffold, file, [jwtEnv, twilioEnv, stripeEnv])
         );
       }
       addText(scaffold, '.gitignore', getSqliteGitignore(database), '# OS');
@@ -182,12 +186,32 @@ const integrations: ModuleIntegration[] = [
     modules: ['sms'],
     enable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        addText(scaffold, file, twilioEnv);
+        // Before the Stripe account, so the order does not depend on the module added first
+        addText(
+          scaffold,
+          file,
+          twilioEnv,
+          firstPresent(scaffold, file, [stripeEnv])
+        );
       }
     },
     disable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
         removeText(scaffold, file, twilioEnv);
+      }
+    }
+  },
+  // The Stripe account of the payments
+  {
+    modules: ['payments'],
+    enable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        addText(scaffold, file, stripeEnv);
+      }
+    },
+    disable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        removeText(scaffold, file, stripeEnv);
       }
     }
   },

@@ -15,6 +15,7 @@ import {
   defaultModules,
   ModuleName,
   moduleNames,
+  moduleNextSteps,
   parseDatabaseType,
   parseModuleNames,
   resolveModules,
@@ -288,8 +289,33 @@ async function createApp(
 
   console.log(`Done\n`);
 
+  // Printed with the last line, the one the project is done with
+  const created = (generated: boolean) => {
+    const steps = [
+      ...(generated
+        ? []
+        : [`Run "${packageManager} install" in the ${projectDir} directory.`]),
+      ...moduleNextSteps(
+        selectedModules,
+        {
+          name: sanitizedName,
+          port: command.getOptionValue('port'),
+          runtime,
+          database: command.getOptionValue('database')
+        },
+        { migrationName: 'init', generated }
+      )
+    ];
+    return [
+      `${name} created successfully!`,
+      ...(steps.length > 0
+        ? ['\nNext steps:', ...steps.map((step) => `  - ${step}`)]
+        : [])
+    ].join('\n');
+  };
+
   if (!command.getOptionValue('install')) {
-    console.log(`${name} created successfully!`);
+    console.log(created(false));
     return;
   }
 
@@ -318,7 +344,7 @@ async function createApp(
 
   console.log(`Done\n`);
 
-  console.log(`${name} created successfully!`);
+  console.log(created(true));
 }
 
 /**

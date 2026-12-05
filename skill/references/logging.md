@@ -98,6 +98,7 @@ LOG_LEVELS=database:trace,cache:error
 | `scheduler` | Jobs added with their next run, started, stopped and removed, each run with its duration                                     |
 | `mailer`    | E-mails queued and sent, the SMTP message id, and the e-mails of the `json` mailer                                           |
 | `sms`       | Text messages sent, the message id of Twilio, and the messages of the `json` SMS sender                                      |
+| `payments`  | Gateways connected, plans read, payment emails queued, payments and webhook events that failed or were not reconciled        |
 | `template`  | The loaded templates and the template preview route                                                                          |
 | `locale`    | The loaded translations and the missing keys                                                                                 |
 | `storage`   | `FileService`, the `local` storage driver and the processed images                                                           |

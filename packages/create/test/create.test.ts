@@ -706,6 +706,48 @@ describe('create', () => {
       expect(Object.keys(appConfig.environments.test)).toEqual(['log']);
     });
 
+    test('ends with the next steps of the modules: the first migration and the seeders', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'payments'
+      );
+
+      expect(logs.at(-1)!.split('\n')).toEqual([
+        'MyApp created successfully!',
+        '',
+        'Next steps:',
+        '  - Run "npm install" in the my-app directory.',
+        '  - Run "npx weaver generate", then "npx weaver migration new init" to add to the database: ' +
+          'the table of the seeders, the User model with its roles, permissions, API keys and tokens, ' +
+          'the models of the payments.',
+        '  - Run "npm run seed" once the database is migrated, to create the roles and the admin user.',
+        expect.stringContaining('  - Set PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY')
+      ]);
+    });
+
+    test('ends with the installation alone for a project without a database', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--exclude',
+        'data',
+        'web'
+      );
+
+      expect(logs.at(-1)!.split('\n')).toEqual([
+        'MyApp created successfully!',
+        '',
+        'Next steps:',
+        '  - Run "npm install" in the my-app directory.'
+      ]);
+    });
+
     test('creates the database without a server when web is excluded', async () => {
       await run('MyApp', '--no-install', '--agent', 'none', '--exclude', 'web');
 
@@ -884,6 +926,32 @@ describe('create', () => {
       expect(read('my-app', '.env')).toContain(
         'SMS_TWILIO_ACCOUNT_SID=\nSMS_TWILIO_AUTH_TOKEN=\nSMS_SENDER=\n'
       );
+    });
+
+    test('adds the payments with the Stripe driver, on the fake gateway in test', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'payments,sms'
+      );
+
+      const { dependencies } = readJson('my-app', 'package.json');
+      expect(dependencies).toHaveProperty('@appweaver/payments');
+      expect(dependencies).toHaveProperty('@appweaver/stripe');
+      expect(dependencies).not.toHaveProperty('stripe');
+
+      const { config, environments } = readJson('my-app', 'appweaver.json');
+      expect(config).not.toHaveProperty('payments');
+      expect(environments.dev).not.toHaveProperty('payments');
+      expect(environments.test.payments).toEqual({ defaultGateway: 'fake' });
+      // After the Twilio account, whichever module is added first
+      expect(read('my-app', '.env')).toMatch(
+        /SMS_SENDER=\n\n# Stripe account[^\n]*\nPAYMENTS_GATEWAYS_STRIPE_SECRET_KEY=\nPAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY=\nPAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET=\n$/
+      );
+      expect(read('my-app', '.env.example')).toBe(read('my-app', '.env'));
     });
 
     test('adds the modules a module requires', async () => {

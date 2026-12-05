@@ -345,7 +345,15 @@ describe('apply-modules', () => {
           'sms'
         );
         await add(added, 'data', 'scheduler', 'queue', 'web');
-        await add(added, 'timeseries', 'telemetry', 'realtime', 'ai', 'mcp');
+        await add(
+          added,
+          'timeseries',
+          'telemetry',
+          'realtime',
+          'ai',
+          'mcp',
+          'payments'
+        );
 
         expect(snapshot(added)).toEqual(snapshot(created));
       }

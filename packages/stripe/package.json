@@ -1,0 +1,60 @@
+{
+  "name": "@appweaver/stripe",
+  "version": "3.0.0",
+  "description": "Appweaver - the backend framework for AI-first development (@stripe)",
+  "author": "Luka Matosevic",
+  "license": "MIT",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "appweaver",
+    "appweaver-module",
+    "payments",
+    "stripe",
+    "payment-gateway",
+    "subscriptions",
+    "checkout",
+    "webhooks"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lmatosevic/appweaver.git",
+    "directory": "packages/stripe"
+  },
+  "maintainers": [
+    {
+      "name": "Luka Matosevic",
+      "email": "lukamatosevic5@gmail.com",
+      "web": "https://lukamatosevic.com"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">= 24.7"
+  },
+  "appweaver": {
+    "module": "./module.js"
+  },
+  "dependencies": {
+    "stripe": "23.2.0"
+  },
+  "peerDependencies": {
+    "@appweaver/common": "^2.8.0",
+    "@appweaver/core": "^2.8.0",
+    "@appweaver/payments": "^2.8.0"
+  },
+  "devDependencies": {
+    "@appweaver/common": "^2.8.0",
+    "@appweaver/core": "^2.8.0",
+    "@appweaver/payments": "^2.8.0"
+  }
+}

@@ -87,6 +87,13 @@ export class McpError<
   public readonly module = 'mcp';
 }
 
+/** An error of a payment, i.e. a declined card, a failed gateway request or a webhook with an invalid signature. */
+export class PaymentError<
+  C extends ModuleErrorCode<'PAYMENT'> = ModuleErrorCode<'PAYMENT'>
+> extends AppweaverError<C> {
+  public readonly module = 'payment';
+}
+
 /** An error of a realtime connection, i.e. a subscription to an unknown channel or a denied action. */
 export class RealtimeError<
   C extends ModuleErrorCode<'REALTIME'> = ModuleErrorCode<'REALTIME'>

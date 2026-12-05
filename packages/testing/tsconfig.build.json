@@ -9,7 +9,9 @@
       "@appweaver/core": ["../core"],
       "@appweaver/core/*": ["../core/*"],
       "@appweaver/ai": ["../ai"],
-      "@appweaver/ai/*": ["../ai/*"]
+      "@appweaver/ai/*": ["../ai/*"],
+      "@appweaver/payments": ["../payments"],
+      "@appweaver/payments/*": ["../payments/*"]
     },
     "types": ["node"]
   },
@@ -23,6 +25,9 @@
     },
     {
       "path": "../ai/tsconfig.build.json"
+    },
+    {
+      "path": "../payments/tsconfig.build.json"
     }
   ]
 }

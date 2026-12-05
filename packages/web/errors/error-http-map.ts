@@ -447,6 +447,61 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
   },
   [ErrorCode.McpRateLimited]: { status: 429, title: 'MCP rate limit exceeded' },
 
+  [ErrorCode.PaymentGatewayUnknown]: {
+    status: 500,
+    title: 'Payment gateway unknown'
+  },
+  [ErrorCode.PaymentGatewayFailed]: {
+    status: 502,
+    title: 'Payment gateway request failed'
+  },
+  [ErrorCode.PaymentGatewayUnavailable]: {
+    status: 503,
+    title: 'Payment gateway unavailable'
+  },
+  [ErrorCode.PaymentRequestInvalid]: {
+    status: 400,
+    title: 'Invalid payment request'
+  },
+  [ErrorCode.PaymentCapabilityUnsupported]: {
+    status: 501,
+    title: 'Payment capability not supported by the gateway'
+  },
+  [ErrorCode.PaymentDeclined]: { status: 402, title: 'Payment declined' },
+  [ErrorCode.PaymentNotFound]: { status: 404, title: 'Payment not found' },
+  [ErrorCode.PaymentInvalidState]: {
+    status: 409,
+    title: 'Invalid payment state'
+  },
+  [ErrorCode.PaymentAmountInvalid]: {
+    status: 400,
+    title: 'Invalid payment amount'
+  },
+  [ErrorCode.PaymentCurrencyUnsupported]: {
+    status: 400,
+    title: 'Payment currency not supported'
+  },
+  [ErrorCode.PaymentRefundExceeded]: {
+    status: 409,
+    title: 'Refund exceeds the refundable amount'
+  },
+  [ErrorCode.PaymentMethodNotFound]: {
+    status: 404,
+    title: 'Payment method not found'
+  },
+  [ErrorCode.PaymentPlanUnknown]: {
+    status: 404,
+    title: 'Payment plan unknown'
+  },
+  [ErrorCode.PaymentSubscriptionNotFound]: {
+    status: 404,
+    title: 'Subscription not found'
+  },
+  [ErrorCode.PaymentWebhookInvalid]: {
+    status: 400,
+    title: 'Invalid payment webhook'
+  },
+
   [ErrorCode.TimeSeriesNotEnabled]: {
     status: 404,
     title: 'Time series not enabled'

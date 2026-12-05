@@ -16,6 +16,7 @@ export type RouteType =
   | 'auth'
   | 'account'
   | 'twoFactor'
+  | 'payments'
   | 'health'
   | 'files'
   | 'custom';

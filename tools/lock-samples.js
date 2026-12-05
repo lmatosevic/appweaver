@@ -36,6 +36,8 @@ const lockedPackages = [
   'ai',
   'openai',
   'mcp',
+  'payments',
+  'stripe',
   'testing',
   'tooling',
   'cli',

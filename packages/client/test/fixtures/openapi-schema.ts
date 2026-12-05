@@ -9,6 +9,101 @@ export function createOpenApiSchema(): OpenAPI3 {
   return JSON.parse(JSON.stringify(SCHEMA));
 }
 
+/**
+ * The schema of an application with `@appweaver/payments` and its routes: the marked operations of the payments
+ * helper, and the read routes of the subscriptions, a resource.
+ */
+export function createPaymentsOpenApiSchema(): OpenAPI3 {
+  const schema: any = createOpenApiSchema();
+  const operation = (
+    requestDef: string | undefined,
+    responseDef: string | undefined,
+    parameters?: unknown
+  ) => ({
+    tags: ['Payments'],
+    'x-appweaver-module': 'payments',
+    ...(parameters ? { parameters } : {}),
+    ...(requestDef ? { requestBody: body(requestDef) } : {}),
+    responses: responseDef
+      ? response(responseDef)
+      : { 204: { description: 'Default Response' } }
+  });
+  const stringId = [
+    { schema: { type: 'string' }, in: 'path', name: 'id', required: true }
+  ];
+
+  schema['x-appweaver-config'].resourcePaths.push({
+    name: 'PaymentSubscription',
+    basePath: '/payment-subscriptions'
+  });
+  Object.assign(schema.components.schemas, {
+    'def-40': {
+      title: 'PaymentsSetupRequest',
+      type: 'object',
+      properties: { gateway: { type: 'string' } }
+    },
+    'def-41': {
+      title: 'PaymentsSetupResponse',
+      type: 'object',
+      required: ['nextAction'],
+      properties: {
+        nextAction: {
+          type: 'object',
+          required: ['type'],
+          properties: {
+            type: { type: 'string', enum: ['none', 'confirm', 'redirect'] },
+            clientSecret: { type: 'string' }
+          }
+        }
+      }
+    },
+    'def-42': {
+      title: 'PaymentsSubscribeRequest',
+      type: 'object',
+      required: ['plan'],
+      properties: { plan: { type: 'string' } }
+    },
+    'def-43': {
+      title: 'PaymentsSubscriptionResponse',
+      type: 'object',
+      required: ['subscription'],
+      properties: {
+        subscription: { type: 'object', additionalProperties: true }
+      }
+    },
+    'def-44': {
+      title: 'PaymentSubscriptionSingle',
+      type: 'object',
+      required: ['id', 'status'],
+      properties: { id: { type: 'string' }, status: { type: 'string' } }
+    },
+    'def-45': { type: 'object', additionalProperties: true }
+  });
+  Object.assign(schema.paths, {
+    '/api/payment-methods/setup': { post: operation('def-40', 'def-41') },
+    '/api/payment-methods/{id}': {
+      delete: operation(undefined, undefined, stringId)
+    },
+    '/api/payment-subscriptions/subscribe': {
+      post: operation('def-42', 'def-43')
+    },
+    '/api/payment-subscriptions/{id}/resume': {
+      post: operation(undefined, 'def-45', stringId)
+    },
+    '/api/payment-subscriptions/{id}': {
+      get: {
+        'x-appweaver-resource': 'PaymentSubscription',
+        parameters: stringId,
+        responses: response('def-44')
+      }
+    },
+    '/api/payments/{id}/refund': {
+      post: operation(undefined, 'def-45', stringId)
+    }
+  });
+  return schema;
+}
+
 const response = (def: string) => ({
   200: {
     description: 'Default Response',

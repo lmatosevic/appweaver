@@ -20,6 +20,7 @@ import data from '@appweaver/data/module';
 import handlebars from '@appweaver/handlebars/module';
 import nodemailer from '@appweaver/nodemailer/module';
 import opentelemetry from '@appweaver/opentelemetry/module';
+import payments from '@appweaver/payments/module';
 import realtime from '@appweaver/realtime/module';
 import redis from '@appweaver/redis/module';
 import sharp from '@appweaver/sharp/module';
@@ -45,6 +46,7 @@ const modules = [
   nodemailer,
   twilio,
   opentelemetry,
+  payments,
   realtime,
   handlebars,
   sharp
@@ -141,6 +143,7 @@ describe('config-examples', () => {
     expect(keys.has('SERVER_PORT')).toBe(true);
     expect(keys.has('SMS_TWILIO_ACCOUNT_SID')).toBe(true);
     expect(keys.has('SECURITY_ACCOUNT_TWO_FACTOR_METHODS')).toBe(true);
+    expect(keys.has('PAYMENTS_WEBHOOKS_TOLERANCE')).toBe(true);
   });
 
   describe('appweaver.example.json', () => {
