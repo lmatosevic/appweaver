@@ -44,7 +44,7 @@
     "@appweaver/create": "^2.8.0",
     "commander": "15.0.0",
     "fkill": "10.0.3",
-    "glob": "14.0.4",
+    "glob": "14.0.6",
     "prettier": "3.8.4",
     "rimraf": "6.1.4",
     "tsc-alias": "1.8.17",
