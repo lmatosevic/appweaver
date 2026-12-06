@@ -21,6 +21,8 @@ const packages = [
   'mcp',
   'payments',
   'stripe',
+  'blockchain',
+  'ethereum',
   'testing',
   'tooling',
   'create',

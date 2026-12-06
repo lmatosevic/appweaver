@@ -538,6 +538,32 @@ export class AuthService {
   }
 
   /**
+   * Signs in a user authenticated by other means than a password or an OAuth2 provider, i.e. the signature of a
+   * wallet: the tokens are of the scope of the user (`signInScope`), so a user with a 2FA method still passes it,
+   * unless a trusted device skips it.
+   *
+   * @param {AuthUser} authUser - The user, whose identity the caller verified.
+   * @param {AuthSource} authSource - What the user signed in with, i.e. `AuthSource.Wallet`.
+   * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
+   * @return {Promise<AuthTokens>} The tokens of the sign-in.
+   * @throws {AuthError} `AUTH_INVALID_CREDENTIALS` for a disabled user.
+   */
+  public async signIn(
+    authUser: AuthUser,
+    authSource: AuthSource,
+    device: SignInDevice = {}
+  ): Promise<AuthTokens> {
+    if (!authUser.enabled) {
+      logger.debug({ id: authUser.id }, 'Sign-in of a disabled user rejected');
+      throw new AuthError(
+        ErrorCode.AuthInvalidCredentials,
+        'Invalid user credentials: the user is disabled'
+      );
+    }
+    return this.signInTokens(authUser, authSource, device);
+  }
+
+  /**
    * The scope of the tokens a sign-in of a user issues: `twoFactor` for a user passing a 2FA challenge, `enroll` for a
    * user 2FA is forced for who has no method to pass one with, otherwise `auth`.
    *

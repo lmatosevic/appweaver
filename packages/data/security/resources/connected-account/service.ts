@@ -1,6 +1,6 @@
 import { createService } from '../../../factory/create-service';
-import { isOAuth2Enabled } from '../../helper';
+import { usesConnectedAccounts } from '../../helper';
 
-export default isOAuth2Enabled()
+export default usesConnectedAccounts()
   ? createService({ modelName: 'ConnectedAccount' })
   : undefined;

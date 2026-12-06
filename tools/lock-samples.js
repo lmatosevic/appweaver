@@ -38,6 +38,8 @@ const lockedPackages = [
   'mcp',
   'payments',
   'stripe',
+  'blockchain',
+  'ethereum',
   'testing',
   'tooling',
   'cli',

@@ -62,6 +62,12 @@
       "path": "./stripe/tsconfig.build.json"
     },
     {
+      "path": "./blockchain/tsconfig.build.json"
+    },
+    {
+      "path": "./ethereum/tsconfig.build.json"
+    },
+    {
       "path": "./testing/tsconfig.build.json"
     },
     {

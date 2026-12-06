@@ -1,11 +1,12 @@
 import { uncapitalize } from '@appweaver/common';
 import { createModel } from '../../../factory/create-model';
-import { isOAuth2Enabled, resourceAuthModel } from '../../helper';
+import { resourceAuthModel, usesConnectedAccounts } from '../../helper';
 import { keepsTable } from '../../../database/database-config';
 
 const authModel = resourceAuthModel();
 
-const shouldCreateModel = isOAuth2Enabled() || keepsTable('ConnectedAccount');
+const shouldCreateModel =
+  usesConnectedAccounts() || keepsTable('ConnectedAccount');
 
 export default shouldCreateModel
   ? createModel({
