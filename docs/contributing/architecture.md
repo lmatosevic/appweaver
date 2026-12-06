@@ -122,7 +122,7 @@ on it:
 | `@appweaver/openai`                                               | The `openai` AI driver, for OpenAI and every OpenAI-compatible server (Ollama, OpenRouter)          |
 | `@appweaver/payments`                                             | The payments on the gateways of the `payments` config, the webhooks, the events and the emails      |
 | `@appweaver/stripe`                                               | The `stripe` payment gateway driver, on the official `stripe` SDK                                   |
-| `@appweaver/blockchain`                                           | The networks, wallets and contracts of the `blockchain` config, the tracked transactions, the contract events and the wallet sign-in |
+| `@appweaver/blockchain`                                           | The networks, wallets and contracts of the `blockchain` config, the events, the wallet sign-in      |
 | `@appweaver/ethereum`                                             | The `ethereum` blockchain driver, for Ethereum and every EVM chain, on `viem`                       |
 | `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
 | `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
@@ -499,7 +499,7 @@ is stored with every record.
 | `config.ts`, `types.ts`               | The `blockchain` sections (networks, wallets and contracts are records of objects) and the shared types   |
 | `driver/`                             | The abstract `BlockchainDriver` with its capabilities, `NetworkRegistry` and `MockBlockchainDriver`       |
 | `wallet/`                             | `WalletRegistry` (the accounts of the wallets, the custom signers) and `NonceManager`                     |
-| `contract/`                           | `ContractRegistry` (config and `defineContract`), `BlockchainContract`, the listeners of `onContractEvent` |
+| `contract/`                           | `ContractRegistry` (config and `defineContract`), `BlockchainContract`, the event listeners               |
 | `service/blockchain-service.ts`       | `BlockchainService`, the API of the application                                                           |
 | `service/transaction-handlers.ts`     | `onBlockchainTransaction`                                                                                 |
 | `tracking/blockchain-store.ts`        | `BlockchainStore`: the tables behind the database client of the resource services, in the transaction     |

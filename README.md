@@ -324,8 +324,8 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/openai`        | The `openai` AI driver of OpenAI and every compatible server (Ollama...)  |
 | `@appweaver/payments`      | One-time and recurring payments, webhooks, refunds and payment emails    |
 | `@appweaver/stripe`        | The `stripe` payment gateway of `@appweaver/payments`, on the Stripe SDK |
-| `@appweaver/blockchain`    | Blockchain transfers, smart contracts, events, signatures, wallet sign-in |
-| `@appweaver/ethereum`      | The `ethereum` driver of `@appweaver/blockchain`, every EVM chain, on viem |
+| `@appweaver/blockchain`    | Blockchain transfers, smart contracts, events, signing, wallet sign-in   |
+| `@appweaver/ethereum`      | The `ethereum` driver of `@appweaver/blockchain` for EVM chains, on viem |
 | `@appweaver/opentelemetry` | The OpenTelemetry SDK exporting the traces, metrics and logs over OTLP   |
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |
 | `@appweaver/sharp`         | The `sharp` image processor of the uploads                               |

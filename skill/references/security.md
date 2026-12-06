@@ -562,7 +562,7 @@ side are in [blockchain](./blockchain.md#wallet-sign-in).
 | Method   | Path                          | Auth   | Description                                                                              |
 |----------|-------------------------------|--------|------------------------------------------------------------------------------------------|
 | `POST`   | `/auth/wallet/challenge`      | Public | Issues the nonce and, for an address, the message to sign. Rate limited: 30/window.      |
-| `POST`   | `/auth/wallet/login`          | Public | Signs in with the signed message. Returns access + refresh tokens. Rate limited: 12/window. |
+| `POST`   | `/auth/wallet/login`          | Public | Signs in with the signed message, returning the tokens. Rate limited: 12/window.         |
 | `POST`   | `/auth/wallet/link/challenge` | JWT    | Issues the nonce linking a wallet to the current user. Rate limited: 30/window.          |
 | `POST`   | `/auth/wallet/link`           | JWT    | Links the wallet of the signed message to the current user. Rate limited: 12/window.     |
 | `GET`    | `/auth/wallet`                | Any    | Lists the wallets of the current user.                                                   |
@@ -1228,8 +1228,10 @@ tokens across all devices. The `change-password` endpoint returns new tokens so 
 | `POST /auth/refresh`                              | 12 per window     |
 | `POST /auth/change-password`                      | 12 per window     |
 | `POST /auth/exchange-token`                       | 12 per window     |
-| `POST /auth/wallet/challenge`, `POST /auth/wallet/link/challenge` | 30 per window     |
-| `POST /auth/wallet/login`, `POST /auth/wallet/link` | 12 per window     |
+| `POST /auth/wallet/challenge`                     | 30 per window     |
+| `POST /auth/wallet/login`                         | 12 per window     |
+| `POST /auth/wallet/link/challenge`                | 30 per window     |
+| `POST /auth/wallet/link`                          | 12 per window     |
 | `POST /auth/account/send-verify-email`            | 10 per 15 minutes |
 | `POST /auth/account/verify-email`                 | 12 per window     |
 | `POST /auth/account/send-reset-password`          | 10 per 15 minutes |

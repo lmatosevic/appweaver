@@ -450,7 +450,7 @@ Next steps:
 | `data`       | The migration of the table of the seeders                                                    |
 | `web`        | The migration of the `User` model and the auth data model, then the seeders (`npm run seed`) |
 | `payments`   | The migration of the models of the payments, and the Stripe keys to set in `.env`            |
-| `blockchain` | With `data`, the migration of the transactions and events; the RPC URL and wallet key of `.env` |
+| `blockchain` | With `data`, the migration of the transactions and events, and the keys to set in `.env`     |
 | `timeseries` | A migration once a model declares `series` fields, each getting its `<Model>Series` table    |
 
 A name that is not a scaffold module, with a scope, a `-` or a `/`, is a module package
