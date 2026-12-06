@@ -350,6 +350,13 @@
             "path": {
               "type": "string"
             },
+            "stream": {
+              "enum": [
+                "stdout",
+                "stderr"
+              ],
+              "default": "stdout"
+            },
             "rotate": {
               "type": "boolean",
               "default": true
@@ -755,6 +762,10 @@
                   "default": true
                 },
                 "audit": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "payments": {
                   "type": "boolean",
                   "default": true
                 }
