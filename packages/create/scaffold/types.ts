@@ -15,6 +15,7 @@ export const moduleNames = [
   'telemetry',
   'realtime',
   'ai',
+  'blockchain',
   'mcp',
   'docker'
 ] as const;
