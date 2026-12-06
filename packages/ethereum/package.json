@@ -50,13 +50,13 @@
     "viem": "2.58.10"
   },
   "peerDependencies": {
-    "@appweaver/blockchain": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0"
+    "@appweaver/blockchain": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0"
   },
   "devDependencies": {
-    "@appweaver/blockchain": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0"
+    "@appweaver/blockchain": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0"
   }
 }

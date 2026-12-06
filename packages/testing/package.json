@@ -39,11 +39,11 @@
     "node": ">= 24.7"
   },
   "peerDependencies": {
-    "@appweaver/ai": "^2.8.0",
-    "@appweaver/blockchain": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0",
-    "@appweaver/payments": "^2.8.0"
+    "@appweaver/ai": "^3.0.0",
+    "@appweaver/blockchain": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/payments": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "@appweaver/ai": {
@@ -57,11 +57,11 @@
     }
   },
   "devDependencies": {
-    "@appweaver/ai": "^2.8.0",
-    "@appweaver/blockchain": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0",
-    "@appweaver/payments": "^2.8.0"
+    "@appweaver/ai": "^3.0.0",
+    "@appweaver/blockchain": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/payments": "^3.0.0"
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",

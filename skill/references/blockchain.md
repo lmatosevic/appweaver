@@ -389,6 +389,30 @@ The record: `id`, `network`, `wallet`, `fromAddress`, `toAddress`, `value` (base
 const record = await blockchain.getSentTransaction(sent.id!);
 ```
 
+To expose the records, the application replaces the policy of a model (`override`, the second argument) and creates
+its routes with the factories. The module writes through the database client of the model, so the policy of the
+application never keeps it from its own records. The records hold no user: restrict them by role, or by what the
+application stored in their `reference` and `metadata`.
+
+```ts
+import { createPolicy, hasRole } from '@appweaver/data';
+import { createRoutes } from '@appweaver/web';
+
+createPolicy(
+  {
+    modelName: 'BlockchainTransaction',
+    checkAccess: (user, _record, action) =>
+      ['find', 'query'].includes(action) && !!user && hasRole(user, 'Admin')
+  },
+  true
+);
+
+createRoutes({
+  modelName: 'BlockchainTransaction',
+  actions: ['find', 'query']
+});
+```
+
 **Do not send inside a database transaction.** A blockchain transaction cannot be rolled back: sent inside
 `runTransaction`, its record is lost when the database transaction rolls back while the money still moved (the module
 logs a warning). Commit the records of the application first, then send, i.e. in `afterCommit` or a queue job:

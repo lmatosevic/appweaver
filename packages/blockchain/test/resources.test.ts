@@ -6,7 +6,9 @@ import {
 } from '@appweaver/common';
 import { buildPrismaSchema } from '@appweaver/cli/generate/generate-prisma-schema';
 import { context } from '@appweaver/core/internal';
+import { createPolicy } from '@appweaver/data';
 import { linkModels, resetContext } from '@appweaver/testing';
+import { createRoutes } from '@appweaver/web';
 import manifest from '../module';
 import { clearBlockchainOverrides } from './fixtures/blockchain-app';
 
@@ -167,5 +169,32 @@ describe('resources', () => {
       'BlockchainEvent',
       'BlockchainTransaction'
     ]);
+  });
+
+  test('lets the application replace a policy and add the routes of a model', () => {
+    const admin = { id: 2, roles: [{ name: 'Admin' }] } as unknown as AuthUser;
+
+    expect(() =>
+      createPolicy({ modelName: 'BlockchainTransaction' as never })
+    ).toThrow();
+
+    const policy = createPolicy(
+      {
+        modelName: 'BlockchainTransaction' as never,
+        checkAccess: (user, _resource, action) =>
+          ['find', 'query'].includes(action) &&
+          !!user?.roles?.some((role) => role.name === 'Admin')
+      },
+      true
+    );
+    createRoutes({
+      modelName: 'BlockchainTransaction',
+      actions: ['find', 'query']
+    });
+
+    expect(context.resource.policies.get('BlockchainTransaction')).toBe(policy);
+    expect(policy.checkAccess!(admin, undefined, 'find')).toBe(true);
+    expect(policy.checkAccess!(admin, undefined, 'update')).toBe(false);
+    expect(context.resource.routes.has('BlockchainTransaction')).toBe(true);
   });
 });
