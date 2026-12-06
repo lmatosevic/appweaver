@@ -526,8 +526,8 @@ await client.post.deleteFileVersions(1, {
 #### Request options
 
 The last argument of every operation takes the options of the request (`RequestOptions`, the options of
-`openapi-fetch`): `headers`, additional `params.query`, a `signal`, and so on. The arguments of the operation win over
-them, so the `id` of the path and the body cannot be overridden.
+`openapi-fetch`): `headers`, additional `params.query`, a `signal`, [`parseAs`](#response-parsing-parseas), and so on.
+The arguments of the operation win over them, so the `id` of the path and the body cannot be overridden.
 
 ```ts
 const post = await client.post.find(1, {
@@ -887,9 +887,38 @@ if (error) {
 }
 ```
 
+### Response parsing (`parseAs`)
+
+The body of a successful response is read by its `Content-Type`: as text for `text/*` and XML (`text/html`,
+`text/plain`, `text/csv`, `application/xml`, `image/svg+xml`), and as JSON for everything else, a response without a
+content type included. A route returning a page or a feed therefore resolves to its string, as its type says:
+
+```ts
+// GET /api/posts/{slug}/page answers with text/html
+const html = await client.getApiPostsBySlugPage({
+  params: { path: { slug: 'hello-world' } }
+});
+```
+
+The `parseAs` option of a request reads the body another way, whatever its content type: `'json'`, `'text'`, `'blob'`,
+`'arrayBuffer'`, or `'stream'` for the unread `ReadableStream`. Set it for a binary response, or for a server sending
+JSON as `text/plain`:
+
+```ts
+const image = await client.sendRequest('get', '/api/posts/{id}/cover', {
+  params: { path: { id: 1 } },
+  parseAs: 'blob'
+});
+```
+
+The body of an error response is always read as JSON when it parses as such, and as text otherwise. The body is read
+once, so `response.text()` of a raw response fails after it: use its `data`, or `parseAs: 'stream'` to read the body
+yourself.
+
 ### `getClient`
 
-Returns the underlying `openapi-fetch` `Client` instance for advanced use cases not covered by the helper methods.
+Returns the underlying `openapi-fetch` `Client` instance for advanced use cases not covered by the helper methods. Its
+requests parse every response as JSON unless they set `parseAs`.
 
 ```ts
 const rawClient = client.getClient();
