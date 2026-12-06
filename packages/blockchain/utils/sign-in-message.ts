@@ -62,11 +62,8 @@ export function parseSignInMessage(
   if (!groups || groups.account !== account) {
     throw invalid('The message is not a sign-in message (EIP-4361)');
   }
-  const time = (name: string): Date | undefined => {
+  const time = (name: string): Date => {
     const value = groups[name];
-    if (value === undefined) {
-      return undefined;
-    }
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) {
       throw invalid(`The message has an invalid time '${value}'`);
