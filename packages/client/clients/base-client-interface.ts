@@ -2,12 +2,24 @@ import { FetchResponse, MaybeOptionalInit } from 'openapi-fetch';
 import {
   HttpMethod,
   MediaType,
-  PathsWithMethod,
   RequiredKeysOf
 } from 'openapi-typescript-helpers';
 
 export type ExtendedPaths<Paths> = Paths &
   Record<string, Record<HttpMethod, {}>>;
+
+/**
+ * The paths of the routes a request is typed for, by method: the ones `Paths` declares the responses of. The routes
+ * the generated `paths` keeps only the error codes of (the module and the resource routes) are left out, since the
+ * module clients type their requests.
+ */
+export type RequestPaths<Paths extends {}, Method extends HttpMethod> = {
+  [Path in keyof Paths]: Paths[Path] extends {
+    [K in Method]: { responses: any };
+  }
+    ? Path
+    : never;
+}[keyof Paths];
 
 export type InitParam<Init> =
   RequiredKeysOf<Init> extends never
@@ -39,7 +51,9 @@ export type PromiseToObservable<T> =
 export type ObservableMethods<T> = {
   [K in keyof T]: T[K] extends (...args: infer A) => infer R
     ? (...args: A) => PromiseToObservable<R>
-    : T[K];
+    : K extends 'raw'
+      ? ObservableMethods<T[K]>
+      : T[K];
 };
 
 /**
@@ -58,7 +72,7 @@ export interface BaseClientInterface<
    * error message and status code from the response body when available.
    *
    * @typeParam Method - The HTTP method (e.g. `"get"`, `"post"`).
-   * @typeParam Path - A path in `Paths` that supports `Method`.
+   * @typeParam Path - A path in `Paths` that declares the responses of `Method`.
    * @typeParam Init - The request init inferred from the OpenAPI schema for this operation.
    * @param {HttpMethod} method - The HTTP method to use.
    * @param {string} url - The API path to request.
@@ -68,7 +82,7 @@ export interface BaseClientInterface<
    */
   sendRequest<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -89,7 +103,7 @@ export interface BaseClientInterface<
    * error cases themselves.
    *
    * @typeParam Method - The HTTP method (e.g. `"get"`, `"post"`).
-   * @typeParam Path - A path in `Paths` that supports `Method`.
+   * @typeParam Path - A path in `Paths` that declares the responses of `Method`.
    * @typeParam Init - The request init inferred from the OpenAPI schema for this operation.
    * @param {HttpMethod} method - The HTTP method to use.
    * @param {string} url - The API path to request.
@@ -98,7 +112,7 @@ export interface BaseClientInterface<
    */
   sendRequestRaw<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -119,7 +133,7 @@ export interface BaseClientInterface<
    */
   sendRequestPromise<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -139,7 +153,7 @@ export interface BaseClientInterface<
    */
   sendRequestRawPromise<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,

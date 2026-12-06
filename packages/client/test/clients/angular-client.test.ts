@@ -46,5 +46,39 @@ describe('angular-client', () => {
       expect(lastRequest().method).toBe('GET');
       expect(new URL(lastRequest().url).pathname).toBe('/api/tags/aggregate');
     });
+
+    test('returns observables of the raw responses from the raw operations', async () => {
+      const { client, lastRequest } = createClient();
+
+      const result = await firstValueFrom(client.post.raw.find(3));
+
+      expect(result.data).toEqual({ ok: true });
+      expect(result.error).toBeUndefined();
+      expect(result.response.status).toBe(200);
+      expect(new URL(lastRequest().url).pathname).toBe('/api/posts/3');
+      await expect(firstValueFrom(client.post.find(3))).resolves.toEqual({
+        ok: true
+      });
+    });
+
+    test('emits the error of a raw operation instead of failing', async () => {
+      const client = new TestClient(
+        async () =>
+          new Response(
+            JSON.stringify({ code: 'RESOURCE_NOT_FOUND', status: 404 }),
+            { status: 404, headers: { 'Content-Type': 'application/json' } }
+          ),
+        { baseUrl: 'https://api.test' }
+      );
+
+      const result = await firstValueFrom(client.post.raw.find(3));
+
+      expect(result.data).toBeUndefined();
+      expect(result.error?.code).toBe('RESOURCE_NOT_FOUND');
+      expect(result.response.status).toBe(404);
+      await expect(firstValueFrom(client.post.find(3))).rejects.toMatchObject({
+        code: 'RESOURCE_NOT_FOUND'
+      });
+    });
   });
 });

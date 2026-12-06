@@ -580,7 +580,8 @@ weaver-client generate <schema-path> [options]
 | `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
 
 The client and its types are written to two files by default (`client.ts`, `client.types.ts`), the client re-exporting
-the types. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`; the types
+the types. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`, which
+`RequestPaths` of the runtime leaves out of the paths `sendRequest` accepts; the types
 of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single, ...>`, `utils/derive-util.ts`);
 a resource client lists its omitted or its used operations (`{ only: [...] }`), whichever is shorter, and the file and
 time series operations of a model without them are left out by `InapplicableOperations` of the runtime.
@@ -641,5 +642,9 @@ const users = await client.user.query({ filter: { enabled: true } });
 | `HealthClient`    | `check`, `ready`                                                                                                                                                       |
 | `FilesClient`     | `public`, `protected`                                                                                                                                                  |
 | `RealtimeClient`  | `subscribe`, `on`, `observe`, `send`, `emit`, `connect`, `disconnect`, `onStateChange`, `onError`                                                                      |
+
+The `raw` of a `ResourceClient` is a view of it (`Object.create`) with `rawResponses` set, which makes
+`BaseModule.sendRequest` resolve to the `{ data, error, response }` of the request instead of its data. `AngularClient`
+wraps the view as it wraps the client, so its operations return observables.
 
 ---

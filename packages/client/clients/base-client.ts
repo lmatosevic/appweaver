@@ -14,7 +14,8 @@ import {
   ExtendedPaths,
   InitParam,
   ObservableMethods,
-  ObservableOrPromise
+  ObservableOrPromise,
+  RequestPaths
 } from './base-client-interface';
 import {
   AccountClient,
@@ -44,7 +45,7 @@ import {
 import { ClientError, ClientRouteErrorCode } from '../errors';
 
 type ClientModules = {
-  resources: ResourceClient<ResourceType>[];
+  resources: ResourceClient<any>[];
   auth?: AuthClient<AuthType>;
   account?: AccountClient<AccountType>;
   twoFactor?: TwoFactorClient<TwoFactorType>;
@@ -294,7 +295,7 @@ export abstract class BaseClient<
    * error message and status code from the response body when available.
    *
    * @typeParam Method - The HTTP method (e.g. `"get"`, `"post"`).
-   * @typeParam Path - A path in `Paths` that supports `Method`.
+   * @typeParam Path - A path in `Paths` that declares the responses of `Method`.
    * @typeParam Init - The request init inferred from the OpenAPI schema for this operation.
    * @param {HttpMethod} method - The HTTP method to use.
    * @param {string} url - The API path to request.
@@ -304,7 +305,7 @@ export abstract class BaseClient<
    */
   public sendRequest<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -330,7 +331,7 @@ export abstract class BaseClient<
    * error cases themselves.
    *
    * @typeParam Method - The HTTP method (e.g. `"get"`, `"post"`).
-   * @typeParam Path - A path in `Paths` that supports `Method`.
+   * @typeParam Path - A path in `Paths` that declares the responses of `Method`.
    * @typeParam Init - The request init inferred from the OpenAPI schema for this operation.
    * @param {HttpMethod} method - The HTTP method to use.
    * @param {string} url - The API path to request.
@@ -339,7 +340,7 @@ export abstract class BaseClient<
    */
   public sendRequestRaw<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -395,7 +396,7 @@ export abstract class BaseClient<
    */
   public async sendRequestPromise<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -406,9 +407,10 @@ export abstract class BaseClient<
       FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
     >
   > {
+    // The client types a path by its method alone, the request by the responses its path declares
     const { data, error, response } = await this._client.request(
       method,
-      url,
+      url as any,
       ...(params as any)
     );
 
@@ -419,7 +421,7 @@ export abstract class BaseClient<
       });
     }
 
-    return data!;
+    return data as any;
   }
 
   /**
@@ -430,7 +432,7 @@ export abstract class BaseClient<
    */
   public sendRequestRawPromise<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -439,7 +441,7 @@ export abstract class BaseClient<
   ): Promise<
     FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>
   > {
-    return this._client.request(method, url, ...(params as any));
+    return this._client.request(method, url as any, ...(params as any));
   }
 
   /**
@@ -451,7 +453,7 @@ export abstract class BaseClient<
    */
   protected customRequest<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,

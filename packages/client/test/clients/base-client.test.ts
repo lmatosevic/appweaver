@@ -20,6 +20,21 @@ class TestClient extends FetchClient {
   >('/api/photos');
 }
 
+/** The paths of a generated client: a custom route declared whole, and a resource route keeping its error codes. */
+type TypedPaths = {
+  '/api/reports': {
+    get: {
+      parameters: { query?: { year?: number } };
+      responses: {
+        200: { content: { 'application/json': { total: number } } };
+      };
+    };
+  };
+  '/api/posts/{id}': { get: { errors: 'RESOURCE_NOT_FOUND' } };
+};
+
+class TypedClient extends FetchClient<TypedPaths> {}
+
 describe('base-client', () => {
   const jsonResponse = (body: any, status: number = 200) =>
     new Response(JSON.stringify(body), {
@@ -70,6 +85,20 @@ describe('base-client', () => {
         photoSeries
       ]).toHaveLength(6);
       expect(client.note.basePath).toBe('/api/notes');
+    });
+
+    test('types only the selected operations of the raw client', () => {
+      const { client } = createClient();
+      type Note = keyof typeof client.note.raw;
+      type Post = keyof typeof client.post.raw;
+      const note: Note[] = ['find', 'create'];
+      const post: Post[] = ['find', 'query', 'export', 'bulkCreate'];
+      // @ts-expect-error An operation left out of the used ones
+      const noteQuery: Note = 'query';
+      // @ts-expect-error The raw client has the operations only
+      const postPath: Post = 'basePath';
+
+      expect([note, post, noteQuery, postPath]).toHaveLength(4);
     });
   });
 
@@ -332,6 +361,42 @@ describe('base-client', () => {
     });
   });
 
+  describe('sendRequest', () => {
+    test('types the request of a route declared whole', async () => {
+      const client = new TypedClient({
+        baseUrl: 'https://api.test',
+        fetch: async () => jsonResponse({ total: 3 })
+      });
+
+      const report = await client.sendRequest('get', '/api/reports', {
+        params: { query: { year: 2026 } }
+      });
+      const total: number = report.total;
+
+      expect(total).toBe(3);
+    });
+
+    test('rejects the path of a route keeping only its error codes', async () => {
+      const requests: Request[] = [];
+      const client = new TypedClient({
+        baseUrl: 'https://api.test',
+        fetch: async (input) => {
+          requests.push(input as Request);
+          return jsonResponse({ id: 1 });
+        }
+      });
+
+      // @ts-expect-error The requests of a resource route are typed by its resource client
+      await client.sendRequest('get', '/api/posts/{id}');
+      // @ts-expect-error The requests of a resource route are typed by its resource client
+      await client.sendRequestRaw('get', '/api/posts/{id}');
+
+      // The path is only left out of the types
+      expect(requests).toHaveLength(2);
+      expect(client.isRouteError(null, 'get', '/api/posts/{id}')).toBe(false);
+    });
+  });
+
   describe('sendRequestRawPromise', () => {
     test('returns the data, error and response without throwing', async () => {
       const client = new TestClient({
@@ -405,6 +470,44 @@ describe('base-client', () => {
         id: { count: true }
       });
       expect(url.searchParams.get('interval')).toBe('1d');
+    });
+
+    test('resolves the raw response of a resource operation', async () => {
+      const client = new TestClient({
+        baseUrl: 'https://api.test',
+        fetch: async () =>
+          new Response(JSON.stringify({ id: 5 }), {
+            headers: { 'Content-Type': 'application/json', ETag: '"3"' }
+          })
+      });
+
+      const { data, error, response } = await client.note.raw.find(5);
+
+      expect(data).toEqual({ id: 5 });
+      expect(error).toBeUndefined();
+      expect(response.status).toBe(200);
+      expect(response.headers.get('ETag')).toBe('"3"');
+    });
+
+    test('resolves the error of a raw resource operation without throwing', async () => {
+      const problem = {
+        type: 'urn:appweaver:error:resource-not-found',
+        title: 'Resource not found',
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+        detail: 'Note not found'
+      };
+      const client = new TestClient({
+        baseUrl: 'https://api.test',
+        fetch: async () => jsonResponse(problem, 404)
+      });
+
+      const { data, error, response } = await client.note.raw.find(5);
+
+      expect(data).toBeUndefined();
+      expect(error?.code).toBe('RESOURCE_NOT_FOUND');
+      expect(response.status).toBe(404);
+      await expect(client.note.find(5)).rejects.toBeInstanceOf(ClientError);
     });
 
     test('keeps sending the query of a POST resource in the body', async () => {

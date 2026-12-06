@@ -84,7 +84,8 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
    (`.d.ts`), the constant is declared rather than initialized, since such a file carries no runtime values.
 6. Classifies all API paths into route groups: resources, auth, account, health, files, and custom. `paths` keeps the
    custom routes only, the module and resource clients typing their requests by their module types; the other routes
-   keep their error codes in `routeErrors`, so `RouteErrorCode` and `isRouteError` type every route.
+   keep their error codes in `routeErrors`, so `RouteErrorCode` and `isRouteError` type every route, while
+   `sendRequest` and `sendRequestRaw` accept the custom routes only.
 7. Derives the types of a resource that equal another one instead of declaring them again: `Replace` and
    `RelationCreate` as `Create`, `Update` as `Partial<Create>`, `Multiple` as `Single` or `Omit<Single, ...>`, and
    `ExportRequest` as `Pick<QueryRequest, 'filter' | 'sort'>`.
@@ -285,6 +286,9 @@ const client = new CMSAPIClient(httpClient, {
 });
 client.user.query({ filter: { enabled: true } }).subscribe((users) => {});
 ```
+
+The [raw operations](#raw-responses-raw) of a resource return observables too, emitting `{ data, error, response }`
+(`client.user.raw.find(1).subscribe(({ data, response }) => {})`).
 
 An error response reaches the `error` callback as a `ClientError`, as with `FetchClient`, not as Angular's
 `HttpErrorResponse`. Only a network error (status 0) is passed on as the `HttpErrorResponse` itself:
@@ -509,6 +513,43 @@ await client.post.deleteFileVersions(1, {
   gallery: { name: 'gallery/a-9c8d.png', version: 'latest' }
 });
 ```
+
+#### Request options
+
+The last argument of every operation takes the options of the request (`RequestOptions`, the options of
+`openapi-fetch`): `headers`, additional `params.query`, a `signal`, and so on. The arguments of the operation win over
+them, so the `id` of the path and the body cannot be overridden.
+
+```ts
+const post = await client.post.find(1, {
+  headers: { 'X-Tenant': 'acme' },
+  params: { query: { include: 'author' } },
+  signal: controller.signal
+});
+```
+
+#### Raw responses (`raw`)
+
+`client.<resource>.raw` holds the same operations, each resolving to `{ data, error, response }` (`RawResponse`)
+instead of its data, and not throwing for an error response. Use it to read the status or the headers of a response,
+or to handle an error inline. Exactly one of `data` and `error` is set, the `error` being the problem details of the
+response. An operation the resource client leaves out is left out of `raw` too.
+
+```ts
+const { data, error, response } = await client.post.raw.find(1);
+
+if (error) {
+  console.error(response.status, error.code); // 404 'RESOURCE_NOT_FOUND'
+} else {
+  console.log(response.headers.get('ETag'), data.title);
+}
+
+// The export resolves its file as the data
+const { data: file } = await client.post.raw.export({ filter: { published: true } });
+```
+
+The type arguments of an operation are not passed on: a raw bulk operation is typed as the records or their count
+(`ResourceBulkResponse`), and `raw.fileVersions` as `unknown[]`.
 
 ### `AuthClient`
 
@@ -763,6 +804,10 @@ Sends a typed request and returns the parsed response body. Throws `ClientError`
 const data = await client.sendRequest('get', '/api/custom-endpoint');
 ```
 
+`sendRequest` and `sendRequestRaw` are typed for the routes `paths` declares whole, the custom ones. The path of a
+module or a resource route (`/api/posts/{id}`) is a type error, since `paths` keeps only its error codes: call its
+module client instead (`client.post.find(1, options)`, or `client.post.raw.find(1)` for the raw response).
+
 ### `sendRequestRaw`
 
 Returns the raw `{ data, error, response }` tuple from `openapi-fetch` without throwing. Useful when the caller needs to
@@ -867,16 +912,11 @@ Every operation types its error responses per status, narrowing the `code` of `P
 documents, i.e. `code: 'RESOURCE_NOT_FOUND'` for the 404 of a find. The responses the operations share are declared
 once in `components['responses']` (i.e. `ResourceNotFoundError`) and referred to by every operation.
 
-Use `sendRequestRaw` to avoid exceptions and handle errors inline:
+Use the [raw operations](#raw-responses-raw) of a resource, or `sendRequestRaw` for a custom route, to avoid
+exceptions and handle errors inline:
 
 ```ts
-const { data, error, response } = await client.sendRequestRaw(
-  'get',
-  '/api/posts/{id}',
-  {
-    params: { path: { id: 999 } }
-  }
-);
+const { data, error, response } = await client.post.raw.find(999);
 
 if (error?.code === 'RESOURCE_NOT_FOUND') {
   // handle not found
