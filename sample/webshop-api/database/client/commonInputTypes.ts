@@ -382,6 +382,189 @@ export type UuidWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedStringFilter<$PrismaModel>
 }
 
+export type EnumPaymentStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentStatus | Prisma.EnumPaymentStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentStatusFilter<$PrismaModel> | $Enums.PaymentStatus
+}
+
+export type BigIntFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntFilter<$PrismaModel> | bigint | number
+}
+
+export type EnumPaymentCaptureMethodFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentCaptureMethod | Prisma.EnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentCaptureMethodFilter<$PrismaModel> | $Enums.PaymentCaptureMethod
+}
+
+export type UuidNullableFilter<$PrismaModel = never> = {
+  equals?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  notIn?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  lt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  lte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  mode?: Prisma.QueryMode
+  not?: Prisma.NestedUuidNullableFilter<$PrismaModel> | string | null
+}
+
+export type EnumPaymentStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentStatus | Prisma.EnumPaymentStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentStatusFilter<$PrismaModel>
+}
+
+export type BigIntWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntWithAggregatesFilter<$PrismaModel> | bigint | number
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatFilter<$PrismaModel>
+  _sum?: Prisma.NestedBigIntFilter<$PrismaModel>
+  _min?: Prisma.NestedBigIntFilter<$PrismaModel>
+  _max?: Prisma.NestedBigIntFilter<$PrismaModel>
+}
+
+export type EnumPaymentCaptureMethodWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentCaptureMethod | Prisma.EnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentCaptureMethodWithAggregatesFilter<$PrismaModel> | $Enums.PaymentCaptureMethod
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentCaptureMethodFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentCaptureMethodFilter<$PrismaModel>
+}
+
+export type UuidNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  notIn?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  lt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  lte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  mode?: Prisma.QueryMode
+  not?: Prisma.NestedUuidNullableWithAggregatesFilter<$PrismaModel> | string | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedStringNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedStringNullableFilter<$PrismaModel>
+}
+
+export type EnumPaymentTransactionTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionType | Prisma.EnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionTypeFilter<$PrismaModel> | $Enums.PaymentTransactionType
+}
+
+export type EnumPaymentTransactionStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionStatus | Prisma.EnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionStatusFilter<$PrismaModel> | $Enums.PaymentTransactionStatus
+}
+
+export type BigIntNullableFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel> | null
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntNullableFilter<$PrismaModel> | bigint | number | null
+}
+
+export type EnumPaymentTransactionTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionType | Prisma.EnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionTypeWithAggregatesFilter<$PrismaModel> | $Enums.PaymentTransactionType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentTransactionTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentTransactionTypeFilter<$PrismaModel>
+}
+
+export type EnumPaymentTransactionStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionStatus | Prisma.EnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentTransactionStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentTransactionStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentTransactionStatusFilter<$PrismaModel>
+}
+
+export type BigIntNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel> | null
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntNullableWithAggregatesFilter<$PrismaModel> | bigint | number | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _sum?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
+}
+
+export type EnumPaymentEventStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentEventStatus | Prisma.EnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentEventStatusFilter<$PrismaModel> | $Enums.PaymentEventStatus
+}
+
+export type EnumPaymentEventStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentEventStatus | Prisma.EnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentEventStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentEventStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentEventStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentEventStatusFilter<$PrismaModel>
+}
+
+export type EnumPaymentWebhookEventStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentWebhookEventStatus | Prisma.EnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentWebhookEventStatusFilter<$PrismaModel> | $Enums.PaymentWebhookEventStatus
+}
+
+export type EnumPaymentWebhookEventStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentWebhookEventStatus | Prisma.EnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentWebhookEventStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentWebhookEventStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentWebhookEventStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentWebhookEventStatusFilter<$PrismaModel>
+}
+
 export type NestedIntFilter<$PrismaModel = never> = {
   equals?: number | Prisma.IntFieldRefInput<$PrismaModel>
   in?: number[] | Prisma.ListIntFieldRefInput<$PrismaModel>
@@ -705,6 +888,187 @@ export type NestedUuidWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedStringFilter<$PrismaModel>
   _max?: Prisma.NestedStringFilter<$PrismaModel>
+}
+
+export type NestedEnumPaymentStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentStatus | Prisma.EnumPaymentStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentStatusFilter<$PrismaModel> | $Enums.PaymentStatus
+}
+
+export type NestedBigIntFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntFilter<$PrismaModel> | bigint | number
+}
+
+export type NestedEnumPaymentCaptureMethodFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentCaptureMethod | Prisma.EnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentCaptureMethodFilter<$PrismaModel> | $Enums.PaymentCaptureMethod
+}
+
+export type NestedUuidNullableFilter<$PrismaModel = never> = {
+  equals?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  notIn?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  lt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  lte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedUuidNullableFilter<$PrismaModel> | string | null
+}
+
+export type NestedEnumPaymentStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentStatus | Prisma.EnumPaymentStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentStatusFilter<$PrismaModel>
+}
+
+export type NestedBigIntWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel>
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntWithAggregatesFilter<$PrismaModel> | bigint | number
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatFilter<$PrismaModel>
+  _sum?: Prisma.NestedBigIntFilter<$PrismaModel>
+  _min?: Prisma.NestedBigIntFilter<$PrismaModel>
+  _max?: Prisma.NestedBigIntFilter<$PrismaModel>
+}
+
+export type NestedEnumPaymentCaptureMethodWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentCaptureMethod | Prisma.EnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentCaptureMethod[] | Prisma.ListEnumPaymentCaptureMethodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentCaptureMethodWithAggregatesFilter<$PrismaModel> | $Enums.PaymentCaptureMethod
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentCaptureMethodFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentCaptureMethodFilter<$PrismaModel>
+}
+
+export type NestedUuidNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  notIn?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  lt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  lte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gt?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  gte?: string | Prisma.StringFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedUuidNullableWithAggregatesFilter<$PrismaModel> | string | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedStringNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedStringNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumPaymentTransactionTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionType | Prisma.EnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionTypeFilter<$PrismaModel> | $Enums.PaymentTransactionType
+}
+
+export type NestedEnumPaymentTransactionStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionStatus | Prisma.EnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionStatusFilter<$PrismaModel> | $Enums.PaymentTransactionStatus
+}
+
+export type NestedBigIntNullableFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel> | null
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntNullableFilter<$PrismaModel> | bigint | number | null
+}
+
+export type NestedEnumPaymentTransactionTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionType | Prisma.EnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionType[] | Prisma.ListEnumPaymentTransactionTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionTypeWithAggregatesFilter<$PrismaModel> | $Enums.PaymentTransactionType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentTransactionTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentTransactionTypeFilter<$PrismaModel>
+}
+
+export type NestedEnumPaymentTransactionStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentTransactionStatus | Prisma.EnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentTransactionStatus[] | Prisma.ListEnumPaymentTransactionStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentTransactionStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentTransactionStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentTransactionStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentTransactionStatusFilter<$PrismaModel>
+}
+
+export type NestedBigIntNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel> | null
+  in?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  notIn?: bigint[] | number[] | Prisma.ListBigIntFieldRefInput<$PrismaModel> | null
+  lt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  lte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gt?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  gte?: bigint | number | Prisma.BigIntFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedBigIntNullableWithAggregatesFilter<$PrismaModel> | bigint | number | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _sum?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumPaymentEventStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentEventStatus | Prisma.EnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentEventStatusFilter<$PrismaModel> | $Enums.PaymentEventStatus
+}
+
+export type NestedEnumPaymentEventStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentEventStatus | Prisma.EnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentEventStatus[] | Prisma.ListEnumPaymentEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentEventStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentEventStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentEventStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentEventStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumPaymentWebhookEventStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentWebhookEventStatus | Prisma.EnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentWebhookEventStatusFilter<$PrismaModel> | $Enums.PaymentWebhookEventStatus
+}
+
+export type NestedEnumPaymentWebhookEventStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaymentWebhookEventStatus | Prisma.EnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaymentWebhookEventStatus[] | Prisma.ListEnumPaymentWebhookEventStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaymentWebhookEventStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaymentWebhookEventStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaymentWebhookEventStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaymentWebhookEventStatusFilter<$PrismaModel>
 }
 
 

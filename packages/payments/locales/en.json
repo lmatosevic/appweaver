@@ -1,0 +1,47 @@
+{
+  "emails": {
+    "payments": {
+      "labels": {
+        "description": "Description",
+        "plan": "Plan",
+        "reference": "Reference",
+        "method": "Payment method",
+        "date": "Date",
+        "receipt": "Receipt",
+        "reason": "Reason",
+        "retry": "Next attempt",
+        "link": "Confirm the payment"
+      },
+      "receipt": {
+        "subject": "Your receipt for {amount}",
+        "message": "Thank you, we received your payment of {amount}.",
+        "receipt": "View receipt"
+      },
+      "failed": {
+        "subject": "Your payment of {amount} failed",
+        "message": "We could not process your payment of {amount}.",
+        "hint": "Please check your payment method and try again."
+      },
+      "refunded": {
+        "subject": "Your refund of {amount}",
+        "message": "We refunded {amount} to your payment method.",
+        "hint": "It may take a few business days for the refund to appear on your statement."
+      },
+      "actionRequired": {
+        "subject": "Confirm your payment of {amount}",
+        "message": "Your bank asks you to confirm the payment of {amount} before it can be completed.",
+        "action": "Confirm payment",
+        "hint": "Until it is confirmed, the payment stays incomplete."
+      },
+      "subscriptionCanceled": {
+        "subject": "Your subscription was canceled",
+        "message": "Your subscription was canceled, and will not renew."
+      },
+      "trialEnding": {
+        "subject": "Your trial ends soon",
+        "message": "The trial of your subscription ends on {date}.",
+        "hint": "Your payment method is charged once the trial ends. Cancel before then to avoid the charge."
+      }
+    }
+  }
+}

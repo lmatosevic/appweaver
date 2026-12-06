@@ -216,6 +216,8 @@ weaver migrate                                                # Prisma migration
   warns, so the migration can be created, then a SQL migration creating the lost objects again
   (`CREATE INDEX IF NOT EXISTS`), applied after it by `weaver migrate`; the repeatable `indexes/generated.sql` is
   applied again only once it changes.
+- The generated columns of `columns/generated.sql` are the exception, since Prisma sees a column: `weaver migration
+  new` records them in a Prisma migration of their own first ([resources.md](./resources.md#generated-columns)).
 - `weaver generate` writes the repeatable `columns/generated.sql` and `indexes/generated.sql` from the generated
   columns and the expression indexes of the models ([resources.md](./resources.md#generated-columns)); leave them to it.
 - A Docker image copies `database/sql` beside `database/migrations`.

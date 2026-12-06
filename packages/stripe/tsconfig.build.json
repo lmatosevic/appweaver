@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.build.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "./dist",
+    "paths": {
+      "@appweaver/common": ["../common"],
+      "@appweaver/common/*": ["../common/*"],
+      "@appweaver/core": ["../core"],
+      "@appweaver/core/*": ["../core/*"],
+      "@appweaver/payments": ["../payments"],
+      "@appweaver/payments/*": ["../payments/*"]
+    }
+  },
+  "exclude": ["node_modules", "dist", "test/**/*", "**/*.test.ts"],
+  "references": [
+    { "path": "../common/tsconfig.build.json" },
+    { "path": "../core/tsconfig.build.json" },
+    { "path": "../payments/tsconfig.build.json" }
+  ]
+}

@@ -197,6 +197,17 @@ the database for, so `withExternalTables` (`migration/external-tables.ts`) lists
 beside the `prisma.config.*` of the project, importing it and adding them to its `tables.external` (with
 `experimental.externalTables`), passes it with `--config` and removes it afterwards. `weaver migration check` does
 the same for its diff with the database.
+Before `prisma migrate dev`, `recordGeneratedColumns` (`migration/generated-columns-migration.ts`) records the
+generated columns the Prisma schema declares, and the indexes on them, in a Prisma migration of their own
+(`<timestamp>_generated_columns`, starting with `-- appweaver:generated-columns`), applied with
+`prisma migrate deploy`, which checks no drift. `migrate dev` compares the database with a shadow database built from
+the Prisma migrations alone, so a column the SQL migration `columns/generated.sql` added is a drift it resets the
+database for, and one it would add itself with the expression as a `DEFAULT`, which PostgreSQL refuses. The statements
+are those of the SQL migration (`declaredColumnStatements` of `generate/generate-index-migrations.ts`), compared with
+the last such migration, so it is written again only for a new or changed column or index. The models are the ones
+`checkSqlDrops` loaded, since a process loads them once. It then fails when the schema declares a column otherwise
+than `prisma db pull` reads it, a schema generated before `weaver migrate`. Expression indexes on anything but a
+generated column are not introspected by Prisma, and need none of this.
 
 #### `weaver migration check`
 
@@ -244,7 +255,7 @@ unless `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Call it before any ne
 ### `weaver module` (alias: `mod`)
 
 Add and remove the optional modules of `@appweaver/create` (`data`, `web`, `redis`, `queue`, `scheduler`, `mailer`,
-`sms`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`) in the current project, with the scaffold templates
+`sms`, `payments`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`) in the current project, with the scaffold templates
 of `@appweaver/create/scaffold`, install module packages, and create local modules.
 
 ```
@@ -260,6 +271,14 @@ weaver module remove <modules...> [options] (alias: rm)
 | `--no-install`      | Skip the installation of the dependencies                    | installed |
 | `--dry-run`         | Print the file changes without applying them                 | false     |
 | `-f, --force`       | `add` only: overwrite the existing files instead of skipping | false     |
+
+`add` ends with the next steps of the added modules (`moduleNextSteps` of `@appweaver/create/scaffold`), what they
+leave to do by hand: one `weaver generate` and `weaver migration new add_<modules>` step for the modules declaring
+`migrates` (what they add to the database: `data`, `web`, `payments`), then the `nextSteps` of each module (the
+seeders of `web`, the Stripe keys of `payments`, the series tables of `timeseries`). A new scaffold module with
+models or tables of its own declares `migrates`. `remove` ends with `moduleRemovalSteps`: the migration dropping what
+the removed modules added, or, with `data`, that the database keeps its tables. `create-appweaver` prints the same
+steps with its last line, the migration named `init` and without `weaver generate` when it ran it.
 | `--verbose`         | Verbose output                                               | false     |
 
 `add` brings in the required modules too, `remove` refuses to remove a module a remaining one requires. Removing a
@@ -639,6 +658,7 @@ const users = await client.user.query({ filter: { enabled: true } });
 | `AuthClient`      | `login`, `logout`, `refresh`, `changePassword`, `exchangeToken`, `me`                                                                                                  |
 | `AccountClient`   | `sendVerifyEmail`, `verifyEmail`, `verifyEmailRedirect`, `sendResetPassword`, `resetPassword`, `sendVerifyPhone`, `verifyPhone`                                        |
 | `TwoFactorClient` | `challenge`, `verify`, `listMethods`, `enableMethod`, `orderMethods`, `disableMethod`, `setupTotp`, `confirmTotp`, `generateRecoveryCodes`                             |
+| `PaymentsClient`  | `setupPaymentMethod`, `setDefaultPaymentMethod`, `removePaymentMethod`, `subscribe`, `subscribeCheckout`, `cancelSubscription`, `resumeSubscription`, `changePlan`, `portal`, `refund`, `capture`, `cancel`, `sync` |
 | `HealthClient`    | `check`, `ready`                                                                                                                                                       |
 | `FilesClient`     | `public`, `protected`                                                                                                                                                  |
 | `RealtimeClient`  | `subscribe`, `on`, `observe`, `send`, `emit`, `connect`, `disconnect`, `onStateChange`, `onError`                                                                      |

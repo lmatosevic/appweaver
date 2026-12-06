@@ -40,6 +40,10 @@ export type ModuleDefinition = {
   marker?: string;
   /** The appweaver.json value whose presence marks a module without packages and files as enabled. */
   configMarker?: string;
+  /** What the module adds to the database, so adding it to a project calls for a migration. */
+  migrates?: string;
+  /** What else is left to do by hand once the module is added to a project, printed by `weaver module add`. */
+  nextSteps?: (context: ProjectContext) => string[];
 };
 
 const bunE2eScript =
@@ -125,7 +129,8 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
       }
     ],
     directories: ['database', 'src/types/generated.ts'],
-    projectDirs: ['database/migrations', 'database/seeders']
+    projectDirs: ['database/migrations', 'database/seeders'],
+    migrates: 'the table of the seeders'
   },
   web: {
     name: 'web',
@@ -138,7 +143,11 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
       ['config.server.port', port],
       ['environments.test.server.listen', false]
     ],
-    disabledConfig: []
+    disabledConfig: [],
+    migrates: 'the User model with its roles, permissions, API keys and tokens',
+    nextSteps: ({ runtime }) => [
+      `Run "${runtime === 'bun' ? 'bun' : 'npm'} run seed" once the database is migrated, to create the roles and the admin user.`
+    ]
   },
   redis: {
     name: 'redis',
@@ -196,6 +205,22 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     ],
     disabledConfig: []
   },
+  payments: {
+    name: 'payments',
+    description:
+      'Online payments through Stripe: one-time and recurring payments, saved payment methods, refunds, webhooks and the payment emails, on the built-in fake gateway until the Stripe keys are set',
+    packages: ['@appweaver/payments', '@appweaver/stripe'],
+    requires: ['data'],
+    // Never a real gateway while testing, whatever keys the environment holds
+    enabledConfig: () => [
+      ['environments.test.payments.defaultGateway', 'fake']
+    ],
+    disabledConfig: [],
+    migrates: 'the models of the payments',
+    nextSteps: () => [
+      'Set PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY, PAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY and PAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET in .env to take the payments with Stripe, on the built-in fake gateway until then.'
+    ]
+  },
   templates: {
     name: 'templates',
     description:
@@ -230,7 +255,11 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
       ]
     ],
     disabledConfig: [],
-    configMarker: 'config.timeseries.provider'
+    configMarker: 'config.timeseries.provider',
+    // No table until a model has series fields
+    nextSteps: (context) => [
+      `Run "${weaver(context)} generate", then "${weaver(context)} migration new <name>" once a model declares series fields: each such model gets its <Model>Series table.`
+    ]
   },
   telemetry: {
     name: 'telemetry',
@@ -389,4 +418,72 @@ export function findDependents(
     }
   }
   return dependents;
+}
+
+/** The command running the CLI in a project, where it is no command of the shell. */
+function weaver({ runtime }: ProjectContext): string {
+  return runtime === 'bun' ? 'bun weaver' : 'npx weaver';
+}
+
+export type NextStepsOptions = {
+  /** The name of the migration. Default: `add_<modules>`. */
+  migrationName?: string;
+  /** Whether `weaver generate` ran already, as `create-appweaver` runs it once the dependencies are installed. */
+  generated?: boolean;
+};
+
+/**
+ * Lists what is left to do by hand once modules are added to a project: one migration for everything the modules
+ * add to the database, then the steps of each module.
+ *
+ * @param {ModuleName[]} added - The added modules.
+ * @param {ProjectContext} context - The project the modules were added to.
+ * @param {NextStepsOptions} [options] - The name of the migration, and whether the Prisma schema is generated.
+ * @return {string[]} The steps, the migration first.
+ */
+export function moduleNextSteps(
+  added: ModuleName[],
+  context: ProjectContext,
+  options: NextStepsOptions = {}
+): string[] {
+  const migrated = added.filter((name) => modules[name].migrates);
+  const name = options.migrationName ?? `add_${migrated.join('_')}`;
+  const migration =
+    migrated.length > 0
+      ? [
+          `Run ${options.generated ? '' : `"${weaver(context)} generate", then `}"${weaver(context)} migration new ` +
+            `${name}" to add to the database: ${migrated.map((module) => modules[module].migrates).join(', ')}.`
+        ]
+      : [];
+  return [
+    ...migration,
+    ...added.flatMap((module) => modules[module].nextSteps?.(context) ?? [])
+  ];
+}
+
+/**
+ * Lists what is left to do by hand once modules are removed from a project: the migration dropping what they added
+ * to the database, which the removal of the `data` module leaves without its migrations.
+ *
+ * @param {ModuleName[]} removed - The removed modules.
+ * @param {ProjectContext} context - The project the modules were removed from.
+ * @return {string[]} The steps.
+ */
+export function moduleRemovalSteps(
+  removed: ModuleName[],
+  context: ProjectContext
+): string[] {
+  const migrated = removed.filter((name) => modules[name].migrates);
+  if (removed.includes('data')) {
+    return [
+      'The database of the project keeps its tables: drop it by hand once its data is no longer needed.'
+    ];
+  }
+  return migrated.length > 0
+    ? [
+        `Run "${weaver(context)} generate", then "${weaver(context)} migration new remove_${migrated.join('_')}" ` +
+          `to drop from the database: ${migrated.map((name) => modules[name].migrates).join(', ')}. Their data is ` +
+          'deleted with their tables.'
+      ]
+    : [];
 }

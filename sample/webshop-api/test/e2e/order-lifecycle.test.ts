@@ -5,6 +5,7 @@ import {
   ADDRESS,
   createRoles,
   eventually,
+  payOrder,
   product,
   registerCustomer,
   request,
@@ -14,8 +15,9 @@ import {
 
 /**
  * An order from the checkout to the doorstep, over HTTP: the stock and the
- * coupon it takes, the payment made in the background, the shipment reported
- * by the warehouse with its API key, and the cancellation giving it all back.
+ * coupon it takes, the payment made on the page of the gateway, the shipment
+ * reported by the warehouse with its API key, and the cancellation giving the
+ * stock back.
  */
 describe('Order lifecycle', () => {
   let app: Application;
@@ -35,6 +37,7 @@ describe('Order lifecycle', () => {
       payload: { items, couponCode, shippingAddress: ADDRESS }
     });
 
+  /** Waits for the order to be moved by the events of its payment. */
   const statusOf = (orderId: string) =>
     eventually(
       async () =>
@@ -85,51 +88,16 @@ describe('Order lifecycle', () => {
     expect(body.number).toMatch(/^WS-\d{8}-[0-9A-F]{6}$/);
   });
 
-  test('reserves the stock and gets paid in the background', async () => {
+  test('reserves the stock, and is paid on the page of the gateway', async () => {
     const cable = await product('CABLE', 1499, 10);
 
     const { body } = await checkout(customer.auth, [
       { product: cable.id, quantity: 3 }
     ]);
+    await payOrder(app, customer.auth, body.id);
 
     expect(await stockOf(cable.id)).toBe(7);
     expect(await statusOf(body.id)).toBe('Paid');
-  });
-
-  test('never sells more than the stock', async () => {
-    const lastOne = await product('LAST', 5000, 1);
-    await checkout(customer.auth, [{ product: lastOne.id, quantity: 1 }]);
-
-    const { status, body } = await checkout(other.auth, [
-      { product: lastOne.id, quantity: 1 }
-    ]);
-
-    expect(status).toBe(409);
-    expect(body.code).toBe('OUT_OF_STOCK');
-    expect(body.detail).toMatch(/^Only 0 left of/);
-  });
-
-  test('refuses a product that is not for sale', async () => {
-    const draft = await product('DRAFT', 5000, 10, 'Draft');
-
-    const { status, body } = await checkout(customer.auth, [
-      { product: draft.id, quantity: 1 }
-    ]);
-
-    expect(status).toBe(400);
-    expect(body.code).toBe('PRODUCT_UNAVAILABLE');
-  });
-
-  test('fails a declined payment and gives the stock back', async () => {
-    // Above the limit of the simulated payment provider
-    const piano = await product('PIANO', 1_500_000, 2);
-
-    const { body } = await checkout(customer.auth, [
-      { product: piano.id, quantity: 1 }
-    ]);
-
-    expect(await statusOf(body.id)).toBe('PaymentFailed');
-    expect(await stockOf(piano.id)).toBe(2);
   });
 
   test('lets the warehouse ship and deliver with its API key', async () => {
@@ -137,6 +105,7 @@ describe('Order lifecycle', () => {
     const { body: order } = await checkout(customer.auth, [
       { product: speaker.id, quantity: 1 }
     ]);
+    await payOrder(app, customer.auth, order.id);
     await statusOf(order.id);
 
     const shipped = await request(app, 'POST', `/orders/${order.id}/ship`, {

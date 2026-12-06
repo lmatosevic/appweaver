@@ -3,7 +3,8 @@
 > Appweaver sample - Webshop API with catalog, cart checkout and order fulfillment
 
 The backend of an online shop selling audio gear: a public catalog, customer accounts, a checkout reserving stock and
-applying coupons, payments processed in the background, and a warehouse partner reporting shipments over an API key.
+applying coupons, orders paid on the hosted page of a payment gateway (Stripe, or the built-in fake one), and a
+warehouse partner reporting shipments over an API key.
 It runs on PostgreSQL with the TimescaleDB extension and Redis, the production-like setup of the samples.
 
 ## What it showcases
@@ -16,11 +17,12 @@ It runs on PostgreSQL with the TimescaleDB extension and Redis, the production-l
 | The lowest price of the last 30 days (EU Omnibus directive), from the price history                                                             | [`features/catalog/lowest-price-route.ts`](src/features/catalog/lowest-price-route.ts)                                 |
 | A transactional checkout: conditional stock reservation, coupon redemption, price copy                                                          | [`features/checkout/checkout.ts`](src/features/checkout/checkout.ts)                                                   |
 | Pure, unit tested pricing rules (cents, discounts, free shipping)                                                                               | [`features/checkout/pricing.ts`](src/features/checkout/pricing.ts)                                                     |
-| A resource event emitted by hand, feeding a **BullMQ** payment worker                                                                           | [`features/payments/payment-worker.ts`](src/features/payments/payment-worker.ts)                                       |
+| **Payments** (`@appweaver/payments`, `@appweaver/stripe`): an order paid on the hosted page of Stripe, or of the built-in `fake` gateway without keys | [`features/payments/order-payments.ts`](src/features/payments/order-payments.ts), [`appweaver.json`](appweaver.json) |
+| The payment events (`onPaymentEvent`) marking the order paid or failed, a cancelled order closing its payment page or refunding the payment | [`features/payments/order-payments.ts`](src/features/payments/order-payments.ts), [`features/orders/order-status.ts`](src/features/orders/order-status.ts) |
 | **API key** authentication for a machine client (the warehouse)                                                                                 | [`features/orders/order-routes.ts`](src/features/orders/order-routes.ts)                                               |
 | An order state machine with conflict-safe transitions                                                                                           | [`features/orders/order-status.ts`](src/features/orders/order-status.ts)                                               |
-| **OpenTelemetry**: one trace from the checkout request through the BullMQ payment job to its email, a custom span and metric, the logs exported | [`appweaver.json`](appweaver.json), [`features/payments/payment-gateway.ts`](src/features/payments/payment-gateway.ts) |
-| A scheduled job cancelling unpaid orders and releasing their stock                                                                              | [`features/orders/unpaid-orders-job.ts`](src/features/orders/unpaid-orders-job.ts)                                     |
+| **OpenTelemetry**: one trace from the report of a payment through the job delivering its event to the order email, a custom span and metric, the logs exported | [`appweaver.json`](appweaver.json), [`features/payments/order-payments.ts`](src/features/payments/order-payments.ts) |
+| A scheduled job cancelling unpaid orders, releasing their stock and closing their payment page | [`features/orders/unpaid-orders-job.ts`](src/features/orders/unpaid-orders-job.ts) |
 | A public registration route with reCAPTCHA (when enabled) and rate limiting                                                                     | [`features/checkout/register-route.ts`](src/features/checkout/register-route.ts)                                       |
 | Order emails from Handlebars templates in the language of the order (`en`, `de`), with custom helpers                                           | [`templates/emails/`](templates/emails), [`features/orders/order-emails.ts`](src/features/orders/order-emails.ts)      |
 | The preferred language of the customer, copied onto the order at checkout unless the checkout asks for another                                  | [`features/checkout/checkout.ts`](src/features/checkout/checkout.ts)                                                   |
@@ -64,11 +66,12 @@ http://localhost:16686:
 docker compose up -d jaeger
 ```
 
-Place an order and open its trace: the `POST /api/checkout` request with its database operations, the `send payments`
-span of the queued job, then, in the same trace, the `process payments` span of the worker with the `payment charge`
-span of [`payment-gateway.ts`](src/features/payments/payment-gateway.ts) and the order email. Every log record carries
-the `trace_id` of its span, and an error response its `traceId`. Without Jaeger running the exports fail silently, and
-the `test` environment turns telemetry off.
+Place an order, pay it, and open the trace of the request reporting the payment (`GET /payments/return/{id}` when the
+customer comes back from the payment page, `POST /payments/webhooks/stripe` for a webhook of Stripe): the request with
+its database operations, the job of the `payments` queue delivering the payment event, then, in the same trace, the
+`order payment` span of [`order-payments.ts`](src/features/payments/order-payments.ts) and the order email. Every log
+record carries the `trace_id` of its span, and an error response its `traceId`. Without Jaeger running the exports fail
+silently, and the `test` environment turns telemetry off.
 
 The emails are written to the log by the JSON mailer (the `mailer` of [`appweaver.json`](appweaver.json)), so the sample
 needs no SMTP server. All the amounts are in cents.
@@ -91,7 +94,10 @@ curl -s localhost:5002/api/checkout -H "authorization: Bearer $TOKEN" -H 'conten
   "shippingAddress": { "recipient": "Grace Lee", "street": "250 Pine Street", "city": "Seattle", "postalCode": "98101", "country": "US" }
 }' | jq '{id, number, status, subtotal, discount, shippingCost, total}'
 
-# A moment later the payment worker has marked it paid
+# The order is Pending until it is paid: open the URL of its payment page in a browser, and pay
+curl -s -X POST localhost:5002/api/orders/<id>/pay -H "authorization: Bearer $TOKEN" | jq -r .url
+
+# A moment after the payment it is marked paid
 curl -s localhost:5002/api/orders/<id> -H "authorization: Bearer $TOKEN" | jq '{status, paidAt}'
 
 # The warehouse ships and delivers it with its API key
@@ -124,8 +130,68 @@ curl -s localhost:5002/api/products/series/query -H "authorization: Bearer $ADMI
 curl -s localhost:5002/api/products/1/lowest-price
 ```
 
-An order above 10,000 EUR is declined by the simulated payment provider ([
-`payment-gateway.ts`](src/features/payments/payment-gateway.ts)), which fails the order and releases its stock.
+## Payments
+
+`POST /api/checkout` places the order as `Pending`, and `POST /api/orders/{id}/pay` opens the hosted page of the
+payment gateway for it ([`order-payments.ts`](src/features/payments/order-payments.ts)), with the total of the order
+in EUR and the order as the `reference` of the payment. `@appweaver/payments` receives and verifies the webhooks of the
+gateway, keeps the `Payment` records, and announces what happened with its payment events, which move the order:
+
+| Event               | Order                                                                                    |
+|---------------------|------------------------------------------------------------------------------------------|
+| `payment.succeeded` | `Paid`, with the confirmation email. An order closed in the meantime is refunded instead |
+| `payment.canceled`  | `PaymentFailed`, its stock and coupon released: the payment page expired unpaid          |
+
+A declined card leaves the order `Pending`, the customer tries again on the same page. Cancelling an order
+(`POST /api/orders/{id}/cancel`, or the job cancelling the orders unpaid for 30 minutes) closes its payment page at the
+gateway, and refunds a payment already made. The customers read their payments on `GET /api/payments`, the admins
+those of everyone (`payments.routes.enabled`). The emails of the module are off (`payments.emails.enabled: false`), the
+sample writing its own order emails, and so are the recurring payments (`payments.subscriptions.enabled: false`), so
+the sample has no tables of plans, subscriptions and invoices.
+
+### The fake gateway
+
+Without the keys of a gateway the payments run on the built-in `fake` one, which moves no money: its payment page
+(`/payments/fake/checkout/...`) has a **Pay** and a **Cancel** link. It exists outside of production only, and the
+end-to-end tests pay on it.
+
+### Stripe
+
+The orders are paid on Stripe Checkout once the keys of a Stripe **sandbox** (test mode) are in `.env`:
+
+1. Copy the secret key (`sk_test_...`) and the publishable key (`pk_test_...`) of the sandbox from the Stripe dashboard
+   (Developers > API keys).
+2. Forward the webhooks of the sandbox to the sample with the [Stripe CLI](https://docs.stripe.com/stripe-cli), which
+   prints the signing secret (`whsec_...`) of the forwarded events:
+
+   ```bash
+   stripe login
+   stripe listen --forward-to localhost:5002/payments/webhooks/stripe
+   ```
+
+3. Set the three values in `.env`, and start the sample again:
+
+   ```bash
+   PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY=sk_test_...
+   PAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY=pk_test_...
+   PAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET=whsec_...
+   ```
+
+`POST /api/orders/{id}/pay` then returns a `https://checkout.stripe.com/...` page. Pay on it with a
+[test card](https://docs.stripe.com/testing), any future expiry date and any CVC:
+
+| Card                  | Result                                                                |
+|-----------------------|-----------------------------------------------------------------------|
+| `4242 4242 4242 4242` | Paid: the order becomes `Paid`                                        |
+| `4000 0025 0000 3155` | 3D Secure: paid once the challenge is confirmed                       |
+| `4000 0000 0000 9995` | Declined (insufficient funds): the order stays `Pending`, try another |
+
+Stripe sends the customer back to `payments.successUrl` ([`public/payment.html`](public/payment.html), where a shop
+frontend would stand; `SHOP_URL` sets its origin), and reports the payment with a webhook, which `stripe listen` shows
+arriving. Cancel the paid order to see its refund in the dashboard. The configured gateway is the default one, so
+nothing in the code names Stripe: the keys of another gateway in its place, and the orders are paid there. In
+production the webhook endpoint is added in the dashboard instead (`https://<host>/payments/webhooks/stripe`, see the
+payments reference of the skill for its events), and the keys are the live ones.
 
 ## Support assistant
 
@@ -165,9 +231,8 @@ npm run test  # unit tests
 npm run e2e   # end-to-end tests, against the webshop-api-test database of the TimescaleDB container
 ```
 
-The end-to-end tests need the PostgreSQL container running, while Redis is replaced by in-memory implementations (see
-the `test`
-environment of [`appweaver.json`](appweaver.json)).
+The end-to-end tests need the PostgreSQL container running, while Redis is replaced by in-memory implementations and
+the payments run on the `fake` gateway (see the `test` environment of [`appweaver.json`](appweaver.json)).
 
 ## License
 

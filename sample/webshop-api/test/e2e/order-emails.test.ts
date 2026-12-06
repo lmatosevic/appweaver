@@ -5,6 +5,7 @@ import {
   ADDRESS,
   createRoles,
   eventually,
+  payOrder,
   product,
   registerCustomer,
   request,
@@ -23,17 +24,21 @@ describe('Order emails', () => {
   let partner: Record<string, string>;
   let renderEmail: jest.SpyInstance;
 
-  const checkout = (
+  /** Places an order and pays it. */
+  const checkout = async (
     headers: Record<string, string>,
     items: { product: number; quantity: number }[],
     language?: string
-  ) =>
-    request(app, 'POST', '/checkout', {
+  ) => {
+    const placed = await request(app, 'POST', '/checkout', {
       headers,
       payload: { items, shippingAddress: ADDRESS, language }
     });
+    await payOrder(app, headers, placed.body.id);
+    return placed;
+  };
 
-  /** Waits for the email sent about the order, as the payment runs in the background. */
+  /** Waits for the email sent about the order, as the payment events are delivered in the background. */
   const emailAbout = (orderNumber: string, subject: RegExp) =>
     eventually(
       async () =>

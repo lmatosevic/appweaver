@@ -31,7 +31,7 @@ jest.mock('../../migrate/plan-migrations', () => ({
   planMigrations: (...args: any[]) => planMigrations(...args)
 }));
 
-import { checkMigration } from '../../migration/check-migration';
+import { checkMigration, checkSqlDrops } from '../../migration/check-migration';
 
 describe('check-migration', () => {
   let dir: string;
@@ -258,6 +258,47 @@ describe('check-migration', () => {
       expect(error).toHaveBeenCalledWith(
         'Error: P1001: cannot reach the database'
       );
+    });
+  });
+
+  describe('checkSqlDrops', () => {
+    const models = { Post: { name: 'Post', config: {} } };
+
+    beforeEach(() => {
+      loadModels.mockResolvedValue({ models, modules: [] });
+      configOverrides.DATABASE_SQL_DIR_PATH = path.join(dir, 'sql');
+      fs.mkdirSync(path.join(dir, 'sql'));
+      fs.writeFileSync(
+        path.join(dir, 'sql', '20261201_title.sql'),
+        'CREATE INDEX "Post_lower_title_idx" ON "Post" (lower("title"));'
+      );
+    });
+
+    afterEach(() => {
+      delete configOverrides.DATABASE_SQL_DIR_PATH;
+    });
+
+    test('passes a migration dropping nothing of the SQL migrations, with the loaded models', async () => {
+      diff(2, 'ALTER TABLE "Post" ADD COLUMN "views" INTEGER;');
+
+      await expect(checkSqlDrops()).resolves.toEqual({ code: 0, models });
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    test('fails a migration dropping an index of the SQL migrations', async () => {
+      diff(2, 'DROP INDEX "Post_lower_title_idx";');
+
+      await expect(checkSqlDrops()).resolves.toEqual({ code: 1, models });
+      expect(error.mock.calls.flat().join('\n')).toContain(
+        'Post_lower_title_idx'
+      );
+    });
+
+    test('passes quietly when the difference cannot be told', async () => {
+      diff(1, '', 'Error: P1001: cannot reach the database');
+
+      await expect(checkSqlDrops()).resolves.toEqual({ code: 0, models });
+      expect(error).not.toHaveBeenCalled();
     });
   });
 });

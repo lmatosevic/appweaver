@@ -555,6 +555,64 @@
         "timeout": 10000
       }
     },
+    "payments": {
+      "gateways": {
+        "stripe": {
+          "secretKey": "${STRIPE_SECRET_KEY}",
+          "publicKey": "pk_test_XXXXXXXXXXXXXXXXXXXXXXXX",
+          "webhookSecret": "${STRIPE_WEBHOOK_SECRET}",
+          "countries": ["DE", "FR", "HR"],
+          "currencies": ["EUR"]
+        },
+        "stripeUs": {
+          "driver": "stripe",
+          "secretKey": "${STRIPE_US_SECRET_KEY}",
+          "publicKey": "pk_test_YYYYYYYYYYYYYYYYYYYYYYYY",
+          "webhookSecret": "${STRIPE_US_WEBHOOK_SECRET}",
+          "countries": ["US", "CA"],
+          "timeout": 20000,
+          "maxRetries": 3
+        }
+      },
+      "defaultGateway": "stripe",
+      "currency": "USD",
+      "currencies": [],
+      "successUrl": "https://appweaver.co/payments/done",
+      "cancelUrl": "https://appweaver.co/payments/canceled",
+      "pendingTtl": "1d",
+      "reconcileAfter": "15m",
+      "eventRetention": "90d",
+      "eventMaxAttempts": 5,
+      "timeout": 30000,
+      "maxRetries": 2,
+      "queueConcurrency": 4,
+      "healthCheckGateways": [],
+      "webhooks": {
+        "tolerance": "5m",
+        "bodyMaxSize": "1MB",
+        "refetch": true,
+        "maxAttempts": 5,
+        "retention": "30d"
+      },
+      "routes": {
+        "enabled": false,
+        "adminRoles": ["Admin"]
+      },
+      "subscriptions": {
+        "enabled": true,
+        "gracePeriod": "3d",
+        "prorate": true
+      },
+      "emails": {
+        "enabled": true,
+        "receipt": true,
+        "failed": true,
+        "refunded": true,
+        "actionRequired": true,
+        "subscriptionCanceled": true,
+        "trialEnding": true
+      }
+    },
     "telemetry": {
       "enabled": true,
       "logCorrelation": true,
@@ -598,6 +656,7 @@
         "ai": true,
         "mcp": true,
         "audit": true,
+        "payments": true,
         "fetch": true
       }
     },

@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { ResourceModel } from '@appweaver/common';
 import { buildPrismaSchema, validateRelations } from '../generate';
 import { readGeneratedDefaults } from '../generate/generated-columns';
 import { planMigrations } from '../migrate/plan-migrations';
@@ -26,9 +27,17 @@ export const CHECK_MIGRATION_NEEDED = 1;
 export const CHECK_FAILED = 2;
 
 /** The difference of the models with the database: the SQL a new migration would run, or why it cannot be told. */
-type ModelsDiff =
+type ModelsDiff = { models: Record<string, ResourceModel> } & (
   | { status: 'failed' }
-  | { status: 'up-to-date' | 'needed'; sql: string; outdated: boolean };
+  | { status: 'up-to-date' | 'needed'; sql: string; outdated: boolean }
+);
+
+/** The result of {@link checkSqlDrops}, with the models it loaded, which a process loads once. */
+export type SqlDropsCheck = {
+  /** `0`, or `1` when the migration would drop a column or an index of a SQL migration. */
+  code: number;
+  models: Record<string, ResourceModel>;
+};
 
 /**
  * Checks whether the resource models need a new migration, printing the SQL `weaver migration new` would create. The
@@ -73,16 +82,14 @@ export async function checkMigration(
  * when the difference cannot be told, i.e. without a database.
  *
  * @param {CheckMigrationOptions} [options={}] - The model pattern and the pruning of the models.
- * @return {Promise<number>} `0`, or `1` when the migration would drop one.
+ * @return {Promise<SqlDropsCheck>} The code, `1` when the migration would drop one, and the loaded models.
  */
 export async function checkSqlDrops(
   options: CheckMigrationOptions = {}
-): Promise<number> {
+): Promise<SqlDropsCheck> {
   const diff = await diffModels(options, true);
-  if (diff.status !== 'needed') {
-    return 0;
-  }
-  return (await reportSqlDrops(diff.sql)) ? 0 : 1;
+  const dropped = diff.status === 'needed' && !(await reportSqlDrops(diff.sql));
+  return { code: dropped ? 1 : 0, models: diff.models };
 }
 
 /** Prints the objects of the SQL migrations a script drops. @return Whether it drops none. */
@@ -118,11 +125,12 @@ async function diffModels(
   options: CheckMigrationOptions,
   quiet = false
 ): Promise<ModelsDiff> {
+  let models: Record<string, ResourceModel> = {};
   const error = (message: string) => {
     if (!quiet) {
       console.error(message);
     }
-    return { status: 'failed' } as const;
+    return { status: 'failed', models } as const;
   };
   const { databaseConfig, resourceConfig, spatialProvider } =
     await importPackage<typeof import('@appweaver/data/config')>(
@@ -130,10 +138,12 @@ async function diffModels(
       'migration check'
     );
 
-  const { models, modules } = await loadModels(
+  const loaded = await loadModels(
     options.modelPattern ?? resourceConfig.MODEL_PATTERN,
     options.prune
   );
+  const { modules } = loaded;
+  models = loaded.models;
   const relationErrors = validateRelations(models);
   if (relationErrors.length > 0) {
     return error(relationErrors.join('\n'));
@@ -179,7 +189,8 @@ async function diffModels(
   return {
     status: diff.code === 0 ? 'up-to-date' : 'needed',
     sql: diff.stdout.trim(),
-    outdated
+    outdated,
+    models
   };
 }
 

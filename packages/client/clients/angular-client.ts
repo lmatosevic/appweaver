@@ -29,6 +29,9 @@ import {
   SelectedResourceClient,
   ResourceMethods,
   ResourceType,
+  PaymentsClient,
+  PaymentsInterface,
+  PaymentsType,
   TwoFactorClient,
   TwoFactorInterface,
   TwoFactorType
@@ -157,6 +160,18 @@ export class AngularClient<
     const instance = super.twoFactorClient<TwoFactor, OmitFields>(
       twoFactorPath
     );
+    return this.wrapWithObservables(instance);
+  }
+
+  protected paymentsClient<
+    Payments extends PaymentsType,
+    OmitFields extends readonly (keyof PaymentsInterface)[] = []
+  >(
+    apiPath: string
+  ): ObservableMethods<
+    ClientResult<PaymentsClient<Payments>, PaymentsInterface, OmitFields>
+  > {
+    const instance = super.paymentsClient<Payments, OmitFields>(apiPath);
     return this.wrapWithObservables(instance);
   }
 

@@ -1637,6 +1637,969 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
+export type PaymentCustomer = {
+  id: string;
+  provider: string;
+  providerCustomerId: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+  paymentMethods?: Array<PaymentMethodSingle>;
+  payments?: Array<PaymentSingle>;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentCustomerSingle = {
+  id: string;
+  provider: string;
+  providerCustomerId: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentCustomerMultiple = {
+  id: string;
+  provider: string;
+  providerCustomerId: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentCustomerCreate = {
+  provider: string;
+  providerCustomerId: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+};
+
+export type PaymentCustomerUpdate = {
+  provider?: string;
+  providerCustomerId?: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+};
+
+export type PaymentCustomerReplace = {
+  provider: string;
+  providerCustomerId: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+};
+
+export type PaymentCustomerRelationCreate = {
+  provider: string;
+  providerCustomerId: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+};
+
+export type PaymentCustomerRelationUpdate = {
+  id: string;
+  provider?: string;
+  providerCustomerId?: string;
+  userId?: string | null;
+  email?: string | null;
+  name?: string | null;
+  locale?: string | null;
+  defaultPaymentMethodId?: string | null;
+  deletedAtProvider?: Date | null;
+};
+
+export type PaymentCustomerQuery = QueryFilter<PaymentCustomer>;
+
+export type PaymentCustomerSort = QuerySort<PaymentCustomerMultiple>;
+
+export type PaymentCustomerAggregate = AggregateSelect<PaymentCustomer>;
+
+export type PaymentCustomerResourceService = IResourceService<
+  PaymentCustomer,
+  PaymentCustomerMultiple,
+  PaymentCustomerCreate,
+  PaymentCustomerUpdate,
+  PaymentCustomerQuery,
+  PaymentCustomerReplace
+>;
+
+export type PaymentMethod = {
+  id: string;
+  provider: string;
+  providerPaymentMethodId: string;
+  userId?: string | null;
+  type: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault: boolean;
+  customer: PaymentCustomerSingle;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentMethodSingle = {
+  id: string;
+  provider: string;
+  providerPaymentMethodId: string;
+  userId?: string | null;
+  type: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault: boolean;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentMethodMultiple = {
+  id: string;
+  provider: string;
+  providerPaymentMethodId: string;
+  userId?: string | null;
+  type: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault: boolean;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentMethodCreate = {
+  provider: string;
+  providerPaymentMethodId: string;
+  userId?: string | null;
+  type: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault?: boolean;
+};
+
+export type PaymentMethodUpdate = {
+  provider?: string;
+  providerPaymentMethodId?: string;
+  userId?: string | null;
+  type?: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault?: boolean;
+};
+
+export type PaymentMethodReplace = {
+  provider: string;
+  providerPaymentMethodId: string;
+  userId?: string | null;
+  type: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault?: boolean;
+};
+
+export type PaymentMethodRelationCreate = {
+  provider: string;
+  providerPaymentMethodId: string;
+  userId?: string | null;
+  type: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault?: boolean;
+};
+
+export type PaymentMethodRelationUpdate = {
+  id: string;
+  provider?: string;
+  providerPaymentMethodId?: string;
+  userId?: string | null;
+  type?: string;
+  brand?: string | null;
+  last4?: string | null;
+  expMonth?: number | null;
+  expYear?: number | null;
+  fingerprint?: string | null;
+  country?: string | null;
+  isDefault?: boolean;
+};
+
+export type PaymentMethodQuery = QueryFilter<PaymentMethod>;
+
+export type PaymentMethodSort = QuerySort<PaymentMethodMultiple>;
+
+export type PaymentMethodAggregate = AggregateSelect<PaymentMethod>;
+
+export type PaymentMethodResourceService = IResourceService<
+  PaymentMethod,
+  PaymentMethodMultiple,
+  PaymentMethodCreate,
+  PaymentMethodUpdate,
+  PaymentMethodQuery,
+  PaymentMethodReplace
+>;
+
+export type Payment = {
+  id: string;
+  provider: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount: number;
+  currency: string;
+  amountCaptured: number;
+  amountRefunded: number;
+  captureMethod: 'automatic' | 'manual';
+  disputed: boolean;
+  livemode: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  idempotencyKey?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+  customer?: PaymentCustomerSingle;
+  transactions?: Array<PaymentTransactionSingle>;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentSingle = {
+  id: string;
+  provider: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount: number;
+  currency: string;
+  amountCaptured: number;
+  amountRefunded: number;
+  captureMethod: 'automatic' | 'manual';
+  disputed: boolean;
+  livemode: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+  transactions?: Array<PaymentTransactionSingle>;
+};
+
+export type PaymentMultiple = {
+  id: string;
+  provider: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount: number;
+  currency: string;
+  amountCaptured: number;
+  amountRefunded: number;
+  captureMethod: 'automatic' | 'manual';
+  disputed: boolean;
+  livemode: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentCreate = {
+  provider: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status?:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount: number;
+  currency: string;
+  amountCaptured?: number;
+  amountRefunded?: number;
+  captureMethod?: 'automatic' | 'manual';
+  disputed?: boolean;
+  livemode?: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+};
+
+export type PaymentUpdate = {
+  provider?: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status?:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount?: number;
+  currency?: string;
+  amountCaptured?: number;
+  amountRefunded?: number;
+  captureMethod?: 'automatic' | 'manual';
+  disputed?: boolean;
+  livemode?: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+};
+
+export type PaymentReplace = {
+  provider: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status?:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount: number;
+  currency: string;
+  amountCaptured?: number;
+  amountRefunded?: number;
+  captureMethod?: 'automatic' | 'manual';
+  disputed?: boolean;
+  livemode?: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+};
+
+export type PaymentRelationCreate = {
+  provider: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status?:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount: number;
+  currency: string;
+  amountCaptured?: number;
+  amountRefunded?: number;
+  captureMethod?: 'automatic' | 'manual';
+  disputed?: boolean;
+  livemode?: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+};
+
+export type PaymentRelationUpdate = {
+  id: string;
+  provider?: string;
+  providerPaymentId?: string | null;
+  providerCheckoutId?: string | null;
+  status?:
+    | 'pending'
+    | 'requiresAction'
+    | 'processing'
+    | 'authorized'
+    | 'succeeded'
+    | 'failed'
+    | 'canceled';
+  amount?: number;
+  currency?: string;
+  amountCaptured?: number;
+  amountRefunded?: number;
+  captureMethod?: 'automatic' | 'manual';
+  disputed?: boolean;
+  livemode?: boolean;
+  userId?: string | null;
+  email?: string | null;
+  paymentMethodId?: string | null;
+  description?: string | null;
+  reference?: string | null;
+  referenceType?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  receiptUrl?: string | null;
+  metadata?: any | null;
+  paidAt?: Date | null;
+  canceledAt?: Date | null;
+};
+
+export type PaymentQuery = QueryFilter<Payment>;
+
+export type PaymentSort = QuerySort<PaymentMultiple>;
+
+export type PaymentAggregate = AggregateSelect<Payment>;
+
+export type PaymentResourceService = IResourceService<
+  Payment,
+  PaymentMultiple,
+  PaymentCreate,
+  PaymentUpdate,
+  PaymentQuery,
+  PaymentReplace
+>;
+
+export type PaymentTransaction = {
+  id: string;
+  provider: string;
+  providerTransactionId: string;
+  userId?: string | null;
+  type: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount: number;
+  currency: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt: Date;
+  payment: PaymentSingle;
+  createdAt: Date;
+};
+
+export type PaymentTransactionSingle = {
+  id: string;
+  provider: string;
+  providerTransactionId: string;
+  userId?: string | null;
+  type: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount: number;
+  currency: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentTransactionMultiple = {
+  id: string;
+  provider: string;
+  providerTransactionId: string;
+  userId?: string | null;
+  type: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount: number;
+  currency: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentTransactionCreate = {
+  provider: string;
+  providerTransactionId: string;
+  userId?: string | null;
+  type: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount: number;
+  currency: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt: Date;
+};
+
+export type PaymentTransactionUpdate = {
+  provider?: string;
+  providerTransactionId?: string;
+  userId?: string | null;
+  type?: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status?: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount?: number;
+  currency?: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt?: Date;
+};
+
+export type PaymentTransactionReplace = {
+  provider: string;
+  providerTransactionId: string;
+  userId?: string | null;
+  type: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount: number;
+  currency: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt: Date;
+};
+
+export type PaymentTransactionRelationCreate = {
+  provider: string;
+  providerTransactionId: string;
+  userId?: string | null;
+  type: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount: number;
+  currency: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt: Date;
+};
+
+export type PaymentTransactionRelationUpdate = {
+  id: string;
+  provider?: string;
+  providerTransactionId?: string;
+  userId?: string | null;
+  type?: 'authorization' | 'capture' | 'charge' | 'refund' | 'dispute';
+  status?: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'won' | 'lost';
+  amount?: number;
+  currency?: string;
+  fee?: number | null;
+  reason?: string | null;
+  failureReason?: string | null;
+  occurredAt?: Date;
+};
+
+export type PaymentTransactionQuery = QueryFilter<PaymentTransaction>;
+
+export type PaymentTransactionSort = QuerySort<PaymentTransactionMultiple>;
+
+export type PaymentTransactionAggregate = AggregateSelect<PaymentTransaction>;
+
+export type PaymentTransactionResourceService = IResourceService<
+  PaymentTransaction,
+  PaymentTransactionMultiple,
+  PaymentTransactionCreate,
+  PaymentTransactionUpdate,
+  PaymentTransactionQuery,
+  PaymentTransactionReplace
+>;
+
+export type PaymentEvent = {
+  id: string;
+  type: string;
+  provider: string;
+  status: 'pending' | 'delivered' | 'failed';
+  attempts: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentEventSingle = {
+  id: string;
+  type: string;
+  provider: string;
+  status: 'pending' | 'delivered' | 'failed';
+  attempts: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentEventMultiple = {
+  id: string;
+  type: string;
+  provider: string;
+  status: 'pending' | 'delivered' | 'failed';
+  attempts: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentEventCreate = {
+  type: string;
+  provider: string;
+  status?: 'pending' | 'delivered' | 'failed';
+  attempts?: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+};
+
+export type PaymentEventUpdate = {
+  type?: string;
+  provider?: string;
+  status?: 'pending' | 'delivered' | 'failed';
+  attempts?: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+};
+
+export type PaymentEventReplace = {
+  type: string;
+  provider: string;
+  status?: 'pending' | 'delivered' | 'failed';
+  attempts?: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+};
+
+export type PaymentEventRelationCreate = {
+  type: string;
+  provider: string;
+  status?: 'pending' | 'delivered' | 'failed';
+  attempts?: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+};
+
+export type PaymentEventRelationUpdate = {
+  id: string;
+  type?: string;
+  provider?: string;
+  status?: 'pending' | 'delivered' | 'failed';
+  attempts?: number;
+  userId?: string | null;
+  paymentId?: string | null;
+  transactionId?: string | null;
+  paymentMethodId?: string | null;
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
+  lastError?: string | null;
+  deliveredAt?: Date | null;
+};
+
+export type PaymentEventQuery = QueryFilter<PaymentEvent>;
+
+export type PaymentEventSort = QuerySort<PaymentEventMultiple>;
+
+export type PaymentEventAggregate = AggregateSelect<PaymentEvent>;
+
+export type PaymentEventResourceService = IResourceService<
+  PaymentEvent,
+  PaymentEventMultiple,
+  PaymentEventCreate,
+  PaymentEventUpdate,
+  PaymentEventQuery,
+  PaymentEventReplace
+>;
+
+export type PaymentWebhookEvent = {
+  id: string;
+  provider: string;
+  providerEventId: string;
+  type: string;
+  kind: string;
+  status: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts: number;
+  livemode: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt: Date;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentWebhookEventSingle = {
+  id: string;
+  provider: string;
+  providerEventId: string;
+  type: string;
+  kind: string;
+  status: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts: number;
+  livemode: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt: Date;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentWebhookEventMultiple = {
+  id: string;
+  provider: string;
+  providerEventId: string;
+  type: string;
+  kind: string;
+  status: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts: number;
+  livemode: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt: Date;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type PaymentWebhookEventCreate = {
+  provider: string;
+  providerEventId: string;
+  type: string;
+  kind: string;
+  status?: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts?: number;
+  livemode?: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt: Date;
+  processedAt?: Date | null;
+};
+
+export type PaymentWebhookEventUpdate = {
+  provider?: string;
+  providerEventId?: string;
+  type?: string;
+  kind?: string;
+  status?: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts?: number;
+  livemode?: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt?: Date;
+  processedAt?: Date | null;
+};
+
+export type PaymentWebhookEventReplace = {
+  provider: string;
+  providerEventId: string;
+  type: string;
+  kind: string;
+  status?: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts?: number;
+  livemode?: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt: Date;
+  processedAt?: Date | null;
+};
+
+export type PaymentWebhookEventRelationCreate = {
+  provider: string;
+  providerEventId: string;
+  type: string;
+  kind: string;
+  status?: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts?: number;
+  livemode?: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt: Date;
+  processedAt?: Date | null;
+};
+
+export type PaymentWebhookEventRelationUpdate = {
+  id: string;
+  provider?: string;
+  providerEventId?: string;
+  type?: string;
+  kind?: string;
+  status?: 'received' | 'processed' | 'failed' | 'ignored';
+  attempts?: number;
+  livemode?: boolean;
+  lastError?: string | null;
+  payload?: any | null;
+  occurredAt?: Date;
+  processedAt?: Date | null;
+};
+
+export type PaymentWebhookEventQuery = QueryFilter<PaymentWebhookEvent>;
+
+export type PaymentWebhookEventSort = QuerySort<PaymentWebhookEventMultiple>;
+
+export type PaymentWebhookEventAggregate = AggregateSelect<PaymentWebhookEvent>;
+
+export type PaymentWebhookEventResourceService = IResourceService<
+  PaymentWebhookEvent,
+  PaymentWebhookEventMultiple,
+  PaymentWebhookEventCreate,
+  PaymentWebhookEventUpdate,
+  PaymentWebhookEventQuery,
+  PaymentWebhookEventReplace
+>;
+
 declare module '@appweaver/common' {
   interface ResourceRegistry {
     Address: {
@@ -1814,6 +2777,72 @@ declare module '@appweaver/common' {
       replace: FileReplace;
       query: FileQuery;
       service: FileResourceService;
+      relations: never;
+    };
+    PaymentCustomer: {
+      model: PaymentCustomer;
+      single: PaymentCustomerSingle;
+      multiple: PaymentCustomerMultiple;
+      create: PaymentCustomerCreate;
+      update: PaymentCustomerUpdate;
+      replace: PaymentCustomerReplace;
+      query: PaymentCustomerQuery;
+      service: PaymentCustomerResourceService;
+      relations: 'paymentMethods' | 'payments';
+    };
+    PaymentMethod: {
+      model: PaymentMethod;
+      single: PaymentMethodSingle;
+      multiple: PaymentMethodMultiple;
+      create: PaymentMethodCreate;
+      update: PaymentMethodUpdate;
+      replace: PaymentMethodReplace;
+      query: PaymentMethodQuery;
+      service: PaymentMethodResourceService;
+      relations: 'customer';
+    };
+    Payment: {
+      model: Payment;
+      single: PaymentSingle;
+      multiple: PaymentMultiple;
+      create: PaymentCreate;
+      update: PaymentUpdate;
+      replace: PaymentReplace;
+      query: PaymentQuery;
+      service: PaymentResourceService;
+      relations: 'customer' | 'transactions';
+    };
+    PaymentTransaction: {
+      model: PaymentTransaction;
+      single: PaymentTransactionSingle;
+      multiple: PaymentTransactionMultiple;
+      create: PaymentTransactionCreate;
+      update: PaymentTransactionUpdate;
+      replace: PaymentTransactionReplace;
+      query: PaymentTransactionQuery;
+      service: PaymentTransactionResourceService;
+      relations: 'payment';
+    };
+    PaymentEvent: {
+      model: PaymentEvent;
+      single: PaymentEventSingle;
+      multiple: PaymentEventMultiple;
+      create: PaymentEventCreate;
+      update: PaymentEventUpdate;
+      replace: PaymentEventReplace;
+      query: PaymentEventQuery;
+      service: PaymentEventResourceService;
+      relations: never;
+    };
+    PaymentWebhookEvent: {
+      model: PaymentWebhookEvent;
+      single: PaymentWebhookEventSingle;
+      multiple: PaymentWebhookEventMultiple;
+      create: PaymentWebhookEventCreate;
+      update: PaymentWebhookEventUpdate;
+      replace: PaymentWebhookEventReplace;
+      query: PaymentWebhookEventQuery;
+      service: PaymentWebhookEventResourceService;
       relations: never;
     };
   }

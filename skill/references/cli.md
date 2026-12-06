@@ -322,6 +322,11 @@ prefer the SQL migrations for custom SQL: `weaver migration new <name> --sql [--
 `database/sql/<timestamp>_<name>[.<database>].sql` instead ([database.md](./database.md#sql-migrations)). The command
 fails before creating a Prisma migration that would drop a column or an index a SQL migration created.
 
+With generated columns in the models ([resources.md](./resources.md#generated-columns)), it first creates and applies
+the Prisma migration `<timestamp>_generated_columns` recording them, when they are new or changed: a SQL migration
+creates them, which `prisma migrate dev` would otherwise report as a drift of the database. Commit it with the
+migration created after it.
+
 ### `weaver migration check`
 
 Tells whether the models changed without a migration, like `makemigrations --check` of Django. It builds the Prisma
@@ -431,6 +436,22 @@ the English texts. The dependencies are installed when `package.json` changed. `
 the `data` module (`weaver module add data --database postgresql`), SQLite by default; it is refused once `data` is
 enabled, and reported as ignored when `data` is not added.
 
+The command ends with its `Next steps`, what the added modules leave to do by hand. The modules changing the
+database share one migration step, naming what each adds:
+
+```
+Next steps:
+  - Run "npx weaver generate", then "npx weaver migration new add_data_web" to add to the database: the table of the seeders, the User model with its roles, permissions, API keys and tokens.
+  - Run "npm run seed" once the database is migrated, to create the roles and the admin user.
+```
+
+| Module       | Next steps                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| `data`       | The migration of the table of the seeders                                                    |
+| `web`        | The migration of the `User` model and the auth data model, then the seeders (`npm run seed`) |
+| `payments`   | The migration of the models of the payments, and the Stripe keys to set in `.env`            |
+| `timeseries` | A migration once a model declares `series` fields, each getting its `<Model>Series` table    |
+
 A name that is not a scaffold module, with a scope, a `-` or a `/`, is a module package
 (`weaver module add @acme/appweaver-gcs`), installed with
 `npm install --ignore-scripts <package>` (`bun add` on Bun), so its install scripts never run. The command then
@@ -460,6 +481,10 @@ an enabled module requires is removed only along with it. In `src/` and `databas
 of `web` are deleted (the `User` resource and its admin seeder), the changed ones are kept with a warning, and so is a
 changed e2e test of `web`. Removing `data` deletes `database/` with its migrations and seeders, listing the ones written
 in the project in a warning.
+
+The command ends with its `Next steps` when a removed module changed the database (`web`, `payments`): `weaver
+generate`, then `weaver migration new remove_<modules>`, the migration dropping their tables with their data. Removing
+`data` leaves no migrations, so it tells that the database keeps its tables, to drop by hand.
 
 | Option         | Description                               | Default   |
 | -------------- | ----------------------------------------- | --------- |
@@ -551,7 +576,9 @@ weaver run src/tasks/orders/count.ts Paid  # run the task of a file
 ```
 
 The tasks of the enabled modules are listed and run too (see [modules](./modules.md)), a task of the application
-replacing a module task of the same name. A plain default function, `(args: string[]) => number | void`, still works,
+replacing a module task of the same name: `maintenance` of core, and with `@appweaver/payments` the tasks
+`payments-sync-plans [gateway]` (reads the recurring prices of the gateways into the plans) and
+`payments-replay [id]` (processes the failed webhook events again, see [payments](./payments.md)). A plain default function, `(args: string[]) => number | void`, still works,
 receiving the raw arguments. On Node the tasks run from the build output (`dist/src/tasks/`), so build first.
 
 ---

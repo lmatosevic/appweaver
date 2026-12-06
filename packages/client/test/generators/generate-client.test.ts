@@ -6,7 +6,10 @@ import * as clientLibrary from '../../index';
 import * as angularLibrary from '../../angular';
 import { ClientError } from '../../errors';
 import { generateClient } from '../../generators/generate-client';
-import { createOpenApiSchema } from '../fixtures/openapi-schema';
+import {
+  createOpenApiSchema,
+  createPaymentsOpenApiSchema
+} from '../fixtures/openapi-schema';
 import { createRealtimeOpenApiSchema } from '../fixtures/realtime-spec';
 
 describe('generate-client', () => {
@@ -79,6 +82,74 @@ describe('generate-client', () => {
 
       expect(generated).toContain(`>('/mfa')`);
       expect(generated).not.toContain(`'/auth/account/two-factor'`);
+    });
+
+    test('adds no payments client to an API without the payments routes', () => {
+      expect(client).not.toContain('paymentsClient');
+    });
+
+    test('adds a payments client under the prefix of the API', async () => {
+      const generated = await generateClient(createPaymentsOpenApiSchema());
+
+      expect(generated).toContain(
+        'public payments = this.paymentsClient<PaymentsModuleType, ['
+      );
+      expect(generated).toContain(`>('/api')`);
+      // The operations the API has no route of are left out
+      const omitted = generated.match(/paymentsClient<[^[]*\[([^\]]*)]/)![1];
+      expect(omitted).toContain(`'portal'`);
+      expect(omitted).toContain(`'capture'`);
+      for (const used of [
+        'setupPaymentMethod',
+        'removePaymentMethod',
+        'subscribe',
+        'resumeSubscription',
+        'refund'
+      ]) {
+        expect(omitted).not.toContain(`'${used}'`);
+      }
+      // Called by the payments client, the read route by the client of its resource
+      expect(generated).not.toContain('PaymentMethodsSetup');
+      expect(generated).not.toContain('deleteApiPaymentMethods');
+      expect(generated).toContain('public paymentSubscription =');
+    });
+
+    test('takes the payments routes of an API at the root', async () => {
+      const schema: any = createPaymentsOpenApiSchema();
+      schema['x-appweaver-config'].routePrefixes.api = '/';
+      schema.paths = {
+        '/payments/portal': schema.paths['/api/payment-methods/setup']
+      };
+
+      const generated = await generateClient(schema);
+
+      expect(generated).toMatch(/this\.paymentsClient<[^>]*>\(''\)/);
+      expect(generated).toMatch(/paymentsClient<[^[]*\[[^\]]*'refund'/);
+      expect(generated).not.toMatch(/paymentsClient<[^[]*\[[^\]]*'portal'/);
+    });
+
+    test('leaves the routes of an application with the paths of the payments custom ones', async () => {
+      const schema: any = createOpenApiSchema();
+      schema.paths['/api/payments/{id}/refund'] = {
+        post: { responses: { 200: { description: 'Refunded' } } }
+      };
+      // Marked, but not a route the payments client calls
+      schema.paths['/api/payments/report'] = {
+        post: {
+          'x-appweaver-module': 'payments',
+          responses: { 200: { description: 'Report' } }
+        }
+      };
+
+      const generated = await generateClient(schema);
+
+      expect(generated).not.toContain('paymentsClient');
+      expect(generated).toContain(
+        `public postApiPaymentsByIdRefund = this.customRequest('post', '/api/payments/{id}/refund')`
+      );
+      expect(generated).toContain(
+        `public postApiPaymentsReport = this.customRequest('post', '/api/payments/report')`
+      );
     });
 
     test('adds a health client omitting the unused operations', () => {

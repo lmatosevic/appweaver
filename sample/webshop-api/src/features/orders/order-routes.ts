@@ -4,6 +4,7 @@ import { currentAuthUser } from '@appweaver/core';
 import { errorResponses, registerRoute } from '@appweaver/web';
 import { ShopErrors } from '@/errors';
 import { Role } from '@/features/access/roles';
+import { payOrder } from '@/features/payments/order-payments';
 import { cancelOrder, deliverOrder, shipOrder } from './order-status';
 
 const orderErrors = errorResponses(
@@ -15,13 +16,41 @@ const params = Type.Object({ id: Type.String() });
 
 registerRoute((router) => {
   router.post(
+    '/orders/:id/pay',
+    {
+      schema: {
+        tags: ['Orders'],
+        summary: 'Pay an order',
+        description:
+          'Opens the page of the payment gateway for a pending order and returns its URL, where the customer is sent ' +
+          'to pay. The order is paid once the gateway reports the payment, a moment after the customer is back.',
+        params,
+        response: {
+          200: Type.Object({
+            url: Type.String({
+              format: 'uri',
+              description: 'The payment page of the order'
+            })
+          }),
+          ...orderErrors,
+          ...errorResponses(
+            ErrorCode.PaymentGatewayFailed,
+            ErrorCode.PaymentGatewayUnavailable
+          )
+        }
+      }
+    },
+    async (req) => payOrder(req.params.id, currentAuthUser()!)
+  );
+
+  router.post(
     '/orders/:id/cancel',
     {
       schema: {
         tags: ['Orders'],
         summary: 'Cancel an order',
         description:
-          'An order that has not shipped yet. The stock and the coupon are released.',
+          'An order that has not shipped yet. The stock and the coupon are released, and a made payment is refunded.',
         params,
         response: {
           200: Type.Ref('OrderSingle'),

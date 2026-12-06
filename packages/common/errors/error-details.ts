@@ -12,6 +12,14 @@ type AiProviderDetails = {
   providerCode?: string;
 };
 
+/** The gateway of a failed payment request, with the HTTP status and the error code the provider answered. */
+type PaymentGatewayDetails = {
+  gateway: string;
+  operation?: string;
+  status?: number;
+  providerCode?: string;
+};
+
 /**
  * The details every error code carries, returned as the `details` of its
  * problem details response. A code missing here carries an empty object.
@@ -182,6 +190,37 @@ export interface ErrorDetailsMap {
   [ErrorCode.McpInputInvalid]: { tool: string; errors: string[] };
   [ErrorCode.McpResultTooLarge]: { tool: string; size: number; limit: number };
   [ErrorCode.McpRateLimited]: { limit: number; retryAfter: number };
+
+  [ErrorCode.PaymentGatewayUnknown]: { gateway: string };
+  [ErrorCode.PaymentGatewayFailed]: PaymentGatewayDetails;
+  [ErrorCode.PaymentGatewayUnavailable]: PaymentGatewayDetails;
+  [ErrorCode.PaymentRequestInvalid]: PaymentGatewayDetails & {
+    param?: string;
+  };
+  [ErrorCode.PaymentCapabilityUnsupported]: {
+    gateway: string;
+    capability: string;
+  };
+  [ErrorCode.PaymentDeclined]: PaymentGatewayDetails & {
+    declineCode?: string;
+  };
+  [ErrorCode.PaymentNotFound]: { id: string };
+  [ErrorCode.PaymentInvalidState]: {
+    id: string;
+    status: string;
+    action: string;
+  };
+  [ErrorCode.PaymentAmountInvalid]: { amount: number; currency?: string };
+  [ErrorCode.PaymentCurrencyUnsupported]: { currency: string };
+  [ErrorCode.PaymentRefundExceeded]: {
+    id: string;
+    amount: number;
+    refundable: number;
+  };
+  [ErrorCode.PaymentMethodNotFound]: { id: string };
+  [ErrorCode.PaymentPlanUnknown]: { plan: string };
+  [ErrorCode.PaymentSubscriptionNotFound]: { id: string };
+  [ErrorCode.PaymentWebhookInvalid]: { gateway: string; reason: string };
 
   [ErrorCode.TimeSeriesNotEnabled]: ModelDetails;
   [ErrorCode.TimeSeriesInvalidField]: ModelDetails & { field: string };

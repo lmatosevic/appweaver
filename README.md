@@ -87,7 +87,7 @@ Common options:
 
 | Flag                     | Description                                                                                                                            | Default      |
 |--------------------------|----------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
+| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `payments`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
 | `--all`                  | Add every module                                                                                                                       | false        |
 | `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`                                                                                 | none         |
 | `-o, --output-dir <dir>` | Output directory (use ./ for current working directory)                                                                                | project name |
@@ -104,6 +104,9 @@ Common options:
 weaver migration new init
 npm run seed
 ```
+
+`create-appweaver` prints these as its next steps, and `weaver module add` and `remove` the migration of a module
+changing the database.
 
 ### 3. Start the dev server
 
@@ -319,6 +322,8 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/ai`            | `AiService`: LLM calls, streams, objects, tools, embeddings, the queue    |
 | `@appweaver/mcp`           | The MCP server of the AI agents: resource actions and custom tools       |
 | `@appweaver/openai`        | The `openai` AI driver of OpenAI and every compatible server (Ollama...)  |
+| `@appweaver/payments`      | One-time and recurring payments, webhooks, refunds and payment emails    |
+| `@appweaver/stripe`        | The `stripe` payment gateway of `@appweaver/payments`, on the Stripe SDK |
 | `@appweaver/opentelemetry` | The OpenTelemetry SDK exporting the traces, metrics and logs over OTLP   |
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |
 | `@appweaver/sharp`         | The `sharp` image processor of the uploads                               |

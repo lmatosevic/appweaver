@@ -67,6 +67,12 @@ export const ModelName = {
   Seeder: 'Seeder',
   SqlMigration: 'SqlMigration',
   File: 'File',
+  PaymentCustomer: 'PaymentCustomer',
+  PaymentMethod: 'PaymentMethod',
+  Payment: 'Payment',
+  PaymentTransaction: 'PaymentTransaction',
+  PaymentEvent: 'PaymentEvent',
+  PaymentWebhookEvent: 'PaymentWebhookEvent',
   ProductSeries: 'ProductSeries'
 } as const
 
@@ -352,6 +358,139 @@ export const FileScalarFieldEnum = {
 } as const
 
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
+
+
+export const PaymentCustomerScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerCustomerId: 'providerCustomerId',
+  userId: 'userId',
+  email: 'email',
+  name: 'name',
+  locale: 'locale',
+  defaultPaymentMethodId: 'defaultPaymentMethodId',
+  deletedAtProvider: 'deletedAtProvider',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PaymentCustomerScalarFieldEnum = (typeof PaymentCustomerScalarFieldEnum)[keyof typeof PaymentCustomerScalarFieldEnum]
+
+
+export const PaymentMethodScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerPaymentMethodId: 'providerPaymentMethodId',
+  userId: 'userId',
+  type: 'type',
+  brand: 'brand',
+  last4: 'last4',
+  expMonth: 'expMonth',
+  expYear: 'expYear',
+  fingerprint: 'fingerprint',
+  country: 'country',
+  isDefault: 'isDefault',
+  customerId: 'customerId',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PaymentMethodScalarFieldEnum = (typeof PaymentMethodScalarFieldEnum)[keyof typeof PaymentMethodScalarFieldEnum]
+
+
+export const PaymentScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerPaymentId: 'providerPaymentId',
+  providerCheckoutId: 'providerCheckoutId',
+  status: 'status',
+  amount: 'amount',
+  currency: 'currency',
+  amountCaptured: 'amountCaptured',
+  amountRefunded: 'amountRefunded',
+  captureMethod: 'captureMethod',
+  disputed: 'disputed',
+  livemode: 'livemode',
+  userId: 'userId',
+  email: 'email',
+  paymentMethodId: 'paymentMethodId',
+  description: 'description',
+  reference: 'reference',
+  referenceType: 'referenceType',
+  idempotencyKey: 'idempotencyKey',
+  failureCode: 'failureCode',
+  failureMessage: 'failureMessage',
+  receiptUrl: 'receiptUrl',
+  metadata: 'metadata',
+  paidAt: 'paidAt',
+  canceledAt: 'canceledAt',
+  customerId: 'customerId',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PaymentScalarFieldEnum = (typeof PaymentScalarFieldEnum)[keyof typeof PaymentScalarFieldEnum]
+
+
+export const PaymentTransactionScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerTransactionId: 'providerTransactionId',
+  userId: 'userId',
+  type: 'type',
+  status: 'status',
+  amount: 'amount',
+  currency: 'currency',
+  fee: 'fee',
+  reason: 'reason',
+  failureReason: 'failureReason',
+  occurredAt: 'occurredAt',
+  paymentId: 'paymentId',
+  createdAt: 'createdAt'
+} as const
+
+export type PaymentTransactionScalarFieldEnum = (typeof PaymentTransactionScalarFieldEnum)[keyof typeof PaymentTransactionScalarFieldEnum]
+
+
+export const PaymentEventScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  provider: 'provider',
+  status: 'status',
+  attempts: 'attempts',
+  userId: 'userId',
+  paymentId: 'paymentId',
+  transactionId: 'transactionId',
+  paymentMethodId: 'paymentMethodId',
+  subscriptionId: 'subscriptionId',
+  invoiceId: 'invoiceId',
+  lastError: 'lastError',
+  deliveredAt: 'deliveredAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PaymentEventScalarFieldEnum = (typeof PaymentEventScalarFieldEnum)[keyof typeof PaymentEventScalarFieldEnum]
+
+
+export const PaymentWebhookEventScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerEventId: 'providerEventId',
+  type: 'type',
+  kind: 'kind',
+  status: 'status',
+  attempts: 'attempts',
+  livemode: 'livemode',
+  lastError: 'lastError',
+  payload: 'payload',
+  occurredAt: 'occurredAt',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PaymentWebhookEventScalarFieldEnum = (typeof PaymentWebhookEventScalarFieldEnum)[keyof typeof PaymentWebhookEventScalarFieldEnum]
 
 
 export const ProductSeriesScalarFieldEnum = {

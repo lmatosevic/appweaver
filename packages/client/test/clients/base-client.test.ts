@@ -10,6 +10,29 @@ class TestClient extends FetchClient {
     aggregate: 'get'
   });
   public files = this.filesClient('/files');
+  public payments = this.paymentsClient<
+    {
+      setupRequest: { country?: string };
+      setupResponse: { nextAction: { type: string } };
+      subscribeRequest: { plan: string };
+      checkoutRequest: never;
+      subscriptionResponse: {
+        subscription: Record<string, unknown>;
+        nextAction: { type: string };
+      };
+      cancelSubscriptionRequest: never;
+      changePlanRequest: never;
+      portalRequest: never;
+      portalResponse: never;
+      refundRequest: never;
+      captureRequest: never;
+      payment: Record<string, unknown>;
+      paymentMethod: Record<string, unknown>;
+      subscription: { id: string; status: string };
+      transaction: Record<string, unknown>;
+    },
+    ['refund', 'capture', 'cancel', 'sync']
+  >('/api');
   public note = this.resourceClient<
     { single: { id: number }; create: { title: string } },
     { only: ['find', 'create', 'uploadFiles'] }
@@ -470,6 +493,31 @@ describe('base-client', () => {
         id: { count: true }
       });
       expect(url.searchParams.get('interval')).toBe('1d');
+    });
+
+    test('calls the payments routes, typed by the records of their resources', async () => {
+      const { client, lastRequest } = createClient();
+      type Operation = keyof typeof client.payments;
+      const used: Operation[] = ['subscribe', 'portal', 'basePath'];
+      // @ts-expect-error An omitted operation
+      const omitted: Operation = 'refund';
+
+      const { subscription, nextAction } = await client.payments.subscribe({
+        plan: 'pro'
+      });
+      // The subscription is the record of its resource, not the one of the answer
+      const status: string | undefined = subscription?.status;
+      const next: string | undefined = nextAction?.type;
+
+      expect(used).toHaveLength(3);
+      expect(omitted).toBe('refund');
+      expect([status, next]).toEqual([undefined, undefined]);
+      expect(client.payments.basePath).toBe('/api');
+      expect(lastRequest().method).toBe('POST');
+      expect(lastRequest().url).toBe(
+        'https://api.test/api/payment-subscriptions/subscribe'
+      );
+      expect(await lastRequest().json()).toEqual({ plan: 'pro' });
     });
 
     test('resolves the raw response of a resource operation', async () => {

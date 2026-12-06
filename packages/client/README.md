@@ -20,8 +20,8 @@
 `@appweaver/client` has two parts:
 
 - **Generator** – the `weaver-client` binary reads an OpenAPI v3 schema (JSON or YAML, from a file or a URL) and emits
-  the TypeScript types and a client class with a typed module per resource, plus the auth, account, health, and files
-  routes.
+  the TypeScript types and a client class with a typed module per resource, plus the auth, account, two-factor,
+  payments, health, and files routes.
 - **Runtime** – the `FetchClient` base class (and `AngularClient` from `@appweaver/client/angular`) with JWT Bearer,
   API key, and HTTP Basic authentication, refresh tokens, timeouts, and middleware.
 

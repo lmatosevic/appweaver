@@ -98,6 +98,36 @@ export type SqlMigration = Prisma.SqlMigrationModel
  */
 export type File = Prisma.FileModel
 /**
+ * Model PaymentCustomer
+ * 
+ */
+export type PaymentCustomer = Prisma.PaymentCustomerModel
+/**
+ * Model PaymentMethod
+ * 
+ */
+export type PaymentMethod = Prisma.PaymentMethodModel
+/**
+ * Model Payment
+ * 
+ */
+export type Payment = Prisma.PaymentModel
+/**
+ * Model PaymentTransaction
+ * 
+ */
+export type PaymentTransaction = Prisma.PaymentTransactionModel
+/**
+ * Model PaymentEvent
+ * 
+ */
+export type PaymentEvent = Prisma.PaymentEventModel
+/**
+ * Model PaymentWebhookEvent
+ * 
+ */
+export type PaymentWebhookEvent = Prisma.PaymentWebhookEventModel
+/**
  * Model ProductSeries
  * 
  */

@@ -60,7 +60,8 @@ an `onRequest` hook and made active in the `createAsyncResource` of the request 
 (`data/database/telemetry-extension.ts`, a `$allOperations` query extension), the queues (`memory`, `bullmq`), the
 `cron` scheduler, `EmailService`, `SmsService`, `CacheService` (metrics only), `weaver run`, the realtime
 connections of `@appweaver/realtime` (`realtime/utils/telemetry.ts`) and the AI model and tool calls of `@appweaver/ai`
-(`ai/utils/telemetry.ts`, the `gen_ai.*` conventions) and the tool calls of `@appweaver/mcp` (`mcp/utils/telemetry.ts`), and the entries the `AuditService` writes and drops
+(`ai/utils/telemetry.ts`, the `gen_ai.*` conventions) and the tool calls of `@appweaver/mcp` (`mcp/utils/telemetry.ts`), the gateway calls, webhook events and events of
+`@appweaver/payments` (`payments/utils/telemetry.ts`), and the entries the `AuditService` writes and drops
 (metrics only). The logger adds the
 `trace_id` of the active span to every record, and `addLogDestination` lets the SDK module receive the records.
 
@@ -118,6 +119,8 @@ on it:
 | `@appweaver/ai`                                                   | `AiService`: the AI models of the endpoints, streams, objects, tools, embeddings, the queue         |
 | `@appweaver/mcp`                                                  | The MCP server of the AI agents: the resource actions and the custom tools                          |
 | `@appweaver/openai`                                               | The `openai` AI driver, for OpenAI and every OpenAI-compatible server (Ollama, OpenRouter)          |
+| `@appweaver/payments`                                             | The payments on the gateways of the `payments` config, the webhooks, the events and the emails      |
+| `@appweaver/stripe`                                               | The `stripe` payment gateway driver, on the official `stripe` SDK                                   |
 | `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
 | `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
 | `@appweaver/skill`                                                | The AI agent skill (`skill/` of the repository), synced into a project by `weaver skill sync`       |
@@ -413,6 +416,71 @@ only for the users its access allows, and a destructive one (`update`, `delete`,
 inlined). A new protocol method goes into `handleMcpMessage`, and `createMcpClient` of `@appweaver/testing` calls the
 server in the tests.
 
+## `packages/payments`
+
+The payments module (`@appweaver/payments`), requiring `@appweaver/data`, with `@appweaver/web` an optional peer for
+its routes. A gateway of the `payments.gateways` config is a named account at a payment provider, and several are
+usable at once: `GatewayRegistry` selects the gateway of a call (its name, the resolver of the application, the
+`countries`, the `currencies`, then the default one) and creates its driver once. The drivers are `PaymentGateway`
+providers of driver modules, a contract no module declares, so `loadProviders` ignores them and the registry loads a
+driver by name from `context.modules.enabled`, like the AI drivers. The `fake` driver is built in and refused in
+production, `registerPaymentGateway` registers one without a module. The name of the gateway is stored as the
+`provider` of every record and ends the URL of its webhooks.
+
+| File                                                      | Purpose                                                                                              |
+|-----------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| `config.ts`, `types.ts`                                   | The `payments` sections (the gateways are a record of objects), the gateway objects and the records  |
+| `gateway/`                                                | `PaymentGateway`, `GatewayRegistry` and `FakePaymentGateway`                                         |
+| `resources/`, `resources.ts`                              | The nine `Payment*` models, their services and read-only policies                                    |
+| `service/payment-store.ts`                                | `PaymentStore`: the tables behind the database client of the resource services, in the transaction   |
+| `service/payment-sync.ts`                                 | `PaymentSync`: applies an object of a gateway to its records, the only place moving their state      |
+| `service/payment-events.ts`                               | `PaymentEvents`: the inbox of the webhooks and the outbox of the events, the `payments` queue worker |
+| `service/payments-service.ts`, `subscriptions-service.ts` | `PaymentsService` and `SubscriptionsService`, the API of the application                             |
+| `service/payment-handlers.ts`, `payment-emails.ts`        | `onPaymentEvent` and the emails of the events                                                        |
+| `web/`                                                    | The webhook and return routes (a scope keeping the raw body), and the routes of `payments.routes`    |
+| `maintenance/`, `tasks/`                                  | The reconciliation, redelivery and retention jobs, `payments-sync-plans` and `payments-replay`       |
+| `templates/`, `locales/`                                  | The email templates and their English texts, copied into `dist` by the `files` of the package        |
+| `utils/`                                                  | The minor units, the state machine of a payment, the telemetry                                       |
+
+The rules the module keeps:
+
+- **Amounts** are integers of minor units in `bigInt` columns, read as numbers by `PaymentStore`. No route takes an
+  amount from a client.
+- **A record before the call**: a payment or a subscription is stored before its gateway is called, its ID sent as
+  metadata (`appweaverPaymentId`, `appweaverSubscriptionId`) and in the idempotency key of the write
+  (`payment-<id>`, `checkout-<id>`, `capture-<id>`, `subscription-<id>`), so a webhook always finds its record and a
+  retry never charges twice.
+- **One writer of state**: the answer of a gateway call, a webhook and the reconciliation all go through
+  `PaymentSync`, which moves a status with a compare-and-set (`updateWhere` on the previous status) along
+  `canTransition`, and writes the `PaymentEvent` of a change in the same transaction (the outbox).
+- **Webhooks**: `receiveWebhook` verifies the signature over the raw body, stores the event once
+  (`PaymentWebhookEvent`, unique by `provider` and `providerEventId`) and queues it. `processWebhook` reads the object
+  from the gateway again outside of any transaction (`steps`), then applies it and marks the event as processed in one
+  transaction (`apply`). A service file exports only its class besides types and constants, since `defineExports`
+  defines the first constructor-like export, which is why `onPaymentEvent` lives in `payment-handlers.ts`.
+- **Events** are delivered at least once by the `payments` queue, then the email of the event is sent
+  (`sendPaymentEmail`, following `sendAccountEmail`: the template when the engine has it, otherwise the plain text of
+  the translations).
+- **Cancelling** a payment that has only a hosted checkout page (no payment at the gateway yet) closes the page
+  first (`expireCheckout` of the driver), so the canceled payment cannot be paid afterwards; a page paid in the
+  meantime is applied, and the cancellation fails with `PAYMENT_INVALID_STATE`.
+- **Subscriptions are optional** (`payments.subscriptions.enabled`, on by default). Their models, services and
+  policies are in `resources/subscriptions.ts`, which the `resources` of the manifest loads only when they are on, and
+  the relations to them (`subscriptionRelations` of `resources/model-util.ts`) are read from the config when the model
+  files load, so the CLI generates a schema without them. Code outside of `SubscriptionsService` reaching
+  `PaymentStore.plans`, `subscriptions` or `invoices` checks the config first, and writes no `subscriptionId` on a
+  payment, a column that does not exist then.
+- The service classes are `PaymentsService` and `SubscriptionsService`, never `PaymentService`, which is the resource
+  service name of the `Payment` model (`injectService('Payment')`).
+
+`@appweaver/stripe` holds the `stripe` driver, `StripeGateway`, on the official `stripe` SDK with its `fetch` HTTP
+client (so the telemetry traces its requests and the tests mock `fetch`): PaymentIntents, Checkout Sessions,
+SetupIntents, refunds, Billing subscriptions and invoices, the customer portal, and `webhooks.constructEventAsync`.
+It has no config section of its own: a gateway of `payments.gateways` carries its keys. The unions of the SDK end with
+an open string type, so the statuses are mapped with lookup tables, never narrowed by equality. A Stripe error becomes
+a `PaymentError` in `toError`. A driver of another provider is a package with a `PaymentGateway` provider, tested with
+`testPaymentGatewayContract`.
+
 ## `packages/testing`
 
 `@appweaver/testing` holds the test helpers of the packages and their modules: `resetContext` (clears the application
@@ -427,13 +495,14 @@ path into another package. Jest maps every `@appweaver/*` import to the sources 
 
 The contract suites of `contracts/` test a driver against the behavior every driver of its contract shares:
 `testMemoryContract`, `testStorageContract`, `testQueueContract`, `testSchedulerContract`, `testMailerContract`,
-`testSmsContract`, `testPubSubContract`, `testTimeSeriesContract` and `testAiDriverContract`, each called as `(name, () => driver)` at the top level of a test
+`testSmsContract`, `testPubSubContract`, `testTimeSeriesContract`, `testAiDriverContract` and
+`testPaymentGatewayContract`, each called as `(name, () => driver)` at the top level of a test
 file. They use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
 and Bun, and create a fresh driver for every test.
 `InMemory`, `RedisMemory` (on `ioredis-mock`, which runs its Lua scripts), `MemoryPubSub`, `RedisPubSub` (on
 `ioredis-mock`), `FilesystemStorage`, `MemoryQueue`,
 `JsonMailer`, `SmtpMailer` (on a mocked transport), `JsonSms`, `TwilioSms` (on a mocked `fetch`), `MockAiDriver`,
-`OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `CronScheduler`,
+`OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `FakePaymentGateway`, `CronScheduler`,
 `MemoryTimeSeries`, `DatabaseTimeSeries` and `TimescaleTimeSeries` (on SQLite, and on the databases of
 `TIMESERIES_TEST_POSTGRES_URL`, `TIMESERIES_TEST_MYSQL_URL`,
 `TIMESERIES_TEST_SQLSERVER_URL` and `TIMESERIES_TEST_TIMESCALE_URL` when set) run them, and so does the test of a driver
@@ -465,7 +534,7 @@ A type-safe HTTP client generator and runtime library for consuming Appweaver-co
 - **Code generator** — reads an OpenAPI v3 schema (JSON or YAML, from a file or URL) and emits typed TypeScript
   interfaces and a client class tailored to the API's resources, auth, account, health, and file routes.
 - **Runtime library** — provides `FetchClient` and a set of module clients (`ResourceClient`, `AuthClient`,
-  `AccountClient`, `TwoFactorClient`, `HealthClient`, `FilesClient`) that wrap `openapi-fetch` with built-in
+  `AccountClient`, `TwoFactorClient`, `PaymentsClient`, `HealthClient`, `FilesClient`) that wrap `openapi-fetch` with built-in
   authentication strategies (JWT
   Bearer, API key, HTTP Basic), timeout handling, and middleware support. `RealtimeClient` is the WebSocket or SSE
   connection of `@appweaver/realtime`, typed by its channels, resource events and actions.
@@ -502,13 +571,14 @@ adds the optional modules selected: the default ones (`defaultModules` of `scaff
 with the `--add <modules...>` ones, or every module with `--all`, minus the `--exclude <modules...>` ones, which leave
 out the default modules too, with or without `--all` (`--exclude data web` for the core application alone). The
 modules are `data`, `web` (requires `data`), `redis`, `queue` (requires `redis`), `scheduler`, `mailer`, `sms`,
-`templates`, `locales`, `timeseries` (requires `data`), `telemetry`, `realtime` (requires `web`), `ai`, `mcp` (requires
+`payments` (requires `data`), `templates`, `locales`, `timeseries` (requires `data`), `telemetry`, `realtime` (requires `web`), `ai`, `mcp` (requires
 `web`) and `docker`. The base project depends only on
 `@appweaver/cli`, `common`, `core` and TypeBox, and a module
 adds its packages: `@appweaver/data`, `@appweaver/sharp`, Prisma and the driver adapter of `--database` (`data`, its
 `projectPackages`), `@appweaver/web` (`web`), `@appweaver/redis` (`redis`), `@appweaver/bullmq` (`queue`),
 `@appweaver/cron` (`scheduler`), `@appweaver/nodemailer` (`mailer`), `@appweaver/twilio` (`sms`, with the `json`
-sender in dev and test and the Twilio keys of `.env`), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
+sender in dev and test and the Twilio keys of `.env`), `@appweaver/payments` and `@appweaver/stripe` (`payments`, with the
+Stripe keys of `.env`, the built-in `fake` gateway while they are empty and in test), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
 `@appweaver/ai` and `@appweaver/openai` (`ai`, a local Ollama endpoint and the `mock` model in test), `@appweaver/mcp` (`mcp`) and
 `@appweaver/opentelemetry` (`telemetry`, with the OTLP endpoint and telemetry off in test), every
 `@appweaver/*` package at the framework version, the version of `@appweaver/create` (`scaffold/package-versions.ts`).
@@ -567,7 +637,7 @@ A template file can have runtime-specific variants:
   replacing the file without the extension.
 
 A module is defined by data (packages, config values) and its files, its edits of the base files are an integration of
-the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`), and anything
+the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`, the Twilio and Stripe keys of `.env`), and anything
 else it adds to another enabled module is an integration of the two (the database, Redis and
 server parts of `docker-compose.yml`, the Dockerfile `COPY` blocks of public files, templates, locales and Prisma and
 its `data` directory of SQLite, the database roles of `start.sh`, the `emails`, `sms` and `mcp` texts the mailer, the SMS and the MCP

@@ -7,6 +7,7 @@ class TestClient extends AngularClient {
     query: 'get',
     aggregate: 'get'
   });
+  public payments = this.paymentsClient<any>('/api');
 }
 
 describe('angular-client', () => {
@@ -78,6 +79,25 @@ describe('angular-client', () => {
       expect(result.response.status).toBe(404);
       await expect(firstValueFrom(client.post.find(3))).rejects.toMatchObject({
         code: 'RESOURCE_NOT_FOUND'
+      });
+    });
+  });
+
+  describe('paymentsClient', () => {
+    test('returns observables from the payments operations', async () => {
+      const { client, lastRequest } = createClient();
+
+      const result = await firstValueFrom(
+        client.payments.cancelSubscription('s1', { atPeriodEnd: false })
+      );
+
+      expect(result).toEqual({ ok: true });
+      expect(lastRequest().method).toBe('POST');
+      expect(new URL(lastRequest().url).pathname).toBe(
+        '/api/payment-subscriptions/s1/cancel'
+      );
+      await expect(lastRequest().json()).resolves.toEqual({
+        atPeriodEnd: false
       });
     });
   });

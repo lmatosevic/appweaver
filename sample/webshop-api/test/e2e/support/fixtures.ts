@@ -136,7 +136,36 @@ export async function request(
   return { status: response.statusCode, body: response.json() };
 }
 
-/** Waits until the check passes, as the payment worker runs in the background. */
+/**
+ * Opens the payment page of an order and pays on it, or leaves it unpaid: the
+ * tests run on the `fake` gateway, whose page takes the outcome in its query.
+ * Returns the URL of the page.
+ */
+export async function payOrder(
+  app: Application,
+  auth: Record<string, string>,
+  orderId: string,
+  outcome: 'pay' | 'cancel' | 'open' = 'pay'
+): Promise<string> {
+  const { body } = await request(app, 'POST', `/orders/${orderId}/pay`, {
+    headers: auth
+  });
+  const page = new URL(body.url).pathname;
+  if (outcome !== 'open') {
+    // The page sends the customer to the return route of the payments
+    const left = await app.server.inject({
+      method: 'GET',
+      url: `${page}?outcome=${outcome}`
+    });
+    await app.server.inject({
+      method: 'GET',
+      url: new URL(left.headers.location as string).pathname
+    });
+  }
+  return page;
+}
+
+/** Waits until the check passes, as the payment events are delivered in the background. */
 export async function eventually<T>(
   read: () => Promise<T>,
   check: (value: T) => boolean,

@@ -6,6 +6,7 @@ import {
   IndexDefinition,
   ResourceModel
 } from '@appweaver/common';
+import type { GeneratedDefaults } from './generated-columns';
 
 /** The repeatable SQL migration of the expression indexes, relative to `database.sqlDirPath`. */
 export const INDEX_MIGRATION_PATH = path.join('indexes', 'generated.sql');
@@ -37,9 +38,7 @@ export async function writeIndexMigrations(
   sqlDirPath: string,
   type: DatabaseType
 ): Promise<string[]> {
-  const included = Object.values(models)
-    .filter((model) => model.config.generateSchema !== false)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const included = includedModels(models);
 
   const columnsPath = path.resolve(sqlDirPath, COLUMN_MIGRATION_PATH);
   const indexesPath = path.resolve(sqlDirPath, INDEX_MIGRATION_PATH);
@@ -82,6 +81,32 @@ export async function writeIndexMigrations(
 }
 
 /**
+ * The statements of the generated columns the Prisma schema declares and of the indexes of these columns, which
+ * Prisma sees in the database: the ones of the repeatable SQL migrations, for the Prisma migration recording them
+ * (see `recordGeneratedColumns`). They are compared with the statements of the previous such migration, so a changed
+ * column is dropped before it is added again, and an index no longer generated is dropped.
+ *
+ * @param {Record<string, ResourceModel>} models - The models.
+ * @param {GeneratedDefaults} declared - The generated columns the Prisma schema declares, by table.
+ * @param {string[]} [previous=[]] - The statements of the previous migration recording them.
+ * @return {string[]} The statements, none when the previous migration holds them all.
+ */
+export function declaredColumnStatements(
+  models: Record<string, ResourceModel>,
+  declared: GeneratedDefaults,
+  previous: string[] = []
+): string[] {
+  const included = includedModels(models);
+  const statements = [
+    ...withChangedColumns(columnStatements(included, declared), previous),
+    ...withDroppedIndexes(indexStatements(included, declared), previous)
+  ];
+  return statements.some((statement) => !previous.includes(statement))
+    ? statements
+    : [];
+}
+
+/**
  * The name of an expression index: its `name`, or the table and a hash of its definition, so a changed definition
  * creates a new index.
  *
@@ -117,21 +142,56 @@ export function expressionIndexes(
   ];
 }
 
-function columnStatements(models: ResourceModel[]): string[] {
-  return models.flatMap((model) =>
-    Object.entries(model.config.generatedColumns ?? {}).map(
-      ([name, column]) =>
-        `ALTER TABLE "${model.config.tableName ?? model.name}" ADD COLUMN IF NOT EXISTS "${name}" ${column.dbType} ` +
-        `GENERATED ALWAYS AS (${column.expression}) STORED;`
-    )
-  );
+/**
+ * The generated column an expression index is on (`expression: '"search"'`), which Prisma sees as an index of a column
+ * it knows once the schema declares the column.
+ *
+ * @param {IndexDefinition} index - The expression index.
+ * @return {string | undefined} The name of the column, none for any other expression.
+ */
+export function indexedColumn(index: IndexDefinition): string | undefined {
+  return /^"(\w+)"$/.exec(index.expression!.trim())?.[1];
 }
 
-function indexStatements(models: ResourceModel[]): string[] {
+/** The models with a table of their own, in the order of their names. */
+function includedModels(
+  models: Record<string, ResourceModel>
+): ResourceModel[] {
+  return Object.values(models)
+    .filter((model) => model.config.generateSchema !== false)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The statements adding the generated columns, with `declared` the ones the Prisma schema declares only. */
+function columnStatements(
+  models: ResourceModel[],
+  declared?: GeneratedDefaults
+): string[] {
+  return models.flatMap((model) => {
+    const table = model.config.tableName ?? model.name;
+    return Object.entries(model.config.generatedColumns ?? {})
+      .filter(([name]) => !declared || declared[table]?.[name] !== undefined)
+      .map(
+        ([name, column]) =>
+          `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${name}" ${column.dbType} ` +
+          `GENERATED ALWAYS AS (${column.expression}) STORED;`
+      );
+  });
+}
+
+/** The statements creating the expression indexes, with `declared` the ones of the declared generated columns only. */
+function indexStatements(
+  models: ResourceModel[],
+  declared?: GeneratedDefaults
+): string[] {
   const statements: string[] = [];
   for (const model of models) {
     const table = model.config.tableName ?? model.name;
     for (const index of expressionIndexes(model)) {
+      const column = indexedColumn(index);
+      if (declared && (!column || declared[table]?.[column] === undefined)) {
+        continue;
+      }
       const name = expressionIndexName(table, index);
       statements.push(
         `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS "${name}" ON "${table}"` +
