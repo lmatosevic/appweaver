@@ -26,8 +26,11 @@ describe('wallet-auth-routes', () => {
     server = await startWalletServer();
   };
 
-  const post = (url: string, payload: object = {}, headers: object = {}) =>
-    server.inject({ method: 'POST', url, payload, headers });
+  const post = (
+    url: string,
+    payload: object = {},
+    headers: Record<string, string> = {}
+  ) => server.inject({ method: 'POST', url, payload, headers });
 
   /** Links a wallet to a user, as a sign-in of it did before. */
   const linked = (userId: unknown, address: string = ana) =>
@@ -45,7 +48,7 @@ describe('wallet-auth-routes', () => {
   const signed = async (
     url: string,
     address: string = ana,
-    headers: object = {}
+    headers: Record<string, string> = {}
   ) => {
     const { message } = (await post(url, { address }, headers)).json();
     return { message, signature: sign(address, message) };
@@ -80,9 +83,9 @@ describe('wallet-auth-routes', () => {
       await start({ SECURITY_ROUTE_PREFIX: '/api/identity/' });
 
       try {
-        expect(
-          (await post('/api/identity/wallet/challenge')).statusCode
-        ).toBe(200);
+        expect((await post('/api/identity/wallet/challenge')).statusCode).toBe(
+          200
+        );
         expect((await post('/auth/wallet/challenge')).statusCode).toBe(404);
       } finally {
         delete configOverrides.SECURITY_ROUTE_PREFIX;
@@ -385,7 +388,7 @@ describe('wallet-auth-routes', () => {
     });
 
     describe('DELETE /auth/wallet/:address', () => {
-      const unlink = (address: string, headers: object = {}) =>
+      const unlink = (address: string, headers: Record<string, string> = {}) =>
         server.inject({
           method: 'DELETE',
           url: `/auth/wallet/${address}`,

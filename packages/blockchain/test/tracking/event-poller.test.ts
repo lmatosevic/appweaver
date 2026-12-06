@@ -38,7 +38,8 @@ describe('EventPoller', () => {
 
   const listen = (
     options: Partial<Parameters<typeof onContractEvent>[0]> = {},
-    handler = async (event: BlockchainEventRecord) => void handled.push(event)
+    handler: (event: BlockchainEventRecord) => Promise<void> = async (event) =>
+      void handled.push(event)
   ) =>
     onContractEvent({ name: 'transfers', contract, ...options }, (event) =>
       handler(event)

@@ -1,9 +1,35 @@
+import { configOverrides } from '@appweaver/common';
 import { createAuthModel } from '@appweaver/data';
 import { resetContext } from '@appweaver/testing';
 
 describe('createAuthModel', () => {
   afterEach(() => {
+    delete configOverrides.SECURITY_OAUTH2_GITHUB_ENABLED;
+    delete configOverrides.BLOCKCHAIN_AUTH_ENABLED;
     resetContext();
+  });
+
+  test.each(['SECURITY_OAUTH2_GITHUB_ENABLED', 'BLOCKCHAIN_AUTH_ENABLED'])(
+    'relates the connected accounts with %s',
+    (key) => {
+      configOverrides[key] = true;
+
+      const model: any = createAuthModel({ name: 'User' });
+
+      expect(model.config.relations.connectedAccounts).toEqual({
+        model: 'ConnectedAccount',
+        type: 'oneToMany',
+        mappedBy: 'user',
+        input: { type: 'none' },
+        output: { type: 'none' }
+      });
+    }
+  );
+
+  test('relates no connected accounts without an OAuth2 provider or the wallet sign-in', () => {
+    const model: any = createAuthModel({ name: 'User' });
+
+    expect(model.config.relations).not.toHaveProperty('connectedAccounts');
   });
 
   test('adds an optional E.164 phone the resource routes never write', () => {

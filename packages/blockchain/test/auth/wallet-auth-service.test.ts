@@ -84,11 +84,7 @@ describe('WalletAuthService', () => {
   });
 
   /** Links a wallet to a user, as a sign-in of it did before. */
-  const linked = (
-    userId: unknown,
-    address: string = ana,
-    chainId?: number
-  ) => {
+  const linked = (userId: unknown, address: string = ana, chainId?: number) => {
     const row = {
       id: app.accounts.rows.length + 1,
       provider: WALLET_PROVIDER,
@@ -345,9 +341,9 @@ describe('WalletAuthService', () => {
         deviceToken: 'device',
         label: 'Firefox'
       });
-      expect(
-        app.accounts.rows[0].lastLoginAt.getTime()
-      ).toBeGreaterThanOrEqual(before);
+      expect(app.accounts.rows[0].lastLoginAt.getTime()).toBeGreaterThanOrEqual(
+        before
+      );
     });
 
     test('accepts a message a client wrote with the nonce', async () => {
@@ -655,6 +651,27 @@ describe('WalletAuthService', () => {
       await expect(service.login(message, signature)).resolves.toBeDefined();
     });
 
+    test('fails when the wallet cannot be read', async () => {
+      linked(app.auth.add().id);
+      const { message, signature } = await signedLogin();
+      app.accounts.failures.single = prismaError('P1001', 'Database down');
+
+      await expect(service.login(message, signature)).rejects.toMatchObject({
+        code: expect.stringMatching(/^DATABASE_/)
+      });
+      expect(app.auth.signIn).not.toHaveBeenCalled();
+    });
+
+    test('fails when the time of the sign-in cannot be stored', async () => {
+      linked(app.auth.add().id);
+      const { message, signature } = await signedLogin();
+      app.accounts.failures.update = prismaError('P1001', 'Database down');
+
+      await expect(service.login(message, signature)).rejects.toMatchObject({
+        code: expect.stringMatching(/^DATABASE_/)
+      });
+    });
+
     describe('of a smart contract wallet', () => {
       const signedContractLogin = async (chainId?: number) => {
         const { message } = await service.createLoginChallenge({
@@ -670,9 +687,9 @@ describe('WalletAuthService', () => {
         linked(app.auth.add().id, safe, 1337);
         const { message, signature } = await signedContractLogin();
 
-        await expect(service.login(message, signature)).resolves.toMatchObject(
-          { accessToken: 'access:1:wallet' }
-        );
+        await expect(service.login(message, signature)).resolves.toMatchObject({
+          accessToken: 'access:1:wallet'
+        });
       });
 
       test('never signs in the user of the key of the same address', async () => {
@@ -801,6 +818,26 @@ describe('WalletAuthService', () => {
         expect(app.accounts.rows).toHaveLength(0);
       });
 
+      test('fails with the error of the registration when the wallet cannot be read after it', async () => {
+        const { message, signature } = await signedLogin();
+        app.auth.registerAuthUser.mockRejectedValueOnce(
+          new Error('Registration failed')
+        );
+        let calls = 0;
+        app.accounts.single = async () => {
+          if (calls++ === 0) {
+            return null;
+          }
+          throw prismaError('P1001', 'Database down');
+        };
+
+        await expect(service.login(message, signature)).rejects.toThrow(
+          'Registration failed'
+        );
+        expect(calls).toBe(2);
+        expect(app.accounts.rows).toHaveLength(0);
+      });
+
       test('signs in the user a concurrent request registered', async () => {
         const { message, signature } = await signedLogin();
         // The other request registers the wallet between the lookup and the registration
@@ -828,9 +865,9 @@ describe('WalletAuthService', () => {
         await login();
         const { message, signature } = await custom({ chainId: 5 });
 
-        await expect(service.login(message, signature)).resolves.toMatchObject(
-          { accessToken: 'access:1:wallet' }
-        );
+        await expect(service.login(message, signature)).resolves.toMatchObject({
+          accessToken: 'access:1:wallet'
+        });
         expect(app.auth.users).toHaveLength(1);
       });
     });
