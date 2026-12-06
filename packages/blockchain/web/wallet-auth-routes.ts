@@ -4,7 +4,7 @@ import { define } from '@appweaver/core';
 import { securityConfig, Server } from '@appweaver/web';
 import { WalletAuthService } from '../auth/wallet-auth-service';
 import { blockchainAuthConfig } from '../config';
-import { walletAuthSchemas } from './wallet-auth-schemas';
+import { WalletAuthSchemas, walletAuthSchemas } from './wallet-auth-schemas';
 
 /** The sign-ins of an IP address per minute, as the ones with a password. */
 const SIGN_IN_LIMIT = { secure: true, max: 12 };
@@ -13,17 +13,28 @@ const SIGN_IN_LIMIT = { secure: true, max: 12 };
 const CHALLENGE_LIMIT = { max: 30 };
 
 /**
+ * What changes the wallets of a user: a session only, which passed the 2FA of the user, never an API key or the
+ * password alone of the basic authentication.
+ */
+const SESSION = [AuthType.Jwt];
+
+/**
  * Registers the web part of the blockchain module: with `blockchain.auth.enabled`, the routes of the wallet sign-in
  * under `<security.routePrefix>/wallet`.
  */
 export function registerBlockchainRoutes(): void {
-  if (blockchainAuthConfig.ENABLED) {
-    define(
-      Object.assign(walletAuthRoutes, { apiPrefix: false }),
-      ROUTE,
-      'append'
-    );
+  if (!blockchainAuthConfig.ENABLED) {
+    return;
   }
+  // Created here, so their models are among the schemas the server is created with
+  const schemas = walletAuthSchemas();
+  define(
+    Object.assign((server: Server) => walletAuthRoutes(server, schemas), {
+      apiPrefix: false
+    }),
+    ROUTE,
+    'append'
+  );
 }
 
 /**
@@ -31,8 +42,12 @@ export function registerBlockchainRoutes(): void {
  * linking a wallet, the link, the list of the linked wallets and the unlinking of one.
  *
  * @param {Server} server - The root server.
+ * @param {WalletAuthSchemas} schemas - The schemas of the routes.
  */
-export async function walletAuthRoutes(server: Server): Promise<void> {
+export async function walletAuthRoutes(
+  server: Server,
+  schemas: WalletAuthSchemas
+): Promise<void> {
   // The decorators of the auth plugin, whose types the web package does not export
   const { authenticate, currentUser } = server as unknown as {
     authenticate: (authTypes?: AuthType[]) => any;
@@ -40,7 +55,6 @@ export async function walletAuthRoutes(server: Server): Promise<void> {
   };
   const service = new WalletAuthService();
   await service.validate();
-  const schemas = walletAuthSchemas();
   const prefix = `${securityConfig.ROUTE_PREFIX.replace(/\/$/, '')}/wallet`;
 
   server.post(
@@ -71,7 +85,7 @@ export async function walletAuthRoutes(server: Server): Promise<void> {
     `${prefix}/link/challenge`,
     {
       schema: schemas.linkChallenge,
-      onRequest: authenticate(),
+      onRequest: authenticate(SESSION),
       config: { rateLimit: CHALLENGE_LIMIT }
     },
     async (request) =>
@@ -87,7 +101,7 @@ export async function walletAuthRoutes(server: Server): Promise<void> {
     `${prefix}/link`,
     {
       schema: schemas.link,
-      onRequest: authenticate(),
+      onRequest: authenticate(SESSION),
       config: { rateLimit: SIGN_IN_LIMIT }
     },
     async (request) => {
@@ -108,7 +122,7 @@ export async function walletAuthRoutes(server: Server): Promise<void> {
 
   server.delete(
     `${prefix}/:address`,
-    { schema: schemas.unlink, onRequest: authenticate() },
+    { schema: schemas.unlink, onRequest: authenticate(SESSION) },
     async (request, reply) => {
       await service.unlink(currentUser(), request.params.address);
       return reply.code(204).send(null);

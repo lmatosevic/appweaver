@@ -12,6 +12,7 @@ import {
   splitRecordEntry
 } from '@appweaver/common';
 import ai from '@appweaver/ai/module';
+import blockchain from '@appweaver/blockchain/module';
 import mcp from '@appweaver/mcp/module';
 import bullmq from '@appweaver/bullmq/module';
 import core from '@appweaver/core/modules/core';
@@ -47,6 +48,7 @@ const modules = [
   twilio,
   opentelemetry,
   payments,
+  blockchain,
   realtime,
   handlebars,
   sharp

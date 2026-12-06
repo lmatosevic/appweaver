@@ -61,7 +61,8 @@ an `onRequest` hook and made active in the `createAsyncResource` of the request 
 `cron` scheduler, `EmailService`, `SmsService`, `CacheService` (metrics only), `weaver run`, the realtime
 connections of `@appweaver/realtime` (`realtime/utils/telemetry.ts`) and the AI model and tool calls of `@appweaver/ai`
 (`ai/utils/telemetry.ts`, the `gen_ai.*` conventions) and the tool calls of `@appweaver/mcp` (`mcp/utils/telemetry.ts`), the gateway calls, webhook events and events of
-`@appweaver/payments` (`payments/utils/telemetry.ts`), and the entries the `AuditService` writes and drops
+`@appweaver/payments` (`payments/utils/telemetry.ts`), the network calls, sent transactions and contract events of
+`@appweaver/blockchain` (`blockchain/utils/telemetry.ts`), and the entries the `AuditService` writes and drops
 (metrics only). The logger adds the
 `trace_id` of the active span to every record, and `addLogDestination` lets the SDK module receive the records.
 
@@ -121,6 +122,8 @@ on it:
 | `@appweaver/openai`                                               | The `openai` AI driver, for OpenAI and every OpenAI-compatible server (Ollama, OpenRouter)          |
 | `@appweaver/payments`                                             | The payments on the gateways of the `payments` config, the webhooks, the events and the emails      |
 | `@appweaver/stripe`                                               | The `stripe` payment gateway driver, on the official `stripe` SDK                                   |
+| `@appweaver/blockchain`                                           | The networks, wallets and contracts of the `blockchain` config, the tracked transactions, the contract events and the wallet sign-in |
+| `@appweaver/ethereum`                                             | The `ethereum` blockchain driver, for Ethereum and every EVM chain, on `viem`                       |
 | `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
 | `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
 | `@appweaver/skill`                                                | The AI agent skill (`skill/` of the repository), synced into a project by `weaver skill sync`       |
@@ -481,6 +484,85 @@ an open string type, so the statuses are mapped with lookup tables, never narrow
 a `PaymentError` in `toError`. A driver of another provider is a package with a `PaymentGateway` provider, tested with
 `testPaymentGatewayContract`.
 
+## `packages/blockchain`
+
+The blockchain module (`@appweaver/blockchain`), requiring only `@appweaver/core`. A network of the
+`blockchain.networks` config is reached by a driver, and several are usable at once: `NetworkRegistry` resolves the
+network of a call (its name, the default one, the only one, then `mock`) and creates its driver once. The drivers are
+`BlockchainDriver` providers of driver modules, a contract no module declares, so `loadProviders` ignores them and
+the registry loads a driver by name from `context.modules.enabled`, like the payment gateways. The `mock` driver is
+built in and refused in production, `registerBlockchainDriver` registers one without a module. The name of the network
+is stored with every record.
+
+| File                                  | Purpose                                                                                                   |
+|---------------------------------------|-----------------------------------------------------------------------------------------------------------|
+| `config.ts`, `types.ts`               | The `blockchain` sections (networks, wallets and contracts are records of objects) and the shared types   |
+| `driver/`                             | The abstract `BlockchainDriver` with its capabilities, `NetworkRegistry` and `MockBlockchainDriver`       |
+| `wallet/`                             | `WalletRegistry` (the accounts of the wallets, the custom signers) and `NonceManager`                     |
+| `contract/`                           | `ContractRegistry` (config and `defineContract`), `BlockchainContract`, the listeners of `onContractEvent` |
+| `service/blockchain-service.ts`       | `BlockchainService`, the API of the application                                                           |
+| `service/transaction-handlers.ts`     | `onBlockchainTransaction`                                                                                 |
+| `tracking/blockchain-store.ts`        | `BlockchainStore`: the tables behind the database client of the resource services, in the transaction     |
+| `tracking/transaction-tracker.ts`     | `TransactionTracker`: the record of a sent transaction, its monitoring and the outbox of its events       |
+| `tracking/event-poller.ts`            | `EventPoller`: the cursor of a listener, the stored events and their delivery                             |
+| `tracking/blockchain-tracking.ts`     | `BlockchainTracking`: the service holding the two, the `blockchain` queue worker                          |
+| `resources/`                          | The `BlockchainTransaction`, `BlockchainEvent` and `BlockchainCursor` models, their deny-all policies     |
+| `auth/`, `web/`                       | `WalletAuthService` and the routes of the wallet sign-in                                                  |
+| `maintenance/`                        | The monitor, poll and retention jobs                                                                      |
+| `utils/`                              | The base units, the EIP-4361 message, the telemetry                                                       |
+
+The rules the module keeps:
+
+- **`@appweaver/data` and `@appweaver/web` are optional peers.** Nothing `index.ts` exports imports `tracking/`,
+  `resources/`, `auth/` or `web/`, the only directories importing the two packages: the manifest loads them lazily
+  (`services` with `requires: [Database]`, `resources`, `web`), and `BlockchainService` reaches the tracking by name
+  (`inject('BlockchainTracking', false)`), so the module loads in an application of the core alone. A new import of
+  `@appweaver/data` or `@appweaver/web` goes into one of these directories, never into the service, the registries or a
+  driver.
+- **Amounts** are `bigint` base units in the API and the drivers, decimal strings in the database and in the stored
+  `args` of an event (`toJsonValue`).
+- **Capabilities**: the addresses, the accounts, the blocks, the balances, the transfers and the message signatures
+  are abstract in `BlockchainDriver`; the contracts, events, tokens, typed data, names and sign-in messages are
+  optional, declared in `capabilities`, and throw `BLOCKCHAIN_CAPABILITY_UNSUPPORTED` otherwise. A driver throws only
+  `BlockchainError`, and never puts the RPC URL of its network, which carries an API key, into a message.
+- **Nonces**: `NonceManager` gives the transactions of a wallet on a network their nonces one after another, with a
+  promise chain in the process and a lock of the `Memory` provider across the instances, remembering the last nonce
+  it gave for a short while, since a node may not count a transaction it just received.
+- **A record before the broadcast**: `TransactionTracker` stores a transaction as `pending` before its driver sends
+  it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed | dropped`). The handlers
+  of a final transaction are an outbox on the record itself (`notifiedStatus`, `notifyAttempts`), queued after the
+  commit and redelivered by the monitor job, so they run at least once. A send inside a database transaction only
+  logs a warning, since the broadcast cannot be rolled back.
+- **Events**: `EventPoller` reads the blocks after the cursor of a listener, up to the head minus the confirmations,
+  a bounded number of ranges per run, and stores the events of a range and the new cursor in one database
+  transaction, the cursor moved with a compare-and-set so two instances never store a range twice. The stored events
+  are delivered by the `blockchain` queue (in the job itself without a `Queue`), and the ones no job finished are
+  handed out again by the poll job.
+- **The models are optional** (`blockchain.transactions.enabled`, `blockchain.events.enabled`): the `resources` of
+  the manifest loads `resources/transactions.ts` and `resources/events.ts` by their flags, so a feature that is off
+  gets no table, and the code reaching a table of `BlockchainStore` asks its `exists()` first.
+- **Wallet sign-in** (`blockchain.auth.enabled`, EIP-4361): `WalletAuthService` issues the nonce as a one-time token
+  (`OneTimeTokenPurpose.WalletSignIn`, bound to its action, user and address), and checks a message in a fixed order:
+  the `Origin` of the request, the strict format, the chain, the domain and URI against the allowed origins, the
+  times, the nonce (consumed before the signature is checked, so a message is never tried twice), then the signature
+  through the driver. A wallet is a `ConnectedAccount` of the `wallet` provider (`eip155:<address>`, with the chain
+  ID for a contract wallet), which is why `usesConnectedAccounts` of `packages/data` keeps that table for
+  `BLOCKCHAIN_AUTH_ENABLED`, read from the environment since `data` never imports the module. The tokens come from
+  `AuthService.signIn`, so 2FA, disabled users and trusted devices behave as in any sign-in. The routes are registered
+  as a root `ROUTE` with `apiPrefix: false`, under `security.routePrefix`.
+- A service file exports only its class besides types and constants, which is why `onBlockchainTransaction` lives in
+  `transaction-handlers.ts`.
+
+`@appweaver/ethereum` holds the `ethereum` driver, `EthereumDriver`, on `viem` with its `http` transports over `fetch`
+(so the telemetry traces its requests and the tests mock `fetch`), a `fallback` transport over several RPC URLs. A
+network resolves to a chain of `viem/chains` by its `chain` name (with the aliases `ethereum` and `local`) or is
+defined from its `chainId`. The ABIs of `erc20`, `erc721`, `erc1155` and `erc4626` are built in, a custom signer
+becomes a viem account with `toAccount`, and a signature is recovered offline first, then checked through the
+network for a contract wallet (ERC-1271, ERC-6492). An error of viem becomes a `BlockchainError` in `toError`, from
+its short message and details only. `defineEthereumContract` (`typed-contract.ts`) types the calls of a contract from
+an `as const` ABI. It has no config section of its own. A driver of another network is a package with a
+`BlockchainDriver` provider, tested with `testBlockchainDriverContract`.
+
 ## `packages/testing`
 
 `@appweaver/testing` holds the test helpers of the packages and their modules: `resetContext` (clears the application
@@ -495,8 +577,8 @@ path into another package. Jest maps every `@appweaver/*` import to the sources 
 
 The contract suites of `contracts/` test a driver against the behavior every driver of its contract shares:
 `testMemoryContract`, `testStorageContract`, `testQueueContract`, `testSchedulerContract`, `testMailerContract`,
-`testSmsContract`, `testPubSubContract`, `testTimeSeriesContract`, `testAiDriverContract` and
-`testPaymentGatewayContract`, each called as `(name, () => driver)` at the top level of a test
+`testSmsContract`, `testPubSubContract`, `testTimeSeriesContract`, `testAiDriverContract`,
+`testPaymentGatewayContract` and `testBlockchainDriverContract`, each called as `(name, () => driver)` at the top level of a test
 file. They use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
 and Bun, and create a fresh driver for every test.
 `InMemory`, `RedisMemory` (on `ioredis-mock`, which runs its Lua scripts), `MemoryPubSub`, `RedisPubSub` (on
@@ -571,14 +653,17 @@ adds the optional modules selected: the default ones (`defaultModules` of `scaff
 with the `--add <modules...>` ones, or every module with `--all`, minus the `--exclude <modules...>` ones, which leave
 out the default modules too, with or without `--all` (`--exclude data web` for the core application alone). The
 modules are `data`, `web` (requires `data`), `redis`, `queue` (requires `redis`), `scheduler`, `mailer`, `sms`,
-`payments` (requires `data`), `templates`, `locales`, `timeseries` (requires `data`), `telemetry`, `realtime` (requires `web`), `ai`, `mcp` (requires
+`payments` (requires `data`), `blockchain`, `templates`, `locales`, `timeseries` (requires `data`), `telemetry`, `realtime` (requires `web`), `ai`, `mcp` (requires
 `web`) and `docker`. The base project depends only on
 `@appweaver/cli`, `common`, `core` and TypeBox, and a module
 adds its packages: `@appweaver/data`, `@appweaver/sharp`, Prisma and the driver adapter of `--database` (`data`, its
 `projectPackages`), `@appweaver/web` (`web`), `@appweaver/redis` (`redis`), `@appweaver/bullmq` (`queue`),
 `@appweaver/cron` (`scheduler`), `@appweaver/nodemailer` (`mailer`), `@appweaver/twilio` (`sms`, with the `json`
 sender in dev and test and the Twilio keys of `.env`), `@appweaver/payments` and `@appweaver/stripe` (`payments`, with the
-Stripe keys of `.env`, the built-in `fake` gateway while they are empty and in test), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
+Stripe keys of `.env`, the built-in `fake` gateway while they are empty and in test), `@appweaver/blockchain` and
+`@appweaver/ethereum` (`blockchain`, with the empty RPC URL and wallet key of `.env`, the built-in `mock` network while
+they are empty, and the `mock` network and wallet as the defaults of the test environment; its `migrates` applies only
+with `data`, its `migratesWith`, and the wallet sign-in is not scaffolded), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
 `@appweaver/ai` and `@appweaver/openai` (`ai`, a local Ollama endpoint and the `mock` model in test), `@appweaver/mcp` (`mcp`) and
 `@appweaver/opentelemetry` (`telemetry`, with the OTLP endpoint and telemetry off in test), every
 `@appweaver/*` package at the framework version, the version of `@appweaver/create` (`scaffold/package-versions.ts`).
@@ -637,7 +722,7 @@ A template file can have runtime-specific variants:
   replacing the file without the extension.
 
 A module is defined by data (packages, config values) and its files, its edits of the base files are an integration of
-the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`, the Twilio and Stripe keys of `.env`), and anything
+the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`, the Twilio, Stripe and blockchain keys of `.env`), and anything
 else it adds to another enabled module is an integration of the two (the database, Redis and
 server parts of `docker-compose.yml`, the Dockerfile `COPY` blocks of public files, templates, locales and Prisma and
 its `data` directory of SQLite, the database roles of `start.sh`, the `emails`, `sms` and `mcp` texts the mailer, the SMS and the MCP

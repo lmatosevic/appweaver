@@ -47,13 +47,13 @@ truncated, and an update changing nothing is not recorded.
 
 Each category is switched and kept on its own, its empty `retention` falling back to `audit.retention`:
 
-| Section         | Default | Records                                                                                                                      |
-| --------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `audit.auth`    | on      | The routes of `security.routePrefix` and `security.account.routePrefix` (login, OAuth2, 2FA, account), failed ones included. |
-| `audit.read`    | off     | The `find`, `query`, `aggregate` and `export` routes, and the `GET` routes.                                                  |
-| `audit.write`   | on      | The create, update, delete, bulk and file routes, and the routes of the other methods.                                       |
-| `audit.changes` | on      | The diffs of the records. Off, no `AuditChange` is written at all.                                                           |
-| `audit.custom`  | on      | The entries of `AuditService.record`.                                                                                        |
+| Section         | Default | Records                                                                                                                                      |
+| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit.auth`    | on      | The routes of `security.routePrefix` and `security.account.routePrefix` (login, OAuth2, wallet sign-in, 2FA, account), failed ones included. |
+| `audit.read`    | off     | The `find`, `query`, `aggregate` and `export` routes, and the `GET` routes.                                                                  |
+| `audit.write`   | on      | The create, update, delete, bulk and file routes, and the routes of the other methods.                                                       |
+| `audit.changes` | on      | The diffs of the records. Off, no `AuditChange` is written at all.                                                                           |
+| `audit.custom`  | on      | The entries of `AuditService.record`.                                                                                                        |
 
 The changes of a request whose category is disabled are still recorded, each with an entry of its own (`change`), so
 `audit.write.enabled: false` keeps the history of the records without an entry per request.

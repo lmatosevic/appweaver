@@ -613,6 +613,89 @@
         "trialEnding": true
       }
     },
+    "blockchain": {
+      "networks": {
+        "mainnet": {
+          "rpcUrls": ["${ETH_RPC_URL}"],
+          "explorerUrl": "https://etherscan.io"
+        },
+        "polygon": {
+          "driver": "ethereum",
+          "chain": "polygon",
+          "rpcUrls": ["${POLYGON_RPC_URL}"],
+          "confirmations": 30,
+          "pollingInterval": "2s",
+          "timeout": 20000,
+          "maxRetries": 3
+        },
+        "local": {
+          "chainId": 31337,
+          "rpcUrls": ["http://127.0.0.1:8545"],
+          "currency": "ETH",
+          "decimals": 18,
+          "confirmations": 0
+        }
+      },
+      "defaultNetwork": "mainnet",
+      "wallets": {
+        "treasury": {
+          "privateKey": "${TREASURY_PRIVATE_KEY}",
+          "maxValue": "0.5"
+        },
+        "payouts": {
+          "mnemonic": "${PAYOUTS_MNEMONIC}",
+          "accountIndex": 0
+        },
+        "vault": {
+          "signer": "kms"
+        }
+      },
+      "defaultWallet": "treasury",
+      "contracts": {
+        "usdc": {
+          "abi": "erc20",
+          "addresses": [
+            "mainnet:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "polygon:0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
+          ]
+        },
+        "vault": {
+          "abi": "./abi/Vault.json",
+          "address": "0x52908400098527886E0F7030069857D2E4169EE7"
+        }
+      },
+      "confirmations": 3,
+      "pollingInterval": "4s",
+      "waitTimeout": "5m",
+      "timeout": 30000,
+      "maxRetries": 2,
+      "queueConcurrency": 4,
+      "healthCheckNetworks": [],
+      "transactions": {
+        "enabled": true,
+        "monitorInterval": "15s",
+        "dropAfter": "1h",
+        "eventMaxAttempts": 5,
+        "retention": 0
+      },
+      "events": {
+        "enabled": true,
+        "pollInterval": "15s",
+        "blockRange": 1000,
+        "maxAttempts": 5,
+        "retention": "30d"
+      },
+      "auth": {
+        "enabled": false,
+        "networks": [],
+        "origins": [],
+        "statement": "Sign in with your wallet.",
+        "nonceTtl": "5m",
+        "registrationEnabled": false,
+        "emailDomain": "wallet.invalid",
+        "contractWallets": true
+      }
+    },
     "telemetry": {
       "enabled": true,
       "logCorrelation": true,
@@ -657,6 +740,7 @@
         "mcp": true,
         "audit": true,
         "payments": true,
+        "blockchain": true,
         "fetch": true
       }
     },

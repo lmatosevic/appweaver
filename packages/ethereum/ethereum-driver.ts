@@ -1,7 +1,5 @@
 import {
   Abi,
-  AbiEventNotFoundError,
-  AbiFunctionNotFoundError,
   Account,
   Address,
   BaseError,
@@ -12,6 +10,7 @@ import {
   createPublicClient,
   createWalletClient,
   defineChain,
+  Eip1559FeesNotSupportedError,
   encodeFunctionData,
   erc1155Abi,
   erc20Abi,
@@ -146,8 +145,11 @@ export class EthereumDriver extends BlockchainDriver {
         retryCount: network.maxRetries
       })
     );
+    // Every URL retries its own requests, so the round over the URLs is not retried again
     this._transport =
-      transports.length === 1 ? transports[0] : fallback(transports);
+      transports.length === 1
+        ? transports[0]
+        : fallback(transports, { retryCount: 0 });
     this._client = createPublicClient({
       chain,
       transport: this._transport,
@@ -459,6 +461,18 @@ export class EthereumDriver extends BlockchainDriver {
     return this.run(
       'getEvents',
       async () => {
+        // viem reads every event of the ABI for a name it does not find
+        if (query.event && !hasEvent(query.abi, query.event)) {
+          throw new BlockchainError(
+            ErrorCode.BlockchainRequestInvalid,
+            `The ABI of the contract ${query.address} has no event '${query.event}'`,
+            {
+              network: this.network.name,
+              operation: 'getEvents',
+              reason: 'event'
+            }
+          );
+        }
         const logs = await this._client.getContractEvents({
           address: this.address(query.address),
           abi: query.abi as Abi,
@@ -603,7 +617,12 @@ export class EthereumDriver extends BlockchainDriver {
   private signerAccount(signer: WalletSigner): Account {
     const address = this.address(signer.address);
     const sign = async (digest: Hex): Promise<Hex> => {
-      const signature = hex(await signer.sign(digest));
+      let signature: Hex;
+      try {
+        signature = hex(await signer.sign(digest));
+      } catch (e) {
+        throw new SignerError(e);
+      }
       if (size(signature) !== 64) {
         return signature;
       }
@@ -621,10 +640,12 @@ export class EthereumDriver extends BlockchainDriver {
           return candidate;
         }
       }
-      throw new BlockchainError(
-        ErrorCode.BlockchainSignatureInvalid,
-        `The signer of ${address} returned a signature of another key`,
-        { reason: 'signer' }
+      throw new SignerError(
+        new BlockchainError(
+          ErrorCode.BlockchainSignatureInvalid,
+          `The signer of ${address} returned a signature of another key`,
+          { reason: 'signer' }
+        )
       );
     };
     return toAccount({
@@ -680,12 +701,28 @@ export class EthereumDriver extends BlockchainDriver {
 
   /** The fee of an amount of gas at the current price. @internal */
   private async fee(estimate: Promise<bigint>): Promise<FeeEstimate> {
-    const [gas, fees] = await Promise.all([
+    const [gas, gasPrice] = await Promise.all([
       estimate,
-      this._client.estimateFeesPerGas()
+      this._client
+        .estimateFeesPerGas()
+        .then((fees) => fees.maxFeePerGas)
+        .catch((e) => {
+          // A chain without a base fee has the one gas price of its node
+          if (e instanceof Eip1559FeesNotSupportedError) {
+            return this._client.getGasPrice();
+          }
+          throw e;
+        })
     ]);
-    const gasPrice = fees.maxFeePerGas ?? fees.gasPrice ?? 0n;
     return { gas, gasPrice, fee: gas * gasPrice };
+  }
+
+  /** A text of an error without the RPC URLs, which hold the API keys of their providers. @internal */
+  private redact(text: string): string {
+    return this.network.rpcUrls.reduce(
+      (result, url) => result.split(url).join('<rpc url>'),
+      text
+    );
   }
 
   /** Runs a call of viem, its error told as a `BlockchainError`. @internal */
@@ -712,23 +749,32 @@ export class EthereumDriver extends BlockchainDriver {
     operation: string,
     context: ErrorContext = {}
   ): Error {
+    const signer =
+      error instanceof BaseError
+        ? error.walk((cause) => cause instanceof SignerError)
+        : error;
+    if (signer instanceof SignerError) {
+      return signer.error as Error;
+    }
     if (!(error instanceof BaseError)) {
       return error as Error;
     }
     const network = this.network.name;
     const details = { network, operation };
-    const text = [error.shortMessage, error.details]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
+    const text = this.redact(
+      [error.shortMessage, error.details].filter(Boolean).join(' ').trim()
+    );
     const find = <E extends BaseError>(type: new (...args: never[]) => E) =>
       error.walk((cause) => cause instanceof type) as E | null;
+    const rpc = find(RpcRequestError);
 
     const reverted = find(ContractFunctionRevertedError);
     const execution = find(ExecutionRevertedError);
     if (reverted || execution) {
       const reason =
-        reverted?.reason ?? reverted?.data?.errorName ?? execution?.details;
+        reverted?.reason ??
+        reverted?.data?.errorName ??
+        (execution?.details ? this.redact(execution.details) : undefined);
       return new BlockchainError(
         ErrorCode.BlockchainContractReverted,
         `The call${context.function ? ` of '${context.function}'` : ''} reverted${reason ? `: ${reason}` : ''}`,
@@ -756,11 +802,10 @@ export class EthereumDriver extends BlockchainDriver {
     if (find(ChainDoesNotSupportContract)) {
       return this.unsupported('names');
     }
+    // A request viem could not build: an error the node answered is never one, whatever its name
     if (
-      error instanceof AbiFunctionNotFoundError ||
-      error instanceof AbiEventNotFoundError ||
-      error.name.startsWith('Abi') ||
-      error.name.startsWith('Invalid')
+      !rpc &&
+      (error.name.startsWith('Abi') || error.name.startsWith('Invalid'))
     ) {
       return new BlockchainError(ErrorCode.BlockchainRequestInvalid, text, {
         ...details,
@@ -775,7 +820,6 @@ export class EthereumDriver extends BlockchainDriver {
         { ...details, status: http?.status }
       );
     }
-    const rpc = find(RpcRequestError);
     return new BlockchainError(
       ErrorCode.BlockchainRequestFailed,
       `The request to the '${network}' network failed: ${text}`,
@@ -785,6 +829,13 @@ export class EthereumDriver extends BlockchainDriver {
         providerCode: rpc ? String(rpc.code) : undefined
       }
     );
+  }
+}
+
+/** The failure of a signer keeping its key elsewhere, carried through viem, which reads the properties of an error. */
+class SignerError extends Error {
+  constructor(public readonly error: unknown) {
+    super('The signer of the wallet failed');
   }
 }
 
@@ -838,6 +889,14 @@ function resolveChain(network: BlockchainNetwork): Chain {
     nativeCurrency: currency,
     rpcUrls: { default: { http: rpcUrls } }
   });
+}
+
+/** Tells whether an ABI has an event of a name. */
+function hasEvent(abi: unknown, name: string): boolean {
+  return (
+    Array.isArray(abi) &&
+    abi.some((item) => item?.type === 'event' && item.name === name)
+  );
 }
 
 /** The block parameter of a read. */

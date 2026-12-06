@@ -14,14 +14,8 @@
   },
   "exclude": ["node_modules", "dist", "test/**/*", "**/*.test.ts"],
   "references": [
-    {
-      "path": "../common/tsconfig.build.json"
-    },
-    {
-      "path": "../core/tsconfig.build.json"
-    },
-    {
-      "path": "../blockchain/tsconfig.build.json"
-    }
+    { "path": "../common/tsconfig.build.json" },
+    { "path": "../core/tsconfig.build.json" },
+    { "path": "../blockchain/tsconfig.build.json" }
   ]
 }

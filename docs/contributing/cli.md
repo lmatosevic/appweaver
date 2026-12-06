@@ -255,7 +255,7 @@ unless `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Call it before any ne
 ### `weaver module` (alias: `mod`)
 
 Add and remove the optional modules of `@appweaver/create` (`data`, `web`, `redis`, `queue`, `scheduler`, `mailer`,
-`sms`, `payments`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`) in the current project, with the scaffold templates
+`sms`, `payments`, `blockchain`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`) in the current project, with the scaffold templates
 of `@appweaver/create/scaffold`, install module packages, and create local modules.
 
 ```
@@ -274,8 +274,9 @@ weaver module remove <modules...> [options] (alias: rm)
 
 `add` ends with the next steps of the added modules (`moduleNextSteps` of `@appweaver/create/scaffold`), what they
 leave to do by hand: one `weaver generate` and `weaver migration new add_<modules>` step for the modules declaring
-`migrates` (what they add to the database: `data`, `web`, `payments`), then the `nextSteps` of each module (the
-seeders of `web`, the Stripe keys of `payments`, the series tables of `timeseries`). A new scaffold module with
+`migrates` (what they add to the database: `data`, `web`, `payments`, and `blockchain` when `data` is enabled, its
+`migratesWith`), then the `nextSteps` of each module (the seeders of `web`, the Stripe keys of `payments`, the network
+and wallet keys of `blockchain`, the series tables of `timeseries`). A new scaffold module with
 models or tables of its own declares `migrates`. `remove` ends with `moduleRemovalSteps`: the migration dropping what
 the removed modules added, or, with `data`, that the database keeps its tables. `create-appweaver` prints the same
 steps with its last line, the migration named `init` and without `weaver generate` when it ran it.

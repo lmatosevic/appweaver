@@ -569,17 +569,14 @@ export class MockBlockchainDriver extends BlockchainDriver {
     const key =
       'privateKey' in source
         ? source.privateKey
-        : `${source.mnemonic}:${source.accountIndex ?? 0}`;
+        : mnemonicKey(source.mnemonic, source.accountIndex);
     return { address: mockAddress(key), signer: undefined };
   }
 
   public generateWallet(): GeneratedWallet {
-    const privateKey = `0x${randomBytes(32).toString('hex')}`;
-    return {
-      address: mockAddress(privateKey),
-      privateKey,
-      mnemonic: Array.from({ length: 12 }, () => randomHex()).join(' ')
-    };
+    const mnemonic = Array.from({ length: 12 }, () => randomHex()).join(' ');
+    const privateKey = mnemonicKey(mnemonic);
+    return { address: mockAddress(privateKey), privateKey, mnemonic };
   }
 
   public async getChainId(): Promise<number> {
@@ -796,6 +793,11 @@ export class MockBlockchainDriver extends BlockchainDriver {
 
 function digest(value: string): string {
   return `0x${createHash('sha256').update(value).digest('hex')}`;
+}
+
+/** The private key of an account of a recovery phrase, the first one being the key generated with the phrase. */
+function mnemonicKey(mnemonic: string, accountIndex: number = 0): string {
+  return digest(`${mnemonic}:${accountIndex}`);
 }
 
 function randomHex(): string {

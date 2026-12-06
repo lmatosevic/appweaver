@@ -1,7 +1,12 @@
 import { Type } from 'typebox';
-import { ErrorCode } from '@appweaver/common';
+import { AuthType, ErrorCode } from '@appweaver/common';
 import { createSchemaModel } from '@appweaver/core';
-import { AuthenticationResponse, errorResponses } from '@appweaver/web';
+import {
+  authErrorCodes,
+  AuthenticationResponse,
+  authSchema,
+  errorResponses
+} from '@appweaver/web';
 
 const ADDRESS = '0x52908400098527886E0F7030069857D2E4169EE7';
 const NONCE =
@@ -12,6 +17,9 @@ const MESSAGE =
   `Version: 1\nChain ID: 1\nNonce: ${NONCE}\nIssued At: 2026-01-01T00:00:00.000Z`;
 
 const TAGS = ['Authentication'];
+
+/** The routes changing the wallets of a user take a session, the one listing them any authentication. */
+const SESSION = [AuthType.Jwt];
 
 /** The codes of a message or a signature that is not accepted, and of the network verifying a contract wallet. */
 const VERIFY_ERRORS = [
@@ -114,8 +122,11 @@ const WalletAddressParams = Type.Object({
   address: Type.String({ maxLength: 128, example: ADDRESS })
 });
 
+/** The schema of each route of the wallet sign-in. */
+export type WalletAuthSchemas = ReturnType<typeof walletAuthSchemas>;
+
 /**
- * Returns the schemas of the routes of the wallet sign-in, their models created when the routes are registered.
+ * Returns the schemas of the routes of the wallet sign-in, their models defined by the call.
  *
  * @return The schema of each route.
  */
@@ -155,33 +166,45 @@ export function walletAuthSchemas() {
     },
     linkChallenge: {
       tags: TAGS,
+      security: authSchema(SESSION),
       summary: 'Issue the nonce linking a wallet',
       description:
         'Issues the nonce of the message linking a wallet to the user signed in, accepted from that user only.',
-      ...challenge
+      body: challenge.body,
+      response: {
+        200: challenge.response[200],
+        ...errorResponses(...authErrorCodes(SESSION), ...VERIFY_ERRORS)
+      }
     },
     link: {
       tags: TAGS,
+      security: authSchema(SESSION),
       summary: 'Link a wallet',
       description:
         'Links a wallet to the user signed in, with a sign-in message signed for the nonce of the link.',
       body: createSchemaModel(WalletLinkRequest),
       response: {
         200: linkedWallet,
-        ...errorResponses(...VERIFY_ERRORS, ErrorCode.BlockchainWalletLinked)
+        ...errorResponses(
+          ...authErrorCodes(SESSION),
+          ...VERIFY_ERRORS,
+          ErrorCode.BlockchainWalletLinked
+        )
       }
     },
     list: {
       tags: TAGS,
+      security: authSchema(),
       summary: 'List the wallets of the user',
       description: 'Lists the wallets linked to the user signed in.',
       response: {
         200: Type.Array(linkedWallet),
-        ...errorResponses()
+        ...errorResponses(...authErrorCodes())
       }
     },
     unlink: {
       tags: TAGS,
+      security: authSchema(SESSION),
       summary: 'Unlink a wallet',
       description:
         'Unlinks a wallet of the user signed in. The last wallet of a user without a password is kept.',
@@ -189,6 +212,7 @@ export function walletAuthSchemas() {
       response: {
         204: Type.Null(),
         ...errorResponses(
+          ...authErrorCodes(SESSION),
           ErrorCode.BlockchainWalletNotLinked,
           ErrorCode.BlockchainWalletRequired
         )

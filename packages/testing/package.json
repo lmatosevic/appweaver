@@ -40,6 +40,7 @@
   },
   "peerDependencies": {
     "@appweaver/ai": "^2.8.0",
+    "@appweaver/blockchain": "^2.8.0",
     "@appweaver/common": "^2.8.0",
     "@appweaver/core": "^2.8.0",
     "@appweaver/payments": "^2.8.0"
@@ -48,12 +49,16 @@
     "@appweaver/ai": {
       "optional": true
     },
+    "@appweaver/blockchain": {
+      "optional": true
+    },
     "@appweaver/payments": {
       "optional": true
     }
   },
   "devDependencies": {
     "@appweaver/ai": "^2.8.0",
+    "@appweaver/blockchain": "^2.8.0",
     "@appweaver/common": "^2.8.0",
     "@appweaver/core": "^2.8.0",
     "@appweaver/payments": "^2.8.0"

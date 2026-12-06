@@ -105,6 +105,7 @@ their prefix:
 | `AiError`            | `@appweaver/common` | `AI_`            | The AI models: unknown models, missing capabilities, provider failures, invalid objects  |
 | `McpError`           | `@appweaver/common` | `MCP_`           | The MCP server: denied origins, invalid tool inputs, results too large, rate limits      |
 | `PaymentError`       | `@appweaver/common` | `PAYMENT_`       | The payments: declined payments, failed gateway requests, invalid states and webhooks    |
+| `BlockchainError`    | `@appweaver/common` | `BLOCKCHAIN_`    | The blockchain: unknown networks and wallets, failed node requests, reverted calls       |
 
 ```ts
 import { ErrorCode } from '@appweaver/common';
@@ -305,11 +306,33 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `PAYMENT_SUBSCRIPTION_NOT_FOUND`            | 404    | Subscription not found                          |
 | `PAYMENT_SUBSCRIPTIONS_DISABLED`            | 501    | Subscriptions disabled                          |
 | `PAYMENT_WEBHOOK_INVALID`                   | 400    | Invalid payment webhook                         |
+| `BLOCKCHAIN_NETWORK_UNKNOWN`                | 500    | Blockchain network unknown                      |
+| `BLOCKCHAIN_WALLET_UNKNOWN`                 | 500    | Blockchain wallet unknown                       |
+| `BLOCKCHAIN_CONTRACT_UNKNOWN`               | 500    | Blockchain contract unknown                     |
+| `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`         | 501    | Blockchain capability not supported by the network |
+| `BLOCKCHAIN_REQUEST_INVALID`                | 400    | Invalid blockchain request                      |
+| `BLOCKCHAIN_ADDRESS_INVALID`                | 400    | Invalid blockchain address                      |
+| `BLOCKCHAIN_AMOUNT_INVALID`                 | 400    | Invalid blockchain amount                       |
+| `BLOCKCHAIN_REQUEST_FAILED`                 | 502    | Blockchain request failed                       |
+| `BLOCKCHAIN_NETWORK_UNAVAILABLE`            | 503    | Blockchain network unavailable                  |
+| `BLOCKCHAIN_INSUFFICIENT_FUNDS`             | 409    | Insufficient funds                              |
+| `BLOCKCHAIN_CONTRACT_REVERTED`              | 409    | Contract call reverted                          |
+| `BLOCKCHAIN_LIMIT_EXCEEDED`                 | 403    | Wallet transaction limit exceeded               |
+| `BLOCKCHAIN_TRANSACTION_NOT_FOUND`          | 404    | Blockchain transaction not found                |
+| `BLOCKCHAIN_TRANSACTION_FAILED`             | 409    | Blockchain transaction failed                   |
+| `BLOCKCHAIN_TRANSACTION_TIMEOUT`            | 504    | Blockchain transaction not confirmed in time    |
+| `BLOCKCHAIN_SIGNATURE_INVALID`              | 401    | Invalid wallet signature                        |
+| `BLOCKCHAIN_WALLET_NOT_LINKED`              | 401    | Wallet not linked to a user                     |
+| `BLOCKCHAIN_WALLET_LINKED`                  | 409    | Wallet linked to another user                   |
+| `BLOCKCHAIN_WALLET_REQUIRED`                | 409    | Wallet is the only sign-in of the user          |
 
 `REQUEST_FAILED` keeps the 4xx status of an error a Fastify plugin raised with no code of its own.
 
 The `PAYMENT_*` codes and their `details` (the `gateway`, the `declineCode` of a refused card, the `refundable`
 amount) are described with the [payments](./payments.md#errors).
+
+The `BLOCKCHAIN_*` codes and their `details` (the `network` and the `operation`, the `reason` of a reverted call or
+of a refused wallet signature) are described with the [blockchain](./blockchain.md#errors).
 
 ## Throwing errors in the application
 
