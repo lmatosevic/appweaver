@@ -17,7 +17,7 @@
     "lint": "weaver lint",
     "migrate": "weaver migrate",
     "seed": "weaver seed --build-project",
-    "stripe:listen": "stripe listen --forward-to localhost:5002/payments/webhooks/stripe --all-snapshots"
+    "stripe:listen": "stripe listen --all-snapshot --forward-to localhost:5002/payments/webhooks/stripe"
   },
   "prettier": "@appweaver/tooling/prettier",
   "dependencies": {
