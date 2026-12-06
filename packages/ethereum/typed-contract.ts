@@ -112,7 +112,7 @@ function typed<A extends Abi>(
     (fn: string, args?: unknown, options?: object) =>
       (contract[method] as (...input: unknown[]) => unknown)(
         fn,
-        (args as readonly unknown[] | undefined) ?? [],
+        args ?? [],
         options
       );
   return {

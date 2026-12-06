@@ -1429,8 +1429,7 @@ describe('EthereumDriver', () => {
       primaryType: 'Order',
       message: { to: BOB, amount: 5n }
     };
-    const expected = () =>
-      privateKeyToAccount(KEY).signTypedData(typedData as never);
+    const expected = () => privateKeyToAccount(KEY).signTypedData(typedData);
 
     test('signs typed data as a wallet does (EIP-712)', async () => {
       const account = await driver.createAccount({ privateKey: KEY });
@@ -1582,6 +1581,15 @@ describe('EthereumDriver', () => {
       expect(result.message).toContain("The 'sepolia' network is unavailable");
       expect(result.message).not.toContain('secret');
       expect(result.message).not.toContain('rpc.test');
+    });
+  });
+
+  describe('client', () => {
+    test('is the viem client of the network', async () => {
+      rpc.handlers.eth_blockNumber = '0x2a';
+
+      expect(driver.client.chain?.id).toBe(SEPOLIA);
+      expect(await driver.client.getBlockNumber({ cacheTime: 0 })).toBe(42n);
     });
   });
 

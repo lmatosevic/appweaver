@@ -21,6 +21,7 @@ import { networkRegistry } from '../driver/network-registry';
 import type { BlockchainTracking } from '../tracking/blockchain-tracking';
 import {
   BlockchainNetwork,
+  BlockchainTransactionRecord,
   BlockRef,
   ChainBlock,
   ChainTransaction,
@@ -376,6 +377,29 @@ export class BlockchainService implements OnInit, IHealthCheck {
     return this.call(options.network, 'getTransaction', (driver) =>
       driver.getTransaction(hash)
     );
+  }
+
+  /**
+   * Returns the record of a transaction the application sent, by the `id` of its `SentTransaction`: its status, its
+   * hash, its fee and the `metadata` and `reference` it was sent with.
+   *
+   * @param {string} id - The ID of the record.
+   * @return {Promise<BlockchainTransactionRecord>} The record.
+   * @throws {BlockchainError} `BLOCKCHAIN_TRANSACTION_NOT_FOUND` for an unknown ID, or with the transactions not
+   * stored.
+   */
+  public async getSentTransaction(
+    id: string
+  ): Promise<BlockchainTransactionRecord> {
+    const tracking = inject<BlockchainTracking, false>(TRACKING, false);
+    if (!tracking?.transactions.enabled()) {
+      throw new BlockchainError(
+        ErrorCode.BlockchainTransactionNotFound,
+        `Blockchain transaction ${id} not found: the transactions are not stored`,
+        { id }
+      );
+    }
+    return tracking.transactions.get(id);
   }
 
   /**

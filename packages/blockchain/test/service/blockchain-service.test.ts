@@ -498,6 +498,38 @@ describe('BlockchainService', () => {
     });
   });
 
+  describe('getSentTransaction', () => {
+    test('returns the record of a sent transaction', async () => {
+      await use({}, { database: true });
+      const sent = await service.transfer(
+        { to: RECEIVER, value: 5n },
+        { reference: 'payout', metadata: { order: 7 } }
+      );
+
+      expect(await service.getSentTransaction(sent.id!)).toMatchObject({
+        id: sent.id,
+        hash: sent.hash,
+        status: 'submitted',
+        reference: 'payout',
+        metadata: { order: 7 }
+      });
+    });
+
+    test('rejects an unknown ID', async () => {
+      await use({}, { database: true });
+
+      await expect(service.getSentTransaction('missing')).rejects.toMatchObject(
+        { code: 'BLOCKCHAIN_TRANSACTION_NOT_FOUND', details: { id: 'missing' } }
+      );
+    });
+
+    test('rejects without the transactions stored', async () => {
+      await expect(service.getSentTransaction('any')).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_TRANSACTION_NOT_FOUND'
+      });
+    });
+  });
+
   describe('waitForTransaction', () => {
     beforeEach(async () => {
       await use({

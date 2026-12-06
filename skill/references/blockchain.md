@@ -80,16 +80,16 @@ Each property of a network, a wallet and a contract is also a variable: `BLOCKCH
 
 **Networks** (`blockchain.networks.<name>`). The name is stored with every record, so it is never renamed once used.
 
-| Property                                   | Description                                                                                                                                                                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `driver`                                   | The driver, `ethereum` by default                                                                                                                                                                                                           |
-| `chain`                                    | The chain as viem names it (`mainnet`, `sepolia`, `polygon`, `arbitrum`, `optimism`, `base`, `bsc`, ...), the name of the network by default. `ethereum` is `mainnet`, `local` is `anvil`                                                   |
-| `chainId`                                  | The ID of a chain viem does not know, with its `rpcUrls`; with a `chain`, it must be the ID of that chain                                                                                                                                   |
-| `rpcUrls`                                  | The RPC nodes, the next one tried when a request fails. The public nodes of the chain by default, which are rate limited: set the URL of a provider (Alchemy, Infura, QuickNode) in production. A secret, since the URL carries the API key |
-| `currency`, `decimals`                     | The native currency, the ones of the chain by default (`ETH`, `18`)                                                                                                                                                                         |
-| `confirmations`                            | The blocks on top of a block before it counts as final, `blockchain.confirmations` (`3`) by default                                                                                                                                         |
-| `pollingInterval`, `timeout`, `maxRetries` | Of this network, the ones of the `blockchain` section by default                                                                                                                                                                            |
-| `explorerUrl`                              | The block explorer of `explorerUrl()`, the one of the chain by default                                                                                                                                                                      |
+| Property                                   | Description                                                                                                                                                                                                                                                                              |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`                                   | The driver, `ethereum` by default                                                                                                                                                                                                                                                        |
+| `chain`                                    | The chain as viem names it (`mainnet`, `sepolia`, `polygon`, `arbitrum`, `optimism`, `base`, `bsc`, ...), the name of the network by default. `ethereum` is `mainnet`, `local` is `anvil`                                                                                                |
+| `chainId`                                  | The ID of a chain viem does not know, with its `rpcUrls`; with a `chain`, it must be the ID of that chain                                                                                                                                                                                |
+| `rpcUrls`                                  | The RPC nodes: a failed request is retried `maxRetries` times on a node, then the next one is tried. The public nodes of the chain by default, which are rate limited: set the URL of a provider (Alchemy, Infura, QuickNode) in production. A secret, since the URL carries the API key |
+| `currency`, `decimals`                     | The native currency, the ones of the chain by default (`ETH`, `18`)                                                                                                                                                                                                                      |
+| `confirmations`                            | The blocks on top of a block before it counts as final, `blockchain.confirmations` (`3`) by default                                                                                                                                                                                      |
+| `pollingInterval`, `timeout`, `maxRetries` | Of this network, the ones of the `blockchain` section by default                                                                                                                                                                                                                         |
+| `explorerUrl`                              | The block explorer of `explorerUrl()`, the one of the chain by default                                                                                                                                                                                                                   |
 
 A call naming no network uses `blockchain.defaultNetwork`, otherwise the only configured network, otherwise `mock`
 (outside of production). Several networks without a default fail at startup.
@@ -272,7 +272,15 @@ vault.contract.on('Deposit', handler); // the untyped contract, for on() and add
 
 The service has the same calls without a contract object: `readContract({ contract, function, args })`,
 `writeContract`, `simulateContract`, `estimateContractFee`, `getEvents`, where `contract` is a name, `{ name, address }`
-or `{ abi, address }`. For anything the service does not wrap, `await blockchain.driver(network)` is the driver.
+or `{ abi, address }`. An event name the ABI lacks is `BLOCKCHAIN_REQUEST_INVALID`. For anything the service does not
+wrap, `await blockchain.driver(network)` is the driver, and the `client` of an `EthereumDriver` its viem client:
+
+```ts
+import { EthereumDriver } from '@appweaver/ethereum';
+
+const driver = (await blockchain.driver('mainnet')) as EthereumDriver;
+const code = await driver.client.getCode({ address }); // the errors of viem, not a BlockchainError
+```
 
 ## Contract events
 
@@ -374,14 +382,11 @@ found while its gas is estimated) throws from the call, is stored as `failed`, a
 The record: `id`, `network`, `wallet`, `fromAddress`, `toAddress`, `value` (base units, a decimal string), `nonce`,
 `status`, `hash`, `token`, `contract`, `functionName`, `reference`, `metadata`, `blockNumber`, `fee`, `lastError`,
 `submittedAt`, `finalizedAt`. The policies of the three models (`BlockchainTransaction`, `BlockchainEvent`,
-`BlockchainCursor`) deny every access, so no route exposes them; the application reads them in its own code:
+`BlockchainCursor`) deny every access, so no route exposes them; the application reads a record in its own code,
+`BLOCKCHAIN_TRANSACTION_NOT_FOUND` for an unknown ID or with the transactions not stored:
 
 ```ts
-import { injectService, withoutPolicies } from '@appweaver/data';
-
-const record = await withoutPolicies(() =>
-  injectService('BlockchainTransaction').find(sent.id!)
-);
+const record = await blockchain.getSentTransaction(sent.id!);
 ```
 
 **Do not send inside a database transaction.** A blockchain transaction cannot be rolled back: sent inside
@@ -591,17 +596,17 @@ test('pays a payout out', async () => {
 });
 ```
 
-| `MockChain`                                              | Does                                                                                           |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `reset()`                                                | Forgets everything but the genesis block and the balance of the `mock` wallet                  |
-| `setBalance(address, value, token?)`, `balance`, `nonce` | The balances and the nonces                                                                    |
-| `token(address, { name, symbol, decimals })`             | Deploys a token answering the functions of ERC-20                                              |
-| `contract(address, { fn: (args, context) => result })`   | Deploys a contract answered by functions of the test; `throw new MockRevert('reason')` reverts |
-| `emit(address, event, args)`, `events()`                 | Emits an event of a contract, for `events()` and the listeners                                 |
-| `mine(blocks)`, `autoMine`, `head()`, `block(n)`         | The blocks. A transaction is mined at once unless `autoMine` is off                            |
-| `failNext(error)`, `revertNext()`, `drop(hash)`          | The next transaction is refused, reverts once mined, or a transaction is forgotten by the node |
-| `contractWallet(address, owner)`                         | A smart contract wallet accepting the signatures of its owner                                  |
-| `name(name, address)`                                    | A name for `resolveName` and `lookupAddress`                                                   |
+| `MockChain`                                              | Does                                                                                                           |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `reset()`                                                | Forgets everything but the genesis block and the balance of the `mock` wallet                                  |
+| `setBalance(address, value, token?)`, `balance`, `nonce` | The balances and the nonces                                                                                    |
+| `token(address, { name, symbol, decimals })`             | Deploys a token answering the functions of ERC-20                                                              |
+| `contract(address, { fn: (args, context) => result })`   | Deploys a contract answered by functions of the test; `throw new MockRevert('reason')` reverts                 |
+| `emit(address, event, args)`, `events()`                 | Emits an event of a contract, for `events()` and the listeners                                                 |
+| `mine(blocks)`, `autoMine`, `head()`, `block(n)`         | The blocks. A transaction is mined at once unless `autoMine` is off                                            |
+| `failNext(error)`, `revertNext()`, `drop(hash)`          | The next transaction is refused with an `Error`, reverts once mined, or a transaction is forgotten by the node |
+| `contractWallet(address, owner)`                         | A smart contract wallet accepting the signatures of its owner                                                  |
+| `name(name, address)`                                    | A name for `resolveName` and `lookupAddress`                                                                   |
 
 `mockSignature(address, message)` is the signature the mock network accepts, i.e. to sign in with a wallet in an e2e
 test (`POST /auth/wallet/challenge` with the address, then `mockSignature(address, message)`). `mockChain('other')` is
@@ -676,7 +681,7 @@ throws `BlockchainError`. A network uses it with `"driver": "solana"`. Test it w
 
 ## Out of scope
 
-The module wraps what most applications need and leaves the rest to the driver (`blockchain.driver()`) or to viem:
+The module wraps what most applications need and leaves the rest to the driver (`blockchain.driver()`, its `client`) or to viem:
 deploying contracts, account abstraction (bundlers, paymasters), batched calls, per-user deposit addresses derived
 from a recovery phrase, swaps, bridges, NFT metadata and indexing the history of a chain (use an indexer or the API of
 a provider for anything older than the listeners).

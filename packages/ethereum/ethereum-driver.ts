@@ -157,6 +157,11 @@ export class EthereumDriver extends BlockchainDriver {
     });
   }
 
+  /** The viem client of the network, for the calls the driver does not wrap. Its errors are the ones of viem. */
+  public get client(): PublicClient {
+    return this._client;
+  }
+
   public isAddress(value: string): boolean {
     return isAddress(value);
   }
@@ -481,7 +486,7 @@ export class EthereumDriver extends BlockchainDriver {
           fromBlock: query.fromBlock ?? 'latest',
           toBlock: query.toBlock ?? 'latest',
           strict: true
-        } as never);
+        });
         return (logs as unknown as DecodedLog[]).map((log) => ({
           address: getAddress(log.address),
           event: log.eventName,
@@ -627,8 +632,8 @@ export class EthereumDriver extends BlockchainDriver {
         return signature;
       }
       // Only `r` and `s`: the recovery bit is the one recovering the address of the signer
-      const r = `0x${signature.slice(2, 66)}` as Hex;
-      const s = `0x${signature.slice(66)}` as Hex;
+      const r: Hex = `0x${signature.slice(2, 66)}`;
+      const s: Hex = `0x${signature.slice(66)}`;
       for (const yParity of [0, 1]) {
         const candidate = serializeSignature({ r, s, yParity });
         if (
