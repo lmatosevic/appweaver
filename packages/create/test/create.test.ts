@@ -954,6 +954,35 @@ describe('create', () => {
       expect(read('my-app', '.env.example')).toBe(read('my-app', '.env'));
     });
 
+    test('adds the blockchain with the Ethereum driver, on the mock network in test', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'blockchain,payments'
+      );
+
+      const { dependencies } = readJson('my-app', 'package.json');
+      expect(dependencies).toHaveProperty('@appweaver/blockchain');
+      expect(dependencies).toHaveProperty('@appweaver/ethereum');
+      expect(dependencies).not.toHaveProperty('viem');
+
+      const { config, environments } = readJson('my-app', 'appweaver.json');
+      expect(config).not.toHaveProperty('blockchain');
+      expect(environments.dev).not.toHaveProperty('blockchain');
+      expect(environments.test.blockchain).toEqual({
+        defaultNetwork: 'mock',
+        defaultWallet: 'mock'
+      });
+      // After the Stripe account, whichever module is added first
+      expect(read('my-app', '.env')).toMatch(
+        /PAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET=\n\n# Blockchain network[^\n]*\nBLOCKCHAIN_NETWORKS_MAINNET_RPC_URLS=\nBLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY=\n$/
+      );
+      expect(read('my-app', '.env.example')).toBe(read('my-app', '.env'));
+    });
+
     test('adds the modules a module requires', async () => {
       const logs = await run(
         'MyApp',

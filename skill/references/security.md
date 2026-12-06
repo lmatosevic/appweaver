@@ -8,7 +8,7 @@ features are configurable and can be enabled/disabled independently.
 
 ## Authentication methods
 
-Appweaver supports four authentication methods that can be used independently or combined:
+Appweaver supports five authentication methods that can be used independently or combined:
 
 | Method       | Config flag                | Header/mechanism                     |
 |--------------|----------------------------|--------------------------------------|
@@ -16,6 +16,7 @@ Appweaver supports four authentication methods that can be used independently or
 | HTTP Basic   | `SECURITY_BASIC_ENABLED`   | `Authorization: Basic <base64>`      |
 | API Key      | `SECURITY_API_KEY_ENABLED` | `x-api-key: <id><delimiter><secret>` |
 | OAuth2       | Per-provider flags         | Browser redirect flow                |
+| Wallet       | `BLOCKCHAIN_AUTH_ENABLED` (`@appweaver/blockchain`) | A sign-in message signed by a blockchain wallet (EIP-4361), see [wallet sign-in](#wallet-sign-in) |
 
 When multiple methods are enabled, the authentication middleware tries each in order. A request is authenticated if any
 one method succeeds. If no credentials are present for any method, a 401 error is returned.
@@ -421,8 +422,9 @@ application (`createOAuth2Plugin`) returns `emailVerified` from its `extractUser
 provider account belongs to one user only — relinking it elsewhere fails with a 403, also when two first sign-ins race
 to create the link.
 
-The table exists when any OAuth2 provider is enabled; `ConnectedAccount` in `database.keepTables` keeps it after
-disabling OAuth2, like `ApiKey` does for the API keys.
+The table exists when any OAuth2 provider or the [wallet sign-in](#wallet-sign-in) (`blockchain.auth.enabled`) is
+enabled; `ConnectedAccount` in `database.keepTables` keeps it after disabling them, like `ApiKey` does for the API
+keys. A wallet is an account of the `wallet` provider.
 
 ### OAuth2 registration control and hooks
 
@@ -550,6 +552,59 @@ All redirect URLs (for OAuth2, email verification, password reset) are validated
 
 ---
 
+## Wallet sign-in
+
+With `@appweaver/blockchain` and `blockchain.auth.enabled`, a user signs in with a blockchain wallet (Sign-In with
+Ethereum, EIP-4361): the server issues a nonce used once, the wallet signs a message naming the website, the chain and
+the nonce, and the signature proves the ownership of the address. The config, the checks of a message and the client
+side are in [blockchain](./blockchain.md#wallet-sign-in).
+
+| Method   | Path                          | Auth   | Description                                                                              |
+|----------|-------------------------------|--------|------------------------------------------------------------------------------------------|
+| `POST`   | `/auth/wallet/challenge`      | Public | Issues the nonce and, for an address, the message to sign. Rate limited: 30/window.      |
+| `POST`   | `/auth/wallet/login`          | Public | Signs in with the signed message, returning the tokens. Rate limited: 12/window.         |
+| `POST`   | `/auth/wallet/link/challenge` | JWT    | Issues the nonce linking a wallet to the current user. Rate limited: 30/window.          |
+| `POST`   | `/auth/wallet/link`           | JWT    | Links the wallet of the signed message to the current user. Rate limited: 12/window.     |
+| `GET`    | `/auth/wallet`                | Any    | Lists the wallets of the current user.                                                   |
+| `DELETE` | `/auth/wallet/:address`       | JWT    | Unlinks a wallet.                                                                        |
+
+- A wallet is a [connected account](#connected-accounts) of the `wallet` provider, its `providerAccountId`
+  `eip155:<address>`, or `eip155:<chainId>:<address>` for a smart contract wallet.
+- A wallet linked to no user is refused (`BLOCKCHAIN_WALLET_NOT_LINKED`) unless
+  `blockchain.auth.registrationEnabled`, which registers a user with `AuthSource.Wallet`, no password and an unverified
+  placeholder email address (`<address>@wallet.invalid`). The `registrationData` callback of `createAuthService`
+  receives `AuthSource.Wallet` as its source.
+- The session has the `wallet` source (`currentAuthSource() === AuthSource.Wallet`), and the tokens are the ones of
+  any sign-in: a user with a 2FA method gets the tokens of the `twoFactor` scope and
+  [passes 2FA](#sign-in-flow-with-2fa), unless the `deviceToken` of a remembered device skips it.
+- The last wallet of a user without a password and without an OAuth2 account is never unlinked
+  (`BLOCKCHAIN_WALLET_REQUIRED`).
+- Linking and unlinking a wallet take a JWT session only, which passed the 2FA of the user, never an API key or the
+  basic authentication.
+
+### Signing in a user verified by other means
+
+`AuthService.signIn(authUser, authSource, device?)` of `@appweaver/web` issues the tokens of a user whose identity the
+caller verified itself, the way the wallet sign-in does after checking a signature. The tokens are of the sign-in
+scope of the user, so 2FA is kept (skipped by the `deviceToken` of a remembered device in `device`), and a disabled
+user is refused with `AUTH_INVALID_CREDENTIALS`:
+
+```ts
+import { AuthSource } from '@appweaver/common';
+import { inject } from '@appweaver/core';
+import { AuthService } from '@appweaver/web';
+
+const tokens = await inject(AuthService).signIn(authUser, AuthSource.Wallet, {
+  deviceToken,
+  label: request.headers['user-agent']
+});
+```
+
+Call it only after a proof a password would give: a signature over a nonce of the server used once, never an address
+or an identifier the client merely sent.
+
+---
+
 ## Authorization
 
 ### Role-based access control (RBAC)
@@ -617,7 +672,7 @@ import {
 
 const user = currentAuthUser(); // Current authenticated user
 const type = currentAuthType(); // 'jwt' | 'apiKey' | 'basic'
-const source = currentAuthSource(); // 'Password' | 'OAuth2Google' | 'ApiKey' | etc.
+const source = currentAuthSource(); // AuthSource: 'password' | 'oauth2Google' | 'apiKey' | 'wallet' | etc.
 ```
 
 ---
@@ -1040,6 +1095,7 @@ time-limited.
 | `TwoFactorVerification` | `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL` (5min)  | 2FA challenges                        |
 | `PhoneVerification`     | `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL` (10min)    | Phone verification codes              |
 | `OAuth2State`           | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | CSRF protection in OAuth2 flow        |
+| `WalletSignIn`          | `BLOCKCHAIN_AUTH_NONCE_TTL` (5min)                  | Nonces of the wallet sign-in (`@appweaver/blockchain`) |
 
 ### Storage
 
@@ -1172,6 +1228,10 @@ tokens across all devices. The `change-password` endpoint returns new tokens so 
 | `POST /auth/refresh`                              | 12 per window     |
 | `POST /auth/change-password`                      | 12 per window     |
 | `POST /auth/exchange-token`                       | 12 per window     |
+| `POST /auth/wallet/challenge`                     | 30 per window     |
+| `POST /auth/wallet/login`                         | 12 per window     |
+| `POST /auth/wallet/link/challenge`                | 30 per window     |
+| `POST /auth/wallet/link`                          | 12 per window     |
 | `POST /auth/account/send-verify-email`            | 10 per 15 minutes |
 | `POST /auth/account/verify-email`                 | 12 per window     |
 | `POST /auth/account/send-reset-password`          | 10 per 15 minutes |

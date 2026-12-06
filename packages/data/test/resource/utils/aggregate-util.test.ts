@@ -414,7 +414,7 @@ describe('aggregate-util', () => {
           },
           views: { brief: { read: { omit: ['publishedAt', 'views'] } } }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -445,7 +445,7 @@ describe('aggregate-util', () => {
           audit: { createdAt: false },
           scalars: { views: { type: 'int' } }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -466,7 +466,7 @@ describe('aggregate-util', () => {
             publishedAt: { type: 'dateTime' }
           }
         },
-        true
+        { override: true }
       );
 
       expect(aggregateFields(model)).toEqual([
@@ -487,7 +487,7 @@ describe('aggregate-util', () => {
           audit: { updatedAt: false, createdById: false },
           scalars: { views: { type: 'int' } }
         },
-        true
+        { override: true }
       );
 
       expect(aggregateFields(model)).toEqual([

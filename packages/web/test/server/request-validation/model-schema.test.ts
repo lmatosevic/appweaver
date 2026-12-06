@@ -137,7 +137,7 @@ describe('create-model', () => {
 
     test('replaces the model when the override flag is set', () => {
       createModel({ name: 'Post' });
-      const second = createModel({ name: 'Post' }, true);
+      const second = createModel({ name: 'Post' }, { override: true });
 
       expect(context.resource.models.get('Post')).toBe(second);
     });

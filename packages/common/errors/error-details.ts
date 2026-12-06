@@ -20,6 +20,14 @@ type PaymentGatewayDetails = {
   providerCode?: string;
 };
 
+/** The network of a failed blockchain request, with the operation and the error code its node answered. */
+type BlockchainNetworkDetails = {
+  network: string;
+  operation?: string;
+  status?: number;
+  providerCode?: string;
+};
+
 /**
  * The details every error code carries, returned as the `details` of its
  * problem details response. A code missing here carries an empty object.
@@ -221,6 +229,52 @@ export interface ErrorDetailsMap {
   [ErrorCode.PaymentPlanUnknown]: { plan: string };
   [ErrorCode.PaymentSubscriptionNotFound]: { id: string };
   [ErrorCode.PaymentWebhookInvalid]: { gateway: string; reason: string };
+
+  [ErrorCode.BlockchainNetworkUnknown]: { network: string };
+  [ErrorCode.BlockchainWalletUnknown]: { wallet: string };
+  [ErrorCode.BlockchainContractUnknown]: { contract: string; network?: string };
+  [ErrorCode.BlockchainCapabilityUnsupported]: {
+    network: string;
+    capability: string;
+  };
+  [ErrorCode.BlockchainRequestInvalid]: BlockchainNetworkDetails & {
+    reason?: string;
+  };
+  [ErrorCode.BlockchainAddressInvalid]: { address: string; network?: string };
+  [ErrorCode.BlockchainAmountInvalid]: { amount: string };
+  [ErrorCode.BlockchainRequestFailed]: BlockchainNetworkDetails;
+  [ErrorCode.BlockchainNetworkUnavailable]: BlockchainNetworkDetails;
+  [ErrorCode.BlockchainInsufficientFunds]: BlockchainNetworkDetails & {
+    address?: string;
+  };
+  [ErrorCode.BlockchainContractReverted]: BlockchainNetworkDetails & {
+    contract?: string;
+    function?: string;
+    /** The reason of the revert, or the name of the custom error of the contract */
+    reason?: string;
+    /** The arguments of the custom error, the integers as strings */
+    args?: unknown[];
+  };
+  [ErrorCode.BlockchainLimitExceeded]: {
+    wallet: string;
+    value: string;
+    limit: string;
+  };
+  [ErrorCode.BlockchainTransactionNotFound]: { id: string };
+  [ErrorCode.BlockchainTransactionFailed]: {
+    network: string;
+    hash: string;
+    status: string;
+  };
+  [ErrorCode.BlockchainTransactionTimeout]: {
+    network: string;
+    hash: string;
+    timeout: number;
+  };
+  [ErrorCode.BlockchainSignatureInvalid]: { reason: string };
+  [ErrorCode.BlockchainWalletNotLinked]: { address: string };
+  [ErrorCode.BlockchainWalletLinked]: { address: string };
+  [ErrorCode.BlockchainWalletRequired]: { address: string };
 
   [ErrorCode.TimeSeriesNotEnabled]: ModelDetails;
   [ErrorCode.TimeSeriesInvalidField]: ModelDetails & { field: string };

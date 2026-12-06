@@ -116,6 +116,7 @@ task): one JSON document on stdout, the logs and errors on stderr.
 | Realtime channels, resource events, actions and streams        | [realtime.md](references/realtime.md)                                                                           |
 | AI models and tools, the MCP server                            | [ai.md](references/ai.md), [mcp.md](references/mcp.md)                                                          |
 | Online payments, subscriptions, Stripe, payment webhooks       | [payments.md](references/payments.md)                                                                           |
+| Blockchain networks, wallets, smart contracts, wallet sign-in  | [blockchain.md](references/blockchain.md)                                                                       |
 | Time series, spatial fields, audit log                         | [timeseries.md](references/timeseries.md), [spatial.md](references/spatial.md), [audit.md](references/audit.md) |
 | Logging, OpenTelemetry                                         | [logging.md](references/logging.md), [telemetry.md](references/telemetry.md)                                    |
 | A typed HTTP client of the API                                 | [client.md](references/client.md)                                                                               |

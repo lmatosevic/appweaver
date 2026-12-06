@@ -94,6 +94,13 @@ export class PaymentError<
   public readonly module = 'payment';
 }
 
+/** An error of a blockchain call, i.e. a reverted contract call, a failed node request or an invalid signature. */
+export class BlockchainError<
+  C extends ModuleErrorCode<'BLOCKCHAIN'> = ModuleErrorCode<'BLOCKCHAIN'>
+> extends AppweaverError<C> {
+  public readonly module = 'blockchain';
+}
+
 /** An error of a realtime connection, i.e. a subscription to an unknown channel or a denied action. */
 export class RealtimeError<
   C extends ModuleErrorCode<'REALTIME'> = ModuleErrorCode<'REALTIME'>

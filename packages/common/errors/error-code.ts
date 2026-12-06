@@ -232,7 +232,28 @@ export enum ErrorCode {
   PaymentPlanUnknown = 'PAYMENT_PLAN_UNKNOWN',
   PaymentSubscriptionNotFound = 'PAYMENT_SUBSCRIPTION_NOT_FOUND',
   PaymentSubscriptionsDisabled = 'PAYMENT_SUBSCRIPTIONS_DISABLED',
-  PaymentWebhookInvalid = 'PAYMENT_WEBHOOK_INVALID'
+  PaymentWebhookInvalid = 'PAYMENT_WEBHOOK_INVALID',
+
+  // Blockchain
+  BlockchainNetworkUnknown = 'BLOCKCHAIN_NETWORK_UNKNOWN',
+  BlockchainWalletUnknown = 'BLOCKCHAIN_WALLET_UNKNOWN',
+  BlockchainContractUnknown = 'BLOCKCHAIN_CONTRACT_UNKNOWN',
+  BlockchainCapabilityUnsupported = 'BLOCKCHAIN_CAPABILITY_UNSUPPORTED',
+  BlockchainRequestInvalid = 'BLOCKCHAIN_REQUEST_INVALID',
+  BlockchainAddressInvalid = 'BLOCKCHAIN_ADDRESS_INVALID',
+  BlockchainAmountInvalid = 'BLOCKCHAIN_AMOUNT_INVALID',
+  BlockchainRequestFailed = 'BLOCKCHAIN_REQUEST_FAILED',
+  BlockchainNetworkUnavailable = 'BLOCKCHAIN_NETWORK_UNAVAILABLE',
+  BlockchainInsufficientFunds = 'BLOCKCHAIN_INSUFFICIENT_FUNDS',
+  BlockchainContractReverted = 'BLOCKCHAIN_CONTRACT_REVERTED',
+  BlockchainLimitExceeded = 'BLOCKCHAIN_LIMIT_EXCEEDED',
+  BlockchainTransactionNotFound = 'BLOCKCHAIN_TRANSACTION_NOT_FOUND',
+  BlockchainTransactionFailed = 'BLOCKCHAIN_TRANSACTION_FAILED',
+  BlockchainTransactionTimeout = 'BLOCKCHAIN_TRANSACTION_TIMEOUT',
+  BlockchainSignatureInvalid = 'BLOCKCHAIN_SIGNATURE_INVALID',
+  BlockchainWalletNotLinked = 'BLOCKCHAIN_WALLET_NOT_LINKED',
+  BlockchainWalletLinked = 'BLOCKCHAIN_WALLET_LINKED',
+  BlockchainWalletRequired = 'BLOCKCHAIN_WALLET_REQUIRED'
 }
 
 /** The error codes starting with the prefix of a module, i.e. `'RESOURCE'`. */

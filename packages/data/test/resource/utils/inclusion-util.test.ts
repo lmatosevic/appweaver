@@ -90,7 +90,7 @@ describe('inclusion-util', () => {
           scalars: { active: { type: 'boolean' }, public: { type: 'boolean' } },
           views: { public: { read: { omit: ['active'] } } }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -111,7 +111,7 @@ describe('inclusion-util', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       const viewRestrictionsOf = jest.fn(

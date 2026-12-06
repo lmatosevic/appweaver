@@ -49,7 +49,7 @@ export function usePosts(
         meta: { type: 'json' }
       }
     } as any,
-    true
+    { override: true }
   );
   linkModels();
   context.resource.routes.set('Post', {

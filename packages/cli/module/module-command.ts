@@ -176,7 +176,9 @@ export function moduleCommand(program: Command): void {
         result,
         command,
         `Added modules: ${added.join(', ')}`,
-        moduleNextSteps(added, project.context)
+        moduleNextSteps(added, project.context, {
+          enabled: [...project.enabled, ...added]
+        })
       );
     });
 
@@ -226,7 +228,7 @@ export function moduleCommand(program: Command): void {
         result,
         command,
         `Removed modules: ${removed.join(', ')}`,
-        moduleRemovalSteps(removed, project.context)
+        moduleRemovalSteps(removed, project.context, project.enabled)
       );
     });
 }

@@ -29,8 +29,8 @@ This runs the following steps automatically:
 5. **Version bump** (`@semantic-release/npm`, no publish) — updates `version` in the root `package.json` and in the
    `package.json` of every published package, listed in `release.config.js` (and `tools/lock-samples.js`): `core`,
    `common`, `ai`, `openai`, `data`, `web`, `redis`, `bullmq`, `cron`, `nodemailer`, `twilio`, `opentelemetry`,
-   `realtime`, `mcp`, `payments`, `stripe`, `handlebars`, `sharp`, `skill`, `testing`, `tooling`, `cli`, `client` and
-   `create`.
+   `realtime`, `mcp`, `payments`, `stripe`, `blockchain`, `ethereum`, `handlebars`, `sharp`, `skill`, `testing`,
+   `tooling`, `cli`, `client` and `create`.
 6. **Package copy** (`@semantic-release/exec`) — runs `node ./tools/copy-packages.js` to sync built packages into
    `node_modules/@appweaver`.
 7. **Publish** (`@semantic-release/exec`) — publishes each package's `dist/` directory to the npm registry with
@@ -54,6 +54,8 @@ This runs the following steps automatically:
    cd packages/mcp/dist        && npm publish
    cd packages/payments/dist   && npm publish
    cd packages/stripe/dist     && npm publish
+   cd packages/blockchain/dist && npm publish
+   cd packages/ethereum/dist   && npm publish
    cd packages/handlebars/dist && npm publish
    cd packages/sharp/dist      && npm publish
    cd packages/skill/dist      && npm publish

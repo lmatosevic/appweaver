@@ -26,7 +26,8 @@ import {
   ResourceId,
   ResourceMarks,
   ResourceServiceConfig,
-  WriteOptions
+  WriteOptions,
+  ResourceDefinitionOptions
 } from '@appweaver/common';
 import { define, inject, injectPolicy, currentAuthUser } from '@appweaver/core';
 import { ResourceService } from '../resource/resource-service';
@@ -41,7 +42,7 @@ const logger = createLogger('resource');
  * the model, create, and update types of the hooks are inferred from the model name.
  *
  * @param {ResourceServiceConfig} config - The service configuration with the model name, hooks, and text search.
- * @param {boolean} [override=false] - Whether to replace a service already defined for the model.
+ * @param {ResourceDefinitionOptions} [options] - `override`: replace a service already defined for the model, instead of failing.
  * @return {Ctor<ResourceService>} The created service class, defined in the application context.
  */
 export function createService<
@@ -52,7 +53,7 @@ export function createService<
   R = RegistryType<N, 'replace', C>
 >(
   config: ResourceServiceConfig<T, C, U> & { modelName: N },
-  override: boolean = false
+  options: ResourceDefinitionOptions = {}
 ): Ctor<ResourceService<T, T, C, U, QueryFilter<T>, R>> & ResourceMarks {
   const name = capitalize(config.modelName);
 
@@ -242,7 +243,7 @@ export function createService<
 
   logger.debug({ modelName: config.modelName }, 'Created resource service');
 
-  define(Service, undefined, override ? 'override' : undefined);
+  define(Service, undefined, options.override ? 'override' : undefined);
 
   return Service;
 }

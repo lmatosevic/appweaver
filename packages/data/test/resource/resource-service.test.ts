@@ -163,7 +163,7 @@ describe('resource-service', () => {
           scalars: { email: { type: 'string' }, active: { type: 'boolean' } },
           views: { public: { read: { omit: ['email'] } } }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -171,7 +171,7 @@ describe('resource-service', () => {
           scalars: { name: { type: 'string' }, visible: { type: 'boolean' } },
           views: { public: { read: { omit: ['name'] } } }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -191,7 +191,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       createPolicy({
@@ -261,7 +261,7 @@ describe('resource-service', () => {
           scalars: { title: { type: 'string' }, views: { type: 'int' } },
           views: { public: { read: { omit: ['views'], audit: false } } }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findMany', []);
@@ -289,7 +289,7 @@ describe('resource-service', () => {
             posts: { model: 'Post', type: 'oneToMany', mappedBy: 'author' }
           }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -299,7 +299,7 @@ describe('resource-service', () => {
             author: { model: 'User', type: 'manyToOne', mappedBy: 'posts' }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       class PublishedPostService extends PostService {
@@ -842,7 +842,10 @@ describe('resource-service', () => {
     });
 
     test('maps a nested single relation filter through the related model', async () => {
-      createModel({ name: 'User', scalars: { age: { type: 'int' } } }, true);
+      createModel(
+        { name: 'User', scalars: { age: { type: 'int' } } },
+        { override: true }
+      );
       linkModels();
 
       await new PostService().query({ filter: { author: { age: [18, 30] } } });
@@ -913,7 +916,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       const querying = new PostService();
@@ -938,7 +941,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       const counting = new PostService();
@@ -1169,7 +1172,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1196,7 +1199,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1225,7 +1228,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1254,7 +1257,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1286,7 +1289,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1316,7 +1319,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1334,7 +1337,7 @@ describe('resource-service', () => {
           name: 'Tag',
           scalars: { name: { type: 'string' }, color: { type: 'string' } }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -1348,7 +1351,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1367,7 +1370,7 @@ describe('resource-service', () => {
           scalars: { name: { type: 'string' }, hits: { type: 'int' } },
           create: { omit: ['hits'] }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -1381,7 +1384,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -1631,7 +1634,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findFirst', {
@@ -1682,7 +1685,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findFirst', {
@@ -1714,7 +1717,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findFirst', {
@@ -1737,7 +1740,7 @@ describe('resource-service', () => {
           scalars: { name: { type: 'string' }, hits: { type: 'int' } },
           update: { pick: ['name'] }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -1751,7 +1754,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findFirst', {
@@ -1777,7 +1780,7 @@ describe('resource-service', () => {
           scalars: { name: { type: 'string' }, hits: { type: 'int' } },
           update: { pick: ['name'] }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -1791,7 +1794,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findFirst', {
@@ -1821,7 +1824,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findFirst', {
@@ -1911,7 +1914,7 @@ describe('resource-service', () => {
           },
           update
         },
-        true
+        { override: true }
       );
       linkModels();
     };
@@ -1996,7 +1999,7 @@ describe('resource-service', () => {
           },
           views: { editor: { write: { pick: ['title', 'summary'] } } }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -2121,7 +2124,7 @@ describe('resource-service', () => {
             summary: { type: 'string', required: false }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 
@@ -2344,7 +2347,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       createModel({
         name: 'Comment',
@@ -2522,7 +2525,7 @@ describe('resource-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findMany', ({ where }: any) =>
@@ -2610,7 +2613,7 @@ describe('resource-service', () => {
           softDelete: true,
           scalars: { email: { type: 'string' } }
         },
-        true
+        { override: true }
       );
       linkModels();
       db.setResult('Post', 'findFirst', {
@@ -2654,7 +2657,7 @@ describe('resource-service', () => {
           scalars: { views: { type: 'int' }, rating: { type: 'int' } },
           views: { public: { read: { omit: ['rating'], audit: false } } }
         },
-        true
+        { override: true }
       );
       linkModels();
       const aggregate = (options: any) =>

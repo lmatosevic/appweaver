@@ -35,7 +35,9 @@ The database, the resources and the auth data model are in [`@appweaver/data`](h
 the HTTP server in [`@appweaver/web`](https://www.npmjs.com/package/@appweaver/web), and the drivers in
 `@appweaver/redis`, `@appweaver/bullmq`, `@appweaver/cron`, `@appweaver/nodemailer`, `@appweaver/twilio`,
 `@appweaver/handlebars` and `@appweaver/sharp`. Online payments are in
-[`@appweaver/payments`](https://www.npmjs.com/package/@appweaver/payments), with the Stripe driver of `@appweaver/stripe`.
+[`@appweaver/payments`](https://www.npmjs.com/package/@appweaver/payments), with the Stripe driver of `@appweaver/stripe`,
+and the blockchain networks in [`@appweaver/blockchain`](https://www.npmjs.com/package/@appweaver/blockchain), with
+the driver of the EVM chains of `@appweaver/ethereum`.
 
 ## Installation
 

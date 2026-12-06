@@ -83,7 +83,7 @@ describe('event-record', () => {
           scalars: { email: { type: 'string' }, active: { type: 'boolean' } },
           views: { public: { read: { omit: ['email'] } } }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -104,7 +104,7 @@ describe('event-record', () => {
             }
           }
         } as never,
-        true
+        { override: true }
       );
       linkModels();
       const inclusionRestrictions = jest.fn(async (view?: string) =>

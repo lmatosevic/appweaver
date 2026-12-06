@@ -287,6 +287,17 @@ export function isOAuth2Enabled(): boolean {
 }
 
 /**
+ * Checks whether the accounts of the users at other identity providers are stored, in the `ConnectedAccount` model:
+ * with an OAuth2 provider enabled, or the wallet sign-in of `@appweaver/blockchain`, a wallet being such an account.
+ *
+ * @return {boolean} True when the auth model has its `connectedAccounts`.
+ */
+export function usesConnectedAccounts(): boolean {
+  // Read by the flattened key, since the wallet sign-in config belongs to the blockchain module
+  return isOAuth2Enabled() || config.bool('BLOCKCHAIN_AUTH_ENABLED', false);
+}
+
+/**
  * Checks if the two-factor authentication is enabled, so the auth model has the `TwoFactorMethod` relation.
  *
  * @return {boolean} True if 2FA is enabled or its database table is kept.

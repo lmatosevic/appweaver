@@ -50,15 +50,15 @@
     "ws": "8.23.0"
   },
   "peerDependencies": {
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0",
-    "@appweaver/data": "^2.8.0",
-    "@appweaver/web": "^2.8.0"
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/data": "^3.0.0",
+    "@appweaver/web": "^3.0.0"
   },
   "devDependencies": {
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0",
-    "@appweaver/data": "^2.8.0",
-    "@appweaver/web": "^2.8.0"
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/data": "^3.0.0",
+    "@appweaver/web": "^3.0.0"
   }
 }

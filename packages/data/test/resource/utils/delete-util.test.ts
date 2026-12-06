@@ -297,7 +297,7 @@ describe('delete-util', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -306,7 +306,7 @@ describe('delete-util', () => {
             posts: { model: 'Post', type: 'manyToMany', mappedBy: 'labels' }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
     };
@@ -388,7 +388,7 @@ describe('delete-util', () => {
             source: { onResourceDeleted: 'keep' }
           }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -399,7 +399,7 @@ describe('delete-util', () => {
             source: { onResourceSoftDeleted: 'delete' }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
     });

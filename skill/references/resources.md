@@ -33,7 +33,7 @@ export default createModel({
 ```ts
 function createModel(
   config: ResourceModelConfig,
-  override?: boolean // replace the one defined for the model (default: false)
+  options?: { override?: boolean } // override: replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1208,7 +1208,7 @@ export default createService({
 ```ts
 function createService(
   config: ResourceServiceConfig,
-  override?: boolean // replace the one defined for the model (default: false)
+  options?: { override?: boolean } // override: replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1722,7 +1722,7 @@ export default createRoutes({
 ```ts
 function createRoutes(
   config: ResourceRoutesConfig,
-  override?: boolean // replace the one defined for the model (default: false)
+  options?: { override?: boolean } // override: replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -1994,7 +1994,7 @@ export default createPolicy({
 ```ts
 function createPolicy(
   config: ResourcePolicyConfig,
-  override?: boolean // replace the one defined for the model (default: false)
+  options?: { override?: boolean } // override: replace the one defined for the model (default: false)
 ) {}
 ```
 
@@ -2087,7 +2087,7 @@ test('hides the drafts from an anonymous user', async () => {
 
 A model, service, policy or routes is defined once per model name: a second `createModel`, `createService`,
 `createPolicy` or `createRoutes` under a taken name fails at startup with `CONTEXT_DEFINITION_DUPLICATE`, naming the
-files of both (`override: true`, the last argument, replaces the first one entirely). A model of the framework or of a
+files of both (`{ override: true }`, the options of the factory, replaces the first one entirely). A model of the framework or of a
 module (`ApiKey`, `File`, `Role`, `AuditLog`, ...) is extended instead, from a file the loaders find like any resource
 (`src/resources/api-key/model.ts`, `service.ts`, `policy.ts`, `routes.ts`):
 

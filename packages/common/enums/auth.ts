@@ -15,7 +15,9 @@ export enum AuthSource {
   OAuth2Gitlab = 'oauth2Gitlab',
   OAuth2Linkedin = 'oauth2Linkedin',
   OAuth2Apple = 'oauth2Apple',
-  OAuth2Microsoft = 'oauth2Microsoft'
+  OAuth2Microsoft = 'oauth2Microsoft',
+  /** A sign-in with the signature of a blockchain wallet (`@appweaver/blockchain`) */
+  Wallet = 'wallet'
 }
 
 export enum OneTimeTokenPurpose {
@@ -24,7 +26,8 @@ export enum OneTimeTokenPurpose {
   TwoFactorVerification = 'twoFactorVerification',
   PhoneVerification = 'phoneVerification',
   EmailVerification = 'emailVerification',
-  PasswordReset = 'passwordReset'
+  PasswordReset = 'passwordReset',
+  WalletSignIn = 'walletSignIn'
 }
 
 export enum TwoFactorMethodType {

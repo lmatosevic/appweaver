@@ -512,7 +512,7 @@ function duplicateResourceError(
   return new ContextError(
     ErrorCode.ContextDefinitionDuplicate,
     `The ${kind} '${String(name)}' is defined twice, in ${source(existing)} and in ${source(value)}: extend the ` +
-      `first one with ${extend}('${String(name)}', ...), or pass override to replace it`,
+      `first one with ${extend}('${String(name)}', ...), or replace it with { override: true }`,
     { name: String(name) }
   );
 }
