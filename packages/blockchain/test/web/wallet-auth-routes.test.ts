@@ -137,7 +137,7 @@ describe('wallet-auth-routes', () => {
         expect(chain.statusCode).toBe(401);
         expect(chain.json()).toMatchObject({
           code: 'BLOCKCHAIN_SIGNATURE_INVALID',
-          reason: 'chain'
+          details: { reason: 'chain' }
         });
         expect(origin.statusCode).toBe(401);
         expect(body.statusCode).toBe(400);
@@ -179,7 +179,7 @@ describe('wallet-auth-routes', () => {
         expect(response.statusCode).toBe(401);
         expect(response.json()).toMatchObject({
           code: 'BLOCKCHAIN_SIGNATURE_INVALID',
-          reason: 'nonce'
+          details: { reason: 'nonce' }
         });
       });
 
@@ -192,7 +192,7 @@ describe('wallet-auth-routes', () => {
         expect(response.statusCode).toBe(401);
         expect(response.json()).toMatchObject({
           code: 'BLOCKCHAIN_WALLET_NOT_LINKED',
-          address: ana
+          details: { address: ana }
         });
       });
 
@@ -222,9 +222,9 @@ describe('wallet-auth-routes', () => {
         });
 
         expect(signature.statusCode).toBe(401);
-        expect(signature.json().reason).toBe('signature');
+        expect(signature.json().details.reason).toBe('signature');
         expect(origin.statusCode).toBe(401);
-        expect(origin.json().reason).toBe('domain');
+        expect(origin.json().details.reason).toBe('domain');
       });
 
       test('rejects a body that is no signed message', async () => {
@@ -344,9 +344,9 @@ describe('wallet-auth-routes', () => {
         );
 
         expect(first.statusCode).toBe(401);
-        expect(first.json().reason).toBe('nonce');
+        expect(first.json().details.reason).toBe('nonce');
         expect(second.statusCode).toBe(401);
-        expect(second.json().reason).toBe('nonce');
+        expect(second.json().details.reason).toBe('nonce');
         expect(app.accounts.rows).toHaveLength(0);
       });
     });

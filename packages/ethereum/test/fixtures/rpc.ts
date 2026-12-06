@@ -83,7 +83,7 @@ export function mockRpc(handlers: Record<string, RpcHandler> = {}): MockRpc {
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async (input, init) => {
       const url = String(input instanceof Request ? input.url : input);
-      const body = JSON.parse(String(init?.body));
+      const body = JSON.parse(init?.body as string);
       const answered = await answer(url, body);
       return answered instanceof Response
         ? answered

@@ -112,7 +112,7 @@ export class MockChain {
   /** @internal */
   private _names = new Map<string, string>();
   /** @internal */
-  private _nextError: unknown;
+  private _nextError?: Error;
   /** @internal */
   private _revertNext = false;
   /** The hash of the transaction being applied. @internal */
@@ -267,7 +267,7 @@ export class MockChain {
   }
 
   /** Makes the next transaction sent fail with an error, before it reaches the chain. */
-  public failNext(error: unknown): void {
+  public failNext(error: Error): void {
     this._nextError = error;
   }
 

@@ -1205,7 +1205,7 @@ describe('EthereumDriver', () => {
   });
 
   describe('getEvents', () => {
-    const log = (extra: object) => ({
+    const log = <T extends object>(extra: T) => ({
       address: CONTRACT.toLowerCase(),
       blockNumber: '0xa',
       blockHash: BLOCK_HASH,
