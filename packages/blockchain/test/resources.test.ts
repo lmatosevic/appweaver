@@ -175,12 +175,12 @@ describe('resources', () => {
     const admin = { id: 2, roles: [{ name: 'Admin' }] } as unknown as AuthUser;
 
     expect(() =>
-      createPolicy({ modelName: 'BlockchainTransaction' as never })
+      createPolicy({ modelName: 'BlockchainTransaction' })
     ).toThrow();
 
     const policy = createPolicy(
       {
-        modelName: 'BlockchainTransaction' as never,
+        modelName: 'BlockchainTransaction',
         checkAccess: (user, _resource, action) =>
           ['find', 'query'].includes(action) &&
           !!user?.roles?.some((role) => role.name === 'Admin')
@@ -193,8 +193,8 @@ describe('resources', () => {
     });
 
     expect(context.resource.policies.get('BlockchainTransaction')).toBe(policy);
-    expect(policy.checkAccess!(admin, undefined, 'find')).toBe(true);
-    expect(policy.checkAccess!(admin, undefined, 'update')).toBe(false);
+    expect(policy.checkAccess!(admin, {}, 'find')).toBe(true);
+    expect(policy.checkAccess!(admin, {}, 'update')).toBe(false);
     expect(context.resource.routes.has('BlockchainTransaction')).toBe(true);
   });
 });
