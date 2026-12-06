@@ -79,7 +79,7 @@ describe('shared-cache', () => {
           scalars: { title: { type: 'string' } },
           views: { public: { read: { pick: ['id', 'title'] } } }
         },
-        true
+        { override: true }
       );
       linkModels();
       policy('Post', { checkAccess: () => true }, 'PostPublic');
@@ -97,7 +97,7 @@ describe('shared-cache', () => {
           scalars: { name: { type: 'string' } },
           views: { public: { read: { pick: ['id', 'name'] } } }
         },
-        true
+        { override: true }
       );
       createModel(
         {
@@ -112,7 +112,7 @@ describe('shared-cache', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       policy('Author', { readRestrictions: () => ({}) }, 'AuthorPublic');

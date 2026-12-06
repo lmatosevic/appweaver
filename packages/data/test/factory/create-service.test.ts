@@ -98,7 +98,7 @@ describe('create-service', () => {
 
     test('replaces the service when the override flag is set', () => {
       createService({ modelName: 'Post' });
-      const second = createService({ modelName: 'Post' }, true);
+      const second = createService({ modelName: 'Post' }, { override: true });
 
       expect(context.resource.services.get('Post')).toBe(second);
     });
@@ -220,7 +220,7 @@ describe('create-service', () => {
             summary: { type: 'string', required: false }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       const beforeUpdate = jest.fn();

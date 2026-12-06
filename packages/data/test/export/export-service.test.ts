@@ -214,7 +214,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' }, views: { type: 'int' } },
           export: { views: { exclude: true } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First', views: 99 }]);
@@ -235,7 +235,7 @@ describe('export-service', () => {
             title: { mapValue: (value: any) => String(value).toUpperCase() }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First' }]);
@@ -253,7 +253,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' } },
           export: { title: { headerName: 'My Title', mapValue: 'title' } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First' }]);
@@ -272,7 +272,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' }, slug: { type: 'string' } },
           export: { slug: { mapValue: 'title' } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First', slug: 'first-post' }]);
@@ -297,7 +297,7 @@ describe('export-service', () => {
           files: { coverImage: {} },
           export: { coverImage: { mapValue: 'originalName' } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([
@@ -326,7 +326,7 @@ describe('export-service', () => {
           files: { galleryImages: { array: true } },
           export: { galleryImages: { mapValue: 'originalName' } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([
@@ -359,7 +359,7 @@ describe('export-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First' }]);
@@ -376,7 +376,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' } },
           export: { title: { headerName: 'Post title' } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First' }]);
@@ -397,7 +397,7 @@ describe('export-service', () => {
             keywords: { type: 'string', array: true }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First', keywords: ['news', 'tech'] }]);
@@ -417,7 +417,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' } },
           spatial: { place: { type: 'point', required: false } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([
@@ -446,7 +446,7 @@ describe('export-service', () => {
             author: { model: 'User', type: 'oneToMany', owner: true }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([
@@ -468,7 +468,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' } },
           relations: { tags: { model: 'Tag', type: 'manyToMany' } }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([
@@ -498,7 +498,7 @@ describe('export-service', () => {
             secret: { type: 'string', required: false, hidden: true }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First', secret: 'token' }]);
@@ -520,7 +520,7 @@ describe('export-service', () => {
             password: { type: 'string', output: { type: 'none' } }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([{ id: 1, title: 'First', password: 'plain' }]);
@@ -549,7 +549,7 @@ describe('export-service', () => {
             author: { model: 'User', type: 'oneToMany', owner: true }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([
@@ -593,7 +593,7 @@ describe('export-service', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
       const user = { id: 7, name: 'Ada', email: 'ada@mail.com' };
@@ -613,7 +613,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' }, views: { type: 'int' } },
           views: { brief: { read: { omit: ['views'] } } }
         },
-        true
+        { override: true }
       );
       linkModels();
       const query = defineService(
@@ -648,7 +648,7 @@ describe('export-service', () => {
           scalars: { title: { type: 'string' } },
           files: { image: {} }
         },
-        true
+        { override: true }
       );
       linkModels();
       defineService([

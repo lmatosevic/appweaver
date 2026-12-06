@@ -11,7 +11,8 @@ import {
   RESOURCE_SOURCE,
   RESOURCE_TYPE,
   ResourceRoutes,
-  ResourceRoutesConfig
+  ResourceRoutesConfig,
+  ResourceDefinitionOptions
 } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { resourceRoutes } from '../resource/resource-routes';
@@ -23,12 +24,12 @@ const logger = createLogger('resource');
  * plural kebab case of the model name.
  *
  * @param {ResourceRoutesConfig} config - The routes configuration with the model name.
- * @param {boolean} [override=false] - Whether to replace routes already defined for the model.
+ * @param {ResourceDefinitionOptions} [options] - `override`: replace routes already defined for the model, instead of failing.
  * @return {ResourceRoutes} The created resource routes.
  */
 export function createRoutes(
   config: ResourceRoutesConfig,
-  override: boolean = false
+  options: ResourceDefinitionOptions = {}
 ): ResourceRoutes {
   const name = capitalize(config.modelName);
   if (config.view && config.events) {
@@ -56,7 +57,7 @@ export function createRoutes(
   define(
     routeData,
     config.view ? `${name}${capitalize(config.view)}` : undefined,
-    override ? 'override' : undefined
+    options.override ? 'override' : undefined
   );
 
   return routeData;

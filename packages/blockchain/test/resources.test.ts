@@ -185,7 +185,7 @@ describe('resources', () => {
           ['find', 'query'].includes(action) &&
           !!user?.roles?.some((role) => role.name === 'Admin')
       },
-      true
+      { override: true }
     );
     createRoutes({
       modelName: 'BlockchainTransaction',

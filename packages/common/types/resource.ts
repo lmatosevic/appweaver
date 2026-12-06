@@ -51,6 +51,12 @@ export type ResourceClient = Record<ClientOperation, any> & {
   name: string;
 };
 
+/** The options of the factories defining a resource: `createModel`, `createService`, `createPolicy`, `createRoutes`. */
+export type ResourceDefinitionOptions = {
+  /** Replace the resource already defined under the same name, i.e. the one of a module, instead of failing */
+  override?: boolean;
+};
+
 /** The marks the resource factories set on what they create, read by the loaders and the dependency injection. */
 export type ResourceMarks = {
   /** The name of the model of the resource */

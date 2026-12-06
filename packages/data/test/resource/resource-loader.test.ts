@@ -44,7 +44,7 @@ describe('resource-loader', () => {
       });
       const override = createModel(
         { name: 'Note', scalars: { body: { type: 'string' } } },
-        true
+        { override: true }
       );
 
       const loaded = await loadResources(__dirname, NO_FILES, [

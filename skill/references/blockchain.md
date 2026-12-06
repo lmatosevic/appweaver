@@ -389,7 +389,7 @@ The record: `id`, `network`, `wallet`, `fromAddress`, `toAddress`, `value` (base
 const record = await blockchain.getSentTransaction(sent.id!);
 ```
 
-To expose the records, the application replaces the policy of a model (`override`, the second argument) and creates
+To expose the records, the application replaces the policy of a model (`{ override: true }`) and creates
 its routes with the factories. The module writes through the database client of the model, so the policy of the
 application never keeps it from its own records. The records hold no user: restrict them by role, or by what the
 application stored in their `reference` and `metadata`.
@@ -404,7 +404,7 @@ createPolicy(
     checkAccess: (user, _record, action) =>
       ['find', 'query'].includes(action) && !!user && hasRole(user, 'Admin')
   },
-  true
+  { override: true }
 );
 
 createRoutes({

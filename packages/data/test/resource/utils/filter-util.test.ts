@@ -387,7 +387,7 @@ describe('filter-util', () => {
             softDelete: true,
             scalars: { email: { type: 'string' } }
           },
-          true
+          { override: true }
         );
         createModel(
           {
@@ -395,7 +395,7 @@ describe('filter-util', () => {
             softDelete: true,
             scalars: { name: { type: 'string' } }
           },
-          true
+          { override: true }
         );
         linkModels();
       });
