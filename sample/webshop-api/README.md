@@ -162,11 +162,12 @@ The orders are paid on Stripe Checkout once the keys of a Stripe **sandbox** (te
 1. Copy the secret key (`sk_test_...`) and the publishable key (`pk_test_...`) of the sandbox from the Stripe dashboard
    (Developers > API keys).
 2. Forward the webhooks of the sandbox to the sample with the [Stripe CLI](https://docs.stripe.com/stripe-cli), which
-   prints the signing secret (`whsec_...`) of the forwarded events:
+   prints the signing secret (`whsec_...`) of the forwarded events. Keep it running in a terminal of its own for as
+   long as the payments are tested:
 
    ```bash
-   stripe login
-   stripe listen --forward-to localhost:5002/payments/webhooks/stripe
+   stripe login           # once, signs the CLI in to the sandbox
+   npm run stripe:listen  # stripe listen --all-snapshot --forward-to localhost:5002/payments/webhooks/stripe
    ```
 
 3. Set the three values in `.env`, and start the sample again:
@@ -187,8 +188,8 @@ The orders are paid on Stripe Checkout once the keys of a Stripe **sandbox** (te
 | `4000 0000 0000 9995` | Declined (insufficient funds): the order stays `Pending`, try another |
 
 Stripe sends the customer back to `payments.successUrl` ([`public/payment.html`](public/payment.html), where a shop
-frontend would stand; `SHOP_URL` sets its origin), and reports the payment with a webhook, which `stripe listen` shows
-arriving. Cancel the paid order to see its refund in the dashboard. The configured gateway is the default one, so
+frontend would stand; `SHOP_URL` sets its origin), and reports the payment with a webhook, which `npm run
+stripe:listen` shows arriving. Cancel the paid order to see its refund in the dashboard. The configured gateway is the default one, so
 nothing in the code names Stripe: the keys of another gateway in its place, and the orders are paid there. In
 production the webhook endpoint is added in the dashboard instead (`https://<host>/payments/webhooks/stripe`, see the
 payments reference of the skill for its events), and the keys are the live ones.

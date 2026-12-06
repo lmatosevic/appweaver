@@ -381,8 +381,8 @@ export function createCurrentAuthUserSchema(modelSchema: TSchema): RouteSchema {
   return {
     tags: ['Authentication'],
     security: authSchema(),
-    summary: 'Return currently authorized identity',
-    description: 'Return currently authorized identity',
+    summary: 'Return currently authenticated identity',
+    description: 'Return currently authenticated identity',
     response: {
       200: modelSchema,
       ...errorResponses(...authErrorCodes())
