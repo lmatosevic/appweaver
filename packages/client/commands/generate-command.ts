@@ -34,20 +34,16 @@ export function generateCommand(program: Command): void {
     )
     .option(
       '--client-only',
-      'Generate the client class only, without the TypeScript types.'
+      'Generate the client class only, importing the TypeScript types of the types path.'
     )
     .option(
       '-o, --output-path <path>',
-      'Output path of both the TypeScript types and the client class.',
+      'Output path of the client class and its TypeScript types, written into one file.',
       './generated/client.ts'
     )
     .option(
       '--types-path <path>',
-      'Output path of the TypeScript types, the output path for a single file. (default: the output path ending with .types.ts)'
-    )
-    .option(
-      '--client-path <path>',
-      'Output path of the client class. (default: the output path)'
+      'Output path of the TypeScript types, written into a file of their own the client imports. (default: the output path)'
     )
     .option(
       '--client-name <name>',
@@ -68,112 +64,87 @@ export function generateCommand(program: Command): void {
       'Keep the descriptions and the constraints of the schema as doc comments of the types.'
     )
     .action(async (schemaPath: string, _, command: Command) => {
-      const outputPath = command.getOptionValue('outputPath');
+      const outputPath: string = command.getOptionValue('outputPath');
       const typesOnly = command.getOptionValue('typesOnly');
-      const typesPath =
-        command.getOptionValue('typesPath') ||
-        (typesOnly ? outputPath : typesPathOf(outputPath));
-      const clientPath = command.getOptionValue('clientPath') || outputPath;
+      const typesPath: string =
+        command.getOptionValue('typesPath') || outputPath;
       const clientName = command.getOptionValue('clientName');
       const framework = command.getOptionValue('framework');
       const clientOnly = command.getOptionValue('clientOnly');
       const noTypes = !command.getOptionValue('types');
       const cwd = process.cwd();
+      // The types share the file of the client unless they are given a path of their own
+      const singleFile = path.resolve(typesPath) === path.resolve(outputPath);
+
+      if (clientOnly && singleFile && !noTypes) {
+        command.error(
+          "error: option '--client-only' needs the '--types-path <path>' of the types the client imports, or '--no-types'"
+        );
+      }
 
       const schemaContent = await readSchemaContent(schemaPath);
       const schemaObject = await toSchemaObject(schemaContent);
 
-      if (!clientOnly && !noTypes) {
-        const typesContent = await generateTypes(schemaObject, {
-          declaration: typesPath.endsWith('.d.ts'),
-          comments: !!command.getOptionValue('comments')
-        });
-        await formatAndWriteFile(
-          typesPath,
-          typesContent,
-          typesOnly || typesPath !== clientPath
-        );
+      const typesContent =
+        clientOnly || noTypes
+          ? undefined
+          : await generateTypes(schemaObject, {
+              declaration: typesPath.endsWith('.d.ts'),
+              comments: !!command.getOptionValue('comments')
+            });
+
+      if (typesContent !== undefined && (typesOnly || !singleFile)) {
+        await formatAndWriteFile(typesPath, typesContent);
 
         console.log(`Generated types to ${path.relative(cwd, typesPath)}`);
       }
 
       if (!typesOnly) {
-        const typesImportPath =
-          typesPath === clientPath
-            ? undefined
-            : relativePathFrom(clientPath, typesPath);
         const clientContent = await generateClient(
           schemaObject,
           clientName,
           framework,
-          typesImportPath,
+          singleFile ? undefined : relativePathFrom(outputPath, typesPath),
           noTypes
         );
+        const inlineTypes = singleFile ? typesContent : undefined;
         await formatAndWriteFile(
-          clientPath,
+          outputPath,
           clientContent,
-          true,
-          typesPath === clientPath
+          ...(inlineTypes === undefined ? [] : [inlineTypes])
         );
 
-        console.log(`Generated client to ${path.relative(cwd, clientPath)}`);
+        console.log(
+          `Generated client${inlineTypes === undefined ? '' : ' and types'} to ${path.relative(cwd, outputPath)}`
+        );
       }
     });
 }
 
-/**
- * Returns the default path of the types of a client: its path ending with `.types.ts` (`client.ts` →
- * `client.types.ts`).
- *
- * @param {string} outputPath - The output path of the client.
- * @return {string} The path of the types.
- */
-export function typesPathOf(outputPath: string): string {
-  const extension = /(\.d)?\.[cm]?ts$/.exec(outputPath)?.[0] ?? '';
-  return `${outputPath.slice(0, outputPath.length - extension.length)}.types${extension || '.ts'}`;
-}
-
+/** Formats the parts of a generated file each on its own and writes them, one after another, under its header. */
 async function formatAndWriteFile(
   filePath: string,
-  content: string,
-  addGeneratedComment: boolean = true,
-  appendIfExists: boolean = false
+  ...parts: string[]
 ): Promise<void> {
-  const dirPath = path.resolve(path.dirname(filePath));
-
-  const dirExists = await pathExists(dirPath);
-  if (!dirExists) {
-    await fsp.mkdir(dirPath, { recursive: true });
-  }
+  await fsp.mkdir(path.resolve(path.dirname(filePath)), { recursive: true });
 
   const prettierConfig = await prettier.resolveConfig(filePath);
-  let formattedContent = await prettier.format(content, {
-    ...(prettierConfig ?? { singleQuote: true, trailingComma: 'none' }),
-    filepath: filePath
-  });
-
-  const fileExists = await pathExists(filePath);
-  if (appendIfExists && fileExists) {
-    const existingContent = await fsp.readFile(filePath, 'utf8');
-    formattedContent = formattedContent + '\n' + existingContent;
+  const formatted: string[] = [];
+  for (const part of parts) {
+    formatted.push(
+      await prettier.format(part, {
+        ...(prettierConfig ?? { singleQuote: true, trailingComma: 'none' }),
+        filepath: filePath
+      })
+    );
   }
 
-  if (addGeneratedComment) {
-    formattedContent =
-      '// Generated by Appweaver. Please do not edit this file manually.\n\n' +
-      formattedContent;
-  }
-
-  await fsp.writeFile(filePath, formattedContent, 'utf8');
-}
-
-async function pathExists(filePath: string): Promise<boolean> {
-  try {
-    await fsp.access(filePath, fsp.constants.F_OK);
-    return true;
-  } catch (e) {
-    return false;
-  }
+  await fsp.writeFile(
+    filePath,
+    '// Generated by Appweaver. Please do not edit this file manually.\n\n' +
+      formatted.join('\n'),
+    'utf8'
+  );
 }
 
 /**
