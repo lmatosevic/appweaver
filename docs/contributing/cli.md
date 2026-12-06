@@ -162,6 +162,8 @@ in place runs no DDL, and one finding them out of date fails with `CONFIGURATION
 `views/` and `triggers/`, recorded in the `SqlMigration` model (`_sql_migrations`, pruned without a directory), a
 versioned file changed after it was applied failing unless `--fix-checksums`. `weaver test
 setup|reset` and `weaver migration reset` apply them after the reset.
+`weaver migration reset` skips them in a project without a Prisma migration (`localMigrations` of
+`migrate/plan-migrations.ts`), whose database then has no table, `_sql_migrations` included.
 
 Prisma has no dry run of `migrate deploy`, so `--dry-run` (`migrate/plan-migrations.ts`) parses the pending migrations
 from the output of `prisma migrate status` (all the migrations of `DATABASE_MIGRATIONS_DIR_PATH` on `P1003`, a database
@@ -205,7 +207,9 @@ the Prisma migrations alone, so a column the SQL migration `columns/generated.sq
 database for, and one it would add itself with the expression as a `DEFAULT`, which PostgreSQL refuses. The statements
 are those of the SQL migration (`declaredColumnStatements` of `generate/generate-index-migrations.ts`), compared with
 the last such migration, so it is written again only for a new or changed column or index. The models are the ones
-`checkSqlDrops` loaded, since a process loads them once. It then fails when the schema declares a column otherwise
+`checkSqlDrops` loaded, since a process loads them once. A migration `prisma migrate deploy` cannot apply (a database
+without the tables of the models) is removed and marked as rolled back with `prisma migrate resolve --rolled-back`,
+since Prisma recorded it as failed and would refuse every later migration with `P3009`. It then fails when the schema declares a column otherwise
 than `prisma db pull` reads it, a schema generated before `weaver migrate`. Expression indexes on anything but a
 generated column are not introspected by Prisma, and need none of this.
 
@@ -244,7 +248,8 @@ weaver migration reset [options]
 | `-y, --yes`   | Skip the confirmation prompt                 | false   |
 | `-f, --force` | Force reset for non-development environments | false   |
 
-Executes `prisma migrate reset` (with `--force` when `-y` or `-f` is passed).
+Executes `prisma migrate reset` (with `--force` when `-y` or `-f` is passed), then applies the SQL migrations, unless
+the project has no Prisma migration yet.
 
 Every `weaver migration` and `weaver test` command calls `setAiDangerousActionConsent` before `prisma migrate dev` or
 `prisma migrate reset`, giving Prisma the consent of `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` for an AI agent

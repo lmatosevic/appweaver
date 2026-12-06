@@ -136,8 +136,15 @@ function statusDiagnosis(stderr: string): {
   return {};
 }
 
-/** The migrations of the directory, in the order Prisma applies them. */
-async function localMigrations(migrationsDir: string): Promise<string[]> {
+/**
+ * Reads the migrations of a directory, in the order Prisma applies them.
+ *
+ * @param {string} migrationsDir - The migrations directory.
+ * @return {Promise<string[]>} Their names, none for a directory that does not exist.
+ */
+export async function localMigrations(
+  migrationsDir: string
+): Promise<string[]> {
   const entries = await fsp
     .readdir(migrationsDir, { withFileTypes: true })
     .catch(() => []);

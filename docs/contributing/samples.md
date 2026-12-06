@@ -156,8 +156,11 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   sample) to the published `@appweaver/*` release, so its Docker image builds with a clean install outside the
   monorepo. The lockfiles are regenerated after every release, or on demand with `npm run samples:lock`.
 - `npm run samples:manage -- <operation> [params...] [samples...]` (`tools/manage-samples.js`) runs an operation in
-  every sample it applies to, or in the named ones: `regenerate:db` replaces the migrations of each sample with a
-  database with a single `init` migration and recreates its database, and `run <script>` runs a `package.json` script of
+  every sample it applies to, or in the named ones: `regenerate-db` replaces the migrations of each sample with a
+  database with a single `init` migration and recreates its database (the Prisma schema is written again from the
+  empty database first, so the `init` migration leaves the generated columns to the SQL migrations, which
+  `weaver migrate` applies after a `weaver build`, a last `weaver migration new` recording them in a
+  `generated_columns` migration), and `run <script>` runs a `package.json` script of
   every sample having it, with Bun in the Bun sample (`run generate`, `run seed`), and `exec <command>` runs a shell
   command in every sample (`exec "docker compose up -d"`). The words after `--` are the last parameter, so they may hold
   options of their own and the samples come before it (`exec hr-api --parallel -- docker compose down -v`). The

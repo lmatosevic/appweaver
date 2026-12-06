@@ -7,7 +7,7 @@ import {
   parseGeneratedDefaults,
   readGeneratedDefaults
 } from '../generate/generated-columns';
-import { importPackage, runProcess } from '../utils';
+import { importPackage, runProcess, runProcessOutput } from '../utils';
 
 /** The first line of a Prisma migration recording the generated columns, which finds the previous one. */
 export const GENERATED_COLUMNS_MARKER = '-- appweaver:generated-columns';
@@ -103,7 +103,8 @@ async function recordedStatements(migrationsDir: string): Promise<string[]> {
 
 /**
  * Writes the migration and applies it with `prisma migrate deploy`, which checks no drift. A migration that cannot be
- * applied is removed, so the next run writes it again.
+ * applied is removed, and marked as rolled back in the database, where Prisma recorded it as failed and would refuse
+ * every later migration (`P3009`), so the next run writes it again.
  */
 async function writeAndApply(
   migrationsDir: string,
@@ -123,7 +124,18 @@ async function writeAndApply(
 
   const code = await runProcess('prisma', ['migrate', 'deploy']);
   if (code !== 0) {
+    // Fails for a migration Prisma never started, i.e. on a database it cannot reach, which has nothing to resolve
+    await runProcessOutput('prisma', [
+      'migrate',
+      'resolve',
+      '--rolled-back',
+      name
+    ]).catch(() => undefined);
     await fsp.rm(dir, { recursive: true, force: true });
+    console.error(
+      `The migration ${name} could not be applied and was removed, see the error of Prisma above. It alters the ` +
+        'tables of the models, so it fails on a database the Prisma migrations have not created them in.'
+    );
     return code;
   }
   // The migration created next is named after a later second, so it is applied after this one

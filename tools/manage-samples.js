@@ -7,8 +7,8 @@ const { hasLoadDefinition } = require('./load/lib/samples');
 // samples named after its parameters, one after another stopping at the first
 // failure, or with --parallel all at once, reporting every failure at the end.
 //
-//   node tools/manage-samples.js regenerate:db
-//   node tools/manage-samples.js regenerate:db cms-api hr-api
+//   node tools/manage-samples.js regenerate-db
+//   node tools/manage-samples.js regenerate-db cms-api hr-api
 //   node tools/manage-samples.js run generate
 //   node tools/manage-samples.js run seed webshop-api
 //   node tools/manage-samples.js run e2e --parallel
@@ -25,12 +25,26 @@ const { hasLoadDefinition } = require('./load/lib/samples');
 const samplesDir = 'sample';
 
 const operations = {
-  'regenerate:db': {
+  'regenerate-db': {
     params: [],
     description:
       'Recreates the database with a single init migration from the current schema.',
     command: () =>
-      'rimraf database/migrations && weaver migration reset -y && weaver migration new init',
+      [
+        'rimraf database/migrations',
+        'weaver migration reset -y',
+        // The schema declares the generated columns the dropped database had, which the init migration cannot
+        // create: written again without the schema and with an empty database, it leaves them to the SQL migrations
+        'rimraf database/schema.prisma',
+        'weaver generate',
+        'weaver migration new init',
+        // The SQL migrations need the tables of the init migration and the Prisma client of the build
+        'weaver build',
+        'weaver migrate',
+        // Declares the generated columns again, then records them in a Prisma migration of their own
+        'weaver generate',
+        'weaver migration new generated_columns'
+      ].join(' && '),
     appliesTo: (sampleDir) =>
       fs.existsSync(path.join(sampleDir, 'prisma.config.ts'))
   },

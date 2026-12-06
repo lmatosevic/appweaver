@@ -184,6 +184,18 @@ CREATE TABLE "TwoFactorRecoveryCode" (
 );
 
 -- CreateTable
+CREATE TABLE "TrustedDevice" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "tokenHash" TEXT NOT NULL,
+    "label" TEXT,
+    "lastUsedAt" DATETIME,
+    "expiresAt" DATETIME NOT NULL,
+    "userId" INTEGER NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "TrustedDevice_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
 CREATE TABLE "Role" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "name" TEXT NOT NULL,
@@ -211,6 +223,15 @@ CREATE TABLE "_seeders" (
     "startedAt" DATETIME NOT NULL,
     "finishedAt" DATETIME NOT NULL,
     "logs" TEXT
+);
+
+-- CreateTable
+CREATE TABLE "_sql_migrations" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "checksum" TEXT NOT NULL,
+    "appliedAt" DATETIME NOT NULL,
+    "duration" INTEGER NOT NULL
 );
 
 -- CreateTable
@@ -443,6 +464,12 @@ CREATE UNIQUE INDEX "TwoFactorRecoveryCode_codeHash_key" ON "TwoFactorRecoveryCo
 CREATE INDEX "TwoFactorRecoveryCode_userId_idx" ON "TwoFactorRecoveryCode"("userId");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "TrustedDevice_tokenHash_key" ON "TrustedDevice"("tokenHash");
+
+-- CreateIndex
+CREATE INDEX "TrustedDevice_userId_idx" ON "TrustedDevice"("userId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Role_name_key" ON "Role"("name");
 
 -- CreateIndex
@@ -456,6 +483,9 @@ CREATE INDEX "Permission_createdById_idx" ON "Permission"("createdById");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "_seeders_seederName_key" ON "_seeders"("seederName");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "_sql_migrations_name_key" ON "_sql_migrations"("name");
 
 -- CreateIndex
 CREATE INDEX "AuditLog_createdAt_idx" ON "AuditLog"("createdAt" DESC);

@@ -37,11 +37,16 @@ jest.mock('../../utils', () => ({
   setAiDangerousActionConsent: () => setAiDangerousActionConsent()
 }));
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Command } from 'commander';
+import { configOverrides } from '@appweaver/common';
 import { migrationCommand } from '../../migration';
 
 describe('migrationCommand', () => {
   const models = { Post: { name: 'Post' } };
+  let dir: string;
 
   const run = async (...args: string[]) => {
     const program = new Command('weaver').exitOverride();
@@ -50,6 +55,9 @@ describe('migrationCommand', () => {
   };
 
   beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-migration-'));
+    fs.mkdirSync(path.join(dir, '20261201000000_init'));
+    configOverrides.DATABASE_MIGRATIONS_DIR_PATH = dir;
     runProcess.mockReset().mockResolvedValue(0);
     checkSqlDrops.mockReset().mockResolvedValue({ code: 0, models });
     recordGeneratedColumns.mockReset().mockResolvedValue(0);
@@ -61,6 +69,8 @@ describe('migrationCommand', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    delete configOverrides.DATABASE_MIGRATIONS_DIR_PATH;
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   describe('new', () => {
@@ -193,6 +203,31 @@ describe('migrationCommand', () => {
 
       expect(runSqlMigrations).not.toHaveBeenCalled();
       expect(process.exit).toHaveBeenCalledWith(3);
+    });
+
+    test.each([
+      ['an empty migrations directory', true],
+      ['no migrations directory', false]
+    ])('skips the SQL migrations of a project with %s', async (_, exists) => {
+      process.env.NODE_ENV = 'test';
+      fs.rmSync(dir, { recursive: true, force: true });
+      if (exists) {
+        fs.mkdirSync(dir);
+      }
+      const log = jest.spyOn(console, 'log').mockImplementation();
+
+      await run('reset', '--yes');
+
+      expect(runProcess).toHaveBeenCalledWith('prisma', [
+        'migrate',
+        'reset',
+        '--force'
+      ]);
+      expect(runSqlMigrations).not.toHaveBeenCalled();
+      expect(log.mock.calls.flat().join('\n')).toContain(
+        'the SQL migrations were not applied'
+      );
+      expect(process.exit).toHaveBeenCalledWith(0);
     });
   });
 });

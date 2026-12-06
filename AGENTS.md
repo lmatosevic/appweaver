@@ -169,7 +169,7 @@ read the part of a package before changing it. The rules below apply to every ch
 - **Framework models**: after changing a `model.ts` of `packages/data`, run `npm run build`, then in `packages/data`
   `npm run generate` and `npm run regenerate:db`. A stale `prisma/client` rejects writes with "Unknown argument"
   naming an unrelated field. When the database structure changes, recreate the databases of the samples
-  (`npm run samples:manage -- run generate`, then `regenerate:db`).
+  (`npm run samples:manage -- run generate`, then `regenerate-db`).
 - **CLI**: `@appweaver/data` and `@appweaver/web` are optional peers of the CLI, loaded with `importPackage`. A new
   Prisma command that may lose data calls `setAiDangerousActionConsent` first. The commands are described in
   [docs/contributing/cli.md](./docs/contributing/cli.md) and, for users, in `skill/references/cli.md`.
@@ -185,7 +185,7 @@ read the part of a package before changing it. The rules below apply to every ch
 - **Samples** (`sample/*`): what each one showcases, its database and its workflow are in
   [docs/contributing/samples.md](./docs/contributing/samples.md). Their e2e configs keep `"maxWorkers": 1`, and each
   e2e file registers `afterAll(resetTestData, 10_000)` after the hook stopping the application. `npm run
-samples:manage -- <operation> [samples...]` runs an operation in every sample (`run generate`, `regenerate:db`,
+samples:manage -- <operation> [samples...]` runs an operation in every sample (`run generate`, `regenerate-db`,
   `load`, `probe`); run `npm run build` first.
 - **Load tests**: [docs/contributing/load-tests.md](./docs/contributing/load-tests.md).
 - **Releases**: semantic-release, run by hand from the Release workflow on `main`

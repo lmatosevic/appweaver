@@ -207,6 +207,8 @@ weaver migrate                                                # Prisma migration
   checksum with `weaver migrate --fix-checksums`.
 - `weaver test setup`, `weaver test reset` and `weaver migration reset` apply them after the reset, so the tests run
   with them. They connect with the Prisma client of the build, so build before migrating, like the database setup.
+  `weaver migration reset` skips them while the project has no Prisma migration, since the Prisma migrations create
+  the tables they need: run `weaver migrate` after the first `weaver migration new`.
 - A module ships its own in the `sql` directory of its manifest (`path.join(__dirname, 'sql')`), applied before the
   application's, recorded under the module name (`billing/20261201_plans`).
 - Prisma does not know these objects: `weaver migration new` and `weaver migration check` fail when the next Prisma

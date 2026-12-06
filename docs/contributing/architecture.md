@@ -257,7 +257,7 @@ stale types, it still emits: run
 `node tools/copy-packages.js`, generate, then build again).
 
 When a framework package changes the database structure, recreate the databases of every sample: `npm run build`,
-`npm run samples:manage -- run generate`, then `npm run samples:manage -- regenerate:db` (the containers running).
+`npm run samples:manage -- run generate`, then `npm run samples:manage -- regenerate-db` (the containers running).
 
 ## `packages/web`
 
