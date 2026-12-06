@@ -44,6 +44,97 @@ describe('resource-client', () => {
     });
   });
 
+  describe('raw', () => {
+    test('resolves to the data and the response of the same request', async () => {
+      const response = new Response(null, { status: 200 });
+      const { stub, resource } = createResource({ data: { id: 7 }, response });
+
+      const result = await resource.raw.find(7, { headers: { 'x-test': '1' } });
+
+      expect(result).toEqual({ data: { id: 7 }, error: undefined, response });
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/api/posts/{id}'
+      });
+      expect(stub.lastCall().params.params.path).toEqual({ id: 7 });
+      expect(stub.lastCall().params.headers).toEqual({ 'x-test': '1' });
+    });
+
+    test('resolves to the error of a failed response without throwing', async () => {
+      const error = { detail: 'Not found', code: 'NOT_FOUND', status: 404 };
+      const response = new Response(null, { status: 404 });
+      const { resource } = createResource({ error, response });
+
+      const result = await resource.raw.delete(7);
+
+      expect(result.data).toBeUndefined();
+      expect(result.error).toEqual(error);
+      expect(result.response.status).toBe(404);
+    });
+
+    test('sends the criteria of a GET query as query parameters', async () => {
+      const stub = createStubClient({ data: { items: [] } });
+      const resource = new ResourceClient<TestResource>(stub.client, basePath, {
+        query: 'get'
+      });
+
+      const result = await resource.raw.query({ size: 5 });
+
+      expect(result.data).toEqual({ items: [] });
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/api/posts/query'
+      });
+      expect(stub.lastCall().params.params.query).toEqual({ size: 5 });
+    });
+
+    test('resolves to the file of an export', async () => {
+      const response = new Response('id,title\n1,First', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv',
+          'Content-Disposition': 'attachment; filename="posts.csv"'
+        }
+      });
+      const { resource } = createResource({ response });
+
+      const result = await resource.raw.export({ format: 'csv' });
+
+      expect(result.response).toBe(response);
+      expect(result.error).toBeUndefined();
+      expect(result.data?.fileName).toBe('posts.csv');
+      await expect(result.data?.text()).resolves.toBe('id,title\n1,First');
+    });
+
+    test('resolves to the error of a failed export without throwing', async () => {
+      const error = { detail: 'Export failed', code: 'EXPORT_FAILED' };
+      const { resource } = createResource({
+        error,
+        response: new Response(null, { status: 500 })
+      });
+
+      const result = await resource.raw.export({});
+
+      expect(result.data).toBeUndefined();
+      expect(result.error).toEqual(error);
+      expect(result.response.status).toBe(500);
+    });
+
+    test('leaves the operations of the client itself resolving to the data', async () => {
+      const { resource } = createResource({
+        data: { id: 7 },
+        error: { detail: 'Export failed' },
+        response: new Response(null, { status: 500 })
+      });
+
+      expect(resource.raw).toBe(resource.raw);
+      await resource.raw.find(7);
+
+      await expect(resource.find(7)).resolves.toEqual({ id: 7 });
+      await expect(resource.export({})).rejects.toThrow(ClientError);
+    });
+  });
+
   describe('query', () => {
     test('posts the query request to the query path', async () => {
       const { stub, resource } = createResource({ data: { items: [] } });

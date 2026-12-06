@@ -62,7 +62,7 @@
   },
   "scripts": {
     "generate-client": "node ./dist/cjs/weaver-client.js generate ./generated/openapi.json --output-path ./generated/client.ts",
-    "generate-client-schema": "node ./dist/cjs/weaver-client.js generate ./generated/openapi.json --types-path ./generated/schema.d.ts --client-path ./generated/client.ts"
+    "generate-client-schema": "node ./dist/cjs/weaver-client.js generate ./generated/openapi.json --output-path ./generated/client.ts --types-path ./generated/schema.d.ts"
   },
   "dependencies": {
     "commander": "15.0.0",

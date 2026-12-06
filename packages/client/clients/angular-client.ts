@@ -1,9 +1,5 @@
 import { FetchResponse, MaybeOptionalInit } from 'openapi-fetch';
-import {
-  HttpMethod,
-  MediaType,
-  PathsWithMethod
-} from 'openapi-typescript-helpers';
+import { HttpMethod, MediaType } from 'openapi-typescript-helpers';
 import { from, Observable } from 'rxjs';
 import {
   BaseClient,
@@ -11,7 +7,11 @@ import {
   ClientResult,
   FetchHandler
 } from './base-client';
-import { ExtendedPaths, InitParam } from './base-client-interface';
+import {
+  ExtendedPaths,
+  InitParam,
+  RequestPaths
+} from './base-client-interface';
 import {
   AccountClient,
   AccountInterface,
@@ -45,7 +45,9 @@ export type PromiseToObservable<T> =
 export type ObservableMethods<T> = {
   [K in keyof T]: T[K] extends (...args: infer A) => infer R
     ? (...args: A) => PromiseToObservable<R>
-    : T[K];
+    : K extends 'raw'
+      ? ObservableMethods<T[K]>
+      : T[K];
 };
 
 export class AngularClient<
@@ -57,7 +59,7 @@ export class AngularClient<
 
   public override sendRequest<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -75,7 +77,7 @@ export class AngularClient<
 
   public override sendRequestRaw<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -91,7 +93,7 @@ export class AngularClient<
 
   protected override customRequest<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>,
+    Path extends RequestPaths<Paths, Method>,
     Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
   >(
     method: Method,
@@ -200,19 +202,27 @@ export class AngularClient<
       (typeof value === 'object' || typeof value === 'function') &&
       typeof (value as any).then === 'function';
 
-    return new Proxy(instance, {
-      get(target, prop, receiver) {
-        const value = Reflect.get(target, prop, receiver);
+    const wrap = (module: object): object =>
+      new Proxy(module, {
+        get(target, prop) {
+          // A getter runs on the module itself, so the raw view of a resource is a view of it, not of its proxy
+          const value = Reflect.get(target, prop, target);
 
-        if (typeof value !== 'function') {
-          return value;
+          if (prop === 'raw' && typeof value === 'object' && value !== null) {
+            return wrap(value);
+          }
+
+          if (typeof value !== 'function') {
+            return value;
+          }
+
+          return (...args: unknown[]) => {
+            const result = value.apply(target, args);
+            return isPromiseLike(result) ? from(result) : result;
+          };
         }
+      });
 
-        return (...args: unknown[]) => {
-          const result = value.apply(target, args);
-          return isPromiseLike(result) ? from(result) : result;
-        };
-      }
-    }) as unknown as R;
+    return wrap(instance) as unknown as R;
   }
 }

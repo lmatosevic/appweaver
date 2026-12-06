@@ -2,9 +2,17 @@ import { FetchOptions } from 'openapi-fetch';
 import { HttpMethod } from 'openapi-typescript-helpers';
 import { BaseClientInterface, InitParam } from '../base-client-interface';
 import { FileContentRange, FileDataResponse } from '../responses';
-import { ClientError } from '../../errors';
+import { ClientError, ClientProblem } from '../../errors';
 
 export type RequestOptions<T = any> = FetchOptions<T>;
+
+/**
+ * The outcome of a raw request, which an error response does not throw: the data of a successful response or the
+ * problem details of a failed one, and the response itself, with its status and headers.
+ */
+export type RawResponse<T> =
+  | { data: T; response: Response; error?: undefined }
+  | { error: ClientProblem; response: Response; data?: undefined };
 
 // A parameter of a header value: its name, and its token or quoted string value
 const PARAMETER = /;\s*([^\s=;]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g;
@@ -45,14 +53,27 @@ function dispositionFileName(header: string | null): string | undefined {
 }
 
 export abstract class BaseModule {
+  /** Whether the requests resolve to their {@link RawResponse} instead of their data, an error response included. */
+  protected readonly rawResponses: boolean = false;
+
   protected constructor(private readonly _client: BaseClientInterface) {}
 
-  /** Sends a request through the client, resolving to the response data or throwing a `ClientError`. */
+  /**
+   * Sends a request through the client, resolving to the response data or throwing a `ClientError`. With
+   * `rawResponses`, it resolves to the {@link RawResponse} instead.
+   */
   protected async sendRequest<Resp = any>(
     method: HttpMethod,
     path: string,
     ...params: InitParam<any>
   ): Promise<Resp> {
+    if (this.rawResponses) {
+      return this._client.sendRequestRawPromise(
+        method,
+        path,
+        ...params
+      ) as Promise<any>;
+    }
     return this._client.sendRequestPromise(method, path, ...params);
   }
 

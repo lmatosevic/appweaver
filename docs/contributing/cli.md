@@ -589,17 +589,18 @@ weaver-client generate <schema-path> [options]
 | Option                     | Description                                                                                  | Default                   |
 |----------------------------|----------------------------------------------------------------------------------------------|---------------------------|
 | `--types-only`             | Generate TypeScript types only, skip client class generation                                 | false                     |
-| `--client-only`            | Generate the client class only, skip TypeScript types generation                             | false                     |
-| `-o, --output-path <path>` | Output path of the client (and of the types with `--types-only`)                             | `./generated/client.ts`   |
-| `--types-path <path>`      | Output path of the types, the output path for a single file                                  | `<output>.types.ts`       |
-| `--client-path <path>`     | Output path for generated client class only                                                  | same as `--output-path`   |
+| `--client-only`            | Generate the client class only, importing the types of `--types-path` (required with it)     | false                     |
+| `-o, --output-path <path>` | Output path of the client and its types, written into one file                               | `./generated/client.ts`   |
+| `--types-path <path>`      | Output path of the types, written into a file of their own the client imports                | same as `--output-path`   |
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
 | `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
 | `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
 
-The client and its types are written to two files by default (`client.ts`, `client.types.ts`), the client re-exporting
-the types. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`; the types
+The client and its types are written into the one file of `--output-path`, the one output of the command. A
+`--types-path` naming another file writes the types there instead, the client importing and re-exporting them, and
+`--client-only` needs it (or `--no-types`), since a client alone has no types to refer to in its own file. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`, which
+`RequestPaths` of the runtime leaves out of the paths `sendRequest` accepts; the types
 of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single, ...>`, `utils/derive-util.ts`);
 a resource client lists its omitted or its used operations (`{ only: [...] }`), whichever is shorter, and the file and
 time series operations of a model without them are left out by `InapplicableOperations` of the runtime.
@@ -615,8 +616,8 @@ weaver-client generate http://localhost:3000/openapi.json --types-only --output-
 
 # Separate output paths with a custom class name
 weaver-client generate ./openapi.json \
+  --output-path ./src/client.ts \
   --types-path ./src/types/api.ts \
-  --client-path ./src/client.ts \
   --client-name CmsApiClient
 ```
 
@@ -661,5 +662,9 @@ const users = await client.user.query({ filter: { enabled: true } });
 | `HealthClient`    | `check`, `ready`                                                                                                                                                       |
 | `FilesClient`     | `public`, `protected`                                                                                                                                                  |
 | `RealtimeClient`  | `subscribe`, `on`, `observe`, `send`, `emit`, `connect`, `disconnect`, `onStateChange`, `onError`                                                                      |
+
+The `raw` of a `ResourceClient` is a view of it (`Object.create`) with `rawResponses` set, which makes
+`BaseModule.sendRequest` resolve to the `{ data, error, response }` of the request instead of its data. `AngularClient`
+wraps the view as it wraps the client, so its operations return observables.
 
 ---

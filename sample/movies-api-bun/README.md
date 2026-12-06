@@ -106,7 +106,7 @@ After changing a model or a route, export the document and generate the client a
 
 ```bash
 bun run openapi           # writes client/openapi.json
-bun run client:generate   # writes client/generated/movies-client.ts
+bun run client:generate   # writes client/generated/movies-client.ts and movies-client.types.ts
 ```
 
 ## Live updates

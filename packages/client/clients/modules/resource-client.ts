@@ -1,4 +1,4 @@
-import { BaseModule, RequestOptions } from './base-module';
+import { BaseModule, RawResponse, RequestOptions } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { FileDataResponse } from '../responses';
 import {
@@ -102,18 +102,39 @@ export type OmittedOperations<Selection extends ResourceOperationSelection> =
       ? Omitted
       : never;
 
-/** A resource client without the operations its selection leaves out or its resource cannot have. */
+/** The operations a resource client is left without: the ones its selection leaves out or its resource cannot have. */
+type LeftOutOperations<
+  Resource extends ResourceType,
+  Selection extends ResourceOperationSelection
+> = OmittedOperations<Selection> | InapplicableOperations<Resource>;
+
+/** A resource client without the operations its selection leaves out or its resource cannot have, raw or not. */
 export type SelectedResourceClient<
   Resource extends ResourceType,
   Selection extends ResourceOperationSelection = []
-> = [OmittedOperations<Selection> | InapplicableOperations<Resource>] extends [
-  never
-]
+> = [LeftOutOperations<Resource, Selection>] extends [never]
   ? ResourceClient<Resource>
   : Omit<
       ResourceClient<Resource>,
-      OmittedOperations<Selection> | InapplicableOperations<Resource>
-    >;
+      LeftOutOperations<Resource, Selection> | 'raw'
+    > & {
+      readonly raw: Omit<
+        RawResourceClient<Resource>,
+        LeftOutOperations<Resource, Selection>
+      >;
+    };
+
+/**
+ * The operations of a resource client, each resolving to its {@link RawResponse} (`{ data, error, response }`)
+ * instead of its data, and not throwing for an error response.
+ */
+export type RawResourceClient<Resource extends ResourceType> = {
+  [K in keyof ResourceInterface]: ResourceClient<Resource>[K] extends (
+    ...args: infer Args
+  ) => Promise<infer Data>
+    ? (...args: Args) => Promise<RawResponse<Data>>
+    : never;
+};
 
 /** The response of a bulk request: the records by default, or the {@link BulkResponse} of a server configured to
  * return only their count (`RESOURCE_BULK_RETURN_RECORDS`, or the `returnRecords` option of the route). */
@@ -135,12 +156,32 @@ export class ResourceClient<Resource extends ResourceType>
   extends BaseModule
   implements ResourceInterface
 {
+  private rawClient?: RawResourceClient<Resource>;
+
   constructor(
     client: BaseClientInterface,
     public readonly basePath: string,
     public readonly methods: ResourceMethods = {}
   ) {
     super(client);
+  }
+
+  /**
+   * The same operations, each resolving to `{ data, error, response }` instead of its data, and not throwing for an
+   * error response. Use it to read the status or the headers of a response, or to handle an error inline.
+   *
+   * @example
+   * const { data, error, response } = await client.post.raw.find(1);
+   * if (error) {
+   *   console.log(response.status, error.code);
+   * }
+   */
+  public get raw(): RawResourceClient<Resource> {
+    // A view of this client, sharing its path and methods, whose requests resolve raw
+    this.rawClient ??= Object.create(this, {
+      rawResponses: { value: true }
+    }) as RawResourceClient<Resource>;
+    return this.rawClient;
   }
 
   /**
@@ -312,6 +353,13 @@ export class ResourceClient<Resource extends ResourceType>
         body: request
       }
     );
+
+    if (this.rawResponses) {
+      const raw: RawResponse<FileDataResponse> = response.ok
+        ? { data: this.toFileResponse(response), response }
+        : { error, response };
+      return raw as any;
+    }
 
     if (error) {
       this.handleError(error, response, {
