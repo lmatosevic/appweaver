@@ -530,12 +530,13 @@ Then:
 - **The account.** A wallet signing with its key is `eip155:<address>`, the same account on every chain. A smart
   contract wallet is `eip155:<chainId>:<address>`, an account of the chain its signature was verified on only: the
   contract at the same address may belong to someone else on another chain.
-- **A wallet linked to no user** fails with `BLOCKCHAIN_WALLET_NOT_LINKED` (401), unless
+- **A wallet linked to no user** fails with `BLOCKCHAIN_WALLET_NOT_LINKED` (404), unless
   `blockchain.auth.registrationEnabled`: then a user is registered with `AuthSource.Wallet`, no password and the
   placeholder address `<address>@wallet.invalid` (`blockchain.auth.emailDomain`), unverified and never delivered to.
   No email address is taken from the request. The `registrationData` of the auth service receives the source and the
   placeholder address, to fill the other fields of the user. A user who already has that placeholder address was not
-  created by the wallet and is never signed in by it.
+  created by the wallet and is never signed in by it. Keep `emailDomain` a domain that receives no mail: whoever reads
+  the mail of that domain could reset the password of these users.
 - **The tokens** are the ones of any sign-in (`AuthService.signIn`): a user with a 2FA method gets the tokens of the
   `twoFactor` scope and passes 2FA, unless the `deviceToken` of a trusted device skips it. A disabled user is refused
   with `AUTH_INVALID_CREDENTIALS`. The source of the session is `wallet` (`currentAuthSource()`).

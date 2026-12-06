@@ -154,8 +154,9 @@ export const blockchainAuthConfig = defineConfig('blockchain.auth', {
   /** Register a user for a wallet linked to none. Off, only the wallets linked to a user sign in. Default:
    * `false`. */
   REGISTRATION_ENABLED: Type.Boolean({ default: false }),
-  /** The domain of the placeholder email address of a user registered by a wallet, `<address>@<domain>`, never
-   * delivered to. Default: `'wallet.invalid'`. */
+  /** The domain of the placeholder email address of a user registered by a wallet, `<address>@<domain>`. It must
+   * receive no mail, since the emails of the account, i.e. a password reset, would go there. Default:
+   * `'wallet.invalid'`. */
   EMAIL_DOMAIN: Type.String({ default: 'wallet.invalid' }),
   /** Accept the signatures of the smart contract wallets (ERC-1271, ERC-6492), verified by a call to the network of
    * the message. Default: `true`. */

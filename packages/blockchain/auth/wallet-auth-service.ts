@@ -510,7 +510,7 @@ export class WalletAuthService {
         OneTimeTokenPurpose.WalletSignIn
       );
     } catch (e) {
-      if (isAppweaverError(e) && e.code === ErrorCode.AuthInvalidToken) {
+      if (isAppweaverError(e) && e.is(ErrorCode.AuthInvalidToken)) {
         throw invalid('nonce', 'The nonce is unknown, used or expired');
       }
       throw e;
@@ -692,8 +692,7 @@ async function chainIdOf(driver: BlockchainDriver): Promise<number> {
 
 function isSignatureError(error: unknown): boolean {
   return (
-    isAppweaverError(error) &&
-    error.code === ErrorCode.BlockchainSignatureInvalid
+    isAppweaverError(error) && error.is(ErrorCode.BlockchainSignatureInvalid)
   );
 }
 

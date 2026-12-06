@@ -856,10 +856,11 @@ export class BlockchainService implements OnInit, IHealthCheck {
     for (const listener of listeners) {
       try {
         const driver = await this._networks.driver(listener.network);
-        driver.supports('events') ||
+        if (!driver.supports('events')) {
           errors.push(
             `The '${driver.network.name}' network of the contract event listener '${listener.name}' does not support events`
           );
+        }
         this._contracts.resolve(listener.contract, driver);
       } catch (error) {
         errors.push(

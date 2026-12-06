@@ -192,7 +192,7 @@ describe('wallet-auth-routes', () => {
           await signed('/auth/wallet/challenge')
         );
 
-        expect(response.statusCode).toBe(401);
+        expect(response.statusCode).toBe(404);
         expect(response.json()).toMatchObject({
           code: 'BLOCKCHAIN_WALLET_NOT_LINKED',
           details: { address: ana }
@@ -416,7 +416,7 @@ describe('wallet-auth-routes', () => {
       test('rejects a wallet that is not linked to the user', async () => {
         const response = await unlink(ana, authHeader(app.auth.add()));
 
-        expect(response.statusCode).toBe(401);
+        expect(response.statusCode).toBe(404);
         expect(response.json().code).toBe('BLOCKCHAIN_WALLET_NOT_LINKED');
       });
 

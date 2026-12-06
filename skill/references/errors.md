@@ -322,7 +322,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `BLOCKCHAIN_TRANSACTION_FAILED`             | 409    | Blockchain transaction failed                   |
 | `BLOCKCHAIN_TRANSACTION_TIMEOUT`            | 504    | Blockchain transaction not confirmed in time    |
 | `BLOCKCHAIN_SIGNATURE_INVALID`              | 401    | Invalid wallet signature                        |
-| `BLOCKCHAIN_WALLET_NOT_LINKED`              | 401    | Wallet not linked to a user                     |
+| `BLOCKCHAIN_WALLET_NOT_LINKED`              | 404    | Wallet not linked to a user                     |
 | `BLOCKCHAIN_WALLET_LINKED`                  | 409    | Wallet linked to another user                   |
 | `BLOCKCHAIN_WALLET_REQUIRED`                | 409    | Wallet is the only sign-in of the user          |
 

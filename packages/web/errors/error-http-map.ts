@@ -571,7 +571,7 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     title: 'Invalid wallet signature'
   },
   [ErrorCode.BlockchainWalletNotLinked]: {
-    status: 401,
+    status: 404,
     title: 'Wallet not linked to a user'
   },
   [ErrorCode.BlockchainWalletLinked]: {
