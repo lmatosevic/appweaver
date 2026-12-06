@@ -550,6 +550,7 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 | `generators/generate-types.ts`  | OpenAPI → TypeScript type definitions                                |
 | `generators/generate-client.ts` | OpenAPI → typed client class                                         |
 | `utils/hoist-util.ts`           | Hoists the schemas a document repeats inline into shared definitions |
+| `utils/paths-util.ts`           | Compacts the generated `paths`, its responses written with helpers   |
 | `utils/enum-util.ts`            | Rewrites the generated enums into constant objects and value unions  |
 | `utils/problem-util.ts`         | Inlines the error codes of every error response, names `ErrorCode`   |
 | `clients/fetch-client.ts`       | `FetchClient` base class with auth/middleware                        |

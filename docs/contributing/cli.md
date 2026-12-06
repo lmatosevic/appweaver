@@ -604,8 +604,11 @@ weaver-client generate <schema-path> [options]
 
 The client and its types are written into the one file of `--output-path`, the one output of the command. A
 `--types-path` naming another file writes the types there instead, the client importing and re-exporting them, and
-`--client-only` needs it (or `--no-types`), since a client alone has no types to refer to in its own file. `paths` holds the custom routes only, the other routes keeping their error codes in `routeErrors`, which
-`RequestPaths` of the runtime leaves out of the paths `sendRequest` accepts; the types
+`--client-only` needs it (or `--no-types`), since a client alone has no types to refer to in its own file. `paths` holds
+every route, compacted by `compactPaths` (`utils/paths-util.ts`): the members typed `never` left out, the responses of
+one media type written with the helpers it declares (`JsonResponse`, `ProblemResponse`, `ContentResponse`,
+`EmptyResponse`, renamed with a `_` for a schema of their name) and the error responses two operations share declared
+once (`ErrorResponses1`, ...), the parameters, the bodies and the arguments printed on one line for Prettier; the types
 of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single, ...>`, `utils/derive-util.ts`);
 a resource client lists its omitted or its used operations (`{ only: [...] }`), whichever is shorter, and the file and
 time series operations of a model without them are left out by `InapplicableOperations` of the runtime.
@@ -668,8 +671,11 @@ const users = await client.user.query({ filter: { enabled: true } });
 | `FilesClient`     | `public`, `protected`                                                                                                                                                  |
 | `RealtimeClient`  | `subscribe`, `on`, `observe`, `send`, `emit`, `connect`, `disconnect`, `onStateChange`, `onError`                                                                      |
 
-The `raw` of a `ResourceClient` is a view of it (`Object.create`) with `rawResponses` set, which makes
-`BaseModule.sendRequest` resolve to the `{ data, error, response }` of the request instead of its data. `AngularClient`
-wraps the view as it wraps the client, so its operations return observables.
+The `raw` of every module client (`BaseModule.rawClient`) is a view of it (`Object.create`) with `rawResponses` set,
+which makes `BaseModule.sendRequest` resolve to the `{ data, error, response }` of the request instead of its data. An
+operation reading the raw response itself (`export`, the downloads of `FilesClient`, the 503 of `HealthClient`) checks
+`rawResponses` to resolve it. `RawModuleClient<Client, Interface>` types the view by the operations of the interface of
+the client, never by its keys, which would hold `raw` itself. `AngularClient` wraps the view as it wraps the client, so
+its operations return observables.
 
 ---

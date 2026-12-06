@@ -191,4 +191,23 @@ describe('two-factor-client', () => {
       expect(stub.lastCall().params.body).toEqual({});
     });
   });
+
+  describe('raw', () => {
+    test('resolves the data and the response of an operation', async () => {
+      const stub = createStubClient({ data: [{ method: 'totp' }] });
+      const twoFactor = new TwoFactorClient<any>(
+        stub.client,
+        '/auth/account/two-factor'
+      );
+
+      const { data, response } = await twoFactor.raw.listMethods();
+
+      expect(data).toEqual([{ method: 'totp' }]);
+      expect(response.status).toBe(200);
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/auth/account/two-factor/methods'
+      });
+    });
+  });
 });

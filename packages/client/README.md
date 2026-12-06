@@ -53,6 +53,11 @@ const posts = await client.post.query({
   filter: { published: true },
   sort: '-createdAt'
 });
+
+// Any route by its path, resolving to the data, the typed error and the response
+const { data, error, response } = await client.sendRequestRaw('get', '/api/posts/{id}', {
+  params: { path: { id: 1 } }
+});
 ```
 
 See the [client reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/client.md) for every generator option and client module.

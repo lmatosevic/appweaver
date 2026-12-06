@@ -81,10 +81,11 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 5. Emits every enum as a constant object plus a type alias of its values, so both the member (`SortDirection.asc`) and
    the plain literal (`'asc'`) are accepted wherever the enum is used. When the types are written to a declaration file
    (`.d.ts`), the constant is declared rather than initialized, since such a file carries no runtime values.
-6. Classifies all API paths into route groups: resources, auth, account, health, files, and custom. `paths` keeps the
-   custom routes only, the module and resource clients typing their requests by their module types; the other routes
-   keep their error codes in `routeErrors`, so `RouteErrorCode` and `isRouteError` type every route, while
-   `sendRequest` and `sendRequestRaw` accept the custom routes only.
+6. Types every route of the API in `paths`, in a compact form: the members typed `never` are left out, a response of
+   one media type is written with a helper (`JsonResponse<T>`, `ProblemResponse<Code>`, `ContentResponse<Media, T>`,
+   `EmptyResponse`), and the error responses the operations share are declared once (`ErrorResponses1`, ...), so
+   `sendRequest`, `sendRequestRaw`, `RouteErrorCode` and `isRouteError` type every route by its path. The routes are
+   then classified into route groups (resources, auth, account, health, files, and custom) for the client class.
 7. Derives the types of a resource that equal another one instead of declaring them again: `Replace` and
    `RelationCreate` as `Create`, `Update` as `Partial<Create>`, `Multiple` as `Single` or `Omit<Single, ...>`, and
    `ExportRequest` as `Pick<QueryRequest, 'filter' | 'sort'>`.
@@ -157,8 +158,8 @@ Running `weaver-client generate` produces the client and its types in one file b
 ### Types
 
 Contains all TypeScript interfaces and type aliases derived from the OpenAPI schema. The key export is the `paths`
-type used to parameterise `FetchClient`, holding the custom routes and the error codes of the other ones
-(`routeErrors`). Module-level types (`AuthModuleType`, `AccountModuleType`, `HealthModuleType`, per-resource
+type used to parameterise `FetchClient`, holding every route of the API: its parameters, its request body, and its
+responses, the error ones narrowed to the error codes the route documents. Module-level types (`AuthModuleType`, `AccountModuleType`, `HealthModuleType`, per-resource
 `*ResourceModuleType`, holding only the kinds of types the resource has) are also exported and consumed by the client
 class.
 
@@ -174,6 +175,41 @@ const sort: PostQuerySort = {
 };
 const posts = await client.post.query({ sort, page: 1, size: 20 });
 ```
+
+The routes of `paths` are written with the helpers the file declares, so each one takes a few lines:
+
+```ts
+export type paths = {
+  '/api/users/{id}': {
+    get: {
+      parameters: { path: { id: number } };
+      responses: { 200: JsonResponse<UserSingle> } & ErrorResponses4;
+    };
+    patch: {
+      parameters: { path: { id: number } };
+      requestBody: { content: { 'application/json': UserUpdate } };
+      responses: { 200: JsonResponse<UserSingle> } & ErrorResponses5;
+    };
+    // ...
+  };
+};
+
+export type ErrorResponses4 = {
+  400: components['responses']['BadRequestError_a06dd6'];
+  404: components['responses']['ResourceNotFoundError'];
+  // ...
+};
+```
+
+| Helper                     | Type of                                                                             |
+|----------------------------|-------------------------------------------------------------------------------------|
+| `JsonResponse<T>`          | A response with a JSON body                                                         |
+| `ProblemResponse<Code>`    | An error response, its `ProblemDetails` narrowed to the error codes of the route    |
+| `ContentResponse<Media, T>`| A response of another media type, i.e. `ContentResponse<'text/csv', string>`        |
+| `EmptyResponse`            | A response without a body, i.e. the redirect of an OAuth2 sign-in                   |
+| `ErrorResponses<N>`        | A set of error responses two operations or more share, by status                    |
+
+A helper takes another name (`JsonResponse_`) in an API declaring a schema of its name.
 
 Enums are generated as a constant object together with a type alias of its values, so the members and the raw literals
 are interchangeable and no import is needed for the literal form:
@@ -296,8 +332,8 @@ const client = new CMSAPIClient(httpClient, {
 client.user.query({ filter: { enabled: true } }).subscribe((users) => {});
 ```
 
-The [raw operations](#raw-responses-raw) of a resource return observables too, emitting `{ data, error, response }`
-(`client.user.raw.find(1).subscribe(({ data, response }) => {})`).
+The [raw operations](#raw-responses-raw) of a resource and of every other module client return observables too,
+emitting `{ data, error, response }` (`client.user.raw.find(1).subscribe(({ data, response }) => {})`).
 
 An error response reaches the `error` callback as a `ClientError`, as with `FetchClient`, not as Angular's
 `HttpErrorResponse`. Only a network error (status 0) is passed on as the `HttpErrorResponse` itself:
@@ -542,7 +578,8 @@ const post = await client.post.find(1, {
 `client.<resource>.raw` holds the same operations, each resolving to `{ data, error, response }` (`RawResponse`)
 instead of its data, and not throwing for an error response. Use it to read the status or the headers of a response,
 or to handle an error inline. Exactly one of `data` and `error` is set, the `error` being the problem details of the
-response. An operation the resource client leaves out is left out of `raw` too.
+response. An operation the resource client leaves out is left out of `raw` too. Every other module client has a `raw`
+of its own, the same way ([module raw responses](#module-raw-responses-raw)).
 
 ```ts
 const { data, error, response } = await client.post.raw.find(1);
@@ -559,6 +596,30 @@ const { data: file } = await client.post.raw.export({ filter: { published: true 
 
 The type arguments of an operation are not passed on: a raw bulk operation is typed as the records or their count
 (`ResourceBulkResponse`), and `raw.fileVersions` as `unknown[]`.
+
+### Module raw responses (`raw`)
+
+`client.auth.raw`, `client.account.raw`, `client.twoFactor.raw`, `client.payments.raw`, `client.health.raw` and
+`client.files.raw` hold the operations of their client, each resolving to its `RawResponse` like the
+[raw operations](#raw-responses-raw) of a resource. The operations the client leaves out are left out of `raw` too.
+
+```ts
+const { data, error, response } = await client.auth.raw.login({ username, password });
+
+if (error) {
+  console.error(response.status, error.code); // 401 'AUTH_INVALID_CREDENTIALS'
+} else {
+  console.log(response.status, data.accessToken);
+}
+
+// A health route answering 503 resolves its status as the data, as `check()` does
+const { data: health, response: checked } = await client.health.raw.check();
+
+// A file resolves as the data, a missing one as the error
+const { data: file, error: missing } = await client.files.raw.public('avatars/1.png');
+```
+
+To send the request of a route by its path instead, use [`sendRequestRaw`](#sendrequestraw), typed by the route.
 
 ### `AuthClient`
 
@@ -862,9 +923,16 @@ Sends a typed request and returns the parsed response body. Throws `ClientError`
 const data = await client.sendRequest('get', '/api/custom-endpoint');
 ```
 
-`sendRequest` and `sendRequestRaw` are typed for the routes `paths` declares whole, the custom ones. The path of a
-module or a resource route (`/api/posts/{id}`) is a type error, since `paths` keeps only its error codes: call its
-module client instead (`client.post.find(1, options)`, or `client.post.raw.find(1)` for the raw response).
+`sendRequest` and `sendRequestRaw` are typed for every route of `paths`, the module and the resource ones included:
+the path is checked, and the parameters, the body, the data and the error are typed by the route. A module client
+calls the same routes with a shorter signature (`client.post.find(1)`, or `client.post.raw.find(1)` for the raw
+response); the path gives the full control of the request, i.e. a query parameter the client does not take.
+
+```ts
+const user = await client.sendRequest('get', '/api/users/{id}', {
+  params: { path: { id: 1 } }
+});
+```
 
 ### `sendRequestRaw`
 
@@ -873,19 +941,23 @@ inspect error details or branch on status codes.
 
 ```ts
 const { data, error, response } = await client.sendRequestRaw(
-  'post',
-  '/api/custom-endpoint',
-  {
-    body: { key: 'value' }
-  }
+  'get',
+  '/api/users/{id}',
+  { params: { path: { id: 1 } } }
 );
 
 if (error) {
-  console.error(`Failed with ${response.status}`);
+  // error: the problem details, `code` typed by the route: 'RESOURCE_NOT_FOUND' | 'RESOURCE_FORBIDDEN' | ...
+  console.error(response.status, error.code, error.detail);
 } else {
-  console.log(data);
+  // data: UserSingle
+  console.log(response.headers.get('ETag'), data.email);
 }
 ```
+
+A file route is read with `parseAs` (`'blob'`, `'stream'`), its body not being JSON. The path of a file route is the
+one of its storage (`'/files/public/{*}'`), its `*` parameter being URL-encoded: `client.files` sends the file path as
+it is.
 
 ### Response parsing (`parseAs`)
 
@@ -969,7 +1041,7 @@ A plain `instanceof` check types `err.code` as `any`. The generated file exports
 | `ErrorCode`                    | Constant and union of every framework and application error code of the API, its keys PascalCase as on the server, i.e. `ErrorCode.ResourceNotFound` |
 | `ApiError`                     | `ClientError<ErrorCode>`                                                                                                                             |
 | `isApiError(err)`              | Narrows a caught error to `ApiError`, so `err.is()` accepts the error codes of the API only                                                          |
-| `RouteErrorCode<Method, Path>` | The error codes a route documents, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`, a module or resource route read from `routeErrors`                 |
+| `RouteErrorCode<Method, Path>` | The error codes a route documents, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`, read from the error responses of the route in `paths`           |
 
 `client.isRouteError(err, method, path)` narrows a caught error further, to the codes of the route the request was sent
 to. It checks the route the error was thrown for, so it is true for the error of a request of that route only (a
@@ -997,10 +1069,11 @@ try {
 
 Every operation types its error responses per status, narrowing the `code` of `ProblemDetails` to the codes the route
 documents, i.e. `code: 'RESOURCE_NOT_FOUND'` for the 404 of a find. The responses the operations share are declared
-once in `components['responses']` (i.e. `ResourceNotFoundError`) and referred to by every operation.
+once in `components['responses']` (i.e. `ResourceNotFoundError: ProblemResponse<'RESOURCE_NOT_FOUND'>`), and the sets
+of them two operations share once more (`ErrorResponses1`, ...).
 
-Use the [raw operations](#raw-responses-raw) of a resource, or `sendRequestRaw` for a custom route, to avoid
-exceptions and handle errors inline:
+Use the [raw operations](#raw-responses-raw) of a module client, or `sendRequestRaw` for any route by its path, to
+avoid exceptions and handle errors inline:
 
 ```ts
 const { data, error, response } = await client.post.raw.find(999);
