@@ -600,7 +600,7 @@ weaver-client generate <schema-path> [options]
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
 | `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
-| `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
+| `--no-comments`            | Generate the types without the descriptions and the constraints of the schema as doc comments | with comments             |
 
 The client and its types are written into the one file of `--output-path`, the one output of the command. A
 `--types-path` naming another file writes the types there instead, the client importing and re-exporting them, and

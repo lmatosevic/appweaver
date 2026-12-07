@@ -115,7 +115,7 @@ export async function generateTypes(
   const compact = compactPaths(
     deduplicateUnionConstituents(ast),
     schemaTitles(schemaObject),
-    !!options.comments
+    options.comments !== false
   );
   let typesContent = `${astToString(compact.ast)}\n${compact.declarations}\n`;
   typesContent = extractSchemaTypes(typesContent, sharedTypes);
@@ -128,7 +128,7 @@ export async function generateTypes(
     resourceNames(schemaObject)
   );
   typesContent = nameErrorCodeEnum(typesContent);
-  if (!options.comments) {
+  if (options.comments === false) {
     typesContent = removeComments(typesContent);
   }
   return rewriteEnumsAsObjects(typesContent, options.declaration);
@@ -895,7 +895,7 @@ function resourceNames(schema: OpenAPI3): string[] {
   return config?.resourcePaths?.map((rp) => rp.name) ?? [];
 }
 
-/** Removes the doc comments of the generated types, opt-in with the `comments` option. */
+/** Removes the doc comments of the generated types, when the `comments` option is false. */
 function removeComments(content: string): string {
   return content.replace(/^[ \t]*\/\*\*(?:(?!\*\/)[\s\S])*\*\/[ \t]*\n?/gm, '');
 }

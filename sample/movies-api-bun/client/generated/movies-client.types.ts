@@ -2,9 +2,14 @@
 
 export type paths = {
   '/auth/login': {
+    /**
+     * Login identity
+     * @description Login identity
+     */
     post: {
       requestBody: { content: { 'application/json': LoginRequest } };
       responses: {
+        /** @description Default Response */
         200: JsonResponse<AuthenticationResponse>;
         400: components['responses']['BadRequestError_a06dd6'];
         401: components['responses']['AuthInvalidCredentialsError'];
@@ -16,13 +21,25 @@ export type paths = {
     };
   };
   '/auth/logout': {
+    /**
+     * Logout identity
+     * @description Logout identity
+     */
     post: {
-      responses: { 200: JsonResponse<LogoutResponse> } & ErrorResponses1;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<LogoutResponse>;
+      } & ErrorResponses1;
     };
   };
   '/auth/refresh': {
+    /**
+     * Refresh identity token
+     * @description Refresh identity token. A refresh token is used once: using it again, besides a concurrent refresh within 15 seconds, signs the user out of every session. The tokens have the scope a sign-in would have: a user who has to pass 2FA or to enrol a method gets the tokens of that scope
+     */
     post: {
       responses: {
+        /** @description Default Response */
         200: JsonResponse<AuthenticationResponse>;
         400: components['responses']['BadRequestError_a06dd6'];
         401: components['responses']['UnauthorizedError_02408c'];
@@ -34,9 +51,14 @@ export type paths = {
     };
   };
   '/auth/change-password': {
+    /**
+     * Change identity password
+     * @description Change identity password
+     */
     post: {
       requestBody: { content: { 'application/json': ChangePasswordRequest } };
       responses: {
+        /** @description Default Response */
         200: JsonResponse<AuthenticationResponse>;
         400: components['responses']['BadRequestError_5b01e0'];
         401: components['responses']['UnauthorizedError_e72428'];
@@ -48,315 +70,656 @@ export type paths = {
     };
   };
   '/auth/me': {
+    /**
+     * Return currently authenticated identity
+     * @description Return currently authenticated identity
+     */
     get: {
-      responses: { 200: JsonResponse<UserSingle> } & ErrorResponses1;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserSingle>;
+      } & ErrorResponses1;
     };
   };
   '/health/check': {
+    /**
+     * Health check status
+     * @description Health check status
+     */
     get: {
       responses: {
+        /** @description Default Response */
         200: JsonResponse<HealthCheckResponse>;
         400: components['responses']['BadRequestError_a06dd6'];
         401: components['responses']['UnauthorizedError_e72428'];
         403: components['responses']['ForbiddenError_4e336d'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        /** @description Default Response */
         503: JsonResponse<HealthCheckResponse>;
       };
     };
   };
   '/health/ready': {
+    /**
+     * Application ready status
+     * @description Application ready status, responding with 503 while not ready
+     */
     get: {
       responses: {
+        /** @description Default Response */
         200: JsonResponse<HealthReadyResponse>;
         400: components['responses']['BadRequestError_a06dd6'];
         429: components['responses']['RateLimitedError'];
         500: components['responses']['InternalError'];
+        /** @description Default Response */
         503: JsonResponse<HealthReadyResponse>;
       };
     };
   };
   '/files/public/{*}': {
+    /**
+     * Fetch public files
+     * @description Fetch public files
+     */
     get: {
       parameters: { header?: { Range?: string }; path: { '*': string } };
       responses: {
+        /** @description Binary file content */
         200: ContentResponse<'application/octet-stream', string>;
+        /** @description Binary partial file content */
         206: ContentResponse<'application/octet-stream', string>;
       } & ErrorResponses2;
     };
   };
   '/files/protected/{*}': {
+    /**
+     * Fetch protected files
+     * @description Fetch protected files
+     */
     get: {
       parameters: { header?: { Range?: string }; path: { '*': string } };
       responses: {
+        /** @description Binary file content */
         200: ContentResponse<'application/octet-stream', string>;
+        /** @description Binary partial file content */
         206: ContentResponse<'application/octet-stream', string>;
       } & ErrorResponses2;
     };
   };
   '/api/': {
+    /**
+     * Application info
+     * @description Application info
+     */
     get: {
-      responses: { 200: JsonResponse<InfoResponse> } & ErrorResponses3;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<InfoResponse>;
+      } & ErrorResponses3;
     };
   };
   '/api/credits/{id}': {
+    /**
+     * Find credit data
+     * @description Find credit data
+     */
     get: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<CreditSingle> } & ErrorResponses4;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<CreditSingle>;
+      } & ErrorResponses4;
     };
+    /**
+     * Replace credit data
+     * @description Replace credit data as a whole. The fields left out are reset to their default value, or to null, while the optional relations left out stay untouched
+     */
     put: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': CreditReplace } };
-      responses: { 200: JsonResponse<CreditSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<CreditSingle>;
+      } & ErrorResponses5;
     };
+    /**
+     * Delete credit data
+     * @description Delete credit data
+     */
     delete: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<CreditSingle> } & ErrorResponses6;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<CreditSingle>;
+      } & ErrorResponses6;
     };
+    /**
+     * Update credit data
+     * @description Update the given fields of credit data
+     */
     patch: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': CreditUpdate } };
-      responses: { 200: JsonResponse<CreditSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<CreditSingle>;
+      } & ErrorResponses5;
     };
   };
   '/api/credits/query': {
+    /**
+     * Query credit data
+     * @description Query credit data
+     */
     post: {
       requestBody: { content: { 'application/json': CreditQueryRequest } };
-      responses: { 200: JsonResponse<CreditQueryResponse> } & ErrorResponses7;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<CreditQueryResponse>;
+      } & ErrorResponses7;
     };
   };
   '/api/credits': {
+    /**
+     * Create credit data
+     * @description Create credit data
+     */
     post: {
       requestBody: { content: { 'application/json': CreditCreate } };
-      responses: { 201: JsonResponse<CreditSingle> } & ErrorResponses8;
+      responses: {
+        /** @description Default Response */
+        201: JsonResponse<CreditSingle>;
+      } & ErrorResponses8;
     };
   };
   '/api/genres/{id}': {
+    /**
+     * Find genre data
+     * @description Find genre data
+     */
     get: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<GenreSingle> } & ErrorResponses4;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<GenreSingle>;
+      } & ErrorResponses4;
     };
+    /**
+     * Replace genre data
+     * @description Replace genre data as a whole. The fields left out are reset to their default value, or to null, while the optional relations left out stay untouched
+     */
     put: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': GenreReplace } };
-      responses: { 200: JsonResponse<GenreSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<GenreSingle>;
+      } & ErrorResponses5;
     };
+    /**
+     * Delete genre data
+     * @description Delete genre data
+     */
     delete: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<GenreSingle> } & ErrorResponses6;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<GenreSingle>;
+      } & ErrorResponses6;
     };
+    /**
+     * Update genre data
+     * @description Update the given fields of genre data
+     */
     patch: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': GenreUpdate } };
-      responses: { 200: JsonResponse<GenreSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<GenreSingle>;
+      } & ErrorResponses5;
     };
   };
   '/api/genres/query': {
+    /**
+     * Query genre data
+     * @description Query genre data
+     */
     post: {
       requestBody: { content: { 'application/json': GenreQueryRequest } };
-      responses: { 200: JsonResponse<GenreQueryResponse> } & ErrorResponses7;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<GenreQueryResponse>;
+      } & ErrorResponses7;
     };
   };
   '/api/genres': {
+    /**
+     * Create genre data
+     * @description Create genre data
+     */
     post: {
       requestBody: { content: { 'application/json': GenreCreate } };
-      responses: { 201: JsonResponse<GenreSingle> } & ErrorResponses8;
+      responses: {
+        /** @description Default Response */
+        201: JsonResponse<GenreSingle>;
+      } & ErrorResponses8;
     };
   };
   '/api/movies/{id}': {
+    /**
+     * Find movie data
+     * @description Find movie data
+     */
     get: {
       parameters: { path: { id: string } };
-      responses: { 200: JsonResponse<MovieSingle> } & ErrorResponses4;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<MovieSingle>;
+      } & ErrorResponses4;
     };
+    /**
+     * Replace movie data
+     * @description Replace movie data as a whole. The fields left out are reset to their default value, or to null, while the optional relations left out stay untouched
+     */
     put: {
       parameters: { path: { id: string } };
       requestBody: { content: { 'application/json': MovieReplace } };
-      responses: { 200: JsonResponse<MovieSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<MovieSingle>;
+      } & ErrorResponses5;
     };
+    /**
+     * Delete movie data
+     * @description Delete movie data
+     */
     delete: {
       parameters: { path: { id: string } };
-      responses: { 200: JsonResponse<MovieSingle> } & ErrorResponses6;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<MovieSingle>;
+      } & ErrorResponses6;
     };
+    /**
+     * Update movie data
+     * @description Update the given fields of movie data
+     */
     patch: {
       parameters: { path: { id: string } };
       requestBody: { content: { 'application/json': MovieUpdate } };
-      responses: { 200: JsonResponse<MovieSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<MovieSingle>;
+      } & ErrorResponses5;
     };
   };
   '/api/movies/query': {
+    /**
+     * Query movie data
+     * @description Query movie data
+     */
     post: {
       requestBody: { content: { 'application/json': MovieQueryRequest } };
-      responses: { 200: JsonResponse<MovieQueryResponse> } & ErrorResponses7;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<MovieQueryResponse>;
+      } & ErrorResponses7;
     };
   };
   '/api/movies/aggregate': {
+    /**
+     * Aggregate movie data
+     * @description Aggregate movie data
+     */
     post: {
       requestBody: { content: { 'application/json': MovieAggregateRequest } };
       responses: {
+        /** @description Default Response */
         200: JsonResponse<MovieAggregateResponse>;
       } & ErrorResponses9;
     };
   };
   '/api/movies': {
+    /**
+     * Create movie data
+     * @description Create movie data
+     */
     post: {
       requestBody: { content: { 'application/json': MovieCreate } };
-      responses: { 201: JsonResponse<MovieSingle> } & ErrorResponses8;
+      responses: {
+        /** @description Default Response */
+        201: JsonResponse<MovieSingle>;
+      } & ErrorResponses8;
     };
   };
   '/api/movies/export': {
+    /**
+     * Export movie data
+     * @description Export movie data
+     */
     post: {
       requestBody: { content: { 'application/json': MovieExportRequest } };
       responses: {
+        /** @description Default Response */
         200: ContentResponse<'text/csv', string>;
       } & ErrorResponses10;
     };
   };
   '/api/movies/{id}/files': {
+    /**
+     * Upload movie files
+     * @description Upload movie files. With file versions, a text part `<field>:replace` holding the name of a current file makes the next file of the field its new version, and a file of a single file field always replaces the current one as its new version
+     */
     post: {
       parameters: { path: { id: string } };
       requestBody: { content: { 'multipart/form-data': MovieFileUpload } };
-      responses: { 200: JsonResponse<MovieFiles> } & ErrorResponses11;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<MovieFiles>;
+      } & ErrorResponses11;
     };
   };
   '/api/movies/{id}/delete-files': {
+    /**
+     * Delete movie files
+     * @description Delete movie files
+     */
     post: {
       parameters: { path: { id: string } };
       requestBody: { content: { 'application/json': MovieFileDelete } };
-      responses: { 200: JsonResponse<MovieFiles> } & ErrorResponses12;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<MovieFiles>;
+      } & ErrorResponses12;
     };
   };
   '/api/people/{id}': {
+    /**
+     * Find person data
+     * @description Find person data
+     */
     get: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<PersonSingle> } & ErrorResponses4;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<PersonSingle>;
+      } & ErrorResponses4;
     };
+    /**
+     * Replace person data
+     * @description Replace person data as a whole. The fields left out are reset to their default value, or to null, while the optional relations left out stay untouched
+     */
     put: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': PersonReplace } };
-      responses: { 200: JsonResponse<PersonSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<PersonSingle>;
+      } & ErrorResponses5;
     };
+    /**
+     * Delete person data
+     * @description Delete person data
+     */
     delete: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<PersonSingle> } & ErrorResponses6;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<PersonSingle>;
+      } & ErrorResponses6;
     };
+    /**
+     * Update person data
+     * @description Update the given fields of person data
+     */
     patch: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': PersonUpdate } };
-      responses: { 200: JsonResponse<PersonSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<PersonSingle>;
+      } & ErrorResponses5;
     };
   };
   '/api/people/query': {
+    /**
+     * Query person data
+     * @description Query person data
+     */
     post: {
       requestBody: { content: { 'application/json': PersonQueryRequest } };
-      responses: { 200: JsonResponse<PersonQueryResponse> } & ErrorResponses7;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<PersonQueryResponse>;
+      } & ErrorResponses7;
     };
   };
   '/api/people': {
+    /**
+     * Create person data
+     * @description Create person data
+     */
     post: {
       requestBody: { content: { 'application/json': PersonCreate } };
-      responses: { 201: JsonResponse<PersonSingle> } & ErrorResponses8;
+      responses: {
+        /** @description Default Response */
+        201: JsonResponse<PersonSingle>;
+      } & ErrorResponses8;
     };
   };
   '/api/people/export': {
+    /**
+     * Export person data
+     * @description Export person data
+     */
     post: {
       requestBody: { content: { 'application/json': PersonExportRequest } };
       responses: {
+        /** @description Default Response */
         200: ContentResponse<'text/csv', string>;
       } & ErrorResponses10;
     };
   };
   '/api/people/{id}/files': {
+    /**
+     * Upload person files
+     * @description Upload person files. With file versions, a text part `<field>:replace` holding the name of a current file makes the next file of the field its new version, and a file of a single file field always replaces the current one as its new version
+     */
     post: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'multipart/form-data': PersonFileUpload } };
-      responses: { 200: JsonResponse<PersonFiles> } & ErrorResponses11;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<PersonFiles>;
+      } & ErrorResponses11;
     };
   };
   '/api/people/{id}/delete-files': {
+    /**
+     * Delete person files
+     * @description Delete person files
+     */
     post: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': PersonFileDelete } };
-      responses: { 200: JsonResponse<PersonFiles> } & ErrorResponses12;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<PersonFiles>;
+      } & ErrorResponses12;
     };
   };
   '/api/reviews/{id}': {
+    /**
+     * Find review data
+     * @description Find review data
+     */
     get: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<ReviewSingle> } & ErrorResponses4;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<ReviewSingle>;
+      } & ErrorResponses4;
     };
+    /**
+     * Replace review data
+     * @description Replace review data as a whole. The fields left out are reset to their default value, or to null, while the optional relations left out stay untouched
+     */
     put: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': ReviewReplace } };
-      responses: { 200: JsonResponse<ReviewSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<ReviewSingle>;
+      } & ErrorResponses5;
     };
+    /**
+     * Delete review data
+     * @description Delete review data
+     */
     delete: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<ReviewSingle> } & ErrorResponses6;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<ReviewSingle>;
+      } & ErrorResponses6;
     };
+    /**
+     * Update review data
+     * @description Update the given fields of review data
+     */
     patch: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': ReviewUpdate } };
-      responses: { 200: JsonResponse<ReviewSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<ReviewSingle>;
+      } & ErrorResponses5;
     };
   };
   '/api/reviews/query': {
+    /**
+     * Query review data
+     * @description Query review data
+     */
     post: {
       requestBody: { content: { 'application/json': ReviewQueryRequest } };
-      responses: { 200: JsonResponse<ReviewQueryResponse> } & ErrorResponses7;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<ReviewQueryResponse>;
+      } & ErrorResponses7;
     };
   };
   '/api/reviews/aggregate': {
+    /**
+     * Aggregate review data
+     * @description Aggregate review data
+     */
     post: {
       requestBody: { content: { 'application/json': ReviewAggregateRequest } };
       responses: {
+        /** @description Default Response */
         200: JsonResponse<ReviewAggregateResponse>;
       } & ErrorResponses9;
     };
   };
   '/api/reviews': {
+    /**
+     * Create review data
+     * @description Create review data
+     */
     post: {
       requestBody: { content: { 'application/json': ReviewCreate } };
-      responses: { 201: JsonResponse<ReviewSingle> } & ErrorResponses8;
+      responses: {
+        /** @description Default Response */
+        201: JsonResponse<ReviewSingle>;
+      } & ErrorResponses8;
     };
   };
   '/api/reviews/export': {
+    /**
+     * Export review data
+     * @description Export review data
+     */
     post: {
       requestBody: { content: { 'application/json': ReviewExportRequest } };
       responses: {
+        /** @description Default Response */
         200: ContentResponse<'text/csv', string>;
       } & ErrorResponses10;
     };
   };
   '/api/users/{id}': {
+    /**
+     * Find user data
+     * @description Find user data
+     */
     get: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<UserSingle> } & ErrorResponses13;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserSingle>;
+      } & ErrorResponses13;
     };
+    /**
+     * Replace user data
+     * @description Replace user data as a whole. The fields left out are reset to their default value, or to null, while the optional relations left out stay untouched
+     */
     put: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': UserReplace } };
-      responses: { 200: JsonResponse<UserSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserSingle>;
+      } & ErrorResponses5;
     };
+    /**
+     * Delete user data
+     * @description Delete user data
+     */
     delete: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<UserSingle> } & ErrorResponses6;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserSingle>;
+      } & ErrorResponses6;
     };
+    /**
+     * Update user data
+     * @description Update the given fields of user data
+     */
     patch: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': UserUpdate } };
-      responses: { 200: JsonResponse<UserSingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserSingle>;
+      } & ErrorResponses5;
     };
   };
   '/api/users/query': {
+    /**
+     * Query user data
+     * @description Query user data
+     */
     post: {
       requestBody: { content: { 'application/json': UserQueryRequest } };
-      responses: { 200: JsonResponse<UserQueryResponse> } & ErrorResponses14;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserQueryResponse>;
+      } & ErrorResponses14;
     };
   };
   '/api/users/aggregate': {
+    /**
+     * Aggregate user data
+     * @description Aggregate user data
+     */
     post: {
       requestBody: { content: { 'application/json': UserAggregateRequest } };
       responses: {
+        /** @description Default Response */
         200: JsonResponse<UserAggregateResponse>;
         400: components['responses']['BadRequestError_17bf98'];
         401: components['responses']['UnauthorizedError_e72428'];
@@ -368,96 +731,209 @@ export type paths = {
     };
   };
   '/api/users': {
+    /**
+     * Create user data
+     * @description Create user data
+     */
     post: {
       requestBody: { content: { 'application/json': UserCreate } };
-      responses: { 201: JsonResponse<UserSingle> } & ErrorResponses8;
+      responses: {
+        /** @description Default Response */
+        201: JsonResponse<UserSingle>;
+      } & ErrorResponses8;
     };
   };
   '/api/users/{id}/files': {
+    /**
+     * Upload user files
+     * @description Upload user files. With file versions, a text part `<field>:replace` holding the name of a current file makes the next file of the field its new version, and a file of a single file field always replaces the current one as its new version
+     */
     post: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'multipart/form-data': UserFileUpload } };
-      responses: { 200: JsonResponse<UserFiles> } & ErrorResponses11;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserFiles>;
+      } & ErrorResponses11;
     };
   };
   '/api/users/{id}/delete-files': {
+    /**
+     * Delete user files
+     * @description Delete user files
+     */
     post: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': UserFileDelete } };
-      responses: { 200: JsonResponse<UserFiles> } & ErrorResponses12;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<UserFiles>;
+      } & ErrorResponses12;
     };
   };
   '/api/watchlist/{id}': {
+    /**
+     * Find watchlist entry data
+     * @description Find watchlist entry data
+     */
     get: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<WatchlistEntrySingle> } & ErrorResponses13;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<WatchlistEntrySingle>;
+      } & ErrorResponses13;
     };
+    /**
+     * Replace watchlist entry data
+     * @description Replace watchlist entry data as a whole. The fields left out are reset to their default value, or to null, while the optional relations left out stay untouched
+     */
     put: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': WatchlistEntryReplace } };
-      responses: { 200: JsonResponse<WatchlistEntrySingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<WatchlistEntrySingle>;
+      } & ErrorResponses5;
     };
+    /**
+     * Delete watchlist entry data
+     * @description Delete watchlist entry data
+     */
     delete: {
       parameters: { path: { id: number } };
-      responses: { 200: JsonResponse<WatchlistEntrySingle> } & ErrorResponses6;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<WatchlistEntrySingle>;
+      } & ErrorResponses6;
     };
+    /**
+     * Update watchlist entry data
+     * @description Update the given fields of watchlist entry data
+     */
     patch: {
       parameters: { path: { id: number } };
       requestBody: { content: { 'application/json': WatchlistEntryUpdate } };
-      responses: { 200: JsonResponse<WatchlistEntrySingle> } & ErrorResponses5;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<WatchlistEntrySingle>;
+      } & ErrorResponses5;
     };
   };
   '/api/watchlist/query': {
+    /**
+     * Query watchlist entry data
+     * @description Query watchlist entry data
+     */
     post: {
       requestBody: {
         content: { 'application/json': WatchlistEntryQueryRequest };
       };
       responses: {
+        /** @description Default Response */
         200: JsonResponse<WatchlistEntryQueryResponse>;
       } & ErrorResponses14;
     };
   };
   '/api/watchlist': {
+    /**
+     * Create watchlist entry data
+     * @description Create watchlist entry data
+     */
     post: {
       requestBody: { content: { 'application/json': WatchlistEntryCreate } };
-      responses: { 201: JsonResponse<WatchlistEntrySingle> } & ErrorResponses8;
+      responses: {
+        /** @description Default Response */
+        201: JsonResponse<WatchlistEntrySingle>;
+      } & ErrorResponses8;
     };
   };
   '/api/realtime/ticket': {
+    /**
+     * Issue a realtime ticket
+     * @description Issues a short-lived ticket opening one realtime connection as the authenticated user, since a browser cannot send the credentials with an `EventSource` or a `WebSocket`.
+     */
     post: {
       responses: {
-        200: JsonResponse<{ ticket: string; expiresIn: number }>;
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              /** @description The ticket, used once */
+              ticket: string;
+              /** @description The milliseconds the ticket is valid for */
+              expiresIn: number;
+            };
+          };
+        };
       } & ErrorResponses1;
     };
   };
   '/api/realtime/actions/{name}': {
+    /**
+     * Call a realtime action
+     * @description Calls an action of the realtime connections with the payload of the body, answering with its result, or with 202 at once for `ack=false`. A streaming action answers a request accepting `text/event-stream` with the Server-Sent Events of its stream, ending with its result. The credentials are optional: a call without them is anonymous, allowed for a public action with `realtime.anonymousEnabled`.
+     */
     post: {
-      parameters: { query?: { ack?: boolean }; path: { name: string } };
+      parameters: {
+        query?: {
+          /** @description Wait for the result, `false` to answer with 202 at once (fire-and-forget) */
+          ack?: boolean;
+        };
+        path: {
+          name: string;
+        };
+      };
       requestBody: { content: { 'application/json': unknown } };
       responses: {
+        /** @description The result, or the stream of a streaming action */
         200: {
-          headers: { [name: string]: unknown };
+          headers: {
+            [name: string]: unknown;
+          };
           content: {
-            'application/json': { result: unknown };
+            'application/json': {
+              result: unknown;
+            };
             'text/event-stream': string;
           };
         };
+        /** @description Default Response */
         202: EmptyResponse;
       } & ErrorResponses3;
     };
   };
   '/api/realtime/events': {
+    /**
+     * Open a realtime event stream
+     * @description Opens a Server-Sent Events stream with the subscriptions of the query, every message being the JSON data of an event. The subscriptions change by opening a new stream.
+     */
     get: {
-      parameters: { query?: { ticket?: string; subscriptions?: string } };
+      parameters: {
+        query?: {
+          /** @description The ticket of `POST /ticket` */
+          ticket?: string;
+          /** @description The subscriptions of the stream, a JSON array of `{ id, channel, params?, filter? }` */
+          subscriptions?: string;
+        };
+      };
       responses: {
+        /** @description The event stream */
         200: ContentResponse<'text/event-stream', string>;
       } & ErrorResponses3;
     };
   };
   '/api/movies/{id}/similar': {
+    /**
+     * Movies similar to the given one
+     * @description The movies sharing the most genres with it, the better rated first.
+     */
     get: {
       parameters: { query: { limit: number }; path: { id: string } };
       responses: {
+        /** @description Default Response */
         200: JsonResponse<{ items: MovieMultiple[] }>;
         400: components['responses']['BadRequestError_a06dd6'];
         404: components['responses']['ResourceNotFoundError'];
@@ -468,148 +944,367 @@ export type paths = {
     };
   };
   '/api/movies/trending/refresh': {
+    /**
+     * Recompute the trending scores now
+     * @description Runs the nightly job right away. Sort the movies by -trendingScore to read the result.
+     */
     post: {
-      responses: { 200: JsonResponse<{ updated: number }> } & ErrorResponses1;
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<{ updated: number }>;
+      } & ErrorResponses1;
     };
   };
 };
 export type webhooks = Record<string, never>;
 export type components = {
   schemas: {
+    /**
+     * AggregateDateOperators
+     * @description Aggregation operators applicable to a date field
+     */
     'def-238': AggregateDateOperators;
+    /**
+     * AggregateNumericOperators
+     * @description Aggregation operators applicable to a numeric field
+     */
     'def-237': AggregateNumericOperators;
+    /** AuthenticationResponse */
     'def-181': AuthenticationResponse;
+    /** ChangePasswordRequest */
     'def-184': ChangePasswordRequest;
+    /** CreditCreate */
     'def-4': CreditCreate;
+    /** CreditMultiple */
     'def-2': CreditMultiple;
+    /**
+     * CreditQueryFilter
+     * @description Query filter for the Credit resource
+     */
     'def-213': CreditQueryFilter;
+    /** CreditQueryRequest */
     'def-252': CreditQueryRequest;
+    /** CreditQueryResponse */
     'def-251': CreditQueryResponse;
+    /**
+     * CreditQuerySort
+     * @description Query sort for the Credit resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-225': CreditQuerySort;
+    /** CreditReplace */
     'def-6': CreditReplace;
+    /** CreditSingle */
     'def-1': CreditSingle;
+    /** CreditUpdate */
     'def-5': CreditUpdate;
+    /**
+     * FileQueryFilter
+     * @description Query filter for the File resource
+     */
     'def-224': FileQueryFilter;
+    /**
+     * FileQuerySort
+     * @description Query sort for the File resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-236': FileQuerySort;
+    /** FileSingle */
     'def-166': FileSingle;
+    /** GenreCreate */
     'def-19': GenreCreate;
+    /** GenreMultiple */
     'def-17': GenreMultiple;
+    /**
+     * GenreQueryFilter
+     * @description Query filter for the Genre resource
+     */
     'def-214': GenreQueryFilter;
+    /** GenreQueryRequest */
     'def-257': GenreQueryRequest;
+    /** GenreQueryResponse */
     'def-256': GenreQueryResponse;
+    /**
+     * GenreQuerySort
+     * @description Query sort for the Genre resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-226': GenreQuerySort;
+    /** GenreRelationCreate */
     'def-22': GenreRelationCreate;
+    /** GenreReplace */
     'def-21': GenreReplace;
+    /** GenreSingle */
     'def-16': GenreSingle;
+    /** GenreUpdate */
     'def-20': GenreUpdate;
+    /** HealthCheckResponse */
     'def-210': HealthCheckResponse;
+    /** HealthCheckResult */
     'def-209': HealthCheckResult;
+    /** HealthReadyResponse */
     'def-186': HealthReadyResponse;
+    /** InfoResponse */
     'def-208': InfoResponse;
+    /** LoginRequest */
     'def-182': LoginRequest;
+    /** LogoutResponse */
     'def-183': LogoutResponse;
+    /** MovieAggregateRequest */
     'def-264': MovieAggregateRequest;
+    /** MovieAggregateResponse */
     'def-263': MovieAggregateResponse;
+    /**
+     * MovieAggregateSelect
+     * @description Aggregate selection for the Movie resource, holding the operators to apply per aggregated field
+     */
     'def-241': MovieAggregateSelect;
+    /** MovieCreate */
     'def-34': MovieCreate;
+    /** MovieExportRequest */
     'def-265': MovieExportRequest;
+    /** MovieFileDelete */
     'def-43': MovieFileDelete;
+    /** MovieFiles */
     'def-41': MovieFiles;
+    /** MovieFileUpload */
     'def-42': MovieFileUpload;
+    /** MovieMultiple */
     'def-32': MovieMultiple;
+    /**
+     * MovieQueryFilter
+     * @description Query filter for the Movie resource
+     */
     'def-215': MovieQueryFilter;
+    /** MovieQueryRequest */
     'def-262': MovieQueryRequest;
+    /** MovieQueryResponse */
     'def-261': MovieQueryResponse;
+    /**
+     * MovieQuerySort
+     * @description Query sort for the Movie resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-227': MovieQuerySort;
+    /** MovieReplace */
     'def-36': MovieReplace;
+    /** MovieSingle */
     'def-31': MovieSingle;
+    /** MovieUpdate */
     'def-35': MovieUpdate;
+    /**
+     * PermissionQueryFilter
+     * @description Query filter for the Permission resource
+     */
     'def-222': PermissionQueryFilter;
+    /** PermissionSingle */
     'def-136': PermissionSingle;
+    /** PersonCreate */
     'def-49': PersonCreate;
+    /** PersonExportRequest */
     'def-270': PersonExportRequest;
+    /** PersonFileDelete */
     'def-58': PersonFileDelete;
+    /** PersonFiles */
     'def-56': PersonFiles;
+    /** PersonFileUpload */
     'def-57': PersonFileUpload;
+    /** PersonMultiple */
     'def-47': PersonMultiple;
+    /**
+     * PersonQueryFilter
+     * @description Query filter for the Person resource
+     */
     'def-216': PersonQueryFilter;
+    /** PersonQueryRequest */
     'def-267': PersonQueryRequest;
+    /** PersonQueryResponse */
     'def-266': PersonQueryResponse;
+    /**
+     * PersonQuerySort
+     * @description Query sort for the Person resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-228': PersonQuerySort;
+    /** PersonReplace */
     'def-51': PersonReplace;
+    /** PersonSingle */
     'def-46': PersonSingle;
+    /** PersonUpdate */
     'def-50': PersonUpdate;
+    /** ProblemDetails */
     'def-180': ProblemDetails;
+    /**
+     * QueryCondition
+     * @description Field condition object combining comparison operators on a single field
+     */
     'def-211': QueryCondition;
+    /** ReviewAggregateRequest */
     'def-274': ReviewAggregateRequest;
+    /** ReviewAggregateResponse */
     'def-273': ReviewAggregateResponse;
+    /**
+     * ReviewAggregateSelect
+     * @description Aggregate selection for the Review resource, holding the operators to apply per aggregated field
+     */
     'def-243': ReviewAggregateSelect;
+    /** ReviewCreate */
     'def-64': ReviewCreate;
+    /** ReviewExportRequest */
     'def-275': ReviewExportRequest;
+    /** ReviewMultiple */
     'def-62': ReviewMultiple;
+    /**
+     * ReviewQueryFilter
+     * @description Query filter for the Review resource
+     */
     'def-217': ReviewQueryFilter;
+    /** ReviewQueryRequest */
     'def-272': ReviewQueryRequest;
+    /** ReviewQueryResponse */
     'def-271': ReviewQueryResponse;
+    /**
+     * ReviewQuerySort
+     * @description Query sort for the Review resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-229': ReviewQuerySort;
+    /** ReviewReplace */
     'def-66': ReviewReplace;
+    /** ReviewSingle */
     'def-61': ReviewSingle;
+    /** ReviewUpdate */
     'def-65': ReviewUpdate;
+    /**
+     * RoleQueryFilter
+     * @description Query filter for the Role resource
+     */
     'def-221': RoleQueryFilter;
+    /** RoleSingle */
     'def-121': RoleSingle;
+    /** UserAggregateRequest */
     'def-279': UserAggregateRequest;
+    /** UserAggregateResponse */
     'def-278': UserAggregateResponse;
+    /**
+     * UserAggregateSelect
+     * @description Aggregate selection for the User resource, holding the operators to apply per aggregated field
+     */
     'def-244': UserAggregateSelect;
+    /** UserCreate */
     'def-79': UserCreate;
+    /** UserFileDelete */
     'def-88': UserFileDelete;
+    /** UserFiles */
     'def-86': UserFiles;
+    /** UserFileUpload */
     'def-87': UserFileUpload;
+    /** UserMultiple */
     'def-77': UserMultiple;
+    /**
+     * UserQueryFilter
+     * @description Query filter for the User resource
+     */
     'def-218': UserQueryFilter;
+    /** UserQueryRequest */
     'def-277': UserQueryRequest;
+    /** UserQueryResponse */
     'def-276': UserQueryResponse;
+    /**
+     * UserQuerySort
+     * @description Query sort for the User resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-230': UserQuerySort;
+    /** UserReplace */
     'def-81': UserReplace;
+    /** UserSingle */
     'def-76': UserSingle;
+    /** UserUpdate */
     'def-80': UserUpdate;
+    /** WatchlistEntryCreate */
     'def-94': WatchlistEntryCreate;
+    /** WatchlistEntryMultiple */
     'def-92': WatchlistEntryMultiple;
+    /**
+     * WatchlistEntryQueryFilter
+     * @description Query filter for the WatchlistEntry resource
+     */
     'def-219': WatchlistEntryQueryFilter;
+    /** WatchlistEntryQueryRequest */
     'def-282': WatchlistEntryQueryRequest;
+    /** WatchlistEntryQueryResponse */
     'def-281': WatchlistEntryQueryResponse;
+    /**
+     * WatchlistEntryQuerySort
+     * @description Query sort for the WatchlistEntry resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
+     */
     'def-231': WatchlistEntryQuerySort;
+    /** WatchlistEntryReplace */
     'def-96': WatchlistEntryReplace;
+    /** WatchlistEntrySingle */
     'def-91': WatchlistEntrySingle;
+    /** WatchlistEntryUpdate */
     'def-95': WatchlistEntryUpdate;
+    /** QueryFilterValue */
     QueryFilterValue: QueryFilterValue;
+    /** QueryFilterScalar */
     QueryFilterScalar: QueryFilterScalar;
+    /**
+     * CreditRole
+     * @enum {string}
+     */
     CreditRole: CreditRole;
+    /**
+     * SortDirection
+     * @enum {string}
+     */
     SortDirection: SortDirection;
+    /**
+     * HealthCheckStatus
+     * @enum {string}
+     */
     HealthCheckStatus: HealthCheckStatus;
+    /**
+     * MovieStatus
+     * @enum {string}
+     */
     MovieStatus: MovieStatus;
+    /**
+     * PersonKnownFor
+     * @enum {string}
+     */
     PersonKnownFor: PersonKnownFor;
+    /**
+     * WatchlistEntryStatus
+     * @enum {string}
+     */
     WatchlistEntryStatus: WatchlistEntryStatus;
   };
   responses: {
+    /** @description Bad Request */
     BadRequestError_a06dd6: ProblemResponse<
       'MALFORMED_REQUEST' | 'VALIDATION_FAILED'
     >;
+    /** @description Unauthorized */
     AuthInvalidCredentialsError: ProblemResponse<'AUTH_INVALID_CREDENTIALS'>;
+    /** @description Forbidden */
     AuthPasswordDisabledError: ProblemResponse<'AUTH_PASSWORD_DISABLED'>;
+    /** @description Too Many Requests */
     RateLimitedError: ProblemResponse<'RATE_LIMITED'>;
+    /** @description Internal Server Error */
     InternalError: ProblemResponse<'INTERNAL_ERROR'>;
+    /** @description Service Unavailable */
     ServiceUnavailableError_fb009a: ProblemResponse<
       'MEMORY_UNAVAILABLE' | 'REQUEST_TIMEOUT'
     >;
+    /** @description Unauthorized */
     UnauthorizedError_e72428: ProblemResponse<
       | 'AUTH_INVALID_HEADER'
       | 'AUTH_INVALID_TOKEN'
       | 'AUTH_TOKEN_EXPIRED'
       | 'AUTH_UNAUTHORIZED'
     >;
+    /** @description Forbidden */
     ForbiddenError_4e336d: ProblemResponse<
       'AUTH_FORBIDDEN' | 'AUTH_SCOPE_FORBIDDEN'
     >;
+    /** @description Service Unavailable */
     RequestTimeoutError: ProblemResponse<'REQUEST_TIMEOUT'>;
+    /** @description Unauthorized */
     UnauthorizedError_02408c: ProblemResponse<
       | 'AUTH_INVALID_HEADER'
       | 'AUTH_INVALID_TOKEN'
@@ -617,34 +1312,46 @@ export type components = {
       | 'AUTH_TOKEN_EXPIRED'
       | 'AUTH_UNAUTHORIZED'
     >;
+    /** @description Service Unavailable */
     ServiceUnavailableError_e941f5: ProblemResponse<
       'LOCK_NOT_ACQUIRED' | 'MEMORY_UNAVAILABLE' | 'REQUEST_TIMEOUT'
     >;
+    /** @description Bad Request */
     BadRequestError_5b01e0: ProblemResponse<
       'AUTH_PASSWORD_WEAK' | 'MALFORMED_REQUEST' | 'VALIDATION_FAILED'
     >;
+    /** @description Forbidden */
     ForbiddenError_1047b6: ProblemResponse<
       | 'AUTH_FORBIDDEN'
       | 'AUTH_PASSWORD_DISABLED'
       | 'AUTH_PASSWORD_INVALID'
       | 'AUTH_SCOPE_FORBIDDEN'
     >;
+    /** @description Unauthorized */
     UnauthorizedError_8aeeba: ProblemResponse<
       'AUTH_INVALID_TOKEN' | 'AUTH_TOKEN_EXPIRED'
     >;
+    /** @description Forbidden */
     FileForbiddenError: ProblemResponse<'FILE_FORBIDDEN'>;
+    /** @description Not Found */
     FileNotFoundError: ProblemResponse<'FILE_NOT_FOUND'>;
+    /** @description Internal Server Error */
     InternalServerError_4718b1: ProblemResponse<
       'FILE_STORAGE_ERROR' | 'INTERNAL_ERROR'
     >;
+    /** @description Forbidden */
     ResourceForbiddenError: ProblemResponse<'RESOURCE_FORBIDDEN'>;
+    /** @description Not Found */
     ResourceNotFoundError: ProblemResponse<'RESOURCE_NOT_FOUND'>;
+    /** @description Internal Server Error */
     InternalServerError_813b96: ProblemResponse<
       'DATABASE_OPERATION_FAILED' | 'INTERNAL_ERROR'
     >;
+    /** @description Service Unavailable */
     ServiceUnavailableError_6fa90e: ProblemResponse<
       'DATABASE_UNAVAILABLE' | 'REQUEST_TIMEOUT'
     >;
+    /** @description Bad Request */
     BadRequestError_32e5bd: ProblemResponse<
       | 'DATABASE_INVALID_VALUE'
       | 'DATABASE_NULL_VIOLATION'
@@ -654,19 +1361,24 @@ export type components = {
       | 'RESOURCE_INVALID_RELATION'
       | 'VALIDATION_FAILED'
     >;
+    /** @description Forbidden */
     ForbiddenError_8cb418: ProblemResponse<
       'AUTH_FORBIDDEN' | 'AUTH_SCOPE_FORBIDDEN' | 'RESOURCE_FORBIDDEN'
     >;
+    /** @description Conflict */
     ConflictError_6f5ee8: ProblemResponse<
       | 'DATABASE_FOREIGN_KEY_VIOLATION'
       | 'DATABASE_UNIQUE_VIOLATION'
       | 'DATABASE_WRITE_CONFLICT'
       | 'RESOURCE_DELETE_RESTRICTED'
     >;
+    /** @description Precondition Failed */
     ResourcePreconditionFailedError: ProblemResponse<'RESOURCE_PRECONDITION_FAILED'>;
+    /** @description Conflict */
     ConflictError_b98bbe: ProblemResponse<
       'DATABASE_FOREIGN_KEY_VIOLATION' | 'RESOURCE_DELETE_RESTRICTED'
     >;
+    /** @description Bad Request */
     BadRequestError_b907e9: ProblemResponse<
       | 'MALFORMED_REQUEST'
       | 'RESOURCE_FILTER_TOO_COMPLEX'
@@ -675,24 +1387,29 @@ export type components = {
       | 'RESOURCE_OFFSET_TOO_LARGE'
       | 'VALIDATION_FAILED'
     >;
+    /** @description Conflict */
     ConflictError_45e7b6: ProblemResponse<
       'DATABASE_FOREIGN_KEY_VIOLATION' | 'DATABASE_UNIQUE_VIOLATION'
     >;
+    /** @description Bad Request */
     BadRequestError_17bf98: ProblemResponse<
       | 'MALFORMED_REQUEST'
       | 'RESOURCE_FILTER_TOO_COMPLEX'
       | 'RESOURCE_INVALID_AGGREGATE'
       | 'VALIDATION_FAILED'
     >;
+    /** @description Bad Request */
     BadRequestError_6c4aaf: ProblemResponse<
       | 'MALFORMED_REQUEST'
       | 'RESOURCE_FILTER_TOO_COMPLEX'
       | 'RESOURCE_INVALID_SORT'
       | 'VALIDATION_FAILED'
     >;
+    /** @description Internal Server Error */
     InternalServerError_eb4498: ProblemResponse<
       'DATABASE_OPERATION_FAILED' | 'EXPORT_FAILED' | 'INTERNAL_ERROR'
     >;
+    /** @description Bad Request */
     BadRequestError_8fce65: ProblemResponse<
       | 'FILE_FIELD_NOT_FOUND'
       | 'FILE_INVALID_PATH'
@@ -703,23 +1420,29 @@ export type components = {
       | 'MALFORMED_REQUEST'
       | 'VALIDATION_FAILED'
     >;
+    /** @description Forbidden */
     ForbiddenError_9ccf70: ProblemResponse<
       | 'AUTH_FORBIDDEN'
       | 'AUTH_SCOPE_FORBIDDEN'
       | 'FILE_FORBIDDEN'
       | 'RESOURCE_FORBIDDEN'
     >;
+    /** @description Payload Too Large */
     FileTooLargeError: ProblemResponse<'FILE_TOO_LARGE'>;
+    /** @description Unsupported Media Type */
     FileUnsupportedTypeError: ProblemResponse<'FILE_UNSUPPORTED_TYPE'>;
+    /** @description Internal Server Error */
     InternalServerError_edb62e: ProblemResponse<
       'DATABASE_OPERATION_FAILED' | 'FILE_STORAGE_ERROR' | 'INTERNAL_ERROR'
     >;
+    /** @description Bad Request */
     BadRequestError_173c31: ProblemResponse<
       | 'FILE_DELETE_FAILED'
       | 'FILE_NONE_PROVIDED'
       | 'MALFORMED_REQUEST'
       | 'VALIDATION_FAILED'
     >;
+    /** @description Not Found */
     NotFoundError_b735b0: ProblemResponse<
       'FILE_NOT_FOUND' | 'RESOURCE_NOT_FOUND'
     >;
@@ -983,25 +1706,31 @@ export type WatchlistEntryStatus =
   (typeof WatchlistEntryStatus)[keyof typeof WatchlistEntryStatus];
 export type operations = Record<string, never>;
 
+/** A response with a JSON body. */
 export type JsonResponse<T> = {
   headers: { [name: string]: unknown };
   content: { 'application/json': T };
 };
 
+/** A response with a body of another media type, i.e. a file or an event stream. */
 export type ContentResponse<Media extends string, T> = {
   headers: { [name: string]: unknown };
   content: { [K in Media]: T };
 };
 
+/** A response without a body. */
 export type EmptyResponse = {
   headers: { [name: string]: unknown };
   content?: never;
 };
 
+/** An error response, its problem details narrowed to the error codes of the route. */
 export type ProblemResponse<Code extends string> = {
   headers: { [name: string]: unknown };
   content: { 'application/problem+json': ProblemDetails & { code: Code } };
 };
+
+/** The error responses the operations share, by status. */
 
 export type ErrorResponses1 = {
   400: components['responses']['BadRequestError_a06dd6'];
@@ -1137,51 +1866,138 @@ export type ErrorResponses14 = {
 };
 
 export type AggregateDateOperators = {
+  /**
+   * @description Counts the records with a non-null value
+   * @example true
+   */
   count?: boolean;
+  /**
+   * @description Takes the earliest date
+   * @example true
+   */
   min?: boolean;
+  /**
+   * @description Takes the latest date
+   * @example true
+   */
   max?: boolean;
+  /**
+   * @description Takes the value held by the earliest record of the range, ordered by the aggregated date field
+   * @example true
+   */
   first?: boolean;
+  /**
+   * @description Takes the value held by the latest record of the range, ordered by the aggregated date field
+   * @example true
+   */
   last?: boolean;
 };
 
 export type AggregateNumericOperators = {
+  /**
+   * @description Counts the records with a non-null value
+   * @example true
+   */
   count?: boolean;
+  /**
+   * @description Sums the values
+   * @example true
+   */
   sum?: boolean;
+  /**
+   * @description Averages the values
+   * @example true
+   */
   avg?: boolean;
+  /**
+   * @description Takes the lowest value
+   * @example true
+   */
   min?: boolean;
+  /**
+   * @description Takes the highest value
+   * @example true
+   */
   max?: boolean;
+  /**
+   * @description Takes the value held by the earliest record of the range, ordered by the aggregated date field
+   * @example true
+   */
   first?: boolean;
+  /**
+   * @description Takes the value held by the latest record of the range, ordered by the aggregated date field
+   * @example true
+   */
   last?: boolean;
 };
 
 export type AuthenticationResponse = {
+  /** @example eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJuYk92 */
   accessToken: string;
+  /** @example eyJhbGciOiJIUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJkNTBl */
   refreshToken: string;
+  /** @example 900 */
   expiresIn: number;
+  /** @example 2592000 */
   refreshExpiresIn: number;
+  /**
+   * @description The 2FA methods of the user, the first being the default, set on the tokens of the twoFactor scope
+   * @example [
+   *       "Totp",
+   *       "Email"
+   *     ]
+   */
   twoFactorMethods?: AuthenticationResponseTwoFactorMethods[];
+  /** @description Set on the tokens of the enroll scope: 2FA is forced for the user, who must enable a 2FA method first, then sign in again */
   twoFactorEnroll?: boolean;
+  /**
+   * @format date-time
+   *
+   * @description The end of the grace period of a user 2FA is forced for, who has no 2FA method yet and signs in fully until then
+   */
   enrollBy?: string;
+  /**
+   * @description The token of the trusted device, sent with the next sign-ins to skip 2FA on it, replacing the one sent
+   * @example q9X2b7Zr0k4M1nS8wT3vY6aC5dE0fG2hJ4kL7mN9pQ1
+   */
   deviceToken?: string;
+  /**
+   * @description The seconds the device token stays valid
+   * @example 2592000
+   */
   deviceTokenExpiresIn?: number;
 };
 
 export type ChangePasswordRequest = {
+  /** @example oldPassword123! */
   currentPassword: string;
+  /** @example newPassword321! */
   newPassword: string;
 };
 
 export type CreditCreate = {
   role?: CreditRole;
+  /**
+   * @maxLength 150
+   * @example Louise Banks */
   character?: string | null;
+  /**
+   * @minimum 0
+   */
   billingOrder?: number;
   movie:
     | {
+        /**
+         * @maxLength 36
+         * @example a1b2c3d4 */
         id: string;
       }
     | string;
   person:
     | {
+        /**
+         * @minimum 1
+         * @example 1 */
         id: number;
       }
     | number;
@@ -1190,27 +2006,42 @@ export type CreditCreate = {
 export type CreditMultiple = CreditSingle;
 
 export type CreditQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: CreditQueryFilter | CreditQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: CreditQueryFilter | CreditQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: CreditQueryFilter | CreditQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: CreditQueryFilter | CreditQueryFilter[];
   _some?: CreditQueryFilter;
   _every?: CreditQueryFilter;
   _none?: CreditQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the role field */
   role?: QueryFilterValue;
+  /** @description Filter by the character field */
   character?: QueryFilterValue;
+  /** @description Filter by the billingOrder field */
   billingOrder?: QueryFilterValue;
+  /** @description Filter by the movie relation, matching an id, a list of ids, or a nested Movie filter */
   movie?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | MovieQueryFilter
     | MovieQueryFilter[];
+  /** @description Filter by the person relation, matching an id, a list of ids, or a nested Person filter */
   person?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -1220,29 +2051,54 @@ export type CreditQueryFilter = {
 
 export type CreditQueryRequest = {
   filter?: CreditQueryFilter;
+  /** @description Fields to sort the results by, given as a comma-separated field list or as an object of field directions */
   sort?: string | CreditQuerySort;
+  /**
+   * @minimum 1
+   * @example 1 */
   page?: number;
+  /**
+   * @minimum 0
+   * @maximum 2000
+   * @example 50 */
   size?: number;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
+  /**
+   * @default false
+   * @example true
+   */
   totalCount?: boolean;
 };
 
 export type CreditQueryResponse = {
+  /** @example 10 */
   resultCount: number;
+  /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
   totalCountExact?: boolean | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   prevCursor?: string | null;
   items: CreditMultiple[];
 };
 
 export type CreditQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   role?: SortDirection;
+  /** @example desc */
   character?: SortDirection;
+  /** @example desc */
   billingOrder?: SortDirection;
   movie?: MovieQuerySort;
   person?: PersonQuerySort;
@@ -1251,12 +2107,34 @@ export type CreditQuerySort = {
 export type CreditReplace = CreditCreate;
 
 export type CreditSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
   role: CreditRole;
+  /**
+   * @maxLength 150
+   * @example Louise Banks */
   character?: string | null;
+  /**
+   * @minimum 0
+   */
   billingOrder: number;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
   movie?: MovieSingle;
   person?: PersonSingle;
@@ -1265,86 +2143,183 @@ export type CreditSingle = {
 export type CreditUpdate = Partial<CreditCreate>;
 
 export type FileQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: FileQueryFilter | FileQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: FileQueryFilter | FileQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: FileQueryFilter | FileQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: FileQueryFilter | FileQueryFilter[];
   _some?: FileQueryFilter;
   _every?: FileQueryFilter;
   _none?: FileQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the name field */
   name?: QueryFilterValue;
+  /** @description Filter by the originalName field */
   originalName?: QueryFilterValue;
+  /** @description Filter by the mimeType field */
   mimeType?: QueryFilterValue;
+  /** @description Filter by the sizeBytes field */
   sizeBytes?: QueryFilterValue;
+  /** @description Filter by the checksum field */
   checksum?: QueryFilterValue;
+  /** @description Filter by the title field */
   title?: QueryFilterValue;
+  /** @description Filter by the description field */
   description?: QueryFilterValue;
+  /** @description Filter by the version field */
   version?: QueryFilterValue;
+  /** @description Filter by the supersededAt field */
   supersededAt?: QueryFilterValue;
 };
 
 export type FileQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   name?: SortDirection;
+  /** @example desc */
   originalName?: SortDirection;
+  /** @example desc */
   mimeType?: SortDirection;
+  /** @example desc */
   sizeBytes?: SortDirection;
+  /** @example desc */
   checksum?: SortDirection;
+  /** @example desc */
   title?: SortDirection;
+  /** @example desc */
   description?: SortDirection;
+  /** @example desc */
   version?: SortDirection;
+  /** @example desc */
   supersededAt?: SortDirection;
 };
 
 export type FileSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
+  /**
+   * @maxLength 1023
+   * @example image_123.png */
   name: string;
+  /**
+   * @maxLength 255
+   * @example image.png */
   originalName: string;
+  /**
+   * @maxLength 127
+   */
   mimeType: string;
+  /**
+   * @minimum 0
+   * @example 1024 */
   sizeBytes: number;
+  /**
+   * @maxLength 127
+   * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 */
   checksum: string;
+  /**
+   * @maxLength 511
+   */
   title?: string | null;
+  /**
+   * @maxLength 4095
+   */
   description?: string | null;
+  /**
+   * @minimum 1
+   * @example 1 */
   version: number;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   supersededAt?: string | null;
   url: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
 };
 
 export type GenreCreate = {
+  /**
+   * @minLength 2
+   * @maxLength 50
+   * @example Science Fiction */
   name: string;
+  /**
+   * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+   * @example science-fiction */
   slug: string;
 };
 
 export type GenreMultiple = GenreSingle;
 
 export type GenreQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: GenreQueryFilter | GenreQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: GenreQueryFilter | GenreQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: GenreQueryFilter | GenreQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: GenreQueryFilter | GenreQueryFilter[];
   _some?: GenreQueryFilter;
   _every?: GenreQueryFilter;
   _none?: GenreQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the name field */
   name?: QueryFilterValue;
+  /** @description Filter by the slug field */
   slug?: QueryFilterValue;
+  /** @description Filter by the movies relation, matching an id, a list of ids, or a nested Movie filter */
   movies?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -1354,30 +2329,56 @@ export type GenreQueryFilter = {
 
 export type GenreQueryRequest = {
   filter?: GenreQueryFilter;
+  /** @description Fields to sort the results by, given as a comma-separated field list or as an object of field directions */
   sort?: string | GenreQuerySort;
+  /**
+   * @minimum 1
+   * @example 1 */
   page?: number;
+  /**
+   * @minimum 0
+   * @maximum 2000
+   * @example 50 */
   size?: number;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
+  /**
+   * @default false
+   * @example true
+   */
   totalCount?: boolean;
 };
 
 export type GenreQueryResponse = {
+  /** @example 10 */
   resultCount: number;
+  /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
   totalCountExact?: boolean | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   prevCursor?: string | null;
   items: GenreMultiple[];
 };
 
 export type GenreQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   name?: SortDirection;
+  /** @example desc */
   slug?: SortDirection;
+  /** @example desc */
   movies?: SortDirection;
+  /** @example desc */
   moviesCount?: SortDirection;
 };
 
@@ -1386,12 +2387,38 @@ export type GenreRelationCreate = GenreCreate;
 export type GenreReplace = GenreCreate;
 
 export type GenreSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
+  /**
+   * @minLength 2
+   * @maxLength 50
+   * @example Science Fiction */
   name: string;
+  /**
+   * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+   * @example science-fiction */
   slug: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
+  /**
+   * @minimum 0
+   */
   moviesCount?: number;
 };
 
@@ -1399,6 +2426,11 @@ export type GenreUpdate = Partial<GenreCreate>;
 
 export type HealthCheckResponse = {
   status: HealthCheckStatus;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   timestamp: string;
   checks: {
     memory: HealthCheckResult;
@@ -1414,6 +2446,7 @@ export type HealthCheckResult = {
 };
 
 export type HealthReadyResponse = {
+  /** @example true */
   ready: boolean;
 };
 
@@ -1423,28 +2456,79 @@ export type InfoResponse = {
 };
 
 export type LoginRequest = {
+  /** @example john.doe@example.com */
   username: string;
+  /** @example yourPassword123! */
   password: string;
+  /**
+   * @description The token of a device the user passed 2FA on and asked to trust, skipping 2FA on it (rememberDevice)
+   * @example q9X2b7Zr0k4M1nS8wT3vY6aC5dE0fG2hJ4kL7mN9pQ1
+   */
   deviceToken?: string;
 };
 
 export type LogoutResponse = {
+  /** @example true */
   success: boolean;
 };
 
 export type MovieAggregateRequest = {
   filter?: MovieQueryFilter;
   select: MovieAggregateSelect;
+  /**
+   * @description The date field the aggregated range is applied on
+   * @example createdAt
+   * @enum {string}
+   */
   dateField?: MovieAggregateRequestDateField;
+  /**
+   * @format date-time
+   *
+   * @description The start of the range, inclusive
+   * @example 2026-03-24T16:35:09.521Z
+   */
   from?: string;
+  /**
+   * @format date-time
+   *
+   * @description The end of the range, exclusive
+   * @example 2026-03-24T16:35:09.521Z
+   */
   to?: string;
+  /**
+   * @pattern ^[1-9][0-9]*(s|m|h|d|w|mo|y)$
+   *
+   * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
+   * @example 1d
+   */
   interval?: string;
 };
 
 export type MovieAggregateResponse = {
+  /**
+   * @example {
+   *       "price": {
+   *         "sum": 1250,
+   *         "avg": 62.5
+   *       }
+   *     }
+   */
   total: unknown;
   items: {
+    /**
+     * @format date-time
+     *
+     * @example 2026-03-24T16:35:09.521Z
+     */
     date: string;
+    /**
+     * @example {
+     *       "price": {
+     *         "sum": 1250,
+     *         "avg": 62.5
+     *       }
+     *     }
+     */
     result: unknown;
   }[];
 };
@@ -1464,21 +2548,58 @@ export type MovieAggregateSelect = {
 };
 
 export type MovieCreate = {
+  /**
+   * @minLength 1
+   * @maxLength 200
+   * @example Arrival */
   title: string;
+  /**
+   * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+   * @example arrival-2016 */
   slug: string;
+  /**
+   * @maxLength 200
+   */
   originalTitle?: string | null;
+  /**
+   * @maxLength 300
+   * @example Why are they here? */
   tagline?: string | null;
+  /**
+   * @maxLength 5000
+   */
   overview?: string | null;
   status?: MovieStatus;
+  /**
+   * @format date-time
+   *
+   * @example 2016-11-11T00:00:00.000Z
+   */
   releaseDate?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   * @example 116 */
   runtimeMinutes?: number | null;
+  /**
+   * @pattern ^[a-z]{2}$
+   * @example en */
   language?: string;
+  /**
+   * @minimum 0
+   * @example 47000000 */
   budgetUsd?: number | null;
+  /**
+   * @minimum 0
+   * @example 203400000 */
   revenueUsd?: number | null;
   keywords?: unknown | null;
   genres?:
     | (
         | {
+            /**
+             * @minimum 1
+             * @example 1 */
             id: number;
           }
         | GenreRelationCreate
@@ -1490,6 +2611,7 @@ export type MovieCreate = {
 export type MovieExportRequest = Pick<MovieQueryRequest, 'filter' | 'sort'>;
 
 export type MovieFileDelete = {
+  /** @example image_123.png */
   poster?: string;
   stills?: string[];
 };
@@ -1500,6 +2622,9 @@ export type MovieFiles = {
 };
 
 export type MovieFileUpload = {
+  /**
+   * @format binary
+   */
   poster?: File;
   stills?: File[];
 };
@@ -1507,59 +2632,90 @@ export type MovieFileUpload = {
 export type MovieMultiple = Omit<MovieSingle, 'credits' | 'stills'>;
 
 export type MovieQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: MovieQueryFilter | MovieQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: MovieQueryFilter | MovieQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: MovieQueryFilter | MovieQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: MovieQueryFilter | MovieQueryFilter[];
   _some?: MovieQueryFilter;
   _every?: MovieQueryFilter;
   _none?: MovieQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the title field */
   title?: QueryFilterValue;
+  /** @description Filter by the slug field */
   slug?: QueryFilterValue;
+  /** @description Filter by the originalTitle field */
   originalTitle?: QueryFilterValue;
+  /** @description Filter by the tagline field */
   tagline?: QueryFilterValue;
+  /** @description Filter by the overview field */
   overview?: QueryFilterValue;
+  /** @description Filter by the status field */
   status?: QueryFilterValue;
+  /** @description Filter by the releaseDate field */
   releaseDate?: QueryFilterValue;
+  /** @description Filter by the runtimeMinutes field */
   runtimeMinutes?: QueryFilterValue;
+  /** @description Filter by the language field */
   language?: QueryFilterValue;
+  /** @description Filter by the budgetUsd field */
   budgetUsd?: QueryFilterValue;
+  /** @description Filter by the revenueUsd field */
   revenueUsd?: QueryFilterValue;
+  /** @description Filter by the keywords field */
   keywords?: unknown;
+  /** @description Filter by the rating field */
   rating?: QueryFilterValue;
+  /** @description Filter by the ratingCount field */
   ratingCount?: QueryFilterValue;
+  /** @description Filter by the trendingScore field */
   trendingScore?: QueryFilterValue;
+  /** @description Filter by the genres relation, matching an id, a list of ids, or a nested Genre filter */
   genres?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | GenreQueryFilter
     | GenreQueryFilter[];
+  /** @description Filter by the credits relation, matching an id, a list of ids, or a nested Credit filter */
   credits?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | CreditQueryFilter
     | CreditQueryFilter[];
+  /** @description Filter by the reviews relation, matching an id, a list of ids, or a nested Review filter */
   reviews?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | ReviewQueryFilter
     | ReviewQueryFilter[];
+  /** @description Filter by the watchlistEntries relation, matching an id, a list of ids, or a nested WatchlistEntry filter */
   watchlistEntries?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | WatchlistEntryQueryFilter
     | WatchlistEntryQueryFilter[];
+  /** @description Filter by the poster file field, matching an id, a list of ids, or a nested File filter */
   poster?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | FileQueryFilter
     | FileQueryFilter[];
+  /** @description Filter by the stills file field, matching an id, a list of ids, or a nested File filter */
   stills?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -1569,125 +2725,284 @@ export type MovieQueryFilter = {
 
 export type MovieQueryRequest = {
   filter?: MovieQueryFilter;
+  /** @description Fields to sort the results by, given as a comma-separated field list or as an object of field directions */
   sort?: string | MovieQuerySort;
+  /**
+   * @minimum 1
+   * @example 1 */
   page?: number;
+  /**
+   * @minimum 0
+   * @maximum 2000
+   * @example 50 */
   size?: number;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
+  /**
+   * @default false
+   * @example true
+   */
   totalCount?: boolean;
 };
 
 export type MovieQueryResponse = {
+  /** @example 10 */
   resultCount: number;
+  /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
   totalCountExact?: boolean | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   prevCursor?: string | null;
   items: MovieMultiple[];
 };
 
 export type MovieQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   title?: SortDirection;
+  /** @example desc */
   slug?: SortDirection;
+  /** @example desc */
   originalTitle?: SortDirection;
+  /** @example desc */
   tagline?: SortDirection;
+  /** @example desc */
   overview?: SortDirection;
+  /** @example desc */
   status?: SortDirection;
+  /** @example desc */
   releaseDate?: SortDirection;
+  /** @example desc */
   runtimeMinutes?: SortDirection;
+  /** @example desc */
   language?: SortDirection;
+  /** @example desc */
   budgetUsd?: SortDirection;
+  /** @example desc */
   revenueUsd?: SortDirection;
+  /** @example desc */
   keywords?: SortDirection;
+  /** @example desc */
   rating?: SortDirection;
+  /** @example desc */
   ratingCount?: SortDirection;
+  /** @example desc */
   trendingScore?: SortDirection;
+  /** @example desc */
   genres?: SortDirection;
+  /** @example desc */
   genresCount?: SortDirection;
+  /** @example desc */
   credits?: SortDirection;
+  /** @example desc */
   creditsCount?: SortDirection;
+  /** @example desc */
   reviews?: SortDirection;
+  /** @example desc */
   reviewsCount?: SortDirection;
+  /** @example desc */
   watchlistEntries?: SortDirection;
+  /** @example desc */
   watchlistEntriesCount?: SortDirection;
   poster?: FileQuerySort;
+  /** @example desc */
   stills?: SortDirection;
+  /** @example desc */
   stillsCount?: SortDirection;
 };
 
 export type MovieReplace = MovieCreate;
 
 export type MovieSingle = {
+  /**
+   * @maxLength 36
+   * @example a1b2c3d4 */
   id: string;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   * @example Arrival */
   title: string;
+  /**
+   * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+   * @example arrival-2016 */
   slug: string;
+  /**
+   * @maxLength 200
+   */
   originalTitle?: string | null;
+  /**
+   * @maxLength 300
+   * @example Why are they here? */
   tagline?: string | null;
+  /**
+   * @maxLength 5000
+   */
   overview?: string | null;
   status: MovieStatus;
+  /**
+   * @format date-time
+   *
+   * @example 2016-11-11T00:00:00.000Z
+   */
   releaseDate?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 1000
+   * @example 116 */
   runtimeMinutes?: number | null;
+  /**
+   * @pattern ^[a-z]{2}$
+   * @example en */
   language: string;
+  /**
+   * @minimum 0
+   * @example 47000000 */
   budgetUsd?: number | null;
+  /**
+   * @minimum 0
+   * @example 203400000 */
   revenueUsd?: number | null;
   keywords?: unknown | null;
+  /**
+   * @minimum 0
+   * @maximum 10
+   */
   rating: number;
+  /**
+   * @minimum 0
+   */
   ratingCount: number;
+  /**
+   * @minimum 0
+   */
   trendingScore: number;
+  /** @example 2016 */
   year?: number | null;
+  /** @example 1h 56m */
   runtime?: string | null;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
   genres?: GenreSingle[];
   credits?: CreditSingle[];
+  /**
+   * @minimum 0
+   */
   creditsCount?: number;
+  /**
+   * @minimum 0
+   */
   reviewsCount?: number;
   poster?: FileSingle | null;
   stills?: FileSingle[];
+  /**
+   * @minimum 0
+   */
   stillsCount?: number;
 };
 
 export type MovieUpdate = Partial<MovieCreate>;
 
 export type PermissionQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: PermissionQueryFilter | PermissionQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: PermissionQueryFilter | PermissionQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: PermissionQueryFilter | PermissionQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: PermissionQueryFilter | PermissionQueryFilter[];
   _some?: PermissionQueryFilter;
   _every?: PermissionQueryFilter;
   _none?: PermissionQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the name field */
   name?: QueryFilterValue;
 };
 
 export type PermissionSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
+  /**
+   * @maxLength 255
+   */
   name: string;
 };
 
 export type PersonCreate = {
+  /**
+   * @minLength 1
+   * @maxLength 150
+   * @example Denis Villeneuve */
   name: string;
+  /**
+   * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+   * @example denis-villeneuve */
   slug: string;
   knownFor?: PersonKnownFor;
+  /**
+   * @format date-time
+   *
+   * @example 1967-10-03T00:00:00.000Z
+   */
   birthDate?: string | null;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   deathDate?: string | null;
+  /**
+   * @maxLength 150
+   * @example Gentilly, Quebec, Canada */
   birthPlace?: string | null;
+  /**
+   * @maxLength 10000
+   */
   biography?: string | null;
 };
 
 export type PersonExportRequest = Pick<PersonQueryRequest, 'filter' | 'sort'>;
 
 export type PersonFileDelete = {
+  /** @example image_123.png */
   photo?: string;
 };
 
@@ -1696,37 +3011,59 @@ export type PersonFiles = {
 };
 
 export type PersonFileUpload = {
+  /**
+   * @format binary
+   */
   photo?: File;
 };
 
 export type PersonMultiple = Omit<PersonSingle, 'age' | 'credits'>;
 
 export type PersonQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: PersonQueryFilter | PersonQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: PersonQueryFilter | PersonQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: PersonQueryFilter | PersonQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: PersonQueryFilter | PersonQueryFilter[];
   _some?: PersonQueryFilter;
   _every?: PersonQueryFilter;
   _none?: PersonQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the name field */
   name?: QueryFilterValue;
+  /** @description Filter by the slug field */
   slug?: QueryFilterValue;
+  /** @description Filter by the knownFor field */
   knownFor?: QueryFilterValue;
+  /** @description Filter by the birthDate field */
   birthDate?: QueryFilterValue;
+  /** @description Filter by the deathDate field */
   deathDate?: QueryFilterValue;
+  /** @description Filter by the birthPlace field */
   birthPlace?: QueryFilterValue;
+  /** @description Filter by the biography field */
   biography?: QueryFilterValue;
+  /** @description Filter by the credits relation, matching an id, a list of ids, or a nested Credit filter */
   credits?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | CreditQueryFilter
     | CreditQueryFilter[];
+  /** @description Filter by the photo file field, matching an id, a list of ids, or a nested File filter */
   photo?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -1736,35 +3073,66 @@ export type PersonQueryFilter = {
 
 export type PersonQueryRequest = {
   filter?: PersonQueryFilter;
+  /** @description Fields to sort the results by, given as a comma-separated field list or as an object of field directions */
   sort?: string | PersonQuerySort;
+  /**
+   * @minimum 1
+   * @example 1 */
   page?: number;
+  /**
+   * @minimum 0
+   * @maximum 2000
+   * @example 50 */
   size?: number;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
+  /**
+   * @default false
+   * @example true
+   */
   totalCount?: boolean;
 };
 
 export type PersonQueryResponse = {
+  /** @example 10 */
   resultCount: number;
+  /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
   totalCountExact?: boolean | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   prevCursor?: string | null;
   items: PersonMultiple[];
 };
 
 export type PersonQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   name?: SortDirection;
+  /** @example desc */
   slug?: SortDirection;
+  /** @example desc */
   knownFor?: SortDirection;
+  /** @example desc */
   birthDate?: SortDirection;
+  /** @example desc */
   deathDate?: SortDirection;
+  /** @example desc */
   birthPlace?: SortDirection;
+  /** @example desc */
   biography?: SortDirection;
+  /** @example desc */
   credits?: SortDirection;
+  /** @example desc */
   creditsCount?: SortDirection;
   photo?: FileQuerySort;
 };
@@ -1772,19 +3140,61 @@ export type PersonQuerySort = {
 export type PersonReplace = PersonCreate;
 
 export type PersonSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
+  /**
+   * @minLength 1
+   * @maxLength 150
+   * @example Denis Villeneuve */
   name: string;
+  /**
+   * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+   * @example denis-villeneuve */
   slug: string;
   knownFor: PersonKnownFor;
+  /**
+   * @format date-time
+   *
+   * @example 1967-10-03T00:00:00.000Z
+   */
   birthDate?: string | null;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   deathDate?: string | null;
+  /**
+   * @maxLength 150
+   * @example Gentilly, Quebec, Canada */
   birthPlace?: string | null;
+  /**
+   * @maxLength 10000
+   */
   biography?: string | null;
   age?: number | null;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
   credits?: CreditSingle[];
+  /**
+   * @minimum 0
+   */
   creditsCount?: number;
   photo?: FileSingle | null;
 };
@@ -1792,18 +3202,33 @@ export type PersonSingle = {
 export type PersonUpdate = Partial<PersonCreate>;
 
 export type ProblemDetails = {
+  /** @example urn:appweaver:error:resource-not-found */
   type: string;
+  /** @example Resource not found */
   title: string;
+  /** @example 404 */
   status: number;
+  /**
+   * @example INTERNAL_ERROR
+   * @enum {string}
+   */
   code: ErrorCode;
+  /** @example Post not found */
   detail: string;
+  /** @example /api/posts/1 */
   instance?: string;
+  /** @example req-1 */
   requestId?: string;
+  /** @example 4bf92f3577b34da6a3ce929d0e0e4736 */
   traceId?: string;
   errors?: {
+    /** @example email */
     field: string;
+    /** @example unique */
     rule: string;
+    /** @example must be unique */
     message: string;
+    /** @example #/body/email */
     pointer?: string;
   }[];
   details?: {
@@ -1812,41 +3237,105 @@ export type ProblemDetails = {
 };
 
 export type QueryCondition = {
+  /** @description Matches values equal to the given value */
   _eq?: QueryFilterScalar;
+  /** @description Matches values not equal to the given value */
   _ne?: QueryFilterScalar;
+  /** @description Matches values greater than the given value */
   _gt?: QueryFilterScalar;
+  /** @description Matches values greater than or equal to the given value */
   _gte?: QueryFilterScalar;
+  /** @description Matches values lower than the given value */
   _lt?: QueryFilterScalar;
+  /** @description Matches values lower than or equal to the given value */
   _lte?: QueryFilterScalar;
+  /** @description Matches values included in the given list */
   _in?: QueryFilterScalar[];
+  /** @description Matches values not included in the given list */
   _nin?: QueryFilterScalar[];
+  /** @description Matches values inside the inclusive [min, max] range */
   _between?: QueryFilterScalar[];
+  /** @description Matches strings against an SQL LIKE pattern with % wildcards */
   _like?: string;
+  /** @description Case-insensitive variant of the _like operator */
   _ilike?: string;
+  /** @description Matches strings starting with the given value */
   _starts?: string;
+  /** @description Matches strings ending with the given value */
   _ends?: string;
+  /** @description Matches strings containing the given value */
   _contains?: string;
+  /** @description Matches values that are not null (true) or null (false) */
   _exists?: boolean;
+  /** @description Matches lists containing the given value */
   _has?: QueryFilterScalar;
+  /** @description Matches lists containing at least one of the given values */
   _hasSome?: QueryFilterScalar[];
+  /** @description Matches lists containing all the given values */
   _hasEvery?: QueryFilterScalar[];
+  /** @description Matches empty (true) or non-empty (false) lists */
   _isEmpty?: boolean;
+  /** @description Negates the nested condition or plain value */
   _not?: QueryFilterScalar | QueryCondition;
 };
 
 export type ReviewAggregateRequest = {
   filter?: ReviewQueryFilter;
   select: ReviewAggregateSelect;
+  /**
+   * @description The date field the aggregated range is applied on
+   * @example createdAt
+   * @enum {string}
+   */
   dateField?: ReviewAggregateRequestDateField;
+  /**
+   * @format date-time
+   *
+   * @description The start of the range, inclusive
+   * @example 2026-03-24T16:35:09.521Z
+   */
   from?: string;
+  /**
+   * @format date-time
+   *
+   * @description The end of the range, exclusive
+   * @example 2026-03-24T16:35:09.521Z
+   */
   to?: string;
+  /**
+   * @pattern ^[1-9][0-9]*(s|m|h|d|w|mo|y)$
+   *
+   * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
+   * @example 1d
+   */
   interval?: string;
 };
 
 export type ReviewAggregateResponse = {
+  /**
+   * @example {
+   *       "price": {
+   *         "sum": 1250,
+   *         "avg": 62.5
+   *       }
+   *     }
+   */
   total: unknown;
   items: {
+    /**
+     * @format date-time
+     *
+     * @example 2026-03-24T16:35:09.521Z
+     */
     date: string;
+    /**
+     * @example {
+     *       "price": {
+     *         "sum": 1250,
+     *         "avg": 62.5
+     *       }
+     *     }
+     */
     result: unknown;
   }[];
 };
@@ -1860,12 +3349,25 @@ export type ReviewAggregateSelect = {
 };
 
 export type ReviewCreate = {
+  /**
+   * @minimum 1
+   * @maximum 10
+   * @example 9 */
   rating: number;
+  /**
+   * @maxLength 150
+   * @example Language as a weapon */
   title?: string | null;
+  /**
+   * @maxLength 10000
+   */
   body?: string | null;
   containsSpoilers?: boolean;
   movie:
     | {
+        /**
+         * @maxLength 36
+         * @example a1b2c3d4 */
         id: string;
       }
     | string;
@@ -1876,29 +3378,46 @@ export type ReviewExportRequest = Pick<ReviewQueryRequest, 'filter' | 'sort'>;
 export type ReviewMultiple = ReviewSingle;
 
 export type ReviewQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: ReviewQueryFilter | ReviewQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: ReviewQueryFilter | ReviewQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: ReviewQueryFilter | ReviewQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: ReviewQueryFilter | ReviewQueryFilter[];
   _some?: ReviewQueryFilter;
   _every?: ReviewQueryFilter;
   _none?: ReviewQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the rating field */
   rating?: QueryFilterValue;
+  /** @description Filter by the title field */
   title?: QueryFilterValue;
+  /** @description Filter by the body field */
   body?: QueryFilterValue;
+  /** @description Filter by the containsSpoilers field */
   containsSpoilers?: QueryFilterValue;
+  /** @description Filter by the authorName field */
   authorName?: QueryFilterValue;
+  /** @description Filter by the movie relation, matching an id, a list of ids, or a nested Movie filter */
   movie?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | MovieQueryFilter
     | MovieQueryFilter[];
+  /** @description Filter by the author relation, matching an id, a list of ids, or a nested User filter */
   author?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -1908,31 +3427,58 @@ export type ReviewQueryFilter = {
 
 export type ReviewQueryRequest = {
   filter?: ReviewQueryFilter;
+  /** @description Fields to sort the results by, given as a comma-separated field list or as an object of field directions */
   sort?: string | ReviewQuerySort;
+  /**
+   * @minimum 1
+   * @example 1 */
   page?: number;
+  /**
+   * @minimum 0
+   * @maximum 2000
+   * @example 50 */
   size?: number;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
+  /**
+   * @default false
+   * @example true
+   */
   totalCount?: boolean;
 };
 
 export type ReviewQueryResponse = {
+  /** @example 10 */
   resultCount: number;
+  /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
   totalCountExact?: boolean | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   prevCursor?: string | null;
   items: ReviewMultiple[];
 };
 
 export type ReviewQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   rating?: SortDirection;
+  /** @example desc */
   title?: SortDirection;
+  /** @example desc */
   body?: SortDirection;
+  /** @example desc */
   containsSpoilers?: SortDirection;
+  /** @example desc */
   authorName?: SortDirection;
   movie?: MovieQuerySort;
   author?: UserQuerySort;
@@ -1941,14 +3487,43 @@ export type ReviewQuerySort = {
 export type ReviewReplace = ReviewCreate;
 
 export type ReviewSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
+  /**
+   * @minimum 1
+   * @maximum 10
+   * @example 9 */
   rating: number;
+  /**
+   * @maxLength 150
+   * @example Language as a weapon */
   title?: string | null;
+  /**
+   * @maxLength 10000
+   */
   body?: string | null;
   containsSpoilers: boolean;
+  /**
+   * @maxLength 50
+   * @example cinephile42 */
   authorName: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
   movie?: MovieSingle;
 };
@@ -1956,20 +3531,32 @@ export type ReviewSingle = {
 export type ReviewUpdate = Partial<ReviewCreate>;
 
 export type RoleQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: RoleQueryFilter | RoleQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: RoleQueryFilter | RoleQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: RoleQueryFilter | RoleQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: RoleQueryFilter | RoleQueryFilter[];
   _some?: RoleQueryFilter;
   _every?: RoleQueryFilter;
   _none?: RoleQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the name field */
   name?: QueryFilterValue;
+  /** @description Filter by the permissions relation, matching an id, a list of ids, or a nested Permission filter */
   permissions?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -1978,7 +3565,13 @@ export type RoleQueryFilter = {
 };
 
 export type RoleSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
+  /**
+   * @maxLength 255
+   */
   name: string;
   permissions?: PermissionSingle[];
 };
@@ -1986,16 +3579,60 @@ export type RoleSingle = {
 export type UserAggregateRequest = {
   filter?: UserQueryFilter;
   select: UserAggregateSelect;
+  /**
+   * @description The date field the aggregated range is applied on
+   * @example createdAt
+   * @enum {string}
+   */
   dateField?: UserAggregateRequestDateField;
+  /**
+   * @format date-time
+   *
+   * @description The start of the range, inclusive
+   * @example 2026-03-24T16:35:09.521Z
+   */
   from?: string;
+  /**
+   * @format date-time
+   *
+   * @description The end of the range, exclusive
+   * @example 2026-03-24T16:35:09.521Z
+   */
   to?: string;
+  /**
+   * @pattern ^[1-9][0-9]*(s|m|h|d|w|mo|y)$
+   *
+   * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
+   * @example 1d
+   */
   interval?: string;
 };
 
 export type UserAggregateResponse = {
+  /**
+   * @example {
+   *       "price": {
+   *         "sum": 1250,
+   *         "avg": 62.5
+   *       }
+   *     }
+   */
   total: unknown;
   items: {
+    /**
+     * @format date-time
+     *
+     * @example 2026-03-24T16:35:09.521Z
+     */
     date: string;
+    /**
+     * @example {
+     *       "price": {
+     *         "sum": 1250,
+     *         "avg": 62.5
+     *       }
+     *     }
+     */
     result: unknown;
   }[];
 };
@@ -2009,13 +3646,29 @@ export type UserAggregateSelect = {
 };
 
 export type UserCreate = {
+  /**
+   * @minLength 2
+   * @maxLength 50
+   * @example cinephile42 */
   displayName: string;
+  /**
+   * @maxLength 255
+   * @format email
+   *
+   * @example member@movies.example.com
+   */
   email: string;
+  /**
+   * @maxLength 500
+   */
   bio?: string | null;
   enabled?: boolean;
   password: string;
   roles: (
     | {
+        /**
+         * @minimum 1
+         * @example 1 */
         id: number;
       }
     | number
@@ -2023,6 +3676,7 @@ export type UserCreate = {
 };
 
 export type UserFileDelete = {
+  /** @example image_123.png */
   avatar?: string;
 };
 
@@ -2031,48 +3685,73 @@ export type UserFiles = {
 };
 
 export type UserFileUpload = {
+  /**
+   * @format binary
+   */
   avatar?: File;
 };
 
 export type UserMultiple = UserSingle;
 
 export type UserQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: UserQueryFilter | UserQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: UserQueryFilter | UserQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: UserQueryFilter | UserQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: UserQueryFilter | UserQueryFilter[];
   _some?: UserQueryFilter;
   _every?: UserQueryFilter;
   _none?: UserQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the displayName field */
   displayName?: QueryFilterValue;
+  /** @description Filter by the email field */
   email?: QueryFilterValue;
+  /** @description Filter by the bio field */
   bio?: QueryFilterValue;
+  /** @description Filter by the verifiedEmail field */
   verifiedEmail?: QueryFilterValue;
+  /** @description Filter by the phone field */
   phone?: QueryFilterValue;
+  /** @description Filter by the verifiedPhone field */
   verifiedPhone?: QueryFilterValue;
+  /** @description Filter by the enabled field */
   enabled?: QueryFilterValue;
+  /** @description Filter by the logoutAt field */
   logoutAt?: QueryFilterValue;
+  /** @description Filter by the reviews relation, matching an id, a list of ids, or a nested Review filter */
   reviews?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | ReviewQueryFilter
     | ReviewQueryFilter[];
+  /** @description Filter by the watchlist relation, matching an id, a list of ids, or a nested WatchlistEntry filter */
   watchlist?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | WatchlistEntryQueryFilter
     | WatchlistEntryQueryFilter[];
+  /** @description Filter by the roles relation, matching an id, a list of ids, or a nested Role filter */
   roles?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | RoleQueryFilter
     | RoleQueryFilter[];
+  /** @description Filter by the avatar file field, matching an id, a list of ids, or a nested File filter */
   avatar?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -2082,52 +3761,104 @@ export type UserQueryFilter = {
 
 export type UserQueryRequest = {
   filter?: UserQueryFilter;
+  /** @description Fields to sort the results by, given as a comma-separated field list or as an object of field directions */
   sort?: string | UserQuerySort;
+  /**
+   * @minimum 1
+   * @example 1 */
   page?: number;
+  /**
+   * @minimum 0
+   * @maximum 2000
+   * @example 50 */
   size?: number;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
+  /**
+   * @default false
+   * @example true
+   */
   totalCount?: boolean;
 };
 
 export type UserQueryResponse = {
+  /** @example 10 */
   resultCount: number;
+  /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
   totalCountExact?: boolean | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   prevCursor?: string | null;
   items: UserMultiple[];
 };
 
 export type UserQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   displayName?: SortDirection;
+  /** @example desc */
   email?: SortDirection;
+  /** @example desc */
   bio?: SortDirection;
+  /** @example desc */
   verifiedEmail?: SortDirection;
+  /** @example desc */
   phone?: SortDirection;
+  /** @example desc */
   verifiedPhone?: SortDirection;
+  /** @example desc */
   enabled?: SortDirection;
+  /** @example desc */
   logoutAt?: SortDirection;
+  /** @example desc */
   reviews?: SortDirection;
+  /** @example desc */
   reviewsCount?: SortDirection;
+  /** @example desc */
   watchlist?: SortDirection;
+  /** @example desc */
   watchlistCount?: SortDirection;
+  /** @example desc */
   roles?: SortDirection;
+  /** @example desc */
   rolesCount?: SortDirection;
   avatar?: FileQuerySort;
 };
 
 export type UserReplace = {
+  /**
+   * @minLength 2
+   * @maxLength 50
+   * @example cinephile42 */
   displayName: string;
+  /**
+   * @maxLength 255
+   * @format email
+   *
+   * @example member@movies.example.com
+   */
   email: string;
+  /**
+   * @maxLength 500
+   */
   bio?: string | null;
   enabled?: boolean;
   password?: string;
   roles: (
     | {
+        /**
+         * @minimum 1
+         * @example 1 */
         id: number;
       }
     | number
@@ -2135,19 +3866,63 @@ export type UserReplace = {
 };
 
 export type UserSingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
+  /**
+   * @minLength 2
+   * @maxLength 50
+   * @example cinephile42 */
   displayName: string;
+  /**
+   * @maxLength 255
+   * @format email
+   *
+   * @example member@movies.example.com
+   */
   email: string;
+  /**
+   * @maxLength 500
+   */
   bio?: string | null;
   verifiedEmail: boolean;
+  /**
+   * @maxLength 16
+   * @pattern ^\+[1-9]\d{6,14}$
+   */
   phone?: string | null;
   verifiedPhone: boolean;
   enabled: boolean;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   logoutAt?: string | null;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
+  /**
+   * @minimum 0
+   */
   reviewsCount?: number;
+  /**
+   * @minimum 0
+   */
   watchlistCount?: number;
   roles?: RoleSingle[];
   avatar?: FileSingle | null;
@@ -2157,10 +3932,21 @@ export type UserUpdate = Partial<UserCreate>;
 
 export type WatchlistEntryCreate = {
   status?: WatchlistEntryStatus;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   watchedAt?: string | null;
+  /**
+   * @maxLength 500
+   */
   notes?: string | null;
   movie:
     | {
+        /**
+         * @maxLength 36
+         * @example a1b2c3d4 */
         id: string;
       }
     | string;
@@ -2169,27 +3955,42 @@ export type WatchlistEntryCreate = {
 export type WatchlistEntryMultiple = WatchlistEntrySingle;
 
 export type WatchlistEntryQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
   _and?: WatchlistEntryQueryFilter | WatchlistEntryQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
   _or?: WatchlistEntryQueryFilter | WatchlistEntryQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
   _not?: WatchlistEntryQueryFilter | WatchlistEntryQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
   _nor?: WatchlistEntryQueryFilter | WatchlistEntryQueryFilter[];
   _some?: WatchlistEntryQueryFilter;
   _every?: WatchlistEntryQueryFilter;
   _none?: WatchlistEntryQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
   _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
   searchText?: string;
+  /** @description Filter by the record id */
   id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
   updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
   createdAt?: QueryFilterValue;
+  /** @description Filter by the createdById field */
   createdById?: QueryFilterValue;
+  /** @description Filter by the status field */
   status?: QueryFilterValue;
+  /** @description Filter by the watchedAt field */
   watchedAt?: QueryFilterValue;
+  /** @description Filter by the notes field */
   notes?: QueryFilterValue;
+  /** @description Filter by the user relation, matching an id, a list of ids, or a nested User filter */
   user?:
     | QueryFilterScalar
     | QueryFilterScalar[]
     | UserQueryFilter
     | UserQueryFilter[];
+  /** @description Filter by the movie relation, matching an id, a list of ids, or a nested Movie filter */
   movie?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -2199,29 +4000,54 @@ export type WatchlistEntryQueryFilter = {
 
 export type WatchlistEntryQueryRequest = {
   filter?: WatchlistEntryQueryFilter;
+  /** @description Fields to sort the results by, given as a comma-separated field list or as an object of field directions */
   sort?: string | WatchlistEntryQuerySort;
+  /**
+   * @minimum 1
+   * @example 1 */
   page?: number;
+  /**
+   * @minimum 0
+   * @maximum 2000
+   * @example 50 */
   size?: number;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
+  /**
+   * @default false
+   * @example true
+   */
   totalCount?: boolean;
 };
 
 export type WatchlistEntryQueryResponse = {
+  /** @example 10 */
   resultCount: number;
+  /** @example 100 */
   totalCount?: number | null;
+  /** @example true */
   totalCountExact?: boolean | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   nextCursor?: string | null;
+  /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   prevCursor?: string | null;
   items: WatchlistEntryMultiple[];
 };
 
 export type WatchlistEntryQuerySort = {
+  /** @example desc */
   id?: SortDirection;
+  /** @example desc */
   updatedAt?: SortDirection;
+  /** @example desc */
   createdAt?: SortDirection;
+  /** @example desc */
   createdById?: SortDirection;
+  /** @example desc */
   status?: SortDirection;
+  /** @example desc */
   watchedAt?: SortDirection;
+  /** @example desc */
   notes?: SortDirection;
   user?: UserQuerySort;
   movie?: MovieQuerySort;
@@ -2230,12 +4056,36 @@ export type WatchlistEntryQuerySort = {
 export type WatchlistEntryReplace = WatchlistEntryCreate;
 
 export type WatchlistEntrySingle = {
+  /**
+   * @minimum 1
+   * @example 1 */
   id: number;
   status: WatchlistEntryStatus;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   watchedAt?: string | null;
+  /**
+   * @maxLength 500
+   */
   notes?: string | null;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   updatedAt: string;
+  /**
+   * @format date-time
+   *
+   * @example 2026-03-24T16:35:09.521Z
+   */
   createdAt: string;
+  /**
+   * @minimum 1
+   * @example 1 */
   createdById?: number | null;
   movie?: MovieSingle;
 };

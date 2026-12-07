@@ -64,14 +64,14 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
 | `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
-| `--comments`               | Keep the descriptions and the constraints of the schema as doc comments of the types         | false                     |
+| `--no-comments`            | Generate the types without the descriptions and the constraints of the schema as doc comments | with comments             |
 
 **Generation process:**
 
 1. Reads and parses the schema (JSON or YAML, local or remote).
-2. Generates TypeScript interfaces via `openapi-typescript`. With `--comments`, they keep the descriptions of the schema
-   and JSDoc validation tags (`@minLength`, `@maxLength`, `@minimum`, `@maximum`, `@pattern`, `@format`); without it,
-   the default, no doc comment is written.
+2. Generates TypeScript interfaces via `openapi-typescript`. They keep the descriptions of the schema and JSDoc
+   validation tags (`@minLength`, `@maxLength`, `@minimum`, `@maximum`, `@pattern`, `@format`) as doc comments, so an
+   editor shows what a field or a route expects; `--no-comments` leaves them out for a smaller file.
 3. Deduplicates union types and extracts inline schemas to named exported types, including the ones carrying a
    description (i.e. `PostQuerySort`).
 4. Hoists the schemas the document repeats inline into a shared definition each, so the generated types declare them
@@ -102,8 +102,8 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 # Generate the client and its types from a local OpenAPI file, into one file
 weaver-client generate ./openapi.json --output-path ./src/generated/client.ts
 
-# Generate them with the doc comments of the schema
-weaver-client generate ./openapi.json -o ./src/generated/client.ts --comments
+# Generate them without the doc comments of the schema
+weaver-client generate ./openapi.json -o ./src/generated/client.ts --no-comments
 
 # Generate the client and its types into two files (client.ts and client.types.ts)
 weaver-client generate ./openapi.json -o ./src/generated/client.ts --types-path ./src/generated/client.types.ts

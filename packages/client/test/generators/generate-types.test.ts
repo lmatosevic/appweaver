@@ -11,10 +11,8 @@ describe('generate-types', () => {
     let commented: string;
 
     beforeAll(async () => {
-      types = await generateTypes(createOpenApiSchema());
-      commented = await generateTypes(createOpenApiSchema(), {
-        comments: true
-      });
+      types = await generateTypes(createOpenApiSchema(), { comments: false });
+      commented = await generateTypes(createOpenApiSchema());
     });
 
     test('types every route in the paths, the module and the resource ones included', () => {
@@ -35,7 +33,7 @@ describe('generate-types', () => {
       expect(types).toContain('export type JsonResponse<T> =');
     });
 
-    test('keeps the doc comments only when asked', () => {
+    test('keeps the doc comments unless left out', () => {
       expect(types).not.toContain('/**');
       expect(commented).toContain('/**');
     });
@@ -266,7 +264,7 @@ describe('generate-types', () => {
       const fromString = await generateTypes(
         JSON.stringify(createOpenApiSchema())
       );
-      expect(fromString).toBe(types);
+      expect(fromString).toBe(commented);
     });
 
     test('declares the enum objects when generating a declaration file', async () => {
