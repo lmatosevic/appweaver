@@ -9,9 +9,9 @@ import {
 import { inject } from '@appweaver/core';
 import { hashPassword } from '@appweaver/data';
 import { prismaError } from '@appweaver/testing';
+import { WALLET_PROVIDER } from '../../auth/wallet-accounts';
 import {
   LINK_STATEMENT,
-  WALLET_PROVIDER,
   WalletAuthService
 } from '../../auth/wallet-auth-service';
 import {

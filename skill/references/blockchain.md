@@ -646,6 +646,20 @@ Then:
 - **Unlinking** the last wallet of a user without a password and without an account of an OAuth2 provider fails with
   `BLOCKCHAIN_WALLET_REQUIRED` (409), since the user could not sign in anymore.
 
+The application reads the linked wallets in its own code, i.e. to find the customer who sent a transfer a contract
+event tells of:
+
+```ts
+const userId = await blockchain.findWalletUser(event.args.from as string, {
+  network: event.network
+}); // the ID of the user, null for a wallet linked to none
+const wallets = await blockchain.getLinkedWallets(userId); // [{ address, linkedAt, lastLoginAt, chainId? }]
+```
+
+`findWalletUser` finds a wallet signing with its key on every network, and a smart contract wallet on the network it
+was linked on only (the default one without a `network`). Both answer `null` and `[]` without the `@appweaver/data`
+module or the `ConnectedAccount` table.
+
 The requests of these routes are recorded in the `auth` category of the [audit log](./audit.md), their actions
 `auth.wallet.challenge`, `auth.wallet.login`, `auth.wallet.link.challenge`, `auth.wallet.link` and `auth.wallet`.
 

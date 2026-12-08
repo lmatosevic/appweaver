@@ -507,7 +507,7 @@ is stored with every record.
 | `tracking/event-poller.ts`            | `EventPoller`: the cursor of a listener, the stored events and their delivery                             |
 | `tracking/blockchain-tracking.ts`     | `BlockchainTracking`: the service holding the two, the `blockchain` queue worker                          |
 | `resources/`                          | The `BlockchainTransaction`, `BlockchainEvent` and `BlockchainCursor` models, their deny-all policies     |
-| `auth/`, `web/`                       | `WalletAuthService` and the routes of the wallet sign-in                                                  |
+| `auth/`, `web/`                       | `WalletAuthService`, the `WalletAccounts` store of the linked wallets, the routes of the wallet sign-in   |
 | `maintenance/`                        | The monitor, poll and retention jobs                                                                      |
 | `utils/`                              | The base units, the EIP-4361 message, the telemetry                                                       |
 
@@ -515,7 +515,8 @@ The rules the module keeps:
 
 - **`@appweaver/data` and `@appweaver/web` are optional peers.** Nothing `index.ts` exports imports `tracking/`,
   `resources/`, `auth/` or `web/`, the only directories importing the two packages: the manifest loads them lazily
-  (`services` with `requires: [Database]`, `resources`, `web`), and `BlockchainService` reaches the tracking by name
+  (`services` with `requires: [Database]`, `resources`, `web`), and `BlockchainService` reaches the tracking and the
+  linked wallets (`WalletAccounts`, behind `findWalletUser` and `getLinkedWallets`) by name
   (`inject('BlockchainTracking', false)`), so the module loads in an application of the core alone. A new import of
   `@appweaver/data` or `@appweaver/web` goes into one of these directories, never into the service, the registries or a
   driver.

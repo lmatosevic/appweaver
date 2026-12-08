@@ -49,7 +49,7 @@ describe('module', () => {
     expect(manifest.providers).toBeUndefined();
   });
 
-  test('loads one class from each service file, the tracking with a database only', async () => {
+  test('loads one class from each service file, the stored ones with a database only', async () => {
     const services = manifest.services ?? [];
     const names: string[] = [];
     for (const service of services) {
@@ -61,8 +61,13 @@ describe('module', () => {
       names.push((exported[0] as { name: string }).name);
     }
 
-    expect(names).toEqual(['BlockchainTracking', 'BlockchainService']);
+    expect(names).toEqual([
+      'BlockchainTracking',
+      'WalletAccounts',
+      'BlockchainService'
+    ]);
     expect(services.map((service) => service.requires)).toEqual([
+      [Database],
       [Database],
       undefined
     ]);

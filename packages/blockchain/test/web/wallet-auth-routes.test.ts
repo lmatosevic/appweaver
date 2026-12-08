@@ -1,10 +1,8 @@
 import { configOverrides, ROUTE } from '@appweaver/common';
 import { injectAll } from '@appweaver/core';
 import { hashPassword } from '@appweaver/data';
-import {
-  LINK_STATEMENT,
-  WALLET_PROVIDER
-} from '../../auth/wallet-auth-service';
+import { WALLET_PROVIDER } from '../../auth/wallet-accounts';
+import { LINK_STATEMENT } from '../../auth/wallet-auth-service';
 import { mockAddress } from '../../driver/mock-driver';
 import { clearBlockchainOverrides } from '../fixtures/blockchain-app';
 import {

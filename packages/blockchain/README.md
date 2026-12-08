@@ -214,6 +214,9 @@ address or by the smart contract wallet at it. A wallet linked to no user is ref
 a password needs that password. The `mock` network signs for anyone, so it is accepted for the sign-in only in the
 `test`, `local` and `dev` environments.
 
+`blockchain.findWalletUser(address, { network })` returns the ID of the user a wallet is linked to, i.e. of the
+sender of a transfer a contract event tells of, and `blockchain.getLinkedWallets(userId)` the wallets of a user.
+
 ### The mock network
 
 Without a configured network the calls go to the built-in `mock` network, which needs no node and no key, and is

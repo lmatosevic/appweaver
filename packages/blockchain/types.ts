@@ -233,6 +233,15 @@ export type SignedMessage = {
   signature: string;
 };
 
+/** A wallet linked to a user by the wallet sign-in. */
+export type LinkedWallet = {
+  address: string;
+  linkedAt: Date;
+  lastLoginAt: Date;
+  /** The chain of a smart contract wallet, which signs in on that chain only */
+  chainId?: number;
+};
+
 /** What signed a verified message: the key of an address, or a smart contract wallet answering for it. */
 export type SignerKind = 'key' | 'contract';
 

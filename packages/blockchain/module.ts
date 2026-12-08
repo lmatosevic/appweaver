@@ -28,6 +28,11 @@ export default defineModule({
       load: () => import('./tracking/blockchain-tracking'),
       requires: [Database]
     },
+    // The wallets the wallet sign-in links to the users
+    {
+      load: () => import('./auth/wallet-accounts'),
+      requires: [Database]
+    },
     { load: () => import('./service/blockchain-service') }
   ],
   setup: async () =>

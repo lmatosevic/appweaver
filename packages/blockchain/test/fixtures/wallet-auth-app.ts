@@ -35,8 +35,10 @@ import {
   Server,
   stashErrorResponses
 } from '@appweaver/web';
+import { WalletAccounts } from '../../auth/wallet-accounts';
 import { WalletAuthService } from '../../auth/wallet-auth-service';
 import { MockChain, mockSignature } from '../../driver/mock-driver';
+import { BlockchainService } from '../../service/blockchain-service';
 import { registerBlockchainRoutes } from '../../web/wallet-auth-routes';
 import { useBlockchain } from './blockchain-app';
 
@@ -197,6 +199,8 @@ export class StubAuthService {
 
 export type WalletAuthApp = {
   service: WalletAuthService;
+  /** The blockchain service, with the linked wallets it reads defined */
+  blockchain: BlockchainService;
   auth: StubAuthService;
   accounts: MemoryAccounts;
   /** The chain of the built-in `mock` network */
@@ -216,7 +220,7 @@ export function useWalletAuth(
   overrides: Record<string, unknown> = {},
   options: { authModel?: boolean; accounts?: boolean } = {}
 ): WalletAuthApp {
-  const { chain } = useBlockchain({
+  const { chain, service: blockchain } = useBlockchain({
     BLOCKCHAIN_AUTH_ENABLED: true,
     BLOCKCHAIN_AUTH_ORIGINS: [ORIGIN],
     ...overrides
@@ -272,7 +276,16 @@ export function useWalletAuth(
     Database
   );
 
-  return { service: new WalletAuthService(), auth, accounts, chain };
+  // As the module defines it with a database
+  define(WalletAccounts);
+
+  return {
+    service: new WalletAuthService(),
+    blockchain,
+    auth,
+    accounts,
+    chain
+  };
 }
 
 /**

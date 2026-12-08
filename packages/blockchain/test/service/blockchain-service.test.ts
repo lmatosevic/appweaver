@@ -1468,6 +1468,24 @@ describe('BlockchainService', () => {
     });
   });
 
+  describe('findWalletUser', () => {
+    test('finds no user without the linked wallets of a database', async () => {
+      expect(await service.findWalletUser(RECEIVER)).toBeNull();
+    });
+
+    test('throws for a value that is not an address', async () => {
+      await expect(service.findWalletUser('alice')).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_ADDRESS_INVALID'
+      });
+    });
+  });
+
+  describe('getLinkedWallets', () => {
+    test('returns none without the linked wallets of a database', async () => {
+      expect(await service.getLinkedWallets(1)).toEqual([]);
+    });
+  });
+
   describe('the records of the sent transactions', () => {
     const transactions = () => app.tables.BlockchainTransaction;
 

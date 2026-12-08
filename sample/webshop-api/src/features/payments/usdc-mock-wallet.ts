@@ -1,14 +1,14 @@
 import { Type } from 'typebox';
-import { AuthSource, ErrorCode } from '@appweaver/common';
-import { currentAuthUser } from '@appweaver/core';
+import { ErrorCode } from '@appweaver/common';
+import { currentAuthUser, inject } from '@appweaver/core';
 import {
   blockchainConfig,
+  BlockchainService,
   MOCK_NETWORK,
   mockChain,
   networkRegistry
 } from '@appweaver/blockchain';
 import { errorResponses, registerRoute } from '@appweaver/web';
-import db from '@db/client';
 import { ShopErrors } from '@/errors';
 import { payOrderInUsdc, USDC } from './usdc-payments';
 
@@ -48,13 +48,13 @@ if (networkRegistry().network().driver === MOCK_NETWORK) {
       async (req) => {
         const user = currentAuthUser()!;
         const payment = await payOrderInUsdc(req.params.id, user);
-        const wallet = await db.connectedAccount.findFirstOrThrow({
-          where: { userId: Number(user.id), provider: AuthSource.Wallet }
-        });
+        const [wallet] = await inject(BlockchainService).getLinkedWallets(
+          user.id
+        );
 
         const chain = mockChain();
         const { transactionHash } = chain.emit(payment.token, 'Transfer', {
-          from: wallet.providerAccountId.split(':').pop(),
+          from: wallet.address,
           to: payment.receiver,
           value: BigInt(payment.value)
         });

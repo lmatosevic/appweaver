@@ -211,8 +211,8 @@ An order is also paid with a transfer of USDC, the stablecoin, from a wallet of 
 3. The customer sends the transfer from their wallet. The shop listens to the `Transfer` events of the token to its
    address (`onContractEvent`): the events job of the module reads them every 15 seconds, once their block has the
    confirmations of the network, and hands each one to the shop at least once.
-4. The transfer pays the oldest pending order of the customer owning the sending wallet that was quoted at exactly its
-   amount. The order keeps the transfer (`usdcTransfer`, unique), so one transfer never pays two orders, and a payment
+4. The transfer pays the oldest pending order of the customer owning the sending wallet
+   (`BlockchainService.findWalletUser`) that was quoted at exactly its amount. The order keeps the transfer (`usdcTransfer`, unique), so one transfer never pays two orders, and a payment
    page the customer opened too is closed.
 
 The shop has one address, not one per order, which is why a transfer is matched by its sender and its amount: a

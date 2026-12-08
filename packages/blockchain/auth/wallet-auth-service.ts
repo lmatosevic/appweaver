@@ -11,29 +11,22 @@ import {
   isAppweaverError,
   OneTimeTokenPurpose,
   ResourceId,
-  SecurityStore,
-  uncapitalize
+  SecurityStore
 } from '@appweaver/common';
-import { inject, injectService } from '@appweaver/core';
+import { inject } from '@appweaver/core';
 import {
   checkPassword,
   ConnectedAccount,
-  ConnectedAccountResourceService,
-  resourceAuthService,
-  runTransaction,
-  toDatabaseError,
-  withoutPolicies
+  runTransaction
 } from '@appweaver/data';
 import { AuthService, AuthTokens, SignInDevice } from '@appweaver/web';
 import { blockchainAuthConfig } from '../config';
 import { BlockchainDriver } from '../driver/blockchain-driver';
 import { MOCK_NETWORK, networkRegistry } from '../driver/network-registry';
-import { SignerKind, SignInMessage } from '../types';
+import { LinkedWallet, SignerKind, SignInMessage } from '../types';
+import { WALLET_PROVIDER, WalletAccounts } from './wallet-accounts';
 
 const logger = createLogger('blockchain');
-
-/** The provider of the `ConnectedAccount` records of the wallets. */
-export const WALLET_PROVIDER: string = AuthSource.Wallet;
 
 /** The statement of the message linking a wallet to the user signed in. */
 export const LINK_STATEMENT = 'Link this wallet to your account.';
@@ -68,15 +61,6 @@ export type WalletChallenge = {
   statement: string;
   /** The message to sign as it is (EIP-4361), for a request telling the address */
   message?: string;
-};
-
-/** A wallet linked to a user. */
-export type LinkedWallet = {
-  address: string;
-  linkedAt: Date;
-  lastLoginAt: Date;
-  /** The chain of a smart contract wallet, which signs in on that chain only */
-  chainId?: number;
 };
 
 /** The request a challenge is issued for. */
@@ -115,11 +99,7 @@ export class WalletAuthService {
   /** @internal */
   private readonly _securityStore = inject(SecurityStore);
   /** @internal */
-  private readonly _authUserService = resourceAuthService();
-  /** @internal */
-  private readonly _accounts = injectService('ConnectedAccount', false) as
-    | ConnectedAccountResourceService
-    | undefined;
+  private readonly _accounts = new WalletAccounts();
 
   /**
    * Returns the networks a wallet may sign in on: `blockchain.auth.networks`, otherwise the default network.
@@ -165,7 +145,7 @@ export class WalletAuthService {
    * development environments.
    */
   public async validate(): Promise<void> {
-    if (!this._authUserService || !this._accounts) {
+    if (!this._accounts.available()) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
         'The wallet sign-in (blockchain.auth.enabled) needs the auth model of the application and its ConnectedAccount table: define the auth resources, then run the generate and migrate commands'
@@ -249,7 +229,7 @@ export class WalletAuthService {
     options: { origin?: string; device?: SignInDevice } = {}
   ): Promise<AuthTokens> {
     const wallet = await this.verify(message, signature, 'login', options);
-    let account = await this.findAccount(wallet.accountId);
+    let account = await this._accounts.find(wallet.accountId);
     if (!account && blockchainAuthConfig.REGISTRATION_ENABLED) {
       account = await this.register(wallet);
     }
@@ -261,13 +241,13 @@ export class WalletAuthService {
       );
     }
     // The user is loaded by the sign-in, with the 2FA methods deciding the scope of the tokens
-    const userId = this.ownerId(account);
+    const userId = this._accounts.ownerId(account);
     const tokens = await this._authService.signIn(
       userId,
       AuthSource.Wallet,
       options.device
     );
-    await this.update(account.id, { lastLoginAt: new Date() });
+    await this._accounts.touch(account.id);
     logger.debug({ id: userId }, 'User signed in with a wallet');
     return tokens;
   }
@@ -300,27 +280,27 @@ export class WalletAuthService {
       origin: options.origin,
       userId: authUser.id
     });
-    let account = await this.findAccount(wallet.accountId);
+    let account = await this._accounts.find(wallet.accountId);
     if (!account) {
       try {
-        account = await this.createAccount(wallet, authUser.id);
+        account = await this._accounts.create(wallet.accountId, authUser.id);
       } catch (e) {
         // Linked by a concurrent request
-        account = await this.findAccount(wallet.accountId).catch(() => null);
+        account = await this._accounts.find(wallet.accountId).catch(() => null);
         if (!account) {
           throw e;
         }
       }
       logger.debug({ id: authUser.id }, 'Wallet linked to a user');
     }
-    if (String(this.ownerId(account)) !== String(authUser.id)) {
+    if (String(this._accounts.ownerId(account)) !== String(authUser.id)) {
       throw new BlockchainError(
         ErrorCode.BlockchainWalletLinked,
         'This wallet is linked to another user',
         { address: wallet.address }
       );
     }
-    return linkedWallet(account);
+    return this._accounts.wallet(account);
   }
 
   /**
@@ -330,9 +310,7 @@ export class WalletAuthService {
    * @return {Promise<LinkedWallet[]>} The wallets, the first linked first.
    */
   public async wallets(authUser: AuthUser): Promise<LinkedWallet[]> {
-    return (await this.userAccounts(authUser))
-      .filter((account) => account.provider === WALLET_PROVIDER)
-      .map(linkedWallet);
+    return this._accounts.wallets(authUser.id);
   }
 
   /**
@@ -346,11 +324,12 @@ export class WalletAuthService {
    * `BLOCKCHAIN_WALLET_REQUIRED` for the only way the user signs in.
    */
   public async unlink(authUser: AuthUser, address: string): Promise<void> {
-    const accounts = await this.userAccounts(authUser);
+    const accounts = await this._accounts.ofUser(authUser.id);
     const removed = accounts.filter(
       (account) =>
         account.provider === WALLET_PROVIDER &&
-        linkedWallet(account).address.toLowerCase() === address.toLowerCase()
+        this._accounts.wallet(account).address.toLowerCase() ===
+          address.toLowerCase()
     );
     if (!removed.length) {
       throw new BlockchainError(
@@ -366,14 +345,7 @@ export class WalletAuthService {
         { address }
       );
     }
-    const service = this._accounts!;
-    try {
-      for (const account of removed) {
-        await withoutPolicies(() => service.delete(account.id));
-      }
-    } catch (e) {
-      throw toDatabaseError(e);
-    }
+    await this._accounts.remove(removed.map((account) => account.id));
     logger.debug({ id: authUser.id }, 'Wallet unlinked from a user');
   }
 
@@ -469,7 +441,12 @@ export class WalletAuthService {
       address,
       chainId: fields.chainId,
       kind,
-      accountId: accountId(driver.namespace, address, kind, fields.chainId)
+      accountId: this._accounts.accountId(
+        driver.namespace,
+        address,
+        kind,
+        fields.chainId
+      )
     };
   }
 
@@ -605,116 +582,19 @@ export class WalletAuthService {
           { verifiedEmail: false }
         );
         logger.debug({ id: authUser.id }, 'User registered by a wallet');
-        return this.createAccount(wallet, authUser.id);
+        return this._accounts.create(wallet.accountId, authUser.id);
       });
     } catch (e) {
       // Registered by a concurrent request of the same wallet
-      const account = await this.findAccount(wallet.accountId).catch(
-        () => null
-      );
+      const account = await this._accounts
+        .find(wallet.accountId)
+        .catch(() => null);
       if (!account) {
         throw e;
       }
       return account;
     }
   }
-
-  /** @internal */
-  private async findAccount(
-    providerAccountId: string
-  ): Promise<ConnectedAccount | null> {
-    const service = this._accounts!;
-    try {
-      return await withoutPolicies(() =>
-        service.single({ provider: WALLET_PROVIDER, providerAccountId })
-      );
-    } catch (e) {
-      throw toDatabaseError(e);
-    }
-  }
-
-  /** @internal */
-  private async createAccount(
-    wallet: VerifiedWallet,
-    userId: ResourceId
-  ): Promise<ConnectedAccount> {
-    const service = this._accounts!;
-    try {
-      return await withoutPolicies(() =>
-        service.create({
-          provider: WALLET_PROVIDER,
-          providerAccountId: wallet.accountId,
-          lastLoginAt: new Date(),
-          [uncapitalize(this._authUserService!.modelName)]: { id: userId }
-        })
-      );
-    } catch (e) {
-      throw toDatabaseError(e);
-    }
-  }
-
-  /** @internal */
-  private async update(
-    id: ConnectedAccount['id'],
-    data: { lastLoginAt: Date }
-  ): Promise<void> {
-    const service = this._accounts!;
-    try {
-      await withoutPolicies(() => service.update(id, data));
-    } catch (e) {
-      throw toDatabaseError(e);
-    }
-  }
-
-  /**
-   * The accounts of a user at every provider, the first linked first.
-   *
-   * @internal
-   */
-  private async userAccounts(authUser: AuthUser): Promise<ConnectedAccount[]> {
-    try {
-      return await this._accounts!.client.findMany({
-        where: { [this.ownerKey()]: authUser.id },
-        orderBy: { createdAt: 'asc' }
-      });
-    } catch (e) {
-      throw toDatabaseError(e);
-    }
-  }
-
-  /** @internal */
-  private ownerId(account: ConnectedAccount): ResourceId {
-    return (account as Record<string, any>)[this.ownerKey()];
-  }
-
-  /** @internal */
-  private ownerKey(): string {
-    return `${uncapitalize(this._authUserService!.modelName)}Id`;
-  }
-}
-
-/**
- * The ID of the account of a wallet (CAIP-10): of every chain for a key, of its chain for a smart contract wallet.
- */
-function accountId(
-  namespace: string,
-  address: string,
-  kind: SignerKind,
-  chainId: number
-): string {
-  return kind === 'contract'
-    ? `${namespace}:${chainId}:${address.toLowerCase()}`
-    : `${namespace}:${address.toLowerCase()}`;
-}
-
-function linkedWallet(account: ConnectedAccount): LinkedWallet {
-  const parts = account.providerAccountId.split(':');
-  return {
-    address: parts[parts.length - 1],
-    linkedAt: account.createdAt,
-    lastLoginAt: account.lastLoginAt,
-    ...(parts.length > 2 ? { chainId: Number(parts[1]) } : {})
-  };
 }
 
 /** The statement of the message of an action, of one line, so it cannot add a field to the message. */

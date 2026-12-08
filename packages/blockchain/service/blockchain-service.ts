@@ -8,7 +8,8 @@ import {
   HealthCheckResult,
   IHealthCheck,
   LIFECYCLE,
-  OnInit
+  OnInit,
+  ResourceId
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { currentTransaction } from '@appweaver/core/internal';
@@ -18,6 +19,7 @@ import { contractListeners } from '../contract/contract-listeners';
 import { ContractInput, ContractRegistry } from '../contract/contract-registry';
 import { BlockchainDriver } from '../driver/blockchain-driver';
 import { networkRegistry } from '../driver/network-registry';
+import type { WalletAccounts } from '../auth/wallet-accounts';
 import type { BlockchainTracking } from '../tracking/blockchain-tracking';
 import {
   BlockchainNetwork,
@@ -28,6 +30,7 @@ import {
   ContractEvent,
   FeeEstimate,
   GeneratedWallet,
+  LinkedWallet,
   NetworkOptions,
   SendOptions,
   SentTransaction,
@@ -50,6 +53,7 @@ import { WalletRegistry } from '../wallet/wallet-registry';
 const logger = createLogger('blockchain');
 
 const TRACKING = 'BlockchainTracking';
+const ACCOUNTS = 'WalletAccounts';
 
 /**
  * A transfer of the native currency of a network, or of a token: its `value` in base units, i.e. wei, or its `amount`
@@ -843,6 +847,48 @@ export class BlockchainService implements OnInit, IHealthCheck {
     return this.call(options.network, 'lookupAddress', (driver) =>
       driver.lookupAddress(driver.normalizeAddress(address))
     );
+  }
+
+  /**
+   * Finds the user a wallet is linked to by the wallet sign-in (`blockchain.auth.enabled`), i.e. the customer who
+   * sent a transfer an event tells of. An address that signed with its key is the wallet of its user on every
+   * network, a smart contract wallet only on the network it was linked on.
+   *
+   * @example
+   * const userId = await blockchain.findWalletUser(event.args.from as string, { network: event.network });
+   *
+   * @param {string} address - The address of the wallet.
+   * @param {NetworkOptions} [options] - The network the address is used on.
+   * @return {Promise<ResourceId | null>} The ID of the user, `null` for a wallet linked to none, also without the
+   * `@appweaver/data` module or the wallet sign-in.
+   * @throws {BlockchainError} `BLOCKCHAIN_ADDRESS_INVALID` for a value that is not an address.
+   */
+  public async findWalletUser(
+    address: string,
+    options: NetworkOptions = {}
+  ): Promise<ResourceId | null> {
+    const driver = await this._networks.driver(options.network);
+    const accounts = inject<WalletAccounts, false>(ACCOUNTS, false);
+    const wallet = driver.normalizeAddress(address);
+    return (
+      (await accounts?.findUser(
+        driver.namespace,
+        wallet,
+        driver.network.chainId
+      )) ?? null
+    );
+  }
+
+  /**
+   * Returns the wallets linked to a user by the wallet sign-in.
+   *
+   * @param {ResourceId} userId - The ID of the user.
+   * @return {Promise<LinkedWallet[]>} The wallets, the first linked first, none without the `@appweaver/data` module
+   * or the wallet sign-in.
+   */
+  public async getLinkedWallets(userId: ResourceId): Promise<LinkedWallet[]> {
+    const accounts = inject<WalletAccounts, false>(ACCOUNTS, false);
+    return (await accounts?.wallets(userId)) ?? [];
   }
 
   /**
