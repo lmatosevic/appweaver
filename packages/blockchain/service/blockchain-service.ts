@@ -1019,7 +1019,7 @@ export class BlockchainService implements OnInit, IHealthCheck {
     const decimals = token
       ? (await this.getToken(token, { network: driver.network.name })).decimals
       : (driver.network.decimals ?? 18);
-    return parseUnits(transfer.amount as string, decimals);
+    return parseUnits(transfer.amount, decimals);
   }
 
   /** The address of a token: the one given, or the one of a contract by its name. @internal */
