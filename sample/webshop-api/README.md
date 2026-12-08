@@ -3,8 +3,8 @@
 > Appweaver sample - Webshop API with catalog, cart checkout and order fulfillment
 
 The backend of an online shop selling audio gear: a public catalog, customer accounts, a checkout reserving stock and
-applying coupons, orders paid on the hosted page of a payment gateway (Stripe, or the built-in fake one), and a
-warehouse partner reporting shipments over an API key.
+applying coupons, orders paid on the hosted page of a payment gateway (Stripe, or the built-in fake one) or in USDC
+from the wallet of the customer, and a warehouse partner reporting shipments over an API key.
 It runs on PostgreSQL with the TimescaleDB extension and Redis, the production-like setup of the samples.
 
 ## What it showcases
@@ -19,6 +19,9 @@ It runs on PostgreSQL with the TimescaleDB extension and Redis, the production-l
 | Pure, unit tested pricing rules (cents, discounts, free shipping)                                                                               | [`features/checkout/pricing.ts`](src/features/checkout/pricing.ts)                                                     |
 | **Payments** (`@appweaver/payments`, `@appweaver/stripe`): an order paid on the hosted page of Stripe, or of the built-in `fake` gateway without keys | [`features/payments/order-payments.ts`](src/features/payments/order-payments.ts), [`appweaver.json`](appweaver.json) |
 | The payment events (`onPaymentEvent`) marking the order paid or failed, a cancelled order closing its payment page or refunding the payment | [`features/payments/order-payments.ts`](src/features/payments/order-payments.ts), [`features/orders/order-status.ts`](src/features/orders/order-status.ts) |
+| **Blockchain** (`@appweaver/blockchain`, `@appweaver/ethereum`): an order paid in USDC, by a contract event listener matching the transfer to the wallet a customer linked with the wallet sign-in | [`features/payments/usdc-payments.ts`](src/features/payments/usdc-payments.ts), [`appweaver.json`](appweaver.json) |
+| The built-in `mock` network in dev and in the tests: its USDC token, and a route playing the wallet of the customer | [`features/payments/usdc-mock-wallet.ts`](src/features/payments/usdc-mock-wallet.ts), [`usdc-payments.test.ts`](test/e2e/usdc-payments.test.ts) |
+| A config section of the application (`shop`), read from `appweaver.json` and the `SHOP_*` variables | [`config.ts`](src/config.ts) |
 | **API key** authentication for a machine client (the warehouse)                                                                                 | [`features/orders/order-routes.ts`](src/features/orders/order-routes.ts)                                               |
 | An order state machine with conflict-safe transitions                                                                                           | [`features/orders/order-status.ts`](src/features/orders/order-status.ts)                                               |
 | **OpenTelemetry**: one trace from the report of a payment through the job delivering its event to the order email, a custom span and metric, the logs exported | [`appweaver.json`](appweaver.json), [`features/payments/order-payments.ts`](src/features/payments/order-payments.ts) |
@@ -193,6 +196,68 @@ nothing in the code names Stripe: the keys of another gateway in its place, and 
 production the webhook endpoint is added in the dashboard instead (`https://<host>/payments/webhooks/stripe`, see the
 payments reference of the skill for its events), and the keys are the live ones.
 
+### Paying in USDC
+
+An order is also paid with a transfer of USDC, the stablecoin, from a wallet of the customer
+([`usdc-payments.ts`](src/features/payments/usdc-payments.ts)), through `@appweaver/blockchain`:
+
+1. The customer links a wallet to their account by signing a message with it, the wallet sign-in of the module
+   (`blockchain.auth.enabled`): `POST /auth/wallet/link/challenge` returns the message, `POST /auth/wallet/link` takes
+   its signature and the password of the account. They may then sign in with the wallet too (`/auth/wallet/login`).
+2. `POST /api/orders/{id}/pay/usdc` returns what the order costs, the address of the shop and the token to send. The
+   amount is quoted once, at `shop.usdcPerEur`, and kept on the order (`usdcAmount`, in the base units of the token:
+   amounts are integers on a chain as they are cents in the shop).
+3. The customer sends the transfer from their wallet. The shop listens to the `Transfer` events of the token to its
+   address (`onContractEvent`): the events job of the module reads them every 15 seconds, once their block has the
+   confirmations of the network, and hands each one to the shop at least once.
+4. The transfer pays the oldest pending order of the customer owning the sending wallet that was quoted at exactly its
+   amount. The order keeps the transfer (`usdcTransfer`, unique), so one transfer never pays two orders, and a payment
+   page the customer opened too is closed.
+
+The shop has one address, not one per order, which is why a transfer is matched by its sender and its amount: a
+transfer of another wallet or another amount, or one arriving after its order was cancelled, is logged and left to the
+staff. The address only receives, so the server holds no key and sends nothing (`blockchain.transactions.enabled:
+false`): an order paid in USDC that is cancelled is refunded by hand.
+
+Without a network in the config the module runs on its built-in `mock` one, a chain kept in the process, outside of
+production only. [`usdc-mock-wallet.ts`](src/features/payments/usdc-mock-wallet.ts) deploys the token on it and adds a
+route playing the wallet of the customer, as the `fake` gateway has its page:
+
+```bash
+# Link a wallet: the mock network computes a signature from the address and the message, so any address signs
+WALLET=0x00000000000000000000000000000000000000a1
+MESSAGE=$(curl -s localhost:5002/auth/wallet/link/challenge -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d "{\"address\":\"$WALLET\"}" | jq -r .message)
+SIGNATURE=$(node -e "console.log(require('@appweaver/blockchain').mockSignature(...process.argv.slice(1)))" \
+  "$WALLET" "$MESSAGE")
+curl -s localhost:5002/auth/wallet/link -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d "$(jq -n --arg m "$MESSAGE" --arg s "$SIGNATURE" '{message: $m, signature: $s, password: "Passw0rd!"}')" | jq
+
+# What a pending order costs in USDC, and where to send it
+curl -s -X POST localhost:5002/api/orders/<id>/pay/usdc -H "authorization: Bearer $TOKEN" | jq
+
+# On the mock network only: the wallet sends it, in a block made final at once
+curl -s -X POST localhost:5002/api/orders/<id>/pay/usdc/mock -H "authorization: Bearer $TOKEN" | jq
+
+# Paid once the events job has read the transfer, within 15 seconds
+curl -s localhost:5002/api/orders/<id> -H "authorization: Bearer $TOKEN" | jq '{status, usdcAmount, usdcTransfer}'
+```
+
+On a real network a wallet signs the message (`personal_sign`) and sends the transfer. Set the network, the address
+of USDC on it and the address of the shop in `.env`, i.e. for [Base Sepolia](https://faucet.circle.com), where Circle
+gives test USDC away:
+
+```bash
+BLOCKCHAIN_NETWORKS_BASE_SEPOLIA_RPC_URLS=https://sepolia.base.org
+BLOCKCHAIN_CONTRACTS_USDC_ADDRESS=0x036CbD53842c5426634e7929541eC2318f3dCF7e
+SHOP_USDC_RECEIVER=0x...
+```
+
+The only configured network is the default one, so nothing in the code names it. In production the sample starts only
+with these three set: the `mock` network is refused there, and `shop.usdcReceiver` has no default, so no customer is
+ever sent an address nobody owns. Use the RPC URL of a provider instead of the rate limited public node, and mind
+that the listener handles a transfer after the confirmations of the network (`blockchain.confirmations`, `3`).
+
 ## Support assistant
 
 A signed-in customer asks the support assistant about their orders and the catalog, in any language. It is
@@ -232,7 +297,8 @@ npm run e2e   # end-to-end tests, against the webshop-api-test database of the T
 ```
 
 The end-to-end tests need the PostgreSQL container running, while Redis is replaced by in-memory implementations and
-the payments run on the `fake` gateway (see the `test` environment of [`appweaver.json`](appweaver.json)).
+the payments run on the `fake` gateway and the `mock` blockchain network (see the `test` environment of
+[`appweaver.json`](appweaver.json)).
 
 ## License
 

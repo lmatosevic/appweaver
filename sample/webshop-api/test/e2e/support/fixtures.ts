@@ -1,5 +1,6 @@
 import { Database, makeHash, randomString } from '@appweaver/common';
 import { Application, inject } from '@appweaver/core';
+import { mockAddress, mockSignature } from '@appweaver/blockchain';
 import { hashPassword, apiKeyConfig } from '@appweaver/data';
 import { Role } from '@/features/access/roles';
 
@@ -97,6 +98,38 @@ export async function signIn(
   });
 
   return { authorization: `Bearer ${response.json().accessToken}` };
+}
+
+/**
+ * Links a wallet of the `mock` network to the customer signed in, returning
+ * its address: the message of the challenge is signed as the network accepts
+ * it, and confirmed with the password of the customer.
+ */
+export async function linkWallet(
+  app: Application,
+  auth: Record<string, string>,
+  name: string
+): Promise<string> {
+  const address = mockAddress(`${name}-${RUN}`);
+  const challenge = await app.server.inject({
+    method: 'POST',
+    url: '/auth/wallet/link/challenge',
+    headers: auth,
+    payload: { address }
+  });
+  const { message } = challenge.json();
+  await app.server.inject({
+    method: 'POST',
+    url: '/auth/wallet/link',
+    headers: auth,
+    payload: {
+      message,
+      signature: mockSignature(address, message),
+      password: PASSWORD
+    }
+  });
+
+  return address;
 }
 
 /** Creates an active product, unique to this run. */

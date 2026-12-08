@@ -123,6 +123,10 @@ export async function cancelOrder(
   } catch (e) {
     logger.error(e, `The payment of order ${orderId} was not released`);
   }
+  if (order.usdcTransfer) {
+    // The shop holds no key to send with, see the USDC payments
+    logger.warn(`Order ${orderId} was paid in USDC, to be refunded by hand`);
+  }
 
   await inject(CacheService).invalidateCache('Order', 'update');
   await inject(CacheService).invalidateCache('Product', 'update');

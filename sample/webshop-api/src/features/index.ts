@@ -5,4 +5,6 @@ import './catalog/lowest-price-route';
 import './orders/order-routes';
 import './orders/unpaid-orders-job';
 import './payments/order-payments';
+import './payments/usdc-mock-wallet';
+import './payments/usdc-payments';
 import './support/support-route';

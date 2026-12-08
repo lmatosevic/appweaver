@@ -109,15 +109,14 @@ start.sh seed         # Seed the database
 ## Other samples
 
 Scaffolded with `@appweaver/create`, each showcases a different part of the framework and documents it in its own
-`README.md`. They follow the `cms-api` workflow above, with the differences listed here. No sample uses
-`@appweaver/blockchain` yet: it is covered by its unit tests on the mock chain and a mocked RPC.
+`README.md`. They follow the `cms-api` workflow above, with the differences listed here.
 
 | Sample                        | Runtime | Database             | Showcases                                                                                                                                                                                                                                                                                                 |
 |-------------------------------|---------|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `sample/webshop-api`          | Node    | PostgreSQL + Redis   | Transactional checkout, orders paid on the hosted page of a payment gateway (`@appweaver/payments`, Stripe or the fake gateway) and moved by its payment events, API key partner, localized order emails, product price and stock time series in a TimescaleDB hypertable, OpenTelemetry traces across the request reporting a payment and the job delivering its event (Jaeger), an AI support assistant with tools on Ollama or OpenAI |
+| `sample/webshop-api`          | Node    | PostgreSQL + Redis   | Transactional checkout, orders paid on the hosted page of a payment gateway (`@appweaver/payments`, Stripe or the fake gateway) and moved by its payment events, API key partner, localized order emails, product price and stock time series in a TimescaleDB hypertable, OpenTelemetry traces across the request reporting a payment and the job delivering its event (Jaeger), an AI support assistant with tools on Ollama or OpenAI, orders paid in USDC from a linked wallet by a contract event listener (`@appweaver/blockchain`) |
 | `sample/hr-api`               | Node    | SQL Server           | `Employee` auth model with UUIDv7 ids, permission based access, team policies, soft delete cascades                                                                                                                                                                                                       |
 | `sample/helpdesk-api`         | Node    | MySQL (MariaDB)      | Non-auth customers connected by email, auto-assignment, SLA escalation job, SMS 2FA of the admin, team workload time series with a retention                                                                                                                                                              |
-| `sample/movies-api-bun`       | Bun     | SQLite (libsql)      | Public cached catalog, join model with payload, OAuth2 sign-up, generated typed client, live chat and watchlist sync over WebSocket and SSE, a curator commentary streamed in and out to every viewer                                                                                                     |
+| `sample/movies-api-bun`       | Bun     | SQLite (libsql)      | Public cached catalog, join model with payload, OAuth2 sign-up, sign-in with a wallet (`@appweaver/blockchain`), generated typed client, live chat and watchlist sync over WebSocket and SSE, a curator commentary streamed in and out to every viewer                                                                                                     |
 | `sample/inbox-processor`      | Node    | SQLite + Redis       | A file and API fed BullMQ pipeline with retries, a local module with a watcher service and routes                                                                                                                                                                                                         |
 | `sample/reports-worker`       | Node    | SQLite               | No server: daily reports by cron, archive job, CSV import and report tasks, the health listener                                                                                                                                                                                                           |
 | `sample/loan-calculator`      | Node    | —                    | Core only (no data, no web): a local module, its config, a cached calculator service, `weaver run` tasks                                                                                                                                                                                                  |
@@ -134,6 +133,12 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   service of `webshop-api` runs the TimescaleDB image, the one of `vehicle-tracking-api` the `timescaledb-ha` image
   holding PostGIS too, published on the host port 5433 (`${DB_PORT:-5433}` in its URL, `5432` in the compose
   services) so it runs beside a local PostgreSQL.
+- `webshop-api` and `movies-api-bun` use `@appweaver/blockchain` on its built-in `mock` network in dev and in their
+  tests, so neither needs a node: the webshop plays the chain in
+  [`usdc-mock-wallet.ts`](../../sample/webshop-api/src/features/payments/usdc-mock-wallet.ts) and its e2e test
+  (`mockChain`, the `blockchainEventsPoll` maintenance job run by hand), the movies e2e signs with `mockSignature`.
+  `movies-api-bun` also configures `mainnet`, where the signature of a real wallet is verified without a request to
+  a node (`blockchain.auth.contractWallets: false`).
 - Like a generated project, every sample configures its database and Redis URLs in `appweaver.json`, referencing the
   database password of `.env` (copied from `.env.example`) as `${DB_PASSWORD}`, and the hosts as
   `${DB_HOST:-localhost}` and `${REDIS_HOST:-localhost}`, and the ports as `${DB_PORT:-<port>}` and

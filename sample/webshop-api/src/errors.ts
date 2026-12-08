@@ -6,5 +6,6 @@ export const ShopErrors = defineErrors({
   OutOfStock: { status: 409, title: 'Product out of stock' },
   CouponInvalid: { status: 400, title: 'Invalid coupon' },
   OrderStatusConflict: { status: 409, title: 'Order status conflict' },
-  AlreadyReviewed: { status: 409, title: 'Product already reviewed' }
+  AlreadyReviewed: { status: 409, title: 'Product already reviewed' },
+  WalletRequired: { status: 409, title: 'Linked wallet required' }
 });

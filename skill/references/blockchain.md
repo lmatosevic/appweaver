@@ -98,6 +98,9 @@ Each property of a network, a wallet and a contract is also a variable: `BLOCKCH
 | `pollingInterval`, `timeout`, `maxRetries` | Of this network, the ones of the `blockchain` section by default                                                                                                                                                                                                                         |
 | `explorerUrl`                              | The block explorer of `explorerUrl()`, the one of the chain by default                                                                                                                                                                                                                   |
 
+A network is an entry with at least one property: `"mainnet": {}` configures none, `"mainnet": { "chain": "mainnet" }`
+is the chain on its public nodes.
+
 A call naming no network uses `blockchain.defaultNetwork`, otherwise the only configured network, otherwise `mock`
 (outside of production). Several networks without a default fail at startup.
 

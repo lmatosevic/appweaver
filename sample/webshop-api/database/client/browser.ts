@@ -63,10 +63,25 @@ export type Review = Prisma.ReviewModel
  */
 export type User = Prisma.UserModel
 /**
+ * Model BlockchainEvent
+ * 
+ */
+export type BlockchainEvent = Prisma.BlockchainEventModel
+/**
+ * Model BlockchainCursor
+ * 
+ */
+export type BlockchainCursor = Prisma.BlockchainCursorModel
+/**
  * Model ApiKey
  * 
  */
 export type ApiKey = Prisma.ApiKeyModel
+/**
+ * Model ConnectedAccount
+ * 
+ */
+export type ConnectedAccount = Prisma.ConnectedAccountModel
 /**
  * Model OneTimeToken
  * 
