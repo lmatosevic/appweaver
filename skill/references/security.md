@@ -559,42 +559,58 @@ Ethereum, EIP-4361): the server issues a nonce used once, the wallet signs a mes
 the nonce, and the signature proves the ownership of the address. The config, the checks of a message and the client
 side are in [blockchain](./blockchain.md#wallet-sign-in).
 
-| Method   | Path                          | Auth   | Description                                                                              |
-|----------|-------------------------------|--------|------------------------------------------------------------------------------------------|
-| `POST`   | `/auth/wallet/challenge`      | Public | Issues the nonce and, for an address, the message to sign. Rate limited: 30/window.      |
-| `POST`   | `/auth/wallet/login`          | Public | Signs in with the signed message, returning the tokens. Rate limited: 12/window.         |
-| `POST`   | `/auth/wallet/link/challenge` | JWT    | Issues the nonce linking a wallet to the current user. Rate limited: 30/window.          |
-| `POST`   | `/auth/wallet/link`           | JWT    | Links the wallet of the signed message to the current user. Rate limited: 12/window.     |
-| `GET`    | `/auth/wallet`                | Any    | Lists the wallets of the current user.                                                   |
-| `DELETE` | `/auth/wallet/:address`       | JWT    | Unlinks a wallet.                                                                        |
+| Method   | Path                          | Auth   | Description                                                                                                                             |
+|----------|-------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| `POST`   | `/auth/wallet/challenge`      | Public | Issues the nonce and, for an address, the message to sign. Rate limited: 30/window, secure.                                             |
+| `POST`   | `/auth/wallet/login`          | Public | Signs in with the signed message, returning the tokens, with the bot checks of `/auth/login`. Rate limited: 12/window, secure.          |
+| `POST`   | `/auth/wallet/link/challenge` | JWT    | Issues the nonce linking a wallet to the current user. Rate limited: 30/window, secure.                                                 |
+| `POST`   | `/auth/wallet/link`           | JWT    | Links the wallet of the signed message to the current user, with the `password` of a user who has one. Rate limited: 12/window, secure. |
+| `GET`    | `/auth/wallet`                | Any    | Lists the wallets of the current user.                                                                                                  |
+| `DELETE` | `/auth/wallet/:address`       | JWT    | Unlinks a wallet.                                                                                                                       |
 
 - A wallet is a [connected account](#connected-accounts) of the `wallet` provider, its `providerAccountId`
   `eip155:<address>`, or `eip155:<chainId>:<address>` for a smart contract wallet.
 - A wallet linked to no user is refused (`BLOCKCHAIN_WALLET_NOT_LINKED`) unless
   `blockchain.auth.registrationEnabled`, which registers a user with `AuthSource.Wallet`, no password and an unverified
-  placeholder email address (`<address>@wallet.invalid`). The `registrationData` callback of `createAuthService`
-  receives `AuthSource.Wallet` as its source.
+  placeholder email address: `<address>@<domain>` (`blockchain.auth.emailDomain`, `wallet.invalid`),
+  `<address>.<chainId>@<domain>` for a smart contract wallet, and with a `.<time in base 36>` suffix after the address
+  when another user already has it. The `registrationData` callback of `createAuthService` receives
+  `AuthSource.Wallet` as its source.
 - The session has the `wallet` source (`currentAuthSource() === AuthSource.Wallet`), and the tokens are the ones of
   any sign-in: a user with a 2FA method gets the tokens of the `twoFactor` scope and
   [passes 2FA](#sign-in-flow-with-2fa), unless the `deviceToken` of a remembered device skips it.
+- A message is accepted for the action its statement tells and its nonce was issued for, and only from the website it
+  was signed for: a signature given to sign in never links the wallet, and with several `blockchain.auth.origins` a
+  message signed for one is refused from another (`BLOCKCHAIN_SIGNATURE_INVALID`, the `reason` `statement` or
+  `domain`).
+- Linking a wallet asks a user who has a password to confirm it, as the first link of an OAuth2 account does
+  ([connected accounts](#connected-accounts)): `POST /auth/wallet/link` takes it as `password`, and fails with
+  `AUTH_PASSWORD_REQUIRED` without it and `AUTH_INVALID_CREDENTIALS` for a wrong one. A wallet signs the user in
+  whatever their password becomes, so a session alone, which may be a stolen one, never adds one. A user without a
+  password links with the session only.
 - The last wallet of a user without a password and without an OAuth2 account is never unlinked
   (`BLOCKCHAIN_WALLET_REQUIRED`).
 - Linking and unlinking a wallet take a JWT session only, which passed the 2FA of the user, never an API key or the
   basic authentication.
+- `POST /auth/wallet/login` runs the [bot checks](#auth-routes-with-a-bot-check) of `/auth/login`: with
+  `login` in the `authRoutes` of reCAPTCHA or Turnstile, it takes their token header, for the action `login`.
+- A network of the `mock` driver signs in only in the `test`, `local` and `dev` environments, where its signatures,
+  which anyone computes, are enough: the application does not start with one in `blockchain.auth.networks` elsewhere.
 
 ### Signing in a user verified by other means
 
-`AuthService.signIn(authUser, authSource, device?)` of `@appweaver/web` issues the tokens of a user whose identity the
-caller verified itself, the way the wallet sign-in does after checking a signature. The tokens are of the sign-in
-scope of the user, so 2FA is kept (skipped by the `deviceToken` of a remembered device in `device`), and a disabled
-user is refused with `AUTH_INVALID_CREDENTIALS`:
+`AuthService.signIn(authUserId, authSource, device?)` of `@appweaver/web` issues the tokens of a user whose identity
+the caller verified itself, the way the wallet sign-in does after checking a signature. It takes the ID of the user
+and loads them itself, with their 2FA methods, so no caller skips 2FA with a user object read without them. The tokens
+are of the sign-in scope of the user, so 2FA is kept (skipped by the `deviceToken` of a remembered device in
+`device`), and a user who does not exist or is disabled is refused with `AUTH_INVALID_CREDENTIALS`:
 
 ```ts
 import { AuthSource } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { AuthService } from '@appweaver/web';
 
-const tokens = await inject(AuthService).signIn(authUser, AuthSource.Wallet, {
+const tokens = await inject(AuthService).signIn(userId, AuthSource.Wallet, {
   deviceToken,
   label: request.headers['user-agent']
 });

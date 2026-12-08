@@ -146,8 +146,8 @@ export const blockchainAuthConfig = defineConfig('blockchain.auth', {
    * for the host of one of them, with a URI of that origin, and a request of a browser must come from one. Default:
    * the origin of the `app.hostname` config. */
   ORIGINS: Type.Array(Type.String(), { default: [] }),
-  /** The statement of the messages the nonce route prepares, shown to the user by the wallet. Default:
-   * `'Sign in with your wallet.'`. */
+  /** The statement of a sign-in message, shown to the user by the wallet: the challenge route writes it, and a
+   * message with another one is refused. Default: `'Sign in with your wallet.'`. */
   STATEMENT: Type.String({ default: 'Sign in with your wallet.' }),
   /** How long a nonce may be signed and used for, milliseconds or a duration string. Default: `'5m'`. */
   NONCE_TTL: Duration({ default: '5m', minimum: 1000 }),

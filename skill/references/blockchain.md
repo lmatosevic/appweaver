@@ -586,10 +586,10 @@ const tokens = await api.post('/auth/wallet/login', { message, signature });
 A client building the message itself (the `siwe` library, `createSiweMessage` of viem) asks for the challenge without
 an address and uses its `nonce` and its `statement`, as they are: a message with another statement is refused.
 
-The generated client has no helper of these routes: they are its custom requests, named after their paths
+The generated client has no helper of these routes: they are its
+[custom requests](./client.md#custom-request-generated), named after their paths
 (`client.postAuthWalletChallenge({ body })`, `postAuthWalletLogin`, `postAuthWalletLinkChallenge`,
-`postAuthWalletLink`, `getAuthWallet` and `deleteAuthWalletByAddress({ params: { path: { address } } })`). The tokens
-of `postAuthWalletLogin` are not stored by the client as the ones of `client.auth.login` are.
+`postAuthWalletLink`, `getAuthWallet` and `deleteAuthWalletByAddress({ params: { path: { address } } })`).
 
 `/auth/wallet/login` runs the bot checks of `/auth/login`: with `login` in the `authRoutes` of
 `security.recaptcha` or `security.turnstile`, it takes their token header for the action `login`. The four `POST`

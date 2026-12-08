@@ -20,7 +20,7 @@ import {
   mockChain
 } from '../../driver/mock-driver';
 import { registerBlockchainDriver } from '../../driver/network-registry';
-import { SignInMessage } from '../../types';
+import { BlockchainNetwork, SignInMessage } from '../../types';
 import { formatSignInMessage } from '../../utils/sign-in-message';
 import { clearBlockchainOverrides } from '../fixtures/blockchain-app';
 import {
@@ -349,7 +349,10 @@ describe('WalletAuthService', () => {
       registerBlockchainDriver(
         'plain',
         class extends MockBlockchainDriver {
-          override readonly network = { name: 'plain', driver: 'plain' };
+          constructor(network: BlockchainNetwork) {
+            super(network);
+            delete (this.network as Partial<BlockchainNetwork>).chainId;
+          }
 
           override async getChainId(): Promise<number> {
             return 77;

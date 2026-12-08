@@ -555,13 +555,16 @@ The rules the module keeps:
   gets no table, and the code reaching a table of `BlockchainStore` asks its `exists()` first.
 - **Wallet sign-in** (`blockchain.auth.enabled`, EIP-4361): `WalletAuthService` issues the nonce as a one-time token
   (`OneTimeTokenPurpose.WalletSignIn`, bound to its action, user and address), and checks a message in a fixed order:
-  the `Origin` of the request, the strict format, the chain, the domain and URI against the allowed origins, the
-  times, the nonce (consumed before the signature is checked, so a message is never tried twice), then the signature
-  through the driver. A wallet is a `ConnectedAccount` of the `wallet` provider (`eip155:<address>`, with the chain
+  the `Origin` of the request, the strict format, the chain, the version, the domain and URI against the allowed
+  origins (the origin of the request when it has one), the statement of the action (a sign-in message never links a
+  wallet), the times, the nonce (consumed before the signature is checked, so a message is never tried twice), then
+  the signature through the driver. Linking asks for the password of a user having one, as linking an OAuth2 account
+  does, and a network of the `mock` driver, whose signatures anyone can write, is refused outside of the `test`,
+  `local` and `dev` environments. A wallet is a `ConnectedAccount` of the `wallet` provider (`eip155:<address>`, with the chain
   ID for a contract wallet), which is why `usesConnectedAccounts` of `packages/data` keeps that table for
   `BLOCKCHAIN_AUTH_ENABLED`, read from the environment since `data` never imports the module. The tokens come from
-  `AuthService.signIn`, so 2FA, disabled users and trusted devices behave as in any sign-in. The routes are registered
-  as a root `ROUTE` with `apiPrefix: false`, under `security.routePrefix`.
+  `AuthService.signIn`, which loads the user by its ID, so 2FA, disabled users and trusted devices behave as in any
+  sign-in. The routes are registered with `registerRoute` and `apiPrefix: false`, under `security.routePrefix`.
 - A service file exports only its class besides types and constants, which is why `onBlockchainTransaction` lives in
   `transaction-handlers.ts`.
 

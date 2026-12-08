@@ -1,4 +1,4 @@
-import { BlockchainContract, registerContract } from '@appweaver/blockchain';
+import { BlockchainContract, removeContract } from '@appweaver/blockchain';
 import { defineEthereumContract } from '../typed-contract';
 
 const ADDRESS = '0x52908400098527886E0F7030069857D2E4169EE7';
@@ -52,7 +52,7 @@ describe('defineEthereumContract', () => {
   });
 
   afterAll(() => {
-    registerContract('typedVault', undefined);
+    removeContract('typedVault');
     jest.restoreAllMocks();
   });
 
@@ -60,6 +60,7 @@ describe('defineEthereumContract', () => {
     expect(vault.name).toBe('typedVault');
     expect(vault.contract).toBeInstanceOf(BlockchainContract);
     expect(vault.contract.name).toBe('typedVault');
+    expect(typeof vault.contract.on).toBe('function');
   });
 
   test('reads a function with its arguments and options', async () => {
@@ -76,11 +77,15 @@ describe('defineEthereumContract', () => {
     expect(calls.read.mock.contexts[0]).toBe(vault.contract);
   });
 
-  test('calls a function without arguments with none', async () => {
+  test('calls a function without arguments with none, or with its options', async () => {
     calls.read.mockResolvedValue(9n);
 
     expect(await vault.read('totalAssets')).toBe(9n);
-    expect(calls.read).toHaveBeenCalledWith('totalAssets', [], undefined);
+    expect(await vault.read('totalAssets', [], { block: 5n })).toBe(9n);
+    expect(calls.read).toHaveBeenNthCalledWith(1, 'totalAssets');
+    expect(calls.read).toHaveBeenNthCalledWith(2, 'totalAssets', [], {
+      block: 5n
+    });
   });
 
   test('simulates, estimates and sends a write', async () => {
@@ -109,7 +114,7 @@ describe('defineEthereumContract', () => {
     expect(calls.events).toHaveBeenNthCalledWith(1, 'Deposited', {
       fromBlock: 1n
     });
-    expect(calls.events).toHaveBeenNthCalledWith(2, undefined, undefined);
+    expect(calls.events).toHaveBeenNthCalledWith(2);
   });
 
   test('calls the contract at another address', async () => {
@@ -132,6 +137,14 @@ describe('defineEthereumContract', () => {
       void vault.read('deposit', [1n]);
       // @ts-expect-error the argument is an address
       void vault.read('balanceOf', [1n]);
+      // @ts-expect-error the function has an argument
+      void vault.read('balanceOf');
+      // @ts-expect-error the function has an argument
+      void vault.write('deposit');
+      // @ts-expect-error the function has an argument, also with options
+      void vault.simulate('deposit', undefined, { value: 1n });
+      // @ts-expect-error the function has no argument
+      void vault.read('totalAssets', [1n]);
       // @ts-expect-error a read is not written
       void vault.write('balanceOf', [ADDRESS]);
       // @ts-expect-error not an event of the ABI

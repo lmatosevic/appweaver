@@ -342,8 +342,8 @@ export async function startWalletServer(): Promise<WalletServer> {
           header: (name: string, value: string) => unknown;
         }
       ) => {
-        const checks = reply.getHeader('x-bot-checks');
-        reply.header('x-bot-checks', checks ? `${checks},${check}` : check);
+        const ran = reply.getHeader('x-bot-checks') as string | undefined;
+        reply.header('x-bot-checks', ran ? `${ran},${check}` : check);
       }
     );
   }

@@ -192,7 +192,7 @@ prefix:
 | `POST`   | `/auth/wallet/challenge`      | Issues a nonce used once and, for an address, the message |
 | `POST`   | `/auth/wallet/login`          | Signs in with the signed message, answering the tokens    |
 | `POST`   | `/auth/wallet/link/challenge` | Issues the nonce linking a wallet to the user signed in   |
-| `POST`   | `/auth/wallet/link`           | Links the wallet of the signed message                    |
+| `POST`   | `/auth/wallet/link`           | Links the wallet of the signed message, with the password |
 | `GET`    | `/auth/wallet`                | Lists the wallets of the user                             |
 | `DELETE` | `/auth/wallet/:address`       | Unlinks a wallet                                          |
 
@@ -207,9 +207,12 @@ const tokens = await api.post('/auth/wallet/login', { message, signature });
 ```
 
 The server accepts a message only for a nonce it issued, used once and within `blockchain.auth.nonceTtl`, whose
-domain and URI are of one of `blockchain.auth.origins`, on a chain of `blockchain.auth.networks`, signed by the key
-of its address or by the smart contract wallet at it. A wallet linked to no user is refused unless
-`blockchain.auth.registrationEnabled`, and a user with a 2FA method still passes 2FA.
+domain and URI are of one of `blockchain.auth.origins` (the origin of the request, when it has one), with the
+statement of its action (signing in or linking), on a chain of `blockchain.auth.networks`, signed by the key of its
+address or by the smart contract wallet at it. A wallet linked to no user is refused unless
+`blockchain.auth.registrationEnabled`, a user with a 2FA method still passes 2FA, and linking a wallet to a user with
+a password needs that password. The `mock` network signs for anyone, so it is accepted for the sign-in only in the
+`test`, `local` and `dev` environments.
 
 ### The mock network
 

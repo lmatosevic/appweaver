@@ -41,7 +41,7 @@ export const LINK_STATEMENT = 'Link this wallet to your account.';
 /** How far the clock of a wallet may be ahead of the one of the server. */
 const CLOCK_SKEW = 60_000;
 
-/** The environments a wallet may sign in on the mock driver in, whose signatures anyone can make. */
+/** The environments a wallet signs in on the mock driver in, whose signatures anyone can make. */
 const MOCK_ENVIRONMENTS: string[] = [
   Environment.Test,
   Environment.Local,

@@ -7,6 +7,7 @@ import {
   BlockNotFoundError,
   Chain,
   ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
   createPublicClient,
   defineChain,
   Eip1559FeesNotSupportedError,
@@ -419,7 +420,8 @@ export class EthereumDriver extends BlockchainDriver {
           );
           return;
         } catch (e) {
-          if (KNOWN_TRANSACTION.test(rpcAnswer(e)?.details ?? '')) {
+          const answer = findCause(e, RpcRequestError)?.details ?? '';
+          if (KNOWN_TRANSACTION.test(answer)) {
             return;
           }
           const error = this.toError(e, 'broadcastTransaction');
@@ -745,13 +747,12 @@ export class EthereumDriver extends BlockchainDriver {
         );
         // The recovery bit is the one recovering the address of the signer, whatever byte the signer told
         for (const yParity of [0, 1]) {
-          const candidate = serializeSignature({ r, s, yParity });
           const recovered = await recoverAddress({
             hash: digest,
-            signature: candidate
+            signature: { r, s, yParity }
           }).catch(() => undefined);
           if (recovered && isAddressEqual(recovered, address)) {
-            return candidate;
+            return serializeSignature({ r, s, yParity });
           }
         }
       }
@@ -829,11 +830,22 @@ export class EthereumDriver extends BlockchainDriver {
       operation,
       async () => {
         const params = this.contractCall(call);
-        await this._client.simulateContract({
-          ...params,
-          account: this.address(account.address),
-          value: call.value
-        });
+        await this._client
+          .simulateContract({
+            ...params,
+            account: this.address(account.address),
+            value: call.value
+          })
+          .catch(async (e) => {
+            // A function may return nothing where its ABI tells a result, as the `transfer` of USDT: only the call
+            // of an address without a contract, which returns nothing either, is refused
+            if (
+              !findCause(e, ContractFunctionZeroDataError) ||
+              !(await this._client.getCode({ address: params.address }))
+            ) {
+              throw e;
+            }
+          });
         return this.sign(
           account,
           {
@@ -968,7 +980,7 @@ export class EthereumDriver extends BlockchainDriver {
       );
     }
     const find = <E extends BaseError>(type: new (...args: never[]) => E) =>
-      error.walk((cause) => cause instanceof type) as E | null;
+      findCause(error, type);
     const rpc = find(RpcRequestError);
     const http = find(HttpRequestError);
     const status = http?.status ?? rpc?.status;
@@ -1133,7 +1145,16 @@ function urlSecrets(urls: readonly string[]): string[] {
       return [url];
     }
     const { href, pathname, search, username, password } = new URL(url);
-    return [url, href, pathname + search, pathname, search, username, password];
+    return [
+      url,
+      href,
+      pathname + search,
+      pathname,
+      search,
+      `${username}:${password}`,
+      username,
+      password
+    ];
   });
   return [...new Set(secrets)]
     .filter((secret) => secret.length > 1)
@@ -1147,12 +1168,13 @@ function findEvent(abi: unknown, name: string): AbiEvent | undefined {
     : undefined;
 }
 
-/** The answer of a node in an error of viem, `null` for an error without one. */
-function rpcAnswer(error: unknown): RpcRequestError | null {
+/** The cause of a type in an error of viem, `null` for an error without one. */
+function findCause<E extends BaseError>(
+  error: unknown,
+  type: new (...args: never[]) => E
+): E | null {
   return error instanceof BaseError
-    ? (error.walk(
-        (cause) => cause instanceof RpcRequestError
-      ) as RpcRequestError | null)
+    ? (error.walk((cause) => cause instanceof type) as E | null)
     : null;
 }
 
