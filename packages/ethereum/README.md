@@ -28,15 +28,21 @@
 - reads, simulations and writes of any contract, its events by their indexed arguments, and the ABIs of ERC-20,
   ERC-721, ERC-1155 and ERC-4626 by name
 - wallets of a private key, of a recovery phrase or of a signer outside of the application (a key management
-  service)
+  service), whose signature of 64 or 65 bytes is checked against its address and given the low `s` the nodes require
 - messages (EIP-191), typed data (EIP-712) and sign-in messages (EIP-4361) signed and verified, also for smart
   contract wallets (ERC-1271, ERC-6492)
 - ENS names on the chains having them
 
-The errors of a node are thrown as the `BlockchainError` of the module: `BLOCKCHAIN_INSUFFICIENT_FUNDS` for a wallet
-that cannot pay, `BLOCKCHAIN_CONTRACT_REVERTED` with the reason of a revert, `BLOCKCHAIN_NETWORK_UNAVAILABLE` for a
-rate limit, a timeout or a failing node. Their messages never hold the RPC URL, which carries the API key of its
+The errors are thrown as the `BlockchainError` of the module: `BLOCKCHAIN_INSUFFICIENT_FUNDS` for a wallet that
+cannot pay, `BLOCKCHAIN_CONTRACT_REVERTED` with the reason of a revert (the errors of ERC-6093 for a token),
+`BLOCKCHAIN_REQUEST_INVALID` for a request no node is asked with, `BLOCKCHAIN_NETWORK_UNAVAILABLE` when no node
+answered (a timeout, a connection or HTTP error, a rate limit) and `BLOCKCHAIN_REQUEST_FAILED` for any other answer
+of a node. Their messages never hold the RPC URL, its path or its credentials, which carry the API key of its
 provider.
+
+A transaction is signed before it is sent, and sent to every RPC URL until a node accepts it or already knows it.
+The fee estimated on a rollup of the OP Stack (`optimism`, `base`) is the one of its execution, without the fee of
+the data on the first layer, which the fee of a mined transaction includes.
 
 ## Installation
 
@@ -51,6 +57,7 @@ A chain is a network of the `blockchain.networks` config, `ethereum` the default
 ```json
 {
   "blockchain": {
+    "defaultNetwork": "mainnet",
     "networks": {
       "mainnet": { "rpcUrls": ["${ETH_RPC_URL}"] },
       "base": { "rpcUrls": ["${BASE_RPC_URL}"] },
@@ -70,8 +77,10 @@ A chain is a network of the `blockchain.networks` config, `ethereum` the default
 
 or `BLOCKCHAIN_NETWORKS_MAINNET_RPC_URLS` and `BLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY`. The `chain` of a network is
 the name of the chain in viem, the name of the network by default (`ethereum` is `mainnet`, `local` is `anvil`). A
-network without `rpcUrls` uses the public nodes of its chain, which are rate limited: set the URL of a provider
-(Alchemy, Infura, QuickNode) in production.
+network naming no chain takes the chain of viem with its `chainId` when a single one has it; otherwise its `chainId`
+defines a chain of its own, with the `currency`, `decimals` and `explorerUrl` of its config. A network without
+`rpcUrls` uses the public nodes of its chain, which are rate limited: set the URL of a provider (Alchemy, Infura,
+QuickNode) in production.
 
 ## Usage
 
@@ -122,9 +131,14 @@ export const vault = defineEthereumContract({
   addresses: { mainnet: '0x...' }
 });
 
+const receiver: `0x${string}` = '0x52908400098527886E0F7030069857D2E4169EE7';
+
 const assets = await vault.read('totalAssets'); // bigint
 await vault.write('deposit', [1_000_000n, receiver]); // checked by the compiler
 ```
+
+The arguments are required for a function having some, and an `address` argument is typed `` `0x${string}` ``, so a
+`string` is narrowed or cast before it is passed.
 
 For a local chain, run `anvil` (Foundry) or `npx hardhat node` and configure the `local` network above.
 

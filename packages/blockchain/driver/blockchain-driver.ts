@@ -108,8 +108,8 @@ export abstract class BlockchainDriver {
   ): Promise<SignedTransaction>;
 
   /**
-   * Sends a signed transaction to the network. It resolves for a transaction a node accepted or already knows, so
-   * sending one again is safe.
+   * Sends a signed transaction to the network. It resolves for a transaction a node accepted or already has in its
+   * pool, so sending one again never sends it twice.
    *
    * @throws {BlockchainError} `BLOCKCHAIN_NETWORK_UNAVAILABLE` only when no node answered, the transaction then
    * possibly sent; any other error is the refusal of a node, the transaction not sent.

@@ -27,7 +27,14 @@ import {
 } from '@appweaver/blockchain';
 import { testBlockchainDriverContract } from '@appweaver/testing';
 import { EthereumDriver } from '../ethereum-driver';
-import { MockRpc, mockRpc, revert, RpcFailure } from './fixtures/rpc';
+import {
+  MockNode,
+  mockNode,
+  MockRpc,
+  mockRpc,
+  revert,
+  RpcFailure
+} from './fixtures/rpc';
 
 const URL = 'https://rpc.test/v2/secret-api-key';
 const BACKUP_URL = 'https://backup.test/secret-backup-key';
@@ -130,12 +137,20 @@ const outsideSigner = (
       privateKey: key
     });
     return typeof answer === 'function'
-      ? answer(signature as Signature)
+      ? (answer(signature as Signature) as string)
       : signatureBytes(
           signature as Signature,
           answer === 65 ? (signature.yParity ? '1c' : '1b') : ''
         );
   })
+});
+
+/** The node of a case of the contract suite, which has no hook after its cases. */
+let node: MockNode | undefined;
+
+afterEach(() => {
+  node?.restore();
+  node = undefined;
 });
 
 testBlockchainDriverContract(
@@ -152,6 +167,14 @@ testBlockchainDriverContract(
             privateKey: privateKey as `0x${string}`,
             to: 'hex'
           })
+      };
+    },
+    // A node keeping a transaction in its pool, where the one sent again is already known
+    funded: async (driver) => {
+      node = mockNode({ nonce: 5 });
+      return {
+        account: await driver.createAccount({ privateKey: KEY }),
+        to: BOB
       };
     }
   }
@@ -518,7 +541,11 @@ describe('EthereumDriver', () => {
     });
 
     test('reads a token whose name and symbol revert or answer nothing', async () => {
-      answers({ name: reverted, symbol: '0x', decimals: encoded('decimals', 18) });
+      answers({
+        name: reverted,
+        symbol: '0x',
+        decimals: encoded('decimals', 18)
+      });
 
       expect(await driver.getToken(TOKEN)).toEqual({
         address: TOKEN,
@@ -1177,7 +1204,10 @@ describe('EthereumDriver', () => {
 
     test.each([
       ['0 or 1', (parity: number) => (parity ? '01' : '00')],
-      ['the one of the other parity', (parity: number) => (parity ? '1b' : '1c')],
+      [
+        'the one of the other parity',
+        (parity: number) => (parity ? '1b' : '1c')
+      ],
       ['the one of EIP-155', (parity: number) => (parity ? '26' : '25')]
     ])(
       'signs a legacy transaction with an outside signer whose recovery byte is %s',
@@ -1532,6 +1562,62 @@ describe('EthereumDriver', () => {
     });
   });
 
+  describe('a transaction on a node mining it at once', () => {
+    beforeEach(() => {
+      rpc.restore();
+      rpc = mockNode({ automine: true, nonce: 5 });
+    });
+
+    test('is signed, sent and then told with its block, fee and confirmations', async () => {
+      const account = await driver.createAccount({ privateKey: KEY });
+      const nonce = await driver.getNonce(ALICE);
+      const signed = await driver.signTransaction(account, {
+        to: BOB,
+        value: 1n,
+        nonce
+      });
+
+      expect(await driver.getTransaction(signed.hash)).toBeNull();
+      await driver.broadcastTransaction(signed);
+
+      // The addresses are the ones of the node, which geth tells without their checksum
+      expect(await driver.getTransaction(signed.hash)).toEqual({
+        hash: signed.hash,
+        from: ALICE.toLowerCase(),
+        to: BOB.toLowerCase(),
+        value: 1n,
+        nonce: 5,
+        status: 'success',
+        confirmations: 1,
+        blockNumber: 17n,
+        blockHash: expect.any(String),
+        fee: 21000n * 2_000_000_000n
+      });
+      expect(await driver.getNonce(ALICE)).toBe(6);
+
+      (rpc as MockNode).mine(2);
+      expect(await driver.getTransaction(signed.hash)).toMatchObject({
+        confirmations: 3,
+        blockNumber: 17n
+      });
+    });
+
+    test('is refused when sent again once mined: its node has it in no pool anymore', async () => {
+      const account = await driver.createAccount({ privateKey: KEY });
+      const signed = await driver.signTransaction(account, {
+        to: BOB,
+        value: 1n,
+        nonce: 5
+      });
+      await driver.broadcastTransaction(signed);
+
+      const error = await rejection(driver.broadcastTransaction(signed));
+
+      expect(error).toMatchObject({ code: 'BLOCKCHAIN_REQUEST_FAILED' });
+      expect(error.message).toContain('nonce too low');
+    });
+  });
+
   describe('errors', () => {
     test.each([500, 502, 429, 408, 403, 401, 404])(
       'tells an HTTP %i of the node as an unavailable network, without its body',
@@ -1661,6 +1747,26 @@ describe('EthereumDriver', () => {
       expect(error.message).toContain('<rpc url> off');
       expectNoUrl(error);
     });
+
+    test.each([new Error('Not built'), 'Not built'])(
+      'tells a value thrown that is no error of viem as an invalid request: %p',
+      async (thrown) => {
+        jest.spyOn(driver.client, 'getChainId').mockRejectedValue(thrown);
+        jest.spyOn(driver.client, 'simulateContract').mockRejectedValue(thrown);
+        const account = await driver.createAccount({ privateKey: KEY });
+        const invalid = {
+          code: 'BLOCKCHAIN_REQUEST_INVALID',
+          message: 'Not built',
+          details: { network: 'sepolia', reason: 'Error' }
+        };
+
+        await expect(driver.getChainId()).rejects.toMatchObject(invalid);
+        await expect(
+          driver.signTransaction(account, { to: BOB, token: TOKEN })
+        ).rejects.toMatchObject(invalid);
+        expect(rpc.calls).toEqual([]);
+      }
+    );
 
     test('tells an answer larger than a node may give as an unavailable network', async () => {
       rpc.handlers.eth_blockNumber = () =>
@@ -1895,6 +2001,16 @@ describe('EthereumDriver', () => {
       await expect(driver.readContract(call('balance'))).rejects.toMatchObject({
         code: 'BLOCKCHAIN_CONTRACT_REVERTED',
         details: { reason: data.slice(0, 10) }
+      });
+    });
+
+    test('tells a revert whose data is not the one of its error without a reason', async () => {
+      // The selector of `Error(string)` without its string
+      rpc.handlers.eth_call = revert('0x08c379a0ff');
+
+      await expect(driver.readContract(call('balance'))).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_CONTRACT_REVERTED',
+        message: "The call of 'balance' reverted"
       });
     });
 
@@ -2419,7 +2535,10 @@ describe('EthereumDriver', () => {
 
     test.each([
       ['a chain of viem', { name: 'polygon', chain: 'polygon' }],
-      ['a custom chain', { name: 'appchain', chain: 'appchain', chainId: 424242 }]
+      [
+        'a custom chain',
+        { name: 'appchain', chain: 'appchain', chainId: 424242 }
+      ]
     ])('supports no names on %s without ENS', async (_name, overrides) => {
       driver = new EthereumDriver(network(overrides));
 

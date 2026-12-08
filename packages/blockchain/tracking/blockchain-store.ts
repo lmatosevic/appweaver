@@ -17,7 +17,10 @@ export const REDELIVER_AFTER = 60_000;
  * Hands a stored record to its handlers: by a job of the `blockchain` queue, otherwise at once. A failure is logged,
  * the record handed out again by the next run of its maintenance job.
  */
-export type Dispatch = (kind: 'transaction' | 'event', id: string) => Promise<void>;
+export type Dispatch = (
+  kind: 'transaction' | 'event',
+  id: string
+) => Promise<void>;
 
 type ListOptions = {
   orderBy?: Record<string, 'asc' | 'desc'>;

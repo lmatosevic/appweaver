@@ -980,7 +980,13 @@ export class BlockchainService implements OnInit, IHealthCheck {
             { network, hash, from: account.address, nonce, operation },
             'Blockchain transaction sent'
           );
-          return { hash, network, from: account.address, nonce, id: record?.id };
+          return {
+            hash,
+            network,
+            from: account.address,
+            nonce,
+            id: record?.id
+          };
         }),
       options.nonce
     );

@@ -159,7 +159,7 @@ type ErrorContext = {
  * The `ethereum` driver of the blockchain networks, for Ethereum and every EVM chain, on viem. A network names its
  * chain as viem does (`mainnet`, `sepolia`, `polygon`, `arbitrum`, `optimism`, `base`, `bsc`, ...) or sets the
  * `chainId` and the `rpcUrls` of a chain viem does not know. The requests go through `fetch`, a failed one retried
- * and then sent to the next RPC URL.
+ * and then sent to the next RPC URL. A transaction is signed first and sent after, to be sent again safely.
  */
 export class EthereumDriver extends BlockchainDriver {
   public readonly capabilities: readonly BlockchainCapability[];
@@ -367,12 +367,16 @@ export class EthereumDriver extends BlockchainDriver {
     );
   }
 
-  public estimateFee(
+  public async estimateFee(
     from: string,
     request: TransactionRequest
   ): Promise<FeeEstimate> {
     if (request.token) {
-      return this.estimateCall('estimateFee', from, this.tokenTransfer(request));
+      return this.estimateCall(
+        'estimateFee',
+        from,
+        this.tokenTransfer(request)
+      );
     }
     return this.run(
       'estimateFee',
@@ -387,7 +391,7 @@ export class EthereumDriver extends BlockchainDriver {
     );
   }
 
-  public signTransaction(
+  public async signTransaction(
     account: WalletAccount,
     request: TransactionRequest
   ): Promise<SignedTransaction> {
@@ -406,33 +410,19 @@ export class EthereumDriver extends BlockchainDriver {
   }
 
   public async broadcastTransaction(signed: SignedTransaction): Promise<void> {
-    // A node that did not answer may have taken the transaction: only a node accepting or knowing it tells then
-    let unanswered: Error | undefined;
-    for (let attempt = 0; attempt <= this.network.maxRetries; attempt++) {
-      if (attempt > 0) {
-        await sleep(RETRY_DELAY * 2 ** (attempt - 1));
-      }
-      for (const node of this._nodes) {
-        try {
-          await node.request(
-            { method: 'eth_sendRawTransaction', params: [hex(signed.raw)] },
-            { retryCount: 0 }
-          );
-          return;
-        } catch (e) {
-          const answer = findCause(e, RpcRequestError)?.details ?? '';
-          if (KNOWN_TRANSACTION.test(answer)) {
-            return;
-          }
-          const error = this.toError(e, 'broadcastTransaction');
-          if (!isUnavailable(error)) {
-            throw unanswered ?? error;
-          }
-          unanswered ??= error;
-        }
-      }
+    const raw = hex(signed.raw);
+    let unanswered = await this.send(raw);
+    for (
+      let retry = 0;
+      unanswered && retry < this.network.maxRetries;
+      retry++
+    ) {
+      await sleep(RETRY_DELAY * 2 ** retry);
+      unanswered = await this.send(raw, unanswered);
     }
-    throw unanswered;
+    if (unanswered) {
+      throw unanswered;
+    }
   }
 
   public signMessage(
@@ -906,6 +896,37 @@ export class EthereumDriver extends BlockchainDriver {
     );
   }
 
+  /**
+   * Sends a signed transaction to the node of every RPC URL until one accepts it or already knows it. A node that did
+   * not answer may have the transaction, so the refusal of another one after it does not tell it unsent.
+   *
+   * @return {Promise<Error | undefined>} The error of the nodes that did not answer, none once a node has it.
+   * @throws {BlockchainError} The refusal of a node, every node before it having answered.
+   * @internal
+   */
+  private async send(raw: Hex, unanswered?: Error): Promise<Error | undefined> {
+    for (const node of this._nodes) {
+      try {
+        await node.request(
+          { method: 'eth_sendRawTransaction', params: [raw] },
+          { retryCount: 0 }
+        );
+        return undefined;
+      } catch (e) {
+        const answer = findCause(e, RpcRequestError)?.details ?? '';
+        if (KNOWN_TRANSACTION.test(answer)) {
+          return undefined;
+        }
+        const error = this.toError(e, 'broadcastTransaction');
+        if (!isUnavailable(error)) {
+          throw unanswered ?? error;
+        }
+        unanswered ??= error;
+      }
+    }
+    return unanswered;
+  }
+
   /** The fee of an amount of gas at the current price. @internal */
   private async fee(estimate: Promise<bigint>): Promise<FeeEstimate> {
     const [gas, gasPrice] = await Promise.all([
@@ -1017,9 +1038,7 @@ export class EthereumDriver extends BlockchainDriver {
     const revert =
       execution ||
       (reverted &&
-        (rpc?.code !== -32603 ||
-          (reverted.raw ?? '0x') !== '0x' ||
-          /revert/i.test(answer)));
+        (rpc?.code !== -32603 || reverted.raw || /revert/i.test(answer)));
     if (revert && !unpaid) {
       const reason =
         reverted?.reason ??
@@ -1040,7 +1059,10 @@ export class EthereumDriver extends BlockchainDriver {
         }
       );
     }
-    if (unpaid || InsufficientFundsError.nodeMessage.test(answer.toLowerCase())) {
+    if (
+      unpaid ||
+      InsufficientFundsError.nodeMessage.test(answer.toLowerCase())
+    ) {
       return new BlockchainError(
         ErrorCode.BlockchainInsufficientFunds,
         `The address${context.address ? ` ${context.address}` : ''} cannot pay the transaction on the '${network}' network`,
@@ -1051,7 +1073,7 @@ export class EthereumDriver extends BlockchainDriver {
       // No node was asked, or its answer is not the one of the request: an ABI of another contract, no contract
       return new BlockchainError(ErrorCode.BlockchainRequestInvalid, text, {
         ...details,
-        reason: (error.walk() as Error).name
+        reason: error.walk().name
       });
     }
     return new BlockchainError(
@@ -1180,7 +1202,7 @@ function findCause<E extends BaseError>(
 
 /** Tells whether an error has a code. */
 function hasCode(error: unknown, code: ErrorCode): boolean {
-  return isAppweaverError(error) && error.code === code;
+  return isAppweaverError(error) && error.is(code);
 }
 
 /** Tells whether an error is the one of no node answering. */

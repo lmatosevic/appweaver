@@ -91,7 +91,7 @@ Each property of a network, a wallet and a contract is also a variable: `BLOCKCH
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `driver`                                   | The driver, `ethereum` by default                                                                                                                                                                                                                                                        |
 | `chain`                                    | The chain as viem names it (`mainnet`, `sepolia`, `polygon`, `arbitrum`, `optimism`, `base`, `bsc`, ...), the name of the network by default. `ethereum` is `mainnet`, `local` is `anvil`                                                                                                |
-| `chainId`                                  | The ID of a chain viem does not know, with its `rpcUrls`; with a `chain`, it must be the ID of that chain                                                                                                                                                                                |
+| `chainId`                                  | The ID of a chain viem does not know (or one of several chains sharing the ID), with its `rpcUrls`, `currency` and `explorerUrl`; with a `chain`, it must be the ID of that chain                                                                                                                                                                                |
 | `rpcUrls`                                  | The RPC nodes: a failed request is retried `maxRetries` times on a node, then the next one is tried. The public nodes of the chain by default, which are rate limited: set the URL of a provider (Alchemy, Infura, QuickNode) in production. A secret, since the URL carries the API key |
 | `currency`, `decimals`                     | The native currency, the ones of the chain by default (`ETH`, `18`)                                                                                                                                                                                                                      |
 | `confirmations`                            | The blocks on top of a block before it counts as final, `blockchain.confirmations` (`3`) by default                                                                                                                                                                                      |
@@ -188,7 +188,7 @@ await blockchain.transfer(
 );
 
 // sent: { hash, network, from, nonce, id? } - id is the BlockchainTransaction record, when they are stored
-const fee = await blockchain.estimateFee({ to, amount: '0.5' }); // { gas, gasPrice, fee }
+const fee = await blockchain.estimateFee({ to, amount: '0.5' }); // { gas, gasPrice, fee }, without the L1 data fee of an OP Stack chain
 const final = await blockchain.waitForTransaction(sent); // throws when it reverts or is not final in time
 ```
 
@@ -291,7 +291,7 @@ export const vault = defineEthereumContract({
 
 const receiver: `0x${string}` = '0x...'; // an address argument is typed, cast a string address
 const assets = await vault.read('totalAssets'); // bigint
-await vault.write('deposit', [1_000_000n, receiver]); // the arguments are checked by the compiler
+await vault.write('deposit', [1_000_000n, receiver]); // the arguments are checked, and required when it has inputs
 vault.contract.on('Deposit', handler); // the untyped contract, for on() and address()
 ```
 
@@ -513,7 +513,8 @@ the ownership of an address only for a message the server chose (a nonce): to si
 [wallet sign-in](#wallet-sign-in), never a hand-made check.
 
 `resolveName('vitalik.eth')` and `lookupAddress(address)` read ENS names, `null` for none, on a network with ENS
-(`mainnet`); a chain without it throws `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`. `generateWallet()` returns a new `{ address, privateKey, mnemonic }` and stores nothing.
+(`mainnet`, `sepolia`); a chain without it does not have the `names` capability
+(`(await blockchain.driver(network)).supports('names')`) and throws `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`. `generateWallet()` returns a new `{ address, privateKey, mnemonic }` and stores nothing.
 
 ### Custom signers
 
@@ -525,7 +526,8 @@ import { registerWalletSigner } from '@appweaver/blockchain';
 
 registerWalletSigner('kms', async (wallet) => ({
   address: await kmsAddress(wallet.name),
-  // The digest is a 0x hex string of 32 bytes; answer r, s and the recovery byte, or only r and s
+  // The digest is a 0x hex string of 32 bytes; answer r and s, with or without a recovery byte. The driver finds the
+  // recovery bit, lowers a high s (EIP-2) and refuses a signature of another key (BLOCKCHAIN_SIGNATURE_INVALID)
   sign: (digest) => kmsSign(wallet.name, digest)
 }));
 ```
@@ -533,7 +535,7 @@ registerWalletSigner('kms', async (wallet) => ({
 ```json
 {
   "blockchain": {
-    "wallets": { "treasury": { "signer": "kms", "maxValue": "1" } }
+    "wallets": { "treasury": { "signer": "kms", "maxAmount": "1" } }
   }
 }
 ```

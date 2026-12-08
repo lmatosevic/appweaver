@@ -32,9 +32,10 @@ type CallParams<
   M extends Read | Write,
   F extends ContractFunctionName<A, M>,
   O
-> = readonly [] extends ContractFunctionArgs<A, M, F>
-  ? [args?: ContractFunctionArgs<A, M, F>, options?: O]
-  : [args: ContractFunctionArgs<A, M, F>, options?: O];
+> =
+  readonly [] extends ContractFunctionArgs<A, M, F>
+    ? [args?: ContractFunctionArgs<A, M, F>, options?: O]
+    : [args: ContractFunctionArgs<A, M, F>, options?: O];
 
 /**
  * A contract of an EVM chain typed by its ABI: the names of its functions, their arguments and what they return are

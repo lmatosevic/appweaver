@@ -28,10 +28,7 @@ export type {
   ContractEventHandler,
   ContractListenerOptions
 } from './contract/contract-listeners';
-export {
-  registerContract,
-  removeContract
-} from './contract/contract-registry';
+export { registerContract, removeContract } from './contract/contract-registry';
 export type {
   ContractDefinition,
   ContractInput
