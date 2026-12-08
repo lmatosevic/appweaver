@@ -15,6 +15,7 @@ import {
   FeeEstimate,
   GeneratedWallet,
   SignedMessage,
+  SignedTransaction,
   SignerKind,
   SignInMessage,
   TokenInfo,
@@ -38,8 +39,9 @@ export type BlockchainDriverClass = new (
  * the driver name, i.e. `ethereum` of `@appweaver/ethereum` for every EVM chain. It speaks the amounts as `bigint`
  * base units and the addresses, hashes and signatures as strings, and throws a `BlockchainError`:
  * `BLOCKCHAIN_CONTRACT_REVERTED` for a reverted call, `BLOCKCHAIN_INSUFFICIENT_FUNDS` for an account that cannot pay,
- * `BLOCKCHAIN_REQUEST_INVALID` for a request that cannot be built, `BLOCKCHAIN_NETWORK_UNAVAILABLE` for the errors a
- * retry may not have, `BLOCKCHAIN_REQUEST_FAILED` otherwise.
+ * `BLOCKCHAIN_REQUEST_INVALID` for a request that cannot be built, `BLOCKCHAIN_NETWORK_UNAVAILABLE` when no node
+ * answered (a timeout, a connection or HTTP error, a rate limit), `BLOCKCHAIN_REQUEST_FAILED` for any other answer of
+ * a node. The contract is shaped after the account-based chains with nonces and gas, i.e. the EVM ones.
  */
 export abstract class BlockchainDriver {
   /** What the driver can do, a method of a missing capability throwing `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`. */
@@ -95,14 +97,24 @@ export abstract class BlockchainDriver {
   ): Promise<FeeEstimate>;
 
   /**
-   * Signs and broadcasts a transfer of the native currency or of a token, or a transaction with raw data.
+   * Builds and signs a transfer of the native currency or of a token, or a transaction with raw data, without
+   * sending it: its hash is stored before `broadcastTransaction` sends it.
    *
-   * @return {Promise<string>} The hash of the transaction.
+   * @return {Promise<SignedTransaction>} The signed transaction and its hash.
    */
-  abstract sendTransaction(
+  abstract signTransaction(
     account: WalletAccount,
     request: TransactionRequest
-  ): Promise<string>;
+  ): Promise<SignedTransaction>;
+
+  /**
+   * Sends a signed transaction to the network. It resolves for a transaction a node accepted or already knows, so
+   * sending one again is safe.
+   *
+   * @throws {BlockchainError} `BLOCKCHAIN_NETWORK_UNAVAILABLE` only when no node answered, the transaction then
+   * possibly sent; any other error is the refusal of a node, the transaction not sent.
+   */
+  abstract broadcastTransaction(signed: SignedTransaction): Promise<void>;
 
   /** Signs a message with the key of an account (EIP-191 on an EVM chain). */
   abstract signMessage(
@@ -152,14 +164,15 @@ export abstract class BlockchainDriver {
   }
 
   /**
-   * Signs and broadcasts a call of a function of a contract.
+   * Builds and signs a call of a function of a contract, without sending it, throwing its revert when it would
+   * revert.
    *
-   * @return {Promise<string>} The hash of the transaction.
+   * @return {Promise<SignedTransaction>} The signed transaction and its hash.
    */
-  public async writeContract(
+  public async signContractWrite(
     account: WalletAccount,
     call: ContractCall
-  ): Promise<string> {
+  ): Promise<SignedTransaction> {
     throw this.unsupported('contracts');
   }
 

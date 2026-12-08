@@ -38,7 +38,7 @@ const globals = globalThis as {
 const listeners = (globals[LISTENERS] ??= new Map<string, ContractListener>());
 
 /**
- * Listens to the events of a contract: the new ones are read every `blockchain.events.pollInterval`, once their block
+ * Listens to the events of a contract: the new ones are read every `blockchain.events.pollingInterval`, once their block
  * has the confirmations of the network, stored as `BlockchainEvent` records and handed to the handler at least once,
  * also after a restart, since the listener continues from its stored cursor. Needs the `@appweaver/data` module and
  * `blockchain.events.enabled`. Register it when the application starts, i.e. in a file of its `main` part.
@@ -51,12 +51,13 @@ const listeners = (globals[LISTENERS] ??= new Map<string, ContractListener>());
  *
  * @param {ContractListenerOptions} options - The name of the listener, the contract and the event.
  * @param {ContractEventHandler} handler - Handles an event, the integers of its arguments as decimal strings.
+ * @return {Function} Removes the listener, its cursor and its stored events kept.
  * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a name another listener has.
  */
 export function onContractEvent(
   options: ContractListenerOptions,
   handler: ContractEventHandler
-): void {
+): () => void {
   if (listeners.has(options.name)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,
@@ -64,6 +65,7 @@ export function onContractEvent(
     );
   }
   listeners.set(options.name, { ...options, handler });
+  return () => removeContractListener(options.name);
 }
 
 /**

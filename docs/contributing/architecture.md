@@ -523,16 +523,28 @@ The rules the module keeps:
   `args` of an event (`toJsonValue`).
 - **Capabilities**: the addresses, the accounts, the blocks, the balances, the transfers and the message signatures
   are abstract in `BlockchainDriver`; the contracts, events, tokens, typed data, names and sign-in messages are
-  optional, declared in `capabilities`, and throw `BLOCKCHAIN_CAPABILITY_UNSUPPORTED` otherwise. A driver throws only
-  `BlockchainError`, and never puts the RPC URL of its network, which carries an API key, into a message.
+  optional, declared in `capabilities`, and throw `BLOCKCHAIN_CAPABILITY_UNSUPPORTED` otherwise. The calls of a driver
+  throw only `BlockchainError` (its constructor a `ConfigurationError` for a network it cannot be built for), and never
+  put the RPC URL of its network, which carries an API key, into a message. The contract is shaped after the
+  account-based chains with nonces and gas; it is generalized when a driver of another kind needs it, not before.
+- **Sign, store, broadcast**: a driver sends in two steps, `signTransaction` / `signContractWrite` returning the signed
+  transaction with its hash, and `broadcastTransaction`, which resolves for a transaction a node already knows and
+  throws `BLOCKCHAIN_NETWORK_UNAVAILABLE` only when no node answered. `BlockchainService.submit` stores the record
+  between the two, so every stored transaction has a hash to be followed by, and treats an unanswered broadcast as
+  sent (the record stays `pending`), any other error as a refusal (`failed`, thrown). Nothing ever marks a transaction
+  as failed whose outcome is unknown.
 - **Nonces**: `NonceManager` gives the transactions of a wallet on a network their nonces one after another, with a
   promise chain in the process and a lock of the `Memory` provider across the instances, remembering the last nonce
-  it gave for a short while, since a node may not count a transaction it just received.
-- **A record before the broadcast**: `TransactionTracker` stores a transaction as `pending` before its driver sends
-  it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed | dropped`). The handlers
-  of a final transaction are an outbox on the record itself (`notifiedStatus`, `notifyAttempts`), queued after the
-  commit and redelivered by the monitor job, so they run at least once. A send inside a database transaction only
-  logs a warning, since the broadcast cannot be rolled back.
+  it gave for a short while, since a node may not count a transaction it just received. The remembered nonce is
+  trusted only while the count of the node moves: standing still for that while, the node has lost a transaction,
+  and its count is used again, which fills the gap.
+- **A record before the broadcast**: `TransactionTracker` stores a signed transaction as `pending` with its hash
+  before its driver sends it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed |
+  dropped`), a transaction final by `isFinal` (the confirmations of its network on top of its block, for a reverted
+  one too). The handlers of a final transaction are an outbox on the record itself (`notifiedStatus`,
+  `notifyAttempts`), dispatched by `BlockchainTracking` (a job of the queue, or at once) and redelivered by the
+  monitor job, so they run at least once. A send inside a database transaction only logs a warning, since the
+  broadcast cannot be rolled back.
 - **Events**: `EventPoller` reads the blocks after the cursor of a listener, up to the head minus the confirmations,
   a bounded number of ranges per run, and stores the events of a range and the new cursor in one database
   transaction, the cursor moved with a compare-and-set so two instances never store a range twice. The stored events
@@ -584,7 +596,8 @@ and Bun, and create a fresh driver for every test.
 `InMemory`, `RedisMemory` (on `ioredis-mock`, which runs its Lua scripts), `MemoryPubSub`, `RedisPubSub` (on
 `ioredis-mock`), `FilesystemStorage`, `MemoryQueue`,
 `JsonMailer`, `SmtpMailer` (on a mocked transport), `JsonSms`, `TwilioSms` (on a mocked `fetch`), `MockAiDriver`,
-`OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `FakePaymentGateway`, `CronScheduler`,
+`OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `FakePaymentGateway`,
+`MockBlockchainDriver`, `EthereumDriver` (on a mocked `fetch`), `CronScheduler`,
 `MemoryTimeSeries`, `DatabaseTimeSeries` and `TimescaleTimeSeries` (on SQLite, and on the databases of
 `TIMESERIES_TEST_POSTGRES_URL`, `TIMESERIES_TEST_MYSQL_URL`,
 `TIMESERIES_TEST_SQLSERVER_URL` and `TIMESERIES_TEST_TIMESCALE_URL` when set) run them, and so does the test of a driver

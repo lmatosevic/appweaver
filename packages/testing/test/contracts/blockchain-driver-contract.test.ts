@@ -7,7 +7,9 @@ import {
   FeeEstimate,
   GeneratedWallet,
   SignedMessage,
+  SignedTransaction,
   SignerKind,
+  TransactionRequest,
   WalletAccount,
   WalletSigner,
   WalletSource
@@ -37,6 +39,9 @@ const signatureOf = (address: string, digest: string) =>
 /** A driver of transfers and signatures only, with none of the capabilities, its addresses compared in upper case. */
 class BasicDriver extends BlockchainDriver {
   readonly capabilities = [];
+
+  /** The transactions its node knows, pending forever. */
+  private readonly sent = new Map<string, ChainTransaction>();
 
   isAddress(value: string): boolean {
     return /^0x[0-9a-fA-F]{40}$/.test(value);
@@ -86,20 +91,46 @@ class BasicDriver extends BlockchainDriver {
     return 0n;
   }
 
-  async getTransaction(): Promise<ChainTransaction | null> {
-    return null;
+  async getTransaction(hash: string): Promise<ChainTransaction | null> {
+    return this.sent.get(hash) ?? null;
   }
 
-  async getNonce(): Promise<number> {
-    return 0;
+  async getNonce(address: string): Promise<number> {
+    return [...this.sent.values()].filter(({ from }) => from === address)
+      .length;
   }
 
   async estimateFee(): Promise<FeeEstimate> {
     return { gas: 1n, gasPrice: 1n, fee: 1n };
   }
 
-  async sendTransaction(): Promise<string> {
-    return '0x00';
+  async signTransaction(
+    account: WalletAccount,
+    request: TransactionRequest
+  ): Promise<SignedTransaction> {
+    const hash = `0x${sha(randomBytes(8).toString('hex'))}`;
+    return {
+      hash,
+      raw: JSON.stringify({
+        hash,
+        from: account.address,
+        to: request.to,
+        value: (request.value ?? 0n).toString(),
+        nonce: request.nonce ?? 0
+      })
+    };
+  }
+
+  async broadcastTransaction(signed: SignedTransaction): Promise<void> {
+    if (!this.sent.has(signed.hash)) {
+      const { value, ...transaction } = JSON.parse(signed.raw);
+      this.sent.set(signed.hash, {
+        ...transaction,
+        value: BigInt(value),
+        status: 'pending',
+        confirmations: 0
+      });
+    }
   }
 
   async signMessage(
@@ -137,5 +168,18 @@ testBlockchainDriverContract(
         sign: async (digest) => signatureOf(address, digest)
       };
     }
+  }
+);
+
+testBlockchainDriverContract(
+  'BasicDriver with a node',
+  () => new BasicDriver(NETWORK),
+  {
+    funded: async (driver) => ({
+      account: await driver.createAccount({
+        privateKey: driver.generateWallet().privateKey
+      }),
+      to: driver.generateWallet().address
+    })
   }
 );

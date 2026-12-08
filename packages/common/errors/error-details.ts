@@ -257,7 +257,7 @@ export interface ErrorDetailsMap {
   };
   [ErrorCode.BlockchainLimitExceeded]: {
     wallet: string;
-    value: string;
+    amount: string;
     limit: string;
   };
   [ErrorCode.BlockchainTransactionNotFound]: { id: string };

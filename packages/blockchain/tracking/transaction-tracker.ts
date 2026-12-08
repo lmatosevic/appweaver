@@ -1,5 +1,4 @@
 import { BlockchainError, createLogger, ErrorCode } from '@appweaver/common';
-import { afterCommit } from '@appweaver/core';
 import { blockchainTransactionsConfig } from '../config';
 import { networkRegistry } from '../driver/network-registry';
 import { blockchainTransactionHandlers } from '../service/transaction-handlers';
@@ -9,17 +8,17 @@ import {
   BlockchainTransactionStatus
 } from '../types';
 import { countTransaction } from '../utils/telemetry';
-import { BlockchainStore, errorText } from './blockchain-store';
+import { isFinal } from '../utils/transaction-util';
+import {
+  BlockchainStore,
+  Dispatch,
+  errorText,
+  REDELIVER_AFTER
+} from './blockchain-store';
 
 const logger = createLogger('blockchain');
 
-/** How long a transaction may stay without a hash before it counts as never sent. */
-const UNSENT_AFTER = 5 * 60_000;
-
-/** How long the delivery of an event is left to its queued job before it is queued again. */
-const REDELIVER_AFTER = 60_000;
-
-/** What a transaction is stored with before it is sent. */
+/** What a signed transaction is stored with before it is sent. */
 export type TrackedTransaction = {
   network: string;
   wallet: string;
@@ -27,6 +26,7 @@ export type TrackedTransaction = {
   toAddress: string;
   value: bigint;
   nonce: number;
+  hash: string;
   token?: string;
   contract?: string;
   functionName?: string;
@@ -36,17 +36,11 @@ export type TrackedTransaction = {
 
 const FINAL: BlockchainTransactionStatus[] = ['confirmed', 'failed', 'dropped'];
 
-/** Hands the delivery of a stored record to a job of the queue, `false` without a queue. */
-export type QueueDelivery = (
-  kind: 'transaction' | 'event',
-  id: string
-) => Promise<boolean>;
-
 /**
- * Stores the transactions the application sends as `BlockchainTransaction` records, before they are broadcast, and
- * follows them on their network until they are final: `confirmed` with the confirmations of the network, `failed`
- * when they reverted, `dropped` when no node knows them anymore. A final transaction is told to the handlers of
- * `onBlockchainTransaction` at least once, by a job of the `blockchain` queue when there is one.
+ * Stores the transactions the application sends as `BlockchainTransaction` records, signed and with their hash before
+ * they are broadcast, and follows them by it on their network until they are final: `confirmed` or `failed` (reverted)
+ * with the confirmations of the network, `dropped` when no node knows them anymore. A final transaction is told to
+ * the handlers of `onBlockchainTransaction` at least once, by a job of the `blockchain` queue when there is one.
  */
 export class TransactionTracker {
   /** @internal */
@@ -54,7 +48,7 @@ export class TransactionTracker {
 
   constructor(
     private readonly _store: BlockchainStore,
-    private readonly _queue: QueueDelivery
+    private readonly _dispatch: Dispatch
   ) {}
 
   /** Tells whether the transactions are stored: `blockchain.transactions.enabled` with their table. */
@@ -65,7 +59,7 @@ export class TransactionTracker {
   }
 
   /**
-   * Stores a transaction about to be sent, with its nonce.
+   * Stores a signed transaction about to be sent, with its nonce and its hash.
    *
    * @param {TrackedTransaction} transaction - The transaction.
    * @return {Promise<BlockchainTransactionRecord | undefined>} The record, `undefined` when they are not stored.
@@ -83,15 +77,23 @@ export class TransactionTracker {
     });
   }
 
-  /** Stores the hash of a transaction that was sent. */
-  public async submitted(id: string, hash: string): Promise<void> {
+  /** Marks a transaction as accepted by a node. */
+  public async submitted(id: string): Promise<void> {
     await this._store.transactions.updateWhere(
       { id, status: 'pending' },
-      { hash, status: 'submitted', submittedAt: new Date() }
+      { status: 'submitted', submittedAt: new Date() }
     );
   }
 
-  /** Marks a transaction its network refused as failed, final at once, without an event: its call threw. */
+  /** Stores why no node answered the broadcast of a transaction, which stays pending: it may have been sent. */
+  public async unanswered(id: string, error: unknown): Promise<void> {
+    await this._store.transactions.updateWhere(
+      { id, status: 'pending' },
+      { lastError: errorText(error) }
+    );
+  }
+
+  /** Marks a transaction a node refused as failed, final at once, without an event: its call threw. */
   public async rejected(id: string, error: unknown): Promise<void> {
     await this._store.transactions.updateWhere(
       { id, status: 'pending' },
@@ -136,19 +138,32 @@ export class TransactionTracker {
       return 0;
     }
     let finalized = 0;
-    const open = await this._store.transactions.list(
-      { status: { in: ['pending', 'submitted'] } },
-      { orderBy: { updatedAt: 'asc' }, take: batchSize }
-    );
-    for (const record of open) {
-      try {
-        finalized += (await this.refresh(record, now)) ? 1 : 0;
-      } catch (e) {
-        logger.warn(
-          { err: e, id: record.id, network: record.network },
-          'Reading a blockchain transaction failed'
-        );
+    // A network failing once is left to the next run, so a node that hangs holds back only its own transactions
+    const failing = new Set<string>();
+    let after = '';
+    for (;;) {
+      const open = await this._store.transactions.list(
+        { status: { in: ['pending', 'submitted'] }, id: { gt: after } },
+        { orderBy: { id: 'asc' }, take: batchSize }
+      );
+      for (const record of open) {
+        if (failing.has(record.network)) {
+          continue;
+        }
+        try {
+          finalized += (await this.refresh(record, now)) ? 1 : 0;
+        } catch (e) {
+          failing.add(record.network);
+          logger.warn(
+            { err: e, id: record.id, network: record.network },
+            'Reading a blockchain transaction failed'
+          );
+        }
       }
+      if (open.length < batchSize) {
+        break;
+      }
+      after = open[open.length - 1].id;
     }
     const undelivered = await this._store.transactions.list(
       {
@@ -162,13 +177,13 @@ export class TransactionTracker {
       { orderBy: { updatedAt: 'asc' }, take: batchSize }
     );
     for (const record of undelivered) {
-      await this.notify(record.id);
+      await this._dispatch('transaction', record.id);
     }
     return finalized;
   }
 
   /**
-   * Deletes the final transactions older than their retention.
+   * Deletes the final transactions older than their retention, but the ones whose event was not delivered.
    *
    * @param {Date} now - The time of the run.
    * @return {Promise<number>} The number of deleted records.
@@ -180,6 +195,7 @@ export class TransactionTracker {
     }
     return this._store.transactions.deleteWhere({
       status: { in: FINAL },
+      notifiedStatus: { not: null },
       finalizedAt: { lt: new Date(now.getTime() - retention) }
     });
   }
@@ -208,13 +224,17 @@ export class TransactionTracker {
         await handler(event);
       }
     } catch (e) {
+      const notifyAttempts = record.notifyAttempts + 1;
       await this._store.transactions.updateWhere(
         { id },
-        {
-          notifyAttempts: record.notifyAttempts + 1,
-          lastError: errorText(e)
-        }
+        { notifyAttempts, lastError: errorText(e) }
       );
+      if (notifyAttempts >= blockchainTransactionsConfig.EVENT_MAX_ATTEMPTS) {
+        logger.error(
+          { err: e, id, network: record.network, hash: record.hash },
+          'Delivering the event of a blockchain transaction failed, given up'
+        );
+      }
       throw e;
     }
     await this._store.transactions.updateWhere(
@@ -232,43 +252,31 @@ export class TransactionTracker {
     record: BlockchainTransactionRecord,
     now: Date
   ): Promise<boolean> {
-    const age =
-      now.getTime() -
-      new Date(record.submittedAt ?? record.createdAt).getTime();
-    if (!record.hash) {
-      // The process stopped between storing the record and storing the hash of the sent transaction
-      return (
-        age > UNSENT_AFTER &&
-        this.finalize(record, 'failed', {
-          lastError: `No hash was stored: check the nonce ${record.nonce} of ${record.fromAddress} on the network`
-        })
-      );
-    }
     const driver = await this._networks.driver(record.network);
     const transaction = await driver.getTransaction(record.hash);
     if (!transaction) {
+      const age =
+        now.getTime() -
+        new Date(record.submittedAt ?? record.createdAt).getTime();
       return (
         age > blockchainTransactionsConfig.DROP_AFTER &&
         this.finalize(record, 'dropped', {})
       );
     }
-    if (transaction.status === 'failed') {
-      return this.finalize(record, 'failed', {
+    if (!isFinal(transaction, driver.network.confirmations)) {
+      return false;
+    }
+    return this.finalize(
+      record,
+      transaction.status === 'failed' ? 'failed' : 'confirmed',
+      {
         blockNumber: transaction.blockNumber,
         fee: transaction.fee?.toString(),
-        lastError: 'The transaction reverted'
-      });
-    }
-    if (
-      transaction.status === 'confirmed' &&
-      transaction.confirmations >= Math.max(driver.network.confirmations, 1)
-    ) {
-      return this.finalize(record, 'confirmed', {
-        blockNumber: transaction.blockNumber,
-        fee: transaction.fee?.toString()
-      });
-    }
-    return false;
+        ...(transaction.status === 'failed'
+          ? { lastError: 'The transaction reverted' }
+          : {})
+      }
+    );
   }
 
   /** Moves a transaction to a final status, when no other run did, and tells its handlers. @internal */
@@ -289,22 +297,7 @@ export class TransactionTracker {
       { id: record.id, network: record.network, hash: record.hash, status },
       'Blockchain transaction final'
     );
-    afterCommit(() => this.notify(record.id));
+    await this._dispatch('transaction', record.id);
     return true;
-  }
-
-  /** Delivers the event of a transaction: by a job of the queue, otherwise at once. @internal */
-  private async notify(id: string): Promise<void> {
-    try {
-      if (!(await this._queue('transaction', id))) {
-        await this.deliver(id);
-      }
-    } catch (e) {
-      // Queued again by the next run of the monitor
-      logger.warn(
-        { err: e, id },
-        'Delivering the event of a blockchain transaction failed'
-      );
-    }
   }
 }

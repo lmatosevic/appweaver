@@ -1,6 +1,10 @@
 import { createLogger, Queue, QueueJob } from '@appweaver/common';
 import { inject } from '@appweaver/core';
-import { blockchainConfig } from '../config';
+import {
+  blockchainConfig,
+  blockchainEventsConfig,
+  blockchainTransactionsConfig
+} from '../config';
 import { BlockchainStore } from './blockchain-store';
 import { EventPoller } from './event-poller';
 import { TransactionTracker } from './transaction-tracker';
@@ -29,12 +33,10 @@ export class BlockchainTracking {
 
   constructor() {
     const store = new BlockchainStore();
-    const deliver = async (kind: BlockchainJob['kind'], id: string) => {
-      await this._queue?.sendJob({ kind, id });
-      return this._queue !== undefined;
-    };
-    this.transactions = new TransactionTracker(store, deliver);
-    this.events = new EventPoller(store, deliver);
+    const dispatch = (kind: BlockchainJob['kind'], id: string) =>
+      this.dispatch({ kind, id });
+    this.transactions = new TransactionTracker(store, dispatch);
+    this.events = new EventPoller(store, dispatch);
 
     this._queue?.addWorker((job) => this.processJob(job), {
       concurrency: blockchainConfig.QUEUE_CONCURRENCY
@@ -53,6 +55,28 @@ export class BlockchainTracking {
       await this.transactions.deliver(job.data.id);
     } else {
       await this.events.process(job.data.id);
+    }
+  }
+
+  /** @internal */
+  private async dispatch(data: BlockchainJob): Promise<void> {
+    try {
+      if (this._queue) {
+        await this._queue.sendJob(data, data.kind, {
+          attempts:
+            data.kind === 'transaction'
+              ? blockchainTransactionsConfig.EVENT_MAX_ATTEMPTS
+              : blockchainEventsConfig.MAX_ATTEMPTS,
+          backoff: { type: 'exponential', delay: 2000 }
+        });
+      } else {
+        await this.processJob({ data } as QueueJob<BlockchainJob>);
+      }
+    } catch (e) {
+      logger.warn(
+        { err: e, ...data },
+        'Handling a stored blockchain record failed, handed out again later'
+      );
     }
   }
 }

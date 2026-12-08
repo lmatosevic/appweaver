@@ -75,7 +75,7 @@ describe('EventPoller', () => {
       useBlockchain();
 
       expect(
-        new EventPoller(new BlockchainStore(), async () => false).enabled()
+        new EventPoller(new BlockchainStore(), async () => {}).enabled()
       ).toBe(false);
     });
   });

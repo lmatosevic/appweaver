@@ -4,7 +4,7 @@ import {
   BlockchainStore,
   BlockchainTable,
   errorText,
-  isUniqueViolation
+  REDELIVER_AFTER
 } from '../../tracking/blockchain-store';
 import { BlockchainCursorRecord } from '../../types';
 import {
@@ -118,24 +118,9 @@ describe('blockchain-store', () => {
     });
   });
 
-  describe('isUniqueViolation', () => {
-    test('tells a violated unique constraint from the other errors', async () => {
-      const table = new BlockchainTable<BlockchainCursorRecord>(
-        'BlockchainCursor'
-      );
-      await table.create({ network: 'mock', listener: 'a', blockNumber: 1n });
-      const violation = await table
-        .create({ network: 'mock', listener: 'a', blockNumber: 1n })
-        .catch((error) => error);
-      app.tables.BlockchainCursor.failures.findFirst = prismaError(
-        'P2025',
-        'Record not found'
-      );
-      const other = await table.find({}).catch((error) => error);
-
-      expect(isUniqueViolation(violation)).toBe(true);
-      expect(isUniqueViolation(other)).toBe(false);
-      expect(isUniqueViolation(new Error('plain'))).toBe(false);
+  describe('REDELIVER_AFTER', () => {
+    test('leaves a queued job a minute before its record is handed out again', () => {
+      expect(REDELIVER_AFTER).toBe(60_000);
     });
   });
 

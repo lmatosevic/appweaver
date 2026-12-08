@@ -38,7 +38,8 @@ class BasicDriver extends BlockchainDriver {
   getTransaction = async () => null;
   getNonce = async () => 0;
   estimateFee = async () => ({ gas: 1n, gasPrice: 1n, fee: 1n });
-  sendTransaction = async () => '0xhash';
+  signTransaction = async () => ({ hash: '0xhash', raw: '0xraw' });
+  broadcastTransaction = async () => undefined;
   signMessage = async () => '0xsignature';
   verifyMessage = async () => null;
   checkHealth = async () => ({ success: true });
@@ -106,7 +107,7 @@ describe('BlockchainDriver', () => {
     const calls: [BlockchainCapability, (d: BlockchainDriver) => unknown][] = [
       ['contracts', (d) => d.readContract(call)],
       ['contracts', (d) => d.simulateContract(call)],
-      ['contracts', (d) => d.writeContract(account, call)],
+      ['contracts', (d) => d.signContractWrite(account, call)],
       ['contracts', (d) => d.estimateContractFee('0x1', call)],
       ['events', (d) => d.getEvents(call)],
       ['tokens', (d) => d.getToken('0x2')],

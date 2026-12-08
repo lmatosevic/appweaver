@@ -2,6 +2,7 @@ import type {
   BlockchainCapability,
   BlockchainDriver,
   TypedData,
+  WalletAccount,
   WalletSigner
 } from '@appweaver/blockchain';
 import { ContractFactory, runner } from './contract-util';
@@ -15,6 +16,15 @@ export type BlockchainDriverContractOptions<
    * the driver hands it, for the address it tells. The accounts of such a signer are then tested.
    */
   signer?: (driver: T) => WalletSigner | Promise<WalletSigner>;
+  /**
+   * Returns an account that can pay a transfer of one base unit to the address, on a node the test controls, i.e. a
+   * mocked one. The transactions the driver signs and broadcasts are then tested.
+   */
+  funded?: (
+    driver: T
+  ) =>
+    | { account: WalletAccount; to: string }
+    | Promise<{ account: WalletAccount; to: string }>;
 };
 
 const CAPABILITIES: BlockchainCapability[] = [
@@ -33,13 +43,15 @@ const OFFLINE = { contracts: false };
 
 /**
  * Tests a `BlockchainDriver` against the behavior every driver shares, with the `describe` and `test` globals of
- * Jest, Vitest or Bun. It calls no node: the addresses, the keys, the signatures and the sign-in messages are tested,
- * and a capability the driver does not declare is tested to throw `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`. What a node
- * answers (balances, transactions, contracts, events) is left to the test of the driver, against a mocked node.
+ * Jest, Vitest or Bun. Without the `funded` hook it calls no node: the addresses, the keys, the signatures and the
+ * sign-in messages are tested, and a capability the driver does not declare is tested to throw
+ * `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`. With it, a transaction is signed and broadcast on the node of the test. What
+ * else a node answers (balances, contracts, events) is left to the test of the driver, against a mocked node.
  *
  * @param {string} name - The name of the driver, i.e. `EthereumDriver`.
  * @param {ContractFactory<BlockchainDriver>} create - Creates the driver of a network.
- * @param {BlockchainDriverContractOptions} [options] - The hook standing for a signer outside of the driver.
+ * @param {BlockchainDriverContractOptions} [options] - The hooks standing for a signer outside of the driver and for
+ * an account that can pay.
  */
 export function testBlockchainDriverContract<T extends BlockchainDriver>(
   name: string,
@@ -392,9 +404,9 @@ export function testBlockchainDriverContract<T extends BlockchainDriver>(
         await expect(driver.simulateContract(call)).rejects.toMatchObject(
           UNSUPPORTED
         );
-        await expect(driver.writeContract(account, call)).rejects.toMatchObject(
-          UNSUPPORTED
-        );
+        await expect(
+          driver.signContractWrite(account, call)
+        ).rejects.toMatchObject(UNSUPPORTED);
         await expect(
           driver.estimateContractFee(account.address, call)
         ).rejects.toMatchObject(UNSUPPORTED);
@@ -422,5 +434,77 @@ export function testBlockchainDriverContract<T extends BlockchainDriver>(
     test('has no ABI of an unknown name', () => {
       expect(driver.builtinAbi('no-such-standard')).toBeUndefined();
     });
+
+    if (options.funded) {
+      const funded = options.funded;
+
+      test('signs a transaction without sending it, under the hash it is sent with', async () => {
+        const { account, to } = await funded(driver);
+        const nonce = await driver.getNonce(account.address);
+
+        const signed = await driver.signTransaction(account, {
+          to,
+          value: 1n,
+          nonce
+        });
+
+        expect(typeof signed.hash).toBe('string');
+        expect(typeof signed.raw).toBe('string');
+        // No node knows a transaction that is only signed
+        expect(await driver.getTransaction(signed.hash)).toBeNull();
+        expect(await driver.getNonce(account.address)).toBe(nonce);
+      });
+
+      test('broadcasts a signed transaction, known by its hash from then on', async () => {
+        const { account, to } = await funded(driver);
+        const nonce = await driver.getNonce(account.address);
+        const signed = await driver.signTransaction(account, {
+          to,
+          value: 1n,
+          nonce
+        });
+
+        await driver.broadcastTransaction(signed);
+
+        const sent = await driver.getTransaction(signed.hash);
+        expect(sent).toMatchObject({ hash: signed.hash, nonce, value: 1n });
+        expect(driver.normalizeAddress(sent!.from)).toBe(
+          driver.normalizeAddress(account.address)
+        );
+        expect(driver.normalizeAddress(sent!.to!)).toBe(
+          driver.normalizeAddress(to)
+        );
+        expect(['pending', 'success'].includes(sent!.status)).toBe(true);
+        if (sent!.status === 'pending') {
+          expect(sent!.confirmations).toBe(0);
+        } else {
+          // The confirmations count the block of the transaction itself
+          const head = await driver.getBlockNumber();
+          expect(sent!.confirmations).toBe(
+            Number(head - sent!.blockNumber!) + 1
+          );
+        }
+        expect(await driver.getNonce(account.address)).toBe(nonce + 1);
+      });
+
+      test('resolves for a broadcast transaction sent again', async () => {
+        const { account, to } = await funded(driver);
+        const nonce = await driver.getNonce(account.address);
+        const signed = await driver.signTransaction(account, {
+          to,
+          value: 1n,
+          nonce
+        });
+        await driver.broadcastTransaction(signed);
+
+        await driver.broadcastTransaction(signed);
+
+        expect(await driver.getNonce(account.address)).toBe(nonce + 1);
+        expect(await driver.getTransaction(signed.hash)).toMatchObject({
+          hash: signed.hash,
+          nonce
+        });
+      });
+    }
   });
 }

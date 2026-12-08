@@ -9,14 +9,14 @@ const DECIMAL = /^(\d+)(?:\.(\d+))?$/;
  * @example
  * parseUnits('1.5', 18); // 1500000000000000000n
  *
- * @param {string | number} value - The amount in whole units, a decimal string to keep its precision.
+ * @param {string} value - The amount in whole units, a decimal string, as a number cannot hold its precision.
  * @param {number} decimals - The decimals of the currency, i.e. `18` of ether, `6` of USDC.
  * @return {bigint} The amount in base units.
  * @throws {BlockchainError} `BLOCKCHAIN_AMOUNT_INVALID` for a value that is not a positive decimal, or has more
  * decimals than the currency.
  */
-export function parseUnits(value: string | number, decimals: number): bigint {
-  const text = typeof value === 'number' ? decimalString(value) : value.trim();
+export function parseUnits(value: string, decimals: number): bigint {
+  const text = String(value).trim();
   const match = DECIMAL.exec(text);
   const fraction = match?.[2]?.replace(/0+$/, '') ?? '';
   if (!match || fraction.length > decimals) {
@@ -75,14 +75,4 @@ export function toJsonValue(value: unknown): unknown {
     );
   }
   return value;
-}
-
-/** A number as a decimal string, without the exponent of the small and large ones. */
-function decimalString(value: number): string {
-  return Number.isFinite(value)
-    ? value.toLocaleString('en-US', {
-        useGrouping: false,
-        maximumFractionDigits: 20
-      })
-    : String(value);
 }

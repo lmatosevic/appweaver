@@ -1,11 +1,13 @@
 import {
   appConfig,
   AuthSource,
+  configOverrides,
   ErrorCode,
   OneTimeTokenPurpose,
   SecurityStore
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
+import { hashPassword } from '@appweaver/data';
 import { prismaError } from '@appweaver/testing';
 import {
   LINK_STATEMENT,
@@ -31,6 +33,9 @@ import {
 const ana = mockAddress('ana');
 const ivo = mockAddress('ivo');
 const safe = mockAddress('safe');
+
+/** The statement of a sign-in, the default of `blockchain.auth.statement`. */
+const STATEMENT = 'Sign in with your wallet.';
 
 /** A driver without the sign-in messages. */
 class PlainDriver extends MockBlockchainDriver {
@@ -60,22 +65,24 @@ describe('WalletAuthService', () => {
     return service.login(message, signature);
   };
 
-  /** A message with a new nonce, its fields replaced by the ones given. */
-  const custom = async (
-    fields: Partial<SignInMessage> = {},
-    address: string = ana
-  ) => {
-    const { nonce } = await service.createLoginChallenge();
+  /** A message a client wrote, its fields replaced by the ones given. */
+  const written = (fields: Partial<SignInMessage> & { nonce: string }) => {
     const message = formatSignInMessage({
-      address,
+      address: ana,
       chainId: 1337,
       domain: 'app.test',
-      nonce,
       uri: ORIGIN,
       version: '1',
+      statement: STATEMENT,
       ...fields
     });
-    return { message, signature: sign(address, message) };
+    return { message, signature: sign(ana, message) };
+  };
+
+  /** A message a client wrote with a new nonce and the statement of its challenge. */
+  const custom = async (fields: Partial<SignInMessage> = {}) => {
+    const { nonce, statement } = await service.createLoginChallenge();
+    return written({ nonce, statement, ...fields });
   };
 
   const rejected = (reason: string) => ({
@@ -102,6 +109,10 @@ describe('WalletAuthService', () => {
   };
 
   beforeEach(() => use());
+
+  afterEach(() => {
+    delete configOverrides.APP_ENV;
+  });
 
   afterAll(() => {
     registerBlockchainDriver('plain', undefined);
@@ -206,6 +217,41 @@ describe('WalletAuthService', () => {
         message: expect.stringContaining('no sign-in messages')
       });
     });
+
+    test('fails for the statement of the message linking a wallet', async () => {
+      use({ BLOCKCHAIN_AUTH_STATEMENT: ` ${LINK_STATEMENT}\n` });
+
+      await expect(service.validate()).rejects.toMatchObject({
+        code: ErrorCode.ConfigurationInvalid,
+        message: expect.stringContaining('BLOCKCHAIN_AUTH_STATEMENT')
+      });
+    });
+
+    test.each(['local', 'dev'])(
+      'accepts the mock driver in the %s environment',
+      async (env) => {
+        configOverrides.APP_ENV = env;
+
+        await expect(service.validate()).resolves.toBeUndefined();
+      }
+    );
+
+    // Its signatures are computed from the address, so anyone signs in as any wallet
+    test.each(['staging', 'qa', 'preview'])(
+      'fails for the mock driver in the %s environment',
+      async (env) => {
+        use({
+          BLOCKCHAIN_NETWORKS: { side: { driver: 'mock', chainId: 5 } },
+          BLOCKCHAIN_AUTH_NETWORKS: ['side']
+        });
+        configOverrides.APP_ENV = env;
+
+        await expect(service.validate()).rejects.toMatchObject({
+          code: ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining("'side'")
+        });
+      }
+    );
   });
 
   describe('createLoginChallenge', () => {
@@ -217,7 +263,8 @@ describe('WalletAuthService', () => {
       expect(challenge).toEqual({
         nonce: expect.stringMatching(/^[a-zA-Z0-9]{32,}$/),
         expiresAt: expect.any(Date),
-        chainId: 1337
+        chainId: 1337,
+        statement: STATEMENT
       });
       expect(challenge.expiresAt.getTime()).toBeGreaterThanOrEqual(
         before + 5 * 60_000
@@ -238,6 +285,7 @@ describe('WalletAuthService', () => {
       expect(address).toBe(ana);
       // A statement of one line, so it cannot add a field to the message
       expect(statement).toBe('Welcome back.');
+      expect(challenge.statement).toBe('Welcome back.');
       expect(challenge.message).toContain(`\nURI: ${ORIGIN}\n`);
       expect(challenge.message).toContain('\nVersion: 1\n');
       expect(challenge.message).toContain('\nChain ID: 1337\n');
@@ -321,6 +369,7 @@ describe('WalletAuthService', () => {
 
       expect(challenge.message).toBeUndefined();
       expect(challenge.nonce).toMatch(/^[a-zA-Z0-9]{32,}$/);
+      expect(challenge.statement).toBe(LINK_STATEMENT);
     });
   });
 
@@ -337,7 +386,8 @@ describe('WalletAuthService', () => {
       });
 
       expect(tokens).toMatchObject({ accessToken: 'access:1:wallet' });
-      expect(app.auth.signIn).toHaveBeenCalledWith(user, AuthSource.Wallet, {
+      // By its ID: the sign-in loads the user itself, with their 2FA methods
+      expect(app.auth.signIn).toHaveBeenCalledWith(user.id, AuthSource.Wallet, {
         deviceToken: 'device',
         label: 'Firefox'
       });
@@ -349,7 +399,6 @@ describe('WalletAuthService', () => {
     test('accepts a message a client wrote with the nonce', async () => {
       linked(app.auth.add().id);
       const { message, signature } = await custom({
-        statement: 'Welcome.',
         scheme: 'https',
         issuedAt: new Date(),
         expirationTime: new Date(Date.now() + 60_000),
@@ -376,9 +425,9 @@ describe('WalletAuthService', () => {
       linked(99);
 
       await expect(login()).rejects.toMatchObject({
-        code: ErrorCode.BlockchainWalletNotLinked
+        code: ErrorCode.AuthInvalidCredentials
       });
-      expect(app.auth.signIn).not.toHaveBeenCalled();
+      expect(app.accounts.rows[0].lastLoginAt).toEqual(new Date(0));
     });
 
     test('rejects a disabled user', async () => {
@@ -418,39 +467,24 @@ describe('WalletAuthService', () => {
 
     test('rejects a nonce the server never issued', async () => {
       linked(app.auth.add().id);
-      const message = formatSignInMessage({
-        address: ana,
-        chainId: 1337,
-        domain: 'app.test',
-        nonce: 'a'.repeat(64),
-        uri: ORIGIN,
-        version: '1'
-      });
+      const { message, signature } = written({ nonce: 'a'.repeat(64) });
 
-      await expect(
-        service.login(message, sign(ana, message))
-      ).rejects.toMatchObject(rejected('nonce'));
+      await expect(service.login(message, signature)).rejects.toMatchObject(
+        rejected('nonce')
+      );
     });
 
     test('rejects an expired nonce', async () => {
       use({ BLOCKCHAIN_AUTH_NONCE_TTL: 1000 });
       linked(app.auth.add().id);
-      const { nonce } = await service.createLoginChallenge();
-      const message = formatSignInMessage({
-        address: ana,
-        chainId: 1337,
-        domain: 'app.test',
-        nonce,
-        uri: ORIGIN,
-        version: '1'
-      });
+      const { message, signature } = await custom();
       const now = Date.now();
       const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 2000);
 
       try {
-        await expect(
-          service.login(message, sign(ana, message))
-        ).rejects.toMatchObject(rejected('nonce'));
+        await expect(service.login(message, signature)).rejects.toMatchObject(
+          rejected('nonce')
+        );
       } finally {
         clock.mockRestore();
       }
@@ -472,19 +506,44 @@ describe('WalletAuthService', () => {
       const user = app.auth.add();
       linked(user.id);
       const { nonce } = await service.createLinkChallenge(user);
-      const message = formatSignInMessage({
-        address: ana,
-        chainId: 1337,
-        domain: 'app.test',
-        nonce,
-        uri: ORIGIN,
-        version: '1'
-      });
+      const { message, signature } = written({ nonce });
+
+      await expect(service.login(message, signature)).rejects.toMatchObject(
+        rejected('nonce')
+      );
+      expect(app.auth.signIn).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['another statement', { statement: 'Welcome.' }],
+      ['no statement', { statement: undefined }],
+      ['the statement linking a wallet', { statement: LINK_STATEMENT }]
+    ])('rejects a message with %s', async (_name, fields) => {
+      linked(app.auth.add().id);
+      const { nonce } = await service.createLoginChallenge();
+      const other = written({ nonce, ...fields });
 
       await expect(
-        service.login(message, sign(ana, message))
-      ).rejects.toMatchObject(rejected('nonce'));
+        service.login(other.message, other.signature)
+      ).rejects.toMatchObject(rejected('statement'));
       expect(app.auth.signIn).not.toHaveBeenCalled();
+      // The nonce is kept for the message of the sign-in
+      const { message, signature } = written({ nonce });
+      await expect(service.login(message, signature)).resolves.toBeDefined();
+    });
+
+    test('accepts a message without a statement when the config has none', async () => {
+      use({ BLOCKCHAIN_AUTH_STATEMENT: ' ' });
+      linked(app.auth.add().id);
+      const challenge = await service.createLoginChallenge();
+      const { message, signature } = written({
+        nonce: challenge.nonce,
+        statement: undefined
+      });
+
+      expect(challenge.statement).toBe('');
+      await expect(service.login(message, signature)).resolves.toBeDefined();
+      await expect(login()).resolves.toBeDefined();
     });
 
     test('rejects the nonce of another address', async () => {
@@ -510,6 +569,29 @@ describe('WalletAuthService', () => {
       ).resolves.toBeDefined();
     });
 
+    test('rejects a message signed for another of the websites than the one of the request', async () => {
+      const other = 'http://localhost:5173';
+      use({ BLOCKCHAIN_AUTH_ORIGINS: [ORIGIN, other] });
+      linked(app.auth.add().id);
+      const { message, signature } = await signedLogin();
+
+      await expect(
+        service.login(message, signature, { origin: other })
+      ).rejects.toMatchObject(rejected('domain'));
+      expect(app.auth.signIn).not.toHaveBeenCalled();
+      // Accepted from its own website, and from a client telling none
+      await expect(
+        service.login(message, signature, { origin: ORIGIN })
+      ).resolves.toBeDefined();
+      const local = await service.createLoginChallenge({
+        address: ana,
+        origin: other
+      });
+      await expect(
+        service.login(local.message!, sign(ana, local.message!))
+      ).resolves.toBeDefined();
+    });
+
     test.each([
       ['another domain', { domain: 'evil.test' }],
       ['another port', { domain: 'app.test:8443' }],
@@ -529,24 +611,17 @@ describe('WalletAuthService', () => {
     test('keeps the nonce of a message signed for another website', async () => {
       linked(app.auth.add().id);
       const { nonce } = await service.createLoginChallenge();
-      const fields = { address: ana, chainId: 1337, nonce, version: '1' };
-      const phishing = formatSignInMessage({
-        ...fields,
+      const phishing = written({
+        nonce,
         domain: 'evil.test',
         uri: 'https://evil.test'
       });
       await expect(
-        service.login(phishing, sign(ana, phishing))
+        service.login(phishing.message, phishing.signature)
       ).rejects.toMatchObject(rejected('domain'));
 
-      const message = formatSignInMessage({
-        ...fields,
-        domain: 'app.test',
-        uri: ORIGIN
-      });
-      await expect(
-        service.login(message, sign(ana, message))
-      ).resolves.toBeDefined();
+      const { message, signature } = written({ nonce });
+      await expect(service.login(message, signature)).resolves.toBeDefined();
     });
 
     test.each([
@@ -950,8 +1025,74 @@ describe('WalletAuthService', () => {
 
       await expect(
         service.link(user, message, signature)
+      ).rejects.toMatchObject(rejected('statement'));
+      expect(app.accounts.rows).toHaveLength(0);
+    });
+
+    test('rejects a message signed to sign in, written with the nonce of a link', async () => {
+      const user = app.auth.add();
+      const { nonce } = await service.createLinkChallenge(user);
+      const { message, signature } = written({ nonce });
+
+      await expect(
+        service.link(user, message, signature)
+      ).rejects.toMatchObject(rejected('statement'));
+    });
+
+    test('rejects the nonce of a sign-in', async () => {
+      const user = app.auth.add();
+      const { nonce } = await service.createLoginChallenge();
+      const { message, signature } = written({
+        nonce,
+        statement: LINK_STATEMENT
+      });
+
+      await expect(
+        service.link(user, message, signature)
       ).rejects.toMatchObject(rejected('nonce'));
       expect(app.accounts.rows).toHaveLength(0);
+    });
+
+    describe('of a user with a password', () => {
+      let passwordHash: string;
+
+      beforeAll(async () => {
+        passwordHash = await hashPassword('secret-1A');
+      });
+
+      test('links a wallet with the password', async () => {
+        const user = app.auth.add({ passwordHash });
+        const { message, signature } = await signedLink(user.id as number);
+
+        await expect(
+          service.link(user, message, signature, { password: 'secret-1A' })
+        ).resolves.toMatchObject({ address: ana });
+        expect(app.accounts.rows).toHaveLength(1);
+      });
+
+      // A session alone, which may be a stolen one, adds no way to sign in
+      test('rejects a link without the password, keeping its nonce', async () => {
+        const user = app.auth.add({ passwordHash });
+        const { message, signature } = await signedLink(user.id as number);
+
+        await expect(
+          service.link(user, message, signature)
+        ).rejects.toMatchObject({ code: ErrorCode.AuthPasswordRequired });
+        expect(app.accounts.rows).toHaveLength(0);
+        await expect(
+          service.link(user, message, signature, { password: 'secret-1A' })
+        ).resolves.toBeDefined();
+      });
+
+      test('rejects a wrong password', async () => {
+        const user = app.auth.add({ passwordHash });
+        const { message, signature } = await signedLink(user.id as number);
+
+        await expect(
+          service.link(user, message, signature, { password: 'guess' })
+        ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidCredentials });
+        expect(app.accounts.rows).toHaveLength(0);
+      });
     });
 
     test('rejects the nonce of another user', async () => {

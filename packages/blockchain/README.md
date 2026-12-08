@@ -27,8 +27,8 @@ are config, so most of it needs no code but the call:
   ERC-1155, ERC-4626) by name, and contracts defined in code with typed calls
 - **contract events**, read once from a range of blocks, or handled as they are emitted by listeners that continue
   from their cursor after a restart and handle each event at least once
-- **tracked transactions**: every sent transaction stored before its broadcast and followed until it is confirmed,
-  failed or dropped, the handlers of `onBlockchainTransaction` told of its end
+- **tracked transactions**: every sent transaction signed, stored with its hash before its broadcast and followed
+  until it is confirmed, failed or dropped, the handlers of `onBlockchainTransaction` told of its end
 - **signatures**: messages (EIP-191) and typed data (EIP-712), signed and verified, also for smart contract wallets
   (ERC-1271, ERC-6492), with keys kept in a key management service signing through a custom signer
 - the **wallet sign-in** (Sign-In with Ethereum, EIP-4361) as one more sign-in of the authentication, with nonces
@@ -40,8 +40,8 @@ built-in `mock` network of development and tests, kept in the process. A driver 
 providing a `BlockchainDriver`.
 
 The amounts are `bigint` base units (wei), never floats. The transactions of a wallet get their nonces one after
-another, across the instances with a shared `Memory` provider, and the private keys are read from the environment
-only.
+another, across the instances with a shared `Memory` provider, and the private keys are meant to be set in the
+environment, never in a committed file.
 
 ## Installation
 
@@ -71,7 +71,7 @@ Each property of a network, a wallet and a contract is also an environment varia
       "polygon": { "rpcUrls": ["${POLYGON_RPC_URL}"], "confirmations": 30 }
     },
     "wallets": {
-      "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxValue": "0.5" }
+      "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxAmount": "0.5" }
     },
     "contracts": {
       "usdc": {
@@ -96,7 +96,7 @@ Each property of a network, a wallet and a contract is also an environment varia
 |             | `confirmations`                            | The blocks on top of a block before it counts as final, `blockchain.confirmations`     |
 |             | `pollingInterval`, `timeout`, `maxRetries` | The ones of the `blockchain` section by default                                        |
 | `wallets`   | `privateKey`, `mnemonic`, `signer`         | Exactly one: a key, a recovery phrase (with `accountIndex`) or a registered signer     |
-|             | `maxValue`                                 | The most of the native currency one transaction may send, in whole units               |
+|             | `maxAmount`                                | The most of the native currency one transaction may send, in whole units               |
 | `contracts` | `abi`                                      | A standard built into the driver (`erc20`), or the path of a JSON file holding the ABI |
 |             | `address`, `addresses`                     | The address on every network, or per network as `<network>:<address>`                  |
 
@@ -137,7 +137,7 @@ await vault.simulate('deposit', [1_000_000n, receiver]);
 const { hash } = await vault.write('deposit', [1_000_000n, receiver]);
 ```
 
-A sent transaction is not a confirmed one. `waitForTransaction(hash)` waits for its confirmations in a job, and with
+A sent transaction is not a confirmed one. `waitForTransaction(sent)` waits for its confirmations in a job, and with
 `@appweaver/data` the handlers are told of every final transaction, at least once:
 
 ```ts

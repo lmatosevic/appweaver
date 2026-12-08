@@ -1,19 +1,19 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   Abi,
-  Account,
+  AbiEvent,
   Address,
   BaseError,
   BlockNotFoundError,
   Chain,
-  ChainDoesNotSupportContract,
   ContractFunctionRevertedError,
   createPublicClient,
-  createWalletClient,
   defineChain,
   Eip1559FeesNotSupportedError,
   encodeFunctionData,
   erc1155Abi,
   erc20Abi,
+  erc20Abi_bytes32,
   erc4626Abi,
   erc721Abi,
   ExecutionRevertedError,
@@ -22,6 +22,8 @@ import {
   hashMessage,
   hashTypedData,
   Hex,
+  hexToBigInt,
+  hexToString,
   http,
   HttpRequestError,
   InsufficientFundsError,
@@ -29,15 +31,20 @@ import {
   isAddressEqual,
   isHex,
   keccak256,
+  LocalAccount,
+  numberToHex,
+  parseAbi,
   parseSignature,
   PublicClient,
   recoverAddress,
   recoverMessageAddress,
   recoverTypedDataAddress,
+  ResponseBodyTooLargeError,
   RpcRequestError,
   serializeSignature,
   serializeTransaction,
   size,
+  slice,
   TimeoutError,
   toHex,
   TransactionNotFoundError,
@@ -67,10 +74,12 @@ import {
   FeeEstimate,
   GeneratedWallet,
   SignedMessage,
+  SignedTransaction,
   SignerKind,
   SignInMessage,
   TokenInfo,
   toJsonValue,
+  TransactionFees,
   TransactionRequest,
   TypedData,
   WalletAccount,
@@ -81,7 +90,8 @@ import {
   BlockchainError,
   ConfigurationError,
   ErrorCode,
-  HealthCheckResult
+  HealthCheckResult,
+  isAppweaverError
 } from '@appweaver/common';
 
 /** The names a chain of viem is also known by. */
@@ -90,13 +100,52 @@ const CHAIN_ALIASES: Record<string, string> = {
   local: 'anvil'
 };
 
+/** The ERC-20 ABI with the errors of ERC-6093, which the tokens of OpenZeppelin 5 revert with. */
+const ERC20_ABI: Abi = [
+  ...erc20Abi,
+  ...parseAbi([
+    'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)',
+    'error ERC20InvalidSender(address sender)',
+    'error ERC20InvalidReceiver(address receiver)',
+    'error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)',
+    'error ERC20InvalidApprover(address approver)',
+    'error ERC20InvalidSpender(address spender)'
+  ])
+];
+
 /** The ABIs built into the driver, by the name a contract of the config takes them by. */
 const BUILTIN_ABIS: Record<string, Abi> = {
-  erc20: erc20Abi,
+  erc20: ERC20_ABI,
   erc721: erc721Abi,
   erc1155: erc1155Abi,
   erc4626: erc4626Abi
 };
+
+/** What every chain can do, the names being of the chains with ENS only. */
+const CAPABILITIES: BlockchainCapability[] = [
+  'contracts',
+  'events',
+  'tokens',
+  'typed-data',
+  'sign-in'
+];
+
+/** The order of the curve of the keys (secp256k1), a node refusing an `s` in its upper half (EIP-2). */
+const CURVE_ORDER =
+  0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+
+/** What a node answers a transaction it already has, as geth, Nethermind, Besu and anvil word it. */
+const KNOWN_TRANSACTION =
+  /already known|alreadyknown|already imported|known transaction/i;
+
+/** What geth answers an estimate the balance of the account cannot pay the gas of, which viem reads as a revert. */
+const GAS_NOT_PAID = /gas required exceeds allowance/i;
+
+/** The codes a node answers a rate limit with: the one of EIP-1474, of Alchemy and of QuickNode. */
+const RATE_LIMIT_CODES = [-32005, 429, -32007];
+
+/** The first wait before a transaction is sent again, doubled every time. */
+const RETRY_DELAY = 150;
 
 /** What the error of a call is told with. */
 type ErrorContext = {
@@ -112,21 +161,16 @@ type ErrorContext = {
  * and then sent to the next RPC URL.
  */
 export class EthereumDriver extends BlockchainDriver {
-  public readonly capabilities: readonly BlockchainCapability[] = [
-    'contracts',
-    'events',
-    'tokens',
-    'typed-data',
-    'names',
-    'sign-in'
-  ];
+  public readonly capabilities: readonly BlockchainCapability[];
 
   /** @internal */
   private readonly _chain: Chain;
   /** @internal */
-  private readonly _transport: Transport;
-  /** @internal */
   private readonly _client: PublicClient;
+  /** The node of every RPC URL, a transaction being sent to each by itself. @internal */
+  private readonly _nodes: ReturnType<Transport>[];
+  /** The parts of the RPC URLs no error tells: the URLs, their paths, queries and credentials. @internal */
+  private readonly _secrets: string[];
 
   constructor(network: BlockchainNetwork) {
     const chain = resolveChain(network);
@@ -139,20 +183,25 @@ export class EthereumDriver extends BlockchainDriver {
       explorerUrl: network.explorerUrl ?? chain.blockExplorers?.default.url
     });
     this._chain = chain;
+    this.capabilities = chain.contracts?.ensUniversalResolver
+      ? [...CAPABILITIES, 'names']
+      : CAPABILITIES;
+    this._secrets = urlSecrets(this.network.rpcUrls);
     const transports = this.network.rpcUrls.map((url) =>
       http(url, {
         timeout: network.timeout,
         retryCount: network.maxRetries
       })
     );
-    // Every URL retries its own requests, so the round over the URLs is not retried again
-    this._transport =
-      transports.length === 1
-        ? transports[0]
-        : fallback(transports, { retryCount: 0 });
+    this._nodes = transports.map((transport) => transport({ chain }));
     this._client = createPublicClient({
       chain,
-      transport: this._transport,
+      // Every URL retries its own requests, so the round over the URLs is not retried again
+      transport:
+        transports.length === 1
+          ? transports[0]
+          : fallback(transports, { retryCount: 0 }),
+      // The interval of the calls of the client that poll, i.e. `waitForTransactionReceipt`
       pollingInterval: network.pollingInterval
     });
   }
@@ -281,13 +330,21 @@ export class EthereumDriver extends BlockchainDriver {
         return { ...base, status: 'pending', confirmations: 0 };
       }
       const head = await this._client.getBlockNumber({ cacheTime: 0 });
+      // A few nodes tell no price in the receipt, and a rollup adds the fee of its data on the first layer
+      const { effectiveGasPrice, l1Fee } = receipt as {
+        effectiveGasPrice: bigint | null;
+        l1Fee?: bigint | Hex | null;
+      };
+      const gasPrice = effectiveGasPrice ?? transaction.gasPrice;
       return {
         ...base,
-        status: receipt.status === 'success' ? 'confirmed' : 'failed',
+        status: receipt.status === 'success' ? 'success' : 'failed',
         confirmations: Math.max(Number(head - receipt.blockNumber) + 1, 1),
         blockNumber: receipt.blockNumber,
         blockHash: receipt.blockHash,
-        fee: receipt.gasUsed * receipt.effectiveGasPrice,
+        ...(gasPrice != null
+          ? { fee: receipt.gasUsed * gasPrice + BigInt(l1Fee ?? 0) }
+          : {}),
         ...(receipt.contractAddress
           ? { contractAddress: receipt.contractAddress }
           : {})
@@ -313,30 +370,67 @@ export class EthereumDriver extends BlockchainDriver {
     from: string,
     request: TransactionRequest
   ): Promise<FeeEstimate> {
-    return this.run('estimateFee', () =>
-      this.fee(
-        this._client.estimateGas({
-          account: this.address(from),
-          ...this.transfer(request)
-        })
-      )
+    if (request.token) {
+      return this.estimateCall('estimateFee', from, this.tokenTransfer(request));
+    }
+    return this.run(
+      'estimateFee',
+      () =>
+        this.fee(
+          this._client.estimateGas({
+            account: this.address(from),
+            ...this.transfer(request)
+          })
+        ),
+      { address: from }
     );
   }
 
-  public sendTransaction(
+  public signTransaction(
     account: WalletAccount,
     request: TransactionRequest
-  ): Promise<string> {
+  ): Promise<SignedTransaction> {
+    if (request.token) {
+      return this.signCall(
+        'signTransaction',
+        account,
+        this.tokenTransfer(request)
+      );
+    }
     return this.run(
-      'sendTransaction',
-      () =>
-        this.wallet(account).sendTransaction({
-          ...this.transfer(request),
-          ...feeParams(request),
-          nonce: request.nonce
-        }),
+      'signTransaction',
+      () => this.sign(account, this.transfer(request), request),
       { address: account.address }
     );
+  }
+
+  public async broadcastTransaction(signed: SignedTransaction): Promise<void> {
+    // A node that did not answer may have taken the transaction: only a node accepting or knowing it tells then
+    let unanswered: Error | undefined;
+    for (let attempt = 0; attempt <= this.network.maxRetries; attempt++) {
+      if (attempt > 0) {
+        await sleep(RETRY_DELAY * 2 ** (attempt - 1));
+      }
+      for (const node of this._nodes) {
+        try {
+          await node.request(
+            { method: 'eth_sendRawTransaction', params: [hex(signed.raw)] },
+            { retryCount: 0 }
+          );
+          return;
+        } catch (e) {
+          if (KNOWN_TRANSACTION.test(rpcAnswer(e)?.details ?? '')) {
+            return;
+          }
+          const error = this.toError(e, 'broadcastTransaction');
+          if (!isUnavailable(error)) {
+            throw unanswered ?? error;
+          }
+          unanswered ??= error;
+        }
+      }
+    }
+    throw unanswered;
   }
 
   public signMessage(
@@ -344,7 +438,9 @@ export class EthereumDriver extends BlockchainDriver {
     message: string | Uint8Array
   ): Promise<string> {
     return this.run('signMessage', () =>
-      (account.signer as Account).signMessage!({ message: signable(message) })
+      (account.signer as LocalAccount).signMessage({
+        message: signable(message)
+      })
     );
   }
 
@@ -421,43 +517,18 @@ export class EthereumDriver extends BlockchainDriver {
     );
   }
 
-  public override writeContract(
+  public override signContractWrite(
     account: WalletAccount,
     call: ContractCall
-  ): Promise<string> {
-    return this.run(
-      'writeContract',
-      () =>
-        this.wallet(account).writeContract({
-          ...this.contractCall(call),
-          ...feeParams(call),
-          value: call.value,
-          nonce: call.nonce
-        } as never),
-      {
-        contract: call.address,
-        function: call.function,
-        address: account.address
-      }
-    );
+  ): Promise<SignedTransaction> {
+    return this.signCall('signContractWrite', account, call);
   }
 
   public override estimateContractFee(
     from: string,
     call: ContractCall
   ): Promise<FeeEstimate> {
-    return this.run(
-      'estimateContractFee',
-      () =>
-        this.fee(
-          this._client.estimateContractGas({
-            ...this.contractCall(call),
-            account: this.address(from),
-            value: call.value
-          } as never)
-        ),
-      { contract: call.address, function: call.function, address: from }
-    );
+    return this.estimateCall('estimateContractFee', from, call);
   }
 
   public override getEvents(
@@ -466,16 +537,34 @@ export class EthereumDriver extends BlockchainDriver {
     return this.run(
       'getEvents',
       async () => {
-        // viem reads every event of the ABI for a name it does not find
-        if (query.event && !hasEvent(query.abi, query.event)) {
-          throw new BlockchainError(
-            ErrorCode.BlockchainRequestInvalid,
-            `The ABI of the contract ${query.address} has no event '${query.event}'`,
-            {
-              network: this.network.name,
-              operation: 'getEvents',
-              reason: 'event'
-            }
+        // viem reads every event for a name or a filter it cannot apply
+        const invalid = (reason: string, message: string) =>
+          new BlockchainError(ErrorCode.BlockchainRequestInvalid, message, {
+            network: this.network.name,
+            operation: 'getEvents',
+            reason
+          });
+        const event = query.event
+          ? findEvent(query.abi, query.event)
+          : undefined;
+        if (query.event && !event) {
+          throw invalid(
+            'event',
+            `The ABI of the contract ${query.address} has no event '${query.event}'`
+          );
+        }
+        const indexed = (event?.inputs ?? [])
+          .filter((input) => input.indexed)
+          .map((input) => input.name);
+        const unknown = Object.keys(query.filter ?? {}).find(
+          (key) => !indexed.includes(key)
+        );
+        if (unknown !== undefined) {
+          throw invalid(
+            'filter',
+            event
+              ? `The event '${event.name}' of the contract ${query.address} has no indexed argument '${unknown}'`
+              : `The filter of the events of the contract ${query.address} needs the name of an event`
           );
         }
         const logs = await this._client.getContractEvents({
@@ -503,20 +592,45 @@ export class EthereumDriver extends BlockchainDriver {
 
   public override getToken(address: string): Promise<TokenInfo> {
     const token = this.address(address);
-    const read = <T>(functionName: 'name' | 'symbol' | 'decimals') =>
+    const read = <T>(functionName: string, abi: Abi = erc20Abi) =>
       this._client.readContract({
         address: token,
-        abi: erc20Abi,
+        abi,
         functionName
       }) as Promise<T>;
+    const failedWith = (error: unknown, ...codes: ErrorCode[]) =>
+      codes.some((code) => hasCode(this.toError(error, 'getToken'), code));
+    // The name and the symbol are optional in ERC-20, and of 32 bytes in a few old tokens. Only a token answering
+    // none is told with none: the failure of a node is not, the token being stored once read
+    const text = (functionName: 'name' | 'symbol') =>
+      read<string>(functionName)
+        .catch((e) => {
+          if (!failedWith(e, ErrorCode.BlockchainRequestInvalid)) {
+            throw e;
+          }
+          return read<Hex>(functionName, erc20Abi_bytes32).then((bytes) =>
+            hexToString(bytes, { size: 32 })
+          );
+        })
+        .catch((e) => {
+          if (
+            !failedWith(
+              e,
+              ErrorCode.BlockchainRequestInvalid,
+              ErrorCode.BlockchainContractReverted
+            )
+          ) {
+            throw e;
+          }
+          return '';
+        });
     return this.run(
       'getToken',
       async () => {
-        // The name and the symbol are optional in ERC-20, and not strings in a few old tokens
         const [decimals, name, symbol] = await Promise.all([
           read<number>('decimals'),
-          read<string>('name').catch(() => ''),
-          read<string>('symbol').catch(() => '')
+          text('name'),
+          text('symbol')
         ]);
         return { address: token, name, symbol, decimals };
       },
@@ -529,7 +643,7 @@ export class EthereumDriver extends BlockchainDriver {
     typedData: TypedData
   ): Promise<string> {
     return this.run('signTypedData', () =>
-      (account.signer as Account).signTypedData!(
+      (account.signer as LocalAccount).signTypedData(
         typedData as unknown as TypedDataDefinition
       )
     );
@@ -563,15 +677,17 @@ export class EthereumDriver extends BlockchainDriver {
   }
 
   public override resolveName(name: string): Promise<string | null> {
-    return this.run('resolveName', () =>
-      this._client.getEnsAddress({ name: normalize(name) })
-    );
+    return this.run('resolveName', async () => {
+      this.require('names');
+      return this._client.getEnsAddress({ name: normalize(name) });
+    });
   }
 
   public override lookupAddress(address: string): Promise<string | null> {
-    return this.run('lookupAddress', () =>
-      this._client.getEnsName({ address: this.address(address) })
-    );
+    return this.run('lookupAddress', async () => {
+      this.require('names');
+      return this._client.getEnsName({ address: this.address(address) });
+    });
   }
 
   public override createSignInMessage(fields: SignInMessage): string {

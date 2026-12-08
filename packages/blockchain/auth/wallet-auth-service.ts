@@ -1,10 +1,12 @@
 import {
   appConfig,
+  AuthError,
   AuthSource,
   AuthUser,
   BlockchainError,
   ConfigurationError,
   createLogger,
+  Environment,
   ErrorCode,
   isAppweaverError,
   OneTimeTokenPurpose,
@@ -14,6 +16,7 @@ import {
 } from '@appweaver/common';
 import { inject, injectService } from '@appweaver/core';
 import {
+  checkPassword,
   ConnectedAccount,
   ConnectedAccountResourceService,
   resourceAuthService,
@@ -24,7 +27,7 @@ import {
 import { AuthService, AuthTokens, SignInDevice } from '@appweaver/web';
 import { blockchainAuthConfig } from '../config';
 import { BlockchainDriver } from '../driver/blockchain-driver';
-import { networkRegistry } from '../driver/network-registry';
+import { MOCK_NETWORK, networkRegistry } from '../driver/network-registry';
 import { SignerKind, SignInMessage } from '../types';
 
 const logger = createLogger('blockchain');
@@ -37,6 +40,13 @@ export const LINK_STATEMENT = 'Link this wallet to your account.';
 
 /** How far the clock of a wallet may be ahead of the one of the server. */
 const CLOCK_SKEW = 60_000;
+
+/** The environments a wallet may sign in on the mock driver in, whose signatures anyone can make. */
+const MOCK_ENVIRONMENTS: string[] = [
+  Environment.Test,
+  Environment.Local,
+  Environment.Development
+];
 
 /** What a nonce was issued for. */
 type WalletAction = 'login' | 'link';
@@ -54,6 +64,8 @@ export type WalletChallenge = {
   expiresAt: Date;
   /** The ID of the chain the message is signed for */
   chainId: number;
+  /** The statement the message must carry, empty for none: the consent to the action the nonce was issued for */
+  statement: string;
   /** The message to sign as it is (EIP-4361), for a request telling the address */
   message?: string;
 };
@@ -92,10 +104,10 @@ type VerifiedWallet = {
  * user by a `ConnectedAccount` of the `wallet` provider.
  *
  * A message is accepted once, within the time to live of its nonce, only for the website it was signed for
- * (`blockchain.auth.origins`), on a chain of `blockchain.auth.networks`, and for the action its nonce was issued for:
- * a message signed to sign in never links the wallet to another user. A wallet signing with its key is the same
- * account on every chain, a smart contract wallet (ERC-1271) only on the chain its signature was verified on, since
- * the contract at its address may belong to someone else on another chain.
+ * (`blockchain.auth.origins`) and sent from, on a chain of `blockchain.auth.networks`, and for the action its nonce
+ * was issued for and its statement tells: a message signed to sign in never links the wallet to another user. A wallet
+ * signing with its key is the same account on every chain, a smart contract wallet (ERC-1271) only on the chain its
+ * signature was verified on, since the contract at its address may belong to someone else on another chain.
  */
 export class WalletAuthService {
   /** @internal */
@@ -144,17 +156,25 @@ export class WalletAuthService {
   }
 
   /**
-   * Checks the config of the sign-in when the application starts: the networks, their drivers and the origins.
+   * Checks the config of the sign-in when the application starts: the statement, the origins, the networks and their
+   * drivers.
    *
    * @return {Promise<void>} Resolves when the config is valid.
-   * @throws {ConfigurationError} `CONFIGURATION_INVALID` without the users in the database, for an unknown network,
-   * a driver without sign-in messages, or an invalid origin.
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` without the users in the database, for the statement of a
+   * link, an invalid origin, a driver without sign-in messages, or the mock driver outside of the test, local and
+   * development environments.
    */
   public async validate(): Promise<void> {
     if (!this._authUserService || !this._accounts) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
         'The wallet sign-in (blockchain.auth.enabled) needs the auth model of the application and its ConnectedAccount table: define the auth resources, then run the generate and migrate commands'
+      );
+    }
+    if (statementOf('login') === LINK_STATEMENT) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The statement of blockchain.auth.statement (BLOCKCHAIN_AUTH_STATEMENT) is the one of the message linking a wallet, '${LINK_STATEMENT}': a sign-in needs another one`
       );
     }
     this.origins();
@@ -164,6 +184,16 @@ export class WalletAuthService {
         throw new ConfigurationError(
           ErrorCode.ConfigurationInvalid,
           `The driver '${driver.network.driver}' of the blockchain network '${name}' of blockchain.auth.networks has no sign-in messages`
+        );
+      }
+      // Anyone computes the signature of the mock driver, so of any wallet
+      if (
+        driver.network.driver === MOCK_NETWORK &&
+        !MOCK_ENVIRONMENTS.includes(appConfig.ENV)
+      ) {
+        throw new ConfigurationError(
+          ErrorCode.ConfigurationInvalid,
+          `The blockchain network '${name}' of blockchain.auth.networks uses the mock driver, whose signatures prove nothing: the wallet sign-in accepts it in the test, local and dev environments only (app.env is '${appConfig.ENV}')`
         );
       }
     }
@@ -211,7 +241,7 @@ export class WalletAuthService {
    * @return {Promise<AuthTokens>} The tokens of the user.
    * @throws {BlockchainError} `BLOCKCHAIN_SIGNATURE_INVALID` for a message or a signature that is not accepted,
    * `BLOCKCHAIN_WALLET_NOT_LINKED` for a wallet of no user.
-   * @throws {AuthError} `AUTH_INVALID_CREDENTIALS` for a disabled user.
+   * @throws {AuthError} `AUTH_INVALID_CREDENTIALS` for a user who is disabled or does not exist anymore.
    */
   public async login(
     message: string,
@@ -223,34 +253,38 @@ export class WalletAuthService {
     if (!account && blockchainAuthConfig.REGISTRATION_ENABLED) {
       account = await this.register(wallet);
     }
-    const authUser = account
-      ? await this._authService.findById(this.ownerId(account))
-      : null;
-    if (!account || !authUser) {
+    if (!account) {
       throw new BlockchainError(
         ErrorCode.BlockchainWalletNotLinked,
         'This wallet is not linked to a user',
         { address: wallet.address }
       );
     }
+    // The user is loaded by the sign-in, with the 2FA methods deciding the scope of the tokens
+    const userId = this.ownerId(account);
     const tokens = await this._authService.signIn(
-      authUser,
+      userId,
       AuthSource.Wallet,
       options.device
     );
     await this.update(account.id, { lastLoginAt: new Date() });
-    logger.debug({ id: authUser.id }, 'User signed in with a wallet');
+    logger.debug({ id: userId }, 'User signed in with a wallet');
     return tokens;
   }
 
   /**
-   * Links a wallet to a user with a sign-in message signed for the nonce of `createLinkChallenge`.
+   * Links a wallet to a user with a sign-in message signed for the nonce of `createLinkChallenge`. A user with a
+   * password confirms it, as for the account of an OAuth2 provider: a wallet signs the user in whatever their password
+   * becomes, so a session alone, which may be a stolen one, never adds one.
    *
    * @param {AuthUser} authUser - The user signed in.
    * @param {string} message - The message the wallet signed.
    * @param {string} signature - Its signature, as a `0x` hex string.
-   * @param {object} [options] - `origin`: the `Origin` header of the request.
+   * @param {object} [options] - `origin`: the `Origin` header of the request, `password`: the password of a user who
+   * has one.
    * @return {Promise<LinkedWallet>} The linked wallet.
+   * @throws {AuthError} `AUTH_PASSWORD_REQUIRED` without the password of a user who has one,
+   * `AUTH_INVALID_CREDENTIALS` for a wrong one.
    * @throws {BlockchainError} `BLOCKCHAIN_SIGNATURE_INVALID` for a message or a signature that is not accepted,
    * `BLOCKCHAIN_WALLET_LINKED` for a wallet of another user.
    */
@@ -258,10 +292,12 @@ export class WalletAuthService {
     authUser: AuthUser,
     message: string,
     signature: string,
-    options: { origin?: string } = {}
+    options: { origin?: string; password?: string } = {}
   ): Promise<LinkedWallet> {
+    // Before the message, so a request without the password keeps its nonce
+    await confirmPassword(authUser, options.password);
     const wallet = await this.verify(message, signature, 'link', {
-      ...options,
+      origin: options.origin,
       userId: authUser.id
     });
     let account = await this.findAccount(wallet.accountId);
@@ -361,10 +397,12 @@ export class WalletAuthService {
     );
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + ttl);
+    const statement = statementOf(action);
     return {
       nonce,
       expiresAt,
       chainId,
+      statement,
       ...(address
         ? {
             message: driver.createSignInMessage({
@@ -374,10 +412,7 @@ export class WalletAuthService {
               nonce,
               uri: origin,
               version: '1',
-              statement:
-                action === 'link'
-                  ? LINK_STATEMENT
-                  : blockchainAuthConfig.STATEMENT.replace(/\s+/g, ' ').trim(),
+              statement,
               issuedAt,
               expirationTime: expiresAt
             })
@@ -387,7 +422,8 @@ export class WalletAuthService {
   }
 
   /**
-   * Verifies a signed sign-in message: its format, website, chain, times and nonce, then its signature.
+   * Verifies a signed sign-in message: the website of the request, the format and the chain of the message, its
+   * version, website, statement, times and nonce, then its signature.
    *
    * @internal
    */
@@ -397,12 +433,19 @@ export class WalletAuthService {
     action: WalletAction,
     context: { origin?: string; userId?: ResourceId }
   ): Promise<VerifiedWallet> {
-    this.requestOrigin(context.origin);
+    const origin = this.requestOrigin(context.origin);
     const { driver, fields } = await this.parse(message);
     if (fields.version !== '1') {
       throw invalid('message', 'The version of the message is not 1');
     }
-    this.checkWebsite(fields);
+    this.checkWebsite(fields, origin);
+    // What the wallet showed to the user: a signature given to sign in never links the wallet, whatever its nonce
+    if ((fields.statement ?? '') !== statementOf(action)) {
+      throw invalid(
+        'statement',
+        'The statement of the message is not the one of this request'
+      );
+    }
     checkTimes(fields);
 
     const nonce = await this.useNonce(fields.nonce);
@@ -479,17 +522,19 @@ export class WalletAuthService {
   /**
    * Checks that a message was signed for one of the websites of the sign-in: the wallet shows its domain to the
    * user and compares it with the page asking for the signature, so a message of another website is a phishing one.
+   * A request telling its origin is accepted with a message signed for that website only, never for another of the
+   * allowed ones.
    *
    * @internal
    */
-  private checkWebsite(fields: SignInMessage): void {
+  private checkWebsite(fields: SignInMessage, origin?: string): void {
     let uri: URL | undefined;
     try {
       uri = new URL(fields.uri);
     } catch {
       uri = undefined;
     }
-    const accepted = this.origins().some((value) => {
+    const accepted = (origin ? [origin] : this.origins()).some((value) => {
       const origin = new URL(value);
       return (
         origin.host === fields.domain &&
@@ -670,6 +715,36 @@ function linkedWallet(account: ConnectedAccount): LinkedWallet {
     lastLoginAt: account.lastLoginAt,
     ...(parts.length > 2 ? { chainId: Number(parts[1]) } : {})
   };
+}
+
+/** The statement of the message of an action, of one line, so it cannot add a field to the message. */
+function statementOf(action: WalletAction): string {
+  return action === 'link'
+    ? LINK_STATEMENT
+    : blockchainAuthConfig.STATEMENT.replace(/\s+/g, ' ').trim();
+}
+
+/** Checks the password confirming the link of a wallet to a user who has one. */
+async function confirmPassword(
+  authUser: AuthUser,
+  password?: string
+): Promise<void> {
+  if (!authUser.passwordHash) {
+    return;
+  }
+  if (!password) {
+    throw new AuthError(
+      ErrorCode.AuthPasswordRequired,
+      'The password is required to link a wallet to the user'
+    );
+  }
+  if (!(await checkPassword(password, authUser.passwordHash))) {
+    logger.debug({ id: authUser.id }, 'Wallet link password rejected');
+    throw new AuthError(
+      ErrorCode.AuthInvalidCredentials,
+      'Invalid user credentials'
+    );
+  }
 }
 
 /** The times of a message: not expired, already valid, and not issued in the future. */

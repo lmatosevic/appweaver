@@ -1,11 +1,18 @@
-import { Memory } from '@appweaver/common';
+import { createLogger, Memory } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { BlockchainDriver } from '../driver/blockchain-driver';
 
-/** How long the last nonce of an address is remembered, a node not knowing its transaction after it forgetting it. */
+const logger = createLogger('blockchain');
+
+/**
+ * How long the last nonce of an address is trusted over the count of the node: remembered that long after its
+ * transaction, and no longer than that while the count of the node stands still, a node having lost the
+ * transactions it does not count by then.
+ */
 const NONCE_TTL = 120_000;
 
-type StoredNonce = { nonce: number };
+/** The last nonce sent, with the count of the node at that time and since when that count stands still. */
+type StoredNonce = { nonce: number; counted: number; since: number };
 
 /**
  * Gives the transactions of an address their nonces one at a time: in the process by a chain of promises, across the
@@ -58,22 +65,38 @@ export class NonceManager {
     fixed?: number
   ): Promise<T> {
     const memory = this._memory;
+    const { timeout, maxRetries } = driver.network;
     const lock = await memory?.lock(key, {
-      expireMs: 60_000,
+      // Held longer than a send retried on a slow node lasts
+      expireMs: Math.max(60_000, 2 * timeout * (maxRetries + 1)),
       retryCount: 300,
       retryDelay: 100
     });
     try {
-      let nonce = fixed;
-      if (nonce === undefined) {
-        const counted = await driver.getNonce(address);
-        const stored = await memory?.get<StoredNonce>(key);
-        nonce = stored && stored.nonce >= counted ? stored.nonce + 1 : counted;
+      if (fixed !== undefined) {
+        return await send(fixed);
+      }
+      const counted = await driver.getNonce(address);
+      const stored = await memory?.get<StoredNonce>(key);
+      let nonce = counted;
+      let since = Date.now();
+      if (stored && stored.nonce >= counted) {
+        const still = stored.counted === counted ? stored.since : since;
+        if (since - still < NONCE_TTL) {
+          nonce = stored.nonce + 1;
+          since = still;
+        }
       }
       const result = await send(nonce);
-      if (fixed === undefined) {
-        await memory?.set(key, { nonce } satisfies StoredNonce, NONCE_TTL);
-      }
+      // The transaction is sent: a failure to remember its nonce must not fail the call
+      await memory
+        ?.set(key, { nonce, counted, since } satisfies StoredNonce, NONCE_TTL)
+        .catch((error) =>
+          logger.warn(
+            { err: error, network: driver.network.name, address, nonce },
+            'Remembering the nonce of a sent blockchain transaction failed'
+          )
+        );
       return result;
     } finally {
       await lock?.release().catch(() => false);

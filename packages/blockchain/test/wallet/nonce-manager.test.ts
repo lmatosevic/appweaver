@@ -1,4 +1,4 @@
-import { Memory } from '@appweaver/common';
+import { createLogger, Memory } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { InMemory } from '@appweaver/core/drivers';
 import { resetContext } from '@appweaver/testing';
@@ -8,11 +8,16 @@ import { NonceManager } from '../../wallet/nonce-manager';
 const ADDRESS = '0xAbCd000000000000000000000000000000000001';
 const OTHER = '0xabcd000000000000000000000000000000000002';
 
+const logger = createLogger('blockchain');
+
+/** How long the last nonce sent is trusted over a count of the node that stands still. */
+const NONCE_TTL = 120_000;
+
 /** A driver whose node counts the transactions the test tells it. */
-function useDriver(counted = 0, network = 'mock') {
+function useDriver(counted = 0, network = 'mock', timeout = 1000) {
   const state = { counted };
   const driver = {
-    network: { name: network },
+    network: { name: network, timeout, maxRetries: 2 },
     getNonce: jest.fn(async () => state.counted)
   } as unknown as BlockchainDriver & { getNonce: jest.Mock };
   return { driver, state };
@@ -31,6 +36,10 @@ describe('NonceManager', () => {
     resetContext();
     memory = new InMemory();
     define(memory, Memory);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   afterAll(() => {
@@ -66,6 +75,68 @@ describe('NonceManager', () => {
       // The node counts transactions sent elsewhere
       state.counted = 12;
       expect(await nonces.run(driver, ADDRESS, send)).toBe(12);
+    });
+
+    test('trusts the last nonce sent only while the count of the node moved lately', async () => {
+      const { driver } = useDriver(5);
+      const nonces = new NonceManager();
+      const send = async (nonce: number) => nonce;
+      const start = Date.now();
+      const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(5);
+      now.mockReturnValue(start + 10_000);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(6);
+      // Sending does not renew the trust: the count stands still since the first send
+      now.mockReturnValue(start + NONCE_TTL - 1);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(7);
+
+      // The node lost the transactions it does not count by now: its count is sent again
+      now.mockReturnValue(start + NONCE_TTL);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(5);
+      // And followed again from there
+      now.mockReturnValue(start + NONCE_TTL + 1000);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(6);
+    });
+
+    test('renews the trust in the last nonce sent when the count of the node moves', async () => {
+      const { driver, state } = useDriver(5);
+      const nonces = new NonceManager();
+      const send = async (nonce: number) => nonce;
+      const start = Date.now();
+      const now = jest.spyOn(Date, 'now').mockReturnValue(start);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(5);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(6);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(7);
+
+      // The node saw one of them, behind the last one sent
+      state.counted = 6;
+      now.mockReturnValue(start + 100_000);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(8);
+      now.mockReturnValue(start + 100_000 + NONCE_TTL - 1);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(9);
+
+      now.mockReturnValue(start + 100_000 + NONCE_TTL);
+      expect(await nonces.run(driver, ADDRESS, send)).toBe(6);
+    });
+
+    test('returns the result of a sent transaction whose nonce cannot be remembered', async () => {
+      const { driver } = useDriver(5);
+      const nonces = new NonceManager();
+      const send = jest.fn(async (nonce: number) => `hash-${nonce}`);
+      const failure = new Error('memory down');
+      jest.spyOn(memory, 'set').mockRejectedValueOnce(failure);
+      const warn = jest.spyOn(logger, 'warn').mockImplementation();
+
+      await expect(nonces.run(driver, ADDRESS, send)).resolves.toBe('hash-5');
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        { err: failure, network: 'mock', address: ADDRESS, nonce: 5 },
+        'Remembering the nonce of a sent blockchain transaction failed'
+      );
+      // Nothing was remembered, so the count of the node is the next nonce
+      expect(await nonces.run(driver, ADDRESS, send)).toBe('hash-5');
     });
 
     test('counts the nonces of each address and each network apart', async () => {
@@ -114,10 +185,12 @@ describe('NonceManager', () => {
       const send = async (nonce: number) => nonce;
       expect(await nonces.run(driver, ADDRESS, send)).toBe(4);
       driver.getNonce.mockClear();
+      const set = jest.spyOn(memory, 'set');
 
       expect(await nonces.run(driver, ADDRESS, send, 2)).toBe(2);
 
       expect(driver.getNonce).not.toHaveBeenCalled();
+      expect(set).not.toHaveBeenCalled();
       expect(await nonces.run(driver, ADDRESS, send)).toBe(5);
     });
 
@@ -176,6 +249,18 @@ describe('NonceManager', () => {
       expect(lock).toHaveBeenCalledWith(
         `blockchain:nonce:mock:${ADDRESS.toLowerCase()}`,
         { expireMs: 60_000, retryCount: 300, retryDelay: 100 }
+      );
+    });
+
+    test('holds the lock longer than a send retried on a slow node lasts', async () => {
+      const { driver } = useDriver(0, 'slow', 30_000);
+      const lock = jest.spyOn(memory, 'lock');
+
+      await new NonceManager().run(driver, ADDRESS, async (nonce) => nonce);
+
+      expect(lock).toHaveBeenCalledWith(
+        `blockchain:nonce:slow:${ADDRESS.toLowerCase()}`,
+        { expireMs: 180_000, retryCount: 300, retryDelay: 100 }
       );
     });
 

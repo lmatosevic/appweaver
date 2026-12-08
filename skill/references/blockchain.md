@@ -33,10 +33,14 @@ The rules the module keeps:
 - **Amounts are `bigint` base units** (wei, the smallest unit of a token), never floats. `parseUnits` and
   `formatUnits` convert from and to the whole units, and the database stores them as decimal strings.
 - **A sent transaction is not a confirmed one.** `transfer` and `write` return once the network took the transaction.
-  It is final after the confirmations of its network: wait with `waitForTransaction`, or handle it with
-  `onBlockchainTransaction`.
-- **A record before the broadcast.** With the transactions stored, the record of a transaction is written before it
-  is sent, so a crash never loses a sent transaction.
+  It is final with the confirmations of its network on top of its block, a reverted one too: wait with
+  `waitForTransaction`, or handle it with `onBlockchainTransaction`. `getTransaction` answers `success` for a
+  transaction in a block that may still be replaced, which `isFinal(transaction, confirmations)` tells apart.
+- **A record before the broadcast.** A transaction is signed first, so its hash is known, then stored, then sent: a
+  crash or a node that does not answer never loses a sent transaction, which is followed by its hash.
+- **An unknown outcome is not a failure.** When no node answers the broadcast, the transaction may be sent or not: the
+  call returns it as sent, its record stays `pending`, and it ends as `confirmed`, `failed` or `dropped` like any
+  other. A call throws only when nothing was sent. Send again on `dropped`, never on an error alone.
 - **One nonce at a time.** The transactions of a wallet get their nonces one after another, in the process and, with
   a shared `Memory` provider (`@appweaver/redis`), across the instances.
 - **Keys are config secrets.** A private key comes from the environment, never from a committed file, a request or
@@ -58,7 +62,7 @@ The rules the module keeps:
       }
     },
     "wallets": {
-      "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxValue": "0.5" }
+      "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxAmount": "0.5" }
     },
     "contracts": {
       "usdc": {
@@ -96,9 +100,10 @@ A call naming no network uses `blockchain.defaultNetwork`, otherwise the only co
 
 **Wallets** (`blockchain.wallets.<name>`): the keys the application signs and sends with. Exactly one of `privateKey`,
 `mnemonic` (with `accountIndex`, the address derived at `m/44'/60'/0'/0/<index>`) and `signer` (a registered custom
-signer). `maxValue` is the most of the native currency one transaction of the wallet may send, in whole units
-(`"0.5"`); more fails with `BLOCKCHAIN_LIMIT_EXCEEDED` before anything is sent. A call naming no wallet uses
-`blockchain.defaultWallet`, otherwise the only configured wallet.
+signer). `maxAmount` is the most of the native currency one transaction of the wallet may send, in whole units
+(`"0.5"`); more fails with `BLOCKCHAIN_LIMIT_EXCEEDED` before anything is sent. It does not limit the tokens a
+transaction moves, which the application checks itself. A call naming no wallet uses `blockchain.defaultWallet`,
+otherwise the only configured wallet, otherwise `mock` (outside of production).
 
 **Contracts** (`blockchain.contracts.<name>`): `abi` is `erc20`, `erc721`, `erc1155` or `erc4626` (built into the
 `ethereum` driver), or the path of a JSON file with the ABI array or a build artifact (Hardhat, Foundry) holding it in
@@ -106,7 +111,10 @@ signer). `maxValue` is the most of the native currency one transaction of the wa
 network as `<network>:<address>` strings.
 
 The config is checked when the application starts (`CONFIGURATION_INVALID` listing every invalid entry): the default
-network and wallet, the key of every wallet, the ABI and the addresses of every contract, the listeners.
+network and the health check networks, the default wallet, that every wallet has exactly one of `privateKey`,
+`mnemonic` and `signer` and a valid `maxAmount`, the ABI and the addresses of every configured contract on their
+networks, the listeners, and that the transactions and the events are stored when a handler or a listener needs them.
+A wrong private key fails the first call signing with it.
 
 ## BlockchainService
 
@@ -136,7 +144,7 @@ formatUnits(usdc, token.decimals); // '25.5'
 
 await blockchain.getBlockNumber(); // bigint
 await blockchain.getBlock('finalized'); // { number, hash, parentHash, timestamp } | null
-await blockchain.getTransaction(hash); // { status: 'pending' | 'confirmed' | 'failed', confirmations, fee, ... } | null
+await blockchain.getTransaction(hash); // { status: 'pending' | 'success' | 'failed', confirmations, fee, ... } | null
 
 await blockchain.isAddress(value); // boolean
 await blockchain.normalizeAddress(value); // the EIP-55 checksummed form, the one to store and compare
@@ -154,8 +162,8 @@ parseUnits('25', 6); // 25000000n, USDC has 6 decimals
 formatUnits(1500000000000000000n, 18); // '1.5'
 ```
 
-`parseUnits` throws `BLOCKCHAIN_AMOUNT_INVALID` for a value that is not a positive decimal or has more decimals than
-the currency. Pass the amounts of users as strings, never as JavaScript numbers. `toJsonValue(value)` turns the
+`parseUnits` takes a decimal string, since a JavaScript number cannot hold the precision of an amount, and throws
+`BLOCKCHAIN_AMOUNT_INVALID` for a value that is not a positive decimal or has more decimals than the currency. `toJsonValue(value)` turns the
 `bigint` values of a contract result into decimal strings, for a JSON response.
 
 ### Transfers
@@ -178,16 +186,21 @@ await blockchain.transfer(
 
 // sent: { hash, network, from, nonce, id? } - id is the BlockchainTransaction record, when they are stored
 const fee = await blockchain.estimateFee({ to, amount: '0.5' }); // { gas, gasPrice, fee }
-const final = await blockchain.waitForTransaction(sent.hash); // throws when it reverts or is not confirmed in time
+const final = await blockchain.waitForTransaction(sent); // throws when it reverts or is not final in time
 ```
 
-A transfer takes either `value` or `amount`. The options also take the fees (`gas`, `maxFeePerGas`,
-`maxPriorityFeePerGas`, estimated by the driver when missing), and the `reference` and `metadata` stored with the
-record. `waitForTransaction(hash, { confirmations, timeout })` polls every `pollingInterval` of the network until the
-transaction has its confirmations (`BLOCKCHAIN_TRANSACTION_FAILED` for a reverted one,
-`BLOCKCHAIN_TRANSACTION_TIMEOUT` after `blockchain.waitTimeout`): use it in a job or a task, never in a request, which
-answers with the hash and lets `onBlockchainTransaction` finish the work. `sendTransaction({ to, value, data, nonce })`
-sends raw data, and with a `nonce` replaces a pending transaction.
+A transfer takes either `value` (base units) or `amount` (whole units, a decimal string). The options also take the
+fees (`gas`, `maxFeePerGas`, `maxPriorityFeePerGas`, estimated by the driver when missing), the `reference` and
+`metadata` stored with the record, and a `nonce` instead of the next one of the wallet, which replaces a pending
+transaction when sent with higher fees. `waitForTransaction(sent, { confirmations, timeout })` takes what a send
+returned, or a hash with the `network` in its options, and polls every `pollingInterval` of the network until the
+transaction is final (`BLOCKCHAIN_TRANSACTION_FAILED` for a reverted one, `BLOCKCHAIN_TRANSACTION_TIMEOUT` after
+`blockchain.waitTimeout`): use it in a job or a task, never in a request, which answers with the hash and lets
+`onBlockchainTransaction` finish the work. `sendTransaction({ to, value, data })` sends raw data.
+
+The `status` of `getTransaction` is the one of the block the transaction is in now, `success` or `failed` (reverted),
+and its `confirmations` count that block. It is final with the `confirmations` of its network on top:
+`isFinal(transaction, network.confirmations)`. Credit nothing for a `success` that is not final.
 
 Never take the receiver or the amount of a transfer of the application's wallet from a request without checking them
 against the records of the application (a payout the user is owed, an approved withdrawal).
@@ -214,7 +227,7 @@ await token.read<string>('symbol');
 ```
 
 `read` runs a function changing nothing (`{ block, from, network }`), `write` sends a transaction signed by a wallet
-(`{ wallet, network, value, gas, maxFeePerGas, maxPriorityFeePerGas, reference, metadata }`, `value` the native
+(`{ wallet, network, value, gas, maxFeePerGas, maxPriorityFeePerGas, nonce, reference, metadata }`, `value` the native
 currency sent with a payable call). The integers come back as `bigint`, and a function returning several values
 returns them as an array. A reverted call throws `BLOCKCHAIN_CONTRACT_REVERTED` with the `reason` and the `args` of
 the revert in its details.
@@ -260,11 +273,20 @@ export const vault = defineEthereumContract({
         { name: 'receiver', type: 'address' }
       ],
       outputs: [{ name: 'shares', type: 'uint256' }]
+    },
+    {
+      type: 'event',
+      name: 'Deposit',
+      inputs: [
+        { name: 'sender', type: 'address', indexed: true },
+        { name: 'assets', type: 'uint256' }
+      ]
     }
   ] as const,
   addresses: { mainnet: '0x...' }
 });
 
+const receiver: `0x${string}` = '0x...'; // an address argument is typed, cast a string address
 const assets = await vault.read('totalAssets'); // bigint
 await vault.write('deposit', [1_000_000n, receiver]); // the arguments are checked by the compiler
 vault.contract.on('Deposit', handler); // the untyped contract, for on() and address()
@@ -272,7 +294,8 @@ vault.contract.on('Deposit', handler); // the untyped contract, for on() and add
 
 The service has the same calls without a contract object: `readContract({ contract, function, args })`,
 `writeContract`, `simulateContract`, `estimateContractFee`, `getEvents`, where `contract` is a name, `{ name, address }`
-or `{ abi, address }`. An event name the ABI lacks is `BLOCKCHAIN_REQUEST_INVALID`. For anything the service does not
+or `{ abi, address }`. An event name the ABI lacks, a `filter` without an event, or a filter key that is no indexed
+argument of the event is `BLOCKCHAIN_REQUEST_INVALID`. For anything the service does not
 wrap, `await blockchain.driver(network)` is the driver, and the `client` of an `EthereumDriver` its viem client:
 
 ```ts
@@ -317,12 +340,16 @@ onContractEvent(
   }
 );
 
-// or on a contract object, the listener named `<contract>.<event>`
-usdc.on('Transfer', handler, {
+// or on a contract object, the listener named `<contract>.<event>`, with `@<address>` and `:<network>` when given
+const remove = usdc.on('Transfer', handler, {
   filter: { to: depositAddress },
   network: 'polygon'
 });
 ```
+
+Both return a function removing the listener (`removeContractListener(name?)` removes one or all, i.e. between the
+cases of a test); its cursor and its stored events are kept. Two listeners of one contract and event (other filters)
+need a `name` each.
 
 | Option          | Description                                                                                           |
 | --------------- | ----------------------------------------------------------------------------------------------------- |
@@ -335,17 +362,22 @@ usdc.on('Transfer', handler, {
 | `confirmations` | The blocks on top of an event before it is handled, the ones of the network by default                |
 
 How it works: the `blockchainEventsPoll` maintenance job reads the blocks after the cursor of each listener every
-`blockchain.events.pollInterval` (`15s`), up to the last block with the confirmations of the network, in ranges of
+`blockchain.events.pollingInterval` (`15s`), up to the last block with the confirmations of the network, in ranges of
 `blockchain.events.blockRange` blocks. The events of a range are stored as `BlockchainEvent` records in one database
 transaction with the cursor, then handed to the handler. So:
 
 - an event is handled **at least once**, also after a restart or a downtime: the listener continues from its cursor.
   Make the handler idempotent, i.e. keyed by `event.transactionHash` and `event.logIndex`.
 - an event is only handled once its block is final, so a reorganization of the chain never undoes a handled event.
-  Lower `confirmations` only for what may be undone.
+  Lower `confirmations` only for what may be undone: with `0` an event of a replaced block stays handled, and the
+  ones of the block replacing it are not read. The listener trusts the node answering: behind a provider balancing
+  nodes that lag by more than the confirmations, a range may be read before its events are there.
 - a handler that throws is retried, and its event marked as `failed` after `blockchain.events.maxAttempts` (`5`).
-- the handler receives the stored record (`BlockchainEventRecord`): the integers of its `args` are **decimal
-  strings** (`BigInt(event.args.value)`), unlike the `bigint` values of `events()`.
+- the handler receives the stored record (`BlockchainEventRecord`: `id`, `network`, `listener`, `address`, `event`,
+  `args`, `blockNumber`, `blockHash`, `transactionHash`, `logIndex`, `status`, `attempts`): the integers of its `args`
+  are **decimal strings** (`BigInt(event.args.value)`), unlike the `bigint` values of `events()`.
+- a `filter` names indexed arguments of the event: another key, or a filter without an `event`, fails with
+  `BLOCKCHAIN_REQUEST_INVALID` instead of matching every event.
 - register the listeners before the application starts (a file of the `main` part): the startup check fails for a
   listener of an unknown contract or network, or without the events stored.
 
@@ -354,10 +386,18 @@ The processed events are deleted after `blockchain.events.retention` (`30d`), th
 ## Tracking transactions
 
 With `@appweaver/data` and `blockchain.transactions.enabled` (on by default), every transaction the service sends is a
-`BlockchainTransaction` record: `pending` before the broadcast, `submitted` with its hash, then `confirmed` (with the
-confirmations of its network), `failed` (reverted, or refused by the network) or `dropped` (no node knows it after
-`blockchain.transactions.dropAfter`, `1h`). The `blockchainTransactionsMonitor` job reads the open ones from their
-networks every `blockchain.transactions.monitorInterval` (`15s`).
+`BlockchainTransaction` record, stored once it is signed, with its hash, before it is broadcast:
+
+| Status      | Meaning                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`   | Stored, a node has not accepted it yet. It stays `pending` when no node answered its broadcast: it may be sent                                       |
+| `submitted` | A node accepted it                                                                                                                                   |
+| `confirmed` | In a block with the confirmations of its network on top                                                                                              |
+| `failed`    | Reverted, final with the same confirmations. Also a transaction a node refused when it was sent, which has no event since its call threw             |
+| `dropped`   | No node knows it `blockchain.transactions.dropAfter` (`1h`) after it was sent, i.e. replaced or never received. Its nonce is taken by the next send |
+
+The `blockchainTransactionsMonitor` job reads the open ones (`pending`, `submitted`) by their hash from their networks
+every `blockchain.transactions.monitorInterval` (`15s`); a network that fails is left to the next run.
 
 ```ts
 import { onBlockchainTransaction } from '@appweaver/blockchain';
@@ -368,16 +408,21 @@ onBlockchainTransaction(async ({ type, transaction }) => {
   }
   const payoutId = transaction.metadata?.payoutId as string;
   if (type === 'confirmed') {
-    await payouts.markPaid(payoutId, transaction.hash!);
+    await payouts.markPaid(payoutId, transaction.hash);
   } else {
     await payouts.markFailed(payoutId, transaction.lastError); // 'failed' | 'dropped'
   }
 });
 ```
 
-The handlers are told of a final transaction at least once (retried `blockchain.transactions.eventMaxAttempts` times
-when they throw), so they are idempotent too. A transaction the network refuses at once (insufficient funds, a revert
-found while its gas is estimated) throws from the call, is stored as `failed`, and has no event.
+`onBlockchainTransaction` returns a function removing the handler. The handlers are told of a final transaction at
+least once (retried `blockchain.transactions.eventMaxAttempts` times when they throw, then given up with an error
+log), so they are idempotent too. A transaction that cannot be built or signed (insufficient funds, a revert found
+while its gas is estimated) throws from the call and stores nothing; one a node refuses when it is sent throws, is
+stored as `failed`, and has no event. Registering a handler without the transactions stored fails the start.
+
+Send a payout again only on `dropped` (or on an error of the call, which means nothing was sent): the send after a
+dropped transaction takes its nonce, so the two can never both be mined.
 
 The record: `id`, `network`, `wallet`, `fromAddress`, `toAddress`, `value` (base units, a decimal string), `nonce`,
 `status`, `hash`, `token`, `contract`, `functionName`, `reference`, `metadata`, `blockNumber`, `fee`, `lastError`,
@@ -426,8 +471,9 @@ await runTransaction(async () => {
 ```
 
 `blockchain.transactions.enabled: false` (before the first `weaver generate`) leaves the model without a table: the
-transactions are still sent, `id` is missing from the result and `onBlockchainTransaction` is never called. The final
-transactions are kept unless `blockchain.transactions.retention` is set.
+transactions are still sent, `id` is missing from the result, and a handler of `onBlockchainTransaction` fails the
+start. The final transactions are kept unless `blockchain.transactions.retention` is set, which never deletes one
+whose event was not delivered.
 
 ## Signatures
 
@@ -629,9 +675,16 @@ test('pays a payout out', async () => {
 | `contract(address, { fn: (args, context) => result })`   | Deploys a contract answered by functions of the test; `throw new MockRevert('reason')` reverts                 |
 | `emit(address, event, args)`, `events()`                 | Emits an event of a contract, for `events()` and the listeners                                                 |
 | `mine(blocks)`, `autoMine`, `head()`, `block(n)`         | The blocks. A transaction is mined at once unless `autoMine` is off                                            |
-| `failNext(error)`, `revertNext()`, `drop(hash)`          | The next transaction is refused with an `Error`, reverts once mined, or a transaction is forgotten by the node |
+| `failNext(error)`, `revertNext()`, `drop(hash)`          | The next broadcast fails with the error, the next transaction reverts once mined, a transaction is forgotten   |
 | `contractWallet(address, owner)`                         | A smart contract wallet accepting the signatures of its owner                                                  |
 | `name(name, address)`                                    | A name for `resolveName` and `lookupAddress`                                                                   |
+
+The mock chain follows a real one where a test would otherwise lie: a reverted transaction pays its fee and changes
+nothing else, a nonce that is not the next one of its address is refused, and `failNext` with a
+`BLOCKCHAIN_NETWORK_UNAVAILABLE` error is a node not answering (the call returns the transaction as sent, its record
+`pending`), with any other error a node refusing it (the call throws). A transaction is final after
+`chain.mine(confirmations)`, which the maintenance job then reports: `await inject(MaintenanceService).run('blockchainTransactionsMonitor')`
+in a test, `blockchainEventsPoll` for the listeners.
 
 `mockSignature(address, message)` is the signature the mock network accepts, i.e. to sign in with a wallet in an e2e
 test (`POST /auth/wallet/challenge` with the address, then `mockSignature(address, message)`). `mockChain('other')` is
@@ -648,17 +701,17 @@ Every error is a `BlockchainError` of `@appweaver/common`, the codes and their s
 
 | Code                                                                                                                     | Raised for                                                                                                         | Details                                  |
 | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `BLOCKCHAIN_NETWORK_UNKNOWN`, `BLOCKCHAIN_WALLET_UNKNOWN`, `BLOCKCHAIN_CONTRACT_UNKNOWN`                                 | A name that is not configured, or a contract with no address on the network                                        | `network`, `wallet`, `contract`          |
+| `BLOCKCHAIN_NETWORK_UNKNOWN`, `BLOCKCHAIN_WALLET_UNKNOWN`, `BLOCKCHAIN_CONTRACT_UNKNOWN`                                 | A name that is not configured, or a contract with no address on the network                                        | `network`, `wallet`, `contract` (+ `network`) |
 | `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`                                                                                      | A call the driver of the network does not have (`contracts`, `events`, `tokens`, `typed-data`, `names`, `sign-in`) | `network`, `capability`                  |
-| `BLOCKCHAIN_ADDRESS_INVALID`                                                                                             | A value that is not an address                                                                                     | `address`                                |
+| `BLOCKCHAIN_ADDRESS_INVALID`                                                                                             | A value that is not an address                                                                                     | `address`, `network`                     |
 | `BLOCKCHAIN_AMOUNT_INVALID`                                                                                              | An amount that is not a positive decimal, or with too many decimals                                                | `amount`                                 |
-| `BLOCKCHAIN_REQUEST_INVALID`                                                                                             | A call that cannot be built: an unknown function, wrong arguments                                                  | `network`, `operation`                   |
-| `BLOCKCHAIN_INSUFFICIENT_FUNDS`                                                                                          | A wallet that cannot pay the amount and the fee                                                                    | `network`, `operation`                   |
-| `BLOCKCHAIN_CONTRACT_REVERTED`                                                                                           | A reverted read, simulation or write                                                                               | `contract`, `function`, `reason`, `args` |
-| `BLOCKCHAIN_LIMIT_EXCEEDED`                                                                                              | A transaction sending more than the `maxValue` of its wallet                                                       | `wallet`, `value`, `limit`               |
-| `BLOCKCHAIN_NETWORK_UNAVAILABLE`                                                                                         | A timeout, a rate limit or a failing node, after the retries on every RPC URL: retry later                         | `network`, `operation`, `status`         |
-| `BLOCKCHAIN_REQUEST_FAILED`                                                                                              | Any other failure of a node                                                                                        | `network`, `operation`, `providerCode`   |
-| `BLOCKCHAIN_TRANSACTION_FAILED`, `BLOCKCHAIN_TRANSACTION_TIMEOUT`                                                        | `waitForTransaction`: the transaction reverted, or was not confirmed in time                                       | `network`, `hash`, `status` or `timeout` |
+| `BLOCKCHAIN_REQUEST_INVALID`                                                                                             | A call that cannot be built: an unknown function or event, wrong arguments, a filter that is no indexed argument   | `network`, `operation`, `reason`         |
+| `BLOCKCHAIN_INSUFFICIENT_FUNDS`                                                                                          | A wallet that cannot pay the amount and the fee                                                                    | `network`, `operation`, `address`        |
+| `BLOCKCHAIN_CONTRACT_REVERTED`                                                                                           | A reverted read, simulation or write                                                                               | `network`, `operation`, `contract`, `function`, `reason`, `args` |
+| `BLOCKCHAIN_LIMIT_EXCEEDED`                                                                                              | A transaction sending more of the native currency than the `maxAmount` of its wallet                               | `wallet`, `amount`, `limit`              |
+| `BLOCKCHAIN_NETWORK_UNAVAILABLE`                                                                                         | No node answered, after the retries on every RPC URL: a timeout, a connection or HTTP error, a rate limit          | `network`, `operation`, `status`         |
+| `BLOCKCHAIN_REQUEST_FAILED`                                                                                              | Any other answer of a node, i.e. a refused transaction                                                             | `network`, `operation`, `providerCode`, `status` |
+| `BLOCKCHAIN_TRANSACTION_FAILED`, `BLOCKCHAIN_TRANSACTION_TIMEOUT`                                                        | `waitForTransaction`: the transaction reverted, or was not final in time                                           | `network`, `hash`, `status` or `timeout` |
 | `BLOCKCHAIN_TRANSACTION_NOT_FOUND`                                                                                       | An unknown ID of a stored transaction                                                                              | `id`                                     |
 | `BLOCKCHAIN_SIGNATURE_INVALID`, `BLOCKCHAIN_WALLET_NOT_LINKED`, `BLOCKCHAIN_WALLET_LINKED`, `BLOCKCHAIN_WALLET_REQUIRED` | The [wallet sign-in](#wallet-sign-in)                                                                              | `reason`, or `address`                   |
 
@@ -673,8 +726,16 @@ events are counted, see [telemetry](./telemetry.md). The maintenance jobs, each 
 | Job                             | Does                                                                                          | Schedule                                  |
 | ------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | `blockchainTransactionsMonitor` | Reads the open transactions again, delivers the events of the final ones                      | `blockchain.transactions.monitorInterval` |
-| `blockchainEventsPoll`          | Reads the new events of the listeners, hands the ones no job finished to their handlers again | `blockchain.events.pollInterval`          |
+| `blockchainEventsPoll`          | Reads the new events of the listeners, hands the ones no job finished to their handlers again | `blockchain.events.pollingInterval`       |
 | `blockchainRetention`           | Deletes the final transactions and the processed events older than their retention            | `1h`                                      |
+
+`weaver run maintenance blockchainTransactionsMonitor` runs one by hand. The module logs under the `blockchain`
+logger.
+
+Before production: set the RPC URL of a provider for every network (the public nodes are rate limited), the keys of
+the wallets in the environment or behind `registerWalletSigner`, a `maxAmount` on every wallet that pays out, a
+shared `Memory` and a `Queue` (`@appweaver/redis`, `@appweaver/bullmq`) with several instances, idempotent handlers,
+and `blockchain.healthCheckNetworks`.
 
 ## A driver of another network
 
@@ -701,7 +762,13 @@ export default defineModule({
 The driver extends `BlockchainDriver` (constructed with the network of the config): the addresses, the accounts of
 the wallets, the blocks, the balances, the transfers and the signatures are abstract, the contracts, events, tokens,
 typed data, names and sign-in messages optional and declared in its `capabilities`. It speaks `bigint` base units and
-throws `BlockchainError`. A network uses it with `"driver": "solana"`. Test it with `testBlockchainDriverContract` of
+throws `BlockchainError`. A transaction is sent in two steps the service stores its hash between:
+`signTransaction` / `signContractWrite` build and sign it and return `{ hash, raw }`, `broadcastTransaction` sends it,
+resolves for one a node already knows, and throws `BLOCKCHAIN_NETWORK_UNAVAILABLE` only when no node answered, since
+the service then treats the transaction as possibly sent. The contract is shaped after the account-based chains with
+nonces and gas: a driver of another kind also sets its `namespace` (CAIP-2, `eip155` by default, the prefix of the
+wallet accounts) and its `accountName` (`Ethereum`, the name in the sign-in message). A network uses it with
+`"driver": "solana"`. Test it with `testBlockchainDriverContract` of
 `@appweaver/testing` ([modules](./modules.md#testing-a-driver)).
 
 ## Out of scope

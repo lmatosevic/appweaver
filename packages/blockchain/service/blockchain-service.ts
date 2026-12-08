@@ -32,32 +32,35 @@ import {
   SendOptions,
   SentTransaction,
   SignedMessage,
+  SignedTransaction,
   TokenInfo,
   TransactionFees,
   TypedData,
   WalletAccount,
+  WalletConfig,
   WalletOptions
 } from '../types';
 import { countTransaction, traceBlockchainCall } from '../utils/telemetry';
+import { isFinal } from '../utils/transaction-util';
 import { formatUnits, parseUnits } from '../utils/unit-util';
 import { NonceManager } from '../wallet/nonce-manager';
+import { blockchainTransactionHandlers } from './transaction-handlers';
 import { WalletRegistry } from '../wallet/wallet-registry';
 
 const logger = createLogger('blockchain');
 
 const TRACKING = 'BlockchainTracking';
 
-/** A transfer of the native currency of a network, or of a token. */
+/**
+ * A transfer of the native currency of a network, or of a token: its `value` in base units, i.e. wei, or its `amount`
+ * in whole units as a decimal string, i.e. `'0.5'`.
+ */
 export type TransferInput = {
   /** The address receiving */
   to: string;
-  /** The amount in base units, i.e. wei */
-  value?: bigint;
-  /** The amount in whole units, as a decimal string, i.e. `'0.5'`, instead of `value` */
-  amount?: string;
   /** The token sent instead of the native currency: the address of its contract, or the name of a contract */
   token?: string;
-};
+} & ({ value: bigint; amount?: never } | { amount: string; value?: never });
 
 /** A transaction with raw data. */
 export type RawTransactionInput = {
@@ -66,8 +69,6 @@ export type RawTransactionInput = {
   value?: bigint;
   /** The data of the transaction, as a `0x` hex string */
   data?: string;
-  /** A nonce replacing the next one of the wallet, i.e. to replace a pending transaction */
-  nonce?: number;
 };
 
 /** A call of a function of a contract. */
@@ -97,7 +98,7 @@ export type ContractEventsInput = {
 
 /** The options of waiting for a transaction. */
 export type WaitOptions = NetworkOptions & {
-  /** The confirmations waited for. Default: the ones of the network */
+  /** The blocks on top of the block of the transaction waited for. Default: the ones of the network */
   confirmations?: number;
   /** How long to wait, in milliseconds. Default: `blockchain.waitTimeout` */
   timeout?: number;
@@ -137,16 +138,26 @@ export class BlockchainService implements OnInit, IHealthCheck {
   private readonly _tokens = new Map<string, Promise<TokenInfo>>();
 
   /**
-   * Checks that the default network, the wallets and the contracts of the config are valid.
+   * Checks that the default network, the wallets, the contracts and the listeners are valid, and that what the
+   * handlers and the listeners are stored in is there.
    *
    * @throws {ConfigurationError} `CONFIGURATION_INVALID` listing the invalid entries.
    */
   public async onInit(): Promise<void> {
+    const tracking = inject<BlockchainTracking, false>(TRACKING, false);
     const errors = [
       ...this._networks.validate(),
       ...this._wallets.validate(),
-      ...this._contracts.validate(),
-      ...(await this.validateListeners())
+      ...(await this._contracts.validate((network) =>
+        this._networks.driver(network)
+      )),
+      ...(await this.validateListeners(tracking)),
+      ...(blockchainTransactionHandlers().size &&
+      !tracking?.transactions.enabled()
+        ? [
+            'The handlers of onBlockchainTransaction need the @appweaver/data module and blockchain.transactions.enabled (BLOCKCHAIN_TRANSACTIONS_ENABLED)'
+          ]
+        : [])
     ];
     if (errors.length) {
       throw new ConfigurationError(
@@ -403,56 +414,60 @@ export class BlockchainService implements OnInit, IHealthCheck {
   }
 
   /**
-   * Waits until a transaction has its confirmations.
+   * Waits until a transaction is final: in a block with its confirmations on top.
    *
-   * @param {string} hash - The hash of the transaction.
+   * @example
+   * const sent = await blockchain.transfer({ to, amount: '0.5' });
+   * await blockchain.waitForTransaction(sent);
+   *
+   * @param {string | SentTransaction} transaction - The hash of the transaction, or what sending it returned, waited
+   * for on its network.
    * @param {WaitOptions} [options] - The confirmations, the timeout and the network.
-   * @return {Promise<ChainTransaction>} The confirmed transaction.
+   * @return {Promise<ChainTransaction>} The final transaction.
    * @throws {BlockchainError} `BLOCKCHAIN_TRANSACTION_FAILED` for a reverted transaction,
-   * `BLOCKCHAIN_TRANSACTION_TIMEOUT` when it is not confirmed in time.
+   * `BLOCKCHAIN_TRANSACTION_TIMEOUT` when it is not final in time.
    */
   public async waitForTransaction(
-    hash: string,
+    transaction: string | SentTransaction,
     options: WaitOptions = {}
   ): Promise<ChainTransaction> {
-    const driver = await this._networks.driver(options.network);
-    const { name, pollingInterval } = driver.network;
-    const confirmations = Math.max(
-      options.confirmations ?? driver.network.confirmations,
-      1
+    const sent = typeof transaction === 'string' ? undefined : transaction;
+    const hash = sent?.hash ?? (transaction as string);
+    const driver = await this._networks.driver(
+      options.network ?? sent?.network
     );
+    const { name, pollingInterval } = driver.network;
+    const confirmations = options.confirmations ?? driver.network.confirmations;
     const timeout = options.timeout ?? blockchainConfig.WAIT_TIMEOUT;
     const deadline = Date.now() + timeout;
-    return traceBlockchainCall(
-      driver.network,
-      'waitForTransaction',
-      async () => {
-        for (;;) {
-          const transaction = await driver.getTransaction(hash);
-          if (transaction?.status === 'failed') {
-            throw new BlockchainError(
-              ErrorCode.BlockchainTransactionFailed,
-              `The transaction ${hash} failed on the '${name}' network`,
-              { network: name, hash, status: transaction.status }
-            );
-          }
-          if (
-            transaction?.status === 'confirmed' &&
-            transaction.confirmations >= confirmations
-          ) {
-            return transaction;
-          }
-          if (Date.now() + pollingInterval > deadline) {
-            throw new BlockchainError(
-              ErrorCode.BlockchainTransactionTimeout,
-              `The transaction ${hash} was not confirmed on the '${name}' network within ${timeout} ms`,
-              { network: name, hash, timeout }
-            );
-          }
-          await new Promise((resolve) => setTimeout(resolve, pollingInterval));
+    for (;;) {
+      const found = await traceBlockchainCall(
+        driver.network,
+        'getTransaction',
+        () => driver.getTransaction(hash)
+      );
+      if (found && isFinal(found, confirmations)) {
+        if (found.status === 'failed') {
+          throw new BlockchainError(
+            ErrorCode.BlockchainTransactionFailed,
+            `The transaction ${hash} failed on the '${name}' network`,
+            { network: name, hash, status: found.status }
+          );
         }
+        return found;
       }
-    );
+      const left = deadline - Date.now();
+      if (left <= 0) {
+        throw new BlockchainError(
+          ErrorCode.BlockchainTransactionTimeout,
+          `The transaction ${hash} was not final on the '${name}' network within ${timeout} ms`,
+          { network: name, hash, timeout }
+        );
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(pollingInterval, left))
+      );
+    }
   }
 
   /**
@@ -481,7 +496,8 @@ export class BlockchainService implements OnInit, IHealthCheck {
 
   /**
    * Sends the native currency of a network, or a token, from a wallet of the application. The transaction is sent,
-   * not confirmed: wait for it with `waitForTransaction`, or handle it with `onBlockchainTransaction`.
+   * not confirmed: wait for it with `waitForTransaction`, or handle it with `onBlockchainTransaction`. When no node
+   * answers its broadcast it may be sent or not, so it is returned as sent and followed like any other.
    *
    * @example
    * const { hash } = await blockchain.transfer({ to, amount: '0.5' });
@@ -492,29 +508,29 @@ export class BlockchainService implements OnInit, IHealthCheck {
    * @param {SendOptions} [options] - The wallet, the network, the fees and what is stored with its record.
    * @return {Promise<SentTransaction>} The hash of the transaction.
    * @throws {BlockchainError} `BLOCKCHAIN_INSUFFICIENT_FUNDS` for a wallet that cannot pay,
-   * `BLOCKCHAIN_LIMIT_EXCEEDED` for an amount over the `maxValue` of the wallet.
+   * `BLOCKCHAIN_LIMIT_EXCEEDED` for an amount of the native currency over the `maxAmount` of the wallet.
    */
-  public transfer(
+  public async transfer(
     transfer: TransferInput,
     options: SendOptions = {}
   ): Promise<SentTransaction> {
+    const driver = await this._networks.driver(options.network);
+    const to = driver.normalizeAddress(transfer.to);
+    const token = transfer.token
+      ? this.tokenAddress(transfer.token, driver)
+      : undefined;
+    const value = await this.transferValue(transfer, token, driver);
     return this.submit(
       'transfer',
+      driver,
       options,
-      async (driver) => {
-        const to = driver.normalizeAddress(transfer.to);
-        const token = transfer.token
-          ? this.tokenAddress(transfer.token, driver)
-          : undefined;
-        const value = await this.transferValue(transfer, token, driver);
-        return { to, value, token, native: token ? 0n : value };
-      },
-      (driver, account, pending, nonce) =>
-        driver.sendTransaction(account, {
+      { to, value, token, native: token ? 0n : value },
+      (account, nonce) =>
+        driver.signTransaction(account, {
           ...fees(options),
-          to: pending.to,
-          value: pending.value,
-          token: pending.token,
+          to,
+          value,
+          token,
           nonce
         })
     );
@@ -527,30 +543,26 @@ export class BlockchainService implements OnInit, IHealthCheck {
    * @param {SendOptions} [options] - The wallet, the network, the fees and what is stored with its record.
    * @return {Promise<SentTransaction>} The hash of the transaction.
    */
-  public sendTransaction(
+  public async sendTransaction(
     transaction: RawTransactionInput,
     options: SendOptions = {}
   ): Promise<SentTransaction> {
+    const driver = await this._networks.driver(options.network);
+    const to = driver.normalizeAddress(transaction.to);
+    const value = transaction.value ?? 0n;
     return this.submit(
       'sendTransaction',
+      driver,
       options,
-      (driver) => {
-        const value = transaction.value ?? 0n;
-        return {
-          to: driver.normalizeAddress(transaction.to),
-          value,
-          native: value
-        };
-      },
-      (driver, account, pending, nonce) =>
-        driver.sendTransaction(account, {
+      { to, value, native: value },
+      (account, nonce) =>
+        driver.signTransaction(account, {
           ...fees(options),
-          to: pending.to,
-          value: pending.value,
+          to,
+          value,
           data: transaction.data,
           nonce
-        }),
-      transaction.nonce
+        })
     );
   }
 
@@ -672,31 +684,29 @@ export class BlockchainService implements OnInit, IHealthCheck {
    * @return {Promise<SentTransaction>} The hash of the transaction.
    * @throws {BlockchainError} `BLOCKCHAIN_CONTRACT_REVERTED` when the transaction would revert.
    */
-  public writeContract(
+  public async writeContract(
     call: ContractCallInput,
     options: SendOptions = {}
   ): Promise<SentTransaction> {
-    let abi: unknown;
+    const driver = await this._networks.driver(options.network);
+    const contract = this._contracts.resolve(call.contract, driver);
+    const value = call.value ?? 0n;
     return this.submit(
       'writeContract',
+      driver,
       options,
-      (driver) => {
-        const contract = this._contracts.resolve(call.contract, driver);
-        abi = contract.abi;
-        const value = call.value ?? 0n;
-        return {
-          to: contract.address,
-          value,
-          native: value,
-          contract: contract.address,
-          function: call.function
-        };
+      {
+        to: contract.address,
+        value,
+        native: value,
+        contract: contract.address,
+        function: call.function
       },
-      (driver, account, pending, nonce) =>
-        driver.writeContract(account, {
+      (account, nonce) =>
+        driver.signContractWrite(account, {
           ...fees(options),
-          address: pending.to,
-          abi,
+          address: contract.address,
+          abi: contract.abi,
           function: call.function,
           args: call.args,
           value: call.value,
@@ -841,12 +851,13 @@ export class BlockchainService implements OnInit, IHealthCheck {
    *
    * @internal
    */
-  private async validateListeners(): Promise<string[]> {
+  private async validateListeners(
+    tracking: BlockchainTracking | undefined
+  ): Promise<string[]> {
     const listeners = [...contractListeners().values()];
     if (!listeners.length) {
       return [];
     }
-    const tracking = inject<BlockchainTracking, false>(TRACKING, false);
     if (!tracking?.events.enabled()) {
       return [
         `The contract event listeners (${listeners.map(({ name }) => name).join(', ')}) need the @appweaver/data module and blockchain.events.enabled (BLOCKCHAIN_EVENTS_ENABLED)`
@@ -882,31 +893,22 @@ export class BlockchainService implements OnInit, IHealthCheck {
   }
 
   /**
-   * Sends a transaction of a wallet with its next nonce, stored before it is sent when the transactions are tracked.
+   * Sends a transaction of a wallet with its next nonce: signed, stored with its hash when the transactions are
+   * tracked, then broadcast.
    *
    * @internal
    */
   private async submit(
     operation: string,
+    driver: BlockchainDriver,
     options: SendOptions,
-    describe: (
-      driver: BlockchainDriver,
-      account: WalletAccount
-    ) => Pending | Promise<Pending>,
-    broadcast: (
-      driver: BlockchainDriver,
-      account: WalletAccount,
-      pending: Pending,
-      nonce: number
-    ) => Promise<string>,
-    fixedNonce?: number
+    pending: Pending,
+    sign: (account: WalletAccount, nonce: number) => Promise<SignedTransaction>
   ): Promise<SentTransaction> {
-    const driver = await this._networks.driver(options.network);
     const network = driver.network.name;
     const wallet = this._wallets.config(options.wallet);
     const account = await this._wallets.account(wallet.name, driver);
-    const pending = await describe(driver, account);
-    this.checkLimit(wallet.name, wallet.maxValue, pending.native, driver);
+    this.checkLimit(wallet, pending.native, driver);
 
     const tracking = inject<BlockchainTracking, false>(TRACKING, false);
     const tracker = tracking?.transactions.enabled()
@@ -922,64 +924,65 @@ export class BlockchainService implements OnInit, IHealthCheck {
     return this._nonces.run(
       driver,
       account.address,
-      async (nonce) => {
-        const record = await tracker?.begin({
-          network,
-          wallet: wallet.name,
-          fromAddress: account.address,
-          toAddress: pending.to,
-          value: pending.value,
-          nonce,
-          token: pending.token,
-          contract: pending.contract,
-          functionName: pending.function,
-          reference: options.reference,
-          metadata: options.metadata
-        });
-        let hash: string;
-        try {
-          hash = await traceBlockchainCall(driver.network, operation, () =>
-            broadcast(driver, account, pending, nonce)
-          );
-        } catch (e) {
-          countTransaction(network, 'rejected');
-          if (record) {
-            await tracker!
-              .rejected(record.id, e)
-              .catch((error) =>
-                logger.error(
-                  { err: error, id: record.id },
-                  'Storing the rejection of a blockchain transaction failed'
-                )
-              );
+      (nonce) =>
+        traceBlockchainCall(driver.network, operation, async () => {
+          let signed: SignedTransaction;
+          try {
+            signed = await sign(account, nonce);
+          } catch (e) {
+            countTransaction(network, 'rejected');
+            throw e;
           }
-          throw e;
-        }
-        countTransaction(network, 'submitted');
-        logger.debug(
-          { network, hash, from: account.address, nonce, operation },
-          'Blockchain transaction sent'
-        );
-        if (record) {
-          // The transaction is sent: a failure to store its hash must not fail the call
-          await tracker!
-            .submitted(record.id, hash)
-            .catch((error) =>
+          const { hash } = signed;
+          const record = await tracker?.begin({
+            network,
+            wallet: wallet.name,
+            fromAddress: account.address,
+            toAddress: pending.to,
+            value: pending.value,
+            nonce,
+            hash,
+            token: pending.token,
+            contract: pending.contract,
+            functionName: pending.function,
+            reference: options.reference,
+            metadata: options.metadata
+          });
+          // The transaction is stored: a failure to store what became of its broadcast must not fail the call
+          const stored = (update: Promise<void> | undefined) =>
+            update?.catch((error) =>
               logger.error(
-                { err: error, id: record.id, hash },
-                'Storing the hash of a sent blockchain transaction failed'
+                { err: error, id: record?.id, hash },
+                'Storing the broadcast of a blockchain transaction failed'
               )
             );
-        }
-        return {
-          hash,
-          network,
-          from: account.address,
-          nonce,
-          id: record?.id
-        };
-      },
-      fixedNonce
+          try {
+            await driver.broadcastTransaction(signed);
+            await stored(record && tracker?.submitted(record.id));
+          } catch (e) {
+            if (
+              !(e instanceof BlockchainError) ||
+              !e.is(ErrorCode.BlockchainNetworkUnavailable)
+            ) {
+              countTransaction(network, 'rejected');
+              await stored(record && tracker?.rejected(record.id, e));
+              throw e;
+            }
+            // No node answered: the transaction may be sent, so its nonce counts as used and its hash is followed
+            logger.warn(
+              { err: e, network, hash, from: account.address, nonce },
+              'No node answered the broadcast of a blockchain transaction, which may be sent'
+            );
+            await stored(record && tracker?.unanswered(record.id, e));
+          }
+          countTransaction(network, 'submitted');
+          logger.debug(
+            { network, hash, from: account.address, nonce, operation },
+            'Blockchain transaction sent'
+          );
+          return { hash, network, from: account.address, nonce, id: record?.id };
+        }),
+      options.nonce
     );
   }
 
@@ -989,6 +992,7 @@ export class BlockchainService implements OnInit, IHealthCheck {
     token: string | undefined,
     driver: BlockchainDriver
   ): Promise<bigint> {
+    // The types allow one of them, which the values of a request may not follow
     if ((transfer.value === undefined) === (transfer.amount === undefined)) {
       throw new BlockchainError(
         ErrorCode.BlockchainAmountInvalid,
@@ -1009,7 +1013,7 @@ export class BlockchainService implements OnInit, IHealthCheck {
     const decimals = token
       ? (await this.getToken(token, { network: driver.network.name })).decimals
       : (driver.network.decimals ?? 18);
-    return parseUnits(transfer.amount!, decimals);
+    return parseUnits(transfer.amount as string, decimals);
   }
 
   /** The address of a token: the one given, or the one of a contract by its name. @internal */
@@ -1019,22 +1023,22 @@ export class BlockchainService implements OnInit, IHealthCheck {
       : this._contracts.resolve(token, driver).address;
   }
 
-  /** @internal */
+  /** Refuses a transaction sending more of the native currency than its wallet may. @internal */
   private checkLimit(
-    wallet: string,
-    maxValue: string | undefined,
+    wallet: WalletConfig,
     value: bigint,
     driver: BlockchainDriver
   ): void {
-    if (maxValue === undefined) {
+    if (wallet.maxAmount === undefined) {
       return;
     }
     const decimals = driver.network.decimals ?? 18;
-    if (value > parseUnits(maxValue, decimals)) {
+    if (value > parseUnits(wallet.maxAmount, decimals)) {
+      const amount = formatUnits(value, decimals);
       throw new BlockchainError(
         ErrorCode.BlockchainLimitExceeded,
-        `The transaction sends ${formatUnits(value, decimals)}, more than the limit of ${maxValue} of the '${wallet}' wallet`,
-        { wallet, value: formatUnits(value, decimals), limit: maxValue }
+        `The transaction sends ${amount}, more than the limit of ${wallet.maxAmount} of the '${wallet.name}' wallet`,
+        { wallet: wallet.name, amount, limit: wallet.maxAmount }
       );
     }
   }

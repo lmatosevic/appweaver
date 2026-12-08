@@ -6,8 +6,7 @@ import {
   FeeEstimate,
   NetworkOptions,
   SendOptions,
-  SentTransaction,
-  WalletOptions
+  SentTransaction
 } from '../types';
 import {
   ContractEventHandler,
@@ -37,6 +36,15 @@ export type ContractEventsOptions = NetworkOptions & {
   fromBlock?: BlockRef;
   toBlock?: BlockRef;
 };
+
+/**
+ * The listener of an event of a contract. Its `name` defaults to `<contract>.<event>`, with the address and the
+ * network it listens at when they are given, so name the listeners of one contract and event yourself.
+ */
+export type ContractOnOptions = Omit<
+  ContractListenerOptions,
+  'name' | 'contract' | 'event'
+> & { name?: string };
 
 const SERVICE = 'BlockchainService';
 
@@ -132,7 +140,7 @@ export class BlockchainContract {
   public estimateFee(
     fn: string,
     args: readonly unknown[] = [],
-    options: ContractWriteOptions & WalletOptions = {}
+    options: ContractWriteOptions = {}
   ): Promise<FeeEstimate> {
     const { value, ...rest } = options;
     return this.service().estimateContractFee(
@@ -194,20 +202,21 @@ export class BlockchainContract {
    *
    * @param {string} event - The name of the event.
    * @param {ContractEventHandler} handler - Handles an event, retried when it throws.
-   * @param {ContractListenerOptions} [options] - The name of the listener, the network and the indexed arguments.
+   * @param {ContractOnOptions} [options] - The name of the listener, the network and the indexed arguments.
+   * @return {Function} Removes the listener.
    */
   public on(
     event: string,
     handler: ContractEventHandler,
-    options: Partial<ContractListenerOptions> = {}
-  ): void {
-    onContractEvent(
-      {
-        name: `${this.name}.${event}`,
-        ...options,
-        contract: this.input(),
-        event
-      },
+    options: ContractOnOptions = {}
+  ): () => void {
+    const name = [
+      `${this.name}.${event}`,
+      ...(this._address ? [`@${this._address.toLowerCase()}`] : []),
+      ...(options.network ? [`:${options.network}`] : [])
+    ].join('');
+    return onContractEvent(
+      { name, ...options, contract: this.input(), event },
       handler
     );
   }
@@ -242,6 +251,6 @@ export class BlockchainContract {
 export function defineContract(
   definition: ContractDefinition
 ): BlockchainContract {
-  registerContract(definition.name, definition);
+  registerContract(definition);
   return new BlockchainContract(definition.name);
 }

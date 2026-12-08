@@ -640,7 +640,7 @@
       "wallets": {
         "treasury": {
           "privateKey": "${TREASURY_PRIVATE_KEY}",
-          "maxValue": "0.5"
+          "maxAmount": "0.5"
         },
         "payouts": {
           "mnemonic": "${PAYOUTS_MNEMONIC}",
@@ -680,7 +680,7 @@
       },
       "events": {
         "enabled": true,
-        "pollInterval": "15s",
+        "pollingInterval": "15s",
         "blockRange": 1000,
         "maxAttempts": 5,
         "retention": "30d"

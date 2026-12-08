@@ -5,7 +5,8 @@ import { configOverrides } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import {
   ContractRegistry,
-  registerContract
+  registerContract,
+  removeContract
 } from '../../contract/contract-registry';
 import { BlockchainDriver } from '../../driver/blockchain-driver';
 import { NetworkRegistry } from '../../driver/network-registry';
@@ -47,9 +48,7 @@ describe('contract registry', () => {
 
   afterEach(() => {
     clearBlockchainOverrides();
-    for (const name of ['vault', 'usdc']) {
-      registerContract(name, undefined);
-    }
+    removeContract();
     jest.restoreAllMocks();
   });
 
@@ -64,7 +63,7 @@ describe('contract registry', () => {
         vault: { abi: 'erc20', address: OTHER }
       };
 
-      registerContract('vault', { name: 'vault', abi: ABI, address: ADDRESS });
+      registerContract({ name: 'vault', abi: ABI, address: ADDRESS });
 
       expect(registry.definition('vault')).toEqual({
         name: 'vault',
@@ -73,12 +72,27 @@ describe('contract registry', () => {
       });
     });
 
-    test('removes a contract with undefined', () => {
-      registerContract('vault', { name: 'vault', abi: ABI });
+  });
 
-      registerContract('vault', undefined);
+  describe('removeContract', () => {
+    beforeEach(() => {
+      registerContract({ name: 'vault', abi: ABI });
+      registerContract({ name: 'usdc', abi: ABI });
+    });
 
-      expect(registry.names()).toEqual([]);
+    test('removes a registered contract by its name', () => {
+      removeContract('vault');
+      removeContract('unknown');
+
+      expect(registry.names()).toEqual(['usdc']);
+    });
+
+    test('removes every registered contract without a name', () => {
+      configOverrides.BLOCKCHAIN_CONTRACTS = { dai: { abi: 'erc20' } };
+
+      removeContract();
+
+      expect(registry.names()).toEqual(['dai']);
     });
   });
 
@@ -86,7 +100,7 @@ describe('contract registry', () => {
     test('lists the registered and the configured contracts once', () => {
       expect(registry.names()).toEqual([]);
 
-      registerContract('vault', { name: 'vault', abi: ABI });
+      registerContract({ name: 'vault', abi: ABI });
       configOverrides.BLOCKCHAIN_CONTRACTS = {
         usdc: { abi: 'erc20' },
         vault: { abi: 'erc20' }
@@ -130,7 +144,7 @@ describe('contract registry', () => {
         })
       );
 
-      registerContract('usdc', { name: 'usdc', abi: ABI });
+      registerContract({ name: 'usdc', abi: ABI });
       expect(() => registry.definition('vault')).toThrow(
         expect.objectContaining({
           message: expect.stringContaining('the contracts are: usdc')
@@ -157,7 +171,7 @@ describe('contract registry', () => {
 
   describe('resolve', () => {
     test('resolves a contract by its name to its address on the network', () => {
-      registerContract('vault', {
+      registerContract({
         name: 'vault',
         abi: ABI,
         address: ADDRESS,
@@ -177,7 +191,7 @@ describe('contract registry', () => {
     });
 
     test('calls a contract at another address', () => {
-      registerContract('vault', { name: 'vault', abi: ABI, address: ADDRESS });
+      registerContract({ name: 'vault', abi: ABI, address: ADDRESS });
 
       expect(
         registry.resolve({ name: 'vault', address: OTHER }, driver)
@@ -207,7 +221,7 @@ describe('contract registry', () => {
     });
 
     test('throws for a contract with no address on the network', () => {
-      registerContract('vault', {
+      registerContract({
         name: 'vault',
         abi: ABI,
         addresses: { sepolia: OTHER }
@@ -224,7 +238,7 @@ describe('contract registry', () => {
     });
 
     test('throws for an invalid address', () => {
-      registerContract('vault', { name: 'vault', abi: ABI, address: '0x12' });
+      registerContract({ name: 'vault', abi: ABI, address: '0x12' });
 
       expect(() => registry.resolve('vault', driver)).toThrow(
         expect.objectContaining({ code: 'BLOCKCHAIN_ADDRESS_INVALID' })
@@ -239,7 +253,7 @@ describe('contract registry', () => {
     test('reads the ABI of a JSON file once', () => {
       const abiFile = file('token.json', ABI);
       const read = jest.spyOn(fs, 'readFileSync');
-      registerContract('vault', {
+      registerContract({
         name: 'vault',
         abi: abiFile,
         address: ADDRESS
@@ -266,7 +280,7 @@ describe('contract registry', () => {
     });
 
     test('throws for an ABI that is neither one of the driver nor a readable file', () => {
-      registerContract('vault', {
+      registerContract({
         name: 'vault',
         abi: 'erc9999',
         address: ADDRESS
@@ -301,7 +315,7 @@ describe('contract registry', () => {
       ['a JSON value that is no artifact', null]
     ])('throws for %s', (name, content) => {
       const target = file(`${name.replace(/ /g, '-')}.json`, content);
-      registerContract('vault', {
+      registerContract({
         name: 'vault',
         abi: target,
         address: ADDRESS
@@ -333,28 +347,62 @@ describe('contract registry', () => {
   });
 
   describe('validate', () => {
-    test('accepts the configured contracts with valid addresses', () => {
-      expect(registry.validate()).toEqual([]);
+    const driverOf = (network?: string) =>
+      new NetworkRegistry().driver(network);
 
-      configOverrides.BLOCKCHAIN_CONTRACTS = {
-        usdc: { abi: 'erc20', addresses: [`sepolia:${OTHER}`] }
-      };
-      expect(registry.validate()).toEqual([]);
+    beforeEach(() => {
+      configOverrides.BLOCKCHAIN_DEFAULT_NETWORK = 'mock';
     });
 
-    test('lists the contracts with an invalid address', () => {
+    test('accepts the configured contracts with valid addresses', async () => {
+      expect(await registry.validate(driverOf)).toEqual([]);
+
+      configOverrides.BLOCKCHAIN_CONTRACTS = {
+        usdc: { abi: 'erc20', addresses: [`sepolia:${OTHER}`] },
+        dai: { abi: file('dai.json', ABI), address: ADDRESS },
+        // An ABI called at the addresses the calls give
+        pool: { abi: 'erc20' }
+      };
+      expect(await registry.validate(driverOf)).toEqual([]);
+    });
+
+    test('lists the contracts with an address of another form', async () => {
       configOverrides.BLOCKCHAIN_CONTRACTS = {
         usdc: { abi: 'erc20', addresses: ['sepolia'] },
         dai: { abi: 'erc20', address: ADDRESS },
         weth: { abi: 'erc20', addresses: [':x'] }
       };
 
-      expect(registry.validate()).toEqual([
-        expect.stringContaining(
-          "Invalid address 'sepolia' of the blockchain contract 'usdc'"
+      expect(await registry.validate(driverOf)).toEqual([
+        expect.stringMatching(
+          /^Blockchain contract 'usdc': Invalid address 'sepolia' of the blockchain contract 'usdc'/
         ),
-        expect.stringContaining(
-          "Invalid address ':x' of the blockchain contract 'weth'"
+        expect.stringMatching(
+          /^Blockchain contract 'weth': Invalid address ':x' of the blockchain contract 'weth'/
+        )
+      ]);
+    });
+
+    test('lists the contracts with an unreadable ABI, an invalid address or an unknown network', async () => {
+      configOverrides.BLOCKCHAIN_CONTRACTS = {
+        vault: { abi: './nope.json', address: ADDRESS },
+        usdc: { abi: 'erc20', address: 'not-an-address' },
+        dai: { abi: 'erc20', addresses: ['sepolia:0x12'] },
+        weth: { abi: 'erc20', addresses: [`goerli:${OTHER}`] }
+      };
+
+      expect(await registry.validate(driverOf)).toEqual([
+        expect.stringMatching(
+          /^Blockchain contract 'vault': The ABI '\.\/nope\.json' of the blockchain contract 'vault' is neither an ABI of the driver nor a readable JSON file/
+        ),
+        expect.stringMatching(
+          /^Blockchain contract 'usdc': Invalid address 'not-an-address' on the 'mock' network/
+        ),
+        expect.stringMatching(
+          /^Blockchain contract 'dai': Invalid address '0x12' on the 'sepolia' network/
+        ),
+        expect.stringMatching(
+          /^Blockchain contract 'weth': No blockchain network 'goerli' configured/
         )
       ]);
     });

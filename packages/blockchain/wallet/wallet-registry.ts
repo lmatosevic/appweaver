@@ -21,6 +21,8 @@ export const MOCK_WALLET = 'mock';
 /** The key of the built-in wallet, worth nothing on a real chain. */
 export const MOCK_WALLET_KEY = `0x${'42'.repeat(32)}`;
 
+const AMOUNT = /^\d+(\.\d+)?$/;
+
 const WALLET_SIGNERS = Symbol.for('appweaver.BlockchainWalletSigners');
 const globals = globalThis as {
   [WALLET_SIGNERS]?: Map<string, WalletSignerFactory>;
@@ -124,7 +126,7 @@ export class WalletRegistry {
       mnemonic: config.mnemonic,
       accountIndex: config.accountIndex ?? 0,
       signer: config.signer,
-      maxValue: config.maxValue
+      maxAmount: config.maxAmount
     };
   }
 
@@ -155,7 +157,7 @@ export class WalletRegistry {
   }
 
   /**
-   * Checks that the default wallet and the keys of the wallets are configured.
+   * Checks that the default wallet, the key and the limit of the wallets are configured.
    *
    * @return {string[]} The errors, empty when the config is valid.
    */
@@ -180,6 +182,11 @@ export class WalletRegistry {
           ]
             .map((property) => walletConfigKey(name, property))
             .join(', ')}`
+        );
+      }
+      if (wallet.maxAmount !== undefined && !AMOUNT.test(wallet.maxAmount)) {
+        errors.push(
+          `The limit '${wallet.maxAmount}' of ${walletConfigKey(name, 'maxAmount')} is not a positive decimal number`
         );
       }
     }
@@ -211,15 +218,8 @@ export class WalletRegistry {
   }
 }
 
-/**
- * Names the config key and the variable of a property of a wallet, for the message of a missing one.
- *
- * @param {string} wallet - The name of the wallet.
- * @param {string} property - The property in camelCase, i.e. `privateKey`.
- * @return {string} The key and the variable, i.e.
- * `blockchain.wallets.treasury.privateKey (BLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY)`.
- */
-export function walletConfigKey(wallet: string, property: string): string {
+/** The config key and the variable of a property of a wallet, for the message of an invalid one. */
+function walletConfigKey(wallet: string, property: string): string {
   const variable = `BLOCKCHAIN_WALLETS_${camelToSnakeCase(wallet)}_${camelToSnakeCase(property)}`;
   return `blockchain.wallets.${wallet}.${property} (${variable.replace(/-/g, '_').toUpperCase()})`;
 }

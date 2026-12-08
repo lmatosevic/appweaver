@@ -1,5 +1,5 @@
 import { AsyncResource } from 'node:async_hooks';
-import fastify, { FastifyRequest } from 'fastify';
+import fastify, { FastifyRequest, RouteOptions } from 'fastify';
 import { fastifyRequestContext } from '@fastify/request-context';
 import {
   AuthError,
@@ -162,12 +162,14 @@ export class StubAuthService {
     }
   );
 
+  /** Signs in the user of an ID, loaded here as the service does. */
   signIn = jest.fn(
-    async (authUser: AuthUser, source: AuthSource, _device?: unknown) => {
-      if (!authUser.enabled) {
+    async (authUserId: unknown, source: AuthSource, _device?: unknown) => {
+      const authUser = await this.findById(authUserId);
+      if (!authUser?.enabled) {
         throw new AuthError(
           ErrorCode.AuthInvalidCredentials,
-          'Invalid user credentials: the user is disabled'
+          'Invalid user credentials: the user does not exist or is disabled'
         );
       }
       return {
@@ -284,24 +286,33 @@ export function sign(address: string, message: string): string {
   return mockSignature(address, message);
 }
 
+/** The server of {@link startWalletServer}, with the routes it registered, as `registerRoute` completed them. */
+export type WalletServer = Server & { registered: RouteOptions[] };
+
 /**
  * Builds a server with the routes of the wallet sign-in, authenticating the `Authorization: Bearer <user JSON>`
  * header as the authentication of the web module does, and telling the accepted types of a route in the
- * `x-auth-types` header of its answer.
+ * `x-auth-types` header of its answer, the bot checks it ran in the `x-bot-checks` one.
  */
-export async function startWalletServer(): Promise<Server> {
+export async function startWalletServer(): Promise<WalletServer> {
   registerBlockchainRoutes();
-  const server = fastify({
-    // The keyword of the examples of the schemas, as the server of the web module accepts it
-    ajv: { plugins: [(ajv: any) => ajv.addKeyword('example')] }
-  }) as unknown as Server;
+  const registered: RouteOptions[] = [];
+  const server = Object.assign(
+    fastify({
+      // The keyword of the examples of the schemas, as the server of the web module accepts it
+      ajv: { plugins: [(ajv: any) => ajv.addKeyword('example')] }
+    }) as unknown as Server,
+    { registered }
+  );
   server.register(fastifyRequestContext, {
     createAsyncResource: () =>
       runInAuthContext(() => new AsyncResource('appweaver-request'))
   });
   server.setErrorHandler(errorHandler);
   server.addHook('onRoute', stashErrorResponses);
-  let authUser: AuthUser | undefined;
+  server.addHook('onRoute', (route) => {
+    registered.push(route);
+  });
   server.decorate(
     'authenticate',
     (authTypes?: AuthType[]) =>
@@ -316,12 +327,26 @@ export async function startWalletServer(): Promise<Server> {
           done(new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized'));
           return;
         }
-        authUser = JSON.parse(header.slice(7));
+        const authUser: AuthUser = JSON.parse(header.slice(7));
         setAuthContext({ authUser, authType: AuthType.Jwt });
         done();
       }
   );
-  server.decorate('currentUser', () => authUser!);
+  for (const check of ['recaptcha', 'turnstile']) {
+    server.decorate(
+      check,
+      async (
+        _request: FastifyRequest,
+        reply: {
+          getHeader: (name: string) => unknown;
+          header: (name: string, value: string) => unknown;
+        }
+      ) => {
+        const checks = reply.getHeader('x-bot-checks');
+        reply.header('x-bot-checks', checks ? `${checks},${check}` : check);
+      }
+    );
+  }
   for (const model of injectAll<Model>(MODEL)) {
     server.addSchema({ ...model.schema, $id: model.name });
   }

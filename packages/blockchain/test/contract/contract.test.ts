@@ -1,9 +1,16 @@
-import { BlockchainContract, defineContract } from '../../contract/contract';
+import {
+  BlockchainContract,
+  ContractOnOptions,
+  defineContract
+} from '../../contract/contract';
 import {
   contractListeners,
   removeContractListener
 } from '../../contract/contract-listeners';
-import { registerContract } from '../../contract/contract-registry';
+import {
+  registerContract,
+  removeContract
+} from '../../contract/contract-registry';
 import { mockAddress, MockRevert } from '../../driver/mock-driver';
 import {
   BlockchainApp,
@@ -46,7 +53,7 @@ describe('contract', () => {
   });
 
   afterEach(() => {
-    registerContract('vault', undefined);
+    removeContract();
     removeContractListener();
     clearBlockchainOverrides();
   });
@@ -83,7 +90,7 @@ describe('contract', () => {
 
     describe('address', () => {
       test('returns the address of the contract on a network', async () => {
-        registerContract('vault', {
+        registerContract({
           name: 'vault',
           abi: ABI,
           address: ADDRESS,
@@ -192,6 +199,7 @@ describe('contract', () => {
         await vault.write('deposit', [1n], {
           wallet: 'mock',
           gas: 50000n,
+          nonce: 0,
           reference: 'deposit',
           metadata: { order: 1 }
         });
@@ -208,6 +216,7 @@ describe('contract', () => {
           {
             wallet: 'mock',
             gas: 50000n,
+            nonce: 0,
             reference: 'deposit',
             metadata: { order: 1 }
           }
@@ -266,16 +275,30 @@ describe('contract', () => {
         });
       });
 
-      test('takes the options of the listener, but its contract and event', () => {
-        vault.at(OTHER).on('Deposit', jest.fn(), {
+      test('names the listener after the address and the network it listens at too', () => {
+        vault.at(OTHER).on('Deposit', jest.fn());
+        vault.on('Deposit', jest.fn(), { network: 'sepolia' });
+        vault.at(OTHER).on('Deposit', jest.fn(), { network: 'sepolia' });
+        vault.on('Deposit', jest.fn());
+
+        expect([...contractListeners().keys()]).toEqual([
+          `vault.Deposit@${OTHER.toLowerCase()}`,
+          'vault.Deposit:sepolia',
+          `vault.Deposit@${OTHER.toLowerCase()}:sepolia`,
+          'vault.Deposit'
+        ]);
+      });
+
+      test('takes the options of the listener, its name included', () => {
+        const options: ContractOnOptions = {
           name: 'other-deposits',
           network: 'sepolia',
           fromBlock: 5n,
           confirmations: 0,
-          filter: { from: wallet },
-          contract: 'ignored',
-          event: 'Ignored'
-        });
+          filter: { from: wallet }
+        };
+
+        vault.at(OTHER).on('Deposit', jest.fn(), options);
 
         expect(contractListeners().get('other-deposits')).toMatchObject({
           name: 'other-deposits',
@@ -286,6 +309,15 @@ describe('contract', () => {
           confirmations: 0,
           filter: { from: wallet }
         });
+      });
+
+      test('returns a function removing the listener', () => {
+        const remove = vault.on('Deposit', jest.fn());
+        vault.on('Withdraw', jest.fn());
+
+        remove();
+
+        expect([...contractListeners().keys()]).toEqual(['vault.Withdraw']);
       });
 
       test('throws for a second listener of the same event without a name', () => {

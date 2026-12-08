@@ -1,16 +1,22 @@
 import { FastifyRequest } from 'fastify';
-import { AuthType, AuthUser, ROUTE } from '@appweaver/common';
-import { define } from '@appweaver/core';
-import { securityConfig, Server } from '@appweaver/web';
+import { AuthType, AuthUser } from '@appweaver/common';
+import { currentAuthUser } from '@appweaver/core';
+import {
+  authRouteCaptcha,
+  CaptchaAuthRoute,
+  registerRoute,
+  Router,
+  securityConfig
+} from '@appweaver/web';
 import { WalletAuthService } from '../auth/wallet-auth-service';
 import { blockchainAuthConfig } from '../config';
-import { WalletAuthSchemas, walletAuthSchemas } from './wallet-auth-schemas';
+import { walletAuthSchemas } from './wallet-auth-schemas';
 
 /** The sign-ins of an IP address per minute, as the ones with a password. */
 const SIGN_IN_LIMIT = { secure: true, max: 12 };
 
-/** The nonces of an IP address per minute: each one is stored until it expires. */
-const CHALLENGE_LIMIT = { max: 30 };
+/** The nonces of an IP address per minute: each one is stored until it expires, so none is issued unlimited. */
+const CHALLENGE_LIMIT = { secure: true, max: 30 };
 
 /**
  * What changes the wallets of a user: a session only, which passed the 2FA of the user, never an API key or the
@@ -20,7 +26,9 @@ const SESSION = [AuthType.Jwt];
 
 /**
  * Registers the web part of the blockchain module: with `blockchain.auth.enabled`, the routes of the wallet sign-in
- * under `<security.routePrefix>/wallet`.
+ * under `<security.routePrefix>/wallet`, at the root of the server. The nonce and the sign-in of a wallet are public,
+ * the sign-in with the bot checks of `POST /auth/login`; the nonce linking a wallet, the link and the unlinking take
+ * the session of the user, the list of the linked wallets any authentication.
  */
 export function registerBlockchainRoutes(): void {
   if (!blockchainAuthConfig.ENABLED) {
@@ -28,106 +36,108 @@ export function registerBlockchainRoutes(): void {
   }
   // Created here, so their models are among the schemas the server is created with
   const schemas = walletAuthSchemas();
-  define(
-    Object.assign((server: Server) => walletAuthRoutes(server, schemas), {
-      apiPrefix: false
-    }),
-    ROUTE,
-    'append'
+  const prefix = `${securityConfig.ROUTE_PREFIX.replace(/\/$/, '')}/wallet`;
+  // Created with the routes, once the services it injects are defined
+  let created: WalletAuthService | undefined;
+  const service = () => (created ??= new WalletAuthService());
+
+  registerRoute(
+    async (router: Router) => {
+      // Fails the start of the server for a config no wallet could sign in with
+      await service().validate();
+
+      router.post(
+        `${prefix}/challenge`,
+        { schema: schemas.challenge, config: { rateLimit: CHALLENGE_LIMIT } },
+        async (request) =>
+          challengeResponse(
+            await service().createLoginChallenge({
+              ...request.body,
+              origin: originOf(request)
+            })
+          )
+      );
+    },
+    { apiPrefix: false, public: true }
+  );
+
+  registerRoute(
+    (router: Router) => {
+      router.post(
+        `${prefix}/login`,
+        { schema: schemas.login, config: { rateLimit: SIGN_IN_LIMIT } },
+        async (request) => {
+          const { message, signature, deviceToken } = request.body;
+          return service().login(message, signature, {
+            origin: originOf(request),
+            device: { deviceToken, label: request.headers['user-agent'] }
+          });
+        }
+      );
+    },
+    {
+      apiPrefix: false,
+      public: true,
+      ...authRouteCaptcha(CaptchaAuthRoute.Login)
+    }
+  );
+
+  registerRoute(
+    (router: Router) => {
+      router.post(
+        `${prefix}/link/challenge`,
+        {
+          schema: schemas.linkChallenge,
+          config: { rateLimit: CHALLENGE_LIMIT }
+        },
+        async (request) =>
+          challengeResponse(
+            await service().createLinkChallenge(sessionUser(), {
+              ...request.body,
+              origin: originOf(request)
+            })
+          )
+      );
+
+      router.post(
+        `${prefix}/link`,
+        { schema: schemas.link, config: { rateLimit: SIGN_IN_LIMIT } },
+        async (request) => {
+          const { message, signature, password } = request.body;
+          return walletResponse(
+            await service().link(sessionUser(), message, signature, {
+              origin: originOf(request),
+              password
+            })
+          );
+        }
+      );
+
+      router.delete(
+        `${prefix}/:address`,
+        { schema: schemas.unlink },
+        async (request, reply) => {
+          await service().unlink(sessionUser(), request.params.address);
+          return reply.code(204).send(null);
+        }
+      );
+    },
+    { apiPrefix: false, auth: SESSION }
+  );
+
+  registerRoute(
+    (router: Router) => {
+      router.get(prefix, { schema: schemas.list }, async () =>
+        (await service().wallets(sessionUser())).map(walletResponse)
+      );
+    },
+    { apiPrefix: false }
   );
 }
 
-/**
- * The routes of the wallet sign-in: the nonce and the sign-in of a wallet, and for the user signed in, the nonce
- * linking a wallet, the link, the list of the linked wallets and the unlinking of one.
- *
- * @param {Server} server - The root server.
- * @param {WalletAuthSchemas} schemas - The schemas of the routes.
- */
-export async function walletAuthRoutes(
-  server: Server,
-  schemas: WalletAuthSchemas
-): Promise<void> {
-  // The decorators of the auth plugin, whose types the web package does not export
-  const { authenticate, currentUser } = server as unknown as {
-    authenticate: (authTypes?: AuthType[]) => any;
-    currentUser: () => AuthUser;
-  };
-  const service = new WalletAuthService();
-  await service.validate();
-  const prefix = `${securityConfig.ROUTE_PREFIX.replace(/\/$/, '')}/wallet`;
-
-  server.post(
-    `${prefix}/challenge`,
-    { schema: schemas.challenge, config: { rateLimit: CHALLENGE_LIMIT } },
-    async (request) =>
-      challengeResponse(
-        await service.createLoginChallenge({
-          ...request.body,
-          origin: originOf(request)
-        })
-      )
-  );
-
-  server.post(
-    `${prefix}/login`,
-    { schema: schemas.login, config: { rateLimit: SIGN_IN_LIMIT } },
-    async (request) => {
-      const { message, signature, deviceToken } = request.body;
-      return service.login(message, signature, {
-        origin: originOf(request),
-        device: { deviceToken, label: request.headers['user-agent'] }
-      });
-    }
-  );
-
-  server.post(
-    `${prefix}/link/challenge`,
-    {
-      schema: schemas.linkChallenge,
-      onRequest: authenticate(SESSION),
-      config: { rateLimit: CHALLENGE_LIMIT }
-    },
-    async (request) =>
-      challengeResponse(
-        await service.createLinkChallenge(currentUser(), {
-          ...request.body,
-          origin: originOf(request)
-        })
-      )
-  );
-
-  server.post(
-    `${prefix}/link`,
-    {
-      schema: schemas.link,
-      onRequest: authenticate(SESSION),
-      config: { rateLimit: SIGN_IN_LIMIT }
-    },
-    async (request) => {
-      const { message, signature } = request.body;
-      return walletResponse(
-        await service.link(currentUser(), message, signature, {
-          origin: originOf(request)
-        })
-      );
-    }
-  );
-
-  server.get(
-    prefix,
-    { schema: schemas.list, onRequest: authenticate() },
-    async () => (await service.wallets(currentUser())).map(walletResponse)
-  );
-
-  server.delete(
-    `${prefix}/:address`,
-    { schema: schemas.unlink, onRequest: authenticate(SESSION) },
-    async (request, reply) => {
-      await service.unlink(currentUser(), request.params.address);
-      return reply.code(204).send(null);
-    }
-  );
+/** The user the authentication of the route signed in. */
+function sessionUser(): AuthUser {
+  return currentAuthUser() as AuthUser;
 }
 
 function originOf(request: FastifyRequest): string | undefined {

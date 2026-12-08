@@ -21,7 +21,10 @@ export type ContractDefinition = {
   addresses?: Record<string, string>;
 };
 
-/** The contract of a call: a name of the registry, or an ABI with the address it is called at. */
+/**
+ * The contract of a call: a name of the registry, an ABI with the address it is called at, or a name with another
+ * address than the ones of its definition.
+ */
 export type ContractInput =
   | string
   | { abi: unknown; address: string }
@@ -43,18 +46,22 @@ const defined = (globals[CONTRACTS] ??= new Map<string, ContractDefinition>());
 const files = new Map<string, unknown>();
 
 /**
- * Registers a contract under a name, replacing the one of the `blockchain.contracts` config with the same name, or
- * removes it with `undefined`.
+ * Registers a contract under its name, replacing the one of the `blockchain.contracts` config with the same name.
  *
- * @param {string} name - The name of the contract.
- * @param {ContractDefinition | undefined} definition - The contract, or `undefined` to remove it.
+ * @param {ContractDefinition} definition - The contract.
  */
-export function registerContract(
-  name: string,
-  definition: ContractDefinition | undefined
-): void {
-  if (definition) {
-    defined.set(name, definition);
+export function registerContract(definition: ContractDefinition): void {
+  defined.set(definition.name, definition);
+}
+
+/**
+ * Removes a contract registered in the code, or every one, i.e. between the cases of a test.
+ *
+ * @param {string} [name] - The name of the contract, every one when missing.
+ */
+export function removeContract(name?: string): void {
+  if (name === undefined) {
+    defined.clear();
   } else {
     defined.delete(name);
   }
@@ -147,20 +154,36 @@ export class ContractRegistry {
   }
 
   /**
-   * Checks that the configured contracts have an ABI and valid addresses.
+   * Checks the configured contracts: their ABI is one of the driver or a readable file, and their addresses are
+   * valid ones of configured networks.
    *
-   * @return {string[]} The errors, empty when the config is valid.
+   * @param {Function} driverOf - Returns the driver of a network, of the default one without a name.
+   * @return {Promise<string[]>} The errors, empty when the config is valid.
    */
-  public validate(): string[] {
-    const errors: string[] = [];
+  public async validate(
+    driverOf: (network?: string) => Promise<BlockchainDriver>
+  ): Promise<string[]> {
+    const errors = new Set<string>();
     for (const name of Object.keys(blockchainConfig.CONTRACTS)) {
       try {
-        this.definition(name);
+        const definition = this.definition(name);
+        const networks = Object.keys(definition.addresses ?? {});
+        this.abi(definition.abi, await driverOf(networks[0]), name);
+        for (const network of networks) {
+          (await driverOf(network)).normalizeAddress(
+            definition.addresses![network]
+          );
+        }
+        if (definition.address) {
+          (await driverOf()).normalizeAddress(definition.address);
+        }
       } catch (error) {
-        errors.push((error as Error).message);
+        errors.add(
+          `Blockchain contract '${name}': ${(error as Error).message}`
+        );
       }
     }
-    return errors;
+    return [...errors];
   }
 
   /** @internal */

@@ -10,16 +10,17 @@ import { networkRegistry } from '../driver/network-registry';
 import { ContractEvent } from '../types';
 import { countContractEvent, traceBlockchainCall } from '../utils/telemetry';
 import { toJsonValue } from '../utils/unit-util';
-import { BlockchainStore, errorText } from './blockchain-store';
-import { QueueDelivery } from './transaction-tracker';
+import {
+  BlockchainStore,
+  Dispatch,
+  errorText,
+  REDELIVER_AFTER
+} from './blockchain-store';
 
 const logger = createLogger('blockchain');
 
 /** The most ranges of blocks a run reads for a listener, the rest left to the next runs. */
 const MAX_RANGES = 20;
-
-/** How long the handling of an event is left to its queued job before it is queued again. */
-const REDELIVER_AFTER = 60_000;
 
 /**
  * Reads the events of the listeners of `onContractEvent` from their networks: the blocks after the cursor of a
@@ -35,7 +36,7 @@ export class EventPoller {
 
   constructor(
     private readonly _store: BlockchainStore,
-    private readonly _queue: QueueDelivery
+    private readonly _dispatch: Dispatch
   ) {}
 
   /** Tells whether the events are stored: `blockchain.events.enabled` with their tables. */
@@ -134,7 +135,7 @@ export class EventPoller {
       stored += ids.length;
       for (const id of ids) {
         countContractEvent(network, listener.name, 'received');
-        await this.dispatch(id);
+        await this._dispatch('event', id);
       }
       from = to + 1n;
     }
@@ -213,7 +214,7 @@ export class EventPoller {
       { orderBy: { createdAt: 'asc' }, take: batchSize }
     );
     for (const event of events) {
-      await this.dispatch(event.id);
+      await this._dispatch('event', event.id);
     }
     return events.length;
   }
@@ -283,17 +284,5 @@ export class EventPoller {
       }
       return ids;
     });
-  }
-
-  /** Handles an event: by a job of the queue, otherwise at once. @internal */
-  private async dispatch(id: string): Promise<void> {
-    try {
-      if (!(await this._queue('event', id))) {
-        await this.process(id);
-      }
-    } catch (e) {
-      // Handed again by the next run of the redelivery
-      logger.warn({ err: e, id }, 'Handling a contract event failed');
-    }
   }
 }

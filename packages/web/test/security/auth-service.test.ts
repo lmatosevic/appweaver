@@ -734,6 +734,8 @@ describe('auth-service', () => {
   describe('signIn', () => {
     let devices: Record<string, jest.Mock>;
 
+    const totp = { type: 'Totp', priority: 0, confirmedAt: new Date() };
+
     beforeEach(() => {
       devices = {
         enabled: jest.fn().mockReturnValue(true),
@@ -744,11 +746,13 @@ describe('auth-service', () => {
       };
       define(devices as any, TrustedDeviceService, 'override');
       service = new AuthService();
+      authUserService.find.mockResolvedValue(user());
     });
 
     test('issues the tokens of the source', async () => {
-      const tokens = await service.signIn(user(), AuthSource.Wallet);
+      const tokens = await service.signIn(1, AuthSource.Wallet);
 
+      expect(authUserService.find).toHaveBeenCalledWith(1);
       expect(tokens).toEqual({
         accessToken: 'token-1',
         refreshToken: 'token-2',
@@ -767,11 +771,10 @@ describe('auth-service', () => {
       });
     });
 
-    test('keeps the 2FA of a user with a method', async () => {
-      const tokens = await service.signIn(
-        user({ twoFactorMethods: ['Totp'] }),
-        AuthSource.Wallet
-      );
+    test('keeps the 2FA of a user with a method, loaded with the user', async () => {
+      useTwoFactorMethods([totp]);
+
+      const tokens = await service.signIn(1, AuthSource.Wallet);
 
       expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       // No refresh token skipping the challenge
@@ -782,25 +785,27 @@ describe('auth-service', () => {
 
     test('keeps the 2FA forced for a user', async () => {
       configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED = true;
+      authUserService.find.mockResolvedValue(user({ verifiedEmail: false }));
 
-      const tokens = await service.signIn(
-        user({ verifiedEmail: false }),
-        AuthSource.Wallet
-      );
+      const tokens = await service.signIn(1, AuthSource.Wallet);
 
       expect(signedTokens[0].payload.scope).toBe(AuthScope.Enroll);
       expect(tokens).toMatchObject({ twoFactorEnroll: true });
     });
 
     test('skips 2FA on a trusted device, answering the rotated device token', async () => {
-      const authUser = user({ twoFactorMethods: ['Totp'] });
+      useTwoFactorMethods([totp]);
 
-      const tokens = await service.signIn(authUser, AuthSource.Wallet, {
+      const tokens = await service.signIn(1, AuthSource.Wallet, {
         deviceToken: 'device',
         label: 'Firefox'
       });
 
-      expect(devices.use).toHaveBeenCalledWith(authUser, 'device', 'Firefox');
+      expect(devices.use).toHaveBeenCalledWith(
+        user({ twoFactorMethods: ['Totp'] }),
+        'device',
+        'Firefox'
+      );
       expect(signedTokens[0].payload).toMatchObject({
         scope: AuthScope.Auth,
         source: AuthSource.Wallet
@@ -812,20 +817,19 @@ describe('auth-service', () => {
     });
 
     test('asks for 2FA when the device token does not skip it', async () => {
+      useTwoFactorMethods([totp]);
       devices.use.mockResolvedValue(null);
 
-      const tokens = await service.signIn(
-        user({ twoFactorMethods: ['Totp'] }),
-        AuthSource.Wallet,
-        { deviceToken: 'unknown' }
-      );
+      const tokens = await service.signIn(1, AuthSource.Wallet, {
+        deviceToken: 'unknown'
+      });
 
       expect(signedTokens[0].payload.scope).toBe(AuthScope.TwoFactor);
       expect(tokens).not.toHaveProperty('deviceToken');
     });
 
     test('never checks a device of a user without 2FA', async () => {
-      await service.signIn(user(), AuthSource.Wallet, {
+      await service.signIn(1, AuthSource.Wallet, {
         deviceToken: 'device'
       });
 
@@ -833,11 +837,14 @@ describe('auth-service', () => {
       expect(signedTokens[0].payload.scope).toBe(AuthScope.Auth);
     });
 
-    test('rejects a disabled user', async () => {
+    test.each([
+      ['a disabled user', user({ enabled: false })],
+      ['a user who does not exist', null]
+    ])('rejects %s', async (_name, found) => {
+      authUserService.find.mockResolvedValue(found);
+
       const error = await service
-        .signIn(user({ enabled: false }), AuthSource.Wallet, {
-          deviceToken: 'device'
-        })
+        .signIn(1, AuthSource.Wallet, { deviceToken: 'device' })
         .catch((e) => e);
 
       expect(error).toBeInstanceOf(AuthError);

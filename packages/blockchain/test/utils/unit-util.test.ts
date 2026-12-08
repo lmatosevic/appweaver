@@ -12,10 +12,23 @@ describe('parseUnits', () => {
     expect(parseUnits('1.500000000', 2)).toBe(150n);
   });
 
-  test('takes a number, never in the exponent form', () => {
-    expect(parseUnits(0.25, 6)).toBe(250000n);
-    expect(parseUnits(0.0000001, 18)).toBe(10n ** 11n);
-    expect(parseUnits(1e21, 0)).toBe(10n ** 21n);
+  test('takes a decimal string only, a number not holding the precision of an amount', () => {
+    // A number given by untyped code is read as its text, never rounded into an amount
+    const untyped = parseUnits as (value: unknown, decimals: number) => bigint;
+
+    expect(untyped(25, 6)).toBe(25000000n);
+    expect(() => untyped(1e-21, 18)).toThrow(
+      expect.objectContaining({
+        code: 'BLOCKCHAIN_AMOUNT_INVALID',
+        details: { amount: '1e-21' }
+      })
+    );
+    expect(() => untyped(0.1 + 0.2, 6)).toThrow(
+      expect.objectContaining({
+        code: 'BLOCKCHAIN_AMOUNT_INVALID',
+        message: expect.stringContaining('more than 6 decimals')
+      })
+    );
   });
 
   test('rejects an amount with more decimals than the unit', () => {
@@ -43,7 +56,7 @@ describe('parseUnits', () => {
   test.each([Number.NaN, Number.POSITIVE_INFINITY, -2])(
     'rejects the number %p',
     (value) => {
-      expect(() => parseUnits(value, 18)).toThrow(
+      expect(() => parseUnits(value as unknown as string, 18)).toThrow(
         expect.objectContaining({ code: 'BLOCKCHAIN_AMOUNT_INVALID' })
       );
     }

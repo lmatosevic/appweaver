@@ -1,12 +1,7 @@
 import { Type } from 'typebox';
-import { AuthType, ErrorCode } from '@appweaver/common';
+import { ErrorCode } from '@appweaver/common';
 import { createSchemaModel } from '@appweaver/core';
-import {
-  authErrorCodes,
-  AuthenticationResponse,
-  authSchema,
-  errorResponses
-} from '@appweaver/web';
+import { AuthenticationResponse, errorResponses } from '@appweaver/web';
 
 const ADDRESS = '0x52908400098527886E0F7030069857D2E4169EE7';
 const NONCE =
@@ -17,9 +12,6 @@ const MESSAGE =
   `Version: 1\nChain ID: 1\nNonce: ${NONCE}\nIssued At: 2026-01-01T00:00:00.000Z`;
 
 const TAGS = ['Authentication'];
-
-/** The routes changing the wallets of a user take a session, the one listing them any authentication. */
-const SESSION = [AuthType.Jwt];
 
 /** The codes of a message or a signature that is not accepted, and of the network verifying a contract wallet. */
 const VERIFY_ERRORS = [
@@ -60,6 +52,11 @@ const WalletChallengeResponse = Type.Object(
     }),
     expiresAt: Type.String({ format: 'date-time' }),
     chainId: Type.Integer({ example: 1 }),
+    statement: Type.String({
+      description:
+        'The statement the message must carry, empty for none: the one of a sign-in, or of the link of a wallet',
+      example: 'Sign in with your wallet.'
+    }),
     message: Type.Optional(
       Type.String({
         description:
@@ -98,9 +95,19 @@ const WalletLoginRequest = Type.Object(
   { $id: 'WalletLoginRequest' }
 );
 
-const WalletLinkRequest = Type.Object(signedMessage, {
-  $id: 'WalletLinkRequest'
-});
+const WalletLinkRequest = Type.Object(
+  {
+    ...signedMessage,
+    password: Type.Optional(
+      Type.String({
+        description:
+          'The password of the user, required for a user who has one',
+        example: 'yourPassword123!'
+      })
+    )
+  },
+  { $id: 'WalletLinkRequest' }
+);
 
 const LinkedWalletResponse = Type.Object(
   {
@@ -122,11 +129,9 @@ const WalletAddressParams = Type.Object({
   address: Type.String({ maxLength: 128, example: ADDRESS })
 });
 
-/** The schema of each route of the wallet sign-in. */
-export type WalletAuthSchemas = ReturnType<typeof walletAuthSchemas>;
-
 /**
- * Returns the schemas of the routes of the wallet sign-in, their models defined by the call.
+ * Returns the schemas of the routes of the wallet sign-in, their models defined by the call. Their security and the
+ * error responses of their authentication and bot checks are the ones `registerRoute` adds.
  *
  * @return The schema of each route.
  */
@@ -166,45 +171,36 @@ export function walletAuthSchemas() {
     },
     linkChallenge: {
       tags: TAGS,
-      security: authSchema(SESSION),
       summary: 'Issue the nonce linking a wallet',
       description:
         'Issues the nonce of the message linking a wallet to the user signed in, accepted from that user only.',
-      body: challenge.body,
-      response: {
-        200: challenge.response[200],
-        ...errorResponses(...authErrorCodes(SESSION), ...VERIFY_ERRORS)
-      }
+      ...challenge
     },
     link: {
       tags: TAGS,
-      security: authSchema(SESSION),
       summary: 'Link a wallet',
       description:
-        'Links a wallet to the user signed in, with a sign-in message signed for the nonce of the link.',
+        'Links a wallet to the user signed in, with a sign-in message signed for the nonce of the link. A user ' +
+        'with a password confirms it, since the wallet signs them in from then on.',
       body: createSchemaModel(WalletLinkRequest),
       response: {
         200: linkedWallet,
         ...errorResponses(
-          ...authErrorCodes(SESSION),
           ...VERIFY_ERRORS,
-          ErrorCode.BlockchainWalletLinked
+          ErrorCode.BlockchainWalletLinked,
+          ErrorCode.AuthPasswordRequired,
+          ErrorCode.AuthInvalidCredentials
         )
       }
     },
     list: {
       tags: TAGS,
-      security: authSchema(),
       summary: 'List the wallets of the user',
       description: 'Lists the wallets linked to the user signed in.',
-      response: {
-        200: Type.Array(linkedWallet),
-        ...errorResponses(...authErrorCodes())
-      }
+      response: { 200: Type.Array(linkedWallet) }
     },
     unlink: {
       tags: TAGS,
-      security: authSchema(SESSION),
       summary: 'Unlink a wallet',
       description:
         'Unlinks a wallet of the user signed in. The last wallet of a user without a password is kept.',
@@ -212,7 +208,6 @@ export function walletAuthSchemas() {
       response: {
         204: Type.Null(),
         ...errorResponses(
-          ...authErrorCodes(SESSION),
           ErrorCode.BlockchainWalletNotLinked,
           ErrorCode.BlockchainWalletRequired
         )

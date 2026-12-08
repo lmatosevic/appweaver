@@ -109,7 +109,8 @@ start.sh seed         # Seed the database
 ## Other samples
 
 Scaffolded with `@appweaver/create`, each showcases a different part of the framework and documents it in its own
-`README.md`. They follow the `cms-api` workflow above, with the differences listed here.
+`README.md`. They follow the `cms-api` workflow above, with the differences listed here. No sample uses
+`@appweaver/blockchain` yet: it is covered by its unit tests on the mock chain and a mocked RPC.
 
 | Sample                        | Runtime | Database             | Showcases                                                                                                                                                                                                                                                                                                 |
 |-------------------------------|---------|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

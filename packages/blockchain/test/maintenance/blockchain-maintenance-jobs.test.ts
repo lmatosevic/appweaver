@@ -48,7 +48,7 @@ describe('blockchain-maintenance-jobs', () => {
     test('registers the jobs of the module with the intervals of the config', () => {
       useJobs({
         BLOCKCHAIN_TRANSACTIONS_MONITOR_INTERVAL: '30s',
-        BLOCKCHAIN_EVENTS_POLL_INTERVAL: '5s'
+        BLOCKCHAIN_EVENTS_POLLING_INTERVAL: '5s'
       });
 
       expect(

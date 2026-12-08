@@ -1,3 +1,4 @@
+import { createLogger } from '@appweaver/common';
 import { onContractEvent } from '../../contract/contract-listeners';
 import { mockAddress } from '../../driver/mock-driver';
 import { onBlockchainTransaction } from '../../service/transaction-handlers';
@@ -11,8 +12,17 @@ import {
 } from '../fixtures/blockchain-app';
 
 const token = mockAddress('token');
+const from = mockAddress(MOCK_WALLET_KEY);
 
-const flush = () => new Promise((resolve) => setImmediate(resolve));
+const transaction = (hash: string) => ({
+  network: 'mock',
+  wallet: 'mock',
+  fromAddress: from,
+  toAddress: token,
+  value: 1n,
+  nonce: 0,
+  hash
+});
 
 describe('BlockchainTracking', () => {
   afterAll(() => {
@@ -45,6 +55,95 @@ describe('BlockchainTracking', () => {
     await app.tracking!.events.poll();
 
     expect(handled).toEqual(['Transfer']);
+    expect(app.tables.BlockchainEvent.rows[0].status).toBe('processed');
+  });
+
+  test('sends a record to the queue with the attempts of its config', async () => {
+    const app = useBlockchain(
+      {
+        BLOCKCHAIN_CONFIRMATIONS: 0,
+        BLOCKCHAIN_TRANSACTIONS_EVENT_MAX_ATTEMPTS: 7,
+        BLOCKCHAIN_EVENTS_MAX_ATTEMPTS: 3
+      },
+      { database: true, queue: true }
+    );
+    const tracker = app.tracking!.transactions;
+    onContractEvent(
+      {
+        name: 'transfers',
+        contract: { abi: 'erc20', address: token },
+        fromBlock: 0n
+      },
+      async () => undefined
+    );
+    const record = (await tracker.begin(transaction('0xqueued')))!;
+    app.chain.send(from, token, 1n, undefined, undefined, '0xqueued');
+    app.chain.emit(token, 'Transfer', { value: 1n });
+
+    await tracker.monitor(new Date(), 10);
+    await app.tracking!.events.poll();
+
+    const backoff = { type: 'exponential', delay: 2000 };
+    expect(app.queue!.jobs.map(({ data }) => data)).toEqual([
+      { kind: 'transaction', id: record.id },
+      { kind: 'event', id: app.tables.BlockchainEvent.rows[0].id }
+    ]);
+    expect(app.queue!.sent).toEqual([
+      { name: 'transaction', options: { attempts: 7, backoff } },
+      { name: 'event', options: { attempts: 3, backoff } }
+    ]);
+  });
+
+  test('logs a record it could not hand out, left to the next run', async () => {
+    const warn = jest.spyOn(createLogger('blockchain'), 'warn');
+    warn.mockImplementation();
+    const app = useBlockchain(
+      { BLOCKCHAIN_CONFIRMATIONS: 0 },
+      { database: true, queue: true }
+    );
+    const tracker = app.tracking!.transactions;
+    const record = (await tracker.begin(transaction('0xlost')))!;
+    app.chain.send(from, token, 1n, undefined, undefined, '0xlost');
+    app.queue!.sendError = new Error('queue down');
+
+    await expect(tracker.monitor(new Date(), 10)).resolves.toBe(1);
+
+    expect(app.queue!.jobs).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'transaction', id: record.id }),
+      expect.stringContaining('handed out again later')
+    );
+    warn.mockRestore();
+  });
+
+  test('logs the failing handler of a record delivered without a queue', async () => {
+    const warn = jest.spyOn(createLogger('blockchain'), 'warn');
+    warn.mockImplementation();
+    const app = useBlockchain(
+      { BLOCKCHAIN_CONFIRMATIONS: 0 },
+      { database: true }
+    );
+    const tracker = app.tracking!.transactions;
+    onBlockchainTransaction(() => {
+      throw new Error('handler down');
+    });
+    const record = (await tracker.begin(transaction('0xinline')))!;
+    app.chain.send(from, token, 1n, undefined, undefined, '0xinline');
+
+    await expect(tracker.monitor(new Date(), 10)).resolves.toBe(1);
+
+    expect(
+      app.tables.BlockchainTransaction.one({ id: record.id })
+    ).toMatchObject({
+      status: 'confirmed',
+      notifyAttempts: 1,
+      lastError: 'handler down'
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'transaction', id: record.id }),
+      expect.any(String)
+    );
+    warn.mockRestore();
   });
 
   describe('processJob', () => {
@@ -68,27 +167,16 @@ describe('BlockchainTracking', () => {
 
     test('tells the handlers of a final transaction', async () => {
       const app = useBlockchain(
-        { BLOCKCHAIN_CONFIRMATIONS: 1 },
+        { BLOCKCHAIN_CONFIRMATIONS: 0 },
         { database: true, queue: true }
       );
       const tracker = app.tracking!.transactions;
       const types: string[] = [];
       onBlockchainTransaction(({ type }) => void types.push(type));
-      const from = mockAddress(MOCK_WALLET_KEY);
-      const record = (await tracker.begin({
-        network: 'mock',
-        wallet: 'mock',
-        fromAddress: from,
-        toAddress: token,
-        value: 1n,
-        nonce: 0
-      }))!;
-      await tracker.submitted(
-        record.id,
-        app.chain.send(from, token, 1n, undefined)
-      );
+      const record = (await tracker.begin(transaction('0xsent')))!;
+      app.chain.send(from, token, 1n, undefined, undefined, '0xsent');
+      await tracker.submitted(record.id);
       await tracker.monitor(new Date(), 10);
-      await flush();
 
       await app.tracking!.processJob({
         name: 'blockchain',

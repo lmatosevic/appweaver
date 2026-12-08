@@ -45,14 +45,14 @@ export const blockchainWalletSchema = Type.Object({
   /** The name of a signer registered with `registerWalletSigner`, keeping the key outside of the application, i.e. in
    * a key management service, instead of a private key. */
   signer: Type.Optional(Type.String()),
-  /** The most of the native currency a transaction of the wallet may send, in its whole units, i.e. `0.5`. Default:
-   * no limit. */
-  maxValue: Type.Optional(Type.String())
+  /** The most of the native currency a transaction of the wallet may send, in its whole units, i.e. `0.5`. It does
+   * not limit the tokens a transaction moves. Default: no limit. */
+  maxAmount: Type.Optional(Type.String())
 });
 
 /** A contract of the `blockchain.contracts` config: an ABI and its address on the networks it is deployed to. */
 export const blockchainContractSchema = Type.Object({
-  /** The ABI: one built into the driver (`erc20`, `erc721`, `erc1155`), or the path of a JSON file holding the ABI
+  /** The ABI: one built into the driver (`erc20`, `erc721`, `erc1155`, `erc4626`), or the path of a JSON file holding the ABI
    * array or a build artifact with an `abi` property, relative to the working directory. */
   abi: Type.String(),
   /** The address on every network naming none in `addresses`. */
@@ -124,7 +124,7 @@ export const blockchainEventsConfig = defineConfig('blockchain.events', {
   ENABLED: Type.Boolean({ default: true }),
   /** How often the new blocks are read for the events of the listeners, milliseconds or a duration string. Default:
    * `'15s'`. */
-  POLL_INTERVAL: Duration({ default: '15s', minimum: 1000 }),
+  POLLING_INTERVAL: Duration({ default: '15s', minimum: 1000 }),
   /** The most blocks a request reads the events of, as the nodes limit the range of a query. Default: `1000`. */
   BLOCK_RANGE: Type.Integer({ default: 1000, minimum: 1 }),
   /** The attempts of processing an event, before it is marked as failed. Default: `5`. */

@@ -19,6 +19,7 @@ import {
   FeeEstimate,
   GeneratedWallet,
   SignedMessage,
+  SignedTransaction,
   SignerKind,
   TokenInfo,
   TransactionRequest,
@@ -266,12 +267,15 @@ export class MockChain {
     return this._events;
   }
 
-  /** Makes the next transaction sent fail with an error, before it reaches the chain. */
+  /**
+   * Makes the next broadcast fail with an error, the transaction not reaching the chain: a
+   * `BLOCKCHAIN_NETWORK_UNAVAILABLE` one as a node not answering, any other as a node refusing it.
+   */
   public failNext(error: Error): void {
     this._nextError = error;
   }
 
-  /** Makes the next transaction sent revert once it is mined. */
+  /** Makes the next transaction sent revert once it is mined: it pays its fee and changes nothing else. */
   public revertNext(): void {
     this._revertNext = true;
   }
@@ -298,7 +302,8 @@ export class MockChain {
   }
 
   /**
-   * Records a transaction of an address, taking its fee and its value, in the pending block.
+   * Records a transaction of an address, taking its fee and its value, in the pending block. Its nonce must be the
+   * next one of the address, as a node mining every transaction at once queues none.
    *
    * @return {string} The hash of the transaction.
    */
@@ -307,7 +312,8 @@ export class MockChain {
     to: string,
     value: bigint,
     nonce: number | undefined,
-    apply: () => void = () => {}
+    apply: () => void = () => {},
+    hash: string = digest(`${this.network}:${from}:${randomHex()}`)
   ): string {
     if (this._nextError !== undefined) {
       const error = this._nextError;
@@ -316,10 +322,10 @@ export class MockChain {
     }
     const sender = from.toLowerCase();
     const expected = this.nonce(sender);
-    if (nonce !== undefined && nonce < expected) {
+    if (nonce !== undefined && nonce !== expected) {
       throw new BlockchainError(
         ErrorCode.BlockchainRequestFailed,
-        `Nonce too low: the next nonce of ${sender} is ${expected}, not ${nonce}`,
+        `Nonce too ${nonce < expected ? 'low' : 'high'}: the next nonce of ${sender} is ${expected}, not ${nonce}`,
         { network: this.network, operation: 'sendTransaction' }
       );
     }
@@ -330,26 +336,28 @@ export class MockChain {
         { network: this.network, address: sender }
       );
     }
-    const used = nonce ?? expected;
-    const hash = digest(`${this.network}:${sender}:${used}:${randomHex()}`);
-    this._sending = hash;
-    try {
-      apply();
-    } finally {
-      this._sending = undefined;
+    const failed = this._revertNext;
+    this._revertNext = false;
+    this._balances.set(sender, this.balance(sender) - MOCK_GAS);
+    if (!failed) {
+      this._sending = hash;
+      try {
+        apply();
+      } finally {
+        this._sending = undefined;
+      }
+      this._balances.set(sender, this.balance(sender) - value);
+      this._balances.set(to.toLowerCase(), this.balance(to) + value);
     }
-    this._balances.set(sender, this.balance(sender) - value - MOCK_GAS);
-    this._balances.set(to.toLowerCase(), this.balance(to) + value);
-    this._nonces.set(sender, used + 1);
+    this._nonces.set(sender, expected + 1);
     this._transactions.set(hash, {
       hash,
       from: sender,
       to: to.toLowerCase(),
       value,
-      nonce: used,
-      failed: this._revertNext
+      nonce: expected,
+      failed
     });
-    this._revertNext = false;
     if (this.autoMine) {
       this.mine();
     }
@@ -526,6 +534,8 @@ export class MockBlockchainDriver extends BlockchainDriver {
 
   /** @internal */
   private readonly _chain: MockChain;
+  /** The signed transactions not sent yet, by hash. @internal */
+  private readonly _signed = new Map<string, () => void>();
 
   constructor(network: BlockchainNetwork) {
     if ((appConfig.ENV as Environment) === Environment.Production) {
@@ -612,7 +622,7 @@ export class MockBlockchainDriver extends BlockchainDriver {
       to: transaction.to,
       value: transaction.value,
       nonce: transaction.nonce,
-      status: !mined ? 'pending' : transaction.failed ? 'failed' : 'confirmed',
+      status: !mined ? 'pending' : transaction.failed ? 'failed' : 'success',
       confirmations: mined
         ? Number(this._chain.head().number - transaction.blockNumber! + 1n)
         : 0,
@@ -634,19 +644,14 @@ export class MockBlockchainDriver extends BlockchainDriver {
     return { gas: MOCK_GAS, gasPrice: 1n, fee: MOCK_GAS };
   }
 
-  public async sendTransaction(
+  public async signTransaction(
     account: WalletAccount,
     request: TransactionRequest
-  ): Promise<string> {
+  ): Promise<SignedTransaction> {
     if (!request.token) {
-      return this._chain.send(
-        account.address,
-        request.to,
-        request.value ?? 0n,
-        request.nonce
-      );
+      return this.sign(account, request.to, request.value ?? 0n, request.nonce);
     }
-    return this.writeContract(account, {
+    return this.signContractWrite(account, {
       address: request.token,
       abi: undefined,
       function: 'transfer',
@@ -655,14 +660,29 @@ export class MockBlockchainDriver extends BlockchainDriver {
     });
   }
 
+  public async broadcastTransaction(signed: SignedTransaction): Promise<void> {
+    const send = this._signed.get(signed.hash);
+    if (send) {
+      send();
+      this._signed.delete(signed.hash);
+    } else if (!this._chain.transaction(signed.hash)) {
+      throw new BlockchainError(
+        ErrorCode.BlockchainRequestInvalid,
+        `The transaction ${signed.hash} was not signed for the '${this.network.name}' network`,
+        { network: this.network.name, reason: 'transaction' }
+      );
+    }
+  }
+
   public async signMessage(
     account: WalletAccount,
     message: string | Uint8Array
   ): Promise<string> {
-    const signer = account.signer as WalletSigner | undefined;
-    return signer
-      ? signer.sign(digest(Buffer.from(message).toString('hex')))
-      : mockSignature(account.address, message);
+    // A signer is asked as a real driver asks it, its answer replaced by the signature the mock chain verifies
+    await (account.signer as WalletSigner | undefined)?.sign(
+      digest(Buffer.from(message).toString('hex'))
+    );
+    return mockSignature(account.address, message);
   }
 
   public async verifyMessage(
@@ -704,18 +724,14 @@ export class MockBlockchainDriver extends BlockchainDriver {
     return this._chain.call(call, { from: call.from, write: false });
   }
 
-  public override async writeContract(
+  public override async signContractWrite(
     account: WalletAccount,
     call: ContractCall
-  ): Promise<string> {
-    // Reverts before anything is sent, as the simulation of a real driver does
+  ): Promise<SignedTransaction> {
+    // Reverts before anything is signed, as the simulation of a real driver does
     this._chain.call(call, { from: account.address, write: false });
-    return this._chain.send(
-      account.address,
-      call.address,
-      call.value ?? 0n,
-      call.nonce,
-      () => this._chain.call(call, { from: account.address, write: true })
+    return this.sign(account, call.address, call.value ?? 0n, call.nonce, () =>
+      this._chain.call(call, { from: account.address, write: true })
     );
   }
 
@@ -780,6 +796,23 @@ export class MockBlockchainDriver extends BlockchainDriver {
 
   public override async lookupAddress(address: string): Promise<string | null> {
     return this._chain.lookupAddress(address);
+  }
+
+  /** Keeps a transaction of an account until it is broadcast, under the hash it is sent with. @internal */
+  private sign(
+    account: WalletAccount,
+    to: string,
+    value: bigint,
+    nonce: number | undefined,
+    apply?: () => void
+  ): SignedTransaction {
+    const hash = digest(
+      `${this.network.name}:${account.address}:${randomHex()}`
+    );
+    this._signed.set(hash, () =>
+      this._chain.send(account.address, to, value, nonce, apply, hash)
+    );
+    return { hash, raw: hash };
   }
 
   /** The number of a block by its position. @internal */

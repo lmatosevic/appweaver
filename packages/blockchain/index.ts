@@ -28,7 +28,10 @@ export type {
   ContractEventHandler,
   ContractListenerOptions
 } from './contract/contract-listeners';
-export { registerContract } from './contract/contract-registry';
+export {
+  registerContract,
+  removeContract
+} from './contract/contract-registry';
 export type {
   ContractDefinition,
   ContractInput
@@ -36,10 +39,7 @@ export type {
 export * from './service/blockchain-service';
 export { onBlockchainTransaction } from './service/transaction-handlers';
 export type { BlockchainTransactionHandler } from './service/transaction-handlers';
-export {
-  MOCK_WALLET,
-  registerWalletSigner,
-  walletConfigKey
-} from './wallet/wallet-registry';
+export { MOCK_WALLET, registerWalletSigner } from './wallet/wallet-registry';
 export * from './utils/sign-in-message';
+export * from './utils/transaction-util';
 export * from './utils/unit-util';

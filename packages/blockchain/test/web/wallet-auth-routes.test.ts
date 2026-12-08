@@ -1,7 +1,10 @@
 import { configOverrides, ROUTE } from '@appweaver/common';
 import { injectAll } from '@appweaver/core';
-import { Server } from '@appweaver/web';
-import { WALLET_PROVIDER } from '../../auth/wallet-auth-service';
+import { hashPassword } from '@appweaver/data';
+import {
+  LINK_STATEMENT,
+  WALLET_PROVIDER
+} from '../../auth/wallet-auth-service';
 import { mockAddress } from '../../driver/mock-driver';
 import { clearBlockchainOverrides } from '../fixtures/blockchain-app';
 import {
@@ -10,7 +13,8 @@ import {
   sign,
   startWalletServer,
   useWalletAuth,
-  WalletAuthApp
+  WalletAuthApp,
+  WalletServer
 } from '../fixtures/wallet-auth-app';
 
 const ana = mockAddress('ana');
@@ -18,7 +22,7 @@ const ivo = mockAddress('ivo');
 
 describe('wallet-auth-routes', () => {
   let app: WalletAuthApp;
-  let server: Server;
+  let server: WalletServer;
 
   const start = async (overrides: Record<string, unknown> = {}) => {
     await server?.close();
@@ -54,7 +58,27 @@ describe('wallet-auth-routes', () => {
     return { message, signature: sign(address, message) };
   };
 
+  /** The security, the config and the documented responses of a route, as the server registered it. */
+  const route = (method: string, url: string) => {
+    const { schema, config } = server.registered.find(
+      (entry) => entry.method === method && entry.url === url
+    )!;
+    return {
+      security: schema!.security,
+      rateLimit: (config as Record<string, unknown>).rateLimit,
+      documented: JSON.stringify(schema)
+    };
+  };
+
   beforeEach(() => start());
+
+  afterEach(() => {
+    for (const key of Object.keys(configOverrides)) {
+      if (key.startsWith('SECURITY_')) {
+        delete configOverrides[key];
+      }
+    }
+  });
 
   afterAll(async () => {
     await server?.close();
@@ -71,14 +95,60 @@ describe('wallet-auth-routes', () => {
     });
 
     test('registers the routes at the root of the server', () => {
-      const [routes] = injectAll<{ apiPrefix?: boolean }>(ROUTE);
+      const routes = injectAll<{ apiPrefix?: boolean }>(ROUTE);
 
-      expect(injectAll(ROUTE)).toHaveLength(1);
-      expect(routes.apiPrefix).toBe(false);
+      // The public ones, the sign-in with its bot checks, the ones of a session and the one of any authentication
+      expect(routes).toHaveLength(4);
+      expect(routes.map(({ apiPrefix }) => apiPrefix)).toEqual([
+        false,
+        false,
+        false,
+        false
+      ]);
+      expect(server.registered.map(({ url }) => url).sort()).toEqual([
+        '/auth/wallet',
+        '/auth/wallet/:address',
+        '/auth/wallet/challenge',
+        '/auth/wallet/link',
+        '/auth/wallet/link/challenge',
+        '/auth/wallet/login'
+      ]);
     });
-  });
 
-  describe('walletAuthRoutes', () => {
+    test('documents the authentication of each route', () => {
+      const challenge = route('POST', '/auth/wallet/challenge');
+      const login = route('POST', '/auth/wallet/login');
+      const link = route('POST', '/auth/wallet/link');
+      const list = route('GET', '/auth/wallet');
+
+      expect(challenge.security).toEqual([]);
+      expect(challenge.documented).not.toContain('AUTH_UNAUTHORIZED');
+      expect(login.security).toEqual([]);
+      // A session only
+      expect(link.security).toEqual([{ bearerAuth: [] }]);
+      expect(link.documented).toContain('AUTH_UNAUTHORIZED');
+      expect(link.documented).toContain('AUTH_PASSWORD_REQUIRED');
+      expect((list.security as object[]).length).toBeGreaterThan(1);
+      expect(list.documented).toContain('AUTH_UNAUTHORIZED');
+    });
+
+    // Each nonce is a stored row and each sign-in a signature to verify: never unlimited when the limits fail
+    test('limits every route issuing a nonce or checking a signature securely', () => {
+      const limits = [
+        '/auth/wallet/challenge',
+        '/auth/wallet/link/challenge',
+        '/auth/wallet/login',
+        '/auth/wallet/link'
+      ].map((url) => route('POST', url).rateLimit);
+
+      expect(limits).toEqual([
+        { secure: true, max: 30 },
+        { secure: true, max: 30 },
+        { secure: true, max: 12 },
+        { secure: true, max: 12 }
+      ]);
+    });
+
     test('registers the routes under the prefix of the security routes', async () => {
       await start({ SECURITY_ROUTE_PREFIX: '/api/identity/' });
 
@@ -107,8 +177,10 @@ describe('wallet-auth-routes', () => {
         expect(response.json()).toEqual({
           nonce: expect.stringMatching(/^[a-zA-Z0-9]{32,}$/),
           expiresAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
-          chainId: 1337
+          chainId: 1337,
+          statement: 'Sign in with your wallet.'
         });
+        expect(response.headers['x-bot-checks']).toBeUndefined();
       });
 
       test('writes the message of an address for the website of the request', async () => {
@@ -165,10 +237,37 @@ describe('wallet-auth-routes', () => {
           expiresIn: 900,
           refreshExpiresIn: 2_592_000
         });
-        expect(app.auth.signIn).toHaveBeenCalledWith(
-          expect.objectContaining({ id: 1 }),
-          'wallet',
-          { deviceToken: 'device', label: 'Firefox' }
+        expect(app.auth.signIn).toHaveBeenCalledWith(1, 'wallet', {
+          deviceToken: 'device',
+          label: 'Firefox'
+        });
+        expect(response.headers['x-bot-checks']).toBeUndefined();
+      });
+
+      test('runs the bot checks of the sign-in with a password', async () => {
+        await start({
+          SECURITY_RECAPTCHA_ENABLED: true,
+          SECURITY_RECAPTCHA_AUTH_ROUTES: ['login'],
+          SECURITY_TURNSTILE_ENABLED: true,
+          SECURITY_TURNSTILE_AUTH_ROUTES: ['login', 'refresh']
+        });
+        linked(app.auth.add().id);
+        const challenge = await post('/auth/wallet/challenge', {
+          address: ana
+        });
+        const { message } = challenge.json();
+
+        const response = await post('/auth/wallet/login', {
+          message,
+          signature: sign(ana, message)
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.headers['x-bot-checks']).toBe('recaptcha,turnstile');
+        // The nonce is issued without one
+        expect(challenge.headers['x-bot-checks']).toBeUndefined();
+        expect(route('POST', '/auth/wallet/login').documented).toContain(
+          'CAPTCHA'
         );
       });
 
@@ -266,6 +365,7 @@ describe('wallet-auth-routes', () => {
         );
 
         expect(response.statusCode).toBe(200);
+        expect(response.json().statement).toBe(LINK_STATEMENT);
         expect(response.json().message).toContain(
           'Link this wallet to your account.'
         );
@@ -303,6 +403,37 @@ describe('wallet-auth-routes', () => {
           lastLoginAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/)
         });
         expect(app.accounts.rows[0]).toMatchObject({ userId: user.id });
+      });
+
+      test('asks a user with a password to confirm it', async () => {
+        const user = app.auth.add({
+          passwordHash: await hashPassword('secret-1A')
+        });
+        const body = await signed(
+          '/auth/wallet/link/challenge',
+          ana,
+          authHeader(user)
+        );
+
+        const missing = await post('/auth/wallet/link', body, authHeader(user));
+        const wrong = await post(
+          '/auth/wallet/link',
+          { ...body, password: 'guess' },
+          authHeader(user)
+        );
+        const confirmed = await post(
+          '/auth/wallet/link',
+          { ...body, password: 'secret-1A' },
+          authHeader(user)
+        );
+
+        expect(missing.statusCode).toBe(401);
+        expect(missing.json().code).toBe('AUTH_PASSWORD_REQUIRED');
+        expect(wrong.statusCode).toBe(401);
+        expect(wrong.json().code).toBe('AUTH_INVALID_CREDENTIALS');
+        // The nonce was kept by the requests the password refused
+        expect(confirmed.statusCode).toBe(200);
+        expect(app.accounts.rows).toHaveLength(1);
       });
 
       test('rejects a wallet of another user', async () => {
@@ -347,7 +478,7 @@ describe('wallet-auth-routes', () => {
         );
 
         expect(first.statusCode).toBe(401);
-        expect(first.json().details.reason).toBe('nonce');
+        expect(first.json().details.reason).toBe('statement');
         expect(second.statusCode).toBe(401);
         expect(second.json().details.reason).toBe('nonce');
         expect(app.accounts.rows).toHaveLength(0);

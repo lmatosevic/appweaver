@@ -1,4 +1,4 @@
-import { ErrorCode, isAppweaverError, ResourceClient } from '@appweaver/common';
+import { ResourceClient } from '@appweaver/common';
 import { injectService } from '@appweaver/core';
 import { toDatabaseError } from '@appweaver/data';
 import {
@@ -9,6 +9,15 @@ import {
 
 /** The condition of a query of the database client. */
 export type Where = Record<string, unknown>;
+
+/** How long the delivery of a stored record is left to its queued job before it is handed out again. */
+export const REDELIVER_AFTER = 60_000;
+
+/**
+ * Hands a stored record to its handlers: by a job of the `blockchain` queue, otherwise at once. A failure is logged,
+ * the record handed out again by the next run of its maintenance job.
+ */
+export type Dispatch = (kind: 'transaction' | 'event', id: string) => Promise<void>;
 
 type ListOptions = {
   orderBy?: Record<string, 'asc' | 'desc'>;
@@ -84,16 +93,6 @@ export class BlockchainStore {
   public readonly cursors = new BlockchainTable<BlockchainCursorRecord>(
     'BlockchainCursor'
   );
-}
-
-/**
- * Tells whether an error is a violated unique constraint, i.e. of a record another call created first.
- *
- * @param {unknown} error - The error of a write.
- * @return {boolean} `true` for a unique violation.
- */
-export function isUniqueViolation(error: unknown): boolean {
-  return isAppweaverError(error) && error.is(ErrorCode.DatabaseUniqueViolation);
 }
 
 /** The message of an error, short enough for the `lastError` of a record. */

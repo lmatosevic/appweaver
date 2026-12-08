@@ -28,7 +28,7 @@ export function defineBlockchainMaintenanceJobs(): void {
     name: 'blockchainEventsPoll',
     description:
       'Reads the new events of the contract listeners from their networks, and hands the stored ones no job finished to their handlers.',
-    schedule: blockchainEventsConfig.POLL_INTERVAL,
+    schedule: blockchainEventsConfig.POLLING_INTERVAL,
     applies: () => tracking()?.events.enabled() === true,
     run: async ({ now, batchSize }) =>
       (await tracking()!.events.poll()) +

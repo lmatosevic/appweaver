@@ -6,7 +6,6 @@ import {
   MOCK_WALLET,
   MOCK_WALLET_KEY,
   registerWalletSigner,
-  walletConfigKey,
   WalletRegistry
 } from '../../wallet/wallet-registry';
 import { clearBlockchainOverrides } from '../fixtures/blockchain-app';
@@ -84,7 +83,7 @@ describe('wallet registry', () => {
   describe('config', () => {
     test('returns a wallet with the first account of its phrase by default', () => {
       configOverrides.BLOCKCHAIN_WALLETS = {
-        treasury: { mnemonic: 'test test junk', maxValue: '1.5' },
+        treasury: { mnemonic: 'test test junk', maxAmount: '1.5' },
         payouts: { privateKey: KEY, accountIndex: 3, signer: 'kms' }
       };
       configOverrides.BLOCKCHAIN_DEFAULT_WALLET = 'treasury';
@@ -95,7 +94,7 @@ describe('wallet registry', () => {
         mnemonic: 'test test junk',
         accountIndex: 0,
         signer: undefined,
-        maxValue: '1.5'
+        maxAmount: '1.5'
       });
       expect(registry.config('payouts')).toEqual({
         name: 'payouts',
@@ -103,7 +102,7 @@ describe('wallet registry', () => {
         mnemonic: undefined,
         accountIndex: 3,
         signer: 'kms',
-        maxValue: undefined
+        maxAmount: undefined
       });
     });
 
@@ -239,8 +238,8 @@ describe('wallet registry', () => {
       expect(registry.validate()).toEqual([]);
 
       configOverrides.BLOCKCHAIN_WALLETS = {
-        key: { privateKey: KEY },
-        phrase: { mnemonic: 'test test junk' },
+        key: { privateKey: KEY, maxAmount: '0.5' },
+        phrase: { mnemonic: 'test test junk', maxAmount: '100' },
         vault: { signer: 'kms' }
       };
       configOverrides.BLOCKCHAIN_DEFAULT_WALLET = 'key';
@@ -258,6 +257,29 @@ describe('wallet registry', () => {
         expect.stringContaining("No blockchain wallet 'payouts' configured"),
         "The blockchain wallet 'empty' needs one of blockchain.wallets.empty.privateKey (BLOCKCHAIN_WALLETS_EMPTY_PRIVATE_KEY), blockchain.wallets.empty.mnemonic (BLOCKCHAIN_WALLETS_EMPTY_MNEMONIC), blockchain.wallets.empty.signer (BLOCKCHAIN_WALLETS_EMPTY_SIGNER)",
         expect.stringContaining("The blockchain wallet 'both' needs one of")
+      ]);
+    });
+
+    test.each(['0,5', '-1', '.5', '1.', '1e3', 'all', ''])(
+      'lists the limit %p, which is not a positive decimal number',
+      (maxAmount) => {
+        configOverrides.BLOCKCHAIN_WALLETS = {
+          hotWallet: { privateKey: KEY, maxAmount }
+        };
+
+        expect(registry.validate()).toEqual([
+          `The limit '${maxAmount}' of blockchain.wallets.hotWallet.maxAmount (BLOCKCHAIN_WALLETS_HOT_WALLET_MAX_AMOUNT) is not a positive decimal number`
+        ]);
+      }
+    );
+
+    test('names the variable of a wallet with a dash in its name', () => {
+      configOverrides.BLOCKCHAIN_WALLETS = { 'hot-wallet': {} };
+
+      expect(registry.validate()).toEqual([
+        expect.stringContaining(
+          'blockchain.wallets.hot-wallet.signer (BLOCKCHAIN_WALLETS_HOT_WALLET_SIGNER)'
+        )
       ]);
     });
   });
@@ -285,19 +307,5 @@ describe('registerWalletSigner', () => {
     await expect(
       new WalletRegistry().account('vault', driver)
     ).rejects.toMatchObject({ code: 'CONFIGURATION_INVALID' });
-  });
-});
-
-describe('walletConfigKey', () => {
-  test('names the config key and the variable of a property', () => {
-    expect(walletConfigKey('treasury', 'privateKey')).toBe(
-      'blockchain.wallets.treasury.privateKey (BLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY)'
-    );
-    expect(walletConfigKey('hotWallet', 'maxValue')).toBe(
-      'blockchain.wallets.hotWallet.maxValue (BLOCKCHAIN_WALLETS_HOT_WALLET_MAX_VALUE)'
-    );
-    expect(walletConfigKey('hot-wallet', 'signer')).toBe(
-      'blockchain.wallets.hot-wallet.signer (BLOCKCHAIN_WALLETS_HOT_WALLET_SIGNER)'
-    );
   });
 });

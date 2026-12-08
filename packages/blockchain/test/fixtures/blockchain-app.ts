@@ -134,6 +134,10 @@ function stored(data: Row): Row {
 function compare(a: any, b: any): number {
   const left = a instanceof Date ? a.valueOf() : a;
   const right = b instanceof Date ? b.valueOf() : b;
+  if (left === null || right === null) {
+    // No value equals only no value, and sorts first
+    return left === right ? 0 : left === null ? -1 : 1;
+  }
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
@@ -176,6 +180,8 @@ function matches(row: Row, where: Where): boolean {
 /** A queue keeping its jobs until the test runs them. */
 export class TestQueue {
   jobs: { queue: string; data: any }[] = [];
+  /** The name and the options every job was sent with, the run ones too */
+  sent: { name?: string; options?: Record<string, any> }[] = [];
   workers = new Map<string, (job: QueueJob) => Promise<unknown>>();
   failed = new Map<string, (job: QueueJob, error: Error) => unknown>();
   /** Fails the next job sent, once */
@@ -187,13 +193,18 @@ export class TestQueue {
         this.workers.set(name, worker),
       onFailed: (handler: (job: QueueJob, error: Error) => unknown) =>
         this.failed.set(name, handler),
-      sendJob: async (data: any) => {
+      sendJob: async (
+        data: any,
+        jobName?: string,
+        options?: Record<string, any>
+      ) => {
         if (this.sendError) {
           const error = this.sendError;
           this.sendError = undefined;
           throw error;
         }
         this.jobs.push({ queue: name, data });
+        this.sent.push({ name: jobName, options });
       }
     };
   }

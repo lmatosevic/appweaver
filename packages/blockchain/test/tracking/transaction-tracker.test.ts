@@ -1,4 +1,4 @@
-import { ErrorCode } from '@appweaver/common';
+import { createLogger, ErrorCode } from '@appweaver/common';
 import { mockAddress } from '../../driver/mock-driver';
 import { onBlockchainTransaction } from '../../service/transaction-handlers';
 import { BlockchainStore } from '../../tracking/blockchain-store';
@@ -26,11 +26,9 @@ const tracked = (
   toAddress: to,
   value: 5n,
   nonce: 0,
+  hash: '0xhash',
   ...overrides
 });
-
-/** Lets the callbacks run after a commit finish. */
-const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 const minutes = (count: number) => new Date(Date.now() + count * 60_000);
 
@@ -44,7 +42,7 @@ describe('TransactionTracker', () => {
     options: { queue?: boolean } = {}
   ) => {
     app = useBlockchain(
-      { BLOCKCHAIN_CONFIRMATIONS: 1, ...overrides },
+      { BLOCKCHAIN_CONFIRMATIONS: 0, ...overrides },
       { database: true, ...options }
     );
     tracker = app.tracking!.transactions;
@@ -52,13 +50,18 @@ describe('TransactionTracker', () => {
     onBlockchainTransaction((event) => void events.push(event));
   };
 
-  /** Stores a transaction and sends it on the mock chain. */
-  const send = async () => {
+  let sent = 0;
+
+  /** Stores a signed transaction and sends it on the mock chain, a node accepting it unless told otherwise. */
+  const send = async (accepted: boolean = true) => {
+    const hash = `0xhash${sent++}`;
     const record = (await tracker.begin(
-      tracked({ nonce: app.chain.nonce(from) })
+      tracked({ nonce: app.chain.nonce(from), hash })
     ))!;
-    const hash = app.chain.send(from, to, 5n, undefined);
-    await tracker.submitted(record.id, hash);
+    app.chain.send(from, to, 5n, undefined, undefined, hash);
+    if (accepted) {
+      await tracker.submitted(record.id);
+    }
     return { id: record.id, hash };
   };
 
@@ -85,16 +88,13 @@ describe('TransactionTracker', () => {
       useBlockchain();
 
       expect(
-        new TransactionTracker(
-          new BlockchainStore(),
-          async () => false
-        ).enabled()
+        new TransactionTracker(new BlockchainStore(), async () => {}).enabled()
       ).toBe(false);
     });
   });
 
   describe('begin', () => {
-    test('stores the transaction as pending, its value as a decimal string', async () => {
+    test('stores the signed transaction as pending with its hash, its value as a decimal string', async () => {
       const record = await tracker.begin(
         tracked({
           value: 2n ** 200n,
@@ -112,6 +112,7 @@ describe('TransactionTracker', () => {
         value: (2n ** 200n).toString(),
         status: 'pending',
         nonce: 0,
+        hash: '0xhash',
         token: '0xtoken',
         reference: 'payout',
         metadata: { orderId: 7 }
@@ -128,10 +129,10 @@ describe('TransactionTracker', () => {
   });
 
   describe('submitted', () => {
-    test('stores the hash of the sent transaction', async () => {
+    test('marks the transaction as accepted by a node', async () => {
       const record = (await tracker.begin(tracked()))!;
 
-      await tracker.submitted(record.id, '0xhash');
+      await tracker.submitted(record.id);
 
       expect(row(record.id)).toMatchObject({
         status: 'submitted',
@@ -144,10 +145,34 @@ describe('TransactionTracker', () => {
       const record = (await tracker.begin(tracked()))!;
       await tracker.rejected(record.id, new Error('refused'));
 
-      await tracker.submitted(record.id, '0xhash');
+      await tracker.submitted(record.id);
 
       expect(row(record.id).status).toBe('failed');
-      expect(row(record.id).hash).toBeUndefined();
+      expect(row(record.id).submittedAt).toBeUndefined();
+    });
+  });
+
+  describe('unanswered', () => {
+    test('keeps the transaction pending, with why no node answered', async () => {
+      const record = (await tracker.begin(tracked()))!;
+
+      await tracker.unanswered(record.id, new Error('timeout'));
+
+      expect(row(record.id)).toMatchObject({
+        status: 'pending',
+        hash: '0xhash',
+        lastError: 'timeout'
+      });
+      expect(row(record.id).finalizedAt).toBeUndefined();
+    });
+
+    test('leaves a transaction that is not pending anymore', async () => {
+      const record = (await tracker.begin(tracked()))!;
+      await tracker.submitted(record.id);
+
+      await tracker.unanswered(record.id, new Error('timeout'));
+
+      expect(row(record.id).lastError).toBeUndefined();
     });
   });
 
@@ -157,7 +182,6 @@ describe('TransactionTracker', () => {
 
       await tracker.rejected(record.id, new Error('insufficient funds'));
       await tracker.monitor(minutes(10), 100);
-      await flush();
 
       expect(row(record.id)).toMatchObject({
         status: 'failed',
@@ -199,16 +223,16 @@ describe('TransactionTracker', () => {
       expect(await tracker.monitor(new Date(), 100)).toBe(0);
     });
 
-    test('confirms a transaction with the confirmations of its network', async () => {
+    test('confirms a transaction with the confirmations of its network on top of its block', async () => {
       use({ BLOCKCHAIN_CONFIRMATIONS: 2 });
       const { id, hash } = await send();
 
+      app.chain.mine();
       expect(await tracker.monitor(new Date(), 100)).toBe(0);
       expect(row(id).status).toBe('submitted');
 
       app.chain.mine();
       expect(await tracker.monitor(new Date(), 100)).toBe(1);
-      await flush();
 
       expect(row(id)).toMatchObject({
         status: 'confirmed',
@@ -243,7 +267,6 @@ describe('TransactionTracker', () => {
       const { id } = await send();
 
       expect(await tracker.monitor(new Date(), 100)).toBe(1);
-      await flush();
 
       expect(row(id)).toMatchObject({
         status: 'failed',
@@ -251,6 +274,30 @@ describe('TransactionTracker', () => {
         notifiedStatus: 'failed'
       });
       expect(events.map(({ type }) => type)).toEqual(['failed']);
+    });
+
+    test('fails a reverted transaction only with its confirmations, as its block may be replaced', async () => {
+      use({ BLOCKCHAIN_CONFIRMATIONS: 1 });
+      app.chain.revertNext();
+      const { id } = await send();
+
+      expect(await tracker.monitor(new Date(), 100)).toBe(0);
+      expect(row(id).status).toBe('submitted');
+      expect(events).toHaveLength(0);
+
+      app.chain.mine();
+      expect(await tracker.monitor(new Date(), 100)).toBe(1);
+      expect(row(id).status).toBe('failed');
+    });
+
+    test('follows a transaction no node answered the broadcast of by its hash', async () => {
+      const { id, hash } = await send(false);
+      await tracker.unanswered(id, new Error('timeout'));
+
+      expect(await tracker.monitor(new Date(), 100)).toBe(1);
+
+      expect(row(id)).toMatchObject({ status: 'confirmed', hash });
+      expect(events.map(({ type }) => type)).toEqual(['confirmed']);
     });
 
     test('drops a transaction no node knows after the drop time', async () => {
@@ -262,37 +309,56 @@ describe('TransactionTracker', () => {
       expect(row(id).status).toBe('submitted');
 
       expect(await tracker.monitor(minutes(61), 100)).toBe(1);
-      await flush();
 
       expect(row(id).status).toBe('dropped');
       expect(events.map(({ type }) => type)).toEqual(['dropped']);
     });
 
-    test('fails a transaction left without a hash', async () => {
-      const record = (await tracker.begin(tracked({ nonce: 4 })))!;
+    test('drops a transaction that was never sent, by the time it was stored', async () => {
+      use({ BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h' });
+      const record = (await tracker.begin(tracked({ hash: '0xunsent' })))!;
 
-      expect(await tracker.monitor(minutes(4), 100)).toBe(0);
+      expect(await tracker.monitor(minutes(30), 100)).toBe(0);
       expect(row(record.id).status).toBe('pending');
 
-      expect(await tracker.monitor(minutes(6), 100)).toBe(1);
-      await flush();
-
-      expect(row(record.id)).toMatchObject({
-        status: 'failed',
-        lastError: expect.stringContaining(`nonce 4 of ${from}`)
-      });
-      expect(events.map(({ type }) => type)).toEqual(['failed']);
+      expect(await tracker.monitor(minutes(61), 100)).toBe(1);
+      expect(row(record.id).status).toBe('dropped');
     });
 
     test('goes on after a transaction it cannot read', async () => {
       const unknown = (await tracker.begin(tracked({ network: 'gone' })))!;
-      await tracker.submitted(unknown.id, '0xhash');
+      await tracker.submitted(unknown.id);
       const { id } = await send();
 
       expect(await tracker.monitor(new Date(), 100)).toBe(1);
 
       expect(row(unknown.id).status).toBe('submitted');
       expect(row(id).status).toBe('confirmed');
+    });
+
+    test('leaves the other transactions of a failing network to the next run', async () => {
+      use({
+        BLOCKCHAIN_DEFAULT_NETWORK: 'mock',
+        BLOCKCHAIN_NETWORKS: { side: { driver: 'mock' } }
+      });
+      const first = (await tracker.begin(
+        tracked({ network: 'side', hash: '0xside1' })
+      ))!;
+      const second = (await tracker.begin(
+        tracked({ network: 'side', hash: '0xside2' })
+      ))!;
+      const { id } = await send();
+      const getTransaction = jest
+        .spyOn(await app.service.driver('side'), 'getTransaction')
+        .mockRejectedValue(new Error('node down'));
+
+      expect(await tracker.monitor(new Date(), 100)).toBe(1);
+
+      expect(getTransaction).toHaveBeenCalledTimes(1);
+      expect(row(first.id).status).toBe('pending');
+      expect(row(second.id).status).toBe('pending');
+      expect(row(id).status).toBe('confirmed');
+      getTransaction.mockRestore();
     });
 
     test('leaves a transaction another instance finalized', async () => {
@@ -303,19 +369,48 @@ describe('TransactionTracker', () => {
         args.data.status === 'confirmed' ? { count: 0 } : updateMany(args);
 
       expect(await tracker.monitor(new Date(), 100)).toBe(0);
-      await flush();
 
       expect(row(id).status).toBe('submitted');
       expect(events).toHaveLength(0);
     });
 
-    test('reads at most a batch of transactions', async () => {
+    test('reads every open transaction, a batch at a time', async () => {
+      const table = app.tables.BlockchainTransaction;
+      const findMany = jest.spyOn(table, 'findMany');
+      // The IDs of the records are ordered by their time, as the ones of the model
+      const create = table.create;
+      let created = 0;
+      table.create = (args) =>
+        create({ data: { id: `id-${created++}`, ...args.data } });
       await send();
       await send();
+      await send();
+      findMany.mockClear();
+
+      expect(await tracker.monitor(new Date(), 2)).toBe(3);
+
+      const open = findMany.mock.calls
+        .map(([args]) => args.where)
+        .filter((where) => where?.id);
+      expect(open.map((where) => where!.id)).toEqual([
+        { gt: '' },
+        { gt: 'id-1' }
+      ]);
+      expect(events).toHaveLength(3);
+    });
+
+    test('tells the handlers before it returns', async () => {
+      const order: string[] = [];
+      onBlockchainTransaction(async () => {
+        await new Promise((resolve) => setImmediate(resolve));
+        order.push('handled');
+      });
       await send();
 
-      expect(await tracker.monitor(new Date(), 2)).toBe(2);
-      expect(await tracker.monitor(new Date(), 2)).toBe(1);
+      await tracker.monitor(new Date(), 100);
+      order.push('returned');
+
+      expect(order).toEqual(['handled', 'returned']);
     });
 
     test('hands the event to a job of the queue', async () => {
@@ -323,10 +418,18 @@ describe('TransactionTracker', () => {
       const { id } = await send();
 
       await tracker.monitor(new Date(), 100);
-      await flush();
 
       expect(app.queue!.jobs).toEqual([
         { queue: 'blockchain', data: { kind: 'transaction', id } }
+      ]);
+      expect(app.queue!.sent).toEqual([
+        {
+          name: 'transaction',
+          options: {
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 2000 }
+          }
+        }
       ]);
       expect(events).toHaveLength(0);
 
@@ -342,7 +445,6 @@ describe('TransactionTracker', () => {
       const { id } = await send();
 
       await tracker.monitor(new Date(), 100);
-      await flush();
       expect(app.queue!.jobs).toHaveLength(0);
 
       // Left to its job for a minute
@@ -362,7 +464,6 @@ describe('TransactionTracker', () => {
       const { id } = await send();
 
       await tracker.monitor(new Date(), 100);
-      await flush();
 
       expect(handler).toHaveBeenCalledTimes(1);
       expect(row(id)).toMatchObject({
@@ -372,9 +473,18 @@ describe('TransactionTracker', () => {
       });
       expect(row(id).notifiedStatus).toBeUndefined();
 
+      const error = jest
+        .spyOn(createLogger('blockchain'), 'error')
+        .mockImplementation();
       await tracker.monitor(minutes(2), 100);
       expect(handler).toHaveBeenCalledTimes(2);
       expect(row(id).notifyAttempts).toBe(2);
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith(
+        expect.objectContaining({ id, network: 'mock' }),
+        expect.stringContaining('given up')
+      );
+      error.mockRestore();
 
       await tracker.monitor(minutes(4), 100);
       expect(handler).toHaveBeenCalledTimes(2);
@@ -389,7 +499,6 @@ describe('TransactionTracker', () => {
       const { id } = await send();
 
       await tracker.monitor(new Date(), 100);
-      await flush();
       await tracker.monitor(minutes(2), 100);
       await tracker.monitor(minutes(4), 100);
 
@@ -431,6 +540,27 @@ describe('TransactionTracker', () => {
       );
       expect(row(open.id).status).toBe('submitted');
     });
+
+    test('keeps a final transaction whose event was not delivered', async () => {
+      use({ BLOCKCHAIN_TRANSACTIONS_RETENTION: '1d' });
+      onBlockchainTransaction(() => {
+        throw new Error('handler down');
+      });
+      const { id } = await send();
+      await tracker.monitor(new Date(), 100);
+
+      expect(await tracker.prune(minutes(60 * 25))).toBe(0);
+      expect(row(id)).toMatchObject({ status: 'confirmed' });
+
+      // A refused transaction has no event to deliver
+      const refused = (await tracker.begin(tracked({ hash: '0xrefused' })))!;
+      await tracker.rejected(refused.id, new Error('refused'));
+
+      expect(await tracker.prune(minutes(60 * 25))).toBe(1);
+      expect(
+        app.tables.BlockchainTransaction.one({ id: refused.id })
+      ).toBeUndefined();
+    });
   });
 
   describe('deliver', () => {
@@ -452,7 +582,6 @@ describe('TransactionTracker', () => {
       onBlockchainTransaction(second);
       const { id } = await send();
       await tracker.monitor(new Date(), 100);
-      await flush();
 
       await tracker.deliver(id);
 
@@ -467,7 +596,6 @@ describe('TransactionTracker', () => {
       });
       const { id } = await send();
       await tracker.monitor(new Date(), 100);
-      await flush();
 
       const errors = await app.queue!.run();
 

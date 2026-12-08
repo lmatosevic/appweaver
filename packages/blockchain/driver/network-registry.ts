@@ -121,7 +121,9 @@ export class NetworkRegistry {
     }
     return {
       name,
-      driver: config.driver ?? DEFAULT_DRIVER,
+      driver:
+        config.driver ??
+        (name === MOCK_NETWORK ? MOCK_NETWORK : DEFAULT_DRIVER),
       chain: config.chain ?? name,
       chainId: config.chainId,
       rpcUrls: config.rpcUrls ?? [],

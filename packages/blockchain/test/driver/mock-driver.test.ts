@@ -8,7 +8,13 @@ import {
   MockRevert,
   mockSignature
 } from '../../driver/mock-driver';
-import { BlockchainNetwork, TypedData, WalletAccount } from '../../types';
+import {
+  BlockchainNetwork,
+  ContractCall,
+  TransactionRequest,
+  TypedData,
+  WalletAccount
+} from '../../types';
 import { MOCK_WALLET_KEY } from '../../wallet/wallet-registry';
 
 const NETWORK: BlockchainNetwork = {
@@ -33,9 +39,44 @@ const account = (address: string): WalletAccount => ({
   signer: undefined
 });
 
+/** Signs and broadcasts a transaction, as the service does. */
+async function send(
+  driver: MockBlockchainDriver,
+  from: string,
+  request: TransactionRequest
+): Promise<string> {
+  const signed = await driver.signTransaction(account(from), request);
+  await driver.broadcastTransaction(signed);
+  return signed.hash;
+}
+
+/** Signs and broadcasts a write of a contract. */
+async function write(
+  driver: MockBlockchainDriver,
+  from: string,
+  call: ContractCall
+): Promise<string> {
+  const signed = await driver.signContractWrite(account(from), call);
+  await driver.broadcastTransaction(signed);
+  return signed.hash;
+}
+
 testBlockchainDriverContract(
   'MockBlockchainDriver',
-  () => new MockBlockchainDriver(NETWORK)
+  () => {
+    mockChain().reset();
+    return new MockBlockchainDriver(NETWORK);
+  },
+  {
+    signer: (driver) => {
+      const { address } = driver.generateWallet();
+      return { address, sign: async (digest) => `signed:${digest}` };
+    },
+    funded: async (driver) => ({
+      account: await driver.createAccount({ privateKey: MOCK_WALLET_KEY }),
+      to: driver.generateWallet().address
+    })
+  }
 );
 
 describe('MockChain', () => {
@@ -128,16 +169,31 @@ describe('MockChain', () => {
       expect(chain.transaction(hash)!.blockNumber).toBe(1n);
     });
 
-    test('takes a given nonce, and refuses a used one', () => {
-      chain.send(ALICE, BOB, 1n, 3);
+    test('takes the next nonce only, as a node queuing no transaction', () => {
+      chain.send(ALICE, BOB, 1n, 0);
 
-      expect(chain.nonce(ALICE)).toBe(4);
-      expect(() => chain.send(ALICE, BOB, 1n, 2)).toThrow(
+      expect(chain.nonce(ALICE)).toBe(1);
+      expect(() => chain.send(ALICE, BOB, 1n, 0)).toThrow(
         expect.objectContaining({
           code: 'BLOCKCHAIN_REQUEST_FAILED',
           message: expect.stringContaining('Nonce too low')
         })
       );
+      expect(() => chain.send(ALICE, BOB, 1n, 3)).toThrow(
+        expect.objectContaining({
+          code: 'BLOCKCHAIN_REQUEST_FAILED',
+          message: expect.stringContaining('Nonce too high')
+        })
+      );
+      expect(chain.nonce(ALICE)).toBe(1);
+      expect(chain.transaction(chain.send(ALICE, BOB, 1n, 1))!.nonce).toBe(1);
+    });
+
+    test('records a transaction under a given hash', () => {
+      expect(chain.send(ALICE, BOB, 1n, undefined, undefined, '0xfeed')).toBe(
+        '0xfeed'
+      );
+      expect(chain.transaction('0xfeed')).toMatchObject({ from: ALICE });
     });
 
     test('refuses a transaction the sender cannot pay', () => {
@@ -162,6 +218,26 @@ describe('MockChain', () => {
 
       expect(chain.transaction(reverted)!.failed).toBe(true);
       expect(chain.transaction(next)!.failed).toBe(false);
+    });
+
+    test('takes only the fee of a reverted transaction, which changes nothing else', () => {
+      const apply = jest.fn(() => {
+        chain.emit(CONTRACT, 'Deposited');
+      });
+      chain.revertNext();
+
+      const hash = chain.send(ALICE, BOB, 1000n, undefined, apply);
+
+      expect(chain.transaction(hash)).toMatchObject({
+        failed: true,
+        value: 1000n,
+        nonce: 0
+      });
+      expect(apply).not.toHaveBeenCalled();
+      expect(chain.events()).toEqual([]);
+      expect(chain.balance(ALICE)).toBe(100_000n - GAS);
+      expect(chain.balance(BOB)).toBe(0n);
+      expect(chain.nonce(ALICE)).toBe(1);
     });
 
     test('forgets a dropped transaction', () => {
@@ -504,7 +580,7 @@ describe('MockBlockchainDriver', () => {
     ).rejects.toMatchObject({ code: 'BLOCKCHAIN_ADDRESS_INVALID' });
   });
 
-  test('signs with a signer the digest of the message', async () => {
+  test('asks a signer for the digest of the message, its signature verified for its address', async () => {
     const sign = jest.fn(async (digest: string) => `signed:${digest}`);
     const signed = await driver.createAccount({
       signer: { address: ALICE, sign }
@@ -515,7 +591,14 @@ describe('MockBlockchainDriver', () => {
     expect(sign).toHaveBeenCalledWith(
       expect.stringMatching(/^0x[0-9a-f]{64}$/)
     );
-    expect(signature).toBe(`signed:${sign.mock.calls[0][0]}`);
+    expect(signature).toBe(mockSignature(ALICE, 'hello'));
+    expect(
+      await driver.verifyMessage({
+        address: ALICE,
+        message: 'hello',
+        signature
+      })
+    ).toBe('key');
   });
 
   test('reads the chain', async () => {
@@ -548,12 +631,48 @@ describe('MockBlockchainDriver', () => {
     expect(await driver.estimateContractFee()).toEqual(fee);
   });
 
-  describe('sendTransaction', () => {
-    test('sends the native currency', async () => {
-      const hash = await driver.sendTransaction(account(ALICE), {
+  describe('signTransaction', () => {
+    test('signs a transfer without sending it, under the hash it is sent with', async () => {
+      const signed = await driver.signTransaction(account(ALICE), {
         to: BOB,
         value: 500n
       });
+
+      expect(signed).toEqual({
+        hash: expect.stringMatching(/^0x[0-9a-f]{64}$/),
+        raw: signed.hash
+      });
+      expect(await driver.getTransaction(signed.hash)).toBeNull();
+      expect(await driver.getBalance(BOB)).toBe(0n);
+      expect(await driver.getNonce(ALICE)).toBe(0);
+    });
+
+    test('signs every transaction under another hash', async () => {
+      const request = { to: BOB, value: 1n, nonce: 0 };
+
+      const first = await driver.signTransaction(account(ALICE), request);
+      const second = await driver.signTransaction(account(ALICE), request);
+
+      expect(first.hash).not.toBe(second.hash);
+    });
+
+    test('signs the transfer of a token as a call of its contract, reverting before it is signed', async () => {
+      chain.token(TOKEN);
+      chain.setBalance(ALICE, 50n, TOKEN);
+
+      await expect(
+        driver.signTransaction(account(ALICE), {
+          to: BOB,
+          value: 51n,
+          token: TOKEN
+        })
+      ).rejects.toMatchObject({ code: 'BLOCKCHAIN_CONTRACT_REVERTED' });
+    });
+  });
+
+  describe('broadcastTransaction', () => {
+    test('sends the native currency', async () => {
+      const hash = await send(driver, ALICE, { to: BOB, value: 500n });
 
       expect(await driver.getBalance(BOB)).toBe(500n);
       expect(await driver.getTransaction(hash)).toEqual({
@@ -562,7 +681,7 @@ describe('MockBlockchainDriver', () => {
         to: BOB,
         value: 500n,
         nonce: 0,
-        status: 'confirmed',
+        status: 'success',
         confirmations: 1,
         blockNumber: 1n,
         blockHash: chain.block(1n)!.hash,
@@ -571,14 +690,13 @@ describe('MockBlockchainDriver', () => {
     });
 
     test('sends a transaction without a value, with a given nonce', async () => {
-      const hash = await driver.sendTransaction(account(ALICE), {
-        to: BOB,
-        nonce: 2
-      });
+      await send(driver, ALICE, { to: BOB });
+
+      const hash = await send(driver, ALICE, { to: BOB, nonce: 1 });
 
       expect(await driver.getTransaction(hash)).toMatchObject({
         value: 0n,
-        nonce: 2
+        nonce: 1
       });
     });
 
@@ -586,20 +704,81 @@ describe('MockBlockchainDriver', () => {
       chain.token(TOKEN);
       chain.setBalance(ALICE, 50n, TOKEN);
 
-      const hash = await driver.sendTransaction(account(ALICE), {
+      const hash = await send(driver, ALICE, {
         to: BOB,
         value: 20n,
         token: TOKEN
       });
-      await driver.sendTransaction(account(ALICE), { to: BOB, token: TOKEN });
+      await send(driver, ALICE, { to: BOB, token: TOKEN });
 
       expect(await driver.getBalance(BOB, { token: TOKEN })).toBe(20n);
       expect(await driver.getTransaction(hash)).toMatchObject({
         to: TOKEN,
         value: 0n,
-        status: 'confirmed'
+        status: 'success'
       });
       expect(chain.events()[0].transactionHash).toBe(hash);
+    });
+
+    test('resolves for a transaction the chain already knows', async () => {
+      const signed = await driver.signTransaction(account(ALICE), {
+        to: BOB,
+        value: 500n
+      });
+      await driver.broadcastTransaction(signed);
+
+      await expect(
+        driver.broadcastTransaction(signed)
+      ).resolves.toBeUndefined();
+
+      expect(await driver.getBalance(BOB)).toBe(500n);
+      expect(await driver.getNonce(ALICE)).toBe(1);
+    });
+
+    test('rejects a transaction it did not sign', async () => {
+      await expect(
+        driver.broadcastTransaction({ hash: '0xabc', raw: '0xabc' })
+      ).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_REQUEST_INVALID',
+        details: { network: 'mock', reason: 'transaction' }
+      });
+    });
+
+    test('keeps a transaction whose broadcast failed, to send it again', async () => {
+      const signed = await driver.signTransaction(account(ALICE), {
+        to: BOB,
+        value: 500n
+      });
+      chain.failNext(new Error('node down'));
+
+      await expect(driver.broadcastTransaction(signed)).rejects.toThrow(
+        'node down'
+      );
+      expect(await driver.getTransaction(signed.hash)).toBeNull();
+
+      await driver.broadcastTransaction(signed);
+
+      expect(await driver.getTransaction(signed.hash)).toMatchObject({
+        status: 'success',
+        nonce: 0
+      });
+    });
+
+    test('refuses a nonce that is not the next one of the sender', async () => {
+      await send(driver, ALICE, { to: BOB });
+
+      await expect(
+        send(driver, ALICE, { to: BOB, nonce: 0 })
+      ).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_REQUEST_FAILED',
+        message: expect.stringContaining('Nonce too low')
+      });
+      await expect(
+        send(driver, ALICE, { to: BOB, nonce: 5 })
+      ).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_REQUEST_FAILED',
+        message: expect.stringContaining('Nonce too high')
+      });
     });
   });
 
@@ -608,16 +787,17 @@ describe('MockBlockchainDriver', () => {
       expect(await driver.getTransaction('0xabc')).toBeNull();
     });
 
-    test('tells a pending, a failed and a confirmed transaction', async () => {
+    test('tells a pending, a failed and a successful transaction', async () => {
       chain.autoMine = false;
       chain.revertNext();
-      const failed = await driver.sendTransaction(account(ALICE), { to: BOB });
+      const failed = await send(driver, ALICE, { to: BOB, value: 5n });
+      const succeeded = await send(driver, ALICE, { to: BOB });
 
       expect(await driver.getTransaction(failed)).toEqual({
         hash: failed,
         from: ALICE,
         to: BOB,
-        value: 0n,
+        value: 5n,
         nonce: 0,
         status: 'pending',
         confirmations: 0
@@ -630,6 +810,11 @@ describe('MockBlockchainDriver', () => {
         confirmations: 3,
         blockNumber: 1n
       });
+      expect(await driver.getTransaction(succeeded)).toMatchObject({
+        status: 'success',
+        confirmations: 3
+      });
+      expect(await driver.getBalance(BOB)).toBe(0n);
     });
   });
 
@@ -730,18 +915,24 @@ describe('MockBlockchainDriver', () => {
     });
 
     test('writes in a transaction, its events in its block', async () => {
-      const hash = await driver.writeContract(account(ALICE), {
+      const signed = await driver.signContractWrite(account(ALICE), {
         ...call('deposit', [5n]),
         value: 2n,
-        nonce: 1
+        nonce: 0
       });
+      const { hash } = signed;
+
+      expect(balance).toBe(0n);
+      expect(chain.events()).toEqual([]);
+
+      await driver.broadcastTransaction(signed);
 
       expect(balance).toBe(7n);
       expect(await driver.getTransaction(hash)).toMatchObject({
         to: CONTRACT,
         value: 2n,
-        nonce: 1,
-        status: 'confirmed'
+        nonce: 0,
+        status: 'success'
       });
       expect(chain.events()).toEqual([
         expect.objectContaining({
@@ -752,9 +943,26 @@ describe('MockBlockchainDriver', () => {
       ]);
     });
 
-    test('reverts a write before it is sent', async () => {
+    test('changes nothing with a write reverted once it is mined', async () => {
+      chain.revertNext();
+
+      const hash = await write(driver, ALICE, {
+        ...call('deposit', [5n]),
+        value: 2n
+      });
+
+      expect(await driver.getTransaction(hash)).toMatchObject({
+        status: 'failed'
+      });
+      expect(balance).toBe(0n);
+      expect(chain.events()).toEqual([]);
+      expect(await driver.getBalance(ALICE)).toBe(1_000_000n - GAS);
+      expect(await driver.getBalance(CONTRACT)).toBe(0n);
+    });
+
+    test('reverts a write before it is signed', async () => {
       await expect(
-        driver.writeContract(account(ALICE), call('deposit', [0n]))
+        driver.signContractWrite(account(ALICE), call('deposit', [0n]))
       ).rejects.toMatchObject({
         code: 'BLOCKCHAIN_CONTRACT_REVERTED',
         details: expect.objectContaining({ reason: 'Nothing to deposit' })

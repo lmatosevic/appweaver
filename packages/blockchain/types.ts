@@ -43,7 +43,7 @@ export type WalletConfig = {
   /** The name of a signer registered with `registerWalletSigner` */
   signer?: string;
   /** The most of the native currency a transaction may send, in its whole units */
-  maxValue?: string;
+  maxAmount?: string;
 };
 
 /**
@@ -96,8 +96,11 @@ export type ChainBlock = {
   timestamp: Date;
 };
 
-/** The state of a transaction on its chain: `pending` until it is in a block, then `confirmed` or `failed`. */
-export type ChainTransactionStatus = 'pending' | 'confirmed' | 'failed';
+/**
+ * The state of a transaction on its chain: `pending` until it is in a block, then `success` or `failed`. A block may
+ * still be replaced, so the state is final only with the confirmations of its network, which `isFinal` tells.
+ */
+export type ChainTransactionStatus = 'pending' | 'success' | 'failed';
 
 /** A transaction as its chain knows it. */
 export type ChainTransaction = {
@@ -139,6 +142,14 @@ export type TransactionRequest = TransactionFees & {
   /** The raw data of the transaction, as a `0x` hex string */
   data?: string;
   nonce?: number;
+};
+
+/** A transaction signed by an account, not sent yet. */
+export type SignedTransaction = {
+  /** The hash the transaction has on its chain, known before it is sent */
+  hash: string;
+  /** The signed transaction in the form its driver broadcasts */
+  raw: string;
 };
 
 /** What a transaction is estimated to cost. */
@@ -275,9 +286,14 @@ export type SendOptions = WalletOptions &
     metadata?: Record<string, unknown>;
     /** A name stored with the record, telling the transactions of a feature apart, i.e. `payout` */
     reference?: string;
+    /** A nonce instead of the next one of the wallet, i.e. the one of a pending transaction to replace it */
+    nonce?: number;
   };
 
-/** The state of a stored transaction. */
+/**
+ * The state of a stored transaction: `pending` once signed and stored, `submitted` once a node accepted it, then
+ * `confirmed` or `failed` with the confirmations of its network, or `dropped` when no node knows it anymore.
+ */
 export type BlockchainTransactionStatus =
   | 'pending'
   | 'submitted'
@@ -299,9 +315,10 @@ export type BlockchainTransactionRecord = {
   notifiedStatus: BlockchainTransactionStatus | null;
   notifyAttempts: number;
   nonce: number;
+  /** The hash of the transaction, known since it was signed */
+  hash: string;
   createdAt: Date;
   updatedAt: Date;
-  hash: string | null;
   /** The address of the token contract of a token transfer */
   token: string | null;
   /** The address of the contract of a contract call */

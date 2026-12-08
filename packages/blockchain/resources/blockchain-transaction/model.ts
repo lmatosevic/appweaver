@@ -1,7 +1,7 @@
 import { createModel } from '@appweaver/data';
 import { amount, audit, chainId, network, text } from '../model-util';
 
-// A transaction the application sent, stored before it is broadcast and followed until it is final
+// A transaction the application sent, stored once signed, before it is broadcast, and followed until it is final
 export default createModel({
   name: 'BlockchainTransaction',
   id: { type: 'string', generator: 'uuid(7)' },
@@ -22,7 +22,8 @@ export default createModel({
     // The status the handlers of the events were told of, behind `status` until they are
     notifiedStatus: text(16),
     notifyAttempts: { type: 'int', default: 0, minimum: 0 },
-    hash: text(128),
+    // Known since the transaction was signed
+    hash: { type: 'string', maxLength: 128 },
     // The address of the token contract of a token transfer
     token: text(128),
     // The address and the function of a contract call

@@ -57,6 +57,19 @@ describe('contract listeners', () => {
       );
       expect(contractListeners().get('deposits')?.contract).toBe('vault');
     });
+
+    test('returns a function removing the listener', () => {
+      const remove = onContractEvent(
+        { name: 'deposits', contract: 'vault' },
+        jest.fn()
+      );
+      onContractEvent({ name: 'transfers', contract: 'token' }, jest.fn());
+
+      remove();
+      remove();
+
+      expect([...contractListeners().keys()]).toEqual(['transfers']);
+    });
   });
 
   describe('removeContractListener', () => {

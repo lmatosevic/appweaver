@@ -9,13 +9,13 @@ export const moduleNames = [
   'mailer',
   'sms',
   'payments',
+  'blockchain',
   'templates',
   'locales',
   'timeseries',
   'telemetry',
   'realtime',
   'ai',
-  'blockchain',
   'mcp',
   'docker'
 ] as const;

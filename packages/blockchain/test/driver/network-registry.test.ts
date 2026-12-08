@@ -147,6 +147,21 @@ describe('network registry', () => {
       });
     });
 
+    test('keeps a configured mock network on the mock driver, unless it names another', () => {
+      configOverrides.BLOCKCHAIN_NETWORKS = { mock: { confirmations: 0 } };
+      expect(registry.network('mock')).toMatchObject({
+        driver: 'mock',
+        confirmations: 0
+      });
+
+      configOverrides.BLOCKCHAIN_NETWORKS = {
+        mock: { driver: 'acme' },
+        mainnet: {}
+      };
+      expect(registry.network('mock').driver).toBe('acme');
+      expect(registry.network('mainnet').driver).toBe('ethereum');
+    });
+
     test('throws for an unknown network, the mock one in production', () => {
       configOverrides.BLOCKCHAIN_NETWORKS = { mainnet: {} };
       expect(() => registry.network('goerli')).toThrow(
