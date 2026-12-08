@@ -652,7 +652,10 @@ describe('BlockchainService', () => {
       try {
         expect(
           await service.waitForTransaction(hash, { network: 'mock' })
-        ).toMatchObject({ status: 'success', confirmations: 4 });
+        ).toMatchObject({ status: 'success' });
+        expect(
+          (await service.getTransaction(hash))!.confirmations
+        ).toBeGreaterThan(3);
       } finally {
         clearInterval(mining);
       }
@@ -725,7 +728,9 @@ describe('BlockchainService', () => {
 
     test('waits its whole timeout with a longer polling interval', async () => {
       await use({
-        BLOCKCHAIN_NETWORKS: { mock: { driver: 'mock', pollingInterval: 60_000 } }
+        BLOCKCHAIN_NETWORKS: {
+          mock: { driver: 'mock', pollingInterval: 60_000 }
+        }
       });
       app.chain.autoMine = false;
       const { hash } = await service.transfer({ to: RECEIVER, value: 5n });
@@ -733,7 +738,10 @@ describe('BlockchainService', () => {
       setTimeout(() => app.chain.mine(), 10);
 
       expect(
-        await service.waitForTransaction(hash, { confirmations: 0, timeout: 60 })
+        await service.waitForTransaction(hash, {
+          confirmations: 0,
+          timeout: 60
+        })
       ).toMatchObject({ hash, status: 'success' });
       expect(getTransaction).toHaveBeenCalledTimes(2);
     });

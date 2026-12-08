@@ -119,7 +119,8 @@ describe('resources', () => {
     expect(transaction).toMatch(/status\s+\w+\s+@default\(pending\)/);
     expect(transaction).toMatch(/notifiedStatus\s+String\?/);
     expect(transaction).toMatch(/notifyAttempts\s+Int\s+@default\(0\)/);
-    expect(transaction).toMatch(/hash\s+String\?/);
+    // Known since the transaction was signed, so never missing
+    expect(transaction).toMatch(/hash\s+String\n/);
     expect(transaction).toMatch(/metadata\s+Json\?/);
     expect(transaction).toContain('@@index([network, hash])');
     expect(transaction).toContain('@@index([status, updatedAt])');

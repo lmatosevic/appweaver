@@ -71,7 +71,6 @@ describe('contract registry', () => {
         address: ADDRESS
       });
     });
-
   });
 
   describe('removeContract', () => {
@@ -363,6 +362,15 @@ describe('contract registry', () => {
         // An ABI called at the addresses the calls give
         pool: { abi: 'erc20' }
       };
+      expect(await registry.validate(driverOf)).toEqual([]);
+    });
+
+    test('checks the contract registered under the name of a configured one', async () => {
+      configOverrides.BLOCKCHAIN_CONTRACTS = {
+        usdc: { abi: './nope.json', addresses: ['sepolia'] }
+      };
+      registerContract({ name: 'usdc', abi: ABI, address: ADDRESS });
+
       expect(await registry.validate(driverOf)).toEqual([]);
     });
 

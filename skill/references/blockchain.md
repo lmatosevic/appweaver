@@ -62,7 +62,10 @@ The rules the module keeps:
       }
     },
     "wallets": {
-      "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxAmount": "0.5" }
+      "treasury": {
+        "privateKey": "${TREASURY_PRIVATE_KEY}",
+        "maxAmount": "0.5"
+      }
     },
     "contracts": {
       "usdc": {
@@ -388,12 +391,12 @@ The processed events are deleted after `blockchain.events.retention` (`30d`), th
 With `@appweaver/data` and `blockchain.transactions.enabled` (on by default), every transaction the service sends is a
 `BlockchainTransaction` record, stored once it is signed, with its hash, before it is broadcast:
 
-| Status      | Meaning                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending`   | Stored, a node has not accepted it yet. It stays `pending` when no node answered its broadcast: it may be sent                                       |
-| `submitted` | A node accepted it                                                                                                                                   |
-| `confirmed` | In a block with the confirmations of its network on top                                                                                              |
-| `failed`    | Reverted, final with the same confirmations. Also a transaction a node refused when it was sent, which has no event since its call threw             |
+| Status      | Meaning                                                                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`   | Stored, a node has not accepted it yet. It stays `pending` when no node answered its broadcast: it may be sent                                      |
+| `submitted` | A node accepted it                                                                                                                                  |
+| `confirmed` | In a block with the confirmations of its network on top                                                                                             |
+| `failed`    | Reverted, final with the same confirmations. Also a transaction a node refused when it was sent, which has no event since its call threw            |
 | `dropped`   | No node knows it `blockchain.transactions.dropAfter` (`1h`) after it was sent, i.e. replaced or never received. Its nonce is taken by the next send |
 
 The `blockchainTransactionsMonitor` job reads the open ones (`pending`, `submitted`) by their hash from their networks
@@ -560,14 +563,14 @@ after enabling it run `weaver generate` and a migration, for the `ConnectedAccou
 
 The routes are under `security.routePrefix` (`/auth`), not under `/api`:
 
-| Method   | Path                          | Auth   | Description                                                                                                                                                 |
-| -------- | ----------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/auth/wallet/challenge`      | Public | `{ address?, chainId? }` → `{ nonce, expiresAt, chainId, message? }`. With an `address`, `message` is the message to sign as it is. Rate limited: 30/window |
-| `POST`   | `/auth/wallet/login`          | Public | `{ message, signature, deviceToken? }` → the tokens of `/auth/login`. Rate limited: 12/window, a secure rate limit                                          |
-| `POST`   | `/auth/wallet/link/challenge` | JWT    | The nonce linking a wallet to the user signed in, same body and answer. Rate limited: 30/window                                                             |
-| `POST`   | `/auth/wallet/link`           | JWT    | `{ message, signature }` → the linked wallet `{ address, linkedAt, lastLoginAt, chainId? }`. Rate limited: 12/window, secure                                |
-| `GET`    | `/auth/wallet`                | Any    | The wallets of the user                                                                                                                                     |
-| `DELETE` | `/auth/wallet/:address`       | JWT    | Unlinks a wallet, `204`                                                                                                                                     |
+| Method   | Path                          | Auth   | Description                                                                                                                                                                                 |
+| -------- | ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/auth/wallet/challenge`      | Public | `{ address?, chainId? }` → `{ nonce, expiresAt, chainId, statement, message? }`. With an `address`, `message` is the message to sign as it is. Rate limited: 30/window, a secure rate limit |
+| `POST`   | `/auth/wallet/login`          | Public | `{ message, signature, deviceToken? }` → the tokens of `/auth/login`, with its bot checks. Rate limited: 12/window, secure                                                                  |
+| `POST`   | `/auth/wallet/link/challenge` | JWT    | The nonce linking a wallet to the user signed in, same body and answer. Rate limited: 30/window, secure                                                                                     |
+| `POST`   | `/auth/wallet/link`           | JWT    | `{ message, signature, password? }` → the linked wallet `{ address, linkedAt, lastLoginAt, chainId? }`. The `password` of a user who has one. Rate limited: 12/window, secure               |
+| `GET`    | `/auth/wallet`                | Any    | The wallets of the user                                                                                                                                                                     |
+| `DELETE` | `/auth/wallet/:address`       | JWT    | Unlinks a wallet, `204`                                                                                                                                                                     |
 
 ```ts
 // Client, with viem or wagmi
@@ -581,19 +584,31 @@ const tokens = await api.post('/auth/wallet/login', { message, signature });
 ```
 
 A client building the message itself (the `siwe` library, `createSiweMessage` of viem) asks for the challenge without
-an address and uses its `nonce`.
+an address and uses its `nonce` and its `statement`, as they are: a message with another statement is refused.
+
+The generated client has no helper of these routes: they are its custom requests, named after their paths
+(`client.postAuthWalletChallenge({ body })`, `postAuthWalletLogin`, `postAuthWalletLinkChallenge`,
+`postAuthWalletLink`, `getAuthWallet` and `deleteAuthWalletByAddress({ params: { path: { address } } })`). The tokens
+of `postAuthWalletLogin` are not stored by the client as the ones of `client.auth.login` are.
+
+`/auth/wallet/login` runs the bot checks of `/auth/login`: with `login` in the `authRoutes` of
+`security.recaptcha` or `security.turnstile`, it takes their token header for the action `login`. The four `POST`
+routes have a secure rate limit, so none is unlimited while the store of the limits fails: every challenge stores a
+nonce until it expires.
 
 What the server checks, in this order, each failure a `BLOCKCHAIN_SIGNATURE_INVALID` (401) with its `reason`:
 
-| Reason                             | Check                                                                                                                                                                                                                                                                                          |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain`                           | The `Origin` header of the request, when a browser sends one, is one of `blockchain.auth.origins`                                                                                                                                                                                              |
-| `message`                          | The whole message is an EIP-4361 message, version `1`, with an EIP-55 checksummed address                                                                                                                                                                                                      |
-| `chain`                            | Its chain ID is the one of a network of `blockchain.auth.networks` (the default network by default)                                                                                                                                                                                            |
-| `domain`                           | Its domain is the host of one of the origins and its URI is of that origin. A wallet shows the domain to the user and compares it with the page asking, which is what stops a phishing site from using the signature                                                                           |
-| `expired`, `notBefore`, `issuedAt` | It is not expired, already valid, and not issued in the future (a minute of clock skew)                                                                                                                                                                                                        |
-| `nonce`                            | Its nonce was issued by the server, is not expired (`blockchain.auth.nonceTtl`, `5m`) and was never used: it is consumed here, whatever follows. It was issued for this action (a sign-in nonce never links a wallet), for this user (a link), and for this address when the challenge told it |
-| `signature`                        | The signature is the one of the address: of its key, or of the smart contract wallet at the address (`blockchain.auth.contractWallets`), asked on the network of the message                                                                                                                   |
+| Reason                             | Check                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`                           | The `Origin` header of the request, when a browser sends one, is one of `blockchain.auth.origins`                                                                                                                                                                                                                                                          |
+| `message`                          | The whole message is an EIP-4361 message, with an EIP-55 checksummed address                                                                                                                                                                                                                                                                               |
+| `chain`                            | Its chain ID is the one of a network of `blockchain.auth.networks` (the default network by default)                                                                                                                                                                                                                                                        |
+| `message`                          | Its version is `1`                                                                                                                                                                                                                                                                                                                                         |
+| `domain`                           | Its domain is the host of one of the origins and its URI is of that origin: the origin of the request when it has an `Origin` header, so a message signed for one of the websites is never accepted from another. A wallet shows the domain to the user and compares it with the page asking, which is what stops a phishing site from using the signature |
+| `statement`                        | Its statement, the consent the wallet shows, is the one of the action (the `statement` of the challenge): `blockchain.auth.statement` for a sign-in, `Link this wallet to your account.` for a link. A signature given to sign in never links the wallet                                                                                                   |
+| `expired`, `notBefore`, `issuedAt` | It is not expired, already valid, and not issued in the future (a minute of clock skew)                                                                                                                                                                                                                                                                    |
+| `nonce`                            | Its nonce was issued by the server, is not expired (`blockchain.auth.nonceTtl`, `5m`) and was never used: it is consumed here, whatever follows. It was issued for this action (a sign-in nonce never links a wallet), for this user (a link), and for this address when the challenge told it                                                             |
+| `signature`                        | The signature is the one of the address: of its key, or of the smart contract wallet at the address (`blockchain.auth.contractWallets`), asked on the network of the message                                                                                                                                                                               |
 
 Then:
 
@@ -602,16 +617,24 @@ Then:
   contract at the same address may belong to someone else on another chain.
 - **A wallet linked to no user** fails with `BLOCKCHAIN_WALLET_NOT_LINKED` (404), unless
   `blockchain.auth.registrationEnabled`: then a user is registered with `AuthSource.Wallet`, no password and the
-  placeholder address `<address>@wallet.invalid` (`blockchain.auth.emailDomain`), unverified and never delivered to.
-  No email address is taken from the request. The `registrationData` of the auth service receives the source and the
-  placeholder address, to fill the other fields of the user. A user who already has that placeholder address was not
-  created by the wallet and is never signed in by it. Keep `emailDomain` a domain that receives no mail: whoever reads
-  the mail of that domain could reset the password of these users.
-- **The tokens** are the ones of any sign-in (`AuthService.signIn`): a user with a 2FA method gets the tokens of the
-  `twoFactor` scope and passes 2FA, unless the `deviceToken` of a trusted device skips it. A disabled user is refused
-  with `AUTH_INVALID_CREDENTIALS`. The source of the session is `wallet` (`currentAuthSource()`).
-- **Linking** needs a message signed for the nonce of `/auth/wallet/link/challenge`, issued to the user signed in. A
-  wallet of another user fails with `BLOCKCHAIN_WALLET_LINKED` (409).
+  placeholder address `<address>@<domain>` (`blockchain.auth.emailDomain`, `wallet.invalid`), unverified and never
+  delivered to: `<address>.<chainId>@<domain>` for a smart contract wallet, an account of its chain. No email address
+  is taken from the request. The `registrationData` of the auth service receives the source and the placeholder
+  address, to fill the other fields of the user. A user who already has that placeholder address was not created by
+  the wallet and is never signed in by it: the wallet gets a user of its own, with the time in base 36 added to the
+  address (`<address>.<time>@<domain>`). Keep `emailDomain` a domain that receives no mail: whoever reads the mail of
+  that domain could reset the password of these users.
+- **The tokens** are the ones of any sign-in (`AuthService.signIn`, which loads the user by their ID, with their 2FA
+  methods): a user with a 2FA method gets the tokens of the `twoFactor` scope and passes 2FA, unless the `deviceToken`
+  of a trusted device skips it. A user who is disabled or does not exist anymore is refused with
+  `AUTH_INVALID_CREDENTIALS`. The source of the session is `wallet` (`currentAuthSource()`).
+- **Linking** needs a message signed for the nonce of `/auth/wallet/link/challenge`, issued to the user signed in,
+  with the statement of the link. A wallet of another user fails with `BLOCKCHAIN_WALLET_LINKED` (409).
+- **The password confirms a link.** A user with a password sends it as the `password` of `/auth/wallet/link`, as
+  the first link of an OAuth2 account asks for it: `AUTH_PASSWORD_REQUIRED` (401) without it, `AUTH_INVALID_CREDENTIALS`
+  (401) for a wrong one, both before the message is read, so its nonce is kept. A wallet signs the user in whatever
+  their password becomes, so a session alone, which may be a stolen one, never adds one. A user without a password
+  (registered by a wallet or an OAuth2 provider) links with the session only.
 - **The routes changing the wallets** of a user (the link, its challenge and the unlinking) take a session only (a
   JWT, which passed the 2FA of the user), never an API key or the basic authentication. The list takes any
   authentication.
@@ -621,8 +644,11 @@ Then:
 The requests of these routes are recorded in the `auth` category of the [audit log](./audit.md), their actions
 `auth.wallet.challenge`, `auth.wallet.login`, `auth.wallet.link.challenge`, `auth.wallet.link` and `auth.wallet`.
 
-The application starts only with the auth model defined, the `ConnectedAccount` table and drivers able to sign in
-(`CONFIGURATION_INVALID` otherwise). Set `blockchain.auth.origins` to the origin of the frontend whenever it differs
+The application starts only with the auth model defined, the `ConnectedAccount` table, drivers able to sign in and a
+`blockchain.auth.statement` that is not the one of a link (`CONFIGURATION_INVALID` otherwise). A network of the
+`mock` driver signs in only in the `test`, `local` and `dev` environments (`app.env`): its signatures are computed
+from the address, so anyone would sign in as any wallet. In every other environment set `blockchain.auth.networks`
+to networks of a real driver. Set `blockchain.auth.origins` to the origin of the frontend whenever it differs
 from `app.hostname`, i.e. an API on `api.example.com` serving `app.example.com`. The wallet proves an address, nothing
 else: an application granting access by what a wallet holds (a token, an NFT) reads the balance itself, on every
 request that depends on it, since the holdings change.
@@ -667,17 +693,17 @@ test('pays a payout out', async () => {
 });
 ```
 
-| `MockChain`                                              | Does                                                                                                           |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `reset()`                                                | Forgets everything but the genesis block and the balance of the `mock` wallet                                  |
-| `setBalance(address, value, token?)`, `balance`, `nonce` | The balances and the nonces                                                                                    |
-| `token(address, { name, symbol, decimals })`             | Deploys a token answering the functions of ERC-20                                                              |
-| `contract(address, { fn: (args, context) => result })`   | Deploys a contract answered by functions of the test; `throw new MockRevert('reason')` reverts                 |
-| `emit(address, event, args)`, `events()`                 | Emits an event of a contract, for `events()` and the listeners                                                 |
-| `mine(blocks)`, `autoMine`, `head()`, `block(n)`         | The blocks. A transaction is mined at once unless `autoMine` is off                                            |
-| `failNext(error)`, `revertNext()`, `drop(hash)`          | The next broadcast fails with the error, the next transaction reverts once mined, a transaction is forgotten   |
-| `contractWallet(address, owner)`                         | A smart contract wallet accepting the signatures of its owner                                                  |
-| `name(name, address)`                                    | A name for `resolveName` and `lookupAddress`                                                                   |
+| `MockChain`                                              | Does                                                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `reset()`                                                | Forgets everything but the genesis block and the balance of the `mock` wallet                                |
+| `setBalance(address, value, token?)`, `balance`, `nonce` | The balances and the nonces                                                                                  |
+| `token(address, { name, symbol, decimals })`             | Deploys a token answering the functions of ERC-20                                                            |
+| `contract(address, { fn: (args, context) => result })`   | Deploys a contract answered by functions of the test; `throw new MockRevert('reason')` reverts               |
+| `emit(address, event, args)`, `events()`                 | Emits an event of a contract, for `events()` and the listeners                                               |
+| `mine(blocks)`, `autoMine`, `head()`, `block(n)`         | The blocks. A transaction is mined at once unless `autoMine` is off                                          |
+| `failNext(error)`, `revertNext()`, `drop(hash)`          | The next broadcast fails with the error, the next transaction reverts once mined, a transaction is forgotten |
+| `contractWallet(address, owner)`                         | A smart contract wallet accepting the signatures of its owner                                                |
+| `name(name, address)`                                    | A name for `resolveName` and `lookupAddress`                                                                 |
 
 The mock chain follows a real one where a test would otherwise lie: a reverted transaction pays its fee and changes
 nothing else, a nonce that is not the next one of its address is refused, and `failNext` with a
@@ -699,21 +725,21 @@ For a local chain, run `anvil` (Foundry) or `npx hardhat node` and configure
 Every error is a `BlockchainError` of `@appweaver/common`, the codes and their statuses in
 [errors](./errors.md#error-codes):
 
-| Code                                                                                                                     | Raised for                                                                                                         | Details                                  |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `BLOCKCHAIN_NETWORK_UNKNOWN`, `BLOCKCHAIN_WALLET_UNKNOWN`, `BLOCKCHAIN_CONTRACT_UNKNOWN`                                 | A name that is not configured, or a contract with no address on the network                                        | `network`, `wallet`, `contract` (+ `network`) |
-| `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`                                                                                      | A call the driver of the network does not have (`contracts`, `events`, `tokens`, `typed-data`, `names`, `sign-in`) | `network`, `capability`                  |
-| `BLOCKCHAIN_ADDRESS_INVALID`                                                                                             | A value that is not an address                                                                                     | `address`, `network`                     |
-| `BLOCKCHAIN_AMOUNT_INVALID`                                                                                              | An amount that is not a positive decimal, or with too many decimals                                                | `amount`                                 |
-| `BLOCKCHAIN_REQUEST_INVALID`                                                                                             | A call that cannot be built: an unknown function or event, wrong arguments, a filter that is no indexed argument   | `network`, `operation`, `reason`         |
-| `BLOCKCHAIN_INSUFFICIENT_FUNDS`                                                                                          | A wallet that cannot pay the amount and the fee                                                                    | `network`, `operation`, `address`        |
+| Code                                                                                                                     | Raised for                                                                                                         | Details                                                          |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `BLOCKCHAIN_NETWORK_UNKNOWN`, `BLOCKCHAIN_WALLET_UNKNOWN`, `BLOCKCHAIN_CONTRACT_UNKNOWN`                                 | A name that is not configured, or a contract with no address on the network                                        | `network`, `wallet`, `contract` (+ `network`)                    |
+| `BLOCKCHAIN_CAPABILITY_UNSUPPORTED`                                                                                      | A call the driver of the network does not have (`contracts`, `events`, `tokens`, `typed-data`, `names`, `sign-in`) | `network`, `capability`                                          |
+| `BLOCKCHAIN_ADDRESS_INVALID`                                                                                             | A value that is not an address                                                                                     | `address`, `network`                                             |
+| `BLOCKCHAIN_AMOUNT_INVALID`                                                                                              | An amount that is not a positive decimal, or with too many decimals                                                | `amount`                                                         |
+| `BLOCKCHAIN_REQUEST_INVALID`                                                                                             | A call that cannot be built: an unknown function or event, wrong arguments, a filter that is no indexed argument   | `network`, `operation`, `reason`                                 |
+| `BLOCKCHAIN_INSUFFICIENT_FUNDS`                                                                                          | A wallet that cannot pay the amount and the fee                                                                    | `network`, `operation`, `address`                                |
 | `BLOCKCHAIN_CONTRACT_REVERTED`                                                                                           | A reverted read, simulation or write                                                                               | `network`, `operation`, `contract`, `function`, `reason`, `args` |
-| `BLOCKCHAIN_LIMIT_EXCEEDED`                                                                                              | A transaction sending more of the native currency than the `maxAmount` of its wallet                               | `wallet`, `amount`, `limit`              |
-| `BLOCKCHAIN_NETWORK_UNAVAILABLE`                                                                                         | No node answered, after the retries on every RPC URL: a timeout, a connection or HTTP error, a rate limit          | `network`, `operation`, `status`         |
-| `BLOCKCHAIN_REQUEST_FAILED`                                                                                              | Any other answer of a node, i.e. a refused transaction                                                             | `network`, `operation`, `providerCode`, `status` |
-| `BLOCKCHAIN_TRANSACTION_FAILED`, `BLOCKCHAIN_TRANSACTION_TIMEOUT`                                                        | `waitForTransaction`: the transaction reverted, or was not final in time                                           | `network`, `hash`, `status` or `timeout` |
-| `BLOCKCHAIN_TRANSACTION_NOT_FOUND`                                                                                       | An unknown ID of a stored transaction                                                                              | `id`                                     |
-| `BLOCKCHAIN_SIGNATURE_INVALID`, `BLOCKCHAIN_WALLET_NOT_LINKED`, `BLOCKCHAIN_WALLET_LINKED`, `BLOCKCHAIN_WALLET_REQUIRED` | The [wallet sign-in](#wallet-sign-in)                                                                              | `reason`, or `address`                   |
+| `BLOCKCHAIN_LIMIT_EXCEEDED`                                                                                              | A transaction sending more of the native currency than the `maxAmount` of its wallet                               | `wallet`, `amount`, `limit`                                      |
+| `BLOCKCHAIN_NETWORK_UNAVAILABLE`                                                                                         | No node answered, after the retries on every RPC URL: a timeout, a connection or HTTP error, a rate limit          | `network`, `operation`, `status`                                 |
+| `BLOCKCHAIN_REQUEST_FAILED`                                                                                              | Any other answer of a node, i.e. a refused transaction                                                             | `network`, `operation`, `providerCode`, `status`                 |
+| `BLOCKCHAIN_TRANSACTION_FAILED`, `BLOCKCHAIN_TRANSACTION_TIMEOUT`                                                        | `waitForTransaction`: the transaction reverted, or was not final in time                                           | `network`, `hash`, `status` or `timeout`                         |
+| `BLOCKCHAIN_TRANSACTION_NOT_FOUND`                                                                                       | An unknown ID of a stored transaction                                                                              | `id`                                                             |
+| `BLOCKCHAIN_SIGNATURE_INVALID`, `BLOCKCHAIN_WALLET_NOT_LINKED`, `BLOCKCHAIN_WALLET_LINKED`, `BLOCKCHAIN_WALLET_REQUIRED` | The [wallet sign-in](#wallet-sign-in)                                                                              | `reason`, or `address`                                           |
 
 The message of an error never holds the RPC URL of its network, which carries the API key of the provider.
 

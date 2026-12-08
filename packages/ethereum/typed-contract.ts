@@ -7,6 +7,7 @@ import type {
 } from 'viem';
 import {
   BlockchainContract,
+  ContractDefinition,
   ContractEvent,
   ContractEventsOptions,
   ContractReadOptions,
@@ -19,17 +20,21 @@ import {
 type Read = 'pure' | 'view';
 type Write = 'nonpayable' | 'payable';
 
-/** The definition of a contract with an ABI declared `as const`. */
-export type EthereumContractDefinition<A extends Abi> = {
-  /** The name the contract is called by, i.e. `vault` */
-  name: string;
-  /** The ABI, declared `as const` for its functions and events to be typed */
-  abi: A;
-  /** The address on every network naming none in `addresses` */
-  address?: string;
-  /** The address by the name of the network */
-  addresses?: Record<string, string>;
-};
+/** The definition of a contract with an ABI declared `as const`, for its functions and events to be typed. */
+export type EthereumContractDefinition<A extends Abi> = Omit<
+  ContractDefinition,
+  'abi'
+> & { abi: A };
+
+/** The arguments and the options of a call, the arguments required for a function having some. */
+type CallParams<
+  A extends Abi,
+  M extends Read | Write,
+  F extends ContractFunctionName<A, M>,
+  O
+> = readonly [] extends ContractFunctionArgs<A, M, F>
+  ? [args?: ContractFunctionArgs<A, M, F>, options?: O]
+  : [args: ContractFunctionArgs<A, M, F>, options?: O];
 
 /**
  * A contract of an EVM chain typed by its ABI: the names of its functions, their arguments and what they return are
@@ -47,29 +52,25 @@ export type EthereumContract<A extends Abi> = {
   /** Reads a function of the contract, without a transaction. */
   read<F extends ContractFunctionName<A, Read>>(
     fn: F,
-    args?: ContractFunctionArgs<A, Read, F>,
-    options?: ContractReadOptions
+    ...params: CallParams<A, Read, F, ContractReadOptions>
   ): Promise<ContractFunctionReturnType<A, Read, F>>;
 
   /** Runs a write of the contract without sending it. */
   simulate<F extends ContractFunctionName<A, Write>>(
     fn: F,
-    args?: ContractFunctionArgs<A, Write, F>,
-    options?: ContractWriteOptions
+    ...params: CallParams<A, Write, F, ContractWriteOptions>
   ): Promise<ContractFunctionReturnType<A, Write, F>>;
 
   /** Estimates the gas and the fee of a write of the contract. */
   estimateFee<F extends ContractFunctionName<A, Write>>(
     fn: F,
-    args?: ContractFunctionArgs<A, Write, F>,
-    options?: ContractWriteOptions
+    ...params: CallParams<A, Write, F, ContractWriteOptions>
   ): Promise<FeeEstimate>;
 
   /** Sends a transaction calling a function of the contract. */
   write<F extends ContractFunctionName<A, Write>>(
     fn: F,
-    args?: ContractFunctionArgs<A, Write, F>,
-    options?: ContractWriteOptions
+    ...params: CallParams<A, Write, F, ContractWriteOptions>
   ): Promise<SentTransaction>;
 
   /** Reads the events the contract emitted in a range of blocks. */
@@ -100,29 +101,18 @@ export type EthereumContract<A extends Abi> = {
 export function defineEthereumContract<const A extends Abi>(
   definition: EthereumContractDefinition<A>
 ): EthereumContract<A> {
-  return typed<A>(defineContract(definition));
+  return new TypedContract(
+    defineContract(definition).name
+  ) as unknown as EthereumContract<A>;
 }
 
-/** The typed methods of a contract, its untyped ones doing the calls. */
-function typed<A extends Abi>(
-  contract: BlockchainContract
-): EthereumContract<A> {
-  const call =
-    (method: 'read' | 'simulate' | 'estimateFee' | 'write') =>
-    (fn: string, args?: unknown, options?: object) =>
-      (contract[method] as (...input: unknown[]) => unknown)(
-        fn,
-        args ?? [],
-        options
-      );
-  return {
-    name: contract.name,
-    contract,
-    at: (address) => typed<A>(contract.at(address)),
-    read: call('read') as EthereumContract<A>['read'],
-    simulate: call('simulate') as EthereumContract<A>['simulate'],
-    estimateFee: call('estimateFee') as EthereumContract<A>['estimateFee'],
-    write: call('write') as EthereumContract<A>['write'],
-    events: (event, options) => contract.events(event, options)
-  };
+/** The untyped contract, its methods the ones the ABI types. */
+class TypedContract extends BlockchainContract {
+  public get contract(): BlockchainContract {
+    return this;
+  }
+
+  public override at(address: string): TypedContract {
+    return new TypedContract(this.name, address);
+  }
 }

@@ -345,6 +345,28 @@ describe('WalletAuthService', () => {
       ).rejects.toMatchObject(rejected('chain'));
     });
 
+    test('asks the driver for the chain of a network telling none', async () => {
+      registerBlockchainDriver(
+        'plain',
+        class extends MockBlockchainDriver {
+          override readonly network = { name: 'plain', driver: 'plain' };
+
+          override async getChainId(): Promise<number> {
+            return 77;
+          }
+        }
+      );
+      use({
+        BLOCKCHAIN_NETWORKS: { plain: { driver: 'plain' } },
+        BLOCKCHAIN_AUTH_NETWORKS: ['plain']
+      });
+
+      const challenge = await service.createLoginChallenge({ address: ana });
+
+      expect(challenge.chainId).toBe(77);
+      expect(challenge.message).toContain('\nChain ID: 77\n');
+    });
+
     test('rejects a value that is not an address', async () => {
       await expect(
         service.createLoginChallenge({ address: 'ana.eth' })
@@ -1162,6 +1184,24 @@ describe('WalletAuthService', () => {
       await expect(
         service.link(user, message, signature)
       ).rejects.toMatchObject({ code: expect.stringMatching(/^DATABASE_/) });
+    });
+
+    test('fails with the error of the link when the wallet cannot be read after it', async () => {
+      const user = app.auth.add();
+      const { message, signature } = await signedLink(user.id as number);
+      app.accounts.failures.create = new Error('Link failed');
+      let calls = 0;
+      app.accounts.single = async () => {
+        if (calls++ === 0) {
+          return null;
+        }
+        throw prismaError('P1001', 'Database down');
+      };
+
+      await expect(service.link(user, message, signature)).rejects.toThrow(
+        'Link failed'
+      );
+      expect(calls).toBe(2);
     });
   });
 

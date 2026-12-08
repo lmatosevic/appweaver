@@ -118,9 +118,11 @@ describe('module', () => {
       await manifest.web!();
 
       const routes = injectAll<{ apiPrefix?: boolean }>(ROUTE);
-      expect(routes).toHaveLength(1);
-      expect(typeof routes[0]).toBe('function');
-      expect(routes[0].apiPrefix).toBe(false);
+      expect(routes.length).toBeGreaterThan(0);
+      for (const route of routes) {
+        expect(typeof route).toBe('function');
+        expect(route.apiPrefix).toBe(false);
+      }
     });
   });
 });

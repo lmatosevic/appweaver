@@ -862,12 +862,13 @@ export class EthereumDriver extends BlockchainDriver {
     const request = await this._client.prepareTransactionRequest({
       ...transaction,
       account: signer,
+      chain: this._chain,
       nonce: options.nonce,
       gas: options.gas,
       maxFeePerGas: options.maxFeePerGas,
       maxPriorityFeePerGas: options.maxPriorityFeePerGas
     });
-    const raw = await signer.signTransaction(request, {
+    const raw = await signer.signTransaction(request as never, {
       serializer: this._chain.serializers?.transaction
     });
     return { hash: keccak256(raw), raw };
