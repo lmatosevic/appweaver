@@ -725,46 +725,40 @@ export class EthereumDriver extends BlockchainDriver {
     return getAddress(value);
   }
 
-  /** The client signing with an account. @internal */
-  private wallet(account: WalletAccount) {
-    return createWalletClient({
-      account: account.signer as Account,
-      chain: this._chain,
-      transport: this._transport
-    });
-  }
-
   /** The account of a signer keeping its key elsewhere, signing the digests the driver builds. @internal */
-  private signerAccount(signer: WalletSigner): Account {
+  private signerAccount(signer: WalletSigner): LocalAccount {
     const address = this.address(signer.address);
     const sign = async (digest: Hex): Promise<Hex> => {
-      let signature: Hex;
+      let answer: unknown;
       try {
-        signature = hex(await signer.sign(digest));
+        answer = await signer.sign(digest);
       } catch (e) {
         throw new SignerError(e);
       }
-      if (size(signature) !== 64) {
-        return signature;
-      }
-      // Only `r` and `s`: the recovery bit is the one recovering the address of the signer
-      const r: Hex = `0x${signature.slice(2, 66)}`;
-      const s: Hex = `0x${signature.slice(66)}`;
-      for (const yParity of [0, 1]) {
-        const candidate = serializeSignature({ r, s, yParity });
-        if (
-          isAddressEqual(
-            await recoverAddress({ hash: digest, signature: candidate }),
-            address
-          )
-        ) {
-          return candidate;
+      const signature = typeof answer === 'string' ? hex(answer) : '0x';
+      if (isHex(signature) && [64, 65].includes(size(signature))) {
+        const r = slice(signature, 0, 32);
+        const high = hexToBigInt(slice(signature, 32, 64));
+        const s = numberToHex(
+          high > CURVE_ORDER / 2n ? CURVE_ORDER - high : high,
+          { size: 32 }
+        );
+        // The recovery bit is the one recovering the address of the signer, whatever byte the signer told
+        for (const yParity of [0, 1]) {
+          const candidate = serializeSignature({ r, s, yParity });
+          const recovered = await recoverAddress({
+            hash: digest,
+            signature: candidate
+          }).catch(() => undefined);
+          if (recovered && isAddressEqual(recovered, address)) {
+            return candidate;
+          }
         }
       }
       throw new SignerError(
         new BlockchainError(
           ErrorCode.BlockchainSignatureInvalid,
-          `The signer of ${address} returned a signature of another key`,
+          `The signer of ${address} returned no signature of its key`,
           { reason: 'signer' }
         )
       );
@@ -787,26 +781,26 @@ export class EthereumDriver extends BlockchainDriver {
     });
   }
 
-  /** The transaction of a transfer: of the native currency, of a token, or with raw data. @internal */
-  private transfer(request: TransactionRequest): {
-    to: Address;
-    value?: bigint;
-    data?: Hex;
-  } {
-    if (request.token) {
-      return {
-        to: this.address(request.token),
-        data: encodeFunctionData({
-          abi: erc20Abi,
-          functionName: 'transfer',
-          args: [this.address(request.to), request.value ?? 0n]
-        })
-      };
-    }
+  /** The transaction of a transfer of the native currency, or with raw data. @internal */
+  private transfer(request: TransactionRequest): UnsignedTransaction {
     return {
       to: this.address(request.to),
       value: request.value,
       data: request.data ? hex(request.data) : undefined
+    };
+  }
+
+  /** The call of the token contract a transfer of a token is, its revert told as the one of a contract. @internal */
+  private tokenTransfer(request: TransactionRequest): ContractCall {
+    return {
+      address: request.token!,
+      abi: ERC20_ABI,
+      function: 'transfer',
+      args: [this.address(request.to), request.value ?? 0n],
+      gas: request.gas,
+      maxFeePerGas: request.maxFeePerGas,
+      maxPriorityFeePerGas: request.maxPriorityFeePerGas,
+      nonce: request.nonce
     };
   }
 
@@ -818,6 +812,85 @@ export class EthereumDriver extends BlockchainDriver {
       functionName: call.function,
       args: call.args
     };
+  }
+
+  /**
+   * Signs a call of a contract function, simulated first: the node tells the revert of an estimate without the data
+   * its error is decoded from.
+   *
+   * @internal
+   */
+  private signCall(
+    operation: string,
+    account: WalletAccount,
+    call: ContractCall
+  ): Promise<SignedTransaction> {
+    return this.run(
+      operation,
+      async () => {
+        const params = this.contractCall(call);
+        await this._client.simulateContract({
+          ...params,
+          account: this.address(account.address),
+          value: call.value
+        });
+        return this.sign(
+          account,
+          {
+            to: params.address,
+            value: call.value,
+            data: encodeFunctionData(params)
+          },
+          call
+        );
+      },
+      {
+        contract: call.address,
+        function: call.function,
+        address: account.address
+      }
+    );
+  }
+
+  /** Completes a transaction with its nonce, fees and gas, and signs it. @internal */
+  private async sign(
+    account: WalletAccount,
+    transaction: UnsignedTransaction,
+    options: TransactionFees & { nonce?: number }
+  ): Promise<SignedTransaction> {
+    const signer = account.signer as LocalAccount;
+    const request = await this._client.prepareTransactionRequest({
+      ...transaction,
+      account: signer,
+      nonce: options.nonce,
+      gas: options.gas,
+      maxFeePerGas: options.maxFeePerGas,
+      maxPriorityFeePerGas: options.maxPriorityFeePerGas
+    });
+    const raw = await signer.signTransaction(request, {
+      serializer: this._chain.serializers?.transaction
+    });
+    return { hash: keccak256(raw), raw };
+  }
+
+  /** Estimates the fee of a call of a contract function. @internal */
+  private estimateCall(
+    operation: string,
+    from: string,
+    call: ContractCall
+  ): Promise<FeeEstimate> {
+    return this.run(
+      operation,
+      () =>
+        this.fee(
+          this._client.estimateContractGas({
+            ...this.contractCall(call),
+            account: this.address(from),
+            value: call.value
+          })
+        ),
+      { contract: call.address, function: call.function, address: from }
+    );
   }
 
   /** The fee of an amount of gas at the current price. @internal */
@@ -838,10 +911,10 @@ export class EthereumDriver extends BlockchainDriver {
     return { gas, gasPrice, fee: gas * gasPrice };
   }
 
-  /** A text of an error without the RPC URLs, which hold the API keys of their providers. @internal */
+  /** A text of an error without the RPC URLs and their parts, which hold the API keys of their providers. @internal */
   private redact(text: string): string {
-    return this.network.rpcUrls.reduce(
-      (result, url) => result.split(url).join('<rpc url>'),
+    return this._secrets.reduce(
+      (result, secret) => result.split(secret).join('<rpc url>'),
       text
     );
   }
@@ -860,8 +933,9 @@ export class EthereumDriver extends BlockchainDriver {
   }
 
   /**
-   * Turns an error of viem into a `BlockchainError`. Its message is the short one of viem and the answer of the node,
-   * never the whole one, which holds the RPC URL and its API key.
+   * Turns an error of a call into a `BlockchainError`: `BLOCKCHAIN_NETWORK_UNAVAILABLE` when no node answered,
+   * `BLOCKCHAIN_REQUEST_INVALID` when nothing was sent, and the answer of a node otherwise. Its message is the short
+   * one of viem and the answer of the node, never the whole one, which holds the RPC URL and its API key.
    *
    * @internal
    */
@@ -877,24 +951,67 @@ export class EthereumDriver extends BlockchainDriver {
     if (signer instanceof SignerError) {
       return signer.error as Error;
     }
-    if (!(error instanceof BaseError)) {
-      return error as Error;
+    if (isAppweaverError(error)) {
+      return error;
     }
     const network = this.network.name;
     const details = { network, operation };
-    const text = this.redact(
-      [error.shortMessage, error.details].filter(Boolean).join(' ').trim()
-    );
+    if (!(error instanceof BaseError)) {
+      // Thrown while the request was built, i.e. for a value of another type
+      const { name, message } =
+        error instanceof Error ? error : new Error(String(error));
+      return new BlockchainError(
+        ErrorCode.BlockchainRequestInvalid,
+        this.redact(message),
+        { ...details, reason: name }
+      );
+    }
     const find = <E extends BaseError>(type: new (...args: never[]) => E) =>
       error.walk((cause) => cause instanceof type) as E | null;
     const rpc = find(RpcRequestError);
+    const http = find(HttpRequestError);
+    const status = http?.status ?? rpc?.status;
+    // The body of an HTTP error may echo the URL it was sent to
+    const text = this.redact(
+      [error.shortMessage, http?.status ? `HTTP ${http.status}` : error.details]
+        .filter(Boolean)
+        .join(' ')
+        .trim()
+    );
+    const answered = {
+      ...details,
+      status,
+      providerCode: rpc ? String(rpc.code) : undefined
+    };
 
+    if (
+      http ||
+      find(TimeoutError) ||
+      find(ResponseBodyTooLargeError) ||
+      (rpc && isTransient(rpc.code, rpc.status))
+    ) {
+      return new BlockchainError(
+        ErrorCode.BlockchainNetworkUnavailable,
+        `The '${network}' network is unavailable: ${text}`,
+        answered
+      );
+    }
+    const answer = rpc?.details ?? '';
+    const unpaid = GAS_NOT_PAID.test(answer);
     const reverted = find(ContractFunctionRevertedError);
     const execution = find(ExecutionRevertedError);
-    if (reverted || execution) {
+    // viem reads every internal error of a node (-32603) on a call of a contract as a revert
+    const revert =
+      execution ||
+      (reverted &&
+        (rpc?.code !== -32603 ||
+          (reverted.raw ?? '0x') !== '0x' ||
+          /revert/i.test(answer)));
+    if (revert && !unpaid) {
       const reason =
         reverted?.reason ??
         reverted?.data?.errorName ??
+        reverted?.signature ??
         (execution?.details ? this.redact(execution.details) : undefined);
       return new BlockchainError(
         ErrorCode.BlockchainContractReverted,
@@ -910,45 +1027,24 @@ export class EthereumDriver extends BlockchainDriver {
         }
       );
     }
-    if (find(InsufficientFundsError)) {
+    if (unpaid || InsufficientFundsError.nodeMessage.test(answer.toLowerCase())) {
       return new BlockchainError(
         ErrorCode.BlockchainInsufficientFunds,
-        `The address ${context.address ?? ''} cannot pay the transaction on the '${network}' network`.replace(
-          '  ',
-          ' '
-        ),
+        `The address${context.address ? ` ${context.address}` : ''} cannot pay the transaction on the '${network}' network`,
         { ...details, address: context.address }
       );
     }
-    if (find(ChainDoesNotSupportContract)) {
-      return this.unsupported('names');
-    }
-    // A request viem could not build: an error the node answered is never one, whatever its name
-    if (
-      !rpc &&
-      (error.name.startsWith('Abi') || error.name.startsWith('Invalid'))
-    ) {
+    if (!rpc) {
+      // No node was asked, or its answer is not the one of the request: an ABI of another contract, no contract
       return new BlockchainError(ErrorCode.BlockchainRequestInvalid, text, {
         ...details,
-        reason: error.name
+        reason: (error.walk() as Error).name
       });
-    }
-    const http = find(HttpRequestError);
-    if (find(TimeoutError) || (http && !isClientError(http.status))) {
-      return new BlockchainError(
-        ErrorCode.BlockchainNetworkUnavailable,
-        `The '${network}' network is unavailable: ${text}`,
-        { ...details, status: http?.status }
-      );
     }
     return new BlockchainError(
       ErrorCode.BlockchainRequestFailed,
       `The request to the '${network}' network failed: ${text}`,
-      {
-        ...details,
-        status: http?.status,
-        providerCode: rpc ? String(rpc.code) : undefined
-      }
+      answered
     );
   }
 }
@@ -970,21 +1066,38 @@ type DecodedLog = {
   logIndex: number;
 };
 
-/** The chain of a network: one viem knows by its name or its ID, or a custom one of its ID and RPC URLs. */
+/** A transaction before its nonce, fees and gas. */
+type UnsignedTransaction = {
+  to: Address;
+  value?: bigint;
+  data?: Hex;
+};
+
+/**
+ * The chain of a network: one viem knows by its name, the one chain of viem with its ID for a network naming no
+ * chain, or a custom one of its ID and RPC URLs.
+ */
 function resolveChain(network: BlockchainNetwork): Chain {
   const known = chains as unknown as Record<string, Chain | undefined>;
   const named = known[CHAIN_ALIASES[network.chain] ?? network.chain];
-  const chain =
-    named ??
-    (network.chainId !== undefined
-      ? Object.values(known).find((entry) => entry?.id === network.chainId)
-      : undefined);
   if (named && network.chainId !== undefined && named.id !== network.chainId) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,
       `The chain '${network.chain}' of the blockchain network '${network.name}' has the ID ${named.id}, not ${network.chainId}`
     );
   }
+  // Several chains of viem share an ID, and a chain named in the config is not the one of viem with its ID
+  const sameId =
+    named || network.chain !== network.name || network.chainId === undefined
+      ? []
+      : [
+          ...new Set(
+            Object.values(known).filter(
+              (entry) => entry?.id === network.chainId
+            )
+          )
+        ];
+  const chain = named ?? (sameId.length === 1 ? sameId[0] : undefined);
   const rpcUrls = network.rpcUrls.length
     ? network.rpcUrls
     : (chain?.rpcUrls.default.http ?? []);
@@ -1012,11 +1125,55 @@ function resolveChain(network: BlockchainNetwork): Chain {
   });
 }
 
-/** Tells whether an ABI has an event of a name. */
-function hasEvent(abi: unknown, name: string): boolean {
+/** The parts of RPC URLs holding the keys of their providers, the longest first: the part of another is kept whole. */
+function urlSecrets(urls: readonly string[]): string[] {
+  const secrets = urls.flatMap((url) => {
+    if (!URL.canParse(url)) {
+      return [url];
+    }
+    const { href, pathname, search, username, password } = new URL(url);
+    return [url, href, pathname + search, pathname, search, username, password];
+  });
+  return [...new Set(secrets)]
+    .filter((secret) => secret.length > 1)
+    .sort((a, b) => b.length - a.length);
+}
+
+/** The event of an ABI by its name, the first one, as viem takes it. */
+function findEvent(abi: unknown, name: string): AbiEvent | undefined {
+  return Array.isArray(abi)
+    ? abi.find((item) => item?.type === 'event' && item.name === name)
+    : undefined;
+}
+
+/** The answer of a node in an error of viem, `null` for an error without one. */
+function rpcAnswer(error: unknown): RpcRequestError | null {
+  return error instanceof BaseError
+    ? (error.walk(
+        (cause) => cause instanceof RpcRequestError
+      ) as RpcRequestError | null)
+    : null;
+}
+
+/** Tells whether an error has a code. */
+function hasCode(error: unknown, code: ErrorCode): boolean {
+  return isAppweaverError(error) && error.code === code;
+}
+
+/** Tells whether an error is the one of no node answering. */
+function isUnavailable(error: unknown): boolean {
+  return hasCode(error, ErrorCode.BlockchainNetworkUnavailable);
+}
+
+/**
+ * Tells whether the answer of a node is the one of a limit or of a gateway before it, by its code or the HTTP status
+ * it came with: no node took the request.
+ */
+function isTransient(code: number, status: number | undefined): boolean {
   return (
-    Array.isArray(abi) &&
-    abi.some((item) => item?.type === 'event' && item.name === name)
+    RATE_LIMIT_CODES.includes(code) ||
+    (status !== undefined &&
+      (status === 403 || status === 408 || status === 429 || status >= 500))
   );
 }
 
@@ -1030,23 +1187,6 @@ function blockParam(
   return typeof block === 'bigint'
     ? { blockNumber: block }
     : { blockTag: block };
-}
-
-/** The fees a request sets itself. */
-function feeParams(fees: {
-  gas?: bigint;
-  maxFeePerGas?: bigint;
-  maxPriorityFeePerGas?: bigint;
-}): object {
-  return {
-    ...(fees.gas !== undefined ? { gas: fees.gas } : {}),
-    ...(fees.maxFeePerGas !== undefined
-      ? { maxFeePerGas: fees.maxFeePerGas }
-      : {}),
-    ...(fees.maxPriorityFeePerGas !== undefined
-      ? { maxPriorityFeePerGas: fees.maxPriorityFeePerGas }
-      : {})
-  };
 }
 
 /** A message as viem signs it: a text, or raw bytes. */
@@ -1065,11 +1205,4 @@ function namedArgs(args: unknown): Record<string, unknown> {
 /** A `0x` hex string, the prefix added to one without it. */
 function hex(value: string): Hex {
   return (value.startsWith('0x') ? value : `0x${value}`) as Hex;
-}
-
-/** Tells whether an HTTP status is an error of the request, not of the node: any 4xx but a rate limit. */
-function isClientError(status: number | undefined): boolean {
-  return (
-    status !== undefined && status >= 400 && status < 500 && status !== 429
-  );
 }

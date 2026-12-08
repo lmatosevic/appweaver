@@ -1,8 +1,16 @@
-import { configOverrides, createLogger } from '@appweaver/common';
+import {
+  BlockchainError,
+  configOverrides,
+  createLogger,
+  ErrorCode
+} from '@appweaver/common';
 import { runInTransaction } from '@appweaver/core/internal';
 import { BlockchainContract } from '../../contract/contract';
 import { onContractEvent } from '../../contract/contract-listeners';
-import { registerContract } from '../../contract/contract-registry';
+import {
+  registerContract,
+  removeContract
+} from '../../contract/contract-registry';
 import { BlockchainDriver } from '../../driver/blockchain-driver';
 import {
   mockAddress,
@@ -12,7 +20,11 @@ import {
   mockSignature
 } from '../../driver/mock-driver';
 import { registerBlockchainDriver } from '../../driver/network-registry';
-import { BlockchainService } from '../../service/blockchain-service';
+import {
+  BlockchainService,
+  TransferInput
+} from '../../service/blockchain-service';
+import { onBlockchainTransaction } from '../../service/transaction-handlers';
 import { BlockchainCapability, TypedData } from '../../types';
 import { MOCK_WALLET, MOCK_WALLET_KEY } from '../../wallet/wallet-registry';
 import {
@@ -91,7 +103,7 @@ describe('BlockchainService', () => {
         return total;
       }
     });
-    registerContract('vault', { name: 'vault', abi: [], address: VAULT });
+    registerContract({ name: 'vault', abi: [], address: VAULT });
   };
 
   beforeEach(async () => {
@@ -102,9 +114,7 @@ describe('BlockchainService', () => {
   });
 
   afterEach(() => {
-    for (const name of ['vault', 'tkn']) {
-      registerContract(name, undefined);
-    }
+    removeContract();
     registerBlockchainDriver('noevents', undefined);
     registerBlockchainDriver('nodecimals', undefined);
     clearBlockchainOverrides();
@@ -143,6 +153,80 @@ describe('BlockchainService', () => {
           ]
         }
       });
+    });
+
+    test('checks the ABI, the addresses and the networks of the configured contracts', async () => {
+      await use({
+        BLOCKCHAIN_NETWORKS: { other: { driver: 'mock' } },
+        BLOCKCHAIN_DEFAULT_NETWORK: 'mock',
+        BLOCKCHAIN_CONTRACTS: {
+          usdc: { abi: 'erc20', address: TOKEN, addresses: [`other:${VAULT}`] }
+        }
+      });
+      await expect(service.onInit()).resolves.toBeUndefined();
+
+      await use({
+        BLOCKCHAIN_CONTRACTS: {
+          vault: { abi: './nope.json', address: VAULT },
+          usdc: { abi: 'erc20', address: 'not-an-address' },
+          dai: { abi: 'erc20', addresses: [`goerli:${TOKEN}`] }
+        }
+      });
+
+      await expect(service.onInit()).rejects.toMatchObject({
+        code: 'CONFIGURATION_INVALID',
+        details: {
+          errors: [
+            expect.stringMatching(
+              /^Blockchain contract 'vault': The ABI '\.\/nope\.json' of the blockchain contract 'vault' is neither/
+            ),
+            expect.stringMatching(
+              /^Blockchain contract 'usdc': Invalid address 'not-an-address'/
+            ),
+            expect.stringMatching(
+              /^Blockchain contract 'dai': No blockchain network 'goerli' configured/
+            )
+          ]
+        }
+      });
+    });
+
+    test('refuses a limit of a wallet that is no decimal number', async () => {
+      await use({
+        BLOCKCHAIN_WALLETS: {
+          mock: { privateKey: MOCK_WALLET_KEY, maxAmount: '0,5' }
+        }
+      });
+
+      await expect(service.onInit()).rejects.toMatchObject({
+        details: {
+          errors: [
+            expect.stringContaining(
+              "The limit '0,5' of blockchain.wallets.mock.maxAmount"
+            )
+          ]
+        }
+      });
+    });
+
+    test('refuses the transaction handlers without the stored transactions', async () => {
+      const error =
+        'The handlers of onBlockchainTransaction need the @appweaver/data module and blockchain.transactions.enabled (BLOCKCHAIN_TRANSACTIONS_ENABLED)';
+      onBlockchainTransaction(jest.fn());
+      await expect(service.onInit()).rejects.toMatchObject({
+        code: 'CONFIGURATION_INVALID',
+        details: { errors: [error] }
+      });
+
+      await use({ BLOCKCHAIN_TRANSACTIONS_ENABLED: false }, { database: true });
+      onBlockchainTransaction(jest.fn());
+      await expect(service.onInit()).rejects.toMatchObject({
+        details: { errors: [error] }
+      });
+
+      await use({}, { database: true });
+      onBlockchainTransaction(jest.fn());
+      await expect(service.onInit()).resolves.toBeUndefined();
     });
 
     test('refuses the contract listeners without the stored events', async () => {
@@ -418,7 +502,7 @@ describe('BlockchainService', () => {
     });
 
     test('reads the balance of a token, by its address or the name of its contract', async () => {
-      registerContract('tkn', { name: 'tkn', abi: 'erc20', address: TOKEN });
+      registerContract({ name: 'tkn', abi: 'erc20', address: TOKEN });
       const getBalance = jest.spyOn(driver, 'getBalance');
 
       expect(await service.getBalance(undefined, { token: TOKEN })).toBe(
@@ -447,7 +531,7 @@ describe('BlockchainService', () => {
     beforeEach(() => deploy());
 
     test('reads a token once, by its address or the name of its contract', async () => {
-      registerContract('tkn', { name: 'tkn', abi: 'erc20', address: TOKEN });
+      registerContract({ name: 'tkn', abi: 'erc20', address: TOKEN });
       const getToken = jest.spyOn(driver, 'getToken');
 
       const token = await service.getToken(TOKEN);
@@ -484,7 +568,7 @@ describe('BlockchainService', () => {
         to: RECEIVER,
         value: 5n,
         nonce: 0,
-        status: 'confirmed',
+        status: 'success',
         confirmations: 2,
         blockNumber: 1n,
         fee: GAS
@@ -533,20 +617,30 @@ describe('BlockchainService', () => {
   describe('waitForTransaction', () => {
     beforeEach(async () => {
       await use({
-        BLOCKCHAIN_NETWORKS: { mock: { driver: 'mock', pollingInterval: 5 } }
+        BLOCKCHAIN_NETWORKS: {
+          mock: { driver: 'mock', pollingInterval: 5 },
+          other: { driver: 'mock', pollingInterval: 5, confirmations: 0 }
+        },
+        BLOCKCHAIN_DEFAULT_NETWORK: 'mock'
       });
     });
 
-    test('returns a transaction that has its confirmations', async () => {
+    test('returns a transaction with its confirmations on top of its block', async () => {
       const { hash } = await service.transfer({ to: RECEIVER, value: 5n });
+
+      // In a block, with no block on top
+      expect(
+        await service.waitForTransaction(hash, { confirmations: 0 })
+      ).toMatchObject({ hash, status: 'success', confirmations: 1 });
+      await expect(
+        service.waitForTransaction(hash, { confirmations: 1, timeout: 20 })
+      ).rejects.toMatchObject({ code: 'BLOCKCHAIN_TRANSACTION_TIMEOUT' });
+
+      app.chain.mine();
 
       expect(
         await service.waitForTransaction(hash, { confirmations: 1 })
-      ).toMatchObject({ hash, status: 'confirmed', confirmations: 1 });
-      // A transaction in a block has one confirmation at least
-      expect(
-        await service.waitForTransaction(hash, { confirmations: 0 })
-      ).toMatchObject({ confirmations: 1 });
+      ).toMatchObject({ hash, status: 'success', confirmations: 2 });
     });
 
     test('waits for the confirmations of the network', async () => {
@@ -558,11 +652,32 @@ describe('BlockchainService', () => {
       try {
         expect(
           await service.waitForTransaction(hash, { network: 'mock' })
-        ).toMatchObject({ status: 'confirmed', confirmations: 3 });
+        ).toMatchObject({ status: 'success', confirmations: 4 });
       } finally {
         clearInterval(mining);
       }
       expect(getTransaction.mock.calls.length).toBeGreaterThan(1);
+    });
+
+    test('waits for a sent transaction on its network', async () => {
+      mockChain('other').setBalance(WALLET, ONE);
+      const sent = await service.transfer(
+        { to: RECEIVER, value: 5n },
+        { network: 'other' }
+      );
+
+      expect(await service.waitForTransaction(sent)).toMatchObject({
+        hash: sent.hash,
+        status: 'success',
+        confirmations: 1
+      });
+      // The network of the options comes first
+      await expect(
+        service.waitForTransaction(sent, { network: 'mock', timeout: 10 })
+      ).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_TRANSACTION_TIMEOUT',
+        details: { network: 'mock', hash: sent.hash }
+      });
     });
 
     test('waits for a transaction the node does not know yet', async () => {
@@ -571,22 +686,31 @@ describe('BlockchainService', () => {
       const { hash } = await service.transfer({ to: RECEIVER, value: 5n });
 
       expect(
-        await service.waitForTransaction(hash, { confirmations: 1 })
+        await service.waitForTransaction(hash, { confirmations: 0 })
       ).toMatchObject({ hash });
       expect(getTransaction).toHaveBeenCalledTimes(2);
     });
 
-    test('throws for a reverted transaction', async () => {
+    test('throws for a reverted transaction, once it is final', async () => {
       app.chain.revertNext();
       const { hash } = await service.transfer({ to: RECEIVER, value: 5n });
 
-      await expect(service.waitForTransaction(hash)).rejects.toMatchObject({
+      // Its block may still be replaced by one it succeeds in
+      await expect(
+        service.waitForTransaction(hash, { confirmations: 1, timeout: 20 })
+      ).rejects.toMatchObject({ code: 'BLOCKCHAIN_TRANSACTION_TIMEOUT' });
+
+      app.chain.mine();
+
+      await expect(
+        service.waitForTransaction(hash, { confirmations: 1 })
+      ).rejects.toMatchObject({
         code: 'BLOCKCHAIN_TRANSACTION_FAILED',
         details: { network: 'mock', hash, status: 'failed' }
       });
     });
 
-    test('throws when the transaction is not confirmed in time', async () => {
+    test('throws when the transaction is not final in time', async () => {
       app.chain.autoMine = false;
       const { hash } = await service.transfer({ to: RECEIVER, value: 5n });
 
@@ -597,6 +721,21 @@ describe('BlockchainService', () => {
         message: expect.stringContaining('within 30 ms'),
         details: { network: 'mock', hash, timeout: 30 }
       });
+    });
+
+    test('waits its whole timeout with a longer polling interval', async () => {
+      await use({
+        BLOCKCHAIN_NETWORKS: { mock: { driver: 'mock', pollingInterval: 60_000 } }
+      });
+      app.chain.autoMine = false;
+      const { hash } = await service.transfer({ to: RECEIVER, value: 5n });
+      const getTransaction = jest.spyOn(driver, 'getTransaction');
+      setTimeout(() => app.chain.mine(), 10);
+
+      expect(
+        await service.waitForTransaction(hash, { confirmations: 0, timeout: 60 })
+      ).toMatchObject({ hash, status: 'success' });
+      expect(getTransaction).toHaveBeenCalledTimes(2);
     });
 
     test('waits no longer than the timeout of the config by default', async () => {
@@ -666,7 +805,7 @@ describe('BlockchainService', () => {
     });
 
     test('sends a token, its amount in the decimals of the token', async () => {
-      registerContract('tkn', { name: 'tkn', abi: 'erc20', address: TOKEN });
+      registerContract({ name: 'tkn', abi: 'erc20', address: TOKEN });
 
       await service.transfer({ to: RECEIVER, value: 10n, token: TOKEN });
       await service.transfer({ to: RECEIVER, amount: '2.5', token: 'tkn' });
@@ -692,7 +831,7 @@ describe('BlockchainService', () => {
         BLOCKCHAIN_DEFAULT_WALLET: 'mock'
       });
       app.chain.setBalance(mockAddress(KEY), ONE);
-      const sendTransaction = jest.spyOn(driver, 'sendTransaction');
+      const signTransaction = jest.spyOn(driver, 'signTransaction');
 
       const sent = await service.transfer(
         { to: RECEIVER, value: 5n },
@@ -706,7 +845,7 @@ describe('BlockchainService', () => {
       );
 
       expect(sent.from).toBe(mockAddress(KEY));
-      expect(sendTransaction).toHaveBeenCalledWith(
+      expect(signTransaction).toHaveBeenCalledWith(
         expect.objectContaining({ address: mockAddress(KEY) }),
         {
           gas: 50_000n,
@@ -721,12 +860,19 @@ describe('BlockchainService', () => {
     });
 
     test('takes either a value or an amount', async () => {
-      await expect(service.transfer({ to: RECEIVER })).rejects.toMatchObject({
+      // What the types refuse, a request may still hold
+      await expect(
+        service.transfer({ to: RECEIVER } as TransferInput)
+      ).rejects.toMatchObject({
         code: 'BLOCKCHAIN_AMOUNT_INVALID',
         details: { amount: '' }
       });
       await expect(
-        service.transfer({ to: RECEIVER, value: 1n, amount: '2' })
+        service.transfer({
+          to: RECEIVER,
+          value: 1n,
+          amount: '2'
+        } as unknown as TransferInput)
       ).rejects.toMatchObject({
         code: 'BLOCKCHAIN_AMOUNT_INVALID',
         details: { amount: '2' }
@@ -765,10 +911,56 @@ describe('BlockchainService', () => {
       );
     });
 
+    test('sends with a nonce the call sets, the next one counted by the network', async () => {
+      const first = await service.transfer(
+        { to: RECEIVER, value: 1n },
+        { nonce: 0 }
+      );
+      const second = await service.transfer({ to: RECEIVER, value: 2n });
+
+      expect([first.nonce, second.nonce]).toEqual([0, 1]);
+      await expect(
+        service.transfer({ to: RECEIVER, value: 1n }, { nonce: 7 })
+      ).rejects.toMatchObject({
+        code: 'BLOCKCHAIN_REQUEST_FAILED',
+        message: expect.stringContaining('Nonce too high')
+      });
+      expect((await service.transfer({ to: RECEIVER, value: 3n })).nonce).toBe(
+        2
+      );
+    });
+
+    test('returns a transfer no node answered the broadcast of as sent', async () => {
+      const unavailable = new BlockchainError(
+        ErrorCode.BlockchainNetworkUnavailable,
+        'No node answered',
+        { network: 'mock' }
+      );
+      app.chain.failNext(unavailable);
+
+      const sent = await service.transfer({ to: RECEIVER, value: 5n });
+
+      expect(sent).toMatchObject({ network: 'mock', nonce: 0, id: undefined });
+      expect(app.chain.transaction(sent.hash)).toBeUndefined();
+      expect(logger.warn).toHaveBeenCalledWith(
+        {
+          err: unavailable,
+          network: 'mock',
+          hash: sent.hash,
+          from: WALLET,
+          nonce: 0
+        },
+        'No node answered the broadcast of a blockchain transaction, which may be sent'
+      );
+      // Signed and kept: sending it again reaches the chain
+      await driver.broadcastTransaction({ hash: sent.hash, raw: sent.hash });
+      expect(app.chain.balance(RECEIVER)).toBe(5n);
+    });
+
     test('refuses more of the native currency than the limit of the wallet', async () => {
       await use({
         BLOCKCHAIN_WALLETS: {
-          mock: { privateKey: MOCK_WALLET_KEY, maxValue: '1.5' }
+          mock: { privateKey: MOCK_WALLET_KEY, maxAmount: '1.5' }
         }
       });
       deploy();
@@ -779,7 +971,7 @@ describe('BlockchainService', () => {
         code: 'BLOCKCHAIN_LIMIT_EXCEEDED',
         message:
           "The transaction sends 1.6, more than the limit of 1.5 of the 'mock' wallet",
-        details: { wallet: 'mock', value: '1.6', limit: '1.5' }
+        details: { wallet: 'mock', amount: '1.6', limit: '1.5' }
       });
       expect(app.chain.balance(RECEIVER)).toBe(0n);
 
@@ -794,7 +986,7 @@ describe('BlockchainService', () => {
       await use({
         BLOCKCHAIN_NETWORKS: { mock: { driver: 'mock', decimals: 2 } },
         BLOCKCHAIN_WALLETS: {
-          mock: { privateKey: MOCK_WALLET_KEY, maxValue: '1' }
+          mock: { privateKey: MOCK_WALLET_KEY, maxAmount: '1' }
         }
       });
 
@@ -802,7 +994,7 @@ describe('BlockchainService', () => {
         service.transfer({ to: RECEIVER, value: 101n })
       ).rejects.toMatchObject({
         code: 'BLOCKCHAIN_LIMIT_EXCEEDED',
-        details: { value: '1.01', limit: '1' }
+        details: { amount: '1.01', limit: '1' }
       });
       await expect(
         service.transfer({ to: RECEIVER, value: 100n })
@@ -816,7 +1008,7 @@ describe('BlockchainService', () => {
       await use({
         BLOCKCHAIN_NETWORKS: { mock: { driver: 'nodecimals' } },
         BLOCKCHAIN_WALLETS: {
-          mock: { privateKey: MOCK_WALLET_KEY, maxValue: '2' }
+          mock: { privateKey: MOCK_WALLET_KEY, maxAmount: '2' }
         }
       });
 
@@ -827,14 +1019,14 @@ describe('BlockchainService', () => {
         service.transfer({ to: RECEIVER, amount: '2.5' })
       ).rejects.toMatchObject({
         code: 'BLOCKCHAIN_LIMIT_EXCEEDED',
-        details: { value: '2.5', limit: '2' }
+        details: { amount: '2.5', limit: '2' }
       });
     });
   });
 
   describe('sendTransaction', () => {
     test('sends a transaction with raw data', async () => {
-      const sendTransaction = jest.spyOn(driver, 'sendTransaction');
+      const signTransaction = jest.spyOn(driver, 'signTransaction');
 
       const sent = await service.sendTransaction(
         { to: RECEIVER, data: '0xabcdef' },
@@ -842,7 +1034,7 @@ describe('BlockchainService', () => {
       );
 
       expect(sent).toMatchObject({ network: 'mock', from: WALLET, nonce: 0 });
-      expect(sendTransaction).toHaveBeenCalledWith(expect.anything(), {
+      expect(signTransaction).toHaveBeenCalledWith(expect.anything(), {
         gas: 30_000n,
         maxFeePerGas: undefined,
         maxPriorityFeePerGas: undefined,
@@ -856,20 +1048,25 @@ describe('BlockchainService', () => {
     test('sends a value with a nonce the call sets', async () => {
       await service.transfer({ to: RECEIVER, value: 1n });
 
-      const sent = await service.sendTransaction({
-        to: RECEIVER,
-        value: 4n,
-        nonce: 7
-      });
+      const sent = await service.sendTransaction(
+        { to: RECEIVER, value: 4n },
+        { nonce: 1 }
+      );
 
-      expect(sent.nonce).toBe(7);
+      expect(sent.nonce).toBe(1);
       expect(app.chain.balance(RECEIVER)).toBe(5n);
+    });
+
+    test('throws for an invalid receiver', async () => {
+      await expect(
+        service.sendTransaction({ to: 'nobody' })
+      ).rejects.toMatchObject({ code: 'BLOCKCHAIN_ADDRESS_INVALID' });
     });
 
     test('checks the value against the limit of the wallet', async () => {
       await use({
         BLOCKCHAIN_WALLETS: {
-          mock: { privateKey: MOCK_WALLET_KEY, maxValue: '1' }
+          mock: { privateKey: MOCK_WALLET_KEY, maxAmount: '1' }
         }
       });
 
@@ -896,7 +1093,7 @@ describe('BlockchainService', () => {
         BLOCKCHAIN_NETWORKS: { other: { driver: 'mock' } },
         BLOCKCHAIN_DEFAULT_NETWORK: 'mock'
       });
-      registerContract('vault', {
+      registerContract({
         name: 'vault',
         abi: [],
         address: VAULT,
@@ -1035,7 +1232,7 @@ describe('BlockchainService', () => {
     beforeEach(() => deploy());
 
     test('sends a transaction calling a function', async () => {
-      const writeContract = jest.spyOn(driver, 'writeContract');
+      const signContractWrite = jest.spyOn(driver, 'signContractWrite');
 
       const sent = await service.writeContract(
         { contract: 'vault', function: 'deposit', args: [2n], value: 10n },
@@ -1047,7 +1244,7 @@ describe('BlockchainService', () => {
         await service.readContract({ contract: 'vault', function: 'total' })
       ).toBe(7n);
       expect(app.chain.balance(VAULT)).toBe(10n);
-      expect(writeContract).toHaveBeenCalledWith(expect.anything(), {
+      expect(signContractWrite).toHaveBeenCalledWith(expect.anything(), {
         gas: 90_000n,
         maxFeePerGas: undefined,
         maxPriorityFeePerGas: undefined,
@@ -1071,10 +1268,28 @@ describe('BlockchainService', () => {
       expect(app.chain.nonce(WALLET)).toBe(0);
     });
 
+    test('sends with a nonce the call sets', async () => {
+      await service.transfer({ to: RECEIVER, value: 1n });
+
+      const sent = await service.writeContract(
+        { contract: 'vault', function: 'deposit', args: [2n] },
+        { nonce: 1 }
+      );
+
+      expect(sent.nonce).toBe(1);
+      expect(app.chain.nonce(WALLET)).toBe(2);
+    });
+
+    test('throws for an unknown contract', async () => {
+      await expect(
+        service.writeContract({ contract: 'missing', function: 'deposit' })
+      ).rejects.toMatchObject({ code: 'BLOCKCHAIN_CONTRACT_UNKNOWN' });
+    });
+
     test('checks the value against the limit of the wallet', async () => {
       await use({
         BLOCKCHAIN_WALLETS: {
-          mock: { privateKey: MOCK_WALLET_KEY, maxValue: '1' }
+          mock: { privateKey: MOCK_WALLET_KEY, maxAmount: '1' }
         }
       });
       deploy();
@@ -1253,23 +1468,26 @@ describe('BlockchainService', () => {
       deploy();
     });
 
-    test('stores a transfer before it is sent, then its hash', async () => {
-      const sendTransaction = jest
-        .spyOn(driver, 'sendTransaction')
-        .mockImplementationOnce(async () => {
-          expect(transactions().one()).toMatchObject({
-            status: 'pending',
-            nonce: 0
-          });
-          return '0xhash';
+    test('stores a signed transfer with its hash before it is sent', async () => {
+      const broadcast = jest.spyOn(driver, 'broadcastTransaction');
+      broadcast.mockImplementationOnce(async ({ hash }) => {
+        expect(transactions().one()).toMatchObject({
+          status: 'pending',
+          nonce: 0,
+          hash
         });
+        expect(transactions().one()).not.toHaveProperty('submittedAt');
+      });
 
       const sent = await service.transfer(
         { to: RECEIVER, value: 5n },
         { reference: 'payout', metadata: { payoutId: 'p1', amount: 5 } }
       );
 
-      expect(sendTransaction).toHaveBeenCalled();
+      expect(broadcast).toHaveBeenCalledWith({
+        hash: sent.hash,
+        raw: expect.any(String)
+      });
       expect(transactions().rows).toHaveLength(1);
       expect(transactions().one()).toMatchObject({
         id: sent.id,
@@ -1280,7 +1498,7 @@ describe('BlockchainService', () => {
         value: '5',
         nonce: 0,
         status: 'submitted',
-        hash: '0xhash',
+        hash: sent.hash,
         reference: 'payout',
         metadata: { payoutId: 'p1', amount: 5 },
         submittedAt: expect.any(Date)
@@ -1322,7 +1540,7 @@ describe('BlockchainService', () => {
       expect(transactions().one({ id: raw.id })).not.toHaveProperty('token');
     });
 
-    test('marks a transaction the network rejected as failed', async () => {
+    test('marks a transaction a node refused as failed', async () => {
       app.chain.failNext(new Error('nonce too low'));
 
       await expect(
@@ -1332,10 +1550,96 @@ describe('BlockchainService', () => {
       expect(transactions().one()).toMatchObject({
         status: 'failed',
         notifiedStatus: 'failed',
+        hash: expect.stringMatching(/^0x[0-9a-f]{64}$/),
         lastError: 'nonce too low',
         finalizedAt: expect.any(Date)
       });
-      expect(transactions().one()).not.toHaveProperty('hash');
+      // Its nonce is the one of the next transaction
+      expect((await service.transfer({ to: RECEIVER, value: 5n })).nonce).toBe(
+        0
+      );
+    });
+
+    test.each([
+      ['a node refusing it with a blockchain error', 'BlockchainRequestFailed'],
+      ['a wallet that cannot pay', 'BlockchainInsufficientFunds']
+    ] as const)('marks a transaction of %s as failed', async (_name, code) => {
+      const refused = new BlockchainError(ErrorCode[code], 'refused', {
+        network: 'mock'
+      });
+      app.chain.failNext(refused);
+
+      await expect(service.transfer({ to: RECEIVER, value: 5n })).rejects.toBe(
+        refused
+      );
+
+      expect(transactions().one()).toMatchObject({
+        status: 'failed',
+        lastError: 'refused'
+      });
+    });
+
+    test('keeps a transaction no node answered the broadcast of as pending', async () => {
+      app.chain.failNext(
+        new BlockchainError(
+          ErrorCode.BlockchainNetworkUnavailable,
+          'No node answered',
+          { network: 'mock' }
+        )
+      );
+
+      const sent = await service.transfer({ to: RECEIVER, value: 5n });
+
+      expect(sent).toMatchObject({
+        hash: expect.stringMatching(/^0x[0-9a-f]{64}$/),
+        nonce: 0,
+        id: transactions().one()!.id
+      });
+      expect(transactions().one()).toMatchObject({
+        status: 'pending',
+        hash: sent.hash,
+        lastError: 'No node answered'
+      });
+      expect(transactions().one()).not.toHaveProperty('finalizedAt');
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ network: 'mock', hash: sent.hash, nonce: 0 }),
+        'No node answered the broadcast of a blockchain transaction, which may be sent'
+      );
+    });
+
+    test('returns a transaction no node answered whose error cannot be stored', async () => {
+      app.chain.failNext(
+        new BlockchainError(
+          ErrorCode.BlockchainNetworkUnavailable,
+          'No node answered',
+          { network: 'mock' }
+        )
+      );
+      transactions().failures.updateMany = new Error('database down');
+
+      const sent = await service.transfer({ to: RECEIVER, value: 5n });
+
+      expect(transactions().one()).toMatchObject({
+        id: sent.id,
+        status: 'pending'
+      });
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ id: sent.id, hash: sent.hash }),
+        'Storing the broadcast of a blockchain transaction failed'
+      );
+    });
+
+    test('stores nothing for a transaction that cannot be signed', async () => {
+      await expect(
+        service.writeContract({
+          contract: 'vault',
+          function: 'deposit',
+          args: [0n]
+        })
+      ).rejects.toMatchObject({ code: 'BLOCKCHAIN_CONTRACT_REVERTED' });
+
+      expect(transactions().rows).toEqual([]);
+      expect(app.chain.nonce(WALLET)).toBe(0);
     });
 
     test('stores nothing for a transaction that is not sent', async () => {
@@ -1362,7 +1666,7 @@ describe('BlockchainService', () => {
       );
     });
 
-    test('returns a sent transaction whose hash cannot be stored', async () => {
+    test('returns a sent transaction whose broadcast cannot be stored', async () => {
       transactions().failures.updateMany = new Error('database down');
 
       const sent = await service.transfer({ to: RECEIVER, value: 5n });
@@ -1370,11 +1674,12 @@ describe('BlockchainService', () => {
       expect(app.chain.transaction(sent.hash)).toBeDefined();
       expect(transactions().one()).toMatchObject({
         id: sent.id,
-        status: 'pending'
+        status: 'pending',
+        hash: sent.hash
       });
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ id: sent.id, hash: sent.hash }),
-        'Storing the hash of a sent blockchain transaction failed'
+        'Storing the broadcast of a blockchain transaction failed'
       );
     });
 
@@ -1388,7 +1693,7 @@ describe('BlockchainService', () => {
 
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ id: transactions().one()!.id }),
-        'Storing the rejection of a blockchain transaction failed'
+        'Storing the broadcast of a blockchain transaction failed'
       );
     });
 

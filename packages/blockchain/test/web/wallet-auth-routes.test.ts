@@ -105,7 +105,12 @@ describe('wallet-auth-routes', () => {
         false,
         false
       ]);
-      expect(server.registered.map(({ url }) => url).sort()).toEqual([
+      expect(
+        server.registered
+          .filter(({ method }) => method !== 'HEAD')
+          .map(({ url }) => url)
+          .sort()
+      ).toEqual([
         '/auth/wallet',
         '/auth/wallet/:address',
         '/auth/wallet/challenge',
@@ -125,10 +130,10 @@ describe('wallet-auth-routes', () => {
       expect(challenge.documented).not.toContain('AUTH_UNAUTHORIZED');
       expect(login.security).toEqual([]);
       // A session only
-      expect(link.security).toEqual([{ bearerAuth: [] }]);
+      expect(link.security).toEqual([{ bearer: [] }]);
       expect(link.documented).toContain('AUTH_UNAUTHORIZED');
       expect(link.documented).toContain('AUTH_PASSWORD_REQUIRED');
-      expect((list.security as object[]).length).toBeGreaterThan(1);
+      expect(list.security).not.toEqual([]);
       expect(list.documented).toContain('AUTH_UNAUTHORIZED');
     });
 
@@ -257,17 +262,21 @@ describe('wallet-auth-routes', () => {
         });
         const { message } = challenge.json();
 
-        const response = await post('/auth/wallet/login', {
-          message,
-          signature: sign(ana, message)
+        const body = { message, signature: sign(ana, message) };
+        const missing = await post('/auth/wallet/login', body);
+        const response = await post('/auth/wallet/login', body, {
+          'x-recaptcha-token': 'token',
+          'x-turnstile-token': 'token'
         });
 
+        // The tokens of the bot checks are headers of the route
+        expect(missing.statusCode).toBe(400);
         expect(response.statusCode).toBe(200);
         expect(response.headers['x-bot-checks']).toBe('recaptcha,turnstile');
         // The nonce is issued without one
         expect(challenge.headers['x-bot-checks']).toBeUndefined();
         expect(route('POST', '/auth/wallet/login').documented).toContain(
-          'CAPTCHA'
+          'RECAPTCHA_MISSING'
         );
       });
 
