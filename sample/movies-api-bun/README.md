@@ -27,6 +27,7 @@ Server-Sent Events, and the live commentary of a curator streamed to every viewe
 | A scheduled job and its on-demand route (trending scores)                         | [`features/trending/`](src/features/trending/trending-job.ts)                              |
 | A custom public route returning resource models (similar movies)                  | [`features/catalog/similar-movies-route.ts`](src/features/catalog/similar-movies-route.ts) |
 | OAuth2 sign-up (GitHub, Google) with `registrationData` and the provider avatar   | [`resources/user/service.ts`](src/resources/user/service.ts)                               |
+| Sign-in with a wallet (EIP-4361): a new wallet signs up, a member links one       | [`appweaver.json`](appweaver.json), [`test/e2e/`](test/e2e/wallet-sign-in.test.ts)         |
 | OpenAPI export and a generated typed client with an example script                | [`client/`](client/example.ts)                                                             |
 | A live chat of a movie page: public channels, a member action with a result       | [`features/live-chat/`](src/features/live-chat/chat-actions.ts)                            |
 | A fire-and-forget action (the typing indicator)                                   | [`features/live-chat/chat-actions.ts`](src/features/live-chat/chat-actions.ts)             |
@@ -67,6 +68,59 @@ SECURITY_OAUTH2_GITHUB_CLIENT_SECRET=...
 Then open `http://localhost:5005/auth/login/github?redirectToUrl=http://localhost:3000` in a browser. A new member
 gets the `Member` role and their provider name as the display name. The provider avatar is downloaded on Node only:
 Bun cannot pin the connection to the address checked against the private ranges, so `avatarFile` stays empty here.
+
+### Signing in with a wallet
+
+A member also signs in with an Ethereum wallet (MetaMask, Rabby, a hardware wallet), without a password: the
+`blockchain.auth` section of [`appweaver.json`](appweaver.json) enables the wallet sign-in of `@appweaver/blockchain`
+(Sign-In with Ethereum, EIP-4361). The API issues a message with a nonce, the wallet signs it, and the signature proves
+the ownership of the address. It needs no node and no key of a provider: the signature of a key is verified in the
+process (`contractWallets` is off, a smart contract wallet would be asked on the chain), and nothing is ever sent to a
+chain.
+
+```bash
+# The message to sign, written for the address, valid 5 minutes and used once
+curl -s localhost:5005/auth/wallet/challenge -H 'content-type: application/json' \
+  -d '{"address":"0x52908400098527886E0F7030069857D2E4169EE7"}' | jq -r .message
+
+# Signed by the wallet, it is exchanged for the tokens of any sign-in
+curl -s localhost:5005/auth/wallet/login -H 'content-type: application/json' \
+  -d '{"message":"<message>","signature":"0x..."}' | jq
+```
+
+On a page, served from one of `blockchain.auth.origins` (the API itself and `http://localhost:3000`), the wallet of the
+browser signs it:
+
+```js
+const api = (path, body) =>
+  fetch(`http://localhost:5005/auth/wallet/${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  }).then((response) => response.json());
+
+const [address] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+const { message } = await api('challenge', { address });
+// personal_sign takes the bytes of the message as hex
+const hex = [...new TextEncoder().encode(message)]
+  .map((byte) => byte.toString(16).padStart(2, '0'))
+  .join('');
+const signature = await window.ethereum.request({
+  method: 'personal_sign',
+  params: [`0x${hex}`, address]
+});
+const { accessToken } = await api('login', { message, signature });
+```
+
+A wallet the API has not seen signs up (`registrationEnabled`): it gets the `Member` role, its shortened address as
+the display name (`0x5290…9ee7`, see [`resources/user/service.ts`](src/resources/user/service.ts)) and a placeholder
+email address that receives no mail. A member who signed up another way links a wallet while signed in, with
+`POST /auth/wallet/link/challenge` and `POST /auth/wallet/link`, which also takes the `password` of a member who has
+one, and then signs in with either. `GET /auth/wallet` lists the linked wallets, `DELETE /auth/wallet/<address>`
+unlinks one. The generated client has them as `postAuthWalletChallenge`, `postAuthWalletLogin` and so on.
+
+The end-to-end tests ([`wallet-sign-in.test.ts`](test/e2e/wallet-sign-in.test.ts)) run on the built-in `mock` network
+of the test environment, where `mockAddress` is a wallet and `mockSignature` its signature.
 
 ## Try it out
 

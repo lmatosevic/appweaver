@@ -39,6 +39,268 @@ export type paths = routeErrors & {
     patch?: never;
     trace?: never;
   };
+  '/auth/wallet/challenge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': WalletChallengeRequest;
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': WalletChallengeResponse;
+          };
+        };
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['BlockchainSignatureInvalidError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/wallet/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': WalletLoginRequest;
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': AuthenticationResponse;
+          };
+        };
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['UnauthorizedError_491d44'];
+        404: components['responses']['BlockchainWalletNotLinkedError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/wallet/link/challenge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': WalletChallengeRequest;
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': WalletChallengeResponse;
+          };
+        };
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['UnauthorizedError_e46a23'];
+        403: components['responses']['ForbiddenError_4e336d'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/wallet/link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': WalletLinkRequest;
+        };
+      };
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': LinkedWallet;
+          };
+        };
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['UnauthorizedError_cccb5f'];
+        403: components['responses']['ForbiddenError_4e336d'];
+        409: components['responses']['BlockchainWalletLinkedError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/wallet/{address}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          address: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        204: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        400: components['responses']['BadRequestError_a06dd6'];
+        401: components['responses']['UnauthorizedError_e72428'];
+        403: components['responses']['ForbiddenError_4e336d'];
+        404: components['responses']['BlockchainWalletNotLinkedError'];
+        409: components['responses']['BlockchainWalletRequiredError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/wallet': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': LinkedWallet[];
+          };
+        };
+        400: components['responses']['BadRequestError_a06dd6'];
+        401: components['responses']['UnauthorizedError_e72428'];
+        403: components['responses']['ForbiddenError_4e336d'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/movies/{id}/similar': {
     parameters: {
       query?: never;
@@ -130,107 +392,113 @@ export type paths = routeErrors & {
 export type webhooks = Record<string, never>;
 export type components = {
   schemas: {
-    'def-238': AggregateDateOperators;
-    'def-237': AggregateNumericOperators;
-    'def-181': AuthenticationResponse;
-    'def-184': ChangePasswordRequest;
+    'def-260': AggregateDateOperators;
+    'def-259': AggregateNumericOperators;
+    'def-196': AuthenticationResponse;
+    'def-199': ChangePasswordRequest;
+    'def-240': ConnectedAccountQueryFilter;
     'def-4': CreditCreate;
     'def-2': CreditMultiple;
-    'def-213': CreditQueryFilter;
-    'def-252': CreditQueryRequest;
-    'def-251': CreditQueryResponse;
-    'def-225': CreditQuerySort;
+    'def-233': CreditQueryFilter;
+    'def-275': CreditQueryRequest;
+    'def-274': CreditQueryResponse;
+    'def-246': CreditQuerySort;
     'def-6': CreditReplace;
     'def-1': CreditSingle;
     'def-5': CreditUpdate;
-    'def-224': FileQueryFilter;
-    'def-236': FileQuerySort;
-    'def-166': FileSingle;
+    'def-245': FileQueryFilter;
+    'def-258': FileQuerySort;
+    'def-181': FileSingle;
     'def-19': GenreCreate;
     'def-17': GenreMultiple;
-    'def-214': GenreQueryFilter;
-    'def-257': GenreQueryRequest;
-    'def-256': GenreQueryResponse;
-    'def-226': GenreQuerySort;
+    'def-234': GenreQueryFilter;
+    'def-280': GenreQueryRequest;
+    'def-279': GenreQueryResponse;
+    'def-247': GenreQuerySort;
     'def-22': GenreRelationCreate;
     'def-21': GenreReplace;
     'def-16': GenreSingle;
     'def-20': GenreUpdate;
-    'def-210': HealthCheckResponse;
-    'def-209': HealthCheckResult;
-    'def-186': HealthReadyResponse;
-    'def-208': InfoResponse;
-    'def-182': LoginRequest;
-    'def-183': LogoutResponse;
-    'def-264': MovieAggregateRequest;
-    'def-263': MovieAggregateResponse;
-    'def-241': MovieAggregateSelect;
+    'def-230': HealthCheckResponse;
+    'def-229': HealthCheckResult;
+    'def-201': HealthReadyResponse;
+    'def-223': InfoResponse;
+    'def-226': LinkedWallet;
+    'def-197': LoginRequest;
+    'def-198': LogoutResponse;
+    'def-287': MovieAggregateRequest;
+    'def-286': MovieAggregateResponse;
+    'def-263': MovieAggregateSelect;
     'def-34': MovieCreate;
-    'def-265': MovieExportRequest;
+    'def-288': MovieExportRequest;
     'def-43': MovieFileDelete;
     'def-41': MovieFiles;
     'def-42': MovieFileUpload;
     'def-32': MovieMultiple;
-    'def-215': MovieQueryFilter;
-    'def-262': MovieQueryRequest;
-    'def-261': MovieQueryResponse;
-    'def-227': MovieQuerySort;
+    'def-235': MovieQueryFilter;
+    'def-285': MovieQueryRequest;
+    'def-284': MovieQueryResponse;
+    'def-248': MovieQuerySort;
     'def-36': MovieReplace;
     'def-31': MovieSingle;
     'def-35': MovieUpdate;
-    'def-222': PermissionQueryFilter;
-    'def-136': PermissionSingle;
+    'def-243': PermissionQueryFilter;
+    'def-151': PermissionSingle;
     'def-49': PersonCreate;
-    'def-270': PersonExportRequest;
+    'def-293': PersonExportRequest;
     'def-58': PersonFileDelete;
     'def-56': PersonFiles;
     'def-57': PersonFileUpload;
     'def-47': PersonMultiple;
-    'def-216': PersonQueryFilter;
-    'def-267': PersonQueryRequest;
-    'def-266': PersonQueryResponse;
-    'def-228': PersonQuerySort;
+    'def-236': PersonQueryFilter;
+    'def-290': PersonQueryRequest;
+    'def-289': PersonQueryResponse;
+    'def-249': PersonQuerySort;
     'def-51': PersonReplace;
     'def-46': PersonSingle;
     'def-50': PersonUpdate;
-    'def-180': ProblemDetails;
-    'def-211': QueryCondition;
-    'def-274': ReviewAggregateRequest;
-    'def-273': ReviewAggregateResponse;
-    'def-243': ReviewAggregateSelect;
+    'def-195': ProblemDetails;
+    'def-231': QueryCondition;
+    'def-297': ReviewAggregateRequest;
+    'def-296': ReviewAggregateResponse;
+    'def-265': ReviewAggregateSelect;
     'def-64': ReviewCreate;
-    'def-275': ReviewExportRequest;
+    'def-298': ReviewExportRequest;
     'def-62': ReviewMultiple;
-    'def-217': ReviewQueryFilter;
-    'def-272': ReviewQueryRequest;
-    'def-271': ReviewQueryResponse;
-    'def-229': ReviewQuerySort;
+    'def-237': ReviewQueryFilter;
+    'def-295': ReviewQueryRequest;
+    'def-294': ReviewQueryResponse;
+    'def-250': ReviewQuerySort;
     'def-66': ReviewReplace;
     'def-61': ReviewSingle;
     'def-65': ReviewUpdate;
-    'def-221': RoleQueryFilter;
-    'def-121': RoleSingle;
-    'def-279': UserAggregateRequest;
-    'def-278': UserAggregateResponse;
-    'def-244': UserAggregateSelect;
+    'def-242': RoleQueryFilter;
+    'def-136': RoleSingle;
+    'def-302': UserAggregateRequest;
+    'def-301': UserAggregateResponse;
+    'def-266': UserAggregateSelect;
     'def-79': UserCreate;
     'def-88': UserFileDelete;
     'def-86': UserFiles;
     'def-87': UserFileUpload;
     'def-77': UserMultiple;
-    'def-218': UserQueryFilter;
-    'def-277': UserQueryRequest;
-    'def-276': UserQueryResponse;
-    'def-230': UserQuerySort;
+    'def-238': UserQueryFilter;
+    'def-300': UserQueryRequest;
+    'def-299': UserQueryResponse;
+    'def-251': UserQuerySort;
     'def-81': UserReplace;
     'def-76': UserSingle;
     'def-80': UserUpdate;
+    'def-224': WalletChallengeRequest;
+    'def-225': WalletChallengeResponse;
+    'def-228': WalletLinkRequest;
+    'def-227': WalletLoginRequest;
     'def-94': WatchlistEntryCreate;
     'def-92': WatchlistEntryMultiple;
-    'def-219': WatchlistEntryQueryFilter;
-    'def-282': WatchlistEntryQueryRequest;
-    'def-281': WatchlistEntryQueryResponse;
-    'def-231': WatchlistEntryQuerySort;
+    'def-239': WatchlistEntryQueryFilter;
+    'def-305': WatchlistEntryQueryRequest;
+    'def-304': WatchlistEntryQueryResponse;
+    'def-252': WatchlistEntryQuerySort;
     'def-96': WatchlistEntryReplace;
     'def-91': WatchlistEntrySingle;
     'def-95': WatchlistEntryUpdate;
@@ -315,6 +583,124 @@ export type components = {
       content: {
         'application/problem+json': ProblemDetails & {
           code: 'RESOURCE_NOT_FOUND';
+        };
+      };
+    };
+    BadRequestError_7de44f: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code:
+            | 'BLOCKCHAIN_ADDRESS_INVALID'
+            | 'MALFORMED_REQUEST'
+            | 'VALIDATION_FAILED';
+        };
+      };
+    };
+    BlockchainSignatureInvalidError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'BLOCKCHAIN_SIGNATURE_INVALID';
+        };
+      };
+    };
+    BlockchainRequestFailedError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'BLOCKCHAIN_REQUEST_FAILED';
+        };
+      };
+    };
+    ServiceUnavailableError_bc5b0b: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code:
+            | 'BLOCKCHAIN_NETWORK_UNAVAILABLE'
+            | 'MEMORY_UNAVAILABLE'
+            | 'REQUEST_TIMEOUT';
+        };
+      };
+    };
+    UnauthorizedError_491d44: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'AUTH_INVALID_CREDENTIALS' | 'BLOCKCHAIN_SIGNATURE_INVALID';
+        };
+      };
+    };
+    BlockchainWalletNotLinkedError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'BLOCKCHAIN_WALLET_NOT_LINKED';
+        };
+      };
+    };
+    UnauthorizedError_e46a23: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code:
+            | 'AUTH_INVALID_HEADER'
+            | 'AUTH_INVALID_TOKEN'
+            | 'AUTH_TOKEN_EXPIRED'
+            | 'AUTH_UNAUTHORIZED'
+            | 'BLOCKCHAIN_SIGNATURE_INVALID';
+        };
+      };
+    };
+    UnauthorizedError_cccb5f: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code:
+            | 'AUTH_INVALID_CREDENTIALS'
+            | 'AUTH_INVALID_HEADER'
+            | 'AUTH_INVALID_TOKEN'
+            | 'AUTH_PASSWORD_REQUIRED'
+            | 'AUTH_TOKEN_EXPIRED'
+            | 'AUTH_UNAUTHORIZED'
+            | 'BLOCKCHAIN_SIGNATURE_INVALID';
+        };
+      };
+    };
+    BlockchainWalletLinkedError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'BLOCKCHAIN_WALLET_LINKED';
+        };
+      };
+    };
+    BlockchainWalletRequiredError: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': ProblemDetails & {
+          code: 'BLOCKCHAIN_WALLET_REQUIRED';
         };
       };
     };
@@ -456,6 +842,7 @@ export const ErrorCode = {
   LocaleLoadFailed: 'LOCALE_LOAD_FAILED',
   LockNotAcquired: 'LOCK_NOT_ACQUIRED',
   MemoryUnavailable: 'MEMORY_UNAVAILABLE',
+  MemoryValueInvalid: 'MEMORY_VALUE_INVALID',
   TimeSeriesNotEnabled: 'TIMESERIES_NOT_ENABLED',
   TimeSeriesInvalidField: 'TIMESERIES_INVALID_FIELD',
   TimeSeriesInvalidValue: 'TIMESERIES_INVALID_VALUE',
@@ -501,6 +888,41 @@ export const ErrorCode = {
   McpInputInvalid: 'MCP_INPUT_INVALID',
   McpResultTooLarge: 'MCP_RESULT_TOO_LARGE',
   McpRateLimited: 'MCP_RATE_LIMITED',
+  PaymentGatewayUnknown: 'PAYMENT_GATEWAY_UNKNOWN',
+  PaymentGatewayFailed: 'PAYMENT_GATEWAY_FAILED',
+  PaymentGatewayUnavailable: 'PAYMENT_GATEWAY_UNAVAILABLE',
+  PaymentRequestInvalid: 'PAYMENT_REQUEST_INVALID',
+  PaymentCapabilityUnsupported: 'PAYMENT_CAPABILITY_UNSUPPORTED',
+  PaymentDeclined: 'PAYMENT_DECLINED',
+  PaymentNotFound: 'PAYMENT_NOT_FOUND',
+  PaymentInvalidState: 'PAYMENT_INVALID_STATE',
+  PaymentAmountInvalid: 'PAYMENT_AMOUNT_INVALID',
+  PaymentCurrencyUnsupported: 'PAYMENT_CURRENCY_UNSUPPORTED',
+  PaymentRefundExceeded: 'PAYMENT_REFUND_EXCEEDED',
+  PaymentMethodNotFound: 'PAYMENT_METHOD_NOT_FOUND',
+  PaymentPlanUnknown: 'PAYMENT_PLAN_UNKNOWN',
+  PaymentSubscriptionNotFound: 'PAYMENT_SUBSCRIPTION_NOT_FOUND',
+  PaymentSubscriptionsDisabled: 'PAYMENT_SUBSCRIPTIONS_DISABLED',
+  PaymentWebhookInvalid: 'PAYMENT_WEBHOOK_INVALID',
+  BlockchainNetworkUnknown: 'BLOCKCHAIN_NETWORK_UNKNOWN',
+  BlockchainWalletUnknown: 'BLOCKCHAIN_WALLET_UNKNOWN',
+  BlockchainContractUnknown: 'BLOCKCHAIN_CONTRACT_UNKNOWN',
+  BlockchainCapabilityUnsupported: 'BLOCKCHAIN_CAPABILITY_UNSUPPORTED',
+  BlockchainRequestInvalid: 'BLOCKCHAIN_REQUEST_INVALID',
+  BlockchainAddressInvalid: 'BLOCKCHAIN_ADDRESS_INVALID',
+  BlockchainAmountInvalid: 'BLOCKCHAIN_AMOUNT_INVALID',
+  BlockchainRequestFailed: 'BLOCKCHAIN_REQUEST_FAILED',
+  BlockchainNetworkUnavailable: 'BLOCKCHAIN_NETWORK_UNAVAILABLE',
+  BlockchainInsufficientFunds: 'BLOCKCHAIN_INSUFFICIENT_FUNDS',
+  BlockchainContractReverted: 'BLOCKCHAIN_CONTRACT_REVERTED',
+  BlockchainLimitExceeded: 'BLOCKCHAIN_LIMIT_EXCEEDED',
+  BlockchainTransactionNotFound: 'BLOCKCHAIN_TRANSACTION_NOT_FOUND',
+  BlockchainTransactionFailed: 'BLOCKCHAIN_TRANSACTION_FAILED',
+  BlockchainTransactionTimeout: 'BLOCKCHAIN_TRANSACTION_TIMEOUT',
+  BlockchainSignatureInvalid: 'BLOCKCHAIN_SIGNATURE_INVALID',
+  BlockchainWalletNotLinked: 'BLOCKCHAIN_WALLET_NOT_LINKED',
+  BlockchainWalletLinked: 'BLOCKCHAIN_WALLET_LINKED',
+  BlockchainWalletRequired: 'BLOCKCHAIN_WALLET_REQUIRED',
   AlreadyReviewed: 'ALREADY_REVIEWED',
   AlreadyOnWatchlist: 'ALREADY_ON_WATCHLIST'
 } as const;
@@ -594,6 +1016,30 @@ export type AuthenticationResponse = {
 export type ChangePasswordRequest = {
   currentPassword: string;
   newPassword: string;
+};
+
+export type ConnectedAccountQueryFilter = {
+  _and?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  _or?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  _not?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  _nor?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  _some?: ConnectedAccountQueryFilter;
+  _every?: ConnectedAccountQueryFilter;
+  _none?: ConnectedAccountQueryFilter;
+  _exists?: boolean;
+  searchText?: string;
+  id?: QueryFilterValue;
+  updatedAt?: QueryFilterValue;
+  createdAt?: QueryFilterValue;
+  provider?: QueryFilterValue;
+  providerAccountId?: QueryFilterValue;
+  scope?: QueryFilterValue;
+  lastLoginAt?: QueryFilterValue;
+  user?:
+    | QueryFilterScalar
+    | QueryFilterScalar[]
+    | UserQueryFilter
+    | UserQueryFilter[];
 };
 
 export type CreditCreate = {
@@ -830,6 +1276,7 @@ export type HealthCheckResponse = {
     storage: HealthCheckResult;
     queue: HealthCheckResult;
     database: HealthCheckResult;
+    blockchain: HealthCheckResult;
   };
 };
 
@@ -845,6 +1292,13 @@ export type HealthReadyResponse = {
 export type InfoResponse = {
   name: string;
   version: string;
+};
+
+export type LinkedWallet = {
+  address: string;
+  linkedAt: string;
+  lastLoginAt: string;
+  chainId?: number;
 };
 
 export type LoginRequest = {
@@ -1498,6 +1952,11 @@ export type UserQueryFilter = {
     | QueryFilterScalar[]
     | RoleQueryFilter
     | RoleQueryFilter[];
+  connectedAccounts?:
+    | QueryFilterScalar
+    | QueryFilterScalar[]
+    | ConnectedAccountQueryFilter
+    | ConnectedAccountQueryFilter[];
   avatar?:
     | QueryFilterScalar
     | QueryFilterScalar[]
@@ -1542,6 +2001,8 @@ export type UserQuerySort = {
   watchlistCount?: SortDirection;
   roles?: SortDirection;
   rolesCount?: SortDirection;
+  connectedAccounts?: SortDirection;
+  connectedAccountsCount?: SortDirection;
   avatar?: FileQuerySort;
 };
 
@@ -1579,6 +2040,31 @@ export type UserSingle = {
 };
 
 export type UserUpdate = Partial<UserCreate>;
+
+export type WalletChallengeRequest = {
+  address?: string;
+  chainId?: number;
+};
+
+export type WalletChallengeResponse = {
+  nonce: string;
+  expiresAt: string;
+  chainId: number;
+  statement: string;
+  message?: string;
+};
+
+export type WalletLinkRequest = {
+  message: string;
+  signature: string;
+  password?: string;
+};
+
+export type WalletLoginRequest = {
+  message: string;
+  signature: string;
+  deviceToken?: string;
+};
 
 export type WatchlistEntryCreate = {
   status?: WatchlistEntryStatus;
@@ -1966,7 +2452,9 @@ export type RouteErrors3 =
   | 'AUTH_TOKEN_EXPIRED'
   | 'AUTH_UNAUTHORIZED'
   | 'INTERNAL_ERROR'
+  | 'LOCK_NOT_ACQUIRED'
   | 'MALFORMED_REQUEST'
+  | 'MEMORY_UNAVAILABLE'
   | 'RATE_LIMITED'
   | 'REQUEST_TIMEOUT'
   | 'VALIDATION_FAILED';

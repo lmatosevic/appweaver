@@ -299,6 +299,7 @@ export type UserWhereInput = {
   reviews?: Prisma.ReviewListRelationFilter
   watchlist?: Prisma.WatchlistEntryListRelationFilter
   roles?: Prisma.RoleListRelationFilter
+  connectedAccounts?: Prisma.ConnectedAccountListRelationFilter
   avatar?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdCredits?: Prisma.CreditListRelationFilter
   createdGenres?: Prisma.GenreListRelationFilter
@@ -332,6 +333,7 @@ export type UserOrderByWithRelationInput = {
   reviews?: Prisma.ReviewOrderByRelationAggregateInput
   watchlist?: Prisma.WatchlistEntryOrderByRelationAggregateInput
   roles?: Prisma.RoleOrderByRelationAggregateInput
+  connectedAccounts?: Prisma.ConnectedAccountOrderByRelationAggregateInput
   avatar?: Prisma.FileOrderByWithRelationInput
   createdCredits?: Prisma.CreditOrderByRelationAggregateInput
   createdGenres?: Prisma.GenreOrderByRelationAggregateInput
@@ -368,6 +370,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   reviews?: Prisma.ReviewListRelationFilter
   watchlist?: Prisma.WatchlistEntryListRelationFilter
   roles?: Prisma.RoleListRelationFilter
+  connectedAccounts?: Prisma.ConnectedAccountListRelationFilter
   avatar?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdCredits?: Prisma.CreditListRelationFilter
   createdGenres?: Prisma.GenreListRelationFilter
@@ -440,6 +443,7 @@ export type UserCreateInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -473,6 +477,7 @@ export type UserUncheckedCreateInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -501,6 +506,7 @@ export type UserUpdateInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -534,6 +540,7 @@ export type UserUncheckedUpdateInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -671,6 +678,11 @@ export type UserSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
   avatarId?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
+}
+
+export type UserScalarRelationFilter = {
+  is?: Prisma.UserWhereInput
+  isNot?: Prisma.UserWhereInput
 }
 
 export type UserCreateNestedOneWithoutCreatedCreditsInput = {
@@ -859,6 +871,20 @@ export type UserUpdateOneWithoutCreatedWatchlistEntriesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutCreatedWatchlistEntriesInput, Prisma.UserUpdateWithoutCreatedWatchlistEntriesInput>, Prisma.UserUncheckedUpdateWithoutCreatedWatchlistEntriesInput>
 }
 
+export type UserCreateNestedOneWithoutConnectedAccountsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutConnectedAccountsInput, Prisma.UserUncheckedCreateWithoutConnectedAccountsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutConnectedAccountsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutConnectedAccountsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutConnectedAccountsInput, Prisma.UserUncheckedCreateWithoutConnectedAccountsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutConnectedAccountsInput
+  upsert?: Prisma.UserUpsertWithoutConnectedAccountsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutConnectedAccountsInput, Prisma.UserUpdateWithoutConnectedAccountsInput>, Prisma.UserUncheckedUpdateWithoutConnectedAccountsInput>
+}
+
 export type UserCreateNestedManyWithoutRolesInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutRolesInput, Prisma.UserUncheckedCreateWithoutRolesInput> | Prisma.UserCreateWithoutRolesInput[] | Prisma.UserUncheckedCreateWithoutRolesInput[]
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutRolesInput | Prisma.UserCreateOrConnectWithoutRolesInput[]
@@ -1018,6 +1044,7 @@ export type UserCreateWithoutCreatedCreditsInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieCreateNestedManyWithoutCreatedByInput
@@ -1050,6 +1077,7 @@ export type UserUncheckedCreateWithoutCreatedCreditsInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
   createdPeople?: Prisma.PersonUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1093,6 +1121,7 @@ export type UserUpdateWithoutCreatedCreditsInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUpdateManyWithoutCreatedByNestedInput
@@ -1125,6 +1154,7 @@ export type UserUncheckedUpdateWithoutCreatedCreditsInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPeople?: Prisma.PersonUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1152,6 +1182,7 @@ export type UserCreateWithoutCreatedGenresInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieCreateNestedManyWithoutCreatedByInput
@@ -1184,6 +1215,7 @@ export type UserUncheckedCreateWithoutCreatedGenresInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
   createdPeople?: Prisma.PersonUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1227,6 +1259,7 @@ export type UserUpdateWithoutCreatedGenresInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUpdateManyWithoutCreatedByNestedInput
@@ -1259,6 +1292,7 @@ export type UserUncheckedUpdateWithoutCreatedGenresInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPeople?: Prisma.PersonUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1286,6 +1320,7 @@ export type UserCreateWithoutCreatedMoviesInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -1318,6 +1353,7 @@ export type UserUncheckedCreateWithoutCreatedMoviesInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdPeople?: Prisma.PersonUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1361,6 +1397,7 @@ export type UserUpdateWithoutCreatedMoviesInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -1393,6 +1430,7 @@ export type UserUncheckedUpdateWithoutCreatedMoviesInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPeople?: Prisma.PersonUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1420,6 +1458,7 @@ export type UserCreateWithoutCreatedPeopleInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -1452,6 +1491,7 @@ export type UserUncheckedCreateWithoutCreatedPeopleInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1495,6 +1535,7 @@ export type UserUpdateWithoutCreatedPeopleInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -1527,6 +1568,7 @@ export type UserUncheckedUpdateWithoutCreatedPeopleInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1553,6 +1595,7 @@ export type UserCreateWithoutReviewsInput = {
   createdAt?: Date | string
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -1585,6 +1628,7 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   createdById?: number | null
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1618,6 +1662,7 @@ export type UserCreateWithoutCreatedReviewsInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -1650,6 +1695,7 @@ export type UserUncheckedCreateWithoutCreatedReviewsInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1692,6 +1738,7 @@ export type UserUpdateWithoutReviewsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -1724,6 +1771,7 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1763,6 +1811,7 @@ export type UserUpdateWithoutCreatedReviewsInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -1795,6 +1844,7 @@ export type UserUncheckedUpdateWithoutCreatedReviewsInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -1822,6 +1872,7 @@ export type UserCreateWithoutCreatedByInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -1853,6 +1904,7 @@ export type UserUncheckedCreateWithoutCreatedByInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -1890,6 +1942,7 @@ export type UserCreateWithoutCreatedUsersInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -1922,6 +1975,7 @@ export type UserUncheckedCreateWithoutCreatedUsersInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2001,6 +2055,7 @@ export type UserUpdateWithoutCreatedUsersInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -2033,6 +2088,7 @@ export type UserUncheckedUpdateWithoutCreatedUsersInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2059,6 +2115,7 @@ export type UserCreateWithoutWatchlistInput = {
   createdAt?: Date | string
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -2091,6 +2148,7 @@ export type UserUncheckedCreateWithoutWatchlistInput = {
   createdById?: number | null
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2124,6 +2182,7 @@ export type UserCreateWithoutCreatedWatchlistEntriesInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -2156,6 +2215,7 @@ export type UserUncheckedCreateWithoutCreatedWatchlistEntriesInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2198,6 +2258,7 @@ export type UserUpdateWithoutWatchlistInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -2230,6 +2291,7 @@ export type UserUncheckedUpdateWithoutWatchlistInput = {
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2269,6 +2331,7 @@ export type UserUpdateWithoutCreatedWatchlistEntriesInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -2301,12 +2364,151 @@ export type UserUncheckedUpdateWithoutCreatedWatchlistEntriesInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPeople?: Prisma.PersonUncheckedUpdateManyWithoutCreatedByNestedInput
   createdReviews?: Prisma.ReviewUncheckedUpdateManyWithoutCreatedByNestedInput
   createdUsers?: Prisma.UserUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  deletedFiles?: Prisma.FileUncheckedUpdateManyWithoutDeletedByNestedInput
+}
+
+export type UserCreateWithoutConnectedAccountsInput = {
+  displayName: string
+  email: string
+  bio?: string | null
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
+  watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
+  roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
+  createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
+  createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
+  createdMovies?: Prisma.MovieCreateNestedManyWithoutCreatedByInput
+  createdPeople?: Prisma.PersonCreateNestedManyWithoutCreatedByInput
+  createdReviews?: Prisma.ReviewCreateNestedManyWithoutCreatedByInput
+  createdUsers?: Prisma.UserCreateNestedManyWithoutCreatedByInput
+  createdWatchlistEntries?: Prisma.WatchlistEntryCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  deletedFiles?: Prisma.FileCreateNestedManyWithoutDeletedByInput
+  createdBy?: Prisma.UserCreateNestedOneWithoutCreatedUsersInput
+}
+
+export type UserUncheckedCreateWithoutConnectedAccountsInput = {
+  id?: number
+  displayName: string
+  email: string
+  bio?: string | null
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  avatarId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
+  watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
+  roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
+  createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
+  createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPeople?: Prisma.PersonUncheckedCreateNestedManyWithoutCreatedByInput
+  createdReviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutCreatedByInput
+  createdUsers?: Prisma.UserUncheckedCreateNestedManyWithoutCreatedByInput
+  createdWatchlistEntries?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  deletedFiles?: Prisma.FileUncheckedCreateNestedManyWithoutDeletedByInput
+}
+
+export type UserCreateOrConnectWithoutConnectedAccountsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutConnectedAccountsInput, Prisma.UserUncheckedCreateWithoutConnectedAccountsInput>
+}
+
+export type UserUpsertWithoutConnectedAccountsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutConnectedAccountsInput, Prisma.UserUncheckedUpdateWithoutConnectedAccountsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutConnectedAccountsInput, Prisma.UserUncheckedCreateWithoutConnectedAccountsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutConnectedAccountsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutConnectedAccountsInput, Prisma.UserUncheckedUpdateWithoutConnectedAccountsInput>
+}
+
+export type UserUpdateWithoutConnectedAccountsInput = {
+  displayName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
+  watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
+  roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
+  createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
+  createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
+  createdMovies?: Prisma.MovieUpdateManyWithoutCreatedByNestedInput
+  createdPeople?: Prisma.PersonUpdateManyWithoutCreatedByNestedInput
+  createdReviews?: Prisma.ReviewUpdateManyWithoutCreatedByNestedInput
+  createdUsers?: Prisma.UserUpdateManyWithoutCreatedByNestedInput
+  createdWatchlistEntries?: Prisma.WatchlistEntryUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  deletedFiles?: Prisma.FileUpdateManyWithoutDeletedByNestedInput
+  createdBy?: Prisma.UserUpdateOneWithoutCreatedUsersNestedInput
+}
+
+export type UserUncheckedUpdateWithoutConnectedAccountsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  displayName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
+  watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
+  roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPeople?: Prisma.PersonUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdReviews?: Prisma.ReviewUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdUsers?: Prisma.UserUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdWatchlistEntries?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutCreatedByNestedInput
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2327,6 +2529,7 @@ export type UserCreateWithoutRolesInput = {
   createdAt?: Date | string
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -2359,6 +2562,7 @@ export type UserUncheckedCreateWithoutRolesInput = {
   createdById?: number | null
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2392,6 +2596,7 @@ export type UserCreateWithoutCreatedRolesInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -2424,6 +2629,7 @@ export type UserUncheckedCreateWithoutCreatedRolesInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2483,6 +2689,7 @@ export type UserUpdateWithoutCreatedRolesInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -2515,6 +2722,7 @@ export type UserUncheckedUpdateWithoutCreatedRolesInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2542,6 +2750,7 @@ export type UserCreateWithoutCreatedPermissionsInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -2574,6 +2783,7 @@ export type UserUncheckedCreateWithoutCreatedPermissionsInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2617,6 +2827,7 @@ export type UserUpdateWithoutCreatedPermissionsInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -2649,6 +2860,7 @@ export type UserUncheckedUpdateWithoutCreatedPermissionsInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2676,6 +2888,7 @@ export type UserCreateWithoutAvatarInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieCreateNestedManyWithoutCreatedByInput
@@ -2707,6 +2920,7 @@ export type UserUncheckedCreateWithoutAvatarInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2744,6 +2958,7 @@ export type UserCreateWithoutCreatedFilesInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -2776,6 +2991,7 @@ export type UserUncheckedCreateWithoutCreatedFilesInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2808,6 +3024,7 @@ export type UserCreateWithoutDeletedFilesInput = {
   reviews?: Prisma.ReviewCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountCreateNestedManyWithoutUserInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarUsersInput
   createdCredits?: Prisma.CreditCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreCreateNestedManyWithoutCreatedByInput
@@ -2840,6 +3057,7 @@ export type UserUncheckedCreateWithoutDeletedFilesInput = {
   reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutAuthorInput
   watchlist?: Prisma.WatchlistEntryUncheckedCreateNestedManyWithoutUserInput
   roles?: Prisma.RoleUncheckedCreateNestedManyWithoutUsersInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedCreateNestedManyWithoutUserInput
   createdCredits?: Prisma.CreditUncheckedCreateNestedManyWithoutCreatedByInput
   createdGenres?: Prisma.GenreUncheckedCreateNestedManyWithoutCreatedByInput
   createdMovies?: Prisma.MovieUncheckedCreateNestedManyWithoutCreatedByInput
@@ -2899,6 +3117,7 @@ export type UserUpdateWithoutCreatedFilesInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -2931,6 +3150,7 @@ export type UserUncheckedUpdateWithoutCreatedFilesInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -2969,6 +3189,7 @@ export type UserUpdateWithoutDeletedFilesInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -3001,6 +3222,7 @@ export type UserUncheckedUpdateWithoutDeletedFilesInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3044,6 +3266,7 @@ export type UserUpdateWithoutCreatedByInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -3075,6 +3298,7 @@ export type UserUncheckedUpdateWithoutCreatedByInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3118,6 +3342,7 @@ export type UserUpdateWithoutRolesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarUsersNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
@@ -3150,6 +3375,7 @@ export type UserUncheckedUpdateWithoutRolesInput = {
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3211,6 +3437,7 @@ export type UserUpdateWithoutAvatarInput = {
   reviews?: Prisma.ReviewUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUpdateManyWithoutCreatedByNestedInput
@@ -3242,6 +3469,7 @@ export type UserUncheckedUpdateWithoutAvatarInput = {
   reviews?: Prisma.ReviewUncheckedUpdateManyWithoutAuthorNestedInput
   watchlist?: Prisma.WatchlistEntryUncheckedUpdateManyWithoutUserNestedInput
   roles?: Prisma.RoleUncheckedUpdateManyWithoutUsersNestedInput
+  connectedAccounts?: Prisma.ConnectedAccountUncheckedUpdateManyWithoutUserNestedInput
   createdCredits?: Prisma.CreditUncheckedUpdateManyWithoutCreatedByNestedInput
   createdGenres?: Prisma.GenreUncheckedUpdateManyWithoutCreatedByNestedInput
   createdMovies?: Prisma.MovieUncheckedUpdateManyWithoutCreatedByNestedInput
@@ -3280,6 +3508,7 @@ export type UserCountOutputType = {
   reviews: number
   watchlist: number
   roles: number
+  connectedAccounts: number
   createdCredits: number
   createdGenres: number
   createdMovies: number
@@ -3297,6 +3526,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   reviews?: boolean | UserCountOutputTypeCountReviewsArgs
   watchlist?: boolean | UserCountOutputTypeCountWatchlistArgs
   roles?: boolean | UserCountOutputTypeCountRolesArgs
+  connectedAccounts?: boolean | UserCountOutputTypeCountConnectedAccountsArgs
   createdCredits?: boolean | UserCountOutputTypeCountCreatedCreditsArgs
   createdGenres?: boolean | UserCountOutputTypeCountCreatedGenresArgs
   createdMovies?: boolean | UserCountOutputTypeCountCreatedMoviesArgs
@@ -3339,6 +3569,13 @@ export type UserCountOutputTypeCountWatchlistArgs<ExtArgs extends runtime.Types.
  */
 export type UserCountOutputTypeCountRolesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.RoleWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountConnectedAccountsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ConnectedAccountWhereInput
 }
 
 /**
@@ -3437,6 +3674,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   reviews?: boolean | Prisma.User$reviewsArgs<ExtArgs>
   watchlist?: boolean | Prisma.User$watchlistArgs<ExtArgs>
   roles?: boolean | Prisma.User$rolesArgs<ExtArgs>
+  connectedAccounts?: boolean | Prisma.User$connectedAccountsArgs<ExtArgs>
   avatar?: boolean | Prisma.User$avatarArgs<ExtArgs>
   createdCredits?: boolean | Prisma.User$createdCreditsArgs<ExtArgs>
   createdGenres?: boolean | Prisma.User$createdGenresArgs<ExtArgs>
@@ -3513,6 +3751,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   reviews?: boolean | Prisma.User$reviewsArgs<ExtArgs>
   watchlist?: boolean | Prisma.User$watchlistArgs<ExtArgs>
   roles?: boolean | Prisma.User$rolesArgs<ExtArgs>
+  connectedAccounts?: boolean | Prisma.User$connectedAccountsArgs<ExtArgs>
   avatar?: boolean | Prisma.User$avatarArgs<ExtArgs>
   createdCredits?: boolean | Prisma.User$createdCreditsArgs<ExtArgs>
   createdGenres?: boolean | Prisma.User$createdGenresArgs<ExtArgs>
@@ -3546,6 +3785,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     reviews: Prisma.$ReviewPayload<ExtArgs>[]
     watchlist: Prisma.$WatchlistEntryPayload<ExtArgs>[]
     roles: Prisma.$RolePayload<ExtArgs>[]
+    connectedAccounts: Prisma.$ConnectedAccountPayload<ExtArgs>[]
     /**
      * File columns
      */
@@ -3984,6 +4224,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   reviews<T extends Prisma.User$reviewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$reviewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ReviewPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   watchlist<T extends Prisma.User$watchlistArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$watchlistArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WatchlistEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   roles<T extends Prisma.User$rolesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$rolesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RolePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  connectedAccounts<T extends Prisma.User$connectedAccountsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$connectedAccountsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConnectedAccountPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   avatar<T extends Prisma.User$avatarArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$avatarArgs<ExtArgs>>): Prisma.Prisma__FileClient<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdCredits<T extends Prisma.User$createdCreditsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdCreditsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdGenres<T extends Prisma.User$createdGenresArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$createdGenresArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$GenrePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -4508,6 +4749,30 @@ export type User$rolesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs
   take?: number
   skip?: number
   distinct?: Prisma.RoleScalarFieldEnum | Prisma.RoleScalarFieldEnum[]
+}
+
+/**
+ * User.connectedAccounts
+ */
+export type User$connectedAccountsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ConnectedAccount
+   */
+  select?: Prisma.ConnectedAccountSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ConnectedAccount
+   */
+  omit?: Prisma.ConnectedAccountOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ConnectedAccountInclude<ExtArgs> | null
+  where?: Prisma.ConnectedAccountWhereInput
+  orderBy?: Prisma.ConnectedAccountOrderByWithRelationInput | Prisma.ConnectedAccountOrderByWithRelationInput[]
+  cursor?: Prisma.ConnectedAccountWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ConnectedAccountScalarFieldEnum | Prisma.ConnectedAccountScalarFieldEnum[]
 }
 
 /**

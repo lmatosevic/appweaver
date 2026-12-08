@@ -53,6 +53,11 @@ export type User = Prisma.UserModel
  */
 export type WatchlistEntry = Prisma.WatchlistEntryModel
 /**
+ * Model ConnectedAccount
+ * 
+ */
+export type ConnectedAccount = Prisma.ConnectedAccountModel
+/**
  * Model OneTimeToken
  * 
  */

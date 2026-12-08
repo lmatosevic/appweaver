@@ -630,6 +630,7 @@ export type User = {
   reviews?: Array<ReviewSingle>;
   watchlist?: Array<WatchlistEntrySingle>;
   roles: Array<RoleSingle>;
+  connectedAccounts: Array<ConnectedAccountSingle>;
   avatar?: FileSingle | null;
   updatedAt: Date;
   createdAt: Date;
@@ -841,6 +842,88 @@ export type WatchlistEntryResourceService = IResourceService<
   WatchlistEntryUpdate,
   WatchlistEntryQuery,
   WatchlistEntryReplace
+>;
+
+export type ConnectedAccount = {
+  id: number;
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+  user: UserSingle;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type ConnectedAccountSingle = {
+  id: number;
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type ConnectedAccountMultiple = {
+  id: number;
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type ConnectedAccountCreate = {
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+};
+
+export type ConnectedAccountUpdate = {
+  provider?: string;
+  providerAccountId?: string;
+  scope?: string | null;
+  lastLoginAt?: Date;
+};
+
+export type ConnectedAccountReplace = {
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+};
+
+export type ConnectedAccountRelationCreate = {
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+};
+
+export type ConnectedAccountRelationUpdate = {
+  id: number;
+  provider?: string;
+  providerAccountId?: string;
+  scope?: string | null;
+  lastLoginAt?: Date;
+};
+
+export type ConnectedAccountQuery = QueryFilter<ConnectedAccount>;
+
+export type ConnectedAccountSort = QuerySort<ConnectedAccountMultiple>;
+
+export type ConnectedAccountAggregate = AggregateSelect<ConnectedAccount>;
+
+export type ConnectedAccountResourceService = IResourceService<
+  ConnectedAccount,
+  ConnectedAccountMultiple,
+  ConnectedAccountCreate,
+  ConnectedAccountUpdate,
+  ConnectedAccountQuery,
+  ConnectedAccountReplace
 >;
 
 export type OneTimeToken = {
@@ -1249,7 +1332,7 @@ declare module '@appweaver/common' {
       replace: UserReplace;
       query: UserQuery;
       service: UserResourceService;
-      relations: 'reviews' | 'watchlist' | 'roles';
+      relations: 'reviews' | 'watchlist' | 'roles' | 'connectedAccounts';
     };
     WatchlistEntry: {
       model: WatchlistEntry;
@@ -1261,6 +1344,17 @@ declare module '@appweaver/common' {
       query: WatchlistEntryQuery;
       service: WatchlistEntryResourceService;
       relations: 'user' | 'movie';
+    };
+    ConnectedAccount: {
+      model: ConnectedAccount;
+      single: ConnectedAccountSingle;
+      multiple: ConnectedAccountMultiple;
+      create: ConnectedAccountCreate;
+      update: ConnectedAccountUpdate;
+      replace: ConnectedAccountReplace;
+      query: ConnectedAccountQuery;
+      service: ConnectedAccountResourceService;
+      relations: 'user';
     };
     OneTimeToken: {
       model: OneTimeToken;

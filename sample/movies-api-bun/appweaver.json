@@ -30,6 +30,25 @@
     "realtime": {
       "anonymousEnabled": true,
       "maxAnonymousConnectionsPerIp": 5
+    },
+    "blockchain": {
+      "networks": {
+        "mainnet": {
+          "chain": "mainnet"
+        }
+      },
+      "transactions": {
+        "enabled": false
+      },
+      "events": {
+        "enabled": false
+      },
+      "auth": {
+        "enabled": true,
+        "origins": ["http://localhost:5005", "http://localhost:3000"],
+        "registrationEnabled": true,
+        "contractWallets": false
+      }
     }
   },
   "environments": {
@@ -67,6 +86,9 @@
       },
       "scheduler": {
         "autoStartJob": false
+      },
+      "blockchain": {
+        "defaultNetwork": "mock"
       }
     }
   }
