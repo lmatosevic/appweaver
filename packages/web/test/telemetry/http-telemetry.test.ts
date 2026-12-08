@@ -122,6 +122,61 @@ describe('http-telemetry', () => {
     expect(span.parentSpanContext?.spanId).toBe('b7ad6b7169203331');
   });
 
+  test('links a new trace to the traceparent header when told to', async () => {
+    configOverrides.TELEMETRY_CLIENT_TRACE_CONTEXT = 'link';
+    await createServer();
+
+    await server.inject({
+      url: '/api/posts/7',
+      headers: {
+        traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
+      }
+    });
+
+    const span = telemetry.span('GET /api/posts/:id');
+    expect(span.spanContext().traceId).not.toBe(
+      '0af7651916cd43dd8448eb211c80319c'
+    );
+    expect(span.parentSpanContext).toBeUndefined();
+    expect(span.links[0].context.spanId).toBe('b7ad6b7169203331');
+  });
+
+  test('ignores the traceparent header when told to', async () => {
+    configOverrides.TELEMETRY_CLIENT_TRACE_CONTEXT = 'ignore';
+    await createServer();
+
+    await server.inject({
+      url: '/api/posts/7',
+      headers: {
+        traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
+      }
+    });
+
+    const span = telemetry.span('GET /api/posts/:id');
+    expect(span.parentSpanContext).toBeUndefined();
+    expect(span.links).toEqual([]);
+  });
+
+  test('answers the trace context of the request in the traceresponse header', async () => {
+    await createServer();
+
+    const response = await server.inject({ url: '/api/posts/7' });
+
+    const { traceId, spanId } = telemetry
+      .span('GET /api/posts/:id')
+      .spanContext();
+    expect(response.headers.traceresponse).toBe(`00-${traceId}-${spanId}-01`);
+  });
+
+  test('answers no traceresponse header without an SDK', async () => {
+    await telemetry.stop();
+    await createServer();
+
+    const response = await server.inject({ url: '/api/posts/7' });
+
+    expect(response.headers.traceresponse).toBeUndefined();
+  });
+
   test('adds the authenticated user of a request with a body', async () => {
     await createServer();
 
@@ -260,7 +315,7 @@ describe('http-telemetry', () => {
     };
     const done = jest.fn();
 
-    hooks.onRequest(request, {}, done);
+    hooks.onRequest(request, { header: jest.fn() }, done);
     hooks.onRequestAbort(request, done);
     hooks.onResponse(request, { statusCode: 200 }, done);
 

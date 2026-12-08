@@ -8,7 +8,7 @@ import { configOverrides, Events } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { createModel } from '@appweaver/data';
-import { linkModels, resetContext } from '@appweaver/testing';
+import { linkModels, recordTelemetry, resetContext } from '@appweaver/testing';
 import { createRealtimeAction } from '../../action';
 import { createChannel } from '../../channel';
 import { createStream } from '../../stream/create-stream';
@@ -62,8 +62,12 @@ describe('RealtimeClient', () => {
   let news: Channel;
   let notes: string[];
 
-  const createClient = (realtime: RealtimeClientOptions = {}) => {
+  const createClient = (
+    realtime: RealtimeClientOptions = {},
+    options: Partial<ClientConfig> = {}
+  ) => {
     const config: ClientConfig = {
+      ...options,
       baseUrl: app.url.replace('/api/realtime', ''),
       middlewares: [
         {
@@ -116,6 +120,28 @@ describe('RealtimeClient', () => {
   afterEach(async () => {
     client?.realtime.disconnect();
     await app.close();
+  });
+
+  test('sends the traceparent of the client with its WebSocket actions', async () => {
+    const telemetry = recordTelemetry();
+    client = createClient(
+      { transport: 'websocket' },
+      {
+        traceparent: () =>
+          '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
+      }
+    );
+
+    await client.realtime.send('double', { a: 1 });
+    client.realtime.emit('note', { text: 'hello' });
+    await waitFor(() => notes.length === 1);
+
+    for (const name of ['double', 'note']) {
+      expect(
+        telemetry.span(`realtime action ${name}`).parentSpanContext?.spanId
+      ).toBe('b7ad6b7169203331');
+    }
+    await telemetry.stop();
   });
 
   describe.each(['websocket', 'sse'] as const)('over %s', (transport) => {

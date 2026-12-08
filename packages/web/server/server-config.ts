@@ -119,9 +119,10 @@ export const corsConfig = defineConfig('cors', {
   ORIGIN: Type.Array(Type.String(), { default: ['*'] }),
   /** Allowed HTTP methods. Default: `['*']`. */
   METHODS: Type.Array(Type.String(), { default: ['*'] }),
-  /** Allowed request headers. Default: `['*']`. */
+  /** Allowed request headers. `traceparent`, `tracestate`, `baggage` and `x-request-id` are always allowed. Default:
+   * `['*']`. */
   ALLOWED_HEADERS: Type.Array(Type.String(), { default: ['*'] }),
-  /** Headers exposed to the browser. Default: `['*']`. */
+  /** Headers exposed to the browser. `traceresponse` and `x-request-id` are always exposed. Default: `['*']`. */
   EXPOSED_HEADERS: Type.Array(Type.String(), { default: ['*'] }),
   /** Preflight response cache duration, milliseconds or a duration string of whole seconds. Default: `'1d'`. */
   MAX_AGE: Duration({ default: '1d' }),

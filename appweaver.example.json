@@ -616,6 +616,7 @@
     "telemetry": {
       "enabled": true,
       "logCorrelation": true,
+      "clientTraceContext": "continue",
       "serviceName": "",
       "serviceVersion": "",
       "resourceAttributes": [],

@@ -1,5 +1,6 @@
 import {
   AuthUser,
+  clientTraceContext,
   createLogger,
   ErrorCode,
   Events,
@@ -410,6 +411,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
    * @param {string} name - The name of the action.
    * @param {unknown} payload - The payload of the call.
    * @param {RealtimeActionContext} actionContext - The user and the transport of the call.
+   * @param {Object} [options] - The `traceparent` of the message of a WebSocket client.
    * @return {Promise<unknown>} The result of the handler.
    * @throws {RealtimeError} `REALTIME_ACTION_UNKNOWN`, `REALTIME_ACTION_DENIED` or `REALTIME_PAYLOAD_INVALID`, or
    * the error of the handler.
@@ -417,7 +419,8 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   public async callAction(
     name: string,
     payload: unknown,
-    actionContext: RealtimeActionContext
+    actionContext: RealtimeActionContext,
+    options: { traceparent?: string } = {}
   ): Promise<unknown> {
     const action = this.allowedAction(name, actionContext.user);
     if (action.config.stream || action.config.input) {
@@ -440,6 +443,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       `realtime action ${name}`,
       {
         kind: SpanKind.SERVER,
+        ...messageTrace(options.traceparent),
         attributes: {
           'appweaver.realtime.action': name,
           'appweaver.realtime.transport': actionContext.transport,
@@ -459,7 +463,8 @@ export class RealtimeGateway implements OnReady, OnDestroy {
    * @param {string} name - The name of the action.
    * @param {unknown} payload - The payload of the call.
    * @param {RealtimeActionContext} actionContext - The user and the transport of the call.
-   * @param {Object} [options] - The subscriber of the stream, and the receiver of the bytes the client may send again.
+   * @param {Object} [options] - The subscriber of the stream, the receiver of the bytes the client may send again,
+   * and the `traceparent` of the message of a WebSocket client.
    * @return {ActionCall} The call, its `done` settling with the result of an action without a stream.
    * @throws {RealtimeError} `REALTIME_ACTION_UNKNOWN`, `REALTIME_ACTION_DENIED`, `REALTIME_PAYLOAD_INVALID`, or
    * `REALTIME_MESSAGE_INVALID` for an action without a stream or an input, or with an input over HTTP.
@@ -468,7 +473,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     name: string,
     payload: unknown,
     actionContext: RealtimeActionContext,
-    options: { sink?: StreamSink; onCredit?: (bytes: number) => void } = {}
+    options: {
+      sink?: StreamSink;
+      onCredit?: (bytes: number) => void;
+      traceparent?: string;
+    } = {}
   ): ActionCall & { done: Promise<unknown> } {
     const action = this.allowedAction(name, actionContext.user);
     const config = action.config;
@@ -533,6 +542,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
               `realtime action ${name}`,
               {
                 kind: SpanKind.SERVER,
+                ...messageTrace(options.traceparent),
                 attributes: {
                   'appweaver.realtime.action': name,
                   'appweaver.realtime.transport': actionContext.transport,
@@ -694,12 +704,17 @@ export class RealtimeGateway implements OnReady, OnDestroy {
           return;
         }
         const ack = typeof message.id === 'string';
-        const result = await this.callAction(message.action, message.payload, {
-          user: connection.user,
-          transport: 'websocket',
-          connectionId: connection.id,
-          ack
-        });
+        const result = await this.callAction(
+          message.action,
+          message.payload,
+          {
+            user: connection.user,
+            transport: 'websocket',
+            connectionId: connection.id,
+            ack
+          },
+          { traceparent: message.traceparent }
+        );
         realtimeMetrics.messages('action', ack);
         if (ack) {
           connection.send({
@@ -773,7 +788,12 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   /** @internal */
   private startActionCall(
     connection: RealtimeConnection,
-    message: { id?: string; action: string; payload?: unknown }
+    message: {
+      id?: string;
+      action: string;
+      payload?: unknown;
+      traceparent?: string;
+    }
   ): void {
     const id = message.id;
     if (typeof id !== 'string') {
@@ -796,6 +816,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       },
       {
         sink,
+        traceparent: message.traceparent,
         // The bytes read are given back in halves of the window
         onCredit: (bytes) => {
           credit += bytes;
@@ -1715,6 +1736,15 @@ function countKey(connection: RealtimeConnection): string {
 
 function exceeds(count: number, limit: number): boolean {
   return limit > 0 && count >= limit;
+}
+
+/** The parent or the link of the span of an action, from the `traceparent` of the message calling it. */
+function messageTrace(
+  traceparent: unknown
+): ReturnType<typeof clientTraceContext> {
+  return typeof traceparent === 'string'
+    ? clientTraceContext({ traceparent })
+    : {};
 }
 
 function invalidMessage(message: string): RealtimeError {

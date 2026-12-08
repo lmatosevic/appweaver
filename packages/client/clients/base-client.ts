@@ -176,9 +176,32 @@ export type ClientConfig = {
   auth?: AuthConfig;
   /** Custom fetch handler implementation for making HTTP requests and transforming responses. */
   fetch?: FetchHandler;
+  /** Returns the W3C trace context of the caller, sent as the `traceparent` header of every request without one and
+   * with every realtime action over the WebSocket, so the server continues the trace of the client: the context of the
+   * active span of a tracing SDK, or a value of `createTraceparent`. */
+  traceparent?: () => string | undefined;
   /** Options of the realtime connection of `client.realtime`. */
   realtime?: RealtimeClientOptions;
 };
+
+/**
+ * Creates the W3C `traceparent` of a new trace, for the `traceparent` option of a client without a tracing SDK: every
+ * request and realtime action sent with it is one trace on the server, found by its trace ID.
+ *
+ * @example
+ * const traceparent = createTraceparent();
+ * const client = createClient({ baseUrl, traceparent: () => traceparent });
+ * const traceId = traceparent.split('-')[1];
+ *
+ * @return {string} The `traceparent`, `00-<trace id>-<span id>-01`.
+ */
+export function createTraceparent(): string {
+  const hex = (bytes: number) =>
+    Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) =>
+      byte.toString(16).padStart(2, '0')
+    ).join('');
+  return `00-${hex(16)}-${hex(8)}-01`;
+}
 
 /**
  * Type-safe HTTP client built on top of `openapi-fetch`.
@@ -204,7 +227,7 @@ export abstract class BaseClient<
   };
 
   protected constructor(private readonly _config: ClientConfig) {
-    const { baseUrl, timeout, middlewares, auth, fetch } = _config;
+    const { baseUrl, timeout, middlewares, auth, fetch, traceparent } = _config;
 
     this._client = createClient<Paths>({ baseUrl, fetch });
 
@@ -270,6 +293,20 @@ export abstract class BaseClient<
           return new Request(request, {
             headers
           });
+        }
+      });
+    }
+
+    if (traceparent) {
+      this._client.use({
+        onRequest: async ({ request }) => {
+          const value = traceparent();
+          if (!value || request.headers.has('traceparent')) {
+            return undefined;
+          }
+          const headers = new Headers(request.headers);
+          headers.set('traceparent', value);
+          return new Request(request, { headers });
         }
       });
     }
