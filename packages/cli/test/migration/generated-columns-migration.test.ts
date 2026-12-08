@@ -180,6 +180,41 @@ describe('recordGeneratedColumns', () => {
     await expect(recordGeneratedColumns(models())).resolves.toBe(3);
 
     expect(recorded()).toEqual([]);
+    expect(error.mock.calls[0][0]).toMatch(
+      /^The migration \d{14}_generated_columns could not be applied and was removed/
+    );
+  });
+
+  test('marks a migration that cannot be applied as rolled back, so the next one is not refused', async () => {
+    setup('rendered');
+    runProcess.mockResolvedValue(3);
+    // Prisma still has the migration while it resolves it
+    let resolved: string[] = [];
+    runProcessOutput.mockImplementation(async () => {
+      resolved = recorded();
+      return { code: 0, stdout: '', stderr: '' };
+    });
+
+    await expect(recordGeneratedColumns(models())).resolves.toBe(3);
+
+    expect(resolved).toHaveLength(1);
+    expect(runProcessOutput).toHaveBeenCalledWith('prisma', [
+      'migrate',
+      'resolve',
+      '--rolled-back',
+      resolved[0]
+    ]);
+    expect(recorded()).toEqual([]);
+  });
+
+  test('removes a migration Prisma cannot mark as rolled back', async () => {
+    setup('rendered');
+    runProcess.mockResolvedValue(3);
+    runProcessOutput.mockRejectedValue(new Error('spawn prisma ENOENT'));
+
+    await expect(recordGeneratedColumns(models())).resolves.toBe(3);
+
+    expect(recorded()).toEqual([]);
   });
 
   test('fails on a schema declaring a column otherwise than the database has it', async () => {

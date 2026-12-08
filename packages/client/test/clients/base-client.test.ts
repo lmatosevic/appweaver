@@ -384,6 +384,140 @@ describe('base-client', () => {
     });
   });
 
+  describe('response parsing', () => {
+    /** Creates a client answering every request with the body and the headers. */
+    const respondWith = (
+      body: BodyInit | null,
+      headers: Record<string, string> = {},
+      status: number = 200
+    ) =>
+      new TestClient({
+        baseUrl: 'https://api.test',
+        fetch: async () => new Response(body, { status, headers })
+      });
+
+    test.each([
+      ['text/html; charset=utf-8', '<!DOCTYPE html><p>Hello</p>'],
+      ['text/plain', '{"not":"parsed"}'],
+      ['text/csv', 'id,title\n1,First'],
+      ['application/xml', '<posts />'],
+      ['Application/RSS+XML; charset=utf-8', '<rss version="2.0" />']
+    ])('reads a %s response as text', async (contentType, body) => {
+      const client = respondWith(body, { 'Content-Type': contentType });
+
+      await expect(
+        client.sendRequestPromise('get', '/api/page', {})
+      ).resolves.toBe(body);
+    });
+
+    test.each([
+      ['application/json; charset=utf-8'],
+      ['application/problem+json'],
+      ['application/octet-stream']
+    ])('reads a %s response as JSON', async (contentType) => {
+      const client = respondWith('{"id":1}', { 'Content-Type': contentType });
+
+      await expect(
+        client.sendRequestPromise('get', '/api/posts/1', {})
+      ).resolves.toEqual({ id: 1 });
+    });
+
+    test('reads a response without a content type as JSON', async () => {
+      const client = respondWith(new Blob(['{"id":1}']));
+
+      const result = await client.sendRequestRawPromise(
+        'get',
+        '/api/posts/1',
+        {}
+      );
+
+      expect(result.response.headers.get('Content-Type')).toBeNull();
+      expect(result.data).toEqual({ id: 1 });
+    });
+
+    test('resolves the data, the headers and the status of a raw text response', async () => {
+      const client = respondWith('<p>Hello</p>', {
+        'Content-Type': 'text/html',
+        ETag: '"1"'
+      });
+
+      const { data, error, response } = await client.sendRequestRawPromise(
+        'get',
+        '/api/page',
+        {}
+      );
+
+      expect(data).toBe('<p>Hello</p>');
+      expect(error).toBeUndefined();
+      expect(response.status).toBe(200);
+      expect(response.headers.get('ETag')).toBe('"1"');
+    });
+
+    test.each([
+      ['an empty JSON body', '', { 'Content-Type': 'application/json' }, 200],
+      ['no content', null, {}, 204],
+      ['a zero content length', '', { 'Content-Length': '0' }, 200]
+    ] as const)('resolves %s to no data', async (_, body, headers, status) => {
+      const client = respondWith(body, headers, status);
+
+      const result = await client.sendRequestRawPromise(
+        'get',
+        '/api/posts/1',
+        {}
+      );
+
+      expect(result.data).toBeUndefined();
+      expect(result.error).toBeUndefined();
+      await expect(
+        client.sendRequestPromise('get', '/api/posts/1', {})
+      ).resolves.toBeUndefined();
+    });
+
+    test('rejects a JSON response that is not valid JSON', async () => {
+      const client = respondWith('<!DOCTYPE html>', {
+        'Content-Type': 'application/json'
+      });
+
+      await expect(
+        client.sendRequestPromise('get', '/api/posts/1', {})
+      ).rejects.toThrow(SyntaxError);
+    });
+
+    test('reads the response as the parseAs of the request', async () => {
+      const json = respondWith('{"id":1}', { 'Content-Type': 'text/plain' });
+      const text = respondWith('{"id":1}', {
+        'Content-Type': 'application/json'
+      });
+
+      await expect(
+        json.sendRequestPromise('get', '/api/posts/1', { parseAs: 'json' })
+      ).resolves.toEqual({ id: 1 });
+      await expect(
+        text.sendRequestPromise('get', '/api/posts/1', { parseAs: 'text' })
+      ).resolves.toBe('{"id":1}');
+      const blob: Blob = await text.sendRequestPromise('get', '/api/posts/1', {
+        parseAs: 'blob'
+      });
+      await expect(blob.text()).resolves.toBe('{"id":1}');
+    });
+
+    test('throws the error of a failed text response', async () => {
+      const client = respondWith(
+        '<h1>Bad Gateway</h1>',
+        { 'Content-Type': 'text/html' },
+        502
+      );
+
+      const result = await client.sendRequestRawPromise('get', '/api/page', {});
+
+      expect(result.data).toBeUndefined();
+      expect(result.error).toBe('<h1>Bad Gateway</h1>');
+      await expect(
+        client.sendRequestPromise('get', '/api/page', {})
+      ).rejects.toMatchObject({ status: 502, code: 'REQUEST_FAILED' });
+    });
+  });
+
   describe('sendRequest', () => {
     test('types the request of a route declared whole', async () => {
       const client = new TypedClient({

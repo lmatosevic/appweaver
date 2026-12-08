@@ -1,3 +1,16 @@
+## [3.1.0](https://github.com/lmatosevic/appweaver/compare/v3.0.0...v3.1.0) (2026-12-06)
+
+### Features
+
+* add raw resource operations to the client and reject error-only routes in sendRequest ([575c5a1](https://github.com/lmatosevic/appweaver/commit/575c5a10ad1f69b9b64962b0fb9b02ebb9ee7d43))
+* add the payments module with the Stripe gateway support ([9f63605](https://github.com/lmatosevic/appweaver/commit/9f6360599b321c8f0cdc59894e614b5b56826761))
+* write the generated client and its types into one file by default ([1ddfff6](https://github.com/lmatosevic/appweaver/commit/1ddfff67aef213d41c31aada0d08457f7fc66e71))
+
+### Bug Fixes
+
+* describe the auth/me route as returning the authenticated identity ([788f4f9](https://github.com/lmatosevic/appweaver/commit/788f4f9ef2331f5f294634d55752190393b5166c))
+* skip the SQL migrations of a reset without Prisma migrations and roll back a failed generated columns migration ([a51ff0b](https://github.com/lmatosevic/appweaver/commit/a51ff0b39a4ce3dc2fd6ec1296abd1b6d2008bde))
+
 ## [3.0.0](https://github.com/lmatosevic/appweaver/compare/v2.10.1...v3.0.0) (2026-12-05)
 
 ### ⚠ BREAKING CHANGES

@@ -70,6 +70,16 @@ export type ClientResultMethods<T, B extends boolean> = B extends true
   ? ObservableMethods<T>
   : T;
 
+/** Whether a content type is read as text rather than JSON: `text/*` and XML, i.e. `text/html` or `image/svg+xml`. */
+function isTextContent(contentType: string | null): boolean {
+  const type = (contentType ?? '').split(';')[0].trim().toLowerCase();
+  return (
+    type.startsWith('text/') ||
+    type === 'application/xml' ||
+    type.endsWith('+xml')
+  );
+}
+
 /**
  * Function type for dynamically resolving authentication values per request.
  *
@@ -412,11 +422,10 @@ export abstract class BaseClient<
       FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
     >
   > {
-    // The client types a path by its method alone, the request by the responses its path declares
-    const { data, error, response } = await this._client.request(
+    const { data, error, response } = await this.request(
       method,
-      url as any,
-      ...(params as any)
+      url,
+      params[0]
     );
 
     if (error) {
@@ -426,7 +435,7 @@ export abstract class BaseClient<
       });
     }
 
-    return data as any;
+    return data;
   }
 
   /**
@@ -446,7 +455,7 @@ export abstract class BaseClient<
   ): Promise<
     FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>
   > {
-    return this._client.request(method, url as any, ...(params as any));
+    return this.request(method, url, params[0]) as Promise<any>;
   }
 
   /**
@@ -648,5 +657,42 @@ export abstract class BaseClient<
     const files = new FilesClient(this as any, filesPath);
     this._modules.files = files;
     return files as any;
+  }
+
+  /**
+   * Sends a request through the `openapi-fetch` client. Without a `parseAs` of its own, the body of a successful
+   * response is read by its content type: as text for `text/*` and XML, as JSON otherwise.
+   */
+  private async request(
+    method: HttpMethod,
+    url: unknown,
+    init: Record<string, unknown> = {}
+  ): Promise<{ response: Response; data?: any; error?: any }> {
+    // The client types a path by its method alone, the request by the responses its path declares
+    const send = (options: Record<string, unknown>) =>
+      this._client.request(method, url as any, options as any) as Promise<{
+        response: Response;
+        data?: any;
+        error?: any;
+      }>;
+
+    if (init['parseAs'] !== undefined) {
+      return send(init);
+    }
+
+    // The body is left unread, since the content type is known only once the response is here
+    const result = await send({ ...init, parseAs: 'stream' });
+    if (!result.response.ok || result.data == null) {
+      return result;
+    }
+
+    const text = await result.response.text();
+    if (isTextContent(result.response.headers.get('Content-Type'))) {
+      return { data: text, response: result.response };
+    }
+    return {
+      data: text ? JSON.parse(text) : undefined,
+      response: result.response
+    };
   }
 }

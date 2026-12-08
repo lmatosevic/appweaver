@@ -325,7 +325,8 @@ fails before creating a Prisma migration that would drop a column or an index a 
 With generated columns in the models ([resources.md](./resources.md#generated-columns)), it first creates and applies
 the Prisma migration `<timestamp>_generated_columns` recording them, when they are new or changed: a SQL migration
 creates them, which `prisma migrate dev` would otherwise report as a drift of the database. Commit it with the
-migration created after it.
+migration created after it. When it cannot be applied (a database without the tables of the models), the command
+removes it and marks it as rolled back, so the next run is not refused with `P3009`.
 
 ### `weaver migration check`
 
@@ -373,6 +374,9 @@ of `weaver migration new` and `weaver test setup`, see **Run tests** in [SKILL.m
 
 Without `--force` the command runs only when `NODE_ENV` resolves to `dev` or `test`, and aborts otherwise. Either
 `--force` or `--yes` skips the Prisma confirmation prompt.
+
+The SQL migrations of `database.sqlDirPath` are applied after the reset. A project without a Prisma migration yet has
+no table for them, so they are skipped: run `weaver migrate` after the first `weaver migration new`.
 
 ---
 

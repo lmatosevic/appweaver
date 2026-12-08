@@ -1,9 +1,16 @@
+import path from 'node:path';
 import { Command } from 'commander';
-import { assertEnvs, runProcess, setAiDangerousActionConsent } from '../utils';
+import {
+  assertEnvs,
+  importPackage,
+  runProcess,
+  setAiDangerousActionConsent
+} from '../utils';
 import { checkMigration, checkSqlDrops } from './check-migration';
 import { withExternalTables } from './external-tables';
 import { recordGeneratedColumns } from './generated-columns-migration';
 import { createSqlMigration } from './sql-migration';
+import { localMigrations } from '../migrate/plan-migrations';
 import { runSqlMigrations } from '../migrate/sql-migrations';
 
 /**
@@ -119,10 +126,28 @@ export function migrationCommand(program: Command): void {
 
       setAiDangerousActionConsent();
       const code = await runProcess('prisma', args);
-      process.exit(
-        code === 0
-          ? await runSqlMigrations({ command: 'migration reset' })
-          : code
-      );
+      if (code !== 0) {
+        return process.exit(code);
+      }
+      // The SQL migrations need the tables of the Prisma migrations, the one recording them included
+      if (!(await hasMigrations())) {
+        console.log(
+          'The project has no Prisma migrations, so the SQL migrations were not applied: run "weaver migrate" ' +
+            'once it has one.'
+        );
+        return process.exit(0);
+      }
+      process.exit(await runSqlMigrations({ command: 'migration reset' }));
     });
+}
+
+/** Whether the migrations directory of the project holds a Prisma migration. */
+async function hasMigrations(): Promise<boolean> {
+  const { databaseConfig } = await importPackage<
+    typeof import('@appweaver/data/config')
+  >('@appweaver/data/config', 'migration reset');
+  const migrations = await localMigrations(
+    path.resolve(databaseConfig.MIGRATIONS_DIR_PATH)
+  );
+  return migrations.length > 0;
 }

@@ -1112,7 +1112,8 @@ drops the column and adds it again (its indexes applied again with it).
 is a drift. So `weaver migration new` first records the declared generated columns and their indexes in a Prisma
 migration of their own, `<timestamp>_generated_columns`, and applies it: the statements of the SQL migration
 (`ADD COLUMN IF NOT EXISTS`), changing nothing in a migrated database. It is written again only once a column or an
-index of one changes; commit it with the migration created after it, and never edit it. The command fails when the
+index of one changes; commit it with the migration created after it, and never edit it. A migration that cannot be
+applied, on a database without the tables of the models, is removed and marked as rolled back. The command fails when the
 schema declares a column otherwise than the database has it, i.e. before the `weaver migrate` and `weaver generate` of
 a changed expression. A column removed from a model is dropped by the next Prisma migration. Query a generated column
 with raw SQL:
