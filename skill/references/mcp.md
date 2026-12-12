@@ -129,7 +129,7 @@ export default createRoutes({
   mcp: {
     description: 'The articles of the blog.',
     actions: ['find', 'query', 'aggregate', 'create', 'delete'],
-    exclude: ['internalNote'], // fields left out of the results, filters and sorts
+    exclude: ['internalNote'], // fields left out of the results, filters, sorts, aggregations and writes
     maxLimit: 20, // default: mcp.maxLimit
     cache: 10_000 // TTL in ms with mcp.cache.enabled, or false
   }
@@ -142,22 +142,26 @@ agents of a user can do what the user can do through the API. The `mcp` config o
 may be excluded, the tool still runs. The resource events of `@appweaver/realtime` default the same way to the access
 of the `find` route.
 
-| Tool             | Arguments                                            | Kind        |
-| ---------------- | ---------------------------------------------------- | ----------- |
-| `post_find`      | `{ id }`                                             | read-only   |
-| `post_query`     | `{ filter?, sort?, page?, size?, cursor? }`          | read-only   |
-| `post_aggregate` | `{ select, filter?, dateField?, from?, to?, step? }` | read-only   |
-| `post_create`    | the create body of the model                         | write       |
-| `post_update`    | `{ id, data }`                                       | destructive |
-| `post_delete`    | `{ id }`                                             | destructive |
+| Tool             | Arguments                                                | Kind        |
+| ---------------- | -------------------------------------------------------- | ----------- |
+| `post_find`      | `{ id }`                                                 | read-only   |
+| `post_query`     | `{ filter?, sort?, page?, size?, cursor? }`              | read-only   |
+| `post_aggregate` | `{ select, filter?, dateField?, from?, to?, interval? }` | read-only   |
+| `post_create`    | the create body of the model                             | write       |
+| `post_update`    | `{ id, data }`                                           | destructive |
+| `post_delete`    | `{ id }`                                                 | destructive |
 
 - The tool names are the snake case of the model and the action (`blog_post_query`).
 - The query filter covers the visible scalar fields: a value, or the operators `_eq`, `_ne`, `_gt`, `_gte`, `_lt`,
   `_lte`, `_in`, `_exists` (and `_contains`, `_starts`, `_ends`, `_ilike` on texts), combined with `_or`. The sort is
   `{ field: 'asc' | 'desc' }`.
 - The results are projected onto the response schema of the model, its relations included (no hidden fields, i.e. no
-  password hash of an author), and the `exclude` fields are left out of the results, the filter, the sort and the
-  aggregations.
+  password hash of an author), and the `exclude` fields are left out of the results, the filter, the sort, the
+  aggregations and the arguments of `create` and `update`, which refuse them (`/data/<field>: unknown property`): a
+  required field excluded is set by a default or a hook of the service.
+- An aggregation ranges over `dateField`, `createdAt` by default, or the first visible date field when `createdAt` is
+  excluded or not a field. Without any visible date field the tool takes no range (`dateField`, `from`, `to`,
+  `interval`).
 - The string formats of the arguments are checked (`date-time`, `email`, `uuid`, ...), a date with its time zone, i.e.
   `2026-11-19T14:37:00Z` or `2026-11-19T15:37:00+01:00`.
 - The schemas are published as plain JSON Schema, the model references inlined.

@@ -270,6 +270,54 @@ describe('resource-tools', () => {
       });
     });
 
+    test('slices an aggregation by a visible date field when createdAt is excluded', async () => {
+      const service = usePosts({
+        actions: ['aggregate'],
+        exclude: ['createdAt']
+      });
+      const aggregate = tool('post_aggregate');
+
+      await aggregate.call({ select: { views: { sum: true } } }, ctx);
+      await aggregate.call(
+        { select: { views: { sum: true } }, dateField: 'updatedAt' },
+        ctx
+      );
+
+      expect(service.aggregate.mock.calls).toEqual([
+        [{ select: { views: { sum: true } }, dateField: 'updatedAt' }],
+        [{ select: { views: { sum: true } }, dateField: 'updatedAt' }]
+      ]);
+      expect(toJsonSchema(aggregate.input)).toMatchObject({
+        properties: {
+          dateField: { description: expect.stringContaining('updatedAt') }
+        }
+      });
+    });
+
+    test('leaves the range out of an aggregation without a visible date field', () => {
+      usePosts({
+        actions: ['aggregate'],
+        exclude: ['createdAt', 'updatedAt']
+      });
+
+      const aggregate = toJsonSchema(tool('post_aggregate').input) as any;
+
+      expect(Object.keys(aggregate.properties)).toEqual(['select', 'filter']);
+    });
+
+    test('leaves the excluded fields out of the create and update tools', () => {
+      usePosts({ actions: ['create', 'update'], exclude: ['views', 'status'] });
+
+      const create = toJsonSchema(tool('post_create').input) as any;
+      const update = toJsonSchema(tool('post_update').input) as any;
+
+      expect(Object.keys(create.properties)).toEqual(['title', 'tags', 'meta']);
+      expect(create.required).toEqual(['title', 'tags', 'meta']);
+      expect(update.properties.data.properties).not.toHaveProperty('views');
+      expect(update.properties.data.properties).not.toHaveProperty('status');
+      expect(update.properties.data.properties).toHaveProperty('title');
+    });
+
     test('queries the records, at most the limit per page', async () => {
       const service = usePosts({ actions: ['query'], maxLimit: 5 });
       const query = tool('post_query');

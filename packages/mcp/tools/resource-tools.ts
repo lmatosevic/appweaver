@@ -177,45 +177,41 @@ function resourceTool(
         }
       );
     }
-    case 'aggregate':
+    case 'aggregate': {
+      const dates = visible
+        .filter(([, value]) => (value as SchemaNode).format === 'date-time')
+        .map(([name]) => name);
+      // The service slices by createdAt by default, which may be excluded or not a field
+      const dateField = dates.includes('createdAt') ? 'createdAt' : dates[0];
       return tool(
         `Aggregates the ${model.name} records, as a total and per period of an interval`,
         Type.Object({
           select: aggregateSchema(visible),
           filter: Type.Optional(filterSchema(visible)),
-          dateField: Type.Optional(dateFieldSchema(visible)),
-          from: Type.Optional(
-            Type.String({
-              format: 'date-time',
-              description: 'The start of the range, inclusive'
-            })
-          ),
-          to: Type.Optional(
-            Type.String({
-              format: 'date-time',
-              description: 'The end of the range, exclusive'
-            })
-          ),
-          interval: Type.Optional(
-            Type.String({
-              pattern: AGGREGATE_INTERVAL_PATTERN,
-              description:
-                'The length of a period, i.e. 1h, 1d, 1w, 1mo, 1y; without it, only the total'
-            })
-          )
+          // Without a visible date field, a range would slice by a hidden one
+          ...(dateField ? rangeSchema(dates, dateField) : {})
         }),
-        (args) => service().aggregate(args)
+        (args) =>
+          service().aggregate(
+            dateField === 'createdAt' || !dateField
+              ? args
+              : { ...args, dateField: args.dateField ?? dateField }
+          )
       );
+    }
     case 'create':
       return tool(
         `Creates a ${model.name}`,
-        model.createOneModel,
+        omitFields(model.createOneModel, config.exclude),
         async (data) => project(await service().create(data))
       );
     case 'update':
       return tool(
         `Updates the given fields of a ${model.name}`,
-        Type.Object({ id, data: model.updateOneModel }),
+        Type.Object({
+          id,
+          data: omitFields(model.updateOneModel, config.exclude)
+        }),
         async ({ id, data }) => project(await service().update(id, data))
       );
     case 'delete':
@@ -340,12 +336,70 @@ function filterSchema(fields: [string, TSchema][]): TObject {
   );
 }
 
-/** The date fields a range is sliced by, the visible ones only. */
-function dateFieldSchema(fields: [string, SchemaNode][]): TSchema {
-  const dates = fields
-    .filter(([, value]) => value.format === 'date-time')
-    .map(([name]) => name);
-  return StringEnum(dates, { description: 'The date field of the range' });
+/** The range arguments of an aggregation, sliced by one of the visible date fields, `fallback` by default. */
+function rangeSchema(
+  dates: string[],
+  fallback: string
+): Record<string, TSchema> {
+  return {
+    dateField: Type.Optional(
+      StringEnum(dates, {
+        description: `The date field of the range, ${fallback} by default`
+      })
+    ),
+    from: Type.Optional(
+      Type.String({
+        format: 'date-time',
+        description: 'The start of the range, inclusive'
+      })
+    ),
+    to: Type.Optional(
+      Type.String({
+        format: 'date-time',
+        description: 'The end of the range, exclusive'
+      })
+    ),
+    interval: Type.Optional(
+      Type.String({
+        pattern: AGGREGATE_INTERVAL_PATTERN,
+        description:
+          'The length of a period, i.e. 1h, 1d, 1w, 1mo, 1y; without it, only the total'
+      })
+    )
+  };
+}
+
+/**
+ * A write schema of a model without the excluded fields, so the closed schema of the tool refuses them. The schema is
+ * an object, or a reference into its `$defs`, whose referenced object is copied without them.
+ */
+function omitFields(schema: TSchema, exclude: string[] = []): TSchema {
+  if (!exclude.length) {
+    return schema;
+  }
+  const node = schema as SchemaNode;
+  const ref = node.$ref as string | undefined;
+  if (ref && node.$defs?.[ref]) {
+    return {
+      ...schema,
+      $defs: { ...node.$defs, [ref]: omitFields(node.$defs[ref], exclude) }
+    };
+  }
+  if (!node.properties) {
+    return schema;
+  }
+  const required = (node.required as string[] | undefined)?.filter(
+    (name) => !exclude.includes(name)
+  );
+  return {
+    ...schema,
+    properties: Object.fromEntries(
+      Object.entries(node.properties).filter(
+        ([name]) => !exclude.includes(name)
+      )
+    ),
+    ...(required ? { required } : {})
+  };
 }
 
 function sortSchema(fields: [string, TSchema][]): TObject {

@@ -278,7 +278,6 @@ describe('mcp-server', () => {
         call('post_query', { filter: { createdBy: { email: 'a' } } }),
         call('post_create', {
           title: 'a',
-          views: 1,
           tags: [],
           meta: {},
           secret: 'injected'
@@ -303,6 +302,57 @@ describe('mcp-server', () => {
       );
       expect(service.query).not.toHaveBeenCalled();
       expect(service.create).not.toHaveBeenCalled();
+    });
+
+    test('refuses an excluded field written by a resource tool', async () => {
+      configOverrides.MCP_DESTRUCTIVE_ENABLED = true;
+      const service = usePosts({
+        actions: ['create', 'update'],
+        exclude: ['views', 'status']
+      });
+
+      const results = await Promise.all([
+        call('post_create', { title: 'a', views: 1, tags: [], meta: {} }),
+        call('post_update', { id: 1, data: { status: 'published' } })
+      ]);
+      await call('post_create', { title: 'a', tags: [], meta: {} });
+      await call('post_update', { id: 1, data: { title: 'b' } });
+
+      expect(results.map((r) => JSON.parse(r.content[0].text))).toEqual(
+        ['/views', '/data/status'].map((path) =>
+          expect.objectContaining({
+            code: ErrorCode.McpInputInvalid,
+            details: expect.objectContaining({
+              errors: [`${path}: unknown property`]
+            })
+          })
+        )
+      );
+      expect(service.create.mock.calls).toEqual([
+        [{ title: 'a', tags: [], meta: {} }]
+      ]);
+      expect(service.update.mock.calls).toEqual([[1, { title: 'b' }]]);
+    });
+
+    test('refuses the range of an aggregation without a visible date field', async () => {
+      const service = usePosts({
+        actions: ['aggregate'],
+        exclude: ['createdAt', 'updatedAt']
+      });
+
+      const ranged = await call('post_aggregate', {
+        select: { views: { sum: true } },
+        interval: '1d'
+      });
+      await call('post_aggregate', { select: { views: { sum: true } } });
+
+      expect(JSON.parse(ranged.content[0].text)).toMatchObject({
+        code: ErrorCode.McpInputInvalid,
+        details: { errors: ['/interval: unknown property'] }
+      });
+      expect(service.aggregate.mock.calls).toEqual([
+        [{ select: { views: { sum: true } } }]
+      ]);
     });
 
     test('rejects a null or an empty argument instead of converting it', async () => {
