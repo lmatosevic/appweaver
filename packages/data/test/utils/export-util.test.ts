@@ -33,6 +33,23 @@ describe('export-util', () => {
       expect(csv.trim()).toBe(date.toISOString());
     });
 
+    test('writes false as 0, apart from the empty cell of a null', () => {
+      const csv = toCsv([{ a: true, b: false, c: null }]);
+
+      expect(csv.trim()).toBe(`1${DELIMITER}0${DELIMITER}`);
+    });
+
+    test('writes the records in the given columns, so the rows of several calls line up', () => {
+      const csv = toCsv([{ title: 'First', extra: 'x' }, { id: 2 }], true, [
+        'id',
+        'title'
+      ]);
+
+      expect(csv).toBe(
+        `id${DELIMITER}title\n${DELIMITER}First\n2${DELIMITER}\n`
+      );
+    });
+
     test('serializes nested objects as JSON', () => {
       const csv = toCsv([{ metadata: { views: 3 } }]);
 

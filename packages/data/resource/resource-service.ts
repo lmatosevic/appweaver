@@ -68,6 +68,7 @@ import {
   cascadedRecords,
   DeletedRecords,
   mergeAffectedRecords,
+  RelationActions,
   removeOrphans,
   retainDeletedFiles,
   softDeleteCascade,
@@ -100,6 +101,7 @@ import {
   PeriodResult
 } from './utils/aggregate-sql-util';
 import {
+  assertAccessibleRelationTargets,
   createdByConnect,
   mapRelationActions,
   mapRelationInclusions
@@ -187,44 +189,30 @@ export abstract class ResourceService<
    * the access check denies it, and a {@link DatabaseError} on a database error.
    */
   public async find(id: ResourceId): Promise<ReadOne> {
-    const restrictions = await this.applyReadRestrictions('find', id);
-    const inclusions = await this.relationInclusions('find');
-    const includeRelations = inclusions.include;
-
-    let resource: ReadOne;
-    try {
-      resource = await this._client.findFirst({
-        where: { id, ...restrictions, ...liveRecordFilter(this._client.name) },
-        include: includeRelations
-      });
-    } catch (e) {
-      throw this.databaseError(e, id);
-    }
-
-    if (!resource || (resource as any).id !== id) {
-      throw new ResourceError(
-        ErrorCode.ResourceNotFound,
-        `${this._client.name} not found`,
-        { model: this._client.name, id }
-      );
-    }
-
-    const access = await this.applyAccessCheck('find', resource);
-    if (!access) {
-      throw new ResourceError(
-        ErrorCode.ResourceForbidden,
-        `${this._client.name} access is forbidden`,
-        { model: this._client.name, action: 'find' }
-      );
-    }
-
-    const [visible] = await this.hideRestricted([resource], inclusions);
-    const projected = this.projectResource(visible);
+    const projected = await this.findAs('find', id);
     this._events.emitResourceEvent(this._client.name, 'find', {
       current: projected
     });
 
     return projected;
+  }
+
+  /**
+   * Finds a resource the current user may update, applying the read
+   * restrictions and the access check of an `update` in place of those of a
+   * `find`, i.e. before writing or deleting the files of the resource. No
+   * resource event is emitted.
+   *
+   * @param {ResourceId} id The id of the resource to find.
+   * @return {Promise<Object>} The found resource, projected like by
+   * {@link ResourceService.find}.
+   * @throws {@link ResourceError} `RESOURCE_NOT_FOUND` if the resource does not
+   * exist or is filtered out by the read restrictions of an update,
+   * `RESOURCE_FORBIDDEN` if the access check of an update denies it, and a
+   * {@link DatabaseError} on a database error.
+   */
+  public async findForUpdate(id: ResourceId): Promise<ReadOne> {
+    return this.findAs('update', id);
   }
 
   /**
@@ -674,6 +662,10 @@ export abstract class ResourceService<
       this._client.name,
       connectRelations
     );
+    await this.assertAccessibleRelationTargets(
+      this._db.client(),
+      connectRelations
+    );
 
     let resource: ReadOne;
     try {
@@ -1081,6 +1073,7 @@ export abstract class ResourceService<
           );
 
           await assertLiveRelationTargets(tx, this._client.name, setRelations);
+          await this.assertAccessibleRelationTargets(tx, setRelations, current);
 
           // Soft deleted orphans are marked before the update reads the
           // relations back, so the response no longer holds them
@@ -1302,20 +1295,96 @@ export abstract class ResourceService<
    * user, which the other models apply to the records of this model they
    * include, or none when the call runs with internal access. Through a view,
    * those of the policy of the view are added, as for a relation reading the
-   * model through it (`output.view`).
+   * model through it (`output.view`). With the `update` action, those of an
+   * update instead, which the other models apply to the records of this model
+   * a relation write changes (a connect setting their foreign key, an inline
+   * update).
    *
    * @param {string} [view] - The view the records are read through.
+   * @param {'query'|'update'} [action] - The action the restrictions are read
+   * for (default: `query`).
    * @return {Promise<Object>} The restrictions, in the native Prisma filter
    * syntax.
    */
   public async inclusionRestrictions(
-    view?: string
+    view?: string,
+    action: 'query' | 'update' = 'query'
   ): Promise<Record<string, any>> {
     return runInView(
       this._client.name,
       view,
-      async () => (await this.applyReadRestrictions('query', {})) ?? {}
+      async () => (await this.applyReadRestrictions(action, {})) ?? {}
     );
+  }
+
+  /**
+   * Rejects the relation writes reaching related records the policies of their
+   * model hide from the current user (see {@link assertAccessibleRelationTargets}),
+   * unless the call runs with internal access.
+   *
+   * @internal
+   */
+  private async assertAccessibleRelationTargets(
+    client: object,
+    relationActions: RelationActions,
+    current?: Record<string, any>
+  ): Promise<void> {
+    if (arePoliciesSkipped()) {
+      return;
+    }
+    await assertAccessibleRelationTargets(
+      (modelKey) => delegateOf(client, modelKey),
+      this._client.name,
+      relationActions,
+      relatedRestrictions,
+      current
+    );
+  }
+
+  /** @internal Finds a resource under the restrictions and the access check of an action. */
+  private async findAs(
+    action: 'find' | 'update',
+    id: ResourceId
+  ): Promise<ReadOne> {
+    // The data of an update, as its restrictions read it
+    const restrictions = await this.applyReadRestrictions(
+      action,
+      action === 'find' ? id : { id }
+    );
+    const inclusions = await this.relationInclusions(action);
+    const includeRelations = inclusions.include;
+
+    let resource: ReadOne;
+    try {
+      resource = await this._client.findFirst({
+        where: { id, ...restrictions, ...liveRecordFilter(this._client.name) },
+        include: includeRelations
+      });
+    } catch (e) {
+      throw this.databaseError(e, id);
+    }
+
+    if (!resource || (resource as any).id !== id) {
+      throw new ResourceError(
+        ErrorCode.ResourceNotFound,
+        `${this._client.name} not found`,
+        { model: this._client.name, id }
+      );
+    }
+
+    const access = await this.applyAccessCheck(action, resource);
+    if (!access) {
+      throw new ResourceError(
+        ErrorCode.ResourceForbidden,
+        action === 'find'
+          ? `${this._client.name} access is forbidden`
+          : `${this._client.name} update action is forbidden`,
+        { model: this._client.name, action }
+      );
+    }
+
+    const [visible] = await this.hideRestricted([resource], inclusions);
+    return this.projectResource(visible);
   }
 
   /**
@@ -2099,14 +2168,15 @@ function setDistances(resources: any[], distances: SpatialDistances): void {
   }
 }
 
-/** The read restrictions of a related model for the current user, those of its `query` action, through a view of it. */
+/** The read restrictions of a related model for the current user, those of its `query` action unless given, through a view of it. */
 async function relatedRestrictions(
   modelName: string,
-  view?: string
+  view?: string,
+  action?: 'query' | 'update'
 ): Promise<Record<string, any> | undefined> {
   return (
     injectService(modelName, false) as ResourceService | undefined
-  )?.inclusionRestrictions?.(view);
+  )?.inclusionRestrictions?.(view, action);
 }
 
 /** The model delegate of a Prisma client, or of the client of a transaction, by its model key. */

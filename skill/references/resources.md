@@ -623,6 +623,13 @@ accept is rejected with a `400` `VALIDATION_FAILED` error naming it, i.e. a crea
 service called directly applies the same rules, throwing `RESOURCE_INVALID_RELATION` with the `unknownFields` or the
 `missingFields` of the payload.
 
+The policy of the related model applies to the records a relation input reaches. A connect (and the existing record a
+`uniqueKey` matches) needs a record its `readRestrictions` let the user read, under the `update` action when the
+connect writes the foreign key of the related record (a `oneToMany` list) and the `query` action otherwise, and an
+inline update a record they let the user update. A record the policy hides is rejected like a missing one, with a `400`
+`RESOURCE_INVALID_RELATION` error, so the response never tells it exists. The records the relation already holds are
+not checked again, and a call with internal access (`withoutPolicies`) checks none.
+
 Connect, create, and update inputs can be mixed within one list relation request:
 
 ```ts
@@ -754,7 +761,7 @@ const config = {
 | `namePattern`           | string \| function     | File naming pattern or function (available variables are listed below).                                                                                                                     |
 | `array`                 | boolean                | Allow multiple files.                                                                                                                                                                       |
 | `maxSize`               | number \| string       | Maximum file size (e.g. `'2 MB'`, `5242880`).                                                                                                                                               |
-| `maxCount`              | number                 | Maximum number of files (for array fields).                                                                                                                                                 |
+| `maxCount`              | number                 | Maximum number of files (for array fields). The uploads of one instance to the field of a record are saved one after the other, so concurrent ones never exceed it.                         |
 | `output`                | RelationOutput         | When to include file info in output, and its count. Takes no `include` or `maxDepth`.                                                                                                       |
 | `onResourceDeleted`     | `'delete'` \| `'keep'` | When the owning resource is removed from the database, also by a cascade or an orphan removal. `'delete'` (default) removes files from storage, `'keep'` retains them without serving them. |
 | `onResourceSoftDeleted` | `'delete'` \| `'keep'` | When the owning resource is soft deleted (see `softDelete`). `'keep'` (default) retains files for a manual restore without serving them, `'delete'` removes them from storage.              |
@@ -914,6 +921,9 @@ same fields. The same holds for the `input: { type: 'update' }` of a relation or
 too. There is no separate replace config: the routes differ only by what an omitted field means (see
 [update routes](#update-routes-update-replace)).
 
+The lists apply to the relations and the file fields as well as to the scalars: `update: { omit: ['owner'] }` keeps
+the `owner` relation out of the update input, and `read: { omit: ['tasks'] }` out of every read.
+
 A create or update request sending a field its DTO excludes is rejected with a `400` `VALIDATION_FAILED` error naming
 the field (`rule: "additionalProperties"`).
 
@@ -1029,8 +1039,9 @@ record itself. A function `mapValue` receives the field value (or each item of a
 value.
 
 Hidden fields and virtual fields with `output: { type: 'none' }` are never exported, nested in a relation either. A
-relation without a `mapValue` writes one column per field of the related record. An array of plain values is joined
-with `export.csvJoinDelimiter`. A text cell a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, a
+relation without a `mapValue` writes one column per field of the related record, empty when the relation is null, so
+every row of the file has the columns of the header. A date is written in ISO 8601, a JSON value as its JSON, and a
+boolean as `1` or `0` (an empty cell is null). An array of plain values is joined with `export.csvJoinDelimiter`. A text cell a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, a
 tab or a carriage return) is prefixed with `'`, numeric text such as a phone number excepted
 (`export.csvEscapeFormulas`, on by default).
 
@@ -2031,8 +2042,11 @@ view (`output.view`) applies the `readRestrictions` of the policy of that view t
 | `canDelete`  | `(user, resource, file) => boolean`        | -             | Custom access check for deleting files.                                                          |
 
 The file checks may be `async` too, and run with a `null` user when the upload or delete route is public, so a policy
-can allow unauthenticated uploads. They are separate from the resource policy: changing a file does not run the
-`checkAccess` of the resource for the `update` action.
+can allow unauthenticated uploads. They run besides the resource policy: the routes changing the files of a record
+(`POST /:id/files`, `POST /:id/delete-files`, `POST /:id/delete-file-versions`) find it with
+`ResourceService.findForUpdate`, under the `readRestrictions` and the `checkAccess` of the `update` action, so a user
+who can only read a record gets `404` (or `403`) and cannot change its files. A custom route or flow writing files with
+`FileService` calls `findForUpdate(id)` itself.
 
 ### Skipping the policies
 

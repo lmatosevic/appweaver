@@ -1,5 +1,6 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import fastifySwagger from '@fastify/swagger';
+import fastifyMultipart from '@fastify/multipart';
 import * as common from '@appweaver/common';
 import {
   ErrorCode,
@@ -1609,6 +1610,23 @@ describe('resource-routes', () => {
         app = await server({ actions: ['crud', 'fileVersions'] });
 
         expect(await fileRoutes()).toEqual([false, false, true, false]);
+      });
+
+      test('finds the resource of a file write under the access of an update', async () => {
+        const post = context.resource.services.get('Post') as any;
+        post.findForUpdate = jest.fn().mockResolvedValue({ id: 1 });
+        app = await server({}, false, false, async (instance) => {
+          await instance.register(fastifyMultipart);
+          await instance.register(
+            resourceRoutes('Post', { actions: ['find', 'files'] })
+          );
+        });
+
+        expect(await fileRoutes()).toEqual([true, true, true, true]);
+        // The upload, the file deletion and the version deletion, the version listing reading only
+        expect(post.findForUpdate).toHaveBeenCalledTimes(3);
+        expect(post.findForUpdate).toHaveBeenCalledWith(1);
+        expect(post.find).toHaveBeenCalledTimes(1);
       });
 
       test('registers every file route with the files actions', async () => {

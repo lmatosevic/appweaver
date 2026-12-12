@@ -106,6 +106,8 @@ export class FileService {
   private readonly _cacheService = inject(CacheService);
   /** @internal */
   private readonly _imageProcessor = inject(ImageProcessor, false);
+  /** @internal The last upload to each file field with a `maxCount`, by resource. */
+  private readonly _limitedUploads = new Map<string, Promise<unknown>>();
   /**
    * Whether a versioned file field keeps its versions for a `maxAge`, so the `fileVersionsPrune` maintenance job has
    * something to do.
@@ -798,8 +800,40 @@ export class FileService {
     return file;
   }
 
-  /** @internal */
+  /**
+   * Saves a file, the uploads to a file field with a `maxCount` one after the other, so each counts the files saved
+   * before it.
+   *
+   * @internal
+   */
   private async saveContent(
+    data: FileContent,
+    resource: Resource,
+    client: ResourceClient
+  ): Promise<File> {
+    if (!this.getFileConfig(client.name, data.fieldName)?.maxCount) {
+      return this.storeContent(data, resource, client);
+    }
+
+    const key = `${client.name}:${String(resource.id)}:${data.fieldName}`;
+    const task = () => this.storeContent(data, resource, client);
+    const upload = (this._limitedUploads.get(key) ?? Promise.resolve()).then(
+      task,
+      task
+    );
+    const settled = upload.catch(() => undefined);
+    this._limitedUploads.set(key, settled);
+    try {
+      return await upload;
+    } finally {
+      if (this._limitedUploads.get(key) === settled) {
+        this._limitedUploads.delete(key);
+      }
+    }
+  }
+
+  /** @internal */
+  private async storeContent(
     data: FileContent,
     resource: Resource,
     client: ResourceClient

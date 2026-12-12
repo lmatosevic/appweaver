@@ -1,6 +1,7 @@
 import {
   ActionType,
   capitalize,
+  isRelationOwner,
   ErrorCode,
   extractSchemaProperties,
   FileField,
@@ -13,10 +14,19 @@ import {
   ResourceError,
   ResourceId,
   ResourceModel,
-  SchemaNode
+  SchemaNode,
+  uncapitalize
 } from '@appweaver/common';
 import { injectModel, currentAuthUser } from '@appweaver/core';
 import { liveInclusionFilter, RelationActions } from './delete-util';
+import { operationIncludes } from '../../utils/model-util';
+
+/** Reads the restrictions of a related model for the current user, for the action a relation write takes on it. */
+export type RelationTargetRestrictions = (
+  modelName: string,
+  view: string | undefined,
+  action: 'query' | 'update'
+) => Promise<Record<string, any> | undefined>;
 
 /** Levels of a self referencing relation read when the relation configures no
  * `maxDepth`, i.e. the relation itself and nothing below it. */
@@ -65,8 +75,12 @@ export function mapRelationInclusions(
         liveInclusionFilter((relationField as RelationField).model) ?? true;
     }
 
-    // Check if the relation should be included based on the output type
-    if (shouldIncludeRelation(relationField?.output?.type, action)) {
+    // Check if the relation should be included based on the output type, and
+    // the `read` option of the model, which names the relations and files too
+    if (
+      shouldIncludeRelation(relationField?.output?.type, action) &&
+      operationIncludes(resourceModel.config.read, key)
+    ) {
       inclusion[key] = buildNestedInclusion(
         relationField as RelationField,
         key,
@@ -306,6 +320,113 @@ export function mapRelationActions(
   }
 
   return relations;
+}
+
+/**
+ * Rejects the relation writes reaching related records the policies of their model hide from the current user, so a
+ * write cannot link or change a record its own reads never return, nor tell such a record from a missing one. A
+ * connect, or a connect-or-create matching an existing record by its unique key, needs the related record to match the
+ * `query` restrictions of its model, or those of its `update` when the connect sets the foreign key of the related
+ * record (the list side of a one-to-many relation, the side of a one-to-one relation without the key), and an inline
+ * update needs the `update` restrictions. A record the current record already holds stays connected unchecked. Every
+ * target is checked by the database, with one count per relation and action at most, and a related model without
+ * restrictions is not queried.
+ *
+ * @param {Function} delegateOf - Returns the model delegate of a model key, of the client the write runs with.
+ * @param {string} resourceName - The name of the model the write payload belongs to.
+ * @param {RelationActions} relationActions - The mapped relation write actions.
+ * @param {RelationTargetRestrictions} restrictionsOf - Reads the restrictions of a related model for an action.
+ * @param {Object} [currentData] - The stored record with its relations loaded, on an update.
+ * @return {Promise<void>} Resolves when every target is accessible.
+ * @throws {ResourceError} `RESOURCE_INVALID_RELATION` if a target does not exist or is hidden from the current user,
+ * the same error for both.
+ */
+export async function assertAccessibleRelationTargets(
+  delegateOf: (modelKey: string) => any,
+  resourceName: string,
+  relationActions: RelationActions,
+  restrictionsOf: RelationTargetRestrictions,
+  currentData?: Record<string, any>
+): Promise<void> {
+  const relations = injectModel(resourceName, false)?.config?.relations ?? {};
+
+  for (const [key, actions] of Object.entries(relationActions)) {
+    const relation = relations[key];
+    if (!actions || !relation) {
+      continue;
+    }
+    const related = capitalize(relation.model);
+    const delegate = delegateOf(uncapitalize(related));
+    // A connect writing the foreign key of the related record changes that record
+    const connectAction =
+      relation.type !== 'manyToMany' && !isRelationOwner(relation)
+        ? 'update'
+        : 'query';
+    const restrictions = async (action: 'query' | 'update') => {
+      const where = await restrictionsOf(
+        related,
+        relation.output?.view,
+        action
+      );
+      return where && Object.keys(where).length > 0 ? where : undefined;
+    };
+    const reject = () => {
+      throw new ResourceError(
+        ErrorCode.ResourceInvalidRelation,
+        `${resourceName} relation '${key}' references a ${related} record that does not exist`,
+        { model: resourceName, relation: key }
+      );
+    };
+
+    // The records named by id: every one must match the restrictions
+    const byAction: Record<'query' | 'update', ResourceId[]> = {
+      query: [],
+      update: []
+    };
+    const held = new Set(
+      listOf(currentData?.[key]).map((record) => String(record?.id))
+    );
+    byAction[connectAction].push(
+      ...listOf(actions.connect)
+        .map((item) => item.id)
+        .filter((id) => !held.has(String(id)))
+    );
+    byAction.update.push(
+      ...listOf(actions.update).map((item) => item.where.id)
+    );
+    for (const action of ['query', 'update'] as const) {
+      const ids = [...new Set(byAction[action])];
+      const where = ids.length > 0 ? await restrictions(action) : undefined;
+      if (!where) {
+        continue;
+      }
+      const count = await delegate.count({
+        where: { AND: [{ id: { in: ids } }, where] }
+      });
+      if (count < ids.length) {
+        reject();
+      }
+    }
+
+    // The records matched by a unique key: an existing one must match them, a missing one is created
+    const matches = listOf(actions.connectOrCreate).map((item) => item.where);
+    const where =
+      matches.length > 0 ? await restrictions(connectAction) : undefined;
+    if (where) {
+      const [existing, accessible] = await Promise.all([
+        delegate.count({ where: { OR: matches } }),
+        delegate.count({ where: { AND: [{ OR: matches }, where] } })
+      ]);
+      if (accessible < existing) {
+        reject();
+      }
+    }
+  }
+}
+
+/** Wraps a single relation action value into a list. */
+function listOf(value: any): any[] {
+  return value === undefined ? [] : isArray(value) ? value : [value];
 }
 
 /**

@@ -59,7 +59,9 @@ cases apart by their `code` instead of parsing messages:
   mismatches merge into one, i.e. "must be object or integer".
 - A database constraint violation responds with a `DATABASE_*` code naming the violated fields, both in `details.fields`
   and in `errors`: unique (`409`), foreign key (`409`), not null, value too long, value out of range and invalid value
-  (`400`).
+  (`400`). A value Prisma rejects before the query, i.e. a string in the filter of an `Int` field or an integer beyond
+  64 bits, is an invalid value or a value out of range too, never a `500`. On SQL Server the fields of a unique
+  violation are read from the constraint its message names.
 - The `detail` of a database error is the framework message only, i.e. "User with the same email already exists".
   Set `SERVER_ERROR_DATABASE_MESSAGE_ENABLED` to append the message of the database in parentheses, in every
   environment, i.e. "(Unique constraint failed on the fields: (email))", without the query and code frame of the

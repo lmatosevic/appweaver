@@ -58,6 +58,7 @@ import {
   idValueSchema
 } from '../resource/model-schema';
 import { spatialFieldSchema } from '../spatial/spatial-schema';
+import { operationIncludes } from '../utils/model-util';
 
 const logger = createLogger('resource');
 
@@ -1046,8 +1047,13 @@ function buildOutputModels(
   const readOneModel = Composite(
     [
       resolveOutputVirtualFields(adjustedReadModel, virtualConfig, 'single'),
-      relationOutputProperties(relationsModel, relationsConfig, 'single'),
-      relationOutputProperties(filesModel, filesConfig, 'single')
+      relationOutputProperties(
+        relationsModel,
+        relationsConfig,
+        'single',
+        config.read
+      ),
+      relationOutputProperties(filesModel, filesConfig, 'single', config.read)
     ],
     { $id: `${config.name}Single` }
   );
@@ -1055,8 +1061,13 @@ function buildOutputModels(
   const readManyModel = Composite(
     [
       resolveOutputVirtualFields(adjustedReadModel, virtualConfig, 'multiple'),
-      relationOutputProperties(relationsModel, relationsConfig, 'multiple'),
-      relationOutputProperties(filesModel, filesConfig, 'multiple')
+      relationOutputProperties(
+        relationsModel,
+        relationsConfig,
+        'multiple',
+        config.read
+      ),
+      relationOutputProperties(filesModel, filesConfig, 'multiple', config.read)
     ],
     { $id: `${config.name}Multiple` }
   );
@@ -1133,7 +1144,8 @@ function buildInputModels(
   const relationCreateInputs = relationInputProperties(
     relationsModel,
     relationsConfig,
-    'create'
+    'create',
+    config.create
   );
   const createOneModel = Composite(
     [adjustedCreateModel, relationCreateInputs],
@@ -1145,7 +1157,8 @@ function buildInputModels(
   const relationUpdateInputs = relationInputProperties(
     relationsModel,
     relationsConfig,
-    'update'
+    'update',
+    config.update
   );
   const updateOneModel = Composite(
     [adjustedUpdateModel, Type.Partial(relationUpdateInputs)],
@@ -1227,7 +1240,8 @@ function buildFileInputModels(config: ResourceModelConfig): {
 function relationInputProperties<T extends TObject>(
   object: T,
   relationConfig?: Record<string, RelationField>,
-  inputType?: InputType
+  inputType?: InputType,
+  operationConfig?: OperationConfig
 ): TObject {
   const relationInputType = (key: string) => {
     const {
@@ -1238,6 +1252,10 @@ function relationInputProperties<T extends TObject>(
 
     const config = relationConfig?.[key];
     if (config && shouldSkipInputField(config.input?.type, inputType)) {
+      return undefined;
+    }
+    // The `pick` and `omit` of the `create` and `update` options name the relations too
+    if (!operationIncludes(operationConfig, key)) {
       return undefined;
     }
 
@@ -1298,10 +1316,16 @@ function relationOutputProperties<T extends TObject>(
     string,
     Pick<RelationField, 'required' | 'input' | 'output'>
   >,
-  outputType?: OutputType
+  outputType?: OutputType,
+  readConfig?: OperationConfig
 ): TObject {
   const relationOutputType = (key: string) => {
     let schema = object.properties[key] as SchemaNode;
+
+    // The `pick` and `omit` of the `read` option name the relations and files too
+    if (!operationIncludes(readConfig, key)) {
+      return undefined;
+    }
 
     const config = relationConfig?.[key];
     if (config) {

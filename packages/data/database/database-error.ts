@@ -32,6 +32,7 @@ type PrismaError = Error & {
         kind?: string;
         constraint?: AdapterConstraint;
         column?: string;
+        originalMessage?: string;
       };
     };
   };
@@ -62,6 +63,43 @@ const PRISMA_CODES: Record<string, DatabaseErrorCode> = {
   P2025: ErrorCode.DatabaseRecordNotFound,
   P2034: ErrorCode.DatabaseWriteConflict
 };
+
+// The values the Prisma client rejects before reaching the database, i.e. a string for an Int field
+const INVALID_ARGUMENT =
+  /Argument `(\w+)`: Invalid value provided|Invalid value for argument `(\w+)`/;
+const OUT_OF_RANGE_FIELD =
+  /Unable to fit value \S+ into a 64-bit signed integer for field `(\w+)`/;
+
+// The filter operators an invalid argument may be, which name no field
+const PRISMA_OPERATORS = new Set([
+  'equals',
+  'not',
+  'in',
+  'notIn',
+  'lt',
+  'lte',
+  'gt',
+  'gte',
+  'contains',
+  'startsWith',
+  'endsWith',
+  'mode',
+  'has',
+  'hasSome',
+  'hasEvery',
+  'isEmpty',
+  'some',
+  'every',
+  'none',
+  'is',
+  'isNot',
+  'AND',
+  'OR',
+  'NOT',
+  'path',
+  'string_contains',
+  'array_contains'
+]);
 
 // The connection errors, a connection pool timeout and too many connections
 const UNAVAILABLE_CODES = /^P10\d\d$|^P2024$|^P2037$/;
@@ -139,8 +177,8 @@ export function toDatabaseError(error: unknown, model?: string): unknown {
       );
   }
 
-  const constraint = cause?.constraint;
-  const fields = violatedFields(error, modelName, cause?.column);
+  const constraint = violatedConstraint(cause);
+  const fields = violatedFields(error, modelName, constraint, cause?.column);
   const details: ErrorDetails<typeof code> = {
     model: modelName,
     fields,
@@ -199,8 +237,15 @@ function validationErrorCode(
   if (error.name !== 'PrismaClientValidationError') {
     return undefined;
   }
-  return /Argument `\w+` is missing/.test(error.message)
-    ? ErrorCode.DatabaseNullViolation
+  if (/Argument `\w+` is missing/.test(error.message)) {
+    return ErrorCode.DatabaseNullViolation;
+  }
+  // A value of a filter or of written data the field cannot hold
+  if (INVALID_ARGUMENT.test(error.message)) {
+    return ErrorCode.DatabaseInvalidValue;
+  }
+  return OUT_OF_RANGE_FIELD.test(error.message)
+    ? ErrorCode.DatabaseValueOutOfRange
     : undefined;
 }
 
@@ -209,10 +254,11 @@ function validationErrorCode(
 function violatedFields(
   error: PrismaError,
   modelName: string | undefined,
+  constraint: AdapterConstraint | undefined,
   column: string | undefined
 ): string[] {
   const model = modelName ? injectModel(modelName, false) : undefined;
-  return reportedColumns(error, column, model).map((name) =>
+  return reportedColumns(error, constraint, column, model).map((name) =>
     modelField(unquote(name), model)
   );
 }
@@ -221,11 +267,10 @@ function violatedFields(
  * resolved from the constraints of its model. */
 function reportedColumns(
   error: PrismaError,
+  constraint: AdapterConstraint | undefined,
   column: string | undefined,
   model: ResourceModel | undefined
 ): string[] {
-  const constraint = error.meta?.driverAdapterError?.cause?.constraint;
-
   if (constraint && 'fields' in constraint) {
     return constraint.fields;
   }
@@ -248,6 +293,13 @@ function reportedColumns(
   if (missing) {
     return [missing[1]];
   }
+  const argument =
+    error.message.match(INVALID_ARGUMENT) ??
+    error.message.match(OUT_OF_RANGE_FIELD);
+  if (argument) {
+    const name = argument[1] ?? argument[2];
+    return PRISMA_OPERATORS.has(name) ? [] : [name];
+  }
 
   const field = error.meta?.field_name ?? error.meta?.column_name;
   return field ? [field] : [];
@@ -262,6 +314,28 @@ function modelField(column: string, model: ResourceModel | undefined): string {
   const name = column.slice(column.lastIndexOf('.') + 1);
   const relation = name.endsWith('Id') ? name.slice(0, -2) : undefined;
   return relation && model?.config.relations?.[relation] ? relation : name;
+}
+
+/**
+ * Returns the constraint a driver adapter reports as violated. The SQL Server adapter reports the table of a unique
+ * violation in place of its constraint, which its message names.
+ */
+function violatedConstraint(
+  cause:
+    | {
+        kind?: string;
+        constraint?: AdapterConstraint;
+        originalMessage?: string;
+      }
+    | undefined
+): AdapterConstraint | undefined {
+  const named =
+    cause?.kind === 'UniqueConstraintViolation'
+      ? cause.originalMessage?.match(
+          /^Violation of (?:UNIQUE KEY|PRIMARY KEY) constraint '([^']+)'|with unique index '([^']+)'/
+        )
+      : undefined;
+  return named ? { index: named[1] ?? named[2] } : cause?.constraint;
 }
 
 /**

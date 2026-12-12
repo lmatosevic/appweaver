@@ -1,5 +1,6 @@
 import { createModel } from '../../../factory/create-model';
 import {
+  assertAccessibleRelationTargets,
   mapRelationActions,
   mapRelationInclusions
 } from '../../../resource/utils/relation-util';
@@ -48,6 +49,22 @@ describe('relation-util', () => {
       linkModels();
 
       expect(mapRelationInclusions('Post', 'find')).toEqual({ author: true });
+    });
+
+    test('leaves the relations and files the read option excludes out', () => {
+      createModel({ name: 'User', scalars: { email: { type: 'string' } } });
+      createModel({
+        name: 'Post',
+        relations: {
+          author: { model: 'User', type: 'oneToMany', owner: true },
+          editor: { model: 'User', type: 'oneToMany', owner: true }
+        },
+        files: { cover: {} },
+        read: { omit: ['author', 'cover'] }
+      });
+      linkModels();
+
+      expect(mapRelationInclusions('Post', 'find')).toEqual({ editor: true });
     });
 
     test('repeats a self referencing relation up to its max depth', () => {
@@ -287,6 +304,173 @@ describe('relation-util', () => {
 
       expect(relations).toHaveProperty('tags');
       expect(relations.tags).toBeUndefined();
+    });
+  });
+
+  describe('assertAccessibleRelationTargets', () => {
+    const defineModels = () => {
+      createModel({ name: 'Tag', scalars: { slug: { type: 'string' } } });
+      createModel({ name: 'Category', scalars: { name: { type: 'string' } } });
+      createModel({ name: 'Task', scalars: { title: { type: 'string' } } });
+      createModel({
+        name: 'Project',
+        relations: {
+          category: {
+            model: 'Category',
+            type: 'manyToOne',
+            mappedBy: 'projects'
+          },
+          tags: {
+            model: 'Tag',
+            type: 'manyToMany',
+            input: { type: 'all', allowCreate: true, uniqueKey: 'slug' }
+          },
+          tasks: {
+            model: 'Task',
+            type: 'oneToMany',
+            mappedBy: 'project',
+            input: { type: 'all', allowUpdate: true }
+          }
+        }
+      });
+      linkModels();
+    };
+    const hidden = { secret: false };
+
+    /** The delegates of the related models, counting the records of `visible` matching a where clause. */
+    const delegates = (visible: Record<string, number>) => {
+      const count = jest.fn(async ({ where }: any) => {
+        const ids: unknown[] = where.AND?.[0]?.id?.in ?? [];
+        return where.AND ? ids.filter((id) => visible[String(id)]).length : 0;
+      });
+      return { delegateOf: () => ({ count }), count };
+    };
+
+    test('rejects a connect to a record the restrictions hide, like a missing one', async () => {
+      defineModels();
+      const { delegateOf, count } = delegates({ 1: 1 });
+      const restrictionsOf = jest.fn().mockResolvedValue(hidden);
+
+      await expect(
+        assertAccessibleRelationTargets(
+          delegateOf,
+          'Project',
+          { category: { connect: { id: 2 } } },
+          restrictionsOf
+        )
+      ).rejects.toMatchObject({
+        code: 'RESOURCE_INVALID_RELATION',
+        details: { model: 'Project', relation: 'category' }
+      });
+      expect(restrictionsOf).toHaveBeenCalledWith(
+        'Category',
+        undefined,
+        'query'
+      );
+      expect(count).toHaveBeenCalledWith({
+        where: { AND: [{ id: { in: [2] } }, hidden] }
+      });
+      await expect(
+        assertAccessibleRelationTargets(
+          delegateOf,
+          'Project',
+          { category: { connect: { id: 1 } }, tags: { connect: [{ id: 1 }] } },
+          restrictionsOf
+        )
+      ).resolves.toBeUndefined();
+    });
+
+    test('checks the update restrictions of a record whose foreign key a connect or an inline update sets', async () => {
+      defineModels();
+      const { delegateOf } = delegates({ 3: 1 });
+      const restrictionsOf = jest.fn().mockResolvedValue(hidden);
+
+      await expect(
+        assertAccessibleRelationTargets(
+          delegateOf,
+          'Project',
+          { tasks: { connect: [{ id: 3 }, { id: 4 }] } },
+          restrictionsOf
+        )
+      ).rejects.toMatchObject({ code: 'RESOURCE_INVALID_RELATION' });
+      expect(restrictionsOf).toHaveBeenCalledWith('Task', undefined, 'update');
+
+      await expect(
+        assertAccessibleRelationTargets(
+          delegateOf,
+          'Project',
+          { tasks: { update: [{ where: { id: 4 }, data: { title: 'x' } }] } },
+          restrictionsOf
+        )
+      ).rejects.toMatchObject({ code: 'RESOURCE_INVALID_RELATION' });
+    });
+
+    test('leaves the records the current record holds connected unchecked', async () => {
+      defineModels();
+      const { delegateOf, count } = delegates({});
+      const restrictionsOf = jest.fn().mockResolvedValue(hidden);
+
+      await assertAccessibleRelationTargets(
+        delegateOf,
+        'Project',
+        { tasks: { connect: [{ id: 4 }] } },
+        restrictionsOf,
+        { tasks: [{ id: 4 }] }
+      );
+
+      expect(count).not.toHaveBeenCalled();
+    });
+
+    test('rejects a connect-or-create matching an existing record the restrictions hide', async () => {
+      defineModels();
+      const count = jest
+        .fn()
+        .mockImplementation(async ({ where }: any) => (where.OR ? 1 : 0));
+      const restrictionsOf = jest.fn().mockResolvedValue(hidden);
+      const actions = {
+        tags: {
+          connectOrCreate: [
+            { where: { slug: 'restricted' }, create: { slug: 'restricted' } }
+          ]
+        }
+      };
+
+      await expect(
+        assertAccessibleRelationTargets(
+          () => ({ count }),
+          'Project',
+          actions,
+          restrictionsOf
+        )
+      ).rejects.toMatchObject({ code: 'RESOURCE_INVALID_RELATION' });
+      expect(count).toHaveBeenCalledWith({
+        where: { AND: [{ OR: [{ slug: 'restricted' }] }, hidden] }
+      });
+
+      // A missing record is created
+      count.mockResolvedValue(0);
+      await expect(
+        assertAccessibleRelationTargets(
+          () => ({ count }),
+          'Project',
+          actions,
+          restrictionsOf
+        )
+      ).resolves.toBeUndefined();
+    });
+
+    test('queries nothing for a related model without restrictions', async () => {
+      defineModels();
+      const { delegateOf, count } = delegates({});
+
+      await assertAccessibleRelationTargets(
+        delegateOf,
+        'Project',
+        { category: { connect: { id: 2 } }, tasks: { connect: [{ id: 3 }] } },
+        jest.fn().mockResolvedValue({})
+      );
+
+      expect(count).not.toHaveBeenCalled();
     });
   });
 });

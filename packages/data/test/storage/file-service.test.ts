@@ -1069,6 +1069,27 @@ describe('file-service versions', () => {
       });
     });
 
+    test('counts the concurrent uploads of a field against its maxCount', async () => {
+      const results = await Promise.allSettled([
+        save('gallery', 'a'),
+        save('gallery', 'b'),
+        save('gallery', 'c')
+      ]);
+
+      expect(results.map((result) => result.status)).toEqual([
+        'fulfilled',
+        'fulfilled',
+        'rejected'
+      ]);
+      expect((results[2] as PromiseRejectedResult).reason).toMatchObject({
+        code: ErrorCode.FileLimitExceeded
+      });
+      // The next uploads of the field are not held by the settled ones
+      await expect(save('gallery', 'd')).rejects.toMatchObject({
+        code: ErrorCode.FileLimitExceeded
+      });
+    });
+
     test('rejects a replace of a field without versions', async () => {
       const document = await save('document', 'first');
 

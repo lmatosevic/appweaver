@@ -5,7 +5,7 @@ import {
   DatabaseType,
   Events
 } from '@appweaver/common';
-import { define, CacheService } from '@appweaver/core';
+import { define, CacheService, withoutPolicies } from '@appweaver/core';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { ErrorCode } from '@appweaver/common';
 import { createModel } from '../../factory/create-model';
@@ -447,6 +447,46 @@ describe('resource-service', () => {
         current: { id: 1, title: 'First', excerpt: 'First...' }
       });
       expect(handler.mock.calls[0][0].current).toBe(post);
+    });
+  });
+
+  describe('findForUpdate', () => {
+    class OwnPostService extends PostService {
+      protected async readRestrictions(action: string): Promise<any> {
+        return action === 'update' ? { authorId: 7 } : {};
+      }
+
+      protected async checkAccess(action: string): Promise<boolean> {
+        return action !== 'update';
+      }
+    }
+
+    test('applies the read restrictions and the access check of an update', async () => {
+      db.setResult('Post', 'findFirst', { id: 1, title: 'First' });
+
+      await expect(new OwnPostService().findForUpdate(1)).rejects.toMatchObject(
+        { code: ErrorCode.ResourceForbidden, details: { action: 'update' } }
+      );
+      expect(db.lastQuery('findFirst').args.where).toEqual({
+        id: 1,
+        authorId: 7
+      });
+      // A find of the same record passes
+      await expect(new OwnPostService().find(1)).resolves.toMatchObject({
+        id: 1
+      });
+    });
+
+    test('returns the projected record without a resource event', async () => {
+      const handler = jest.fn();
+      events.onResourceEvent('Post', 'find', handler);
+      db.setResult('Post', 'findFirst', { id: 1, title: 'First' });
+
+      await expect(service.findForUpdate(1)).resolves.toMatchObject({
+        id: 1,
+        excerpt: 'First...'
+      });
+      expect(handler).not.toHaveBeenCalled();
     });
   });
 
@@ -1156,6 +1196,44 @@ describe('resource-service', () => {
       expect(db.lastQuery('create').args.data.tags).toEqual({
         connect: [{ id: 1 }, { id: 2 }]
       });
+    });
+
+    test('rejects a connect to a record the policy of the related model hides', async () => {
+      class TagService extends ResourceService<any> {
+        constructor() {
+          super('Tag');
+        }
+        protected async readRestrictions() {
+          return { name: { not: 'Hidden' } };
+        }
+      }
+      context.resource.services.set('Tag', new TagService());
+      db.setResult('Tag', 'count', 1);
+      db.setResult('Tag', 'findMany', []);
+
+      await expect(
+        service.create({ title: 'First', tags: [1, 2] })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidRelation });
+
+      expect(db.lastQuery('count')).toMatchObject({
+        model: 'Tag',
+        args: {
+          where: {
+            AND: [{ id: { in: [1, 2] } }, { name: { not: 'Hidden' } }]
+          }
+        }
+      });
+      expect(db.queries.some((query) => query.method === 'create')).toBe(false);
+
+      // Every record visible, and the application's own calls unchecked
+      db.setResult('Tag', 'count', 2);
+      await expect(
+        service.create({ title: 'First', tags: [1, 2] })
+      ).resolves.toBeDefined();
+      db.setResult('Tag', 'count', 0);
+      await expect(
+        withoutPolicies(() => service.create({ title: 'First', tags: [1, 2] }))
+      ).resolves.toBeDefined();
     });
 
     test('creates a related record inline when enabled', async () => {

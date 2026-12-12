@@ -1168,11 +1168,15 @@ The security module automatically adds the following fields to the user model. `
 |-----------------|------------------|---------|---------------------------------------------------------------------|
 | `email`         | string (unique)  | -       | User's email address.                                               |
 | `passwordHash`  | string? (hidden) | -       | Argon2id password hash (never exposed in API).                      |
-| `verifiedEmail` | boolean          | `false` | Whether the user's email is verified.                               |
+| `verifiedEmail` | boolean          | `false` | Whether the user's email is verified. Reset by an email change.     |
 | `phone`         | string?          | -       | The phone number (E.164), set by the phone verification or the app. |
 | `verifiedPhone` | boolean          | `false` | Whether the phone number is verified.                               |
 | `enabled`       | boolean          | `true`  | Whether the account is active.                                      |
 | `logoutAt`      | dateTime?        | -       | Timestamp used to invalidate tokens issued before this time.        |
+
+An update changing the `email` of a user (other than in letter case) through the service of `createAuthService` sets
+`verifiedEmail` to `false`, so the verification of one address never carries over to another one, unless the update
+sets `verifiedEmail` itself (the code of the application, the routes never accept it).
 
 A model declaring `email` overrides only its `hidden`, `redact` (its values kept out of the audit log), `example`,
 `minLength`, `maxLength` and `pattern` (i.e. the addresses of a company domain), so it stays a required unique address in the email format, the one the sign-in, the
