@@ -847,6 +847,119 @@ export type paths = {
       } & ErrorResponses8;
     };
   };
+  '/auth/wallet/challenge': {
+    /**
+     * Issue the nonce of a wallet sign-in
+     * @description Issues a nonce used once, and for a request telling the address of the wallet the sign-in message (EIP-4361) to sign as it is.
+     */
+    post: {
+      requestBody: { content: { 'application/json': WalletChallengeRequest } };
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<WalletChallengeResponse>;
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['BlockchainSignatureInvalidError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+  };
+  '/auth/wallet/login': {
+    /**
+     * Sign in with a wallet
+     * @description Signs in the user of a wallet with a signed sign-in message (EIP-4361). The tokens are the ones of any sign-in, of the `twoFactor` scope for a user with a 2FA method.
+     */
+    post: {
+      requestBody: { content: { 'application/json': WalletLoginRequest } };
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<AuthenticationResponse>;
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['UnauthorizedError_491d44'];
+        404: components['responses']['BlockchainWalletNotLinkedError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+  };
+  '/auth/wallet/link/challenge': {
+    /**
+     * Issue the nonce linking a wallet
+     * @description Issues the nonce of the message linking a wallet to the user signed in, accepted from that user only.
+     */
+    post: {
+      requestBody: { content: { 'application/json': WalletChallengeRequest } };
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<WalletChallengeResponse>;
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['UnauthorizedError_e46a23'];
+        403: components['responses']['ForbiddenError_4e336d'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+  };
+  '/auth/wallet/link': {
+    /**
+     * Link a wallet
+     * @description Links a wallet to the user signed in, with a sign-in message signed for the nonce of the link. A user with a password confirms it, since the wallet signs them in from then on.
+     */
+    post: {
+      requestBody: { content: { 'application/json': WalletLinkRequest } };
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<LinkedWallet>;
+        400: components['responses']['BadRequestError_7de44f'];
+        401: components['responses']['UnauthorizedError_cccb5f'];
+        403: components['responses']['ForbiddenError_4e336d'];
+        409: components['responses']['BlockchainWalletLinkedError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        502: components['responses']['BlockchainRequestFailedError'];
+        503: components['responses']['ServiceUnavailableError_bc5b0b'];
+      };
+    };
+  };
+  '/auth/wallet/{address}': {
+    /**
+     * Unlink a wallet
+     * @description Unlinks a wallet of the user signed in. The last wallet of a user without a password is kept.
+     */
+    delete: {
+      parameters: { path: { address: string } };
+      responses: {
+        /** @description Default Response */
+        204: EmptyResponse;
+        400: components['responses']['BadRequestError_a06dd6'];
+        401: components['responses']['UnauthorizedError_e72428'];
+        403: components['responses']['ForbiddenError_4e336d'];
+        404: components['responses']['BlockchainWalletNotLinkedError'];
+        409: components['responses']['BlockchainWalletRequiredError'];
+        429: components['responses']['RateLimitedError'];
+        500: components['responses']['InternalError'];
+        503: components['responses']['RequestTimeoutError'];
+      };
+    };
+  };
+  '/auth/wallet': {
+    /**
+     * List the wallets of the user
+     * @description Lists the wallets linked to the user signed in.
+     */
+    get: {
+      responses: {
+        /** @description Default Response */
+        200: JsonResponse<LinkedWallet[]>;
+      } & ErrorResponses1;
+    };
+  };
   '/api/realtime/ticket': {
     /**
      * Issue a realtime ticket
@@ -963,16 +1076,21 @@ export type components = {
      * AggregateDateOperators
      * @description Aggregation operators applicable to a date field
      */
-    'def-238': AggregateDateOperators;
+    'def-260': AggregateDateOperators;
     /**
      * AggregateNumericOperators
      * @description Aggregation operators applicable to a numeric field
      */
-    'def-237': AggregateNumericOperators;
+    'def-259': AggregateNumericOperators;
     /** AuthenticationResponse */
-    'def-181': AuthenticationResponse;
+    'def-196': AuthenticationResponse;
     /** ChangePasswordRequest */
-    'def-184': ChangePasswordRequest;
+    'def-199': ChangePasswordRequest;
+    /**
+     * ConnectedAccountQueryFilter
+     * @description Query filter for the ConnectedAccount resource
+     */
+    'def-240': ConnectedAccountQueryFilter;
     /** CreditCreate */
     'def-4': CreditCreate;
     /** CreditMultiple */
@@ -981,16 +1099,16 @@ export type components = {
      * CreditQueryFilter
      * @description Query filter for the Credit resource
      */
-    'def-213': CreditQueryFilter;
+    'def-233': CreditQueryFilter;
     /** CreditQueryRequest */
-    'def-252': CreditQueryRequest;
+    'def-275': CreditQueryRequest;
     /** CreditQueryResponse */
-    'def-251': CreditQueryResponse;
+    'def-274': CreditQueryResponse;
     /**
      * CreditQuerySort
      * @description Query sort for the Credit resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-225': CreditQuerySort;
+    'def-246': CreditQuerySort;
     /** CreditReplace */
     'def-6': CreditReplace;
     /** CreditSingle */
@@ -1001,14 +1119,14 @@ export type components = {
      * FileQueryFilter
      * @description Query filter for the File resource
      */
-    'def-224': FileQueryFilter;
+    'def-245': FileQueryFilter;
     /**
      * FileQuerySort
      * @description Query sort for the File resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-236': FileQuerySort;
+    'def-258': FileQuerySort;
     /** FileSingle */
-    'def-166': FileSingle;
+    'def-181': FileSingle;
     /** GenreCreate */
     'def-19': GenreCreate;
     /** GenreMultiple */
@@ -1017,16 +1135,16 @@ export type components = {
      * GenreQueryFilter
      * @description Query filter for the Genre resource
      */
-    'def-214': GenreQueryFilter;
+    'def-234': GenreQueryFilter;
     /** GenreQueryRequest */
-    'def-257': GenreQueryRequest;
+    'def-280': GenreQueryRequest;
     /** GenreQueryResponse */
-    'def-256': GenreQueryResponse;
+    'def-279': GenreQueryResponse;
     /**
      * GenreQuerySort
      * @description Query sort for the Genre resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-226': GenreQuerySort;
+    'def-247': GenreQuerySort;
     /** GenreRelationCreate */
     'def-22': GenreRelationCreate;
     /** GenreReplace */
@@ -1036,30 +1154,32 @@ export type components = {
     /** GenreUpdate */
     'def-20': GenreUpdate;
     /** HealthCheckResponse */
-    'def-210': HealthCheckResponse;
+    'def-230': HealthCheckResponse;
     /** HealthCheckResult */
-    'def-209': HealthCheckResult;
+    'def-229': HealthCheckResult;
     /** HealthReadyResponse */
-    'def-186': HealthReadyResponse;
+    'def-201': HealthReadyResponse;
     /** InfoResponse */
-    'def-208': InfoResponse;
+    'def-223': InfoResponse;
+    /** LinkedWallet */
+    'def-226': LinkedWallet;
     /** LoginRequest */
-    'def-182': LoginRequest;
+    'def-197': LoginRequest;
     /** LogoutResponse */
-    'def-183': LogoutResponse;
+    'def-198': LogoutResponse;
     /** MovieAggregateRequest */
-    'def-264': MovieAggregateRequest;
+    'def-287': MovieAggregateRequest;
     /** MovieAggregateResponse */
-    'def-263': MovieAggregateResponse;
+    'def-286': MovieAggregateResponse;
     /**
      * MovieAggregateSelect
      * @description Aggregate selection for the Movie resource, holding the operators to apply per aggregated field
      */
-    'def-241': MovieAggregateSelect;
+    'def-263': MovieAggregateSelect;
     /** MovieCreate */
     'def-34': MovieCreate;
     /** MovieExportRequest */
-    'def-265': MovieExportRequest;
+    'def-288': MovieExportRequest;
     /** MovieFileDelete */
     'def-43': MovieFileDelete;
     /** MovieFiles */
@@ -1072,16 +1192,16 @@ export type components = {
      * MovieQueryFilter
      * @description Query filter for the Movie resource
      */
-    'def-215': MovieQueryFilter;
+    'def-235': MovieQueryFilter;
     /** MovieQueryRequest */
-    'def-262': MovieQueryRequest;
+    'def-285': MovieQueryRequest;
     /** MovieQueryResponse */
-    'def-261': MovieQueryResponse;
+    'def-284': MovieQueryResponse;
     /**
      * MovieQuerySort
      * @description Query sort for the Movie resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-227': MovieQuerySort;
+    'def-248': MovieQuerySort;
     /** MovieReplace */
     'def-36': MovieReplace;
     /** MovieSingle */
@@ -1092,13 +1212,13 @@ export type components = {
      * PermissionQueryFilter
      * @description Query filter for the Permission resource
      */
-    'def-222': PermissionQueryFilter;
+    'def-243': PermissionQueryFilter;
     /** PermissionSingle */
-    'def-136': PermissionSingle;
+    'def-151': PermissionSingle;
     /** PersonCreate */
     'def-49': PersonCreate;
     /** PersonExportRequest */
-    'def-270': PersonExportRequest;
+    'def-293': PersonExportRequest;
     /** PersonFileDelete */
     'def-58': PersonFileDelete;
     /** PersonFiles */
@@ -1111,16 +1231,16 @@ export type components = {
      * PersonQueryFilter
      * @description Query filter for the Person resource
      */
-    'def-216': PersonQueryFilter;
+    'def-236': PersonQueryFilter;
     /** PersonQueryRequest */
-    'def-267': PersonQueryRequest;
+    'def-290': PersonQueryRequest;
     /** PersonQueryResponse */
-    'def-266': PersonQueryResponse;
+    'def-289': PersonQueryResponse;
     /**
      * PersonQuerySort
      * @description Query sort for the Person resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-228': PersonQuerySort;
+    'def-249': PersonQuerySort;
     /** PersonReplace */
     'def-51': PersonReplace;
     /** PersonSingle */
@@ -1128,41 +1248,41 @@ export type components = {
     /** PersonUpdate */
     'def-50': PersonUpdate;
     /** ProblemDetails */
-    'def-180': ProblemDetails;
+    'def-195': ProblemDetails;
     /**
      * QueryCondition
      * @description Field condition object combining comparison operators on a single field
      */
-    'def-211': QueryCondition;
+    'def-231': QueryCondition;
     /** ReviewAggregateRequest */
-    'def-274': ReviewAggregateRequest;
+    'def-297': ReviewAggregateRequest;
     /** ReviewAggregateResponse */
-    'def-273': ReviewAggregateResponse;
+    'def-296': ReviewAggregateResponse;
     /**
      * ReviewAggregateSelect
      * @description Aggregate selection for the Review resource, holding the operators to apply per aggregated field
      */
-    'def-243': ReviewAggregateSelect;
+    'def-265': ReviewAggregateSelect;
     /** ReviewCreate */
     'def-64': ReviewCreate;
     /** ReviewExportRequest */
-    'def-275': ReviewExportRequest;
+    'def-298': ReviewExportRequest;
     /** ReviewMultiple */
     'def-62': ReviewMultiple;
     /**
      * ReviewQueryFilter
      * @description Query filter for the Review resource
      */
-    'def-217': ReviewQueryFilter;
+    'def-237': ReviewQueryFilter;
     /** ReviewQueryRequest */
-    'def-272': ReviewQueryRequest;
+    'def-295': ReviewQueryRequest;
     /** ReviewQueryResponse */
-    'def-271': ReviewQueryResponse;
+    'def-294': ReviewQueryResponse;
     /**
      * ReviewQuerySort
      * @description Query sort for the Review resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-229': ReviewQuerySort;
+    'def-250': ReviewQuerySort;
     /** ReviewReplace */
     'def-66': ReviewReplace;
     /** ReviewSingle */
@@ -1173,18 +1293,18 @@ export type components = {
      * RoleQueryFilter
      * @description Query filter for the Role resource
      */
-    'def-221': RoleQueryFilter;
+    'def-242': RoleQueryFilter;
     /** RoleSingle */
-    'def-121': RoleSingle;
+    'def-136': RoleSingle;
     /** UserAggregateRequest */
-    'def-279': UserAggregateRequest;
+    'def-302': UserAggregateRequest;
     /** UserAggregateResponse */
-    'def-278': UserAggregateResponse;
+    'def-301': UserAggregateResponse;
     /**
      * UserAggregateSelect
      * @description Aggregate selection for the User resource, holding the operators to apply per aggregated field
      */
-    'def-244': UserAggregateSelect;
+    'def-266': UserAggregateSelect;
     /** UserCreate */
     'def-79': UserCreate;
     /** UserFileDelete */
@@ -1199,22 +1319,30 @@ export type components = {
      * UserQueryFilter
      * @description Query filter for the User resource
      */
-    'def-218': UserQueryFilter;
+    'def-238': UserQueryFilter;
     /** UserQueryRequest */
-    'def-277': UserQueryRequest;
+    'def-300': UserQueryRequest;
     /** UserQueryResponse */
-    'def-276': UserQueryResponse;
+    'def-299': UserQueryResponse;
     /**
      * UserQuerySort
      * @description Query sort for the User resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-230': UserQuerySort;
+    'def-251': UserQuerySort;
     /** UserReplace */
     'def-81': UserReplace;
     /** UserSingle */
     'def-76': UserSingle;
     /** UserUpdate */
     'def-80': UserUpdate;
+    /** WalletChallengeRequest */
+    'def-224': WalletChallengeRequest;
+    /** WalletChallengeResponse */
+    'def-225': WalletChallengeResponse;
+    /** WalletLinkRequest */
+    'def-228': WalletLinkRequest;
+    /** WalletLoginRequest */
+    'def-227': WalletLoginRequest;
     /** WatchlistEntryCreate */
     'def-94': WatchlistEntryCreate;
     /** WatchlistEntryMultiple */
@@ -1223,16 +1351,16 @@ export type components = {
      * WatchlistEntryQueryFilter
      * @description Query filter for the WatchlistEntry resource
      */
-    'def-219': WatchlistEntryQueryFilter;
+    'def-239': WatchlistEntryQueryFilter;
     /** WatchlistEntryQueryRequest */
-    'def-282': WatchlistEntryQueryRequest;
+    'def-305': WatchlistEntryQueryRequest;
     /** WatchlistEntryQueryResponse */
-    'def-281': WatchlistEntryQueryResponse;
+    'def-304': WatchlistEntryQueryResponse;
     /**
      * WatchlistEntryQuerySort
      * @description Query sort for the WatchlistEntry resource, applying its fields in the order they are declared. A nested object sorts by a field of a relation, which has to be included in the response.
      */
-    'def-231': WatchlistEntryQuerySort;
+    'def-252': WatchlistEntryQuerySort;
     /** WatchlistEntryReplace */
     'def-96': WatchlistEntryReplace;
     /** WatchlistEntrySingle */
@@ -1446,6 +1574,48 @@ export type components = {
     NotFoundError_b735b0: ProblemResponse<
       'FILE_NOT_FOUND' | 'RESOURCE_NOT_FOUND'
     >;
+    /** @description Bad Request */
+    BadRequestError_7de44f: ProblemResponse<
+      'BLOCKCHAIN_ADDRESS_INVALID' | 'MALFORMED_REQUEST' | 'VALIDATION_FAILED'
+    >;
+    /** @description Unauthorized */
+    BlockchainSignatureInvalidError: ProblemResponse<'BLOCKCHAIN_SIGNATURE_INVALID'>;
+    /** @description Bad Gateway */
+    BlockchainRequestFailedError: ProblemResponse<'BLOCKCHAIN_REQUEST_FAILED'>;
+    /** @description Service Unavailable */
+    ServiceUnavailableError_bc5b0b: ProblemResponse<
+      | 'BLOCKCHAIN_NETWORK_UNAVAILABLE'
+      | 'MEMORY_UNAVAILABLE'
+      | 'REQUEST_TIMEOUT'
+    >;
+    /** @description Unauthorized */
+    UnauthorizedError_491d44: ProblemResponse<
+      'AUTH_INVALID_CREDENTIALS' | 'BLOCKCHAIN_SIGNATURE_INVALID'
+    >;
+    /** @description Not Found */
+    BlockchainWalletNotLinkedError: ProblemResponse<'BLOCKCHAIN_WALLET_NOT_LINKED'>;
+    /** @description Unauthorized */
+    UnauthorizedError_e46a23: ProblemResponse<
+      | 'AUTH_INVALID_HEADER'
+      | 'AUTH_INVALID_TOKEN'
+      | 'AUTH_TOKEN_EXPIRED'
+      | 'AUTH_UNAUTHORIZED'
+      | 'BLOCKCHAIN_SIGNATURE_INVALID'
+    >;
+    /** @description Unauthorized */
+    UnauthorizedError_cccb5f: ProblemResponse<
+      | 'AUTH_INVALID_CREDENTIALS'
+      | 'AUTH_INVALID_HEADER'
+      | 'AUTH_INVALID_TOKEN'
+      | 'AUTH_PASSWORD_REQUIRED'
+      | 'AUTH_TOKEN_EXPIRED'
+      | 'AUTH_UNAUTHORIZED'
+      | 'BLOCKCHAIN_SIGNATURE_INVALID'
+    >;
+    /** @description Conflict */
+    BlockchainWalletLinkedError: ProblemResponse<'BLOCKCHAIN_WALLET_LINKED'>;
+    /** @description Conflict */
+    BlockchainWalletRequiredError: ProblemResponse<'BLOCKCHAIN_WALLET_REQUIRED'>;
   };
   parameters: never;
   requestBodies: never;
@@ -1646,6 +1816,25 @@ export const ErrorCode = {
   PaymentSubscriptionNotFound: 'PAYMENT_SUBSCRIPTION_NOT_FOUND',
   PaymentSubscriptionsDisabled: 'PAYMENT_SUBSCRIPTIONS_DISABLED',
   PaymentWebhookInvalid: 'PAYMENT_WEBHOOK_INVALID',
+  BlockchainNetworkUnknown: 'BLOCKCHAIN_NETWORK_UNKNOWN',
+  BlockchainWalletUnknown: 'BLOCKCHAIN_WALLET_UNKNOWN',
+  BlockchainContractUnknown: 'BLOCKCHAIN_CONTRACT_UNKNOWN',
+  BlockchainCapabilityUnsupported: 'BLOCKCHAIN_CAPABILITY_UNSUPPORTED',
+  BlockchainRequestInvalid: 'BLOCKCHAIN_REQUEST_INVALID',
+  BlockchainAddressInvalid: 'BLOCKCHAIN_ADDRESS_INVALID',
+  BlockchainAmountInvalid: 'BLOCKCHAIN_AMOUNT_INVALID',
+  BlockchainRequestFailed: 'BLOCKCHAIN_REQUEST_FAILED',
+  BlockchainNetworkUnavailable: 'BLOCKCHAIN_NETWORK_UNAVAILABLE',
+  BlockchainInsufficientFunds: 'BLOCKCHAIN_INSUFFICIENT_FUNDS',
+  BlockchainContractReverted: 'BLOCKCHAIN_CONTRACT_REVERTED',
+  BlockchainLimitExceeded: 'BLOCKCHAIN_LIMIT_EXCEEDED',
+  BlockchainTransactionNotFound: 'BLOCKCHAIN_TRANSACTION_NOT_FOUND',
+  BlockchainTransactionFailed: 'BLOCKCHAIN_TRANSACTION_FAILED',
+  BlockchainTransactionTimeout: 'BLOCKCHAIN_TRANSACTION_TIMEOUT',
+  BlockchainSignatureInvalid: 'BLOCKCHAIN_SIGNATURE_INVALID',
+  BlockchainWalletNotLinked: 'BLOCKCHAIN_WALLET_NOT_LINKED',
+  BlockchainWalletLinked: 'BLOCKCHAIN_WALLET_LINKED',
+  BlockchainWalletRequired: 'BLOCKCHAIN_WALLET_REQUIRED',
   AlreadyReviewed: 'ALREADY_REVIEWED',
   AlreadyOnWatchlist: 'ALREADY_ON_WATCHLIST'
 } as const;
@@ -1973,6 +2162,44 @@ export type ChangePasswordRequest = {
   currentPassword: string;
   /** @example newPassword321! */
   newPassword: string;
+};
+
+export type ConnectedAccountQueryFilter = {
+  /** @description Matches records satisfying all the nested conditions */
+  _and?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  /** @description Matches records satisfying at least one nested condition */
+  _or?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions */
+  _not?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  /** @description Matches records satisfying none of the nested conditions (alias of _not) */
+  _nor?: ConnectedAccountQueryFilter | ConnectedAccountQueryFilter[];
+  _some?: ConnectedAccountQueryFilter;
+  _every?: ConnectedAccountQueryFilter;
+  _none?: ConnectedAccountQueryFilter;
+  /** @description Matches records with a related record (true) or without one (false) */
+  _exists?: boolean;
+  /** @description Full-text search input resolved by the resource service */
+  searchText?: string;
+  /** @description Filter by the record id */
+  id?: QueryFilterValue;
+  /** @description Filter by the updatedAt field */
+  updatedAt?: QueryFilterValue;
+  /** @description Filter by the createdAt field */
+  createdAt?: QueryFilterValue;
+  /** @description Filter by the provider field */
+  provider?: QueryFilterValue;
+  /** @description Filter by the providerAccountId field */
+  providerAccountId?: QueryFilterValue;
+  /** @description Filter by the scope field */
+  scope?: QueryFilterValue;
+  /** @description Filter by the lastLoginAt field */
+  lastLoginAt?: QueryFilterValue;
+  /** @description Filter by the user relation, matching an id, a list of ids, or a nested User filter */
+  user?:
+    | QueryFilterScalar
+    | QueryFilterScalar[]
+    | UserQueryFilter
+    | UserQueryFilter[];
 };
 
 export type CreditCreate = {
@@ -2437,6 +2664,7 @@ export type HealthCheckResponse = {
     storage: HealthCheckResult;
     queue: HealthCheckResult;
     database: HealthCheckResult;
+    blockchain: HealthCheckResult;
   };
 };
 
@@ -2453,6 +2681,24 @@ export type HealthReadyResponse = {
 export type InfoResponse = {
   name: string;
   version: string;
+};
+
+export type LinkedWallet = {
+  /** @example 0x52908400098527886e0f7030069857d2e4169ee7 */
+  address: string;
+  /**
+   * @format date-time
+   */
+  linkedAt: string;
+  /**
+   * @format date-time
+   */
+  lastLoginAt: string;
+  /**
+   * @description The chain of a smart contract wallet, which signs in on that chain only
+   * @example 1
+   */
+  chainId?: number;
 };
 
 export type LoginRequest = {
@@ -3751,6 +3997,12 @@ export type UserQueryFilter = {
     | QueryFilterScalar[]
     | RoleQueryFilter
     | RoleQueryFilter[];
+  /** @description Filter by the connectedAccounts relation, matching an id, a list of ids, or a nested ConnectedAccount filter */
+  connectedAccounts?:
+    | QueryFilterScalar
+    | QueryFilterScalar[]
+    | ConnectedAccountQueryFilter
+    | ConnectedAccountQueryFilter[];
   /** @description Filter by the avatar file field, matching an id, a list of ids, or a nested File filter */
   avatar?:
     | QueryFilterScalar
@@ -3832,6 +4084,10 @@ export type UserQuerySort = {
   roles?: SortDirection;
   /** @example desc */
   rolesCount?: SortDirection;
+  /** @example desc */
+  connectedAccounts?: SortDirection;
+  /** @example desc */
+  connectedAccountsCount?: SortDirection;
   avatar?: FileQuerySort;
 };
 
@@ -3929,6 +4185,117 @@ export type UserSingle = {
 };
 
 export type UserUpdate = Partial<UserCreate>;
+
+export type WalletChallengeRequest = {
+  /**
+   * @maxLength 128
+   *
+   * @description The address signing: the answer then has the message to sign as it is
+   * @example 0x52908400098527886E0F7030069857D2E4169EE7
+   */
+  address?: string;
+  /**
+   * @minimum 1
+   *
+   * @description The ID of the chain of the wallet, one of the allowed networks. Default: the first one
+   * @example 1
+   */
+  chainId?: number;
+};
+
+export type WalletChallengeResponse = {
+  /**
+   * @description The nonce of the message, used once
+   * @example 9f2c1d7e5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d
+   */
+  nonce: string;
+  /**
+   * @format date-time
+   */
+  expiresAt: string;
+  /** @example 1 */
+  chainId: number;
+  /**
+   * @description The statement the message must carry, empty for none: the one of a sign-in, or of the link of a wallet
+   * @example Sign in with your wallet.
+   */
+  statement: string;
+  /**
+   * @description The message to sign (EIP-4361), for a request telling the address
+   * @example app.example.com wants you to sign in with your Ethereum account:
+   *     0x52908400098527886E0F7030069857D2E4169EE7
+   *
+   *     Sign in with your wallet.
+   *
+   *     URI: https://app.example.com
+   *     Version: 1
+   *     Chain ID: 1
+   *     Nonce: 9f2c1d7e5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d
+   *     Issued At: 2026-01-01T00:00:00.000Z
+   */
+  message?: string;
+};
+
+export type WalletLinkRequest = {
+  /**
+   * @maxLength 4096
+   *
+   * @description The sign-in message the wallet signed (EIP-4361)
+   * @example app.example.com wants you to sign in with your Ethereum account:
+   *     0x52908400098527886E0F7030069857D2E4169EE7
+   *
+   *     Sign in with your wallet.
+   *
+   *     URI: https://app.example.com
+   *     Version: 1
+   *     Chain ID: 1
+   *     Nonce: 9f2c1d7e5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d
+   *     Issued At: 2026-01-01T00:00:00.000Z
+   */
+  message: string;
+  /**
+   * @maxLength 16384
+   * @pattern ^0x[0-9a-fA-F]+$
+   *
+   * @description The signature of the message
+   * @example 0xababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
+   */
+  signature: string;
+  /**
+   * @description The password of the user, required for a user who has one
+   * @example yourPassword123!
+   */
+  password?: string;
+};
+
+export type WalletLoginRequest = {
+  /**
+   * @maxLength 4096
+   *
+   * @description The sign-in message the wallet signed (EIP-4361)
+   * @example app.example.com wants you to sign in with your Ethereum account:
+   *     0x52908400098527886E0F7030069857D2E4169EE7
+   *
+   *     Sign in with your wallet.
+   *
+   *     URI: https://app.example.com
+   *     Version: 1
+   *     Chain ID: 1
+   *     Nonce: 9f2c1d7e5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d
+   *     Issued At: 2026-01-01T00:00:00.000Z
+   */
+  message: string;
+  /**
+   * @maxLength 16384
+   * @pattern ^0x[0-9a-fA-F]+$
+   *
+   * @description The signature of the message
+   * @example 0xababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
+   */
+  signature: string;
+  /** @description The token of a device the user passed 2FA on and asked to trust, skipping 2FA on it */
+  deviceToken?: string;
+};
 
 export type WatchlistEntryCreate = {
   status?: WatchlistEntryStatus;

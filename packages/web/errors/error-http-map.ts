@@ -506,6 +506,83 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     title: 'Invalid payment webhook'
   },
 
+  [ErrorCode.BlockchainNetworkUnknown]: {
+    status: 500,
+    title: 'Blockchain network unknown'
+  },
+  [ErrorCode.BlockchainWalletUnknown]: {
+    status: 500,
+    title: 'Blockchain wallet unknown'
+  },
+  [ErrorCode.BlockchainContractUnknown]: {
+    status: 500,
+    title: 'Blockchain contract unknown'
+  },
+  [ErrorCode.BlockchainCapabilityUnsupported]: {
+    status: 501,
+    title: 'Blockchain capability not supported by the network'
+  },
+  [ErrorCode.BlockchainRequestInvalid]: {
+    status: 400,
+    title: 'Invalid blockchain request'
+  },
+  [ErrorCode.BlockchainAddressInvalid]: {
+    status: 400,
+    title: 'Invalid blockchain address'
+  },
+  [ErrorCode.BlockchainAmountInvalid]: {
+    status: 400,
+    title: 'Invalid blockchain amount'
+  },
+  [ErrorCode.BlockchainRequestFailed]: {
+    status: 502,
+    title: 'Blockchain request failed'
+  },
+  [ErrorCode.BlockchainNetworkUnavailable]: {
+    status: 503,
+    title: 'Blockchain network unavailable'
+  },
+  [ErrorCode.BlockchainInsufficientFunds]: {
+    status: 409,
+    title: 'Insufficient funds'
+  },
+  [ErrorCode.BlockchainContractReverted]: {
+    status: 409,
+    title: 'Contract call reverted'
+  },
+  [ErrorCode.BlockchainLimitExceeded]: {
+    status: 403,
+    title: 'Wallet transaction limit exceeded'
+  },
+  [ErrorCode.BlockchainTransactionNotFound]: {
+    status: 404,
+    title: 'Blockchain transaction not found'
+  },
+  [ErrorCode.BlockchainTransactionFailed]: {
+    status: 409,
+    title: 'Blockchain transaction failed'
+  },
+  [ErrorCode.BlockchainTransactionTimeout]: {
+    status: 504,
+    title: 'Blockchain transaction not confirmed in time'
+  },
+  [ErrorCode.BlockchainSignatureInvalid]: {
+    status: 401,
+    title: 'Invalid wallet signature'
+  },
+  [ErrorCode.BlockchainWalletNotLinked]: {
+    status: 404,
+    title: 'Wallet not linked to a user'
+  },
+  [ErrorCode.BlockchainWalletLinked]: {
+    status: 409,
+    title: 'Wallet linked to another user'
+  },
+  [ErrorCode.BlockchainWalletRequired]: {
+    status: 409,
+    title: 'Wallet is the only sign-in of the user'
+  },
+
   [ErrorCode.TimeSeriesNotEnabled]: {
     status: 404,
     title: 'Time series not enabled'

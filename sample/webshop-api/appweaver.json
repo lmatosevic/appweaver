@@ -46,6 +46,19 @@
         "enabled": false
       }
     },
+    "blockchain": {
+      "contracts": {
+        "usdc": {
+          "abi": "erc20"
+        }
+      },
+      "transactions": {
+        "enabled": false
+      },
+      "auth": {
+        "enabled": true
+      }
+    },
     "ai": {
       "endpoints": {
         "openai": {
@@ -75,6 +88,16 @@
       "log": {
         "level": "debug",
         "pretty": true
+      },
+      "blockchain": {
+        "contracts": {
+          "usdc": {
+            "address": "0xa34645ceb35b11e4a8aa9e39fd3b06fe6a6cd5f5"
+          }
+        }
+      },
+      "shop": {
+        "usdcReceiver": "0xd850c6ebd334377c994a0431cb067b3af6931a71"
       },
       "ai": {
         "aliases": {
@@ -122,6 +145,17 @@
       },
       "payments": {
         "defaultGateway": "fake"
+      },
+      "blockchain": {
+        "defaultNetwork": "mock",
+        "contracts": {
+          "usdc": {
+            "address": "0xa34645ceb35b11e4a8aa9e39fd3b06fe6a6cd5f5"
+          }
+        }
+      },
+      "shop": {
+        "usdcReceiver": "0xd850c6ebd334377c994a0431cb067b3af6931a71"
       },
       "ai": {
         "aliases": {

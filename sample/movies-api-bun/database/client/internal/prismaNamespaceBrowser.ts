@@ -58,6 +58,7 @@ export const ModelName = {
   Review: 'Review',
   User: 'User',
   WatchlistEntry: 'WatchlistEntry',
+  ConnectedAccount: 'ConnectedAccount',
   OneTimeToken: 'OneTimeToken',
   Role: 'Role',
   Permission: 'Permission',
@@ -199,6 +200,20 @@ export const WatchlistEntryScalarFieldEnum = {
 } as const
 
 export type WatchlistEntryScalarFieldEnum = (typeof WatchlistEntryScalarFieldEnum)[keyof typeof WatchlistEntryScalarFieldEnum]
+
+
+export const ConnectedAccountScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerAccountId: 'providerAccountId',
+  scope: 'scope',
+  lastLoginAt: 'lastLoginAt',
+  userId: 'userId',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type ConnectedAccountScalarFieldEnum = (typeof ConnectedAccountScalarFieldEnum)[keyof typeof ConnectedAccountScalarFieldEnum]
 
 
 export const OneTimeTokenScalarFieldEnum = {

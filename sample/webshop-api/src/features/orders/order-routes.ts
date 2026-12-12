@@ -5,6 +5,7 @@ import { errorResponses, registerRoute } from '@appweaver/web';
 import { ShopErrors } from '@/errors';
 import { Role } from '@/features/access/roles';
 import { payOrder } from '@/features/payments/order-payments';
+import { payOrderInUsdc } from '@/features/payments/usdc-payments';
 import { cancelOrder, deliverOrder, shipOrder } from './order-status';
 
 const orderErrors = errorResponses(
@@ -41,6 +42,37 @@ registerRoute((router) => {
       }
     },
     async (req) => payOrder(req.params.id, currentAuthUser()!)
+  );
+
+  router.post(
+    '/orders/:id/pay/usdc',
+    {
+      schema: {
+        tags: ['Orders'],
+        summary: 'Pay an order in USDC',
+        description:
+          'Returns the amount of USDC a pending order costs, quoted the first time it is asked, and the address of ' +
+          'the shop to send it to, from a wallet linked to the account (`POST /auth/wallet/link`). The order is paid ' +
+          'once the transfer is final on the network, which takes its confirmations.',
+        params,
+        response: {
+          200: Type.Object({
+            network: Type.String({ example: 'base' }),
+            chainId: Type.Optional(Type.Integer({ example: 8453 })),
+            token: Type.String({ description: 'The address of USDC' }),
+            receiver: Type.String({ description: 'The address of the shop' }),
+            amount: Type.String({ example: '16.489' }),
+            value: Type.String({
+              description: 'The amount in the base units of the token',
+              example: '16489000'
+            })
+          }),
+          ...orderErrors,
+          ...errorResponses(ShopErrors.WalletRequired)
+        }
+      }
+    },
+    async (req) => payOrderInUsdc(req.params.id, currentAuthUser()!)
   );
 
   router.post(

@@ -340,6 +340,370 @@
             }
           }
         },
+        "blockchain": {
+          "type": "object",
+          "properties": {
+            "networks": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "driver": {
+                      "type": "string"
+                    },
+                    "chain": {
+                      "type": "string"
+                    },
+                    "chainId": {
+                      "type": "integer"
+                    },
+                    "rpcUrls": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "secret": true
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "confirmations": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pollingInterval": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration",
+                      "unitMinimum": 1
+                    },
+                    "timeout": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration"
+                    },
+                    "maxRetries": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "explorerUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "default": {}
+            },
+            "defaultNetwork": {
+              "type": "string"
+            },
+            "wallets": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "privateKey": {
+                      "type": "string",
+                      "secret": true
+                    },
+                    "mnemonic": {
+                      "type": "string",
+                      "secret": true
+                    },
+                    "accountIndex": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "signer": {
+                      "type": "string"
+                    },
+                    "maxAmount": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "default": {}
+            },
+            "defaultWallet": {
+              "type": "string"
+            },
+            "contracts": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "required": [
+                    "abi"
+                  ],
+                  "properties": {
+                    "abi": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "addresses": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "default": {}
+            },
+            "confirmations": {
+              "type": "integer",
+              "default": 3,
+              "minimum": 0
+            },
+            "pollingInterval": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1,
+              "default": "4s"
+            },
+            "waitTimeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1,
+              "default": "5m"
+            },
+            "timeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 30000
+            },
+            "maxRetries": {
+              "type": "integer",
+              "default": 2,
+              "minimum": 0
+            },
+            "queueConcurrency": {
+              "type": "integer",
+              "default": 4,
+              "minimum": 1
+            },
+            "healthCheckNetworks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": []
+            },
+            "auth": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "networks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                },
+                "origins": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                },
+                "statement": {
+                  "type": "string",
+                  "default": "Sign in with your wallet."
+                },
+                "nonceTtl": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "5m"
+                },
+                "registrationEnabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "emailDomain": {
+                  "type": "string",
+                  "default": "wallet.invalid"
+                },
+                "contractWallets": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            },
+            "events": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "pollingInterval": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "15s"
+                },
+                "blockRange": {
+                  "type": "integer",
+                  "default": 1000,
+                  "minimum": 1
+                },
+                "maxAttempts": {
+                  "type": "integer",
+                  "default": 5,
+                  "minimum": 1
+                },
+                "retention": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "30d"
+                }
+              }
+            },
+            "transactions": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "monitorInterval": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "15s"
+                },
+                "dropAfter": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "1h"
+                },
+                "eventMaxAttempts": {
+                  "type": "integer",
+                  "default": 5,
+                  "minimum": 1
+                },
+                "retention": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": 0
+                }
+              }
+            }
+          }
+        },
         "cache": {
           "type": "object",
           "properties": {
@@ -767,6 +1131,9 @@
                   "$ref": "#/definitions/logLevel"
                 },
                 "audit": {
+                  "$ref": "#/definitions/logLevel"
+                },
+                "blockchain": {
                   "$ref": "#/definitions/logLevel"
                 },
                 "cache": {
@@ -2762,6 +3129,10 @@
                   "default": true
                 },
                 "payments": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "blockchain": {
                   "type": "boolean",
                   "default": true
                 }

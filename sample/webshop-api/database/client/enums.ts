@@ -38,6 +38,15 @@ export const ProductStatus = {
 export type ProductStatus = (typeof ProductStatus)[keyof typeof ProductStatus]
 
 
+export const BlockchainEventStatus = {
+  received: 'received',
+  processed: 'processed',
+  failed: 'failed'
+} as const
+
+export type BlockchainEventStatus = (typeof BlockchainEventStatus)[keyof typeof BlockchainEventStatus]
+
+
 export const PaymentStatus = {
   pending: 'pending',
   requiresAction: 'requiresAction',

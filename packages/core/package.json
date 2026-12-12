@@ -63,9 +63,9 @@
     "typebox": "1.4.7"
   },
   "devDependencies": {
-    "@appweaver/common": "^2.8.0"
+    "@appweaver/common": "^3.0.0"
   },
   "peerDependencies": {
-    "@appweaver/common": "^2.8.0"
+    "@appweaver/common": "^3.0.0"
   }
 }

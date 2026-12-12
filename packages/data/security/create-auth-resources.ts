@@ -17,9 +17,9 @@ import {
 } from '@appweaver/common';
 import { apiKeyConfig } from './auth-config';
 import {
-  isOAuth2Enabled,
   isTwoFactorEnabled,
-  updatePasswordHash
+  updatePasswordHash,
+  usesConnectedAccounts
 } from './helper';
 import { createModel } from '../factory/create-model';
 import { createService } from '../factory/create-service';
@@ -203,7 +203,7 @@ export function createAuthModel<
           }
         }
       : {}),
-    ...(isOAuth2Enabled()
+    ...(usesConnectedAccounts()
       ? {
           connectedAccounts: {
             model: 'ConnectedAccount',

@@ -84,26 +84,27 @@ LOG_LEVELS=database:trace,cache:error
 
 ### Framework loggers
 
-| Name        | Logs of                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `app`       | The started application and its duration (info), the enabled modules, providers, app files and lifecycle hook durations      |
-| `database`  | The connection (info), slow queries (warn), Prisma events, transaction retries and rollbacks                                 |
-| `resource`  | Resources created, updated and deleted, bulk operations, denied policies, the loaded models, services and routes, CSV export |
-| `server`    | Fastify and its request logs, 5xx (error) and 4xx (debug) responses, rate limit hits, plugins, routes and shutdown           |
-| `security`  | Logins and their rejection reason, rejected API keys, password, email, phone and 2FA flows, OAuth2, reCAPTCHA and Turnstile  |
-| `cache`     | Cache hits and misses, writes, invalidation, eviction, and the cache going away and coming back                              |
-| `memory`    | The Redis connections: established and restored (info), lost (error)                                                         |
-| `events`    | The listeners added and the events emitted, or deferred to the commit of a transaction                                       |
-| `queue`     | Jobs added and completed with their duration, retried (warn), failed (error) and stalled (warn)                              |
-| `scheduler` | Jobs added with their next run, started, stopped and removed, each run with its duration                                     |
-| `mailer`    | E-mails queued and sent, the SMTP message id, and the e-mails of the `json` mailer                                           |
-| `sms`       | Text messages sent, the message id of Twilio, and the messages of the `json` SMS sender                                      |
-| `payments`  | Gateways connected, plans read, payment emails queued, payments and webhook events that failed or were not reconciled        |
-| `template`  | The loaded templates and the template preview route                                                                          |
-| `locale`    | The loaded translations and the missing keys                                                                                 |
-| `storage`   | `FileService`, the `local` storage driver and the processed images                                                           |
-| `health`    | Each check going down (warn) and up again (info), once per change, and the health listener                                   |
-| `audit`     | Audit log entries failing to be written (error), dropped while the buffer is full (warn), and the expired ones deleted       |
+| Name         | Logs of                                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `app`        | The started application and its duration (info), the enabled modules, providers, app files and lifecycle hook durations      |
+| `database`   | The connection (info), slow queries (warn), Prisma events, transaction retries and rollbacks                                 |
+| `resource`   | Resources created, updated and deleted, bulk operations, denied policies, the loaded models, services and routes, CSV export |
+| `server`     | Fastify and its request logs, 5xx (error) and 4xx (debug) responses, rate limit hits, plugins, routes and shutdown           |
+| `security`   | Logins and their rejection reason, rejected API keys, password, email, phone and 2FA flows, OAuth2, reCAPTCHA and Turnstile  |
+| `cache`      | Cache hits and misses, writes, invalidation, eviction, and the cache going away and coming back                              |
+| `memory`     | The Redis connections: established and restored (info), lost (error)                                                         |
+| `events`     | The listeners added and the events emitted, or deferred to the commit of a transaction                                       |
+| `queue`      | Jobs added and completed with their duration, retried (warn), failed (error) and stalled (warn)                              |
+| `scheduler`  | Jobs added with their next run, started, stopped and removed, each run with its duration                                     |
+| `mailer`     | E-mails queued and sent, the SMTP message id, and the e-mails of the `json` mailer                                           |
+| `sms`        | Text messages sent, the message id of Twilio, and the messages of the `json` SMS sender                                      |
+| `payments`   | Gateways connected, plans read, payment emails queued, payments and webhook events that failed or were not reconciled        |
+| `blockchain` | Sent transactions that could not be stored, read or delivered, contract listeners and events that failed                     |
+| `template`   | The loaded templates and the template preview route                                                                          |
+| `locale`     | The loaded translations and the missing keys                                                                                 |
+| `storage`    | `FileService`, the `local` storage driver and the processed images                                                           |
+| `health`     | Each check going down (warn) and up again (info), once per change, and the health listener                                   |
+| `audit`      | Audit log entries failing to be written (error), dropped while the buffer is full (warn), and the expired ones deleted       |
 
 ### Database queries
 

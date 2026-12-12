@@ -28,7 +28,7 @@ describe('modules', () => {
 
     test('rejects an unknown module', () => {
       expect(() => parseModuleNames(['redis', 'cron'])).toThrow(
-        'Unknown module: cron. Must be one of following: data, web, redis, queue, scheduler, mailer, sms, payments, templates, locales, timeseries, telemetry, realtime, ai, mcp, docker.'
+        'Unknown module: cron. Must be one of following: data, web, redis, queue, scheduler, mailer, sms, payments, blockchain, templates, locales, timeseries, telemetry, realtime, ai, mcp, docker.'
       );
     });
   });
@@ -153,10 +153,39 @@ describe('modules', () => {
       );
     });
 
+    test('tells of the migration of a module adding its tables with another one, only with both', () => {
+      const keys = expect.stringContaining(
+        'BLOCKCHAIN_NETWORKS_MAINNET_RPC_URLS'
+      );
+
+      expect(moduleNextSteps(['blockchain'], context)).toEqual([keys]);
+      expect(
+        moduleNextSteps(['blockchain'], context, {
+          enabled: ['data', 'web', 'blockchain']
+        })
+      ).toEqual([
+        'Run "npx weaver generate", then "npx weaver migration new add_blockchain" to add to the database: ' +
+          'the sent transactions and the contract events of the blockchain.',
+        keys
+      ]);
+      expect(moduleNextSteps(['data', 'blockchain'], context)[0]).toContain(
+        'migration new add_data_blockchain'
+      );
+    });
+
+    test('tells of the tables of an enabled module the added one brings', () => {
+      expect(
+        moduleNextSteps(['data'], context, { enabled: ['blockchain', 'data'] })
+      ).toEqual([
+        'Run "npx weaver generate", then "npx weaver migration new add_data_blockchain" to add to the database: ' +
+          'the table of the seeders, the sent transactions and the contract events of the blockchain.'
+      ]);
+    });
+
     test('tells of a migration for every module with models or tables of its own', () => {
       const migrated = moduleNames.filter((name) => modules[name].migrates);
 
-      expect(migrated).toEqual(['data', 'web', 'payments']);
+      expect(migrated).toEqual(['data', 'web', 'payments', 'blockchain']);
     });
   });
 
@@ -181,6 +210,21 @@ describe('modules', () => {
       expect(
         moduleRemovalSteps(['timeseries', 'queue', 'mailer'], context)
       ).toEqual([]);
+      // No tables without the data module
+      expect(moduleRemovalSteps(['blockchain'], context)).toEqual([]);
+    });
+
+    test('tells of the tables a module added with another enabled one', () => {
+      expect(
+        moduleRemovalSteps(['blockchain'], context, [
+          'data',
+          'web',
+          'blockchain'
+        ])
+      ).toEqual([
+        'Run "npx weaver generate", then "npx weaver migration new remove_blockchain" to drop from the database: ' +
+          'the sent transactions and the contract events of the blockchain. Their data is deleted with their tables.'
+      ]);
     });
   });
 });

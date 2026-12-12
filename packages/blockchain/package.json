@@ -1,0 +1,73 @@
+{
+  "name": "@appweaver/blockchain",
+  "version": "3.1.0",
+  "description": "Appweaver - the backend framework for AI-first development (@blockchain)",
+  "author": "Luka Matosevic",
+  "license": "MIT",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "appweaver",
+    "appweaver-module",
+    "blockchain",
+    "web3",
+    "wallet",
+    "smart-contracts",
+    "ethereum",
+    "evm",
+    "sign-in-with-ethereum",
+    "siwe"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lmatosevic/appweaver.git",
+    "directory": "packages/blockchain"
+  },
+  "maintainers": [
+    {
+      "name": "Luka Matosevic",
+      "email": "lukamatosevic5@gmail.com",
+      "web": "https://lukamatosevic.com"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">= 24.7"
+  },
+  "appweaver": {
+    "module": "./module.js"
+  },
+  "dependencies": {
+    "fastify": "5.12.8",
+    "typebox": "1.4.7"
+  },
+  "peerDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/data": "^3.0.0",
+    "@appweaver/web": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@appweaver/data": {
+      "optional": true
+    },
+    "@appweaver/web": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/data": "^3.0.0",
+    "@appweaver/web": "^3.0.0"
+  }
+}

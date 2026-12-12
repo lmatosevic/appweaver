@@ -106,6 +106,27 @@ export class MoviesClient extends FetchClient<Type.paths> {
 
   public info = this.customRequest('get', '/api/');
 
+  public postAuthWalletChallenge = this.customRequest(
+    'post',
+    '/auth/wallet/challenge'
+  );
+
+  public postAuthWalletLogin = this.customRequest('post', '/auth/wallet/login');
+
+  public postAuthWalletLinkChallenge = this.customRequest(
+    'post',
+    '/auth/wallet/link/challenge'
+  );
+
+  public postAuthWalletLink = this.customRequest('post', '/auth/wallet/link');
+
+  public deleteAuthWalletByAddress = this.customRequest(
+    'delete',
+    '/auth/wallet/{address}'
+  );
+
+  public getAuthWallet = this.customRequest('get', '/auth/wallet');
+
   public getApiMoviesByIdSimilar = this.customRequest(
     'get',
     '/api/movies/{id}/similar'
@@ -125,7 +146,7 @@ export { ClientError };
 
 /** An error response of the API, its `code` typed by the error codes of the API. */
 export type ApiError = ClientError<
-  Type.components['schemas']['def-180']['code']
+  Type.components['schemas']['def-195']['code']
 >;
 
 /** Checks whether a caught error is an error response of the API, typing its `code`. */

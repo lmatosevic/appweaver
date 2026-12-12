@@ -406,7 +406,10 @@ export const ModelName = {
   Product: 'Product',
   Review: 'Review',
   User: 'User',
+  BlockchainEvent: 'BlockchainEvent',
+  BlockchainCursor: 'BlockchainCursor',
   ApiKey: 'ApiKey',
+  ConnectedAccount: 'ConnectedAccount',
   OneTimeToken: 'OneTimeToken',
   Role: 'Role',
   Permission: 'Permission',
@@ -435,7 +438,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "address" | "brand" | "category" | "coupon" | "orderItem" | "order" | "product" | "review" | "user" | "apiKey" | "oneTimeToken" | "role" | "permission" | "seeder" | "sqlMigration" | "file" | "paymentCustomer" | "paymentMethod" | "payment" | "paymentTransaction" | "paymentEvent" | "paymentWebhookEvent" | "productSeries"
+    modelProps: "address" | "brand" | "category" | "coupon" | "orderItem" | "order" | "product" | "review" | "user" | "blockchainEvent" | "blockchainCursor" | "apiKey" | "connectedAccount" | "oneTimeToken" | "role" | "permission" | "seeder" | "sqlMigration" | "file" | "paymentCustomer" | "paymentMethod" | "payment" | "paymentTransaction" | "paymentEvent" | "paymentWebhookEvent" | "productSeries"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1105,6 +1108,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    BlockchainEvent: {
+      payload: Prisma.$BlockchainEventPayload<ExtArgs>
+      fields: Prisma.BlockchainEventFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BlockchainEventFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BlockchainEventFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>
+        }
+        findFirst: {
+          args: Prisma.BlockchainEventFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BlockchainEventFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>
+        }
+        findMany: {
+          args: Prisma.BlockchainEventFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>[]
+        }
+        create: {
+          args: Prisma.BlockchainEventCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>
+        }
+        createMany: {
+          args: Prisma.BlockchainEventCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BlockchainEventCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>[]
+        }
+        delete: {
+          args: Prisma.BlockchainEventDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>
+        }
+        update: {
+          args: Prisma.BlockchainEventUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>
+        }
+        deleteMany: {
+          args: Prisma.BlockchainEventDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BlockchainEventUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BlockchainEventUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>[]
+        }
+        upsert: {
+          args: Prisma.BlockchainEventUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainEventPayload>
+        }
+        aggregate: {
+          args: Prisma.BlockchainEventAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBlockchainEvent>
+        }
+        groupBy: {
+          args: Prisma.BlockchainEventGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BlockchainEventGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BlockchainEventCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BlockchainEventCountAggregateOutputType> | number
+        }
+      }
+    }
+    BlockchainCursor: {
+      payload: Prisma.$BlockchainCursorPayload<ExtArgs>
+      fields: Prisma.BlockchainCursorFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BlockchainCursorFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BlockchainCursorFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>
+        }
+        findFirst: {
+          args: Prisma.BlockchainCursorFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BlockchainCursorFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>
+        }
+        findMany: {
+          args: Prisma.BlockchainCursorFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>[]
+        }
+        create: {
+          args: Prisma.BlockchainCursorCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>
+        }
+        createMany: {
+          args: Prisma.BlockchainCursorCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BlockchainCursorCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>[]
+        }
+        delete: {
+          args: Prisma.BlockchainCursorDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>
+        }
+        update: {
+          args: Prisma.BlockchainCursorUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>
+        }
+        deleteMany: {
+          args: Prisma.BlockchainCursorDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BlockchainCursorUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BlockchainCursorUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>[]
+        }
+        upsert: {
+          args: Prisma.BlockchainCursorUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BlockchainCursorPayload>
+        }
+        aggregate: {
+          args: Prisma.BlockchainCursorAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBlockchainCursor>
+        }
+        groupBy: {
+          args: Prisma.BlockchainCursorGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BlockchainCursorGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BlockchainCursorCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BlockchainCursorCountAggregateOutputType> | number
+        }
+      }
+    }
     ApiKey: {
       payload: Prisma.$ApiKeyPayload<ExtArgs>
       fields: Prisma.ApiKeyFieldRefs
@@ -1176,6 +1327,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.ApiKeyCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.ApiKeyCountAggregateOutputType> | number
+        }
+      }
+    }
+    ConnectedAccount: {
+      payload: Prisma.$ConnectedAccountPayload<ExtArgs>
+      fields: Prisma.ConnectedAccountFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ConnectedAccountFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ConnectedAccountFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>
+        }
+        findFirst: {
+          args: Prisma.ConnectedAccountFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ConnectedAccountFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>
+        }
+        findMany: {
+          args: Prisma.ConnectedAccountFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>[]
+        }
+        create: {
+          args: Prisma.ConnectedAccountCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>
+        }
+        createMany: {
+          args: Prisma.ConnectedAccountCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ConnectedAccountCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>[]
+        }
+        delete: {
+          args: Prisma.ConnectedAccountDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>
+        }
+        update: {
+          args: Prisma.ConnectedAccountUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>
+        }
+        deleteMany: {
+          args: Prisma.ConnectedAccountDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ConnectedAccountUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ConnectedAccountUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>[]
+        }
+        upsert: {
+          args: Prisma.ConnectedAccountUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ConnectedAccountPayload>
+        }
+        aggregate: {
+          args: Prisma.ConnectedAccountAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateConnectedAccount>
+        }
+        groupBy: {
+          args: Prisma.ConnectedAccountGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ConnectedAccountGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ConnectedAccountCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ConnectedAccountCountAggregateOutputType> | number
         }
       }
     }
@@ -2279,6 +2504,8 @@ export const OrderScalarFieldEnum = {
   trackingNumber: 'trackingNumber',
   note: 'note',
   language: 'language',
+  usdcAmount: 'usdcAmount',
+  usdcTransfer: 'usdcTransfer',
   customerId: 'customerId',
   couponId: 'couponId',
   updatedAt: 'updatedAt',
@@ -2349,6 +2576,40 @@ export const UserScalarFieldEnum = {
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
+export const BlockchainEventScalarFieldEnum = {
+  id: 'id',
+  network: 'network',
+  listener: 'listener',
+  address: 'address',
+  event: 'event',
+  args: 'args',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  transactionHash: 'transactionHash',
+  logIndex: 'logIndex',
+  status: 'status',
+  attempts: 'attempts',
+  lastError: 'lastError',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type BlockchainEventScalarFieldEnum = (typeof BlockchainEventScalarFieldEnum)[keyof typeof BlockchainEventScalarFieldEnum]
+
+
+export const BlockchainCursorScalarFieldEnum = {
+  id: 'id',
+  network: 'network',
+  listener: 'listener',
+  blockNumber: 'blockNumber',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type BlockchainCursorScalarFieldEnum = (typeof BlockchainCursorScalarFieldEnum)[keyof typeof BlockchainCursorScalarFieldEnum]
+
+
 export const ApiKeyScalarFieldEnum = {
   id: 'id',
   key: 'key',
@@ -2364,6 +2625,20 @@ export const ApiKeyScalarFieldEnum = {
 } as const
 
 export type ApiKeyScalarFieldEnum = (typeof ApiKeyScalarFieldEnum)[keyof typeof ApiKeyScalarFieldEnum]
+
+
+export const ConnectedAccountScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerAccountId: 'providerAccountId',
+  scope: 'scope',
+  lastLoginAt: 'lastLoginAt',
+  userId: 'userId',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type ConnectedAccountScalarFieldEnum = (typeof ConnectedAccountScalarFieldEnum)[keyof typeof ConnectedAccountScalarFieldEnum]
 
 
 export const OneTimeTokenScalarFieldEnum = {
@@ -2752,20 +3027,6 @@ export type ListEnumProductStatusFieldRefInput<$PrismaModel> = FieldRefInputType
 
 
 /**
- * Reference to a field of type 'PaymentStatus'
- */
-export type EnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentStatus'>
-    
-
-
-/**
- * Reference to a field of type 'PaymentStatus[]'
- */
-export type ListEnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentStatus[]'>
-    
-
-
-/**
  * Reference to a field of type 'BigInt'
  */
 export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt'>
@@ -2776,6 +3037,34 @@ export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 
  * Reference to a field of type 'BigInt[]'
  */
 export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BlockchainEventStatus'
+ */
+export type EnumBlockchainEventStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BlockchainEventStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'BlockchainEventStatus[]'
+ */
+export type ListEnumBlockchainEventStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BlockchainEventStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentStatus'
+ */
+export type EnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentStatus[]'
+ */
+export type ListEnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentStatus[]'>
     
 
 
@@ -3022,7 +3311,10 @@ export type GlobalOmitConfig = {
   product?: Prisma.ProductOmit
   review?: Prisma.ReviewOmit
   user?: Prisma.UserOmit
+  blockchainEvent?: Prisma.BlockchainEventOmit
+  blockchainCursor?: Prisma.BlockchainCursorOmit
   apiKey?: Prisma.ApiKeyOmit
+  connectedAccount?: Prisma.ConnectedAccountOmit
   oneTimeToken?: Prisma.OneTimeTokenOmit
   role?: Prisma.RoleOmit
   permission?: Prisma.PermissionOmit

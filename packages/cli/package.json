@@ -51,7 +51,7 @@
     "weaver": "node ./dist/weaver.js"
   },
   "dependencies": {
-    "@appweaver/create": "^2.8.0",
+    "@appweaver/create": "^3.0.0",
     "commander": "15.0.0",
     "fkill": "10.0.3",
     "glob": "14.0.6",
@@ -63,21 +63,21 @@
     "typebox": "1.4.7"
   },
   "devDependencies": {
-    "@appweaver/core": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/skill": "^2.10.1",
-    "@appweaver/tooling": "^2.10.1",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/skill": "^3.0.0",
+    "@appweaver/tooling": "^3.0.0",
     "@types/bun": "1.4.2"
   },
   "peerDependencies": {
-    "@appweaver/core": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
     "prisma": "^7.9.0",
     "typescript": "^5.9.0",
-    "@appweaver/data": "^2.8.0",
-    "@appweaver/skill": "^2.10.1",
-    "@appweaver/tooling": "^2.10.1",
-    "@appweaver/web": "^2.8.0"
+    "@appweaver/data": "^3.0.0",
+    "@appweaver/skill": "^3.0.0",
+    "@appweaver/tooling": "^3.0.0",
+    "@appweaver/web": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "@appweaver/data": {

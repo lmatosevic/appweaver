@@ -72,3 +72,52 @@ describe('core resources barrel', () => {
     expect(serviceNames).toContain('ConnectedAccount');
   });
 });
+
+describe('ConnectedAccount of the barrel', () => {
+  const originalEnv = { ...process.env };
+
+  /** The names of the models and of the services the barrel exports with the given environment. */
+  const load = async (env: Record<string, string>) => {
+    Object.assign(process.env, env);
+    jest.resetModules();
+    const { isResourceModel, isResourceService, RESOURCE_NAME } =
+      await import('@appweaver/common');
+    const exported = Object.values(await import('../resources'));
+    return {
+      models: exported.filter(isResourceModel).map((model) => model.name),
+      services: exported
+        .filter(isResourceService)
+        .map(
+          (service) =>
+            (service as unknown as Record<symbol, string>)[RESOURCE_NAME]
+        )
+    };
+  };
+
+  afterEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in originalEnv)) {
+        delete process.env[key];
+      }
+    }
+    Object.assign(process.env, originalEnv);
+    jest.resetModules();
+    resetContext();
+  });
+
+  test('is exported with the wallet sign-in alone', async () => {
+    const { models, services } = await load({
+      BLOCKCHAIN_AUTH_ENABLED: 'true'
+    });
+
+    expect(models).toContain('ConnectedAccount');
+    expect(services).toContain('ConnectedAccount');
+  });
+
+  test('is left out without an OAuth2 provider or the wallet sign-in', async () => {
+    const { models, services } = await load({});
+
+    expect(models).not.toContain('ConnectedAccount');
+    expect(services).not.toContain('ConnectedAccount');
+  });
+});

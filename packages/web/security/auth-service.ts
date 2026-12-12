@@ -538,6 +538,36 @@ export class AuthService {
   }
 
   /**
+   * Signs in a user authenticated by other means than a password or an OAuth2 provider, i.e. the signature of a
+   * wallet. The user is loaded here, with their 2FA methods, never taken from the caller: the tokens are of the scope
+   * of the user (`signInScope`), so a user with a 2FA method still passes it, unless a trusted device skips it.
+   *
+   * @param {ResourceId} authUserId - The ID of the user, whose identity the caller verified.
+   * @param {AuthSource} authSource - What the user signed in with, i.e. `AuthSource.Wallet`.
+   * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
+   * @return {Promise<AuthTokens>} The tokens of the sign-in.
+   * @throws {AuthError} `AUTH_INVALID_CREDENTIALS` for a user who does not exist or is disabled.
+   */
+  public async signIn(
+    authUserId: ResourceId,
+    authSource: AuthSource,
+    device: SignInDevice = {}
+  ): Promise<AuthTokens> {
+    const authUser = await this.findById(authUserId);
+    if (!authUser?.enabled) {
+      logger.debug(
+        { id: authUserId },
+        'Sign-in of a missing or disabled user rejected'
+      );
+      throw new AuthError(
+        ErrorCode.AuthInvalidCredentials,
+        'Invalid user credentials: the user does not exist or is disabled'
+      );
+    }
+    return this.signInTokens(authUser, authSource, device);
+  }
+
+  /**
    * The scope of the tokens a sign-in of a user issues: `twoFactor` for a user passing a 2FA challenge, `enroll` for a
    * user 2FA is forced for who has no method to pass one with, otherwise `auth`.
    *

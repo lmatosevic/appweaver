@@ -48,13 +48,13 @@
     "openai": "7.47.0"
   },
   "peerDependencies": {
-    "@appweaver/ai": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0"
+    "@appweaver/ai": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0"
   },
   "devDependencies": {
-    "@appweaver/ai": "^2.8.0",
-    "@appweaver/common": "^2.8.0",
-    "@appweaver/core": "^2.8.0"
+    "@appweaver/ai": "^3.0.0",
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0"
   }
 }

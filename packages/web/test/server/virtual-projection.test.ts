@@ -314,7 +314,7 @@ describe('virtual-projection', () => {
             }
           }
         },
-        true
+        { override: true }
       );
       linkModels();
 

@@ -47,7 +47,8 @@ import {
   StringDate,
   StringEnum,
   VirtualConfig,
-  WriteOperation
+  WriteOperation,
+  ResourceDefinitionOptions
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { define } from '@appweaver/core';
@@ -66,7 +67,7 @@ const logger = createLogger('resource');
  * existing fields.
  *
  * @param {ResourceModelConfig} config - The model configuration.
- * @param {boolean} [override=false] - Whether to replace a model already defined under the same name.
+ * @param {ResourceDefinitionOptions} [options] - `override`: replace a model already defined under the same name, instead of failing.
  * @return {ResourceModel} The created resource model.
  */
 export function createModel<
@@ -77,7 +78,7 @@ export function createModel<
   G extends string
 >(
   modelConfig: ResourceModelConfig<S, R, F, V, never, G>,
-  override: boolean = false
+  options: ResourceDefinitionOptions = {}
 ): ResourceModel {
   let config = normalizeRelations(modelConfig);
   validateModelConfig(config);
@@ -86,7 +87,7 @@ export function createModel<
 
   logger.debug({ modelName: resourceModel.name }, 'Created resource model');
 
-  define(resourceModel, undefined, override ? 'override' : undefined);
+  define(resourceModel, undefined, options.override ? 'override' : undefined);
 
   // The relation inputs and audit fields reference the primary key of another
   // model, which may not be loaded yet. Loaders call this hook once every model

@@ -144,6 +144,8 @@ model Order {
   trackingNumber  String?     @db.VarChar(100)
   note            String?     @db.VarChar(500)
   language        String      @default("en") @db.VarChar(8)
+  usdcAmount      String?     @db.VarChar(40)
+  usdcTransfer    String?     @unique @db.VarChar(100)
 
   /// Related columns
   customer   User        @relation("OrderCustomerUser", fields: [customerId], references: [id])
@@ -246,11 +248,12 @@ model User {
   logoutAt       DateTime?
 
   /// Related columns
-  addresses Address[] @relation("AddressUserUser")
-  orders    Order[]   @relation("OrderCustomerUser")
-  reviews   Review[]  @relation("ReviewAuthorUser")
-  roles     Role[]    @relation("UserRolesRole")
-  apiKeys   ApiKey[]  @relation("UserApiKeysApiKey")
+  addresses         Address[]          @relation("AddressUserUser")
+  orders            Order[]            @relation("OrderCustomerUser")
+  reviews           Review[]           @relation("ReviewAuthorUser")
+  roles             Role[]             @relation("UserRolesRole")
+  apiKeys           ApiKey[]           @relation("UserApiKeysApiKey")
+  connectedAccounts ConnectedAccount[] @relation("UserConnectedAccountsConnectedAccount")
 
   /// Ownership models referenced with createdById column
   createdAddresses   Address[]    @relation("AddressCreatedByUser")
@@ -279,6 +282,43 @@ model User {
   @@index([createdById])
 }
 
+model BlockchainEvent {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  network         String                @db.VarChar(64)
+  listener        String                @db.VarChar(255)
+  address         String                @db.VarChar(128)
+  event           String                @db.VarChar(255)
+  args            Json?
+  blockNumber     BigInt
+  blockHash       String                @db.VarChar(128)
+  transactionHash String                @db.VarChar(128)
+  logIndex        Int
+  status          BlockchainEventStatus @default(received)
+  attempts        Int                   @default(0)
+  lastError       String?               @db.VarChar(2000)
+  processedAt     DateTime?
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@unique([network, listener, transactionHash, logIndex])
+}
+
+model BlockchainCursor {
+  id          String @id @default(uuid(7)) @db.Uuid
+  network     String @db.VarChar(64)
+  listener    String @db.VarChar(255)
+  blockNumber BigInt
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([network, listener])
+}
+
 model ApiKey {
   id          Int       @id @default(autoincrement())
   key         String
@@ -302,6 +342,25 @@ model ApiKey {
 
   @@index([userId])
   @@index([createdById])
+}
+
+model ConnectedAccount {
+  id                Int      @id @default(autoincrement())
+  provider          String   @db.VarChar(255)
+  providerAccountId String   @db.VarChar(255)
+  scope             String?
+  lastLoginAt       DateTime
+
+  /// Related columns
+  user   User @relation("UserConnectedAccountsConnectedAccount", fields: [userId], references: [id], onDelete: Cascade)
+  userId Int
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model OneTimeToken {
@@ -605,6 +664,12 @@ enum ProductStatus {
   Draft
   Active
   Archived
+}
+
+enum BlockchainEventStatus {
+  received
+  processed
+  failed
 }
 
 enum PaymentStatus {

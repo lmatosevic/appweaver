@@ -35,23 +35,7 @@ export async function payOrder(
   orderId: string,
   user: AuthUser
 ): Promise<{ url: string }> {
-  const order = await db.order.findFirst({
-    where: { id: orderId, customerId: Number(user.id) },
-    include: { customer: true }
-  });
-  if (!order) {
-    throw new ResourceError(ErrorCode.ResourceNotFound, 'Order not found', {
-      model: 'Order',
-      id: orderId
-    });
-  }
-  if (order.status !== 'Pending') {
-    throw new ApplicationError(
-      ShopErrors.OrderStatusConflict,
-      `A ${order.status} order cannot be paid`,
-      { status: order.status }
-    );
-  }
+  const order = await pendingOrder(orderId, user);
 
   const { customer } = order;
   const { nextAction } = await inject(PaymentsService).createCheckout({
@@ -76,6 +60,28 @@ export async function payOrder(
     );
   }
   return { url: nextAction.url };
+}
+
+/** The order of the customer, which only a pending one is paid. */
+export async function pendingOrder(orderId: string, user: AuthUser) {
+  const order = await db.order.findFirst({
+    where: { id: orderId, customerId: Number(user.id) },
+    include: { customer: true }
+  });
+  if (!order) {
+    throw new ResourceError(ErrorCode.ResourceNotFound, 'Order not found', {
+      model: 'Order',
+      id: orderId
+    });
+  }
+  if (order.status !== 'Pending') {
+    throw new ApplicationError(
+      ShopErrors.OrderStatusConflict,
+      `A ${order.status} order cannot be paid`,
+      { status: order.status }
+    );
+  }
+  return order;
 }
 
 /**
@@ -137,8 +143,13 @@ async function markPaid(
   });
   if (paid.count === 0) {
     const order = await db.order.findUnique({ where: { id: orderId } });
-    if (order?.status === 'Cancelled' || order?.status === 'PaymentFailed') {
-      logger.warn(`Order ${orderId} was paid once closed, refunding it`);
+    // Closed while it was being paid, or paid in USDC a moment before
+    if (
+      order?.status === 'Cancelled' ||
+      order?.status === 'PaymentFailed' ||
+      order?.usdcTransfer
+    ) {
+      logger.warn(`Order ${orderId} was paid once settled, refunding it`);
       await releaseOrderPayment(orderId);
     }
     return false;

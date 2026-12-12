@@ -88,6 +88,22 @@ export default createModel({
       default: 'en',
       maxLength: 8,
       example: 'de'
+    },
+    // The price in USDC, in the base units of the token, quoted when the
+    // customer asks to pay with it
+    usdcAmount: {
+      type: 'string',
+      required: false,
+      maxLength: 40,
+      example: '16489000'
+    },
+    // The transfer that paid it, as `<transaction hash>:<log index>`: unique,
+    // so a transfer pays one order however often its event is delivered
+    usdcTransfer: {
+      type: 'string',
+      required: false,
+      unique: true,
+      maxLength: 100
     }
   },
   relations: {

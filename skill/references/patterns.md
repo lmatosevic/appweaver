@@ -56,6 +56,7 @@ with `data` and `web`:
 | `mcp`            | `@appweaver/mcp` (requires `web`): the MCP server of the AI agents at `/mcp`                                    | no MCP server                               |
 | `ai`             | `@appweaver/ai` and `@appweaver/openai`: `AiService` on a local Ollama in `dev`, the `mock` model in `test`     | no AI models                                |
 | `payments`       | `@appweaver/payments`, `@appweaver/stripe` (requires `data`), the Stripe keys of `.env`, `fake` gateway in test | no online payments                          |
+| `blockchain`     | `@appweaver/blockchain`, `@appweaver/ethereum`, the RPC URL and wallet key of `.env`, `mock` network in test    | no blockchain integration                   |
 | `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                 | no Docker files                             |
 
 Options are given after the positional arguments, since `--add` and `--exclude` take every following value up to the

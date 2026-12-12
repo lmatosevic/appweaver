@@ -60,7 +60,10 @@ export const ModelName = {
   Product: 'Product',
   Review: 'Review',
   User: 'User',
+  BlockchainEvent: 'BlockchainEvent',
+  BlockchainCursor: 'BlockchainCursor',
   ApiKey: 'ApiKey',
+  ConnectedAccount: 'ConnectedAccount',
   OneTimeToken: 'OneTimeToken',
   Role: 'Role',
   Permission: 'Permission',
@@ -191,6 +194,8 @@ export const OrderScalarFieldEnum = {
   trackingNumber: 'trackingNumber',
   note: 'note',
   language: 'language',
+  usdcAmount: 'usdcAmount',
+  usdcTransfer: 'usdcTransfer',
   customerId: 'customerId',
   couponId: 'couponId',
   updatedAt: 'updatedAt',
@@ -261,6 +266,40 @@ export const UserScalarFieldEnum = {
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
+export const BlockchainEventScalarFieldEnum = {
+  id: 'id',
+  network: 'network',
+  listener: 'listener',
+  address: 'address',
+  event: 'event',
+  args: 'args',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  transactionHash: 'transactionHash',
+  logIndex: 'logIndex',
+  status: 'status',
+  attempts: 'attempts',
+  lastError: 'lastError',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type BlockchainEventScalarFieldEnum = (typeof BlockchainEventScalarFieldEnum)[keyof typeof BlockchainEventScalarFieldEnum]
+
+
+export const BlockchainCursorScalarFieldEnum = {
+  id: 'id',
+  network: 'network',
+  listener: 'listener',
+  blockNumber: 'blockNumber',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type BlockchainCursorScalarFieldEnum = (typeof BlockchainCursorScalarFieldEnum)[keyof typeof BlockchainCursorScalarFieldEnum]
+
+
 export const ApiKeyScalarFieldEnum = {
   id: 'id',
   key: 'key',
@@ -276,6 +315,20 @@ export const ApiKeyScalarFieldEnum = {
 } as const
 
 export type ApiKeyScalarFieldEnum = (typeof ApiKeyScalarFieldEnum)[keyof typeof ApiKeyScalarFieldEnum]
+
+
+export const ConnectedAccountScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerAccountId: 'providerAccountId',
+  scope: 'scope',
+  lastLoginAt: 'lastLoginAt',
+  userId: 'userId',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type ConnectedAccountScalarFieldEnum = (typeof ConnectedAccountScalarFieldEnum)[keyof typeof ConnectedAccountScalarFieldEnum]
 
 
 export const OneTimeTokenScalarFieldEnum = {

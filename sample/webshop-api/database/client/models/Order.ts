@@ -62,6 +62,8 @@ export type OrderMinAggregateOutputType = {
   trackingNumber: string | null
   note: string | null
   language: string | null
+  usdcAmount: string | null
+  usdcTransfer: string | null
   customerId: number | null
   couponId: number | null
   updatedAt: Date | null
@@ -85,6 +87,8 @@ export type OrderMaxAggregateOutputType = {
   trackingNumber: string | null
   note: string | null
   language: string | null
+  usdcAmount: string | null
+  usdcTransfer: string | null
   customerId: number | null
   couponId: number | null
   updatedAt: Date | null
@@ -109,6 +113,8 @@ export type OrderCountAggregateOutputType = {
   trackingNumber: number
   note: number
   language: number
+  usdcAmount: number
+  usdcTransfer: number
   customerId: number
   couponId: number
   updatedAt: number
@@ -154,6 +160,8 @@ export type OrderMinAggregateInputType = {
   trackingNumber?: true
   note?: true
   language?: true
+  usdcAmount?: true
+  usdcTransfer?: true
   customerId?: true
   couponId?: true
   updatedAt?: true
@@ -177,6 +185,8 @@ export type OrderMaxAggregateInputType = {
   trackingNumber?: true
   note?: true
   language?: true
+  usdcAmount?: true
+  usdcTransfer?: true
   customerId?: true
   couponId?: true
   updatedAt?: true
@@ -201,6 +211,8 @@ export type OrderCountAggregateInputType = {
   trackingNumber?: true
   note?: true
   language?: true
+  usdcAmount?: true
+  usdcTransfer?: true
   customerId?: true
   couponId?: true
   updatedAt?: true
@@ -312,6 +324,8 @@ export type OrderGroupByOutputType = {
   trackingNumber: string | null
   note: string | null
   language: string
+  usdcAmount: string | null
+  usdcTransfer: string | null
   customerId: number
   couponId: number | null
   updatedAt: Date
@@ -359,6 +373,8 @@ export type OrderWhereInput = {
   trackingNumber?: Prisma.StringNullableFilter<"Order"> | string | null
   note?: Prisma.StringNullableFilter<"Order"> | string | null
   language?: Prisma.StringFilter<"Order"> | string
+  usdcAmount?: Prisma.StringNullableFilter<"Order"> | string | null
+  usdcTransfer?: Prisma.StringNullableFilter<"Order"> | string | null
   customerId?: Prisma.IntFilter<"Order"> | number
   couponId?: Prisma.IntNullableFilter<"Order"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
@@ -387,6 +403,8 @@ export type OrderOrderByWithRelationInput = {
   trackingNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   language?: Prisma.SortOrder
+  usdcAmount?: Prisma.SortOrderInput | Prisma.SortOrder
+  usdcTransfer?: Prisma.SortOrderInput | Prisma.SortOrder
   customerId?: Prisma.SortOrder
   couponId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -401,6 +419,7 @@ export type OrderOrderByWithRelationInput = {
 export type OrderWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   number?: string
+  usdcTransfer?: string
   AND?: Prisma.OrderWhereInput | Prisma.OrderWhereInput[]
   OR?: Prisma.OrderWhereInput[]
   NOT?: Prisma.OrderWhereInput | Prisma.OrderWhereInput[]
@@ -418,6 +437,7 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   trackingNumber?: Prisma.StringNullableFilter<"Order"> | string | null
   note?: Prisma.StringNullableFilter<"Order"> | string | null
   language?: Prisma.StringFilter<"Order"> | string
+  usdcAmount?: Prisma.StringNullableFilter<"Order"> | string | null
   customerId?: Prisma.IntFilter<"Order"> | number
   couponId?: Prisma.IntNullableFilter<"Order"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
@@ -427,7 +447,7 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   items?: Prisma.OrderItemListRelationFilter
   coupon?: Prisma.XOR<Prisma.CouponNullableScalarRelationFilter, Prisma.CouponWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
-}, "id" | "number">
+}, "id" | "number" | "usdcTransfer">
 
 export type OrderOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -446,6 +466,8 @@ export type OrderOrderByWithAggregationInput = {
   trackingNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   language?: Prisma.SortOrder
+  usdcAmount?: Prisma.SortOrderInput | Prisma.SortOrder
+  usdcTransfer?: Prisma.SortOrderInput | Prisma.SortOrder
   customerId?: Prisma.SortOrder
   couponId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -478,6 +500,8 @@ export type OrderScalarWhereWithAggregatesInput = {
   trackingNumber?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   note?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   language?: Prisma.StringWithAggregatesFilter<"Order"> | string
+  usdcAmount?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
+  usdcTransfer?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   customerId?: Prisma.IntWithAggregatesFilter<"Order"> | number
   couponId?: Prisma.IntNullableWithAggregatesFilter<"Order"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Order"> | Date | string
@@ -502,6 +526,8 @@ export type OrderCreateInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   customer: Prisma.UserCreateNestedOneWithoutOrdersInput
@@ -527,6 +553,8 @@ export type OrderUncheckedCreateInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   customerId: number
   couponId?: number | null
   updatedAt?: Date | string
@@ -552,6 +580,8 @@ export type OrderUpdateInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   customer?: Prisma.UserUpdateOneRequiredWithoutOrdersNestedInput
@@ -577,6 +607,8 @@ export type OrderUncheckedUpdateInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerId?: Prisma.IntFieldUpdateOperationsInput | number
   couponId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -602,6 +634,8 @@ export type OrderCreateManyInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   customerId: number
   couponId?: number | null
   updatedAt?: Date | string
@@ -626,6 +660,8 @@ export type OrderUpdateManyMutationInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -647,6 +683,8 @@ export type OrderUncheckedUpdateManyInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerId?: Prisma.IntFieldUpdateOperationsInput | number
   couponId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -686,6 +724,8 @@ export type OrderCountOrderByAggregateInput = {
   trackingNumber?: Prisma.SortOrder
   note?: Prisma.SortOrder
   language?: Prisma.SortOrder
+  usdcAmount?: Prisma.SortOrder
+  usdcTransfer?: Prisma.SortOrder
   customerId?: Prisma.SortOrder
   couponId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -719,6 +759,8 @@ export type OrderMaxOrderByAggregateInput = {
   trackingNumber?: Prisma.SortOrder
   note?: Prisma.SortOrder
   language?: Prisma.SortOrder
+  usdcAmount?: Prisma.SortOrder
+  usdcTransfer?: Prisma.SortOrder
   customerId?: Prisma.SortOrder
   couponId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -742,6 +784,8 @@ export type OrderMinOrderByAggregateInput = {
   trackingNumber?: Prisma.SortOrder
   note?: Prisma.SortOrder
   language?: Prisma.SortOrder
+  usdcAmount?: Prisma.SortOrder
+  usdcTransfer?: Prisma.SortOrder
   customerId?: Prisma.SortOrder
   couponId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -920,6 +964,8 @@ export type OrderCreateWithoutCouponInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   customer: Prisma.UserCreateNestedOneWithoutOrdersInput
@@ -944,6 +990,8 @@ export type OrderUncheckedCreateWithoutCouponInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   customerId: number
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -997,6 +1045,8 @@ export type OrderScalarWhereInput = {
   trackingNumber?: Prisma.StringNullableFilter<"Order"> | string | null
   note?: Prisma.StringNullableFilter<"Order"> | string | null
   language?: Prisma.StringFilter<"Order"> | string
+  usdcAmount?: Prisma.StringNullableFilter<"Order"> | string | null
+  usdcTransfer?: Prisma.StringNullableFilter<"Order"> | string | null
   customerId?: Prisma.IntFilter<"Order"> | number
   couponId?: Prisma.IntNullableFilter<"Order"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
@@ -1021,6 +1071,8 @@ export type OrderCreateWithoutItemsInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   customer: Prisma.UserCreateNestedOneWithoutOrdersInput
@@ -1045,6 +1097,8 @@ export type OrderUncheckedCreateWithoutItemsInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   customerId: number
   couponId?: number | null
   updatedAt?: Date | string
@@ -1085,6 +1139,8 @@ export type OrderUpdateWithoutItemsInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   customer?: Prisma.UserUpdateOneRequiredWithoutOrdersNestedInput
@@ -1109,6 +1165,8 @@ export type OrderUncheckedUpdateWithoutItemsInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerId?: Prisma.IntFieldUpdateOperationsInput | number
   couponId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1133,6 +1191,8 @@ export type OrderCreateWithoutCustomerInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   items?: Prisma.OrderItemCreateNestedManyWithoutOrderInput
@@ -1157,6 +1217,8 @@ export type OrderUncheckedCreateWithoutCustomerInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   couponId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1191,6 +1253,8 @@ export type OrderCreateWithoutCreatedByInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   customer: Prisma.UserCreateNestedOneWithoutOrdersInput
@@ -1215,6 +1279,8 @@ export type OrderUncheckedCreateWithoutCreatedByInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   customerId: number
   couponId?: number | null
   updatedAt?: Date | string
@@ -1281,6 +1347,8 @@ export type OrderCreateManyCouponInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   customerId: number
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1304,6 +1372,8 @@ export type OrderUpdateWithoutCouponInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   customer?: Prisma.UserUpdateOneRequiredWithoutOrdersNestedInput
@@ -1328,6 +1398,8 @@ export type OrderUncheckedUpdateWithoutCouponInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerId?: Prisma.IntFieldUpdateOperationsInput | number
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1352,6 +1424,8 @@ export type OrderUncheckedUpdateManyWithoutCouponInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerId?: Prisma.IntFieldUpdateOperationsInput | number
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1375,6 +1449,8 @@ export type OrderCreateManyCustomerInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   couponId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1398,6 +1474,8 @@ export type OrderCreateManyCreatedByInput = {
   trackingNumber?: string | null
   note?: string | null
   language?: string
+  usdcAmount?: string | null
+  usdcTransfer?: string | null
   customerId: number
   couponId?: number | null
   updatedAt?: Date | string
@@ -1421,6 +1499,8 @@ export type OrderUpdateWithoutCustomerInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   items?: Prisma.OrderItemUpdateManyWithoutOrderNestedInput
@@ -1445,6 +1525,8 @@ export type OrderUncheckedUpdateWithoutCustomerInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   couponId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1469,6 +1551,8 @@ export type OrderUncheckedUpdateManyWithoutCustomerInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   couponId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1492,6 +1576,8 @@ export type OrderUpdateWithoutCreatedByInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   customer?: Prisma.UserUpdateOneRequiredWithoutOrdersNestedInput
@@ -1516,6 +1602,8 @@ export type OrderUncheckedUpdateWithoutCreatedByInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerId?: Prisma.IntFieldUpdateOperationsInput | number
   couponId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1540,6 +1628,8 @@ export type OrderUncheckedUpdateManyWithoutCreatedByInput = {
   trackingNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   language?: Prisma.StringFieldUpdateOperationsInput | string
+  usdcAmount?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  usdcTransfer?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerId?: Prisma.IntFieldUpdateOperationsInput | number
   couponId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1594,6 +1684,8 @@ export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   trackingNumber?: boolean
   note?: boolean
   language?: boolean
+  usdcAmount?: boolean
+  usdcTransfer?: boolean
   customerId?: boolean
   couponId?: boolean
   updatedAt?: boolean
@@ -1623,6 +1715,8 @@ export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   trackingNumber?: boolean
   note?: boolean
   language?: boolean
+  usdcAmount?: boolean
+  usdcTransfer?: boolean
   customerId?: boolean
   couponId?: boolean
   updatedAt?: boolean
@@ -1650,6 +1744,8 @@ export type OrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   trackingNumber?: boolean
   note?: boolean
   language?: boolean
+  usdcAmount?: boolean
+  usdcTransfer?: boolean
   customerId?: boolean
   couponId?: boolean
   updatedAt?: boolean
@@ -1677,6 +1773,8 @@ export type OrderSelectScalar = {
   trackingNumber?: boolean
   note?: boolean
   language?: boolean
+  usdcAmount?: boolean
+  usdcTransfer?: boolean
   customerId?: boolean
   couponId?: boolean
   updatedAt?: boolean
@@ -1684,7 +1782,7 @@ export type OrderSelectScalar = {
   createdById?: boolean
 }
 
-export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "number" | "status" | "subtotal" | "discount" | "shippingCost" | "total" | "shippingAddress" | "paidAt" | "shippedAt" | "deliveredAt" | "cancelledAt" | "carrier" | "trackingNumber" | "note" | "language" | "customerId" | "couponId" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["order"]>
+export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "number" | "status" | "subtotal" | "discount" | "shippingCost" | "total" | "shippingAddress" | "paidAt" | "shippedAt" | "deliveredAt" | "cancelledAt" | "carrier" | "trackingNumber" | "note" | "language" | "usdcAmount" | "usdcTransfer" | "customerId" | "couponId" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["order"]>
 export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   customer?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   items?: boolean | Prisma.Order$itemsArgs<ExtArgs>
@@ -1731,6 +1829,8 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     trackingNumber: string | null
     note: string | null
     language: string
+    usdcAmount: string | null
+    usdcTransfer: string | null
     customerId: number
     couponId: number | null
     /**
@@ -2182,6 +2282,8 @@ export interface OrderFieldRefs {
   readonly trackingNumber: Prisma.FieldRef<"Order", 'String'>
   readonly note: Prisma.FieldRef<"Order", 'String'>
   readonly language: Prisma.FieldRef<"Order", 'String'>
+  readonly usdcAmount: Prisma.FieldRef<"Order", 'String'>
+  readonly usdcTransfer: Prisma.FieldRef<"Order", 'String'>
   readonly customerId: Prisma.FieldRef<"Order", 'Int'>
   readonly couponId: Prisma.FieldRef<"Order", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"Order", 'DateTime'>

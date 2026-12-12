@@ -27,6 +27,7 @@ import {
   resourceAuthService,
   scopeAuthUser,
   userPermissions,
+  usesConnectedAccounts,
   registerPasswordCheck,
   updatePasswordHash,
   validatePassword,
@@ -299,6 +300,29 @@ describe('helper', () => {
       configOverrides.SECURITY_OAUTH2_GITHUB_ENABLED = true;
 
       expect(isOAuth2Enabled()).toBe(true);
+    });
+  });
+
+  describe('usesConnectedAccounts', () => {
+    afterEach(() => {
+      delete configOverrides.SECURITY_OAUTH2_GITHUB_ENABLED;
+      delete configOverrides.BLOCKCHAIN_AUTH_ENABLED;
+    });
+
+    test('reports unused without an OAuth2 provider or the wallet sign-in', () => {
+      expect(usesConnectedAccounts()).toBe(false);
+    });
+
+    test('reports used with an OAuth2 provider', () => {
+      configOverrides.SECURITY_OAUTH2_GITHUB_ENABLED = true;
+
+      expect(usesConnectedAccounts()).toBe(true);
+    });
+
+    test('reports used with the wallet sign-in', () => {
+      configOverrides.BLOCKCHAIN_AUTH_ENABLED = true;
+
+      expect(usesConnectedAccounts()).toBe(true);
     });
   });
 

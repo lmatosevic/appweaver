@@ -454,6 +454,7 @@ Next steps:
 | `data`       | The migration of the table of the seeders                                                    |
 | `web`        | The migration of the `User` model and the auth data model, then the seeders (`npm run seed`) |
 | `payments`   | The migration of the models of the payments, and the Stripe keys to set in `.env`            |
+| `blockchain` | With `data`, the migration of the transactions and events, and the keys to set in `.env`     |
 | `timeseries` | A migration once a model declares `series` fields, each getting its `<Model>Series` table    |
 
 A name that is not a scaffold module, with a scope, a `-` or a `/`, is a module package
@@ -486,7 +487,7 @@ of `web` are deleted (the `User` resource and its admin seeder), the changed one
 changed e2e test of `web`. Removing `data` deletes `database/` with its migrations and seeders, listing the ones written
 in the project in a warning.
 
-The command ends with its `Next steps` when a removed module changed the database (`web`, `payments`): `weaver
+The command ends with its `Next steps` when a removed module changed the database (`web`, `payments`, `blockchain` with `data`): `weaver
 generate`, then `weaver migration new remove_<modules>`, the migration dropping their tables with their data. Removing
 `data` leaves no migrations, so it tells that the database keeps its tables, to drop by hand.
 

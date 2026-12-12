@@ -41,7 +41,8 @@ export type TelemetryInstrumentation =
   | 'ai'
   | 'mcp'
   | 'audit'
-  | 'payments';
+  | 'payments'
+  | 'blockchain';
 
 /** The trace context of a span as text, i.e. its `traceparent`, carried in a queue job or the headers of a request. */
 export type TraceCarrier = Record<string, string>;

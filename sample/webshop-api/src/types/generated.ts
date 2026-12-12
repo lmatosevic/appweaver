@@ -554,6 +554,8 @@ export type Order = {
   trackingNumber?: string | null;
   note?: string | null;
   language: string;
+  usdcAmount?: string | null;
+  usdcTransfer?: string | null;
   customer: UserSingle;
   items?: Array<OrderItemSingle>;
   coupon?: CouponSingle;
@@ -585,6 +587,8 @@ export type OrderSingle = {
   trackingNumber?: string | null;
   note?: string | null;
   language: string;
+  usdcAmount?: string | null;
+  usdcTransfer?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -617,6 +621,8 @@ export type OrderMultiple = {
   trackingNumber?: string | null;
   note?: string | null;
   language: string;
+  usdcAmount?: string | null;
+  usdcTransfer?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -646,6 +652,8 @@ export type OrderCreate = {
   trackingNumber?: string | null;
   note?: string | null;
   language?: string;
+  usdcAmount?: string | null;
+  usdcTransfer?: string | null;
   customer:
     | {
         id: number;
@@ -708,6 +716,8 @@ export type OrderRelationCreate = {
   trackingNumber?: string | null;
   note?: string | null;
   language?: string;
+  usdcAmount?: string | null;
+  usdcTransfer?: string | null;
 };
 
 export type OrderRelationUpdate = {
@@ -1039,6 +1049,7 @@ export type User = {
   reviews?: Array<ReviewSingle>;
   roles: Array<RoleSingle>;
   apiKeys: Array<ApiKeySingle>;
+  connectedAccounts: Array<ConnectedAccountSingle>;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1169,6 +1180,232 @@ export type UserResourceService = IResourceService<
   UserReplace
 >;
 
+export type BlockchainEvent = {
+  id: string;
+  network: string;
+  listener: string;
+  address: string;
+  event: string;
+  args?: any | null;
+  blockNumber: number;
+  blockHash: string;
+  transactionHash: string;
+  logIndex: number;
+  status: 'received' | 'processed' | 'failed';
+  attempts: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type BlockchainEventSingle = {
+  id: string;
+  network: string;
+  listener: string;
+  address: string;
+  event: string;
+  args?: any | null;
+  blockNumber: number;
+  blockHash: string;
+  transactionHash: string;
+  logIndex: number;
+  status: 'received' | 'processed' | 'failed';
+  attempts: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type BlockchainEventMultiple = {
+  id: string;
+  network: string;
+  listener: string;
+  address: string;
+  event: string;
+  args?: any | null;
+  blockNumber: number;
+  blockHash: string;
+  transactionHash: string;
+  logIndex: number;
+  status: 'received' | 'processed' | 'failed';
+  attempts: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type BlockchainEventCreate = {
+  network: string;
+  listener: string;
+  address: string;
+  event: string;
+  args?: any | null;
+  blockNumber: number;
+  blockHash: string;
+  transactionHash: string;
+  logIndex: number;
+  status?: 'received' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type BlockchainEventUpdate = {
+  network?: string;
+  listener?: string;
+  address?: string;
+  event?: string;
+  args?: any | null;
+  blockNumber?: number;
+  blockHash?: string;
+  transactionHash?: string;
+  logIndex?: number;
+  status?: 'received' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type BlockchainEventReplace = {
+  network: string;
+  listener: string;
+  address: string;
+  event: string;
+  args?: any | null;
+  blockNumber: number;
+  blockHash: string;
+  transactionHash: string;
+  logIndex: number;
+  status?: 'received' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type BlockchainEventRelationCreate = {
+  network: string;
+  listener: string;
+  address: string;
+  event: string;
+  args?: any | null;
+  blockNumber: number;
+  blockHash: string;
+  transactionHash: string;
+  logIndex: number;
+  status?: 'received' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type BlockchainEventRelationUpdate = {
+  id: string;
+  network?: string;
+  listener?: string;
+  address?: string;
+  event?: string;
+  args?: any | null;
+  blockNumber?: number;
+  blockHash?: string;
+  transactionHash?: string;
+  logIndex?: number;
+  status?: 'received' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type BlockchainEventQuery = QueryFilter<BlockchainEvent>;
+
+export type BlockchainEventSort = QuerySort<BlockchainEventMultiple>;
+
+export type BlockchainEventAggregate = AggregateSelect<BlockchainEvent>;
+
+export type BlockchainEventResourceService = IResourceService<
+  BlockchainEvent,
+  BlockchainEventMultiple,
+  BlockchainEventCreate,
+  BlockchainEventUpdate,
+  BlockchainEventQuery,
+  BlockchainEventReplace
+>;
+
+export type BlockchainCursor = {
+  id: string;
+  network: string;
+  listener: string;
+  blockNumber: number;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type BlockchainCursorSingle = {
+  id: string;
+  network: string;
+  listener: string;
+  blockNumber: number;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type BlockchainCursorMultiple = {
+  id: string;
+  network: string;
+  listener: string;
+  blockNumber: number;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type BlockchainCursorCreate = {
+  network: string;
+  listener: string;
+  blockNumber: number;
+};
+
+export type BlockchainCursorUpdate = {
+  network?: string;
+  listener?: string;
+  blockNumber?: number;
+};
+
+export type BlockchainCursorReplace = {
+  network: string;
+  listener: string;
+  blockNumber: number;
+};
+
+export type BlockchainCursorRelationCreate = {
+  network: string;
+  listener: string;
+  blockNumber: number;
+};
+
+export type BlockchainCursorRelationUpdate = {
+  id: string;
+  network?: string;
+  listener?: string;
+  blockNumber?: number;
+};
+
+export type BlockchainCursorQuery = QueryFilter<BlockchainCursor>;
+
+export type BlockchainCursorSort = QuerySort<BlockchainCursorMultiple>;
+
+export type BlockchainCursorAggregate = AggregateSelect<BlockchainCursor>;
+
+export type BlockchainCursorResourceService = IResourceService<
+  BlockchainCursor,
+  BlockchainCursorMultiple,
+  BlockchainCursorCreate,
+  BlockchainCursorUpdate,
+  BlockchainCursorQuery,
+  BlockchainCursorReplace
+>;
+
 export type ApiKey = {
   id: number;
   key: string;
@@ -1295,6 +1532,88 @@ export type ApiKeyResourceService = IResourceService<
   ApiKeyUpdate,
   ApiKeyQuery,
   ApiKeyReplace
+>;
+
+export type ConnectedAccount = {
+  id: number;
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+  user: UserSingle;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type ConnectedAccountSingle = {
+  id: number;
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type ConnectedAccountMultiple = {
+  id: number;
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type ConnectedAccountCreate = {
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+};
+
+export type ConnectedAccountUpdate = {
+  provider?: string;
+  providerAccountId?: string;
+  scope?: string | null;
+  lastLoginAt?: Date;
+};
+
+export type ConnectedAccountReplace = {
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+};
+
+export type ConnectedAccountRelationCreate = {
+  provider: string;
+  providerAccountId: string;
+  scope?: string | null;
+  lastLoginAt: Date;
+};
+
+export type ConnectedAccountRelationUpdate = {
+  id: number;
+  provider?: string;
+  providerAccountId?: string;
+  scope?: string | null;
+  lastLoginAt?: Date;
+};
+
+export type ConnectedAccountQuery = QueryFilter<ConnectedAccount>;
+
+export type ConnectedAccountSort = QuerySort<ConnectedAccountMultiple>;
+
+export type ConnectedAccountAggregate = AggregateSelect<ConnectedAccount>;
+
+export type ConnectedAccountResourceService = IResourceService<
+  ConnectedAccount,
+  ConnectedAccountMultiple,
+  ConnectedAccountCreate,
+  ConnectedAccountUpdate,
+  ConnectedAccountQuery,
+  ConnectedAccountReplace
 >;
 
 export type OneTimeToken = {
@@ -2700,7 +3019,35 @@ declare module '@appweaver/common' {
       replace: UserReplace;
       query: UserQuery;
       service: UserResourceService;
-      relations: 'addresses' | 'orders' | 'reviews' | 'roles' | 'apiKeys';
+      relations:
+        | 'addresses'
+        | 'orders'
+        | 'reviews'
+        | 'roles'
+        | 'apiKeys'
+        | 'connectedAccounts';
+    };
+    BlockchainEvent: {
+      model: BlockchainEvent;
+      single: BlockchainEventSingle;
+      multiple: BlockchainEventMultiple;
+      create: BlockchainEventCreate;
+      update: BlockchainEventUpdate;
+      replace: BlockchainEventReplace;
+      query: BlockchainEventQuery;
+      service: BlockchainEventResourceService;
+      relations: never;
+    };
+    BlockchainCursor: {
+      model: BlockchainCursor;
+      single: BlockchainCursorSingle;
+      multiple: BlockchainCursorMultiple;
+      create: BlockchainCursorCreate;
+      update: BlockchainCursorUpdate;
+      replace: BlockchainCursorReplace;
+      query: BlockchainCursorQuery;
+      service: BlockchainCursorResourceService;
+      relations: never;
     };
     ApiKey: {
       model: ApiKey;
@@ -2712,6 +3059,17 @@ declare module '@appweaver/common' {
       query: ApiKeyQuery;
       service: ApiKeyResourceService;
       relations: 'user' | 'roles' | 'permissions';
+    };
+    ConnectedAccount: {
+      model: ConnectedAccount;
+      single: ConnectedAccountSingle;
+      multiple: ConnectedAccountMultiple;
+      create: ConnectedAccountCreate;
+      update: ConnectedAccountUpdate;
+      replace: ConnectedAccountReplace;
+      query: ConnectedAccountQuery;
+      service: ConnectedAccountResourceService;
+      relations: 'user';
     };
     OneTimeToken: {
       model: OneTimeToken;

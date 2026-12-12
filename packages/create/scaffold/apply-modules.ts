@@ -121,6 +121,10 @@ const twilioEnv =
 const stripeEnv =
   '\n# Stripe account of the payments, the built-in fake gateway is used while empty, outside of production\nPAYMENTS_GATEWAYS_STRIPE_SECRET_KEY=\nPAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY=\nPAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET=\n';
 
+/** The network and the wallet of the blockchain: without them the built-in mock network, outside of production. */
+const blockchainEnv =
+  '\n# Blockchain network (RPC URLs of its nodes) and wallet key, the built-in mock network is used while empty, outside of production\nBLOCKCHAIN_NETWORKS_MAINNET_RPC_URLS=\nBLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY=\n';
+
 /** The secret signing the tokens, required outside the dev, local and test environments, which generate keys. */
 const jwtEnv =
   '\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n';
@@ -141,12 +145,13 @@ const integrations: ModuleIntegration[] = [
     modules: ['web'],
     enable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        // Before the Twilio and Stripe accounts, so the order does not depend on the module added first
+        // Before the Twilio and Stripe accounts and the blockchain keys, so the order does not depend on the module
+        // added first
         addText(
           scaffold,
           file,
           jwtEnv,
-          firstPresent(scaffold, file, [twilioEnv, stripeEnv])
+          firstPresent(scaffold, file, [twilioEnv, stripeEnv, blockchainEnv])
         );
       }
     },
@@ -162,13 +167,18 @@ const integrations: ModuleIntegration[] = [
     enable: (scaffold) => {
       const { database, name } = scaffold.context;
       for (const file of ['.env', '.env.example']) {
-        // Before the secret of the tokens and the Twilio and Stripe accounts, so the order does not depend on the
-        // module added first
+        // Before the secret of the tokens, the Twilio and Stripe accounts and the blockchain keys, so the order does
+        // not depend on the module added first
         addText(
           scaffold,
           file,
           getSecretsEnv(database, name),
-          firstPresent(scaffold, file, [jwtEnv, twilioEnv, stripeEnv])
+          firstPresent(scaffold, file, [
+            jwtEnv,
+            twilioEnv,
+            stripeEnv,
+            blockchainEnv
+          ])
         );
       }
       addText(scaffold, '.gitignore', getSqliteGitignore(database), '# OS');
@@ -186,12 +196,12 @@ const integrations: ModuleIntegration[] = [
     modules: ['sms'],
     enable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        // Before the Stripe account, so the order does not depend on the module added first
+        // Before the Stripe account and the blockchain keys, so the order does not depend on the module added first
         addText(
           scaffold,
           file,
           twilioEnv,
-          firstPresent(scaffold, file, [stripeEnv])
+          firstPresent(scaffold, file, [stripeEnv, blockchainEnv])
         );
       }
     },
@@ -206,12 +216,32 @@ const integrations: ModuleIntegration[] = [
     modules: ['payments'],
     enable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        addText(scaffold, file, stripeEnv);
+        // Before the blockchain keys, so the order does not depend on the module added first
+        addText(
+          scaffold,
+          file,
+          stripeEnv,
+          firstPresent(scaffold, file, [blockchainEnv])
+        );
       }
     },
     disable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
         removeText(scaffold, file, stripeEnv);
+      }
+    }
+  },
+  // The network and the wallet of the blockchain
+  {
+    modules: ['blockchain'],
+    enable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        addText(scaffold, file, blockchainEnv);
+      }
+    },
+    disable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        removeText(scaffold, file, blockchainEnv);
       }
     }
   },

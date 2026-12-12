@@ -54,6 +54,9 @@ export const telemetryInstrumentationsConfig = defineConfig(
     /** Count the audit log entries written and dropped. Default: `true`. */
     AUDIT: Type.Boolean({ default: true }),
     /** Trace the requests to the payment gateways, and count the payments and the webhook events. Default: `true`. */
-    PAYMENTS: Type.Boolean({ default: true })
+    PAYMENTS: Type.Boolean({ default: true }),
+    /** Trace the calls of the blockchain networks, and count the transactions and the contract events. Default:
+     * `true`. */
+    BLOCKCHAIN: Type.Boolean({ default: true })
   }
 );

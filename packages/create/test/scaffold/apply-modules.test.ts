@@ -350,6 +350,7 @@ describe('apply-modules', () => {
           'timeseries',
           'telemetry',
           'realtime',
+          'blockchain',
           'ai',
           'mcp',
           'payments'

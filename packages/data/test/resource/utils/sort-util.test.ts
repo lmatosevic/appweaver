@@ -340,7 +340,7 @@ describe('sort-util', () => {
               }
             }
           },
-          true
+          { override: true }
         );
         linkModels();
 
@@ -369,7 +369,7 @@ describe('sort-util', () => {
             audit: { createdAt: false },
             scalars: { title: { type: 'string' } }
           },
-          true
+          { override: true }
         );
         linkModels();
       });
@@ -388,7 +388,7 @@ describe('sort-util', () => {
             audit: { updatedAt: false },
             scalars: { title: { type: 'string' } }
           },
-          true
+          { override: true }
         );
         linkModels();
 

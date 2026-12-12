@@ -42,6 +42,8 @@ export type ModuleDefinition = {
   configMarker?: string;
   /** What the module adds to the database, so adding it to a project calls for a migration. */
   migrates?: string;
+  /** The module it adds that with, for a module working without it: the migration is called for with both only. */
+  migratesWith?: ModuleName;
   /** What else is left to do by hand once the module is added to a project, printed by `weaver module add`. */
   nextSteps?: (context: ProjectContext) => string[];
 };
@@ -301,6 +303,24 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     ],
     disabledConfig: []
   },
+  blockchain: {
+    name: 'blockchain',
+    description:
+      'Blockchain networks, wallets and smart contracts of the EVM chains (viem) through BlockchainService, on the built-in mock network until a network is set',
+    packages: ['@appweaver/blockchain', '@appweaver/ethereum'],
+    requires: [],
+    // Never a real chain while testing, whatever networks and keys the environment holds
+    enabledConfig: () => [
+      ['environments.test.blockchain.defaultNetwork', 'mock'],
+      ['environments.test.blockchain.defaultWallet', 'mock']
+    ],
+    disabledConfig: [],
+    migrates: 'the sent transactions and the contract events of the blockchain',
+    migratesWith: 'data',
+    nextSteps: () => [
+      'Set BLOCKCHAIN_NETWORKS_MAINNET_RPC_URLS and BLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY in .env to reach a chain with a wallet, on the built-in mock network until then.'
+    ]
+  },
   mcp: {
     name: 'mcp',
     description:
@@ -420,12 +440,37 @@ export function findDependents(
   return dependents;
 }
 
+/**
+ * The modules whose tables a change of modules adds to or drops from the database: the changed ones, and for a module
+ * adding its tables with another one (`migratesWith`), only while both are enabled, whichever of the two changes.
+ */
+function migratingModules(
+  changed: ModuleName[],
+  enabled: ModuleName[]
+): ModuleName[] {
+  const migrates = (name: ModuleName): boolean => {
+    const { migrates, migratesWith } = modules[name];
+    return !!migrates && (!migratesWith || enabled.includes(migratesWith));
+  };
+  return [
+    ...changed.filter(migrates),
+    ...sortModules(enabled).filter(
+      (name) =>
+        !changed.includes(name) &&
+        migrates(name) &&
+        changed.includes(modules[name].migratesWith!)
+    )
+  ];
+}
+
 /** The command running the CLI in a project, where it is no command of the shell. */
 function weaver({ runtime }: ProjectContext): string {
   return runtime === 'bun' ? 'bun weaver' : 'npx weaver';
 }
 
 export type NextStepsOptions = {
+  /** The modules the project has enabled once the modules are added. Default: the added ones. */
+  enabled?: ModuleName[];
   /** The name of the migration. Default: `add_<modules>`. */
   migrationName?: string;
   /** Whether `weaver generate` ran already, as `create-appweaver` runs it once the dependencies are installed. */
@@ -438,7 +483,8 @@ export type NextStepsOptions = {
  *
  * @param {ModuleName[]} added - The added modules.
  * @param {ProjectContext} context - The project the modules were added to.
- * @param {NextStepsOptions} [options] - The name of the migration, and whether the Prisma schema is generated.
+ * @param {NextStepsOptions} [options] - The enabled modules, the name of the migration, and whether the Prisma
+ * schema is generated.
  * @return {string[]} The steps, the migration first.
  */
 export function moduleNextSteps(
@@ -446,7 +492,7 @@ export function moduleNextSteps(
   context: ProjectContext,
   options: NextStepsOptions = {}
 ): string[] {
-  const migrated = added.filter((name) => modules[name].migrates);
+  const migrated = migratingModules(added, options.enabled ?? added);
   const name = options.migrationName ?? `add_${migrated.join('_')}`;
   const migration =
     migrated.length > 0
@@ -467,13 +513,15 @@ export function moduleNextSteps(
  *
  * @param {ModuleName[]} removed - The removed modules.
  * @param {ProjectContext} context - The project the modules were removed from.
+ * @param {ModuleName[]} [enabled] - The modules the project had enabled. Default: the removed ones.
  * @return {string[]} The steps.
  */
 export function moduleRemovalSteps(
   removed: ModuleName[],
-  context: ProjectContext
+  context: ProjectContext,
+  enabled: ModuleName[] = removed
 ): string[] {
-  const migrated = removed.filter((name) => modules[name].migrates);
+  const migrated = migratingModules(removed, enabled);
   if (removed.includes('data')) {
     return [
       'The database of the project keeps its tables: drop it by hand once its data is no longer needed.'

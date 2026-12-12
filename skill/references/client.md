@@ -1047,6 +1047,10 @@ const postApiPublishPosts = this.customRequest('post', '/api/publish-posts');
 const result = await client.postApiPublishPosts({ body: { ids: [1, 2, 3] } });
 ```
 
+The routes of the [wallet sign-in](./blockchain.md#wallet-sign-in) of `@appweaver/blockchain` are custom requests
+too, under the prefix of the auth routes: `postAuthWalletChallenge`, `postAuthWalletLogin`,
+`postAuthWalletLinkChallenge`, `postAuthWalletLink`, `getAuthWallet` and `deleteAuthWalletByAddress`.
+
 ---
 
 ## Error handling
