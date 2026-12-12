@@ -32,6 +32,7 @@ jest.mock('../../migrate/plan-migrations', () => ({
 }));
 
 import { checkMigration, checkSqlDrops } from '../../migration/check-migration';
+import { ModelLoadError } from '../../utils';
 
 describe('check-migration', () => {
   let dir: string;
@@ -276,6 +277,14 @@ describe('check-migration', () => {
 
     afterEach(() => {
       delete configOverrides.DATABASE_SQL_DIR_PATH;
+    });
+
+    test('fails when a model file fails to load, whose tables the migration would drop', async () => {
+      loadModels.mockRejectedValue(new ModelLoadError('Cannot load models'));
+
+      await expect(checkSqlDrops()).resolves.toEqual({ code: 2, models: {} });
+      expect(error).toHaveBeenCalledWith('Cannot load models');
+      await expect(checkMigration()).resolves.toBe(2);
     });
 
     test('passes a migration dropping nothing of the SQL migrations, with the loaded models', async () => {

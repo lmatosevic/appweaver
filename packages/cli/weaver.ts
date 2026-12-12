@@ -5,25 +5,16 @@ import { setCliLogEnv } from './utils/cli-env';
 
 setCliLogEnv(process.argv.slice(2));
 
-import { spawnSync } from 'node:child_process';
 import { Runtime, appConfig } from '@appweaver/common';
-import { isBunProcess, loadCliPackageJson } from './utils';
+import { isBunProcess, loadCliPackageJson, runInBun } from './utils';
 
 // Restart the same process if the Bun runtime is configured and Bun is
-// available on the host machine
+// available on the host machine, otherwise fall through to Node
 if (!isBunProcess() && appConfig.RUNTIME === Runtime.Bun) {
-  const check = spawnSync('bun --version', {
-    stdio: 'ignore',
-    shell: true
-  });
-  if (check.status === 0) {
-    const result = spawnSync(`bun ${process.argv.slice(1).join(' ')}`, {
-      stdio: 'inherit',
-      shell: true
-    });
-    process.exit(result.status ?? 1);
+  const status = runInBun(process.argv.slice(1));
+  if (status !== undefined) {
+    process.exit(status);
   }
-  // Bun isn't found — fall through to Node execution
 }
 
 // These imports should be added after resolving current runtime to avoid

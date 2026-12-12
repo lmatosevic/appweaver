@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fkill from 'fkill';
-import { config, appConfig } from '@appweaver/common';
+import { config, appConfig, shellEnv } from '@appweaver/common';
 
 /**
  * Executes a shell command with optional arguments and configuration parameters.
@@ -193,4 +193,34 @@ export function setAiDangerousActionConsent(
  */
 export function isBunProcess(): boolean {
   return typeof Bun !== 'undefined';
+}
+
+/**
+ * Runs the command again in a Bun process, for a project of the Bun runtime started with Node. The arguments are passed
+ * as they are, without a shell, and the environment is the one the command was started with, without the `.env` files
+ * the config loaded (`shellEnv`), Bun loading none either (`--no-env-file`): the config of the Bun process loads them
+ * itself, and a `NODE_ENV` of a `.env` file would pass for the one of the shell, i.e. run the tests in `dev`.
+ *
+ * @param {string[]} args - The arguments of the Bun process, `process.argv.slice(1)`: the script and its arguments.
+ * @param {NodeJS.ProcessEnv} [env=shellEnv] - The environment of the Bun process.
+ * @return {number | undefined} The exit code of the Bun process, or `undefined` when Bun is not installed.
+ */
+export function runInBun(
+  args: string[],
+  env: NodeJS.ProcessEnv = shellEnv
+): number | undefined {
+  // Windows finds the bun.cmd of an npm install through its shell only, which takes the arguments quoted
+  const shell = process.platform === 'win32';
+  const quote = (arg: string) =>
+    shell ? `"${arg.replace(/"/g, '\\"')}"` : arg;
+  const check = spawnSync('bun', ['--version'], { stdio: 'ignore', shell });
+  if (check.status !== 0) {
+    return undefined;
+  }
+  const result = spawnSync('bun', ['--no-env-file', ...args].map(quote), {
+    stdio: 'inherit',
+    shell,
+    env: { ...env }
+  });
+  return result.status ?? 1;
 }

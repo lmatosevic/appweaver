@@ -1052,6 +1052,12 @@ export function validateRelations(
     const relations = model.config?.relations ?? {};
 
     for (const [fieldName, relation] of Object.entries(relations)) {
+      if (!models[relation.model]) {
+        errors.push(
+          `Relation '${name}.${fieldName}' references the model '${relation.model}', which is not defined.`
+        );
+        continue;
+      }
       if (!relation.mappedBy) {
         continue;
       }

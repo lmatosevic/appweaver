@@ -10,6 +10,7 @@ import {
   spatialStorage,
   importPackage,
   loadModels,
+  ModelLoadError,
   runProcessOutput,
   seriesInDatabase
 } from '../utils';
@@ -34,7 +35,8 @@ type ModelsDiff = { models: Record<string, ResourceModel> } & (
 
 /** The result of {@link checkSqlDrops}, with the models it loaded, which a process loads once. */
 export type SqlDropsCheck = {
-  /** `0`, or `1` when the migration would drop a column or an index of a SQL migration. */
+  /** `0`, `1` when the migration would drop a column or an index of a SQL migration, or `2` when a model file fails
+   * to load. */
   code: number;
   models: Record<string, ResourceModel>;
 };
@@ -52,7 +54,16 @@ export type SqlDropsCheck = {
 export async function checkMigration(
   options: CheckMigrationOptions = {}
 ): Promise<number> {
-  const diff = await diffModels(options);
+  let diff: ModelsDiff;
+  try {
+    diff = await diffModels(options);
+  } catch (error) {
+    if (error instanceof ModelLoadError) {
+      console.error(error.message);
+      return CHECK_FAILED;
+    }
+    throw error;
+  }
   if (diff.status === 'failed') {
     return CHECK_FAILED;
   }
@@ -87,7 +98,17 @@ export async function checkMigration(
 export async function checkSqlDrops(
   options: CheckMigrationOptions = {}
 ): Promise<SqlDropsCheck> {
-  const diff = await diffModels(options, true);
+  let diff: ModelsDiff;
+  try {
+    diff = await diffModels(options, true);
+  } catch (error) {
+    // A migration created without the models of a file would drop their tables
+    if (error instanceof ModelLoadError) {
+      console.error(error.message);
+      return { code: 2, models: {} };
+    }
+    throw error;
+  }
   const dropped = diff.status === 'needed' && !(await reportSqlDrops(diff.sql));
   return { code: dropped ? 1 : 0, models: diff.models };
 }

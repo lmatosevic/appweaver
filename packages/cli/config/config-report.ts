@@ -95,21 +95,41 @@ export function redactRecordSecrets(
   );
 }
 
+/** The headers carrying credentials whose names {@link isSecretName} does not tell. */
+const CREDENTIAL_HEADERS = ['authorization', 'proxy-authorization', 'cookie'];
+
 /**
- * Hides the password of a connection URL, i.e. `postgresql://user:********@host/db`, or of its `password` parameter,
- * i.e. `sqlserver://host;password=********`.
+ * Hides the password of a connection URL, i.e. `postgresql://user:********@host/db`, its parameters with a secret name,
+ * i.e. `sqlserver://host;password=********` or `https://host/v1?api_key=********`, and the value of a `Name: value`
+ * header carrying credentials, i.e. `Authorization: ********`, in a string or in each string of an array.
  *
  * @param {unknown} value - The value of a key.
- * @return {unknown} The value, its password hidden when it is a URL with one.
+ * @return {unknown} The value, its credentials hidden.
  */
 export function redactUrlPassword(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(redactUrlPassword);
+  }
   if (typeof value !== 'string') {
+    return value;
+  }
+  const header = /^([\w-]+)\s*:\s*(?!\/\/)\S/.exec(value);
+  if (
+    header &&
+    (CREDENTIAL_HEADERS.includes(header[1].toLowerCase()) ||
+      isSecretName(header[1]))
+  ) {
+    return `${header[1]}: ********`;
+  }
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(value)) {
     return value;
   }
   // The password of user:password@, ending at the last @ before the host
   return value
     .replace(/^([a-z][a-z0-9+.-]*:\/\/[^:/?#@]*:)[^/?#]*@/i, '$1********@')
-    .replace(/^([a-z][a-z0-9+.-]*:.*[;?&]password=)[^;&]*/i, '$1********');
+    .replace(/([;?&])([^=;?&#]+)=([^;&#]*)/g, (match, separator, name) =>
+      isSecretName(name) ? `${separator}${name}=********` : match
+    );
 }
 
 /**

@@ -5,13 +5,16 @@ The commands of the CLIs, their options and what they run. Every CLI follows the
 
 ## `weaver`
 
-All commands are available via `weaver <command>`. Every command takes `-h, --help`, and the program takes
-`-v, --version`. The commands printing a report (`config print`, `config check`, `doctor`, `module list`, `routes`, `run`
-without a task) take `--json` described by `JSON_OPTION_DESCRIPTION` of `utils/output-util.ts`, building the report in
-`buildJsonReport` (whatever is printed meanwhile, the `console.log` of an application or task file, goes to stderr) and
-printing it with `printJson` as one JSON document on one line of stdout, with the same exit code; the errors go to
-stderr. A new report command takes it too. Defaults marked "from config" come from `appweaver.json` or the matching
-environment variable.
+All commands are available via `weaver <command>`. In a project of the Bun runtime started with Node, `weaver.ts` runs
+the command again in Bun (`runInBun` of `utils/process-util.ts`): the arguments passed as they are, without a shell,
+with the environment of the shell (`shellEnv`, without the `.env` files the config loaded) and `--no-env-file`, since
+the config of the Bun process loads them itself, and a `NODE_ENV` of `.env` would pass for the one of the shell. Every
+command takes `-h, --help`, and the program takes `-v, --version`. The commands printing a report (`config print`,
+`config check`, `doctor`, `module list`, `routes`, `run` without a task) take `--json` described by
+`JSON_OPTION_DESCRIPTION` of `utils/output-util.ts`, building the report in `buildJsonReport` (whatever is printed
+meanwhile, the `console.log` of an application or task file, goes to stderr) and printing it with `printJson` as one
+JSON document on one line of stdout, with the same exit code; the errors go to stderr. A new report command takes it
+too. Defaults marked "from config" come from `appweaver.json` or the matching environment variable.
 
 ---
 
@@ -61,11 +64,14 @@ the application, so only a section defined outside a module needs `weaver config
 #### `weaver config print`
 
 Prints the environment, then every flattened key sorted by name, with its source and value (`config/config-report.ts`).
-The source comes from `configSource(key)` of `@appweaver/common`: `override` (`configOverrides`), `env` (the
-environment and the `.env` files), `json` (the `appweaver*.json` files) or `default`. A value is hidden as `********`
-when its key ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or its schema has the
-`secret: true` option (`Type.String({ secret: true })`). The errors of the sections failing to parse follow the table,
-with exit code 1.
+The source comes from `configSource(key)` of `@appweaver/common`: `override` (`configOverrides`), `env` (the environment
+and the `.env` files), `json` (the `appweaver*.json` files) or `default`. A value is hidden as `********` when its key
+ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or its schema has the `secret: true`
+option (`Type.String({ secret: true })`), as is such a property of the entries of a record (`redactRecordSecrets`).
+`redactUrlPassword` hides the credentials of the other values and of the strings of an array: the password of a URL, its
+parameters with a secret name (`password=`, `?api_key=`) and the value of a `Name: value` header carrying credentials
+(`Authorization`, `Proxy-Authorization`, `Cookie` or a secret name). The errors of the sections failing to parse follow
+the table, with exit code 1.
 
 #### `weaver config check`
 
@@ -135,6 +141,11 @@ are left out unless used: `Role`, `Permission`, `ApiKey`, `OneTimeToken`, `Conne
 directory (`data/resource/utils/prune-util.ts`). The `npm run generate` of `packages/data` passes
 `--types --prisma-schema`, `--no-registry` and `--no-prune`, since the registry and the config belong to the application
 and data keeps every model.
+
+`loadModels` (`utils/loader-util.ts`) throws a `ModelLoadError` naming the model files failing to load, which
+`generate` reports with exit code 1, `migration check` with 2 and `migration new` refuses to run on (`checkSqlDrops`
+code 2), since a model left out would be dropped from the schema and its table by the next migration. `generate`
+runs `validateRelations` before writing anything (a relation to an undefined model included), exiting with 2.
 
 The registry belongs to the application, so a model is registered once: run in a module package (its `package.json` has
 the `appweaver.module` field), `weaver generate` never writes the registry, and in an application it leaves out the
@@ -276,6 +287,7 @@ weaver module remove <modules...> [options] (alias: rm)
 | `--no-install`      | Skip the installation of the dependencies                    | installed |
 | `--dry-run`         | Print the file changes without applying them                 | false     |
 | `-f, --force`       | `add` only: overwrite the existing files instead of skipping | false     |
+| `--verbose`         | Verbose output                                               | false     |
 
 `add` ends with the next steps of the added modules (`moduleNextSteps` of `@appweaver/create/scaffold`), what they
 leave to do by hand: one `weaver generate` and `weaver migration new add_<modules>` step for the modules declaring
@@ -285,7 +297,6 @@ and wallet keys of `blockchain`, the series tables of `timeseries`). A new scaff
 models or tables of its own declares `migrates`. `remove` ends with `moduleRemovalSteps`: the migration dropping what
 the removed modules added, or, with `data`, that the database keeps its tables. `create-appweaver` prints the same
 steps with its last line, the migration named `init` and without `weaver generate` when it ran it.
-| `--verbose`         | Verbose output                                               | false     |
 
 `add` brings in the required modules too, `remove` refuses to remove a module a remaining one requires. Removing a
 module deletes its files (the whole `templates/`, `locales/` or `database/` directory, the Docker files) and reverts its
@@ -467,7 +478,8 @@ Run the ESLint (`.` by default) and the Prettier (`./**/*.ts` by default, `--wri
 
 Without a subcommand, runs the tests: the Jest of `@appweaver/tooling` on Node (`--e2e` with
 `test/e2e/jest.e2e-config.json` and the JUnit report `e2e.xml`, `--coverage`, `-w, --watch`, the patterns passed on),
-`bun test ./test/unit` or `./test/e2e` on Bun (`tooling/tooling-commands.ts`), with `NODE_ENV=test` unless the shell
+`bun test ./test/unit` or `./test/e2e` on Bun, with the `--preload` of `test/e2e/support/preload.ts` setting up and
+tearing down the test environment (`tooling/tooling-commands.ts`), with `NODE_ENV=test` unless the shell
 set it (`shellEnv` of `@appweaver/common`, the environment before the `.env` files were loaded, since the `NODE_ENV=dev`
 of a `.env` file would run them with the config of development). Its subcommands set up the test
 environment: `setup`, `reset`, and `teardown`, all run with `NODE_ENV=test`.

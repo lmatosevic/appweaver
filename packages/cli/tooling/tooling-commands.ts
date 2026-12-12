@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { Command } from 'commander';
 import { appConfig, Runtime, shellEnv } from '@appweaver/common';
 import { runScript, runTool } from './run-tool';
@@ -51,6 +52,9 @@ export function formatCommand(program: Command): void {
 /** The Jest config of the end-to-end tests of a project. */
 const E2E_JEST_CONFIG = './test/e2e/jest.e2e-config.json';
 
+/** The preload of the end-to-end tests of a Bun project, setting up and tearing down the test environment. */
+const E2E_BUN_PRELOAD = './test/e2e/support/preload.ts';
+
 /**
  * The environment of the tests: `test`, unless the shell set `NODE_ENV`, since the `.env` file loaded by the config
  * (`NODE_ENV=dev`) would otherwise run them with the config of development, and `weaver test setup` of the end-to-end
@@ -92,6 +96,9 @@ export function runTestsAction(testCommand: Command): void {
             ...(patterns.length > 0
               ? patterns
               : [e2e ? './test/e2e' : './test/unit']),
+            ...(e2e && fs.existsSync(E2E_BUN_PRELOAD)
+              ? ['--preload', E2E_BUN_PRELOAD]
+              : []),
             ...(coverage ? ['--coverage'] : []),
             ...(watch ? ['--watch'] : []),
             '--reporter=junit',

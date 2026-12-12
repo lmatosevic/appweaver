@@ -51,7 +51,7 @@ export function migrationCommand(program: Command): void {
       // created only, to be edited, is told of
       const createOnly = !!command.getOptionValue('createOnly');
       const drops = await checkSqlDrops();
-      if (drops.code !== 0 && !createOnly) {
+      if (drops.code === 2 || (drops.code !== 0 && !createOnly)) {
         return process.exit(1);
       }
       setAiDangerousActionConsent();

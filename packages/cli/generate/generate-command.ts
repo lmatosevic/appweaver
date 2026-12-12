@@ -10,7 +10,10 @@ import {
 import { isModuleEnabled } from '@appweaver/core';
 import { writeConfigSchema } from '../config/config-schema';
 import { generateTypes } from './generate-types';
-import { generatePrismaSchema } from './generate-prisma-schema';
+import {
+  generatePrismaSchema,
+  validateRelations
+} from './generate-prisma-schema';
 import { writeIndexMigrations } from './generate-index-migrations';
 import {
   discoverProjectModules,
@@ -18,6 +21,7 @@ import {
   importPackage,
   isModulePackage,
   loadModels,
+  ModelLoadError,
   seriesInDatabase
 } from '../utils';
 
@@ -125,13 +129,35 @@ export function generateCommand(program: Command): void {
           );
 
         const registeredByModules = new Set<string>();
-        const { models } = await loadModels(
-          command.getOptionValue('modelPattern') ??
-            resourceConfig.MODEL_PATTERN,
-          command.getOptionValue('prune'),
-          registeredByModules,
-          modules
-        );
+        let models: Record<string, ResourceModel>;
+        try {
+          ({ models } = await loadModels(
+            command.getOptionValue('modelPattern') ??
+              resourceConfig.MODEL_PATTERN,
+            command.getOptionValue('prune'),
+            registeredByModules,
+            modules
+          ));
+        } catch (error) {
+          if (error instanceof ModelLoadError) {
+            console.error(error.message);
+            return process.exit(1);
+          }
+          throw error;
+        }
+        // Checked before anything is written, so the types are not left out of step with the schema
+        const relationErrors = targets.prismaSchema
+          ? validateRelations(models)
+          : [];
+        if (relationErrors.length > 0) {
+          relationErrors.forEach((relationError) =>
+            console.error(relationError)
+          );
+          console.error(
+            'Generation failed due to inconsistent relation definitions, the types and the Prisma schema were not written.'
+          );
+          return process.exit(2);
+        }
         if (registeredByModules.size > 0) {
           console.warn(
             `Models registered by their module package, left out of the resource registry: ${[...registeredByModules].join(', ')}`

@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Command } from 'commander';
 import { configOverrides } from '@appweaver/common';
 import { runScript, runTool } from '../../tooling/run-tool';
@@ -143,6 +146,35 @@ describe('tooling-commands', () => {
         '--reporter-outfile=./reports/e2e.xml'
       ]);
       expect(mockRunScript.mock.calls[1][1]?.[1]).toBe('test/unit/a.test.ts');
+    });
+
+    test('preloads the setup of the end-to-end tests of a Bun project', async () => {
+      configOverrides['APP_RUNTIME'] = 'bun';
+      const cwd = process.cwd();
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-e2e-'));
+      fs.mkdirSync(path.join(dir, 'test', 'e2e', 'support'), {
+        recursive: true
+      });
+      fs.writeFileSync(
+        path.join(dir, 'test', 'e2e', 'support', 'preload.ts'),
+        ''
+      );
+      process.chdir(dir);
+      try {
+        await parse(registerTest, ['test', '--e2e']);
+      } finally {
+        process.chdir(cwd);
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+
+      expect(mockRunScript.mock.calls[0][1]).toEqual([
+        'test',
+        './test/e2e',
+        '--preload',
+        './test/e2e/support/preload.ts',
+        '--reporter=junit',
+        '--reporter-outfile=./reports/e2e.xml'
+      ]);
     });
   });
 
