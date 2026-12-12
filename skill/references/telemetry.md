@@ -77,11 +77,11 @@ which the HTTP server reads, and the `traceparent` of a realtime `action` messag
 
 `telemetry.clientTraceContext` tells what the trace context of a client does:
 
-| Value      | The span of the request or the action                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------- |
-| `continue` | Continues the trace of the client, with its sampling decision and its baggage. The default                    |
-| `link`     | Starts a trace of its own, sampled by `telemetry.traces.sampleRatio`, with a span link to the client's span   |
-| `ignore`   | Starts a trace of its own, the context of the client is not read                                              |
+| Value      | The span of the request or the action                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `continue` | Continues the trace of the client, with its sampling decision and its baggage. The default                  |
+| `link`     | Starts a trace of its own, sampled by `telemetry.traces.sampleRatio`, with a span link to the client's span |
+| `ignore`   | Starts a trace of its own, the context of the client is not read                                            |
 
 Set `link` or `ignore` on an API open to clients that are not trusted: with `continue` a client decides which
 requests are sampled, and its `baggage` header travels to the services the application calls.
@@ -119,7 +119,9 @@ The `log` config is untouched, telemetry adds two things to the logs:
   `trace_id`, `span_id` and `trace_flags`, on the console and in the log file, with or without the SDK module.
 - **Export** (`telemetry.logs.enabled`, off by default): the records of every logger are also sent over OTLP, from
   `telemetry.logs.level` up, with the logger name as `appweaver.logger`, the error as `exception.*` and the trace of
-  their span. The level never lowers what a logger writes (`log.level`, `log.levels`).
+  their span. The level never lowers what a logger writes (`log.level`, `log.levels`). Since the records leave the
+  host, the export also redacts every field named like a secret at any depth (`clientSecret`, `apiToken`, `password`,
+  `authorization`, `cookie`), besides the keys the logger redacts.
 
 ## Custom spans and metrics
 
