@@ -34,7 +34,8 @@ define('https://api.example.com', 'ApiBaseUrl');
 define(0, 'RetryCount'); // a string, number, boolean or bigint, the falsy ones included
 ```
 
-A primitive needs its name, and `inject<string>('ApiBaseUrl')` types what it returns.
+A primitive needs its name, and `inject<string>('ApiBaseUrl')` types what it returns. A falsy value (`0`, `''`,
+`false`) is a definition like any other: it takes its name for the modes above, and `inject` returns it.
 
 **Register a class instance under an abstract class token:**
 

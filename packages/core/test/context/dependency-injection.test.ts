@@ -1,6 +1,7 @@
 import {
   Database,
   createLogger,
+  ErrorCode,
   Memory,
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
@@ -71,6 +72,29 @@ describe('dependency-injection', () => {
         { name: 'DatabaseConfig', value: { url: 'localhost' } }
       ]);
     });
+
+    test.each([0, false, '', 0n])(
+      'detects a taken name holding the falsy value %p',
+      (value) => {
+        const warn = jest.spyOn(logger, 'warn').mockImplementation();
+        define(value, 'Setting');
+
+        expect(() => define(1, 'Setting', 'fail')).toThrow(
+          expect.objectContaining({
+            code: ErrorCode.ContextDefinitionDuplicate
+          })
+        );
+        define(1, 'Setting');
+        define(1, 'Setting', 'default');
+
+        expect(injectAll('Setting')).toEqual([value]);
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        define(1, 'Setting', 'override');
+        expect(inject<number>('Setting')).toBe(1);
+        warn.mockRestore();
+      }
+    );
 
     test('registers a value under a symbol name', () => {
       const token = Symbol('Token');

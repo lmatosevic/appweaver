@@ -413,7 +413,8 @@ function shouldAddDefinition(
   mode: DefinitionMode
 ): boolean {
   if (
-    ((isArray(store) && findFirstDefinition(name)) ||
+    // A falsy primitive (`0`, `''`, `false`) takes its name too
+    ((isArray(store) && findFirstDefinition(name) !== undefined) ||
       (!isArray(store) && store.has(name))) &&
     !['append', 'override'].includes(mode)
   ) {
@@ -480,7 +481,7 @@ function checkClassAndInit(
   nameOrClass: string | symbol | DefinitionClass | FunctionType,
   value?: DefinitionValue
 ): DefinitionValue | undefined {
-  if (value && isConstructor(value)) {
+  if (value !== undefined && isConstructor(value)) {
     const instance = construct(value);
     if (instance) {
       const name =
