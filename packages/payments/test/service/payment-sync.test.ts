@@ -478,6 +478,30 @@ describe('PaymentSync', () => {
         sync.applyRefund('fake', gatewayRefund({ id: 're_2' }))
       ).rejects.toThrow();
     });
+
+    test('applies a refund again when its transaction lost a race, as on PostgreSQL', async () => {
+      await payment({ status: 'succeeded', amountCaptured: 1000 });
+      const table = app.tables.PaymentTransaction;
+      const findFirst = table.findFirst;
+      let reads = 0;
+      // PostgreSQL fails the whole transaction once a write violated a unique constraint, the read after it too
+      table.findFirst = async (args) => {
+        if (++reads === 2) {
+          throw prismaError('P2010', 'current transaction is aborted');
+        }
+        return findFirst(args);
+      };
+      table.failures.create = conflict();
+
+      const { record, events } = await sync.applyRefund(
+        'fake',
+        gatewayRefund()
+      );
+
+      expect(record).toMatchObject({ status: 'succeeded', amount: 400 });
+      expect(types(events)).toEqual(['refund.succeeded']);
+      expect(table.rows.filter((row) => row.type === 'refund')).toHaveLength(1);
+    });
   });
 
   describe('applyDispute', () => {

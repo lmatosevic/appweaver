@@ -234,6 +234,10 @@ export class MemoryTable {
 }
 
 function compare(a: any, b: any): number {
+  // A null is equal to a null only, as in SQL, never to a value it is not ordered with
+  if (a === null || b === null) {
+    return a === b ? 0 : a === null ? -1 : 1;
+  }
   const left = a instanceof Date ? a.valueOf() : a;
   const right = b instanceof Date ? b.valueOf() : b;
   return left < right ? -1 : left > right ? 1 : 0;

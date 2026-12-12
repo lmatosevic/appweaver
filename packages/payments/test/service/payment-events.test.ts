@@ -295,6 +295,37 @@ describe('PaymentEvents', () => {
       ]);
     });
 
+    test('links the invoice and the payment arriving before their subscription to it', async () => {
+      app.gateway.addPrice({ id: 'price_pro', key: 'pro' });
+      await app.subscriptions.syncPlans();
+      const { subscription, nextAction } =
+        await app.subscriptions.createCheckout({ userId: 1, plan: 'pro' });
+      onFakePaymentEvent(undefined);
+      await app.gateway.completeCheckout(
+        (nextAction as { url: string }).url.split('/').pop()!
+      );
+
+      // The gateway delivers the events in any order: the checkout and the subscription last
+      for (const type of ['invoice.paid', 'payment.succeeded']) {
+        await send(emitted(type));
+        await app.queue.run();
+      }
+
+      const local = await app.subscriptions.getSubscription(subscription.id);
+      expect(local).toMatchObject({ status: 'active' });
+      expect(app.tables.PaymentInvoice.rows).toEqual([
+        expect.objectContaining({ subscriptionId: local.id, status: 'paid' })
+      ]);
+      expect(app.tables.Payment.rows).toEqual([
+        expect.objectContaining({ subscriptionId: local.id })
+      ]);
+      expect(types()).toEqual([
+        'subscription.created',
+        'invoice.paid',
+        'payment.succeeded'
+      ]);
+    });
+
     test('opens and closes the dispute of a payment', async () => {
       const payment = await unpaid();
       onFakePaymentEvent((gateway, event) =>

@@ -46,6 +46,16 @@ describe('money-util', () => {
       expect(currencyExponent('JPY')).toBe(0);
     });
 
+    test('returns the ISO 4217 minor units, not the fewer digits of display', () => {
+      // Intl formats these without decimals, the gateways charge them in hundredths
+      for (const code of ['HUF', 'IDR', 'COP', 'PKR', 'TWD', 'LBP', 'MGA']) {
+        expect(currencyExponent(code)).toBe(2);
+      }
+      expect(currencyExponent('IQD')).toBe(3);
+      expect(currencyExponent('ISK')).toBe(0);
+      expect(currencyExponent('CLF')).toBe(4);
+    });
+
     test('returns two decimals for a code that is no currency', () => {
       expect(currencyExponent('not a code')).toBe(2);
     });
@@ -77,6 +87,21 @@ describe('money-util', () => {
         expect.objectContaining({ code: 'PAYMENT_AMOUNT_INVALID' })
       );
     });
+
+    test('converts the decimals of the currencies Intl displays without them', () => {
+      expect(toMinorUnits('12.50', 'HUF')).toBe(1250);
+      expect(toMinorUnits(15000, 'IDR')).toBe(1500000);
+      expect(toMinorUnits('1.25', 'IQD')).toBe(1250);
+    });
+
+    test('refuses an amount too large to be counted exactly', () => {
+      expect(() => toMinorUnits('90071992547409.93', 'USD')).toThrow(
+        expect.objectContaining({ code: 'PAYMENT_AMOUNT_INVALID' })
+      );
+      expect(toMinorUnits('90071992547409.91', 'USD')).toBe(
+        Number.MAX_SAFE_INTEGER
+      );
+    });
   });
 
   describe('fromMinorUnits', () => {
@@ -92,6 +117,10 @@ describe('money-util', () => {
       expect(formatAmount(1999, 'USD')).toBe('$19.99');
       expect(formatAmount(1999, 'eur', 'de')).toMatch(/^19,99\s€$/);
       expect(formatAmount(500, 'JPY')).toBe('¥500');
+    });
+
+    test('never rounds away the minor units of a currency', () => {
+      expect(formatAmount(1999, 'HUF')).toMatch(/19\.99/);
     });
 
     test('falls back to the number and the code', () => {

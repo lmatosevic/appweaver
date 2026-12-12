@@ -1,7 +1,22 @@
 import { ErrorCode, PaymentError } from '@appweaver/common';
 import { paymentsConfig } from '../config';
 
-const exponents = new Map<string, number>();
+/**
+ * The ISO 4217 minor units of the currencies without two decimals. The digits of `Intl` are the ones of display
+ * (CLDR), which drop the decimals of HUF, IDR, COP, PKR, IQD and others the gateways charge in.
+ */
+const EXPONENTS: Record<string, number> = {
+  ...Object.fromEntries(
+    'BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX UYI VND VUV XAF XOF XPF'
+      .split(' ')
+      .map((code) => [code, 0])
+  ),
+  ...Object.fromEntries(
+    'BHD IQD JOD KWD LYD OMR TND'.split(' ').map((code) => [code, 3])
+  ),
+  CLF: 4,
+  UYW: 4
+};
 
 /**
  * Normalizes a currency code to upper case and checks it is an ISO 4217 code among the allowed currencies.
@@ -33,21 +48,7 @@ export function normalizeCurrency(currency?: string): string {
  * @return {number} The number of decimals of its amounts.
  */
 export function currencyExponent(currency: string): number {
-  const code = currency.toUpperCase();
-  let exponent = exponents.get(code);
-  if (exponent === undefined) {
-    try {
-      exponent =
-        new Intl.NumberFormat('en', {
-          style: 'currency',
-          currency: code
-        }).resolvedOptions().maximumFractionDigits ?? 2;
-    } catch {
-      exponent = 2;
-    }
-    exponents.set(code, exponent);
-  }
-  return exponent;
+  return EXPONENTS[currency.toUpperCase()] ?? 2;
 }
 
 /**
@@ -60,8 +61,8 @@ export function currencyExponent(currency: string): number {
  * @param {number | string} amount - The amount in the currency, i.e. `19.99`.
  * @param {string} currency - The ISO 4217 code of the currency.
  * @return {number} The amount in minor units.
- * @throws {PaymentError} `PAYMENT_AMOUNT_INVALID` for an amount that is not a number, or with more decimals than the
- * currency has.
+ * @throws {PaymentError} `PAYMENT_AMOUNT_INVALID` for an amount that is not a number, with more decimals than the
+ * currency has, or too large to be counted exactly.
  */
 export function toMinorUnits(
   amount: number | string,
@@ -70,18 +71,23 @@ export function toMinorUnits(
   const exponent = currencyExponent(currency);
   const text = String(amount).trim();
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
-  if (!match || (match[3] ?? '').replace(/0+$/, '').length > exponent) {
+  const minor = match
+    ? Number(
+        match[2] + (match[3] ?? '').padEnd(exponent, '0').slice(0, exponent)
+      )
+    : NaN;
+  if (
+    !match ||
+    (match[3] ?? '').replace(/0+$/, '').length > exponent ||
+    !Number.isSafeInteger(minor)
+  ) {
     throw new PaymentError(
       ErrorCode.PaymentAmountInvalid,
       `The amount '${text}' is not an amount of ${currency.toUpperCase()}`,
       { amount: Number(amount), currency: currency.toUpperCase() }
     );
   }
-  const [, sign, whole, fraction = ''] = match;
-  const minor = Number(
-    whole + fraction.padEnd(exponent, '0').slice(0, exponent)
-  );
-  return sign ? -minor : minor;
+  return match[1] ? -minor : minor;
 }
 
 /**
@@ -117,9 +123,11 @@ export function formatAmount(
 ): string {
   const value = fromMinorUnits(amount, currency);
   try {
+    // Never rounded to the fewer digits of display some currencies have
     return new Intl.NumberFormat(locale, {
       style: 'currency',
-      currency: currency.toUpperCase()
+      currency: currency.toUpperCase(),
+      maximumFractionDigits: currencyExponent(currency)
     }).format(value);
   } catch {
     return `${value.toFixed(currencyExponent(currency))} ${currency.toUpperCase()}`;

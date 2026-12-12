@@ -294,11 +294,11 @@ export class PaymentsService implements OnInit, IHealthCheck {
   public async createPayment(
     input: CreatePaymentInput
   ): Promise<PaymentResult> {
-    const existing = await this.findByKey(input.idempotencyKey);
+    const currency = this.currency(input);
+    const existing = await this.findByKey(input, currency, 'createPayment');
     if (existing) {
       return this.resume(existing);
     }
-    const currency = this.currency(input);
     validateAmount(input.amount, currency);
     const provider = this._registry.select({
       ...input,
@@ -381,11 +381,11 @@ export class PaymentsService implements OnInit, IHealthCheck {
   public async createCheckout(
     input: CreateCheckoutInput
   ): Promise<PaymentResult> {
-    const existing = await this.findByKey(input.idempotencyKey);
+    const currency = this.currency(input);
+    const existing = await this.findByKey(input, currency, 'createCheckout');
     if (existing) {
       return this.resume(existing);
     }
-    const currency = this.currency(input);
     validateAmount(input.amount, currency);
     const provider = this._registry.select({
       ...input,
@@ -602,7 +602,17 @@ export class PaymentsService implements OnInit, IHealthCheck {
     if (record.status !== 'succeeded' || !record.providerPaymentId) {
       throw invalidState(record, 'refund');
     }
-    const refundable = record.amountCaptured - record.amountRefunded;
+    // A pending refund is money on its way back: never refunded again, nor a reason to reuse the key of its call
+    const refunds = await this._store.transactions.list({
+      paymentId: id,
+      type: 'refund',
+      status: { in: ['pending', 'succeeded'] }
+    });
+    const refunded = Math.max(
+      record.amountRefunded,
+      refunds.reduce((sum, entry) => sum + entry.amount, 0)
+    );
+    const refundable = record.amountCaptured - refunded;
     const amount = input.amount ?? refundable;
     if (input.amount !== undefined) {
       validateAmount(input.amount, record.currency);
@@ -623,7 +633,7 @@ export class PaymentsService implements OnInit, IHealthCheck {
           amount,
           reason: input.reason,
           // Without a key of the caller, the same refund asked twice is made once
-          idempotencyKey: `refund-${record.id}-${input.idempotencyKey ?? `${record.amountRefunded}-${amount}`}`,
+          idempotencyKey: `refund-${record.id}-${input.idempotencyKey ?? `${refunded}-${amount}`}`,
           metadata: { [PAYMENT_METADATA_KEY]: record.id }
         })
     );
@@ -893,9 +903,34 @@ export class PaymentsService implements OnInit, IHealthCheck {
     return normalizeCurrency(input.currency);
   }
 
-  /** @internal */
-  private async findByKey(key?: string): Promise<PaymentRecord | null> {
-    return key ? this._store.payments.find({ idempotencyKey: key }) : null;
+  /**
+   * Finds the payment of the idempotency key of a call, which must be the one of the same amount, currency and user:
+   * a key of a client never returns the payment of another one.
+   *
+   * @internal
+   */
+  private async findByKey(
+    input: CreatePaymentInput | CreateCheckoutInput,
+    currency: string,
+    operation: string
+  ): Promise<PaymentRecord | null> {
+    const key = input.idempotencyKey;
+    const existing = key
+      ? await this._store.payments.find({ idempotencyKey: key })
+      : null;
+    if (
+      existing &&
+      (existing.amount !== input.amount ||
+        existing.currency !== currency ||
+        existing.userId !== (toId(input.userId) ?? null))
+    ) {
+      throw new PaymentError(
+        ErrorCode.PaymentRequestInvalid,
+        'The idempotency key was used for a payment of another amount, currency or user',
+        { gateway: existing.provider, operation, param: 'idempotencyKey' }
+      );
+    }
+    return existing;
   }
 
   /** @internal */
@@ -951,7 +986,7 @@ export class PaymentsService implements OnInit, IHealthCheck {
       return { record, created: true };
     } catch (e) {
       const existing = isUniqueViolation(e)
-        ? await this.findByKey(input.idempotencyKey)
+        ? await this.findByKey(input, data.currency!, 'createPayment')
         : null;
       if (!existing) {
         throw e;

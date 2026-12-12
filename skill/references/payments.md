@@ -129,7 +129,7 @@ its refund, capture or cancellation always goes to its `provider`, whatever the 
    (Developers > API keys). The test keys (`sk_test_...`) of a sandbox move no money.
 2. Add a webhook endpoint (Developers > Webhooks) at `https://<host>/payments/webhooks/<gateway>`, the name of the
    gateway at its end (`/payments/webhooks/stripe`), and set its signing secret as `webhookSecret`. Each gateway has
-   its own endpoint and secret.
+   its own endpoint and secret. The events of connected accounts (Connect) are ignored.
 3. Select the events of the endpoint:
 
 | Events                                                                                                                      | Moves                         |
@@ -220,7 +220,7 @@ onPaymentEvent('payment.succeeded', async ({ payment }) => {
 | `captureMethod`                      | `manual` only authorizes the amount, see [manual capture](#manual-capture). Default: `automatic`                                                                                                                   |
 | `description`, `statementDescriptor` | What is paid for, and the text on the statement of the customer                                                                                                                                                    |
 | `reference`, `referenceType`         | What the payment is for in the application, found again with `findPayments(reference, type)`                                                                                                                       |
-| `idempotencyKey`                     | A key of the caller: a second call with it returns the payment of the first one                                                                                                                                    |
+| `idempotencyKey`                     | A key of the caller: a second call with it returns the payment of the first one, a call of another amount, currency or user fails with `PAYMENT_REQUEST_INVALID` (`param: 'idempotencyKey'`)                       |
 | `returnUrl`                          | Where the gateway sends the customer back after a redirect of their bank. Default: the return route                                                                                                                |
 | `metadata`                           | String values stored with the record and sent to the gateway                                                                                                                                                       |
 
@@ -310,8 +310,8 @@ const refund = await payments.refundPayment(payment.id, {
 
 It returns the `PaymentTransaction` of the refund and raises the `amountRefunded` of the payment, whose status stays
 `succeeded`. A refund above what is left fails with `PAYMENT_REFUND_EXCEEDED` (`details.refundable`), one of a payment
-that is not paid with `PAYMENT_INVALID_STATE`. A refund made in the dashboard of the gateway arrives by webhook and is
-recorded the same way.
+that is not paid with `PAYMENT_INVALID_STATE`. A refund the gateway still processes (`pending`) counts as made: what is
+left excludes it. A refund made in the dashboard of the gateway arrives by webhook and is recorded the same way.
 
 ### Reading payments
 
@@ -620,7 +620,8 @@ with its own `Payment` model renames it first.
   (`providerPaymentId`, `providerSubscriptionId`, ...), unique together.
 - Every amount (`amount`, `amountCaptured`, `amountRefunded`, `fee`, `amountDue`, `amountPaid`) is a `bigInt` column of
   minor units, read by the services as a number. `toMinorUnits(19.99, 'USD')`, `fromMinorUnits(1999, 'USD')`,
-  `formatAmount(1999, 'EUR', 'de')` and `currencyExponent('JPY')` convert and format them.
+  `formatAmount(1999, 'EUR', 'de')` and `currencyExponent('JPY')` convert and format them, with the minor units of
+  ISO 4217 (`2` for HUF, IDR or COP, which `Intl` displays without decimals).
 - `userId` is text without a relation to the user model, so deleting a user never deletes or blocks the financial
   records, which outlive them.
 - The records are written by the module only. Read them with `injectService('Payment')` like any resource, i.e. to
@@ -711,7 +712,7 @@ A `PaymentError` of `@appweaver/common`, mapped to the status below by the web m
 | Code                             | Status | Thrown when                                                                            | Details                                                         |
 | -------------------------------- | ------ | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `PAYMENT_DECLINED`               | 402    | The bank refused the payment method                                                    | `gateway`, `operation`, `declineCode`, `status`, `providerCode` |
-| `PAYMENT_REQUEST_INVALID`        | 400    | The provider rejected the request                                                      | `gateway`, `operation`, `param`, `status`, `providerCode`       |
+| `PAYMENT_REQUEST_INVALID`        | 400    | The provider rejected the request, or an idempotency key of another payment            | `gateway`, `operation`, `param`, `status`, `providerCode`       |
 | `PAYMENT_GATEWAY_UNAVAILABLE`    | 503    | The provider is unreachable, rate limiting or failing; a retry may succeed             | `gateway`, `operation`, `status`, `providerCode`                |
 | `PAYMENT_GATEWAY_FAILED`         | 502    | Any other failure of the provider, i.e. wrong credentials                              | `gateway`, `operation`, `status`, `providerCode`                |
 | `PAYMENT_GATEWAY_UNKNOWN`        | 500    | A gateway that is not configured                                                       | `gateway`                                                       |

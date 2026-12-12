@@ -1,5 +1,4 @@
 import { createLogger } from '@appweaver/common';
-import { runTransaction } from '@appweaver/data';
 import {
   GatewayCheckout,
   GatewayDispute,
@@ -23,7 +22,11 @@ import {
 } from '../types';
 import { paymentsSubscriptionsConfig } from '../config';
 import { canTransition } from '../utils/status-util';
-import { isUniqueViolation, PaymentStore } from './payment-store';
+import {
+  applyTransaction,
+  isUniqueViolation,
+  PaymentStore
+} from './payment-store';
 
 const logger = createLogger('payments');
 
@@ -131,7 +134,7 @@ export class PaymentSync {
     payment: GatewayPayment,
     recordId?: string
   ): Promise<Applied<PaymentRecord>> {
-    return runTransaction(async () => {
+    return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
       const local = await this.findPayment(provider, payment, recordId);
       if (!local) {
@@ -218,7 +221,7 @@ export class PaymentSync {
     provider: string,
     refund: GatewayRefund
   ): Promise<Applied<PaymentTransactionRecord>> {
-    return runTransaction(async () => {
+    return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
       const payment = await this._store.payments.find({
         provider,
@@ -278,7 +281,7 @@ export class PaymentSync {
     provider: string,
     dispute: GatewayDispute
   ): Promise<Applied<PaymentTransactionRecord>> {
-    return runTransaction(async () => {
+    return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
       const payment = await this._store.payments.find({
         provider,
@@ -334,7 +337,7 @@ export class PaymentSync {
     method: GatewayPaymentMethod,
     detached: boolean = false
   ): Promise<Applied<PaymentMethodRecord>> {
-    return runTransaction(async () => {
+    return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
       const where = { provider, providerPaymentMethodId: method.id };
       const local = await this._store.methods.find(where);
@@ -426,7 +429,7 @@ export class PaymentSync {
     subscription: GatewaySubscription,
     options: { recordId?: string; trialWillEnd?: boolean } = {}
   ): Promise<Applied<PaymentSubscriptionRecord>> {
-    return runTransaction(async () => {
+    return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
       const found = await this.findSubscription(
         provider,
@@ -511,7 +514,7 @@ export class PaymentSync {
     provider: string,
     invoice: GatewayInvoice
   ): Promise<Applied<PaymentInvoiceRecord>> {
-    return runTransaction(async () => {
+    return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
       const where = { provider, providerInvoiceId: invoice.id };
       const customer = await this._store.customers.find({
@@ -612,7 +615,7 @@ export class PaymentSync {
     provider: string,
     checkout: GatewayCheckout
   ): Promise<PaymentEventRecord[]> {
-    return runTransaction(async () => {
+    return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
       const payment = await this._store.payments.find({
         provider,
