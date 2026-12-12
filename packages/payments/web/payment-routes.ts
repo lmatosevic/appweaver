@@ -438,7 +438,7 @@ function registerSubscriptionRoutes(): void {
   });
 }
 
-/** The routes of the admin roles: capturing, canceling, refunding and reading a payment again. */
+/** The routes of the admin roles: capturing, canceling, refunding, accepting a held payment and reading one again. */
 function registerAdminRoutes(): void {
   const schemas = paymentRouteSchemas();
   registerRoute(
@@ -458,7 +458,7 @@ function registerAdminRoutes(): void {
             summary: 'Refund a payment',
             description:
               'Refunds a paid payment, all of it or the amount of the body, and answers with the ledger entry ' +
-              'of the refund.',
+              'of the refund. A payment held for an amount mismatch is refunded from what its gateway took.',
             params: schemas.Id,
             body: schemas.RefundBody,
             response: { 200: schemas.Record }
@@ -502,13 +502,31 @@ function registerAdminRoutes(): void {
             ...OPERATION,
             summary: 'Cancel a payment',
             description:
-              'Cancels a payment that is not paid, releasing its authorization.',
+              'Cancels a payment that is not paid, releasing its authorization. A payment held for an amount ' +
+              'mismatch gets back what is left of the money its gateway took.',
             params: schemas.Id,
             response: { 200: schemas.Record }
           },
           config: { errorCodes }
         },
         async (request) => payments().cancelPayment(request.params.id)
+      );
+
+      router.post(
+        '/payments/:id/accept',
+        {
+          schema: {
+            ...OPERATION,
+            summary: 'Accept a held payment',
+            description:
+              'Accepts a payment held for an amount mismatch at the amount and the currency its gateway took, ' +
+              'moving it on to the state of its gateway.',
+            params: schemas.Id,
+            response: { 200: schemas.Record }
+          },
+          config: { errorCodes }
+        },
+        async (request) => payments().acceptPayment(request.params.id)
       );
 
       router.post(

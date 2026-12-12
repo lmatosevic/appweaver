@@ -393,6 +393,7 @@ describe('payment-routes', () => {
         'post /api/payment-subscriptions/{id}/plan',
         'post /api/payment-subscriptions/{id}/resume',
         'post /api/payments/portal',
+        'post /api/payments/{id}/accept',
         'post /api/payments/{id}/cancel',
         'post /api/payments/{id}/capture',
         'post /api/payments/{id}/refund',
@@ -458,6 +459,7 @@ describe('payment-routes', () => {
         'post /api/payment-methods/setup',
         'post /api/payment-methods/{id}/default',
         'post /api/payments/portal',
+        'post /api/payments/{id}/accept',
         'post /api/payments/{id}/cancel',
         'post /api/payments/{id}/capture',
         'post /api/payments/{id}/refund',
@@ -767,6 +769,18 @@ describe('payment-routes', () => {
       });
       expect(canceled.json()).toMatchObject({ status: 'canceled' });
       expect(refused.statusCode).toBe(409);
+    });
+
+    test('accept only a held payment, for the admin roles', async () => {
+      await start();
+      const { payment } = await app.payments.createPayment({ amount: 400 });
+
+      const forbidden = await post(`/api/payments/${payment.id}/accept`, user);
+      const refused = await post(`/api/payments/${payment.id}/accept`, admin);
+
+      expect(forbidden.statusCode).toBe(403);
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({ code: 'PAYMENT_INVALID_STATE' });
     });
 
     test('read a payment from its gateway again', async () => {

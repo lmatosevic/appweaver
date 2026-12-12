@@ -238,6 +238,20 @@ describe('payments-client', () => {
     });
   });
 
+  describe('accept', () => {
+    test('posts the id of the payment', async () => {
+      const { stub, payments } = createPayments();
+
+      await payments.accept('p1');
+
+      expect(stub.lastCall()).toMatchObject({
+        method: 'post',
+        path: '/api/payments/{id}/accept',
+        params: { params: { path: { id: 'p1' } } }
+      });
+    });
+  });
+
   describe('sync', () => {
     test('posts the id of the payment', async () => {
       const { stub, payments } = createPayments({ status: 'succeeded' });

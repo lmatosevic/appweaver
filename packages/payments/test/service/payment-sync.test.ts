@@ -11,7 +11,8 @@ import {
   GatewayPayment,
   GatewayPaymentMethod,
   GatewayRefund,
-  GatewaySubscription
+  GatewaySubscription,
+  PaymentRecord
 } from '../../types';
 import {
   clearPaymentOverrides,
@@ -399,6 +400,34 @@ describe('PaymentSync', () => {
       expect(events).toEqual([]);
     });
 
+    test('keeps the amounts and the reason of a held payment its gateway cancels', async () => {
+      await payment({
+        status: 'processing',
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway reports 900 USD instead of 1000 USD'
+      });
+
+      const { record, events } = await sync.applyPayment(
+        'fake',
+        gatewayPayment({
+          status: 'canceled',
+          amount: 900,
+          amountCaptured: 0,
+          amountRefunded: 50,
+          failureCode: 'expired'
+        })
+      );
+
+      expect(record).toMatchObject({
+        status: 'canceled',
+        amountCaptured: 0,
+        amountRefunded: 0,
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway reports 900 USD instead of 1000 USD'
+      });
+      expect(types(events)).toEqual(['payment.canceled']);
+    });
+
     test('adds the fee of a charge once the gateway knows it', async () => {
       await payment();
       await sync.applyPayment('fake', gatewayPayment({ chargeId: 'ch_1' }));
@@ -503,7 +532,87 @@ describe('PaymentSync', () => {
     });
   });
 
+  describe('acceptPayment', () => {
+    /** A record of `pi_1` held for an amount mismatch. */
+    const held = async (data: Record<string, unknown>) =>
+      (await payment({
+        failureCode: AMOUNT_MISMATCH,
+        ...data
+      })) as PaymentRecord;
+
+    test('pays a held payment at the amount and currency of its gateway', async () => {
+      const local = await held({
+        status: 'processing',
+        amount: 10000,
+        currency: 'EUR',
+        failureMessage: 'The gateway reports 1200 USD instead of 10000 EUR'
+      });
+      const paid = gatewayPayment({
+        amount: 1200,
+        currency: 'usd',
+        amountCaptured: 1200,
+        chargeId: 'ch_1'
+      });
+
+      const { record, events } = await sync.acceptPayment(local, paid);
+      const again = await sync.acceptPayment(local, paid);
+
+      expect(record).toMatchObject({
+        status: 'succeeded',
+        amount: 1200,
+        currency: 'USD',
+        amountCaptured: 1200,
+        failureCode: null,
+        failureMessage: null,
+        paidAt: expect.any(Date)
+      });
+      expect(types(events)).toEqual(['payment.succeeded']);
+      expect(app.tables.PaymentTransaction.one()).toMatchObject({
+        type: 'charge',
+        amount: 1200,
+        currency: 'USD'
+      });
+      expect(again).toMatchObject({
+        record: { id: local.id, status: 'succeeded' },
+        events: []
+      });
+    });
+
+    test('pays a payment its gateway captured beyond its amount', async () => {
+      const local = await held({ status: 'authorized' });
+
+      const { record, events } = await sync.acceptPayment(
+        local,
+        gatewayPayment({ amountCaptured: 1200 })
+      );
+
+      expect(record).toMatchObject({
+        status: 'succeeded',
+        amount: 1200,
+        amountCaptured: 1200
+      });
+      expect(types(events)).toEqual(['payment.succeeded']);
+    });
+  });
+
   describe('applyRefund', () => {
+    test('counts in the refunded amount only the refunds in the currency of the payment', async () => {
+      await payment({
+        status: 'processing',
+        currency: 'EUR',
+        failureCode: AMOUNT_MISMATCH
+      });
+
+      await sync.applyRefund('fake', gatewayRefund({ currency: 'JPY' }));
+      expect(app.tables.Payment.one()).toMatchObject({ amountRefunded: 0 });
+
+      await sync.applyRefund(
+        'fake',
+        gatewayRefund({ id: 're_2', currency: 'eur', amount: 100 })
+      );
+      expect(app.tables.Payment.one()).toMatchObject({ amountRefunded: 100 });
+    });
+
     test('ignores the refund of an unknown payment', async () => {
       await expect(sync.applyRefund('fake', gatewayRefund())).resolves.toEqual({
         record: null,

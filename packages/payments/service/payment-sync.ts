@@ -133,12 +133,14 @@ export class PaymentSync {
    * @param {string} provider - The name of the gateway.
    * @param {GatewayPayment} payment - The payment of the gateway.
    * @param {string} [recordId] - The ID of the record of the payment, when the caller knows it.
+   * @param {boolean} [accepted] - Pays it without comparing its amount, the one of the record once accepted.
    * @return {Promise<Applied<PaymentRecord>>} The record, `null` for a payment of no known customer, and the events.
    */
   public applyPayment(
     provider: string,
     payment: GatewayPayment,
-    recordId?: string
+    recordId?: string,
+    accepted: boolean = false
   ): Promise<Applied<PaymentRecord>> {
     return applyTransaction(async () => {
       const events: PaymentEventRecord[] = [];
@@ -149,7 +151,8 @@ export class PaymentSync {
       const pays =
         PAID.includes(payment.status) &&
         canTransition(local.status, payment.status);
-      const mismatch = pays ? amountMismatch(local, payment) : null;
+      const mismatch =
+        pays && !accepted ? amountMismatch(local, payment) : null;
       if (mismatch) {
         return {
           record: await this.holdPayment(local, payment, mismatch, events),
@@ -162,13 +165,21 @@ export class PaymentSync {
         local.paymentMethodId;
       const patch: Partial<PaymentRecord> = {
         providerPaymentId: payment.id,
-        amountCaptured: payment.amountCaptured,
-        amountRefunded: Math.max(payment.amountRefunded, local.amountRefunded),
+        // The amounts of a payment held for a mismatch may be of another currency, and its reason stays
+        ...(local.failureCode === AMOUNT_MISMATCH
+          ? {}
+          : {
+              amountCaptured: payment.amountCaptured,
+              amountRefunded: Math.max(
+                payment.amountRefunded,
+                local.amountRefunded
+              ),
+              failureCode: payment.failureCode ?? null,
+              failureMessage: payment.failureMessage ?? null
+            }),
         livemode: payment.livemode,
         paymentMethodId,
         ...(await this.subscriptionRef(provider, payment, local)),
-        failureCode: payment.failureCode ?? null,
-        failureMessage: payment.failureMessage ?? null,
         receiptUrl: payment.receiptUrl ?? local.receiptUrl
       };
       if (payment.invoiceId && paymentsSubscriptionsConfig.ENABLED) {
@@ -261,8 +272,12 @@ export class PaymentSync {
           type: 'refund',
           status: 'succeeded'
         });
+        // A payment held for a mismatch may be refunded in the currency its gateway took, not the one of the record
+        const currency = payment.currency.toUpperCase();
         await this._store.payments.update(payment.id, {
-          amountRefunded: refunds.reduce((sum, entry) => sum + entry.amount, 0)
+          amountRefunded: refunds
+            .filter((entry) => entry.currency.toUpperCase() === currency)
+            .reduce((sum, entry) => sum + entry.amount, 0)
         });
         const type =
           record.status === 'succeeded'
@@ -681,6 +696,47 @@ export class PaymentSync {
     refs: EventRefs
   ): Promise<PaymentEventRecord> {
     return this._store.events.create({ type, provider, ...refs });
+  }
+
+  /**
+   * Accepts a payment held for a mismatch at what its gateway took: the record takes the amount and the currency of
+   * the payment of the gateway, then moves on to its state with the events of it, i.e. `payment.succeeded`.
+   *
+   * @param {PaymentRecord} local - The held payment.
+   * @param {GatewayPayment} payment - Its payment, read from the gateway.
+   * @return {Promise<Applied<PaymentRecord>>} The record and the events, none when another call changed it first.
+   */
+  public acceptPayment(
+    local: PaymentRecord,
+    payment: GatewayPayment
+  ): Promise<Applied<PaymentRecord>> {
+    return applyTransaction(async () => {
+      const accepted = await this._store.payments.updateWhere(
+        { id: local.id, status: local.status, failureCode: AMOUNT_MISMATCH },
+        {
+          amount: Math.max(payment.amount, payment.amountCaptured),
+          currency: payment.currency.toUpperCase(),
+          failureCode: null,
+          failureMessage: null
+        }
+      );
+      if (!accepted) {
+        return {
+          record: await this._store.payments.findById(local.id),
+          events: []
+        };
+      }
+      logger.info(
+        {
+          gateway: local.provider,
+          payment: local.id,
+          amount: payment.amount,
+          currency: payment.currency
+        },
+        'Held payment accepted at the amount of its gateway'
+      );
+      return this.applyPayment(local.provider, payment, local.id, true);
+    });
   }
 
   /**

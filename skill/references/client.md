@@ -32,7 +32,7 @@ weaver-client <command>
 ```
 
 | Command     | Alias | Description                                     |
-|-------------|-------|-------------------------------------------------|
+| ----------- | ----- | ----------------------------------------------- |
 | `generate`  | `g`   | Generate TypeScript types and/or a client class |
 | `--version` | `-v`  | Output package version                          |
 | `--help`    | `-h`  | Output usage information                        |
@@ -50,20 +50,20 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 **Arguments:**
 
 | Argument        | Description                                                                                                                                                                                                                |
-|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<schema-path>` | Path to the OpenAPI schema. Accepts a relative or absolute file path (including a Windows drive path such as `C:\api\openapi.json`) or a URL (`http://`, `https://`, `file://`). JSON and YAML formats are both supported. |
 
 **Options:**
 
-| Option                     | Description                                                                                  | Default                   |
-|----------------------------|----------------------------------------------------------------------------------------------|---------------------------|
-| `--types-only`             | Generate TypeScript types only, skip client class generation                                 | `false`                   |
-| `--client-only`            | Generate client class only, importing the types of `--types-path` (required with it)         | `false`                   |
-| `-o, --output-path <path>` | Output path of the client and its types, written into one file                               | `./generated/client.ts`   |
-| `--types-path <path>`      | Output path of the types, written into a file of their own the client imports                | same as `--output-path`   |
-| `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
-| `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
-| `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
+| Option                     | Description                                                                                   | Default                   |
+| -------------------------- | --------------------------------------------------------------------------------------------- | ------------------------- |
+| `--types-only`             | Generate TypeScript types only, skip client class generation                                  | `false`                   |
+| `--client-only`            | Generate client class only, importing the types of `--types-path` (required with it)          | `false`                   |
+| `-o, --output-path <path>` | Output path of the client and its types, written into one file                                | `./generated/client.ts`   |
+| `--types-path <path>`      | Output path of the types, written into a file of their own the client imports                 | same as `--output-path`   |
+| `--client-name <name>`     | Custom name for the generated client class                                                    | derived from schema title |
+| `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                               | `fetch`                   |
+| `--no-types`               | Generate an untyped client class, without the TypeScript types                                | typed                     |
 | `--no-comments`            | Generate the types without the descriptions and the constraints of the schema as doc comments | with comments             |
 
 **Generation process:**
@@ -201,13 +201,13 @@ export type ErrorResponses4 = {
 };
 ```
 
-| Helper                     | Type of                                                                             |
-|----------------------------|-------------------------------------------------------------------------------------|
-| `JsonResponse<T>`          | A response with a JSON body                                                         |
-| `ProblemResponse<Code>`    | An error response, its `ProblemDetails` narrowed to the error codes of the route    |
-| `ContentResponse<Media, T>`| A response of another media type, i.e. `ContentResponse<'text/csv', string>`        |
-| `EmptyResponse`            | A response without a body, i.e. the redirect of an OAuth2 sign-in                   |
-| `ErrorResponses<N>`        | A set of error responses two operations or more share, by status                    |
+| Helper                      | Type of                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| `JsonResponse<T>`           | A response with a JSON body                                                      |
+| `ProblemResponse<Code>`     | An error response, its `ProblemDetails` narrowed to the error codes of the route |
+| `ContentResponse<Media, T>` | A response of another media type, i.e. `ContentResponse<'text/csv', string>`     |
+| `EmptyResponse`             | A response without a body, i.e. the redirect of an OAuth2 sign-in                |
+| `ErrorResponses<N>`         | A set of error responses two operations or more share, by status                 |
 
 A helper takes another name (`JsonResponse_`) in an API declaring a schema of its name.
 
@@ -494,7 +494,7 @@ Exposes CRUD and file operations for a single resource endpoint. The `filter` an
 `export` take the syntax of [resources.md](./resources.md#query-filters).
 
 | Method                                       | HTTP                                         | Description                                                      |
-|----------------------------------------------|----------------------------------------------|------------------------------------------------------------------|
+| -------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------- |
 | `find(id, options?)`                         | `GET /{resource}/{id}`                       | Fetch a single record by ID                                      |
 | `query(request, options?)`                   | `POST /{resource}/query`                     | Filter, sort, and paginate the collection                        |
 | `aggregate(request, options?)`               | `POST /{resource}/aggregate`                 | Aggregation query (count, sum, avg, etc.)                        |
@@ -629,7 +629,9 @@ if (error) {
 }
 
 // The export resolves its file as the data
-const { data: file } = await client.post.raw.export({ filter: { published: true } });
+const { data: file } = await client.post.raw.export({
+  filter: { published: true }
+});
 ```
 
 The type arguments of an operation are not passed on: a raw bulk operation is typed as the records or their count
@@ -642,7 +644,10 @@ The type arguments of an operation are not passed on: a raw bulk operation is ty
 [raw operations](#raw-responses-raw) of a resource. The operations the client leaves out are left out of `raw` too.
 
 ```ts
-const { data, error, response } = await client.auth.raw.login({ username, password });
+const { data, error, response } = await client.auth.raw.login({
+  username,
+  password
+});
 
 if (error) {
   console.error(response.status, error.code); // 401 'AUTH_INVALID_CREDENTIALS'
@@ -654,7 +659,8 @@ if (error) {
 const { data: health, response: checked } = await client.health.raw.check();
 
 // A file resolves as the data, a missing one as the error
-const { data: file, error: missing } = await client.files.raw.public('avatars/1.png');
+const { data: file, error: missing } =
+  await client.files.raw.public('avatars/1.png');
 ```
 
 To send the request of a route by its path instead, use [`sendRequestRaw`](#sendrequestraw), typed by the route.
@@ -664,7 +670,7 @@ To send the request of a route by its path instead, use [`sendRequestRaw`](#send
 The routes of [security.md](./security.md#auth-routes).
 
 | Method                              | HTTP                         | Description                                 |
-|-------------------------------------|------------------------------|---------------------------------------------|
+| ----------------------------------- | ---------------------------- | ------------------------------------------- |
 | `login(request, options?)`          | `POST /auth/login`           | Authenticate with credentials               |
 | `logout(options?)`                  | `POST /auth/logout`          | Invalidate the current session              |
 | `refresh(options?)`                 | `POST /auth/refresh`         | Renew access token                          |
@@ -687,7 +693,7 @@ The routes of [security.md](./security.md#account-management) and its
 [phone verification](./security.md#phone-verification).
 
 | Method                                 | HTTP                                      | Description                        |
-|----------------------------------------|-------------------------------------------|------------------------------------|
+| -------------------------------------- | ----------------------------------------- | ---------------------------------- |
 | `sendVerifyEmail(request, options?)`   | `POST /auth/account/send-verify-email`    | Send email verification link       |
 | `verifyEmail(request, options?)`       | `POST /auth/account/verify-email`         | Verify email with token            |
 | `verifyEmailRedirect(token, options?)` | `GET /auth/account/verify-email-redirect` | Handle redirect-based verification |
@@ -710,7 +716,7 @@ The two-factor authentication, under the `/two-factor` path of the account route
 [security.md](./security.md#two-factor-authentication-2fa).
 
 | Method                                      | HTTP                                               | Description                                  |
-|---------------------------------------------|----------------------------------------------------|----------------------------------------------|
+| ------------------------------------------- | -------------------------------------------------- | -------------------------------------------- |
 | `challenge(request?, options?)`             | `POST /auth/account/two-factor/challenge`          | Send a challenge by a method, or the default |
 | `verify(request, options?)`                 | `POST /auth/account/two-factor/verify`             | Verify a code, returns the token to exchange |
 | `listMethods(options?)`                     | `GET /auth/account/two-factor/methods`             | List the enabled and the available methods   |
@@ -748,7 +754,7 @@ if (session.twoFactorMethods) {
 methods below.
 
 | Method                                       | HTTP                                      | Description                                                   |
-|----------------------------------------------|-------------------------------------------|---------------------------------------------------------------|
+| -------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------- |
 | `setupPaymentMethod(request?, options?)`     | `POST /payment-methods/setup`             | Start saving a payment method, returns `{ nextAction }`       |
 | `setDefaultPaymentMethod(id, options?)`      | `POST /payment-methods/{id}/default`      | Charge the subscriptions of the user to a saved method        |
 | `removePaymentMethod(id, options?)`          | `DELETE /payment-methods/{id}`            | Remove a saved method, at the gateway too                     |
@@ -761,6 +767,7 @@ methods below.
 | `refund(id, request?, options?)`             | `POST /payments/{id}/refund`              | Admin roles: refund a payment, returns the ledger entry       |
 | `capture(id, request?, options?)`            | `POST /payments/{id}/capture`             | Admin roles: capture an authorized payment                    |
 | `cancel(id, options?)`                       | `POST /payments/{id}/cancel`              | Admin roles: cancel a payment that is not paid                |
+| `accept(id, options?)`                       | `POST /payments/{id}/accept`              | Admin roles: accept a payment held for an amount mismatch     |
 | `sync(id, options?)`                         | `POST /payments/{id}/sync`                | Admin roles: read a payment from its gateway again            |
 
 ```ts
@@ -768,7 +775,10 @@ methods below.
 const { nextAction } = await client.payments.setupPaymentMethod();
 if (nextAction.type === 'confirm') {
   const stripe = await loadStripe(nextAction.publicKey!);
-  await stripe!.confirmSetup({ elements, clientSecret: nextAction.clientSecret! });
+  await stripe!.confirmSetup({
+    elements,
+    clientSecret: nextAction.clientSecret!
+  });
 }
 
 const { subscription, nextAction: next } = await client.payments.subscribe({
@@ -779,7 +789,9 @@ if (next.type === 'redirect') {
 }
 await client.payments.cancelSubscription(subscription.id);
 
-const { url } = await client.payments.portal({ returnUrl: window.location.href });
+const { url } = await client.payments.portal({
+  returnUrl: window.location.href
+});
 ```
 
 - The records are read with their resource clients, `find` and `query` only: `client.payment`,
@@ -792,7 +804,7 @@ const { url } = await client.payments.portal({ returnUrl: window.location.href }
 ### `HealthClient`
 
 | Method            | HTTP                | Description                                                   |
-|-------------------|---------------------|---------------------------------------------------------------|
+| ----------------- | ------------------- | ------------------------------------------------------------- |
 | `check(options?)` | `GET /health/check` | Health check status, the body of its 503 when a check is down |
 | `ready(options?)` | `GET /health/ready` | Readiness probe, `{ ready: false }` on its 503                |
 
@@ -803,7 +815,7 @@ const status = await client.health.check();
 ### `FilesClient`
 
 | Method                      | HTTP                          | Description               |
-|-----------------------------|-------------------------------|---------------------------|
+| --------------------------- | ----------------------------- | ------------------------- |
 | `public(path, options?)`    | `GET /files/public/{path}`    | Download a public file    |
 | `protected(path, options?)` | `GET /files/protected/{path}` | Download a protected file |
 
@@ -823,7 +835,7 @@ and within a random part of `reconnectDelay` on a server restarting (`1012`, a r
 of its calls on the new instance.
 
 | Method                                                | Description                                                                                                                                                    |
-|-------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subscribe(channel, handler, params?)`                | `handler(payload, { eventId, channel })`; returns `{ id, ready, unsubscribe }`                                                                                 |
 | `on(model, handler, { action?, filter? })`            | Resource events, `handler({ model, action, current, previous? })`                                                                                              |
 | `observe(channel, params?)`                           | An observable of the payloads, for `from(...)` of RxJS                                                                                                         |
@@ -891,7 +903,7 @@ body. It exposes file metadata as properties and provides helper methods to cons
 **Properties:**
 
 | Property    | Type                | Description                                                     |
-|-------------|---------------------|-----------------------------------------------------------------|
+| ----------- | ------------------- | --------------------------------------------------------------- |
 | `stream`    | `ReadableStream`    | Readable stream of the file content                             |
 | `fileName`  | `string`            | File name of the `Content-Disposition` header (see below)       |
 | `type`      | `string`            | MIME type from the `Content-Type` header                        |
@@ -907,7 +919,7 @@ export).
 **Methods:**
 
 | Method                   | Returns                | Description                                                           |
-|--------------------------|------------------------|-----------------------------------------------------------------------|
+| ------------------------ | ---------------------- | --------------------------------------------------------------------- |
 | `buffer()`               | `Promise<ArrayBuffer>` | Raw binary content as an `ArrayBuffer`                                |
 | `blob()`                 | `Promise<Blob>`        | Content wrapped in a `Blob` with the correct MIME type                |
 | `text(encoding: string)` | `Promise<string>`      | Content decoded to string using specified encoding (default is UTF-8) |
@@ -1079,11 +1091,11 @@ try {
 A plain `instanceof` check types `err.code` as `any`. The generated file exports the error types of the API to type it:
 
 | Export                         | Description                                                                                                                                          |
-|--------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ErrorCode`                    | Constant and union of every framework and application error code of the API, its keys PascalCase as on the server, i.e. `ErrorCode.ResourceNotFound` |
 | `ApiError`                     | `ClientError<ErrorCode>`                                                                                                                             |
 | `isApiError(err)`              | Narrows a caught error to `ApiError`, so `err.is()` accepts the error codes of the API only                                                          |
-| `RouteErrorCode<Method, Path>` | The error codes a route documents, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`, read from the error responses of the route in `paths`           |
+| `RouteErrorCode<Method, Path>` | The error codes a route documents, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`, read from the error responses of the route in `paths`            |
 
 `client.isRouteError(err, method, path)` narrows a caught error further, to the codes of the route the request was sent
 to. It checks the route the error was thrown for, so it is true for the error of a request of that route only (a
