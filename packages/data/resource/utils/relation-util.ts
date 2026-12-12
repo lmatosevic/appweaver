@@ -19,14 +19,35 @@ import {
 } from '@appweaver/common';
 import { injectModel, currentAuthUser } from '@appweaver/core';
 import { liveInclusionFilter, RelationActions } from './delete-util';
+import { matchesWhere } from './where-util';
 import { operationIncludes } from '../../utils/model-util';
 
 /** Reads the restrictions of a related model for the current user, for the action a relation write takes on it. */
 export type RelationTargetRestrictions = (
   modelName: string,
   view: string | undefined,
-  action: 'query' | 'update'
+  action: 'query' | 'update' | 'delete'
 ) => Promise<Record<string, any> | undefined>;
+
+/** The update and delete policy of a related model, applied to the records a relation write changes or deletes. */
+export type RelatedChangePolicy = {
+  /** Reads the restrictions of the related model for the current user, those of its `update` or `delete`. */
+  restrictionsOf: RelationTargetRestrictions;
+  /** Runs the access check of the related model on a stored record, throwing `RESOURCE_FORBIDDEN` when it refuses. */
+  assertAccess: (
+    modelName: string,
+    view: string | undefined,
+    action: 'update' | 'delete',
+    record: Record<string, any>
+  ) => Promise<void>;
+  /** Returns the data of an inline update of a related record, as an update of the related model writes it. */
+  updateDataOf: (
+    modelName: string,
+    view: string | undefined,
+    id: ResourceId,
+    data: Record<string, any>
+  ) => Promise<Record<string, any>>;
+};
 
 /** Returns the data of a record of a related model created inline, as the create policy of that model writes it. */
 export type RelatedCreateData = (
@@ -329,14 +350,14 @@ export function mapRelationActions(
 }
 
 /**
- * Rejects the relation writes reaching related records the policies of their model hide from the current user, so a
- * write cannot link or change a record its own reads never return, nor tell such a record from a missing one. A
- * connect, or a connect-or-create matching an existing record by its unique key, needs the related record to match the
- * `query` restrictions of its model, or those of its `update` when the connect sets the foreign key of the related
- * record (the list side of a one-to-many relation, the side of a one-to-one relation without the key), and an inline
- * update needs the `update` restrictions. A record the current record already holds stays connected unchecked. Every
- * target is checked by the database, with one count per relation and action at most, and a related model without
- * restrictions is not queried.
+ * Rejects the relation writes linking related records the policies of their model hide from the current user, so a
+ * write cannot link a record its own reads never return, nor tell such a record from a missing one. A connect, or a
+ * connect-or-create matching an existing record by its unique key, needs the related record to match the `query`
+ * restrictions of its model, or those of its `update` when the connect sets the foreign key of the related record (the
+ * list side of a one-to-many relation, the side of a one-to-one relation without the key). A record the current record
+ * already holds stays connected unchecked. Every target is checked by the database, with one count per relation and
+ * action at most, and a related model without restrictions is not queried. The inline updates, disconnects and
+ * deletes are checked by {@link applyRelatedChangePolicies}.
  *
  * @param {Function} delegateOf - Returns the model delegate of a model key, of the client the write runs with.
  * @param {string} resourceName - The name of the model the write payload belongs to.
@@ -397,9 +418,6 @@ export async function assertAccessibleRelationTargets(
         .map((item) => item.id)
         .filter((id) => !held.has(String(id)))
     );
-    byAction.update.push(
-      ...listOf(actions.update).map((item) => item.where.id)
-    );
     for (const action of ['query', 'update'] as const) {
       const ids = [...new Set(byAction[action])];
       const where = ids.length > 0 ? await restrictions(action) : undefined;
@@ -426,6 +444,92 @@ export async function assertAccessibleRelationTargets(
       if (accessible < existing) {
         reject();
       }
+    }
+  }
+}
+
+/**
+ * Applies the update and delete policies of the related models to the records a relation write changes, as an update
+ * or a delete through the service of that model applies them, so a write cannot change, detach or delete a related
+ * record its user may not. An inline update and a disconnect clearing the foreign key of the related record (the list
+ * side of a one-to-many relation, the side of a one-to-one relation without the key) need the record to match the
+ * `update` restrictions of its model and to pass its access check of an `update`, the data of an inline update merged
+ * with its write restrictions; an orphan the write deletes (`orphanRemoval`) needs the `delete` restrictions and
+ * access check. The disconnect of a many-to-many relation, or of the side holding the key, changes no related record
+ * and is not checked. The records the current record holds are matched in memory, the database counting at most once
+ * per relation and action the ones whose restrictions only it can match, and the others are read in one query.
+ *
+ * @param {Function} delegateOf - Returns the model delegate of a model key, of the client the write runs with.
+ * @param {string} resourceName - The name of the model the write payload belongs to.
+ * @param {RelationActions} relationActions - The mapped relation write actions, whose inline updates are replaced.
+ * @param {RelatedChangePolicy} policy - The policy of the related models.
+ * @param {Object} [currentData] - The stored record with its relations loaded, on an update.
+ * @return {Promise<void>} Resolves when every changed record is allowed.
+ * @throws {ResourceError} `RESOURCE_INVALID_RELATION` if a record does not exist or the restrictions hide it, and
+ * `RESOURCE_FORBIDDEN` from the policy if the access check of a related model refuses the change.
+ */
+export async function applyRelatedChangePolicies(
+  delegateOf: (modelKey: string) => any,
+  resourceName: string,
+  relationActions: RelationActions,
+  policy: RelatedChangePolicy,
+  currentData?: Record<string, any>
+): Promise<void> {
+  const relations = injectModel(resourceName, false)?.config?.relations ?? {};
+
+  for (const [key, actions] of Object.entries(relationActions)) {
+    const relation = relations[key];
+    if (!actions || !relation) {
+      continue;
+    }
+    const related = capitalize(relation.model);
+    const view = relation.output?.view;
+    // A disconnect clearing the foreign key of the related record changes that record
+    const disconnects =
+      relation.type !== 'manyToMany' && !isRelationOwner(relation)
+        ? listOf(actions.disconnect).map((item) => item.id)
+        : [];
+    const byAction: Record<'update' | 'delete', ResourceId[]> = {
+      update: [
+        ...listOf(actions.update).map((item) => item.where.id),
+        ...disconnects
+      ],
+      delete: listOf(actions.delete).map((item) => item.id)
+    };
+
+    for (const action of ['update', 'delete'] as const) {
+      const ids = [...new Set(byAction[action])];
+      if (ids.length === 0) {
+        continue;
+      }
+      const records = await accessibleRecords(
+        delegateOf(uncapitalize(related)),
+        ids,
+        await policy.restrictionsOf(related, view, action),
+        currentData?.[key]
+      );
+      if (!records) {
+        throw new ResourceError(
+          ErrorCode.ResourceInvalidRelation,
+          `${resourceName} relation '${key}' references a ${related} record that does not exist`,
+          { model: resourceName, relation: key }
+        );
+      }
+      await Promise.all(
+        records.map((record) =>
+          policy.assertAccess(related, view, action, record)
+        )
+      );
+    }
+
+    if (actions.update !== undefined) {
+      const withPolicy = async (item: Record<string, any>) => ({
+        ...item,
+        data: await policy.updateDataOf(related, view, item.where.id, item.data)
+      });
+      actions.update = isArray(actions.update)
+        ? await Promise.all(actions.update.map(withPolicy))
+        : await withPolicy(actions.update);
     }
   }
 }
@@ -483,6 +587,69 @@ export async function applyRelatedCreatePolicies(
 /** Wraps a single relation action value into a list. */
 function listOf(value: any): any[] {
   return value === undefined ? [] : isArray(value) ? value : [value];
+}
+
+/**
+ * Reads the stored records of the given ids that match the restrictions: the ones the current record holds matched in
+ * memory, the database counting those whose restrictions only it can match, and the others read in one query.
+ *
+ * @return {Promise<Object[] | undefined>} The records, or undefined when one is missing or the restrictions hide it.
+ */
+async function accessibleRecords(
+  delegate: any,
+  ids: ResourceId[],
+  restrictions: Record<string, any> | undefined,
+  held: unknown
+): Promise<Record<string, any>[] | undefined> {
+  const where =
+    restrictions && Object.keys(restrictions).length > 0
+      ? restrictions
+      : undefined;
+  const heldById = new Map(
+    listOf(held)
+      .filter(isPlainObject)
+      .map((record) => [String(record.id), record as Record<string, any>])
+  );
+  const records: Record<string, any>[] = [];
+  const unmatched: ResourceId[] = [];
+  const missing: ResourceId[] = [];
+
+  for (const id of ids) {
+    const record = heldById.get(String(id));
+    if (!record) {
+      missing.push(id);
+      continue;
+    }
+    const matched = matchesWhere(record, where);
+    if (matched === false) {
+      return undefined;
+    }
+    if (matched === undefined) {
+      unmatched.push(id);
+    }
+    records.push(record);
+  }
+
+  if (unmatched.length > 0) {
+    const count = await delegate.count({
+      where: { AND: [{ id: { in: unmatched } }, where] }
+    });
+    if (count < unmatched.length) {
+      return undefined;
+    }
+  }
+  if (missing.length > 0) {
+    const read: Record<string, any>[] = await delegate.findMany({
+      where: where
+        ? { AND: [{ id: { in: missing } }, where] }
+        : { id: { in: missing } }
+    });
+    if ((read?.length ?? 0) < missing.length) {
+      return undefined;
+    }
+    records.push(...read);
+  }
+  return records;
 }
 
 /**

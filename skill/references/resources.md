@@ -623,15 +623,21 @@ accept is rejected with a `400` `VALIDATION_FAILED` error naming it, i.e. a crea
 service called directly applies the same rules, throwing `RESOURCE_INVALID_RELATION` with the `unknownFields` or the
 `missingFields` of the payload.
 
-The policy of the related model applies to the records a relation input reaches. A connect (and the existing record a
-`uniqueKey` matches) needs a record its `readRestrictions` let the user read, under the `update` action when the
-connect writes the foreign key of the related record (a `oneToMany` list) and the `query` action otherwise, and an
-inline update a record they let the user update. A record the policy hides is rejected like a missing one, with a `400`
-`RESOURCE_INVALID_RELATION` error, so the response never tells it exists. A record created inline (and the create of
-a `uniqueKey` connect-or-create, even when it matches an existing record) gets the `writeRestrictions` of a `create`
-of its model merged into its data, and is refused with a `403` `RESOURCE_FORBIDDEN` error naming the related model
-when its `checkAccess` denies the `create`, as through the model's own route. The records the relation already holds
-are not checked again, and a call with internal access (`withoutPolicies`) checks none.
+The policy of the related model applies to the records a relation input reaches, as through the model's own routes. A
+connect (and the existing record a `uniqueKey` matches) needs a record its `readRestrictions` let the user read, under
+the `update` action when the connect writes the foreign key of the related record (a `oneToMany` list) and the `query`
+action otherwise. A record a relation write changes needs the `readRestrictions` and the `checkAccess` of an `update`:
+an inline update, which also gets the `writeRestrictions` of an `update` merged into its data, and a record an update
+detaches by clearing its foreign key (left out of a `oneToMany` list, or a single relation set to `null` on the side
+without the key). An orphan an update deletes (`orphanRemoval`) needs those of a `delete`. Detaching a `manyToMany`
+record, or the record of the side holding the key, changes no related record and is not checked. A record the policy
+hides is rejected like a missing one, with a `400` `RESOURCE_INVALID_RELATION` error, so the response never tells it
+exists. A record created inline (and the create of a `uniqueKey` connect-or-create, even when it matches an existing
+record) gets the `writeRestrictions` of a `create` of its model merged into its data. A `checkAccess` denying the
+`create`, `update` or `delete` refuses the write with a `403` `RESOURCE_FORBIDDEN` error naming the related model and
+the action. A connect of a record the relation already holds is not checked again, a record the write changes or
+deletes is matched in memory when the relation holds it (the database counting the ones only it can match, once per
+relation and action), and a call with internal access (`withoutPolicies`) checks none.
 
 Connect, create, and update inputs can be mixed within one list relation request:
 

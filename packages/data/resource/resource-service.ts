@@ -101,11 +101,13 @@ import {
   PeriodResult
 } from './utils/aggregate-sql-util';
 import {
+  applyRelatedChangePolicies,
   applyRelatedCreatePolicies,
   assertAccessibleRelationTargets,
   createdByConnect,
   mapRelationActions,
-  mapRelationInclusions
+  mapRelationInclusions,
+  RelatedChangePolicy
 } from './utils/relation-util';
 import {
   decodeCursor,
@@ -994,6 +996,25 @@ export abstract class ResourceService<
   }
 
   /**
+   * Checks whether the current user may read the state a resource had before
+   * an update, i.e. the `previous` of an update event sent on the realtime
+   * connection of the user, as an update event of that state. Since the
+   * database holds the state after the update, the read restrictions are
+   * matched in memory only, and a state whose restrictions only the database
+   * could match (a restriction by a relation) is denied. Always granted for the
+   * calls run with internal access (see `withoutPolicies`).
+   *
+   * @param {Object} previous The state of the resource before the update.
+   * @return {Promise<boolean>} True if the user may read the state.
+   */
+  public async checkPreviousAccess(previous: ReadOne): Promise<boolean> {
+    return (
+      arePoliciesSkipped() ||
+      this.eventAccess({ action: 'update', current: previous }, false)
+    );
+  }
+
+  /**
    * Updates an existing resource the same way as {@link ResourceService.update},
    * returning the state the resource had before the update along with the
    * updated one.
@@ -1247,13 +1268,19 @@ export abstract class ResourceService<
    * the user must pass the {@link ResourceService.checkAccess} of a `find` of
    * the resource, which must match the {@link ResourceService.readRestrictions}
    * of the `find`. The restrictions are matched in memory, and by the database
-   * when they filter by a relation, so a deleted resource whose restrictions
-   * only the database can match is denied.
+   * when they filter by a relation, so a deleted resource, or a state the
+   * database no longer holds, whose restrictions only the database can match
+   * is denied.
    *
    * @param {ResourceEvent} event The action and the resource of the event.
+   * @param {boolean} [stored=true] Whether the database holds the resource of
+   * the event as it is, false for the state before an update.
    * @return {Promise<boolean>} True if the user may receive the event.
    */
-  protected async eventAccess(event: ResourceEvent<ReadOne>): Promise<boolean> {
+  protected async eventAccess(
+    event: ResourceEvent<ReadOne>,
+    stored: boolean = true
+  ): Promise<boolean> {
     const resource = event.current as Resource;
 
     if (!(await this.checkAccess('find', event.current))) {
@@ -1266,7 +1293,7 @@ export abstract class ResourceService<
     if (matched !== undefined) {
       return matched;
     }
-    if (event.action === 'delete') {
+    if (event.action === 'delete' || !stored) {
       return false;
     }
 
@@ -1298,18 +1325,19 @@ export abstract class ResourceService<
    * those of the policy of the view are added, as for a relation reading the
    * model through it (`output.view`). With the `update` action, those of an
    * update instead, which the other models apply to the records of this model
-   * a relation write changes (a connect setting their foreign key, an inline
-   * update).
+   * a relation write changes (a connect or a disconnect setting their foreign
+   * key, an inline update), and with the `delete` action, those of a delete,
+   * applied to the records a relation write deletes (`orphanRemoval`).
    *
    * @param {string} [view] - The view the records are read through.
-   * @param {'query'|'update'} [action] - The action the restrictions are read
-   * for (default: `query`).
+   * @param {'query'|'update'|'delete'} [action] - The action the restrictions
+   * are read for (default: `query`).
    * @return {Promise<Object>} The restrictions, in the native Prisma filter
    * syntax.
    */
   public async inclusionRestrictions(
     view?: string,
-    action: 'query' | 'update' = 'query'
+    action: 'query' | 'update' | 'delete' = 'query'
   ): Promise<Record<string, any>> {
     return runInView(
       this._client.name,
@@ -1347,11 +1375,68 @@ export abstract class ResourceService<
   }
 
   /**
+   * Returns the data of an inline update of a record of this model another
+   * model writes (a relation with `input.allowUpdate`), merged with the write
+   * restrictions of an `update`, as an update of this model merges them,
+   * unless the call runs with internal access.
+   *
+   * @param {ResourceId} id The id of the record to update.
+   * @param {Object} data The data of the inline update.
+   * @param {string} [view] The view the relation reads the records through.
+   * @return {Promise<Object>} The data merged with the write restrictions.
+   */
+  public async inlineUpdateData(
+    id: ResourceId,
+    data: Record<string, any>,
+    view?: string
+  ): Promise<Record<string, any>> {
+    return runInView(this._client.name, view, async () =>
+      removeUndefined({
+        ...data,
+        ...(await this.applyWriteRestrictions('update', { id, ...data }))
+      })
+    );
+  }
+
+  /**
+   * Runs the access check of an `update` or a `delete` on a stored record of
+   * this model a relation write of another model changes (an inline update, a
+   * disconnect clearing its foreign key) or deletes (`orphanRemoval`), as an
+   * update or a delete of this model runs it, unless the call runs with
+   * internal access.
+   *
+   * @param {'update'|'delete'} action The action taken on the record.
+   * @param {Object} record The stored record.
+   * @param {string} [view] The view the relation reads the records through.
+   * @return {Promise<void>} Resolves when the access is granted.
+   * @throws {@link ResourceError} `RESOURCE_FORBIDDEN` if the access check
+   * denies the action.
+   */
+  public async assertRelatedChangeAccess(
+    action: 'update' | 'delete',
+    record: Record<string, any>,
+    view?: string
+  ): Promise<void> {
+    const access = await runInView(this._client.name, view, () =>
+      this.applyAccessCheck(action, record as ReadOne)
+    );
+    if (!access) {
+      throw new ResourceError(
+        ErrorCode.ResourceForbidden,
+        `${this._client.name} ${action} action is forbidden`,
+        { model: this._client.name, action }
+      );
+    }
+  }
+
+  /**
    * Rejects the relation writes reaching related records the policies of their
    * model hide from the current user (see {@link assertAccessibleRelationTargets}),
-   * and applies the create policy of the related model to the records created
-   * inline (see {@link applyRelatedCreatePolicies}), unless the call runs with
-   * internal access.
+   * applies the update and delete policies of the related model to the records
+   * changed, detached or deleted (see {@link applyRelatedChangePolicies}), and
+   * the create policy of the related model to the records created inline (see
+   * {@link applyRelatedCreatePolicies}), unless the call runs with internal
+   * access.
    *
    * @internal
    */
@@ -1363,11 +1448,19 @@ export abstract class ResourceService<
     if (arePoliciesSkipped()) {
       return;
     }
+    const delegates = (modelKey: string) => delegateOf(client, modelKey);
     await assertAccessibleRelationTargets(
-      (modelKey) => delegateOf(client, modelKey),
+      delegates,
       this._client.name,
       relationActions,
       relatedRestrictions,
+      current
+    );
+    await applyRelatedChangePolicies(
+      delegates,
+      this._client.name,
+      relationActions,
+      relatedChangePolicy,
       current
     );
     await applyRelatedCreatePolicies(
@@ -2208,11 +2301,33 @@ function setDistances(resources: any[], distances: SpatialDistances): void {
 async function relatedRestrictions(
   modelName: string,
   view?: string,
-  action?: 'query' | 'update'
+  action?: 'query' | 'update' | 'delete'
 ): Promise<Record<string, any> | undefined> {
   return (
     injectService(modelName, false) as ResourceService | undefined
   )?.inclusionRestrictions?.(view, action);
+}
+
+/** The update and delete policies of the related models, applied to the records a relation write changes or deletes. */
+const relatedChangePolicy: RelatedChangePolicy = {
+  restrictionsOf: relatedRestrictions,
+  assertAccess: async (modelName, view, action, record) =>
+    relatedService(modelName)?.assertRelatedChangeAccess?.(
+      action,
+      record,
+      view
+    ),
+  updateDataOf: async (modelName, view, id, data) => {
+    const service = relatedService(modelName);
+    return service?.inlineUpdateData
+      ? service.inlineUpdateData(id, data, view)
+      : data;
+  }
+};
+
+/** The service of a related model, when it has one. */
+function relatedService(modelName: string): ResourceService | undefined {
+  return injectService(modelName, false) as ResourceService | undefined;
 }
 
 /** The data of a record of a related model created inline, as the create policy of that model writes it. */
