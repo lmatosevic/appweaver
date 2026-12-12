@@ -18,10 +18,6 @@ const SEVERITIES: Record<number, [SeverityNumber, string]> = {
 
 // The fields of a record that are not its attributes: its own parts, and the
 // ids the SDK reads from the active span itself
-// The secrets of a request the logger redacts only at their own path, whose
-// names are no secret name otherwise
-const SECRET_FIELDS = ['authorization', 'cookie', 'set-cookie'];
-
 const RESERVED = new Set([
   'level',
   'time',
@@ -100,12 +96,12 @@ function setAttribute(
   if (value === undefined || value === null) {
     return;
   }
-  if (isSecretName(name.slice(name.lastIndexOf('.') + 1), SECRET_FIELDS)) {
+  if (isSecretName(name.slice(name.lastIndexOf('.') + 1))) {
     attributes[name] = REDACTED;
   } else if (typeof value !== 'object') {
     attributes[name] = value;
   } else if (Array.isArray(value) || depth >= 2) {
-    attributes[name] = JSON.stringify(redactSecrets(value, SECRET_FIELDS));
+    attributes[name] = JSON.stringify(redactSecrets(value));
   } else {
     for (const [key, nested] of Object.entries(value)) {
       setAttribute(attributes, `${name}.${key}`, nested, depth + 1);

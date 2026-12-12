@@ -1,8 +1,8 @@
 import {
   createLogger,
   LIFECYCLE,
-  OnDestroy,
   OnInit,
+  OnTerminate,
   telemetryConfig
 } from '@appweaver/common';
 import { startTelemetry, TelemetrySdk } from './sdk';
@@ -11,9 +11,10 @@ const logger = createLogger('telemetry');
 
 /**
  * The OpenTelemetry SDK of the application, a lifecycle service of the `@appweaver/opentelemetry` module: started
- * when the application starts, unless `telemetry.enabled` is `false`, and flushed and stopped when it stops.
+ * when the application starts, unless `telemetry.enabled` is `false`, and flushed and stopped when it stops, in
+ * `onTerminate`, after the drivers, so the spans and logs of the jobs they finish while stopping are exported.
  */
-export class TelemetryService implements OnInit, OnDestroy {
+export class TelemetryService implements OnInit, OnTerminate {
   static [LIFECYCLE] = true;
 
   /** @internal */
@@ -32,7 +33,7 @@ export class TelemetryService implements OnInit, OnDestroy {
     this._sdk = await startTelemetry();
   }
 
-  public async onDestroy(): Promise<void> {
+  public async onTerminate(): Promise<void> {
     const sdk = this._sdk;
     this._sdk = undefined;
     await sdk?.shutdown();

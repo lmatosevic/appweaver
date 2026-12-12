@@ -10,7 +10,8 @@ Two parts, on purpose:
   only. It records nothing, at no cost, until an SDK is registered, and reaches _any_ registered SDK.
 - **SDK** — `@appweaver/opentelemetry`, enabled by installing it (`weaver module add telemetry`, or
   `npm install @appweaver/opentelemetry`). It reads the `telemetry` config, exports over OTLP (HTTP), and is flushed
-  and stopped with the application.
+  and stopped with the application, last (`onTerminate`), so the spans and logs of the jobs the queue drivers finish
+  while stopping are exported.
 
 There is no telemetry contract and no provider per vendor: OTLP is the standard every backend ingests, see
 [Backends](#backends).
@@ -119,9 +120,9 @@ The `log` config is untouched, telemetry adds two things to the logs:
   `trace_id`, `span_id` and `trace_flags`, on the console and in the log file, with or without the SDK module.
 - **Export** (`telemetry.logs.enabled`, off by default): the records of every logger are also sent over OTLP, from
   `telemetry.logs.level` up, with the logger name as `appweaver.logger`, the error as `exception.*` and the trace of
-  their span. The level never lowers what a logger writes (`log.level`, `log.levels`). Since the records leave the
-  host, the export also redacts every field named like a secret at any depth (`clientSecret`, `apiToken`, `password`,
-  `authorization`, `cookie`), besides the keys the logger redacts.
+  their span. The level never lowers what a logger writes (`log.level`, `log.levels`). The records arrive with the
+  fields named like a secret redacted by the logger, at any depth (see [logging](./logging.md#redacted-values)), and
+  the export redacts them again, the attributes of an object included.
 
 ## Custom spans and metrics
 
