@@ -1,6 +1,6 @@
 {
   "name": "@appweaver/nodemailer",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Appweaver - the backend framework for AI-first development (@nodemailer)",
   "author": "Luka Matosevic",
   "license": "MIT",

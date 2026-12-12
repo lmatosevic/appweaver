@@ -1,3 +1,17 @@
+## [3.2.0](https://github.com/lmatosevic/appweaver/compare/v3.1.0...v3.2.0) (2026-12-12)
+
+### Features
+
+* add the blockchain module and its Ethereum driver ([4628459](https://github.com/lmatosevic/appweaver/commit/4628459ff975f352f0d39e95f10c21454490a296))
+* **client:** type every route in the generated paths and add raw views to every module client ([9c77c7d](https://github.com/lmatosevic/appweaver/commit/9c77c7d567d129bc2da04baabdf5ff5953bdfa88))
+* correlate the clients with the traces of their requests ([6198509](https://github.com/lmatosevic/appweaver/commit/6198509ecea3220c475bf3ec725b33bb9797bea9))
+
+### Bug Fixes
+
+* **blockchain:** after the app restart the listener now reads the new mock chain from the start ([af2d651](https://github.com/lmatosevic/appweaver/commit/af2d651803f08ad3007f194b548ed1ec2d8d85fd))
+* **cli:** declare the timescaledb extension in the Prisma schema of a PostGIS project ([823a2f2](https://github.com/lmatosevic/appweaver/commit/823a2f26275ad0ccf5b005a7ecb308eae1f00cb6))
+* read the text and XML responses of the client as text ([66ecb8c](https://github.com/lmatosevic/appweaver/commit/66ecb8cb423cb08f0f715d957c96a01345b024ac))
+
 ## [3.1.0](https://github.com/lmatosevic/appweaver/compare/v3.0.0...v3.1.0) (2026-12-06)
 
 ### Features
