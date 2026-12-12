@@ -21,6 +21,7 @@ import { injectService, inject, runAs } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import {
   matchesWhere,
+  projectRecord,
   queryFilterWhere,
   resourceAuthService
 } from '@appweaver/data';
@@ -363,6 +364,10 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       subscription = await this.channelSubscription(connection.user, request);
     }
 
+    // A connection closed while the access was checked is released already, so it keeps no subscription
+    if (connection.closed) {
+      return;
+    }
     connection.subscriptions.set(request.id, subscription);
     try {
       await this.acquireChannel(connection, subscription);
@@ -1341,6 +1346,8 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     // The access of a user to a resource event and its record are computed once per event and user
     const access = new Map<string, Promise<boolean>>();
     const records = new Map<string, Promise<unknown>>();
+    // The fields a filter matches, the ones a subscriber receives, so a hidden field never decides a delivery
+    let filtered: Record<string, unknown> | undefined;
 
     await Promise.all(
       [...subscribers].map(async ([subscription, connection]) => {
@@ -1349,15 +1356,15 @@ export class RealtimeGateway implements OnReady, OnDestroy {
         try {
           if (subscription.kind === 'resource') {
             const event = (message as ResourceChannelMessage).payload;
-            if (
-              !subscription.actions.has(event.action) ||
-              (subscription.where &&
-                matchesWhere(
-                  event.current as Record<string, unknown>,
-                  subscription.where
-                ) !== true)
-            ) {
+            if (!subscription.actions.has(event.action)) {
               return;
+            }
+            if (subscription.where) {
+              filtered ??= (projectRecord(event.model, event.current) ??
+                {}) as Record<string, unknown>;
+              if (matchesWhere(filtered, subscription.where) !== true) {
+                return;
+              }
             }
 
             const userKey = String(connection.user?.id ?? '');
@@ -1520,11 +1527,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
    * @internal
    */
   private async watchAuthUsers(): Promise<void> {
-    const events = inject(Events, false);
-    const service = resourceAuthService();
-    if (!events || !service || this._usersSubscription) {
+    if (this._usersSubscription) {
       return;
     }
+    const events = inject(Events, false);
+    const service = resourceAuthService();
 
     const publish = (
       user: Pick<AuthUser, 'id'>,
@@ -1534,23 +1541,26 @@ export class RealtimeGateway implements OnReady, OnDestroy {
         logger.error(e, 'Realtime user change publish failed')
       );
 
-    this._listeners.push(
-      events.onResourceEvent<AuthUser>(
-        service.modelName,
-        'update',
-        ({ previous, current }) =>
-          void publish(
-            current,
-            previous && endsAccess(previous, current) ? 'revoke' : 'refresh'
-          )
-      ),
-      events.onResourceEvent<AuthUser>(
-        service.modelName,
-        'delete',
-        ({ current }) => void publish(current, 'revoke')
-      )
-    );
+    if (events && service) {
+      this._listeners.push(
+        events.onResourceEvent<AuthUser>(
+          service.modelName,
+          'update',
+          ({ previous, current }) =>
+            void publish(
+              current,
+              previous && endsAccess(previous, current) ? 'revoke' : 'refresh'
+            )
+        ),
+        events.onResourceEvent<AuthUser>(
+          service.modelName,
+          'delete',
+          ({ current }) => void publish(current, 'revoke')
+        )
+      );
+    }
 
+    // Also without an auth model, so `revoke` closes the connections of a user authenticated otherwise
     this._usersSubscription = this._pubsub.subscribe<UserMessage>(
       USERS_CHANNEL,
       (message) => this.applyUserChange(message)

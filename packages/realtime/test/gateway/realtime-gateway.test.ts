@@ -30,7 +30,9 @@ import { configOverrides, ErrorCode, Events, PubSub } from '@appweaver/common';
 import { currentAuthUser, define, inject } from '@appweaver/core';
 import { MemoryPubSub, NodeEvents } from '@appweaver/core/drivers';
 import { context } from '@appweaver/core/internal';
+import { createModel } from '@appweaver/data';
 import {
+  linkModels,
   recordTelemetry,
   resetContext,
   TelemetryRecorder
@@ -208,6 +210,35 @@ describe('RealtimeGateway', () => {
       ).rejects.toMatchObject({ code: ErrorCode.RealtimeMessageInvalid });
     });
 
+    test('keeps no subscription of a connection closed while it was checked', async () => {
+      let allow!: () => void;
+      const checked = new Promise<void>((resolve) => (allow = resolve));
+      createChannel({
+        name: 'news',
+        payload: Type.Object({}),
+        subscribe: async () => {
+          await checked;
+          return true;
+        }
+      });
+      const subscribe = jest.spyOn(pubsub, 'subscribe');
+      const connection = new FakeConnection();
+      gateway.open(connection);
+
+      const subscribed = gateway.handleMessage(
+        connection,
+        JSON.stringify({ type: 'subscribe', id: 'a', channel: 'news' })
+      );
+      await wait(5);
+      await gateway.release(connection);
+      allow();
+      await subscribed;
+
+      expect(connection.subscriptions.size).toBe(0);
+      expect(subscribe).not.toHaveBeenCalled();
+      expect((gateway as any)._channels.size).toBe(0);
+    });
+
     test('removes nothing for an unknown subscription', async () => {
       await expect(
         gateway.unsubscribe(new FakeConnection(), 'missing')
@@ -277,6 +308,61 @@ describe('RealtimeGateway', () => {
       await wait(20);
 
       expect(connection.messages.filter((m) => m.type === 'event')).toEqual([]);
+    });
+
+    test('matches a filter against the fields a subscriber receives, never a hidden one', async () => {
+      createModel({
+        name: 'Account',
+        scalars: {
+          name: { type: 'string' },
+          secret: { type: 'string', hidden: true }
+        }
+      });
+      linkModels();
+      context.resource.routes.set('Account', {
+        config: {
+          modelName: 'Account',
+          events: { actions: ['update'], public: true }
+        },
+        basePath: 'accounts',
+        handler: () => undefined
+      } as never);
+      context.resource.services.set('Account', {
+        checkEventAccess: async () => true
+      } as never);
+      await gateway.onReady();
+      const subscribe = async (filter: Record<string, unknown>) => {
+        const connection = new FakeConnection();
+        gateway.open(connection);
+        await gateway.subscribe(connection, {
+          id: 'a',
+          channel: 'resource:Account',
+          filter
+        });
+        return connection;
+      };
+      const byName = await subscribe({ name: 'x' });
+      const bySecret = await subscribe({ secret: 'guessed' });
+      const byNotSecret = await subscribe({ secret: { _ne: 'guessed' } });
+
+      inject(Events).emitResourceEvent('Account', 'update', {
+        current: { id: 1, name: 'x', secret: 'guessed' }
+      });
+      await wait(20);
+
+      const events = (connection: FakeConnection) =>
+        connection.messages.filter((m) => m.type === 'event');
+      expect(events(byName)).toEqual([
+        expect.objectContaining({
+          data: {
+            model: 'Account',
+            action: 'update',
+            current: { id: 1, name: 'x' }
+          }
+        })
+      ]);
+      expect(events(bySecret)).toEqual([]);
+      expect(events(byNotSecret)).toEqual([]);
     });
 
     test('logs a failed publish of a resource event', async () => {
@@ -458,6 +544,20 @@ describe('RealtimeGateway', () => {
   });
 
   describe('user changes without an auth model', () => {
+    test('closes the connections of a revoked user', async () => {
+      const revoked = new FakeConnection();
+      const kept = new FakeConnection({ id: 2, roles: [] });
+      gateway.open(revoked);
+      gateway.open(kept);
+      await gateway.onReady();
+
+      await gateway.revoke(1);
+      await wait(20);
+
+      expect(revoked.closedWith?.[0]).toBe(RealtimeCloseCode.Reauthenticate);
+      expect(kept.closed).toBe(false);
+    });
+
     test('keeps the connections on a refresh', async () => {
       const connection = new FakeConnection();
       gateway.open(connection);

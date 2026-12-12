@@ -91,7 +91,8 @@ it: a related record the `readRestrictions` of its model's policy hide from the 
 `null` as a single relation (also when only the database could match them, i.e. a relation filter), and the count of a
 relation whose model restricts the subscriber is left out, since it was counted for the writer. A subscription
 `filter` in the query filter syntax of the routes (`{ status: 'open', total: { _gt: 100 } }`) is matched against the
-scalar fields of `current`; a relation filter matches nothing.
+scalar fields of `current` the subscriber receives, so a filter on a hidden field matches nothing, as a relation
+filter.
 
 ### The `events` policy
 
@@ -472,7 +473,8 @@ set by a password change), a disabling or a deletion closes them the same way, a
 other change, i.e. other roles, loads the user of the connections again from the database: the checks of the next
 events use it, and the subscriptions the user lost are removed, each answered with a `REALTIME_SUBSCRIPTION_DENIED`
 error. A change the auth model does not see, i.e. the permissions of a role, applies at the next reconnection, or with
-`inject(RealtimeGateway).refresh(userId)`; `revoke(userId)` closes the connections.
+`inject(RealtimeGateway).refresh(userId)`; `revoke(userId)` closes the connections, also in an application without
+an auth model, where `refresh` keeps them as they are.
 
 ### Protocol
 
