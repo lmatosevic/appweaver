@@ -43,11 +43,17 @@ export const serverConfig = defineConfig('server', {
   /** The timeout of the routes transferring files: the file downloads and uploads, the exports and the static files,
    * milliseconds or a duration string; `0` for none. Default: `3600000` (an hour). */
   TRANSFER_TIMEOUT: Duration({ default: 3_600_000, minimum: 0 }),
-  /** Trust `X-Forwarded-*` headers from reverse proxies, `request.ip` (the key of the rate limits) then being the first
-   * address of `X-Forwarded-For`. Keep it only behind a proxy replacing that header: a client reaching the server
-   * directly, or through a proxy appending to the header, chooses its address and escapes the rate limits. Default:
-   * `true`. */
-  TRUST_PROXY: Type.Boolean({ default: true }),
+  /** The reverse proxies whose `X-Forwarded-*` headers are trusted, `request.ip` (the key of the rate limits) then being
+   * the address the nearest untrusted hop forwarded: `false` for none, the address of the connection; a number of
+   * proxy hops in front of the server (`1` behind one load balancer), only for a server reachable through its proxies
+   * alone, since a client connecting directly is then trusted as a proxy; or a comma-separated list of the IP addresses,
+   * CIDR ranges and `loopback`, `linklocal`, `uniquelocal` of the proxies, the header being trusted only from them.
+   * `true` trusts every hop, the first address of `X-Forwarded-For` then being chosen by the client unless every
+   * request comes through a proxy replacing that header. Default: `false`. */
+  TRUST_PROXY: Type.Union(
+    [Type.Boolean(), Type.Integer({ minimum: 0 }), Type.String()],
+    { default: false }
+  ),
   /** Enable HTTP request/response logging. Default: `false`. */
   REQUEST_LOGGING_ENABLED: Type.Boolean({ default: false }),
   /** Append the message of the database to the detail of a database error response, in every environment. Default: `false`. */

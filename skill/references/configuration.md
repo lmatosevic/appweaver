@@ -98,7 +98,7 @@ which include the variables of the `.env` files. Keep passwords and other secret
 reference them from the committed JSON files instead of writing them there:
 
 | Syntax                    | Expands to                                                     |
-|---------------------------|----------------------------------------------------------------|
+| ------------------------- | -------------------------------------------------------------- |
 | `${VAR_NAME}`             | The variable's value, or an empty string when it is not set    |
 | `${VAR_NAME:-default}`    | The variable's value, or `default` when it is not set or empty |
 | `\\${VAR_NAME}` (in JSON) | The literal `${VAR_NAME}`                                      |
@@ -151,7 +151,7 @@ databaseConfig.URL; // string
 ```
 
 | Section variable                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Keys                             | Imported from           |
-|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|-------------------------|
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------- |
 | `appConfig`, `logConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `APP_*`, `LOG_*`                 | `@appweaver/common`     |
 | `cacheConfig`, `eventsConfig`, `healthConfig` (`HEALTH_CHECK_*`: `PORT`, `HOST`, `PICK_INSTANCES`, `OMIT_INSTANCES`), `localeConfig`, `mailerConfig`, `memoryConfig`, `queueConfig`, `schedulerConfig`, `securityStoreConfig` (`SECURITY_STORE_*`), `smsConfig`, `storageConfig`, `templateConfig`                                                                                                                                                                                                                                                                                                               | `CACHE_*`, `HEALTH_CHECK_*`, ... | `@appweaver/core`       |
 | `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`, `AUDIT_ROUTES_*`)                                                                                                                                                                                                                                                                                                                                             | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
@@ -269,14 +269,14 @@ NODE_ENV=prod weaver config check              # validate every section, exit 1 
 Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation of a contract, and takes:
 
 | Value            | Selects                                                                                                                         |
-|------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `auto` (default) | The driver of an enabled module, otherwise the fallback of core, otherwise none.                                                |
 | `none`           | Nothing: the contract is not defined, and neither are the services requiring it (`EmailService` without a `Mailer`).            |
 | A provider name  | The provider of that name of any enabled module, i.e. `memory` or `json`. A name no enabled module provides fails the startup.  |
 | A module path    | A value with a `.`, `/` or `@` loads the class the file exports, i.e. `@/infra/my-storage` for a driver inside the application. |
 
 | Contract         | Key                       | Providers                         | `auto` selects                                                                                                                |
-|------------------|---------------------------|-----------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| ---------------- | ------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `Memory`         | `MEMORY_PROVIDER`         | `memory`, `redis`                 | `redis` with `@appweaver/redis`, otherwise `memory`                                                                           |
 | `Cache`          | `CACHE_PROVIDER`          | `memory`                          | `memory`, stored in the selected `Memory` (so in Redis with `redis`)                                                          |
 | `Events`         | `EVENTS_PROVIDER`         | `node`                            | `node`                                                                                                                        |
@@ -330,7 +330,7 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 ### Application (APP\_\*)
 
 | Property                 | Type     | Default                            | Description                                                                                                                 |
-|--------------------------|----------|------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| ------------------------ | -------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `APP_ENV`                | enum     | `'prod'`                           | Application environment. Values: `test`, `local`, `dev`, `staging`, `qa`, `prod`. Mapped from `NODE_ENV`.                   |
 | `APP_NAME`               | string   | `'Appweaver'`                      | Application name.                                                                                                           |
 | `APP_DESCRIPTION`        | string?  | -                                  | Application description.                                                                                                    |
@@ -350,7 +350,7 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 ### Logging (LOG\_\*)
 
 | Property               | Type     | Default    | Description                                                                                     |
-|------------------------|----------|------------|-------------------------------------------------------------------------------------------------|
+| ---------------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------- |
 | `LOG_LEVEL`            | enum     | `'info'`   | Minimum log level. Values: `silent`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`.        |
 | `LOG_LEVELS`           | record   | `{}`       | Level of each named logger, overriding `LOG_LEVEL`, i.e. `LOG_LEVELS=database:debug`.           |
 | `LOG_PATH`             | string?  | -          | Path to log file. If unset, logs to console only.                                               |
@@ -368,26 +368,26 @@ See [logging](./logging.md) for the loggers and the levels per module.
 
 ### Server (SERVER\_\*)
 
-| Property                                | Type     | Default      | Description                                                                                                            |
-|-----------------------------------------|----------|--------------|------------------------------------------------------------------------------------------------------------------------|
-| `SERVER_PORT`                           | integer  | `5000`       | HTTP server listening port.                                                                                            |
-| `SERVER_HOST`                           | string   | `'0.0.0.0'`  | HTTP server listening host/IP.                                                                                         |
-| `SERVER_LISTEN`                         | boolean  | `true`       | Listen when the app starts, `false` serves only `app.server.inject()` (e2e tests).                                     |
-| `SERVER_API_PREFIX`                     | string   | `'/api'`     | Base path prefix for all API routes.                                                                                   |
-| `SERVER_BODY_MAX_SIZE`                  | size     | `'100MB'`    | Maximum request body size, i.e. of a multipart file upload, bytes or a size string.                                    |
-| `SERVER_JSON_BODY_MAX_SIZE`             | size     | `'1MB'`      | Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string.                         |
-| `SERVER_STATIC_ENABLED`                 | boolean  | `true`       | Enable serving static files from disk.                                                                                 |
-| `SERVER_STATIC_DIR_PATH`                | string   | `'./public'` | Directory containing static files.                                                                                     |
-| `SERVER_STATIC_ROUTE_PREFIX`            | string   | `'/public'`  | URL prefix for static file routes.                                                                                     |
-| `SERVER_STATIC_RESPONSE_HEADERS`        | string[] | `[]`         | HTTP headers for static files. Format: "{header}: {value}"                                                             |
-| `SERVER_STATIC_MAX_AGE`                 | duration | `'30d'`      | Cache-Control max-age for static files, milliseconds or a duration string.                                             |
-| `SERVER_STATIC_ALLOWED_HOST`            | string?  | -            | Host allowed to access static files (CORS).                                                                            |
-| `SERVER_REQUEST_TIMEOUT`                | duration | `60000`      | Time a request may take to respond before `503 REQUEST_TIMEOUT`, milliseconds or a duration string, `0` for none.      |
-| `SERVER_TRANSFER_TIMEOUT`               | duration | `3600000`    | The timeout of the file downloads, uploads, exports and static files, milliseconds or a duration string, `0` for none. |
-| `SERVER_TRUST_PROXY`                    | boolean  | `true`       | Trust `X-Forwarded-*` headers. Only behind a proxy replacing `X-Forwarded-For`, which a client could spoof otherwise.  |
-| `SERVER_REQUEST_LOGGING_ENABLED`        | boolean  | `false`      | Enable HTTP request/response logging.                                                                                  |
-| `SERVER_ERROR_DATABASE_MESSAGE_ENABLED` | boolean  | `false`      | Append the message of the database to the detail of a database error response, in every environment.                   |
-| `SERVER_ERROR_RESPONSE_MAX_COUNT`       | integer  | `20`         | Maximum validation errors per response. Above `1` every failure is reported, else only the first.                      |
+| Property                                | Type     | Default      | Description                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------- | -------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SERVER_PORT`                           | integer  | `5000`       | HTTP server listening port.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `SERVER_HOST`                           | string   | `'0.0.0.0'`  | HTTP server listening host/IP.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `SERVER_LISTEN`                         | boolean  | `true`       | Listen when the app starts, `false` serves only `app.server.inject()` (e2e tests).                                                                                                                                                                                                                                                                                                                                |
+| `SERVER_API_PREFIX`                     | string   | `'/api'`     | Base path prefix for all API routes.                                                                                                                                                                                                                                                                                                                                                                              |
+| `SERVER_BODY_MAX_SIZE`                  | size     | `'100MB'`    | Maximum request body size, i.e. of a multipart file upload, bytes or a size string.                                                                                                                                                                                                                                                                                                                               |
+| `SERVER_JSON_BODY_MAX_SIZE`             | size     | `'1MB'`      | Maximum size of a JSON request body, parsed at once on the event loop, bytes or a size string.                                                                                                                                                                                                                                                                                                                    |
+| `SERVER_STATIC_ENABLED`                 | boolean  | `true`       | Enable serving static files from disk.                                                                                                                                                                                                                                                                                                                                                                            |
+| `SERVER_STATIC_DIR_PATH`                | string   | `'./public'` | Directory containing static files.                                                                                                                                                                                                                                                                                                                                                                                |
+| `SERVER_STATIC_ROUTE_PREFIX`            | string   | `'/public'`  | URL prefix for static file routes.                                                                                                                                                                                                                                                                                                                                                                                |
+| `SERVER_STATIC_RESPONSE_HEADERS`        | string[] | `[]`         | HTTP headers for static files. Format: "{header}: {value}"                                                                                                                                                                                                                                                                                                                                                        |
+| `SERVER_STATIC_MAX_AGE`                 | duration | `'30d'`      | Cache-Control max-age for static files, milliseconds or a duration string.                                                                                                                                                                                                                                                                                                                                        |
+| `SERVER_STATIC_ALLOWED_HOST`            | string?  | -            | Host allowed to access static files (CORS).                                                                                                                                                                                                                                                                                                                                                                       |
+| `SERVER_REQUEST_TIMEOUT`                | duration | `60000`      | Time a request may take to respond before `503 REQUEST_TIMEOUT`, milliseconds or a duration string, `0` for none.                                                                                                                                                                                                                                                                                                 |
+| `SERVER_TRANSFER_TIMEOUT`               | duration | `3600000`    | The timeout of the file downloads, uploads, exports and static files, milliseconds or a duration string, `0` for none.                                                                                                                                                                                                                                                                                            |
+| `SERVER_TRUST_PROXY`                    | enum     | `false`      | The proxies whose `X-Forwarded-*` headers are trusted, giving `request.ip`: `false` (none, the connection's address), a comma-separated list of proxy IPs, CIDR ranges, `loopback`, `linklocal`, `uniquelocal` (`10.0.0.0/8`), a number of hops (`1`, only when the server is reachable through its proxies alone), or `true` (every hop: the client chooses its IP unless the proxy replaces `X-Forwarded-For`). |
+| `SERVER_REQUEST_LOGGING_ENABLED`        | boolean  | `false`      | Enable HTTP request/response logging.                                                                                                                                                                                                                                                                                                                                                                             |
+| `SERVER_ERROR_DATABASE_MESSAGE_ENABLED` | boolean  | `false`      | Append the message of the database to the detail of a database error response, in every environment.                                                                                                                                                                                                                                                                                                              |
+| `SERVER_ERROR_RESPONSE_MAX_COUNT`       | integer  | `20`         | Maximum validation errors per response. Above `1` every failure is reported, else only the first.                                                                                                                                                                                                                                                                                                                 |
 
 A route sets its own timeout with its `timeout` option (`createRoutes({ query: { timeout: 5000 } })`,
 `registerRoute(handler, { timeout: 0 })`). The timeout answers the client and aborts `request.signal`, but the work of
@@ -397,7 +397,7 @@ the request runs on: Prisma takes no signal, and a SQLite query blocks the event
 ### Response compression (SERVER_COMPRESSION\_\*)
 
 | Property                                  | Type    | Default            | Description                                                                                                              |
-|-------------------------------------------|---------|--------------------|--------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------- | ------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `SERVER_COMPRESSION_ENABLED`              | boolean | `true`             | Compress the responses, `false` when a reverse proxy or a CDN compresses them already.                                   |
 | `SERVER_COMPRESSION_THRESHOLD`            | size    | `'1KB'`            | The size from which a response is compressed, bytes or a size string.                                                    |
 | `SERVER_COMPRESSION_ENCODINGS`            | enum[]  | `['zstd', 'gzip']` | The encodings in the server's order of preference (`zstd`, `br`, `gzip`, `deflate`).                                     |
@@ -418,7 +418,7 @@ encoding of the request caching it, beside the uncompressed payload, so a hit in
 ### Rate limiting (RATE*LIMIT*\*)
 
 | Property                          | Type      | Default  | Description                                                                                                                             |
-|-----------------------------------|-----------|----------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------- | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `RATE_LIMIT_ENABLED`              | boolean   | `true`   | Enable global rate limiting middleware.                                                                                                 |
 | `RATE_LIMIT_MAX`                  | integer   | `1000`   | Maximum requests allowed per time window.                                                                                               |
 | `RATE_LIMIT_WINDOW`               | duration  | `60000`  | Rate limit window, milliseconds or a duration string.                                                                                   |
@@ -434,7 +434,7 @@ calling an expensive service (SMS, LLM, payments) the same way. A route's `rateL
 ### Swagger / OpenAPI (SWAGGER\_\*)
 
 | Property                | Type    | Default      | Description                                 |
-|-------------------------|---------|--------------|---------------------------------------------|
+| ----------------------- | ------- | ------------ | ------------------------------------------- |
 | `SWAGGER_ENABLED`       | boolean | `true`       | Enable Swagger/OpenAPI documentation UI.    |
 | `SWAGGER_PATH`          | string  | `'/swagger'` | URL path for the Swagger UI.                |
 | `SWAGGER_HIDE_UNTAGGED` | boolean | `false`      | Hide untagged endpoints from documentation. |
@@ -451,7 +451,7 @@ of the shutdown on `{ "ready": false }` with 503 again, while the requests in fl
 with `HealthService.setReady`, so `checkReadiness()` reports the same state in code.
 
 | Property                      | Type      | Default     | Description                                                                 |
-|-------------------------------|-----------|-------------|-----------------------------------------------------------------------------|
+| ----------------------------- | --------- | ----------- | --------------------------------------------------------------------------- |
 | `HEALTH_CHECK_ENABLED`        | boolean   | `true`      | Enable the health check endpoint.                                           |
 | `HEALTH_CHECK_AUTH`           | boolean   | `true`      | Require authentication for health check.                                    |
 | `HEALTH_CHECK_ROUTE_PREFIX`   | string    | `'/health'` | URL prefix for health check routes.                                         |
@@ -468,14 +468,14 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 `weaver run`, whose task may run beside an application listening on the port.
 
 | Property            | Type    | Default     | Description                                |
-|---------------------|---------|-------------|--------------------------------------------|
+| ------------------- | ------- | ----------- | ------------------------------------------ |
 | `HEALTH_CHECK_PORT` | integer | `0`         | Port of the health listener, `0` for none. |
 | `HEALTH_CHECK_HOST` | string  | `'0.0.0.0'` | Host of the health listener.               |
 
 ### CORS (CORS\_\*)
 
 | Property               | Type     | Default | Description                                                                                            |
-|------------------------|----------|---------|--------------------------------------------------------------------------------------------------------|
+| ---------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------ |
 | `CORS_ORIGIN`          | string[] | `['*']` | Allowed origins for CORS requests.                                                                     |
 | `CORS_METHODS`         | string[] | `['*']` | Allowed HTTP methods.                                                                                  |
 | `CORS_ALLOWED_HEADERS` | string[] | `['*']` | Allowed request headers. `traceparent`, `tracestate`, `baggage` and `x-request-id` are always allowed. |
@@ -486,7 +486,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 ### Resources (RESOURCE\_\*)
 
 | Property                            | Type     | Default                               | Description                                                                                                             |
-|-------------------------------------|----------|---------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------- | -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `RESOURCE_MODEL_PATTERN`            | string   | `'<srcPath>/resources/*/*model.ts'`   | Glob pattern for resource model files.                                                                                  |
 | `RESOURCE_SERVICE_PATTERN`          | string   | `'<srcPath>/resources/*/*service.ts'` | Glob pattern for resource service files.                                                                                |
 | `RESOURCE_POLICY_PATTERN`           | string   | `'<srcPath>/resources/*/*policy.ts'`  | Glob pattern for resource policy files.                                                                                 |
@@ -508,7 +508,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 ### Data export (EXPORT\_\*)
 
 | Property                       | Type    | Default | Description                                                                                                                                   |
-|--------------------------------|---------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------ | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EXPORT_BATCH_SIZE`            | integer | `1000`  | Number of records per batch during export.                                                                                                    |
 | `EXPORT_CSV_DELIMITER`         | string  | `';'`   | CSV field delimiter character.                                                                                                                |
 | `EXPORT_CSV_JOIN_DELIMITER`    | string  | `','`   | Delimiter for joining array values in CSV cells.                                                                                              |
@@ -521,7 +521,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 #### General
 
 | Property                          | Type      | Default                | Description                                                                                |
-|-----------------------------------|-----------|------------------------|--------------------------------------------------------------------------------------------|
+| --------------------------------- | --------- | ---------------------- | ------------------------------------------------------------------------------------------ |
 | `SECURITY_ROUTE_PREFIX`           | string    | `'/auth'`              | Base path for authentication routes.                                                       |
 | `SECURITY_CACHE_TTL`              | duration  | `300000`               | Security cache TTL, milliseconds or a duration string.                                     |
 | `SECURITY_EXCHANGE_TOKEN_TTL`     | duration  | `120000`               | One-time token TTL for authentication, milliseconds or a duration string.                  |
@@ -531,7 +531,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 #### Password policy
 
 | Property                       | Type    | Default | Description                                                                                       |
-|--------------------------------|---------|---------|---------------------------------------------------------------------------------------------------|
+| ------------------------------ | ------- | ------- | ------------------------------------------------------------------------------------------------- |
 | `SECURITY_PASSWORD_ENABLED`    | boolean | `true`  | Enable password-based authentication.                                                             |
 | `SECURITY_PASSWORD_MIN_LENGTH` | integer | `8`     | Minimum password length, 15 recommended when the password is the only factor (NIST SP 800-63B-4). |
 | `SECURITY_PASSWORD_MAX_LENGTH` | integer | `100`   | Maximum password length.                                                                          |
@@ -543,7 +543,7 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 #### Account management
 
 | Property                                                   | Type      | Default                    | Description                                                                                                   |
-|------------------------------------------------------------|-----------|----------------------------|---------------------------------------------------------------------------------------------------------------|
+| ---------------------------------------------------------- | --------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `SECURITY_ACCOUNT_ROUTE_PREFIX`                            | string    | `'/auth/account'`          | Base path for account management routes.                                                                      |
 | `SECURITY_ACCOUNT_VERIFY_EMAIL_ENABLED`                    | boolean   | `true`                     | Enable email verification flow, its routes registered only with a mailer.                                     |
 | `SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL`                  | duration  | `7200000`                  | Email verification token TTL, milliseconds or a duration string.                                              |
@@ -579,13 +579,13 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 
 A method is available only with its service: `Email` with a mailer, `Sms` with an SMS sender (`@appweaver/twilio`, or
 `json`), and `Totp` with `SECURITY_ACCOUNT_TWO_FACTOR_TOTP_ENCRYPTION_KEY`. Changing the encryption key makes the enabled TOTP
-methods unusable, so keep it with the other secrets of the deployment. 
+methods unusable, so keep it with the other secrets of the deployment.
 See [security](./security.md#two-factor-authentication-2fa).
 
 #### reCAPTCHA
 
 | Property                         | Type    | Default                                             | Description                                                              |
-|----------------------------------|---------|-----------------------------------------------------|--------------------------------------------------------------------------|
+| -------------------------------- | ------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
 | `SECURITY_RECAPTCHA_ENABLED`     | boolean | `false`                                             | Enable Google reCAPTCHA verification.                                    |
 | `SECURITY_RECAPTCHA_SECRET`      | string? | -                                                   | Google reCAPTCHA secret key.                                             |
 | `SECURITY_RECAPTCHA_HEADER_NAME` | string  | `'x-recaptcha-token'`                               | Request header name for the reCAPTCHA token.                             |
@@ -596,7 +596,7 @@ See [security](./security.md#two-factor-authentication-2fa).
 #### Cloudflare Turnstile
 
 | Property                         | Type    | Default                                                       | Description                                                              |
-|----------------------------------|---------|---------------------------------------------------------------|--------------------------------------------------------------------------|
+| -------------------------------- | ------- | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `SECURITY_TURNSTILE_ENABLED`     | boolean | `false`                                                       | Enable Cloudflare Turnstile verification.                                |
 | `SECURITY_TURNSTILE_SECRET`      | string? | -                                                             | Cloudflare Turnstile secret key.                                         |
 | `SECURITY_TURNSTILE_HEADER_NAME` | string  | `'x-turnstile-token'`                                         | Request header name for the Turnstile token.                             |
@@ -606,7 +606,7 @@ See [security](./security.md#two-factor-authentication-2fa).
 #### HTTP Basic authentication
 
 | Property                    | Type    | Default | Description                       |
-|-----------------------------|---------|---------|-----------------------------------|
+| --------------------------- | ------- | ------- | --------------------------------- |
 | `SECURITY_BASIC_ENABLED`    | boolean | `false` | Enable HTTP Basic authentication. |
 | `SECURITY_BASIC_REALM`      | string? | -       | HTTP Basic auth realm name.       |
 | `SECURITY_BASIC_PROXY_MODE` | boolean | `false` | Enable proxy mode for Basic auth. |
@@ -614,7 +614,7 @@ See [security](./security.md#two-factor-authentication-2fa).
 #### API key authentication
 
 | Property                          | Type      | Default       | Description                                                                  |
-|-----------------------------------|-----------|---------------|------------------------------------------------------------------------------|
+| --------------------------------- | --------- | ------------- | ---------------------------------------------------------------------------- |
 | `SECURITY_API_KEY_ENABLED`        | boolean   | `false`       | Enable API key authentication.                                               |
 | `SECURITY_API_KEY_HEADER_NAME`    | string    | `'x-api-key'` | Request header name for the API key.                                         |
 | `SECURITY_API_KEY_MAX_DURATION`   | duration? | -             | Maximum API key validity duration, milliseconds or a duration string.        |
@@ -624,7 +624,7 @@ See [security](./security.md#two-factor-authentication-2fa).
 #### JWT (JSON Web Tokens)
 
 | Property                          | Type     | Default                            | Description                                                                                                                                                                                                                                                  |
-|-----------------------------------|----------|------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------- | -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_JWT_SECRET`             | string?  | -                                  | HMAC secret for symmetric JWT signing (HS256), 32 characters or more. If set, RSA keys are not used.                                                                                                                                                         |
 | `SECURITY_JWT_PUBLIC_KEY_PATH`    | string   | `'./storage/__keys__/public.key'`  | Path to RSA public key for JWT verification (RS256).                                                                                                                                                                                                         |
 | `SECURITY_JWT_PRIVATE_KEY_PATH`   | string   | `'./storage/__keys__/private.key'` | Path to RSA private key for JWT signing (RS256).                                                                                                                                                                                                             |
@@ -635,7 +635,7 @@ See [security](./security.md#two-factor-authentication-2fa).
 #### OAuth2 general
 
 | Property                               | Type     | Default  | Description                                                                                                                                                                                                       |
-|----------------------------------------|----------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SECURITY_OAUTH2_STATE_TTL`            | duration | `600000` | OAuth2 state parameter TTL, milliseconds or a duration string.                                                                                                                                                    |
 | `SECURITY_OAUTH2_REGISTRATION_ENABLED` | boolean  | `true`   | Allow registering new users via OAuth2 login. When `false`, only already existing users (matched by email) can log in via OAuth2.                                                                                 |
 | `SECURITY_OAUTH2_FETCH_AVATAR_ENABLED` | boolean  | `true`   | Download the user's avatar from the OAuth2 provider during registration and pass it as `avatarFile` to `registrationData` and `registrationFiles`. Set to `false` to pass only `avatarUrl` and skip the download. |
@@ -643,7 +643,7 @@ See [security](./security.md#two-factor-authentication-2fa).
 #### OAuth2 Google
 
 | Property                                      | Type    | Default                                           | Description                                                                                                                                |
-|-----------------------------------------------|---------|---------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------------- | ------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_OAUTH2_GOOGLE_ENABLED`              | boolean | `false`                                           | Enable Google OAuth2 provider.                                                                                                             |
 | `SECURITY_OAUTH2_GOOGLE_CLIENT_ID`            | string? | -                                                 | Google OAuth2 client ID.                                                                                                                   |
 | `SECURITY_OAUTH2_GOOGLE_CLIENT_SECRET`        | string? | -                                                 | Google OAuth2 client secret.                                                                                                               |
@@ -653,7 +653,7 @@ See [security](./security.md#two-factor-authentication-2fa).
 #### OAuth2 Facebook
 
 | Property                                        | Type    | Default                           | Description                                                                                                                                   |
-|-------------------------------------------------|---------|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------------- | ------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SECURITY_OAUTH2_FACEBOOK_ENABLED`              | boolean | `false`                           | Enable Facebook OAuth2 provider.                                                                                                              |
 | `SECURITY_OAUTH2_FACEBOOK_CLIENT_ID`            | string? | -                                 | Facebook OAuth2 client ID.                                                                                                                    |
 | `SECURITY_OAUTH2_FACEBOOK_CLIENT_SECRET`        | string? | -                                 | Facebook OAuth2 client secret.                                                                                                                |
@@ -666,7 +666,7 @@ The app must be granted the email permission in the X developer portal, otherwis
 `confirmed_email` field and every login is rejected.
 
 | Property                                 | Type    | Default                          | Description                                                                                                  |
-|------------------------------------------|---------|----------------------------------|--------------------------------------------------------------------------------------------------------------|
+| ---------------------------------------- | ------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_OAUTH2_X_ENABLED`              | boolean | `false`                          | Enable X OAuth2 provider. The flow always uses PKCE, which X requires.                                       |
 | `SECURITY_OAUTH2_X_CLIENT_ID`            | string? | -                                | X OAuth2 client ID.                                                                                          |
 | `SECURITY_OAUTH2_X_CLIENT_SECRET`        | string? | -                                | X OAuth2 client secret.                                                                                      |
@@ -676,7 +676,7 @@ The app must be granted the email permission in the X developer portal, otherwis
 #### OAuth2 GitHub
 
 | Property                                      | Type    | Default                         | Description                                                                                                                                |
-|-----------------------------------------------|---------|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------------- | ------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_OAUTH2_GITHUB_ENABLED`              | boolean | `false`                         | Enable GitHub OAuth2 provider.                                                                                                             |
 | `SECURITY_OAUTH2_GITHUB_CLIENT_ID`            | string? | -                               | GitHub OAuth2 client ID.                                                                                                                   |
 | `SECURITY_OAUTH2_GITHUB_CLIENT_SECRET`        | string? | -                               | GitHub OAuth2 client secret.                                                                                                               |
@@ -686,7 +686,7 @@ The app must be granted the email permission in the X developer portal, otherwis
 #### OAuth2 GitLab
 
 | Property                                      | Type    | Default                            | Description                                                                                                  |
-|-----------------------------------------------|---------|------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| --------------------------------------------- | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_OAUTH2_GITLAB_ENABLED`              | boolean | `false`                            | Enable GitLab OAuth2 provider.                                                                               |
 | `SECURITY_OAUTH2_GITLAB_CLIENT_ID`            | string? | -                                  | GitLab OAuth2 client ID.                                                                                     |
 | `SECURITY_OAUTH2_GITLAB_CLIENT_SECRET`        | string? | -                                  | GitLab OAuth2 client secret.                                                                                 |
@@ -697,7 +697,7 @@ The app must be granted the email permission in the X developer portal, otherwis
 #### OAuth2 LinkedIn
 
 | Property                                        | Type    | Default                                  | Description                                                                                                  |
-|-------------------------------------------------|---------|------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| ----------------------------------------------- | ------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_OAUTH2_LINKEDIN_ENABLED`              | boolean | `false`                                  | Enable LinkedIn OAuth2 provider.                                                                             |
 | `SECURITY_OAUTH2_LINKEDIN_CLIENT_ID`            | string? | -                                        | LinkedIn OAuth2 client ID.                                                                                   |
 | `SECURITY_OAUTH2_LINKEDIN_CLIENT_SECRET`        | string? | -                                        | LinkedIn OAuth2 client secret.                                                                               |
@@ -710,7 +710,7 @@ Apple expects the client secret to be a short-lived ES256 JWT: either set `SECUR
 you generated yourself, or provide the team ID, key ID and `.p8` private key and let the framework sign one at startup.
 
 | Property                                         | Type     | Default  | Description                                                                                                                                |
-|--------------------------------------------------|----------|----------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------------ | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_OAUTH2_APPLE_ENABLED`                  | boolean  | `false`  | Enable Apple OAuth2 provider.                                                                                                              |
 | `SECURITY_OAUTH2_APPLE_CLIENT_ID`                | string?  | -        | Apple OAuth2 client ID (the Services ID identifier, e.g. `com.example.service`).                                                           |
 | `SECURITY_OAUTH2_APPLE_CLIENT_SECRET`            | string?  | -        | Pre-generated client secret JWT. Takes precedence over the signing key settings below.                                                     |
@@ -724,7 +724,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 #### OAuth2 Microsoft
 
 | Property                                         | Type    | Default                                 | Description                                                                                                                                |
-|--------------------------------------------------|---------|-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------------ | ------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SECURITY_OAUTH2_MICROSOFT_ENABLED`              | boolean | `false`                                 | Enable Microsoft OAuth2 provider.                                                                                                          |
 | `SECURITY_OAUTH2_MICROSOFT_CLIENT_ID`            | string? | -                                       | Microsoft OAuth2 client ID (the Entra ID application ID).                                                                                  |
 | `SECURITY_OAUTH2_MICROSOFT_CLIENT_SECRET`        | string? | -                                       | Microsoft OAuth2 client secret.                                                                                                            |
@@ -735,7 +735,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 #### OAuth2 Custom (OpenID Connect)
 
 | Property                                      | Type    | Default | Description                                                                                                                       |
-|-----------------------------------------------|---------|---------|-----------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `SECURITY_OAUTH2_CUSTOM_ENABLED`              | boolean | `false` | Enable custom OpenID Connect provider.                                                                                            |
 | `SECURITY_OAUTH2_CUSTOM_CLIENT_ID`            | string? | -       | Custom OAuth2 client ID.                                                                                                          |
 | `SECURITY_OAUTH2_CUSTOM_CLIENT_SECRET`        | string? | -       | Custom OAuth2 client secret.                                                                                                      |
@@ -745,7 +745,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 ### Database (DATABASE\_\*)
 
 | Property                                | Type     | Default                      | Description                                                                                                                        |
-|-----------------------------------------|----------|------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------- | -------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_TYPE`                         | enum?    | -                            | Database type. Values: `sqlite`, `postgresql`, `mysql`, `sqlserver`.                                                               |
 | `DATABASE_URL`                          | string   | `''`                         | Database connection URL/DSN the application queries the data with.                                                                 |
 | `DATABASE_MIGRATION_URL`                | string   | `''`                         | Connection URL/DSN of the migrations and the `weaver migrate` setup, `''` for the URL.                                             |
@@ -769,7 +769,7 @@ fail until it is reachable again.
 ### File storage (STORAGE\_\*)
 
 | Property                     | Type     | Default                       | Description                                                                                                                                                                                                                                                                               |
-|------------------------------|----------|-------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------- | -------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `STORAGE_PATH`               | string   | `'./storage'`                 | Base directory for file storage.                                                                                                                                                                                                                                                          |
 | `STORAGE_RESERVED_PATHS`     | string[] | `['__keys__']`                | Paths inside the storage directory that files can never be stored under. Each entry is a directory or a full file name relative to `STORAGE_PATH`, matched case-insensitively (no wildcards). Violations fail on startup for configured name patterns, and with a `400` error at runtime. |
 | `STORAGE_NAME_PATTERN`       | string   | `'{name}-{hash}.{extension}'` | File naming pattern for stored files.                                                                                                                                                                                                                                                     |
@@ -781,7 +781,7 @@ fail until it is reachable again.
 ### File versions (STORAGE_VERSIONS\_\*)
 
 | Property                     | Type      | Default | Description                                                                                                                                                                                                        |
-|------------------------------|-----------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `STORAGE_VERSIONS_ENABLED`   | boolean   | `false` | Keep the previous versions of the files when a file is uploaded again, and register the routes listing and deleting them. The `versions` of a file field overrides the limits, `false` turns it off for the field. |
 | `STORAGE_VERSIONS_MAX_COUNT` | integer   | `10`    | The most versions of a file kept, the current one included, `0` for no limit.                                                                                                                                      |
 | `STORAGE_VERSIONS_MAX_AGE`   | duration? | -       | How long a version is kept once replaced, milliseconds or a duration string (`'30d'`), kept until `MAX_COUNT` drops it when unset.                                                                                 |
@@ -789,7 +789,7 @@ fail until it is reachable again.
 ### Image processing (IMAGE\_\*)
 
 | Property         | Type   | Default  | Description                                                                                                                                                  |
-|------------------|--------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `IMAGE_PROVIDER` | string | `'auto'` | Image processor of the uploads: `auto` (`sharp` with `@appweaver/sharp`, otherwise none, keeping the images as uploaded), `sharp`, `none`, or a module path. |
 
 ### Memory (MEMORY\_\*)
@@ -798,7 +798,7 @@ The key-value store with locks behind the cache, the rate limit, the memory secu
 in the process (`memory`) or in Redis (`redis`).
 
 | Property                                 | Type     | Default                      | Description                                                                                                        |
-|------------------------------------------|----------|------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------------- | -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `MEMORY_PROVIDER`                        | string   | `'auto'`                     | `auto` (`redis` with `@appweaver/redis`, otherwise `memory`), `memory`, `redis`, or a module path.                 |
 | `MEMORY_MAX_SIZE`                        | size?    | -                            | Maximum size of the in-memory store, bytes or a size string (`'64MB'`). Unlimited when unset.                      |
 | `MEMORY_REDIS_URL`                       | string   | `'redis://localhost:6379/0'` | Redis connection URL of the `redis` provider (`config.memory.redis.url`).                                          |
@@ -818,7 +818,7 @@ connections have neither the timeout nor the breaker, which would fail their blo
 ### Cache (CACHE\_\*)
 
 | Property                      | Type     | Default            | Description                                                                              |
-|-------------------------------|----------|--------------------|------------------------------------------------------------------------------------------|
+| ----------------------------- | -------- | ------------------ | ---------------------------------------------------------------------------------------- |
 | `CACHE_ENABLED`               | boolean  | `true`             | Enable the caching system.                                                               |
 | `CACHE_CLEAN_START`           | boolean  | `false`            | Clear all cache entries on application startup.                                          |
 | `CACHE_KEY_PREFIX`            | string   | `'cache:'`         | Prefix prepended to all cache keys.                                                      |
@@ -838,7 +838,7 @@ connections have neither the timeout nor the breaker, which would fail their blo
 The store of the `series` fields of the models, see [timeseries.md](./timeseries.md).
 
 | Property                             | Type     | Default        | Description                                                                                                                                                                                 |
-|--------------------------------------|----------|----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------ | -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TIMESERIES_INGEST`                  | enum     | `'direct'`     | How the points are written: `direct`, `queue` (by a queue worker), or `auto` (queued on a durable queue only). A model overrides it with `seriesOptions.ingest`.                            |
 | `TIMESERIES_MAX_POINTS_PER_WRITE`    | integer  | `5000`         | Maximum number of points a write accepts.                                                                                                                                                   |
 | `TIMESERIES_MAX_POINTS_PER_QUERY`    | integer  | `10000`        | Maximum number of points a query returns, and its default limit.                                                                                                                            |
@@ -856,7 +856,7 @@ The `database` provider (`config.timeseries.database`), of `@appweaver/data`. Th
 `seriesOptions.retention` of a model.
 
 | Property                        | Type      | Default | Description                                                                                                                                                                                            |
-|---------------------------------|-----------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `TIMESERIES_DATABASE_RETENTION` | duration? | -       | How long the `database` provider keeps the points, milliseconds or a duration string of whole seconds (`'365d'`), overridden by the `seriesOptions.retention` of a model, every point kept when unset. |
 
 #### TimescaleDB (TIMESERIES_TIMESCALE\_\*)
@@ -865,7 +865,7 @@ The `timescale` provider (`config.timeseries.timescale`), of `@appweaver/data`. 
 `seriesOptions` of a model.
 
 | Property                              | Type      | Default | Description                                                                                                                                                                                     |
-|---------------------------------------|-----------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TIMESERIES_TIMESCALE_CHUNK_INTERVAL` | duration  | `'7d'`  | Time range of a chunk of the hypertables, milliseconds or a duration string of whole seconds (`'7d'`), overridden by the `seriesOptions.chunkInterval` of a model.                              |
 | `TIMESERIES_TIMESCALE_COMPRESS_AFTER` | duration? | -       | Age from which the chunks are compressed, milliseconds or a duration string of whole seconds (`'30d'`), overridden by the `seriesOptions.compressAfter` of a model, none compressed when unset. |
 | `TIMESERIES_TIMESCALE_RETENTION`      | duration? | -       | Age from which the chunks are dropped, milliseconds or a duration string of whole seconds (`'365d'`), overridden by the `seriesOptions.retention` of a model, every point kept when unset.      |
@@ -877,7 +877,7 @@ How the spatial fields of the models are queried, of `@appweaver/data`, see [spa
 provider changes the generated schema.
 
 | Property                 | Type     | Default  | Description                                                                                                                                                                                   |
-|--------------------------|----------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------ | -------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SPATIAL_PROVIDER`       | enum     | `'auto'` | How `_near`, `_within` and `_intersects` are matched: `auto` (`postgis` on PostgreSQL, `database` otherwise), `postgis` (PostgreSQL with PostGIS) or `database` (every database).             |
 | `SPATIAL_MAX_CANDIDATES` | integer  | `10000`  | Maximum number of records a `_near`, `_within` or `_intersects` filter matches, at most `2000` on SQL Server.                                                                                 |
 | `SPATIAL_MAX_VERTICES`   | integer  | `10000`  | Maximum number of positions of a geometry, written or given to a spatial filter.                                                                                                              |
@@ -890,7 +890,7 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 `AUDIT_RETENTION`.
 
 | Property                  | Type      | Default     | Description                                                                                                                                                     |
-|---------------------------|-----------|-------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------- | --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AUDIT_ENABLED`           | boolean   | `false`     | Record the requests and the changes of the records.                                                                                                             |
 | `AUDIT_RETENTION`         | duration  | `'90d'`     | How long the entries are kept, milliseconds or a duration string (`'90d'`), overridden by the `retention` of a category, `0` to keep them all.                  |
 | `AUDIT_FLUSH_INTERVAL`    | duration  | `'1s'`      | How often the buffered entries are written to the database, milliseconds or a duration string.                                                                  |
@@ -921,7 +921,7 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 ### Job queue (QUEUE\_\*)
 
 | Property                     | Type      | Default   | Description                                                                                                                                                                              |
-|------------------------------|-----------|-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `QUEUE_KEEP_COMPLETED_COUNT` | integer   | `0`       | Number of completed jobs to retain in the queue.                                                                                                                                         |
 | `QUEUE_KEEP_COMPLETED`       | duration? | -         | How long the completed jobs are kept, milliseconds or a duration string (`'1h'`). Unlimited when unset.                                                                                  |
 | `QUEUE_KEEP_FAILED_COUNT`    | integer   | `50`      | Number of failed jobs to retain in the queue.                                                                                                                                            |
@@ -940,14 +940,14 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 ### Scheduler (SCHEDULER\_\*)
 
 | Property                   | Type    | Default  | Description                                                                               |
-|----------------------------|---------|----------|-------------------------------------------------------------------------------------------|
+| -------------------------- | ------- | -------- | ----------------------------------------------------------------------------------------- |
 | `SCHEDULER_AUTO_START_JOB` | boolean | `true`   | Auto-start scheduled jobs on application startup.                                         |
 | `SCHEDULER_PROVIDER`       | string  | `'auto'` | `auto` (`cron` with `@appweaver/cron`, otherwise none), `cron`, `none`, or a module path. |
 
 ### Events (EVENTS\_\*)
 
 | Property               | Type    | Default  | Description                             |
-|------------------------|---------|----------|-----------------------------------------|
+| ---------------------- | ------- | -------- | --------------------------------------- |
 | `EVENTS_MAX_LISTENERS` | integer | `20`     | Maximum event listeners per event type. |
 | `EVENTS_PROVIDER`      | string  | `'auto'` | `auto` or `node`, or a module path.     |
 
@@ -956,7 +956,7 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 The publish/subscribe of the messages every instance receives, i.e. the events of the realtime connections.
 
 | Property                      | Type   | Default        | Description                                                                                                |
-|-------------------------------|--------|----------------|------------------------------------------------------------------------------------------------------------|
+| ----------------------------- | ------ | -------------- | ---------------------------------------------------------------------------------------------------------- |
 | `PUBSUB_PROVIDER`             | string | `'auto'`       | `auto` (`redis` with `@appweaver/redis`, otherwise `memory`), `memory`, `redis`, `none`, or a module path. |
 | `PUBSUB_REDIS_CHANNEL_PREFIX` | string | `'appweaver:'` | Prefix of the Redis channels the messages are published to, on the server of `MEMORY_REDIS_URL`. (redis)   |
 
@@ -965,7 +965,7 @@ The publish/subscribe of the messages every instance receives, i.e. the events o
 The realtime connections of `@appweaver/realtime` ([realtime.md](./realtime.md)).
 
 | Property                                    | Type     | Default       | Description                                                                                                                                                                                                                |
-|---------------------------------------------|----------|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `REALTIME_ENABLED`                          | boolean  | `true`        | Enable the realtime routes: the tickets, the event streams, the WebSocket and the actions.                                                                                                                                 |
 | `REALTIME_ROUTE_PREFIX`                     | string   | `'/realtime'` | Prefix of the realtime routes, under the API prefix.                                                                                                                                                                       |
 | `REALTIME_SSE_ENABLED`                      | boolean  | `true`        | Enable the Server-Sent Events transport (`GET <prefix>/events`).                                                                                                                                                           |
@@ -996,7 +996,7 @@ The realtime connections of `@appweaver/realtime` ([realtime.md](./realtime.md))
 The MCP server of `@appweaver/mcp` ([mcp.md](./mcp.md)).
 
 | Property                      | Type     | Default             | Description                                                                                                                                         |
-|-------------------------------|----------|---------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------- | -------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MCP_ENABLED`                 | boolean  | `true`              | Enable the MCP endpoint.                                                                                                                            |
 | `MCP_ROUTE_PREFIX`            | string   | `'/mcp'`            | Path of the MCP endpoint, at the root (`'/api/mcp'` under the API).                                                                                 |
 | `MCP_AUTH`                    | string[] | `['jwt', 'apiKey']` | The authentication strategies of the endpoint.                                                                                                      |
@@ -1026,7 +1026,7 @@ the code calls the models by. A model reference is `<endpoint>:<model>` (`local:
 endpoint answering without a server.
 
 | Property                     | Type     | Default  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|------------------------------|----------|----------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AI_ENDPOINTS`               | record   | `{}`     | The endpoints by name, each with `preset` (`openai`, `openrouter`, `ollama`, `lmstudio`, `vllm`, `llamacpp`, `litellm`, `groq`, `together`, `fireworks`, `deepseek`, `mistral`, `xai`, `gemini`, `huggingface`, `mock`), `driver`, `baseUrl`, `apiKey`, `headers` (`Name: value`), `capabilities`, `timeout` and `maxRetries`. Each property is also its own variable, `AI_ENDPOINTS_<NAME>_<PROPERTY>` (`AI_ENDPOINTS_OPENROUTER_API_KEY`). |
 | `AI_DEFAULT_MODEL`           | string?  | -        | The model of a call naming none, a model reference or an alias.                                                                                                                                                                                                                                                                                                                                                                              |
 | `AI_DEFAULT_EMBEDDING_MODEL` | string?  | -        | The embedding model of a call naming none, a model reference or an alias.                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1045,7 +1045,7 @@ endpoint answering without a server.
 ### Mailer (MAILER\_\*)
 
 | Property                | Type    | Default       | Description                                                                                                                                                                                                                                                               |
-|-------------------------|---------|---------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------- | ------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MAILER_SENDER_NAME`    | string? | -             | Display name of the default sender of the emails, which send from the bare address without one.                                                                                                                                                                           |
 | `MAILER_SENDER_ADDRESS` | string? | -             | Address of the default sender of the emails, required by an enabled mailer, which fails to start without it.                                                                                                                                                              |
 | `MAILER_PROVIDER`       | string  | `'auto'`      | `auto` (`smtp` with `@appweaver/nodemailer`, otherwise none), `smtp`, `json` (logs the emails, for development and tests), `none`, or a module path. Without a mailer the email features (email verification, password reset, the `email` 2FA method) respond with `501`. |
@@ -1060,7 +1060,7 @@ endpoint answering without a server.
 The messages are sent through the `sms` queue, see [sms](./sms.md).
 
 | Property                           | Type     | Default                                          | Description                                                                                                                                                                                                                       |
-|------------------------------------|----------|--------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------- | -------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SMS_SENDER`                       | string?  | -                                                | Default sender of the text messages, a phone number in the E.164 format or an alphanumeric sender ID.                                                                                                                             |
 | `SMS_PROVIDER`                     | string   | `'auto'`                                         | `auto` (`twilio` with `@appweaver/twilio`, otherwise none), `twilio`, `json` (logs the messages, for development and tests), `none`, or a module path. Without one the SMS 2FA method and the phone verification are unavailable. |
 | `SMS_TWILIO_ACCOUNT_SID`           | string?  | -                                                | Twilio account SID, required by the `twilio` provider.                                                                                                                                                                            |
@@ -1078,7 +1078,7 @@ of a gateway is stored with every record it creates and ends the URL of its webh
 (`/payments/webhooks/<gateway>`), so it is never renamed once it took a payment.
 
 | Property                         | Type     | Default                | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-|----------------------------------|----------|------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------- | -------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PAYMENTS_GATEWAYS`              | record   | `{}`                   | The gateways by name, each with `driver` (default: the name of the gateway, so a gateway named `stripe` needs none), `secretKey`, `publicKey`, `webhookSecret`, `apiVersion`, `apiUrl`, `countries` (ISO 3166-1 alpha-2 codes whose payments the gateway takes), `currencies` (ISO 4217 codes it takes when no country selects a gateway), `timeout` and `maxRetries`. Each property is also its own variable, `PAYMENTS_GATEWAYS_<NAME>_<PROPERTY>` (`PAYMENTS_GATEWAYS_STRIPE_SECRET_KEY`). The `fake` gateway is built in, outside of production. |
 | `PAYMENTS_DEFAULT_GATEWAY`       | string?  | the only gateway       | The gateway of a call naming none whose country and currency select none. Required with several gateways; without any, `fake` outside of production.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `PAYMENTS_CURRENCY`              | string   | `'USD'`                | The currency of a payment setting none, an ISO 4217 code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -1097,7 +1097,7 @@ of a gateway is stored with every record it creates and ends the URL of its webh
 #### Webhooks (PAYMENTS_WEBHOOKS\_\*)
 
 | Property                          | Type     | Default | Description                                                                                                                      |
-|-----------------------------------|----------|---------|----------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `PAYMENTS_WEBHOOKS_TOLERANCE`     | duration | `'5m'`  | How old the signature of a webhook may be, against the replay of a captured one, milliseconds or a duration string.              |
 | `PAYMENTS_WEBHOOKS_BODY_MAX_SIZE` | size     | `'1MB'` | The maximum size of the body of a webhook, bytes or a size string.                                                               |
 | `PAYMENTS_WEBHOOKS_REFETCH`       | boolean  | `true`  | Read the object of an event from its gateway before applying it, so the events delivered out of order cannot move a record back. |
@@ -1107,14 +1107,14 @@ of a gateway is stored with every record it creates and ends the URL of its webh
 #### Routes (PAYMENTS_ROUTES\_\*)
 
 | Property                      | Type     | Default     | Description                                                                                                                                                                                                                                             |
-|-------------------------------|----------|-------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PAYMENTS_ROUTES_ENABLED`     | boolean  | `false`     | Register the routes of the payments: the records of the user, saving a payment method, subscribing to a plan, the billing portal, and the capture, cancellation and refund of the admin roles. The webhook and return routes are registered without it. |
 | `PAYMENTS_ROUTES_ADMIN_ROLES` | string[] | `['Admin']` | The roles reading the payment records of every user, and capturing, canceling and refunding the payments.                                                                                                                                               |
 
 #### Subscriptions (PAYMENTS_SUBSCRIPTIONS\_\*)
 
 | Property                              | Type     | Default | Description                                                                                                                                                                                                                                                                                                                                             |
-|---------------------------------------|----------|---------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PAYMENTS_SUBSCRIPTIONS_ENABLED`      | boolean  | `true`  | Enable the recurring payments. `false` for one-time payments only: the `PaymentPlan`, `PaymentSubscription` and `PaymentInvoice` models get no tables, the `SubscriptionsService` fails with `PAYMENT_SUBSCRIPTIONS_DISABLED`, the routes of the subscriptions are not registered and the webhook events of the subscriptions and invoices are ignored. |
 | `PAYMENTS_SUBSCRIPTIONS_GRACE_PERIOD` | duration | `'3d'`  | How long a subscription whose renewal failed still counts as active for `isActive`, while the gateway retries the payment.                                                                                                                                                                                                                              |
 | `PAYMENTS_SUBSCRIPTIONS_PRORATE`      | boolean  | `true`  | Charge or credit the difference of a plan change for the rest of the period.                                                                                                                                                                                                                                                                            |
@@ -1125,7 +1125,7 @@ Sent to the customer of the payment with a mailer, from the templates and the tr
 replaced by the one of the application with the same name.
 
 | Property                                | Type    | Default | Description                                                                                                            |
-|-----------------------------------------|---------|---------|------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `PAYMENTS_EMAILS_ENABLED`               | boolean | `true`  | Send the emails of the payments. Nothing is sent without a mailer or an email address of the customer.                 |
 | `PAYMENTS_EMAILS_RECEIPT`               | boolean | `true`  | Send the receipt of a paid payment (`emails/payment-receipt`).                                                         |
 | `PAYMENTS_EMAILS_FAILED`                | boolean | `true`  | Tell the customer a payment failed (`emails/payment-failed`).                                                          |
@@ -1141,7 +1141,7 @@ networks by their names, each a chain reached through its RPC nodes by a driver 
 for every EVM chain). The name of a network is stored with every record, so it is never renamed once it was used.
 
 | Property                           | Type     | Default          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|------------------------------------|----------|------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------- | -------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BLOCKCHAIN_NETWORKS`              | record   | `{}`             | The networks by name, each with `driver` (default `ethereum`), `chain` (the chain as its driver names it, i.e. `mainnet`, `sepolia`, `polygon`, `arbitrum`, `optimism`, `base`, `bsc`; default: the name of the network), `chainId` (of a chain the driver does not know, with its `rpcUrls`), `rpcUrls` (a secret; default: the public nodes of the chain, which are rate limited), `currency`, `decimals`, `confirmations`, `pollingInterval`, `timeout`, `maxRetries` and `explorerUrl`. Each property is also its own variable, `BLOCKCHAIN_NETWORKS_<NAME>_<PROPERTY>` (`BLOCKCHAIN_NETWORKS_MAINNET_RPC_URLS`). The `mock` network is built in, outside of production. |
 | `BLOCKCHAIN_DEFAULT_NETWORK`       | string?  | the only network | The network of a call naming none. Required with several networks; without any, `mock` outside of production.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `BLOCKCHAIN_WALLETS`               | record   | `{}`             | The wallets the application signs and sends with, by name, each with one of `privateKey`, `mnemonic` (with `accountIndex`, default `0`) and `signer` (the name of a signer of `registerWalletSigner`), and `maxAmount` (the most of the native currency a transaction may send, in whole units, i.e. `0.5`). The keys are secrets, set in the environment: `BLOCKCHAIN_WALLETS_<NAME>_<PROPERTY>` (`BLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY`). The `mock` wallet is built in, outside of production.                                                                                                                                                                         |
@@ -1160,7 +1160,7 @@ for every EVM chain). The name of a network is stored with every record, so it i
 The transactions the application sends, stored and followed with `@appweaver/data`.
 
 | Property                                     | Type     | Default | Description                                                                                                                                                                                                                           |
-|----------------------------------------------|----------|---------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BLOCKCHAIN_TRANSACTIONS_ENABLED`            | boolean  | `true`  | Store the sent transactions as `BlockchainTransaction` records and follow them until they are final, telling the handlers of `onBlockchainTransaction`. `false`: the model gets no table, the transactions are sent without a record. |
 | `BLOCKCHAIN_TRANSACTIONS_MONITOR_INTERVAL`   | duration | `'15s'` | How often the stored transactions that are not final are read from their network again.                                                                                                                                               |
 | `BLOCKCHAIN_TRANSACTIONS_DROP_AFTER`         | duration | `'1h'`  | How long a sent transaction no node knows may stay unconfirmed before it is marked as `dropped`.                                                                                                                                      |
@@ -1172,7 +1172,7 @@ The transactions the application sends, stored and followed with `@appweaver/dat
 The contract events of the listeners of `onContractEvent`, with `@appweaver/data`.
 
 | Property                             | Type     | Default | Description                                                                                                                                                                                          |
-|--------------------------------------|----------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------ | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BLOCKCHAIN_EVENTS_ENABLED`          | boolean  | `true`  | Read the events of the listeners, stored as `BlockchainEvent` records with the `BlockchainCursor` of every listener. `false`: the models get no tables, and a registered listener fails the startup. |
 | `BLOCKCHAIN_EVENTS_POLLING_INTERVAL` | duration | `'15s'` | How often the new blocks are read for the events of the listeners.                                                                                                                                   |
 | `BLOCKCHAIN_EVENTS_BLOCK_RANGE`      | integer  | `1000`  | The most blocks a request reads the events of, as the nodes limit the range of a query. Lower it for a provider with a smaller limit.                                                                |
@@ -1185,7 +1185,7 @@ The sign-in with a wallet (Sign-In with Ethereum, EIP-4361), with `@appweaver/we
 [blockchain](./blockchain.md#wallet-sign-in).
 
 | Property                               | Type     | Default                       | Description                                                                                                                                                                                                                                            |
-|----------------------------------------|----------|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------------- | -------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `BLOCKCHAIN_AUTH_ENABLED`              | boolean  | `false`                       | Register the routes of the wallet sign-in under `<security.routePrefix>/wallet`, and keep the `ConnectedAccount` table the wallets of the users are stored in (run `weaver generate` and a migration after enabling it).                               |
 | `BLOCKCHAIN_AUTH_NETWORKS`             | string[] | `[]`                          | The networks a wallet may sign in on, the chain ID of a message being the one of one of them. Empty: the default network.                                                                                                                              |
 | `BLOCKCHAIN_AUTH_ORIGINS`              | string[] | `[]`                          | The origins of the websites the users sign in on, i.e. `https://app.example.com`: a message must be signed for the host of one of them, with a URI of that origin, and a request of a browser must come from one. Empty: the origin of `APP_HOSTNAME`. |
@@ -1201,7 +1201,7 @@ The OpenTelemetry instrumentation of the framework, and the SDK of `@appweaver/o
 [telemetry](./telemetry.md). The keys of the first table belong to the framework, the others to the module.
 
 | Property                                | Type     | Default      | Description                                                                                                                         |
-|-----------------------------------------|----------|--------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------- | -------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `TELEMETRY_ENABLED`                     | boolean  | `true`       | Enable the instrumentation, the log correlation and the SDK. Nothing is recorded until an SDK is registered.                        |
 | `TELEMETRY_LOG_CORRELATION`             | boolean  | `true`       | Add the `trace_id`, `span_id` and `trace_flags` of the active span to every log record.                                             |
 | `TELEMETRY_CLIENT_TRACE_CONTEXT`        | enum     | `'continue'` | What the `traceparent` of a client request or realtime action does: `continue` its trace, `link` a new trace to it, or `ignore` it. |
@@ -1225,7 +1225,7 @@ The OpenTelemetry instrumentation of the framework, and the SDK of `@appweaver/o
 With `@appweaver/opentelemetry`:
 
 | Property                           | Type     | Default           | Description                                                                                                                                         |
-|------------------------------------|----------|-------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| ---------------------------------- | -------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TELEMETRY_SERVICE_NAME`           | string?  | `APP_NAME`        | Name of the service in the telemetry. The `OTEL_SERVICE_NAME` environment variable is used before `APP_NAME`.                                       |
 | `TELEMETRY_SERVICE_VERSION`        | string?  | `APP_VERSION`     | Version of the service in the telemetry.                                                                                                            |
 | `TELEMETRY_RESOURCE_ATTRIBUTES`    | string[] | `[]`              | Resource attributes as `name=value` entries, added to the ones of `OTEL_RESOURCE_ATTRIBUTES`.                                                       |
@@ -1248,7 +1248,7 @@ With `@appweaver/opentelemetry`:
 ### Template (TEMPLATE\_\*)
 
 | Property                        | Type    | Default         | Description                                                                                                 |
-|---------------------------------|---------|-----------------|-------------------------------------------------------------------------------------------------------------|
+| ------------------------------- | ------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
 | `TEMPLATE_PATH`                 | string  | `'./templates'` | Directory of the template files (emails, pages, exports), see [templates](./templates.md).                  |
 | `TEMPLATE_CACHE`                | boolean | `true`          | Keep the loaded templates in memory. Disable it to reload the changed files on every render.                |
 | `TEMPLATE_PREVIEW_ENABLED`      | boolean | `false`         | Enable the route previewing a template rendered with the data of its query parameters.                      |
@@ -1259,14 +1259,14 @@ With `@appweaver/opentelemetry`:
 ### Locale (LOCALE\_\*)
 
 | Property         | Type   | Default       | Description                                                                        |
-|------------------|--------|---------------|------------------------------------------------------------------------------------|
+| ---------------- | ------ | ------------- | ---------------------------------------------------------------------------------- |
 | `LOCALE_DEFAULT` | string | `'en'`        | The locale used when none is given to a translation or a template render.          |
 | `LOCALE_PATH`    | string | `'./locales'` | Directory of the translation files, a nested JSON file per locale, i.e. `de.json`. |
 
 ### System (SYSTEM\_\*)
 
 | Property                        | Type    | Default                | Description                                       |
-|---------------------------------|---------|------------------------|---------------------------------------------------|
+| ------------------------------- | ------- | ---------------------- | ------------------------------------------------- |
 | `SYSTEM_ADMIN_INITIAL_EMAIL`    | string  | `'admin@appweaver.co'` | Initial admin account email created on first run. |
 | `SYSTEM_ADMIN_INITIAL_PASSWORD` | string? | -                      | Initial admin account password.                   |
 
@@ -1275,7 +1275,7 @@ With `@appweaver/opentelemetry`:
 ## Configuration files summary
 
 | File                    | Purpose                                                                         |
-|-------------------------|---------------------------------------------------------------------------------|
+| ----------------------- | ------------------------------------------------------------------------------- |
 | `appweaver.json`        | Global configuration (`config`) and the overrides of each env (`environments`)  |
 | `appweaver.{env}.json`  | Optional environment-specific overrides, loaded over the `environments` section |
 | `appweaver.schema.json` | The JSON Schema of the enabled modules' sections, from `weaver generate`        |

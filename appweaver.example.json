@@ -30,7 +30,7 @@
       "staticMaxAge": "30d",
       "requestTimeout": 60000,
       "transferTimeout": 3600000,
-      "trustProxy": true,
+      "trustProxy": false,
       "requestLoggingEnabled": false,
       "errorDatabaseMessageEnabled": false,
       "errorResponseMaxCount": 20,

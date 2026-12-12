@@ -10,12 +10,12 @@ features are configurable and can be enabled/disabled independently.
 
 Appweaver supports five authentication methods that can be used independently or combined:
 
-| Method       | Config flag                | Header/mechanism                     |
-|--------------|----------------------------|--------------------------------------|
-| JWT (Bearer) | Always enabled             | `Authorization: Bearer <token>`      |
-| HTTP Basic   | `SECURITY_BASIC_ENABLED`   | `Authorization: Basic <base64>`      |
-| API Key      | `SECURITY_API_KEY_ENABLED` | `x-api-key: <id><delimiter><secret>` |
-| OAuth2       | Per-provider flags         | Browser redirect flow                |
+| Method       | Config flag                                         | Header/mechanism                                                                                  |
+| ------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| JWT (Bearer) | Always enabled                                      | `Authorization: Bearer <token>`                                                                   |
+| HTTP Basic   | `SECURITY_BASIC_ENABLED`                            | `Authorization: Basic <base64>`                                                                   |
+| API Key      | `SECURITY_API_KEY_ENABLED`                          | `x-api-key: <id><delimiter><secret>`                                                              |
+| OAuth2       | Per-provider flags                                  | Browser redirect flow                                                                             |
 | Wallet       | `BLOCKCHAIN_AUTH_ENABLED` (`@appweaver/blockchain`) | A sign-in message signed by a blockchain wallet (EIP-4361), see [wallet sign-in](#wallet-sign-in) |
 
 When multiple methods are enabled, the authentication middleware tries each in order. A request is authenticated if any
@@ -87,7 +87,7 @@ second, is refused.
 ### Token types and scopes
 
 | Scope       | Purpose               | Access                                                                                    |
-|-------------|-----------------------|-------------------------------------------------------------------------------------------|
+| ----------- | --------------------- | ----------------------------------------------------------------------------------------- |
 | `Auth`      | Full API access       | All routes except `/refresh`, `/two-factor/challenge`, `/two-factor/verify`               |
 | `Refresh`   | Token renewal only    | Only `POST /auth/refresh`                                                                 |
 | `TwoFactor` | 2FA verification only | Only `POST /auth/account/two-factor/challenge` and `POST /auth/account/two-factor/verify` |
@@ -124,7 +124,7 @@ The auth routes are at `security.routePrefix` (`/auth`) and the account routes a
 `POST /auth/login` and `{ username, password }`, not `/api/auth/login`.
 
 | Method | Path                    | Auth                | Description                                                                                                 |
-|--------|-------------------------|---------------------|-------------------------------------------------------------------------------------------------------------|
+| ------ | ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `POST` | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |
 | `POST` | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window.                                   |
 | `POST` | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
@@ -138,8 +138,10 @@ store fails (Redis down), they answer `503` `MEMORY_UNAVAILABLE` instead of lett
 of an IP address per minute (`LOGIN_RATE_LIMIT`) in the `Memory` provider, shared by every route signing a user in with
 a password, the password form of the MCP clients included ([mcp.md](./mcp.md#password-sign-in)), so a second way in
 never doubles the guesses. It fails the same way while the store fails, and counts nothing without `rateLimit.enabled`
-or for an address of `rateLimit.allowList`. A route of the application signing a user in with a password calls it before
-`AuthService.login`:
+or for an address of `rateLimit.allowList`. The address is the one of the connection unless `server.trustProxy` names
+the proxies in front of the server (their IPs or CIDR ranges, or a number of hops), whose `X-Forwarded-For` then gives
+it; `true` lets a client choose its address, and escape the limits, unless the proxy replaces that header. A route of
+the application signing a user in with a password calls it before `AuthService.login`:
 
 ```ts
 await checkLoginRateLimit(request); // RATE_LIMITED (429) past the limit
@@ -212,7 +214,7 @@ Default delimiter is `AK`, so a key looks like: `42AKa1b2c3d4e5f6...`
 ### API key model
 
 | Field         | Type          | Description                                          |
-|---------------|---------------|------------------------------------------------------|
+| ------------- | ------------- | ---------------------------------------------------- |
 | `id`          | int           | Auto-generated ID.                                   |
 | `key`         | string        | Whole at creation only, then masked (`a1b2...e5f6`). |
 | `keyHash`     | string        | SHA256 hash of the key (stored, hidden from API).    |
@@ -349,7 +351,7 @@ Every provider is disabled by default and enabled with `SECURITY_OAUTH2_<NAME>_E
 with the provider.
 
 | `<name>`    | Scopes                                    | User info source                            |
-|-------------|-------------------------------------------|---------------------------------------------|
+| ----------- | ----------------------------------------- | ------------------------------------------- |
 | `google`    | `profile`, `email`                        | `googleapis.com/oauth2/v2/userinfo`         |
 | `facebook`  | `public_profile`, `email`                 | `graph.facebook.com/me`                     |
 | `x`         | `users.read`, `tweet.read`                | `api.x.com/2/users/me`                      |
@@ -406,7 +408,7 @@ the provider verified the address (`UserInfo.emailVerified`), or the provider ac
 otherwise the callback fails with `403 OAUTH2_EMAIL_UNVERIFIED`. The providers report it as follows:
 
 | Provider                | `emailVerified`                                                        |
-|-------------------------|------------------------------------------------------------------------|
+| ----------------------- | ---------------------------------------------------------------------- |
 | Google                  | `verified_email` (v2 user info) or `email_verified` (OpenID Connect)   |
 | Apple, LinkedIn, custom | the `email_verified` claim (`true` or `"true"`), unverified without it |
 | GitLab                  | `confirmed_at` of the user                                             |
@@ -573,7 +575,7 @@ the nonce, and the signature proves the ownership of the address. The config, th
 side are in [blockchain](./blockchain.md#wallet-sign-in).
 
 | Method   | Path                          | Auth   | Description                                                                                                                             |
-|----------|-------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| -------- | ----------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST`   | `/auth/wallet/challenge`      | Public | Issues the nonce and, for an address, the message to sign. Rate limited: 30/window, secure.                                             |
 | `POST`   | `/auth/wallet/login`          | Public | Signs in with the signed message, returning the tokens, with the bot checks of `/auth/login`. Rate limited: 12/window, secure.          |
 | `POST`   | `/auth/wallet/link/challenge` | JWT    | Issues the nonce linking a wallet to the current user. Rate limited: 30/window, secure.                                                 |
@@ -712,7 +714,7 @@ When enabled, 2FA adds a second verification step to a sign-in, by a password or
 three methods, each one once:
 
 | Method  | The code                                                                                          | Available with                                  |
-|---------|---------------------------------------------------------------------------------------------------|-------------------------------------------------|
+| ------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `Email` | Sent by email (`emails/two-factor-code` template), to a verified email address                    | A mailer (`@appweaver/nodemailer`, or `json`)   |
 | `Sms`   | Sent by SMS (`sms.twoFactorCode` translation), to a verified phone number                         | An SMS sender (`@appweaver/twilio`, or `json`)  |
 | `Totp`  | Generated by an authenticator app (TOTP of RFC 6238, Google Authenticator, Authy, 1Password, ...) | `security.account.twoFactor.totp.encryptionKey` |
@@ -879,12 +881,12 @@ default) a new device token replaces the one sent, so a stolen copy stops workin
 client stores the last one. The new token keeps the expiration of the device (`deviceTokenExpiresIn` is what is left of
 it), so rotating never extends the trust, and of concurrent sign-ins with the same token only one replaces it. An unknown, expired or foreign token is ignored: the sign-in asks for 2FA as usual.
 
-| Key                                   | Default | Meaning                                                        |
-|---------------------------------------|---------|----------------------------------------------------------------|
-| `rememberDevice.enabled`              | `false` | Issue and accept the device tokens                             |
-| `rememberDevice.ttl`                  | `30d`   | How long a device stays trusted                                |
-| `rememberDevice.maxDevices`           | `10`    | The most devices of a user, the oldest forgotten beyond it     |
-| `rememberDevice.rotate`               | `true`  | Replace the token on every sign-in it skips 2FA for            |
+| Key                         | Default | Meaning                                                    |
+| --------------------------- | ------- | ---------------------------------------------------------- |
+| `rememberDevice.enabled`    | `false` | Issue and accept the device tokens                         |
+| `rememberDevice.ttl`        | `30d`   | How long a device stays trusted                            |
+| `rememberDevice.maxDevices` | `10`    | The most devices of a user, the oldest forgotten beyond it |
+| `rememberDevice.rotate`     | `true`  | Replace the token on every sign-in it skips 2FA for        |
 
 Only the SHA-256 of a token is stored, in the `TrustedDevice` framework model (with the 2FA models, kept by
 `database.keepTables: ['TwoFactorMethod']`), with the user agent of the sign-in as its label. A logout keeps the
@@ -925,7 +927,7 @@ the user, enabled again for the new number. The routes are registered only with 
 ### 2FA routes
 
 | Method   | Path                                       | Auth             | Rate limit | Description                                        |
-|----------|--------------------------------------------|------------------|------------|----------------------------------------------------|
+| -------- | ------------------------------------------ | ---------------- | ---------- | -------------------------------------------------- |
 | `POST`   | `/auth/account/two-factor/challenge`       | JWT (twoFactor)  | 10/15min   | Send a 2FA challenge by a method.                  |
 | `POST`   | `/auth/account/two-factor/verify`          | JWT (twoFactor)  | 12/window  | Verify a code, returns the OTT for token exchange. |
 | `GET`    | `/auth/account/two-factor/methods`         | JWT (auth scope) | -          | List the enabled and the available methods.        |
@@ -1078,7 +1080,7 @@ described in [mailer.md](./mailer.md#account-emails).
 ### Email verification
 
 | Method | Path                                  | Auth   | Description                                                                                                                      |
-|--------|---------------------------------------|--------|----------------------------------------------------------------------------------------------------------------------------------|
+| ------ | ------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `POST` | `/auth/account/send-verify-email`     | JWT    | Send verification email. Takes `redirectToUrl` and optional `verificationType` (`'auto'` or `'manual'`). Rate limited: 10/15min. |
 | `POST` | `/auth/account/verify-email`          | Public | Verify email with token from body. Rate limited: 12/window.                                                                      |
 | `GET`  | `/auth/account/verify-email-redirect` | Public | Auto-verify and redirect. Token from query param. Redirects to `{redirectToUrl}?status=ok\|error&message=...`.                   |
@@ -1094,7 +1096,7 @@ A token verifies only the address it was sent to: once the user changed their em
 ### Password reset
 
 | Method | Path                                | Auth   | Bot check | Description                                                                           |
-|--------|-------------------------------------|--------|-----------|---------------------------------------------------------------------------------------|
+| ------ | ----------------------------------- | ------ | --------- | ------------------------------------------------------------------------------------- |
 | `POST` | `/auth/account/send-reset-password` | Public | Yes       | Send password reset email. Takes `email` and `redirectToUrl`. Rate limited: 10/15min. |
 | `POST` | `/auth/account/reset-password`      | Public | Yes       | Reset password with token and new password. Rate limited: 12/window.                  |
 
@@ -1122,14 +1124,14 @@ time-limited.
 
 ### Purposes
 
-| Purpose                 | TTL config                                          | Used for                              |
-|-------------------------|-----------------------------------------------------|---------------------------------------|
-| `Authentication`        | `SECURITY_EXCHANGE_TOKEN_TTL` (120s)                | OAuth2 token exchange, 2FA completion |
-| `EmailVerification`     | `SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL` (2h)      | Email verification links              |
-| `PasswordReset`         | `SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL` (30min) | Password reset links                  |
-| `TwoFactorVerification` | `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL` (5min)  | 2FA challenges                        |
-| `PhoneVerification`     | `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL` (10min)    | Phone verification codes              |
-| `OAuth2State`           | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | CSRF protection in OAuth2 flow        |
+| Purpose                 | TTL config                                          | Used for                                               |
+| ----------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+| `Authentication`        | `SECURITY_EXCHANGE_TOKEN_TTL` (120s)                | OAuth2 token exchange, 2FA completion                  |
+| `EmailVerification`     | `SECURITY_ACCOUNT_VERIFY_EMAIL_TOKEN_TTL` (2h)      | Email verification links                               |
+| `PasswordReset`         | `SECURITY_ACCOUNT_RESET_PASSWORD_TOKEN_TTL` (30min) | Password reset links                                   |
+| `TwoFactorVerification` | `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL` (5min)  | 2FA challenges                                         |
+| `PhoneVerification`     | `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL` (10min)    | Phone verification codes                               |
+| `OAuth2State`           | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | CSRF protection in OAuth2 flow                         |
 | `WalletSignIn`          | `BLOCKCHAIN_AUTH_NONCE_TTL` (5min)                  | Nonces of the wallet sign-in (`@appweaver/blockchain`) |
 
 ### Storage
@@ -1165,7 +1167,7 @@ The security module automatically adds the following fields to the user model. `
 `verifiedPhone` are never accepted as input of the resource routes:
 
 | Field           | Type             | Default | Description                                                         |
-|-----------------|------------------|---------|---------------------------------------------------------------------|
+| --------------- | ---------------- | ------- | ------------------------------------------------------------------- |
 | `email`         | string (unique)  | -       | User's email address.                                               |
 | `passwordHash`  | string? (hidden) | -       | Argon2id password hash (never exposed in API).                      |
 | `verifiedEmail` | boolean          | `false` | Whether the user's email is verified. Reset by an email change.     |
@@ -1198,7 +1200,7 @@ export default createAuthModel({
 **Relations:**
 
 | Relation                 | Type                    | Description                                                                      |
-|--------------------------|-------------------------|----------------------------------------------------------------------------------|
+| ------------------------ | ----------------------- | -------------------------------------------------------------------------------- |
 | `roles`                  | Role[]                  | Assigned roles with nested permissions (always included in output).              |
 | `apiKeys`                | ApiKey[]                | User's API keys (if API key auth is enabled).                                    |
 | `twoFactorMethods`       | TwoFactorMethod[]       | The 2FA methods (if 2FA is enabled), managed by the 2FA routes, never in output. |
@@ -1244,7 +1246,9 @@ import { registerPasswordCheck } from '@appweaver/data';
 
 registerPasswordCheck(async (password) => {
   const hash = createHash('sha1').update(password).digest('hex').toUpperCase();
-  const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`);
+  const response = await fetch(
+    `https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`
+  );
   const breached = (await response.text()).includes(`${hash.slice(5)}:`);
   return breached ? 'The password appeared in a data breach' : undefined;
 });
@@ -1262,7 +1266,7 @@ tokens across all devices. The `change-password` endpoint returns new tokens so 
 ## Rate limiting on security routes
 
 | Endpoint                                          | Limit             |
-|---------------------------------------------------|-------------------|
+| ------------------------------------------------- | ----------------- |
 | `POST /auth/login`                                | 12 per window     |
 | `POST /auth/refresh`                              | 12 per window     |
 | `POST /auth/change-password`                      | 12 per window     |

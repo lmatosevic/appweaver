@@ -37,6 +37,7 @@ import {
 } from './server-config';
 import { registerCompression } from './compression';
 import { registerCors } from './cors';
+import { trustProxyOption } from './trust-proxy';
 import { registerRequestId, requestIdOptions } from './request-id';
 import {
   registerRequestTimeout,
@@ -99,7 +100,7 @@ export function createServer(): Server {
       maxParamLength: 512,
       caseSensitive: false
     },
-    trustProxy: serverConfig.TRUST_PROXY,
+    trustProxy: trustProxyOption(serverConfig.TRUST_PROXY),
     bodyLimit: serverConfig.BODY_MAX_SIZE,
     logController: new LogController({
       disableRequestLogging: !serverConfig.REQUEST_LOGGING_ENABLED
