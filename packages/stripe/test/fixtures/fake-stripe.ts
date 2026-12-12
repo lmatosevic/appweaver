@@ -466,7 +466,12 @@ export class FakeStripe {
       receipt_url: `https://pay.stripe.test/receipts/${chargeId}`,
       balance_transaction: manual
         ? null
-        : { id: this.id('txn'), object: 'balance_transaction', fee: 59 }
+        : {
+            id: this.id('txn'),
+            object: 'balance_transaction',
+            currency: intent.currency,
+            fee: 59
+          }
     });
     Object.assign(intent, {
       status: manual ? 'requires_capture' : 'succeeded',

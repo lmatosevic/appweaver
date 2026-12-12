@@ -7,6 +7,7 @@ import {
   PaymentError
 } from '@appweaver/common';
 import {
+  currencyExponent,
   gatewayConfigKey,
   GatewayCheckout,
   GatewayCheckoutInput,
@@ -88,6 +89,14 @@ const PLAN_INTERVALS: Record<string, PlanInterval> = {
   month: 'month',
   year: 'year'
 };
+
+/**
+ * The decimals of the amounts Stripe takes and returns in the currencies where they are not the ISO 4217 minor units
+ * of the payments (`currencyExponent`), from the "zero-decimal currencies" and "special cases" of the Stripe
+ * documentation, which could not be checked again online when this was written: ISK and UGX have no decimals but are
+ * sent with two, always `00`, and MGA has two in ISO 4217 but none at Stripe.
+ */
+const STRIPE_EXPONENTS: Record<string, number> = { ISK: 2, UGX: 2, MGA: 0 };
 
 type Expandable = string | { id: string } | null | undefined;
 
@@ -185,7 +194,7 @@ export class StripeGateway extends PaymentGateway {
         return await this.toPayment(
           await this.client.paymentIntents.create(
             {
-              amount: input.amount,
+              amount: toStripeAmount(input.amount, input.currency),
               currency: input.currency.toLowerCase(),
               capture_method: input.captureMethod,
               customer: input.customerId,
@@ -248,7 +257,13 @@ export class StripeGateway extends PaymentGateway {
       this.toPayment(
         await this.client.paymentIntents.capture(
           paymentId,
-          { amount_to_capture: amount, expand: PAYMENT_EXPAND },
+          {
+            amount_to_capture:
+              amount === undefined
+                ? undefined
+                : toStripeAmount(amount, await this.currencyOf(paymentId)),
+            expand: PAYMENT_EXPAND
+          },
           { idempotencyKey }
         )
       )
@@ -271,7 +286,13 @@ export class StripeGateway extends PaymentGateway {
         await this.client.refunds.create(
           {
             payment_intent: input.paymentId,
-            amount: input.amount,
+            amount:
+              input.amount === undefined
+                ? undefined
+                : toStripeAmount(
+                    input.amount,
+                    input.currency ?? (await this.currencyOf(input.paymentId))
+                  ),
             metadata: {
               ...input.metadata,
               ...(input.reason ? { reason: input.reason.slice(0, 500) } : {})
@@ -302,11 +323,20 @@ export class StripeGateway extends PaymentGateway {
                     quantity: 1,
                     price_data: {
                       currency: (input.currency ?? 'usd').toLowerCase(),
-                      unit_amount: input.amount,
+                      unit_amount:
+                        input.amount === undefined
+                          ? undefined
+                          : toStripeAmount(
+                              input.amount,
+                              input.currency ?? 'usd'
+                            ),
                       product_data: { name: input.description ?? 'Payment' }
                     }
                   }
             ],
+            // The customer pays in the currency of the payment, the one of its record, its refunds and its ledger:
+            // a session localized by Adaptive Pricing (the dashboard setting when left out) is paid in another one
+            adaptive_pricing: { enabled: false },
             ...(subscription
               ? {
                   subscription_data: {
@@ -508,7 +538,7 @@ export class StripeGateway extends PaymentGateway {
         }
         prices.push({
           id: price.id,
-          amount: price.unit_amount,
+          amount: fromStripeAmount(price.unit_amount, price.currency),
           currency: price.currency.toUpperCase(),
           interval,
           intervalCount: recurring.interval_count,
@@ -691,13 +721,14 @@ export class StripeGateway extends PaymentGateway {
     const customerId = idOf(intent.customer);
     const transaction = charge?.balance_transaction;
 
+    const { currency } = intent;
     const payment: GatewayPayment = {
       id: intent.id,
       status,
-      amount: intent.amount,
-      currency: intent.currency.toUpperCase(),
-      amountCaptured: intent.amount_received,
-      amountRefunded: charge?.amount_refunded ?? 0,
+      amount: fromStripeAmount(intent.amount, currency),
+      currency: currency.toUpperCase(),
+      amountCaptured: fromStripeAmount(intent.amount_received, currency),
+      amountRefunded: fromStripeAmount(charge?.amount_refunded ?? 0, currency),
       livemode: intent.livemode,
       nextAction: paymentAction(intent, status),
       metadata: intent.metadata ?? {},
@@ -709,7 +740,7 @@ export class StripeGateway extends PaymentGateway {
       chargeId: idOf(intent.latest_charge),
       fee:
         transaction && typeof transaction === 'object'
-          ? transaction.fee
+          ? fromStripeAmount(transaction.fee, transaction.currency)
           : undefined,
       failureCode: failed ? (error?.decline_code ?? error?.code) : undefined,
       failureMessage: failed ? error?.message : undefined,
@@ -731,6 +762,11 @@ export class StripeGateway extends PaymentGateway {
       }
     }
     return payment;
+  }
+
+  /** Reads the currency of a PaymentIntent, which an amount sent about it is counted in. @internal */
+  private async currencyOf(paymentId: string): Promise<string> {
+    return (await this.client.paymentIntents.retrieve(paymentId)).currency;
   }
 
   /** Runs a call of the SDK, its errors turned into the ones of the payments. @internal */
@@ -793,6 +829,41 @@ function idOf(value: Expandable): string | undefined {
   return typeof value === 'string' ? value : (value?.id ?? undefined);
 }
 
+/** The power of ten between the ISO 4217 minor units of an amount and the ones of Stripe, i.e. `2` for ISK. */
+function stripeShift(currency: string): number {
+  const code = currency.toUpperCase();
+  return code in STRIPE_EXPONENTS
+    ? STRIPE_EXPONENTS[code] - currencyExponent(code)
+    : 0;
+}
+
+/**
+ * Converts an amount in the ISO 4217 minor units of the payments to the ones of Stripe.
+ *
+ * @throws {PaymentError} `PAYMENT_AMOUNT_INVALID` for an amount Stripe cannot count, i.e. MGA with a fractional part.
+ */
+function toStripeAmount(amount: number, currency: string): number {
+  const shift = stripeShift(currency);
+  if (shift >= 0) {
+    return amount * 10 ** shift;
+  }
+  if (amount % 10 ** -shift !== 0) {
+    const code = currency.toUpperCase();
+    throw new PaymentError(
+      ErrorCode.PaymentAmountInvalid,
+      `Stripe takes ${code} amounts without decimals, not ${amount / 10 ** currencyExponent(code)} ${code}`,
+      { amount, currency: code }
+    );
+  }
+  return amount / 10 ** -shift;
+}
+
+/** Converts an amount of Stripe to the ISO 4217 minor units of the payments. */
+function fromStripeAmount(amount: number, currency: string): number {
+  const shift = stripeShift(currency);
+  return shift >= 0 ? Math.round(amount / 10 ** shift) : amount * 10 ** -shift;
+}
+
 function toDate(seconds: number | null | undefined): Date | undefined {
   return seconds ? new Date(seconds * 1000) : undefined;
 }
@@ -850,7 +921,7 @@ function toRefund(refund: Stripe.Refund, paymentId: string): GatewayRefund {
   return {
     id: refund.id,
     paymentId,
-    amount: refund.amount,
+    amount: fromStripeAmount(refund.amount, refund.currency),
     currency: refund.currency.toUpperCase(),
     status: REFUND_STATUSES[refund.status ?? ''] ?? 'pending',
     reason: refund.metadata?.reason ?? refund.reason ?? undefined,
@@ -864,7 +935,7 @@ function toDispute(dispute: Stripe.Dispute): GatewayDispute | undefined {
     ? {
         id: dispute.id,
         paymentId,
-        amount: dispute.amount,
+        amount: fromStripeAmount(dispute.amount, dispute.currency),
         currency: dispute.currency.toUpperCase(),
         status: DISPUTE_STATUSES[dispute.status] ?? 'pending',
         reason: dispute.reason
@@ -929,8 +1000,8 @@ function toInvoice(invoice: Stripe.Invoice): GatewayInvoice {
     id: invoice.id,
     status: status ?? 'draft',
     customerId: idOf(invoice.customer) ?? '',
-    amountDue: invoice.amount_due,
-    amountPaid: invoice.amount_paid,
+    amountDue: fromStripeAmount(invoice.amount_due, invoice.currency),
+    amountPaid: fromStripeAmount(invoice.amount_paid, invoice.currency),
     currency: invoice.currency.toUpperCase(),
     attemptCount: invoice.attempt_count,
     livemode: invoice.livemode,

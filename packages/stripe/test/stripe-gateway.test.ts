@@ -560,7 +560,8 @@ describe('StripeGateway', () => {
           capture_method: 'manual',
           description: 'Order 7',
           metadata: { order: '7' }
-        }
+        },
+        adaptive_pricing: { enabled: 'false' }
       });
     });
 
@@ -597,6 +598,7 @@ describe('StripeGateway', () => {
 
       expect(trial).toMatchObject({
         mode: 'subscription',
+        adaptive_pricing: { enabled: 'false' },
         line_items: { 0: { price: 'price_1', quantity: '3' } },
         subscription_data: {
           metadata: { plan: 'pro' },
@@ -1530,6 +1532,145 @@ describe('StripeGateway', () => {
       expect(event).toMatchObject({
         type: 'charge.succeeded',
         data: { kind: 'ignored' }
+      });
+    });
+  });
+
+  describe('minor units', () => {
+    test('sends ISK and UGX with two decimals and reads them back without', async () => {
+      const { customer, card } = await withCard();
+
+      const payment = await pay({
+        amount: 5,
+        currency: 'ISK',
+        customerId: customer.id,
+        paymentMethodId: card
+      });
+      const sent = server.last('POST', '/payment_intents').body.amount;
+      const refund = await gateway.refundPayment({
+        paymentId: payment.id,
+        amount: 2,
+        currency: 'ISK',
+        idempotencyKey: 'refund-isk'
+      });
+      const refunded = server.last('POST', '/refunds').body.amount;
+
+      expect(sent).toBe('500');
+      expect(payment).toMatchObject({
+        amount: 5,
+        currency: 'ISK',
+        amountCaptured: 5,
+        fee: 1
+      });
+      expect(refunded).toBe('200');
+      expect(refund).toMatchObject({ amount: 2, currency: 'ISK' });
+      await expect(gateway.getPayment(payment.id)).resolves.toMatchObject({
+        amountRefunded: 2
+      });
+    });
+
+    test('reads the currency of a payment to capture or refund an amount of it', async () => {
+      const { customer, card } = await withCard();
+      const payment = await pay({
+        amount: 3000,
+        currency: 'UGX',
+        customerId: customer.id,
+        paymentMethodId: card,
+        captureMethod: 'manual'
+      });
+
+      const captured = await gateway.capturePayment(payment.id, 2000);
+      const capture = server.last('POST', '/capture').body.amount_to_capture;
+      await gateway.refundPayment({
+        paymentId: payment.id,
+        amount: 500,
+        idempotencyKey: 'refund-ugx'
+      });
+
+      expect(capture).toBe('200000');
+      expect(captured).toMatchObject({ amount: 3000, amountCaptured: 2000 });
+      expect(server.last('POST', '/refunds').body.amount).toBe('50000');
+    });
+
+    test('sends MGA without decimals, refusing an amount with some', async () => {
+      const payment = await pay({ amount: 1500, currency: 'MGA' });
+      const sent = server.last('POST', '/payment_intents').body.amount;
+      const requests = server.requests.length;
+
+      await expect(
+        pay({ amount: 1550, currency: 'MGA' })
+      ).rejects.toMatchObject({
+        code: 'PAYMENT_AMOUNT_INVALID',
+        message: 'Stripe takes MGA amounts without decimals, not 15.5 MGA',
+        details: { amount: 1550, currency: 'MGA' }
+      });
+      expect(sent).toBe('15');
+      expect(payment).toMatchObject({ amount: 1500, currency: 'MGA' });
+      expect(server.requests).toHaveLength(requests);
+    });
+
+    test('sends the price of a checkout page in the units of Stripe', async () => {
+      await gateway.createCheckout({
+        mode: 'payment',
+        successUrl: 'https://app.test/success',
+        cancelUrl: 'https://app.test/cancel',
+        idempotencyKey: 'checkout-isk',
+        amount: 990,
+        currency: 'ISK'
+      });
+
+      expect(
+        server.last('POST', '/checkout/sessions').body.line_items[0].price_data
+          .unit_amount
+      ).toBe('99000');
+    });
+
+    test('sends no price of a checkout page without an amount', async () => {
+      await gateway.createCheckout({
+        mode: 'payment',
+        successUrl: 'https://app.test/success',
+        cancelUrl: 'https://app.test/cancel',
+        idempotencyKey: 'checkout-none',
+        currency: 'ISK'
+      });
+
+      expect(
+        server.last('POST', '/checkout/sessions').body.line_items[0].price_data
+      ).toEqual({ currency: 'isk', product_data: { name: 'Payment' } });
+    });
+
+    test('reads the prices, the invoices and the disputes in the ISO units', async () => {
+      server.addPrice({ id: 'price_isk', currency: 'isk', unit_amount: 99000 });
+      const invoice = await receive('invoice.paid', {
+        id: 'in_1',
+        object: 'invoice',
+        status: 'paid',
+        customer: 'cus_1',
+        amount_due: 25,
+        amount_paid: 25,
+        currency: 'mga',
+        attempt_count: 1,
+        livemode: false
+      });
+      const dispute = await receive('charge.dispute.created', {
+        id: 'dp_1',
+        object: 'dispute',
+        amount: 300000,
+        currency: 'ugx',
+        status: 'needs_response',
+        payment_intent: 'pi_1'
+      });
+
+      await expect(gateway.listPrices()).resolves.toMatchObject([
+        { id: 'price_isk', amount: 990, currency: 'ISK' }
+      ]);
+      expect(invoice.data).toMatchObject({
+        kind: 'invoice',
+        invoice: { amountDue: 2500, amountPaid: 2500, currency: 'MGA' }
+      });
+      expect(dispute.data).toMatchObject({
+        kind: 'dispute',
+        dispute: { amount: 3000, currency: 'UGX' }
       });
     });
   });
