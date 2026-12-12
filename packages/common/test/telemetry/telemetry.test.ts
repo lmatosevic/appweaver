@@ -2,6 +2,7 @@ import { recordTelemetry, TelemetryRecorder } from '@appweaver/testing';
 import { configOverrides } from '../../config';
 import { ErrorCode, ResourceError } from '../../errors';
 import {
+  clientTraceContext,
   currentSpan,
   currentTraceId,
   extractTraceContext,
@@ -13,6 +14,7 @@ import {
   SpanStatusCode,
   spanErrorType,
   spanTraceId,
+  spanTraceparent,
   startSpan,
   telemetryCounter,
   telemetryEnabled,
@@ -236,6 +238,77 @@ describe('telemetry', () => {
         expect(spanTraceId(span)).toBe(traceId);
       });
       expect(spanTraceId()).toBeUndefined();
+    });
+
+    test('returns the trace context of a span as a traceparent', () => {
+      telemetry = recordTelemetry();
+
+      withSpan('answered', {}, (span) => {
+        const { traceId, spanId } = span.spanContext();
+        expect(spanTraceparent(span)).toBe(`00-${traceId}-${spanId}-01`);
+      });
+      expect(spanTraceparent()).toBeUndefined();
+    });
+  });
+
+  describe('clientTraceContext', () => {
+    const traceparent =
+      '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+
+    test('continues the trace of the client by default', () => {
+      telemetry = recordTelemetry();
+
+      withSpan('request', clientTraceContext({ traceparent }), () => undefined);
+
+      const span = telemetry.span('request');
+      expect(span.spanContext().traceId).toBe(
+        '0af7651916cd43dd8448eb211c80319c'
+      );
+      expect(span.parentSpanContext?.spanId).toBe('b7ad6b7169203331');
+      expect(span.links).toEqual([]);
+    });
+
+    test('links a new trace to the span of the client', () => {
+      telemetry = recordTelemetry();
+      configOverrides.TELEMETRY_CLIENT_TRACE_CONTEXT = 'link';
+
+      const options = clientTraceContext({ traceparent });
+      withSpan('request', options, () => undefined);
+
+      const span = telemetry.span('request');
+      expect(options.parent).toBeUndefined();
+      expect(span.spanContext().traceId).not.toBe(
+        '0af7651916cd43dd8448eb211c80319c'
+      );
+      expect(span.parentSpanContext).toBeUndefined();
+      expect(span.links).toEqual([
+        {
+          context: expect.objectContaining({
+            traceId: '0af7651916cd43dd8448eb211c80319c',
+            spanId: 'b7ad6b7169203331'
+          })
+        }
+      ]);
+    });
+
+    test('links nothing without a valid trace context', () => {
+      telemetry = recordTelemetry();
+      configOverrides.TELEMETRY_CLIENT_TRACE_CONTEXT = 'link';
+
+      expect(clientTraceContext({ traceparent: 'nonsense' })).toEqual({});
+      expect(clientTraceContext({})).toEqual({});
+    });
+
+    test('ignores the trace context of the client', () => {
+      telemetry = recordTelemetry();
+      configOverrides.TELEMETRY_CLIENT_TRACE_CONTEXT = 'ignore';
+
+      expect(clientTraceContext({ traceparent })).toEqual({});
+    });
+
+    test('reads nothing without a carrier', () => {
+      expect(clientTraceContext()).toEqual({});
+      expect(clientTraceContext(null)).toEqual({});
     });
   });
 

@@ -1,4 +1,4 @@
-import { ClientConfig } from '../../clients/base-client';
+import { ClientConfig, createTraceparent } from '../../clients/base-client';
 import { FetchClient } from '../../clients/fetch-client';
 import { ClientError } from '../../errors';
 
@@ -309,6 +309,52 @@ describe('base-client', () => {
       await client.sendRequestPromise('get', '/auth/me', {});
 
       expect(lastRequest().headers.get('X-Trace-Id')).toBe('trace-1');
+    });
+  });
+
+  describe('traceparent', () => {
+    const traceparent =
+      '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+
+    test('sends the trace context of the caller', async () => {
+      const { client, lastRequest } = createClient({
+        traceparent: () => traceparent
+      });
+
+      await client.sendRequestPromise('get', '/auth/me', {});
+
+      expect(lastRequest().headers.get('traceparent')).toBe(traceparent);
+    });
+
+    test('keeps the traceparent of a request', async () => {
+      const { client, lastRequest } = createClient({
+        traceparent: () => traceparent
+      });
+
+      await client.sendRequestPromise('get', '/auth/me', {
+        headers: { traceparent: 'own' }
+      });
+
+      expect(lastRequest().headers.get('traceparent')).toBe('own');
+    });
+
+    test('sends no traceparent without a trace', async () => {
+      const { client, lastRequest } = createClient({
+        traceparent: () => undefined
+      });
+
+      await client.sendRequestPromise('get', '/auth/me', {});
+
+      expect(lastRequest().headers.has('traceparent')).toBe(false);
+    });
+  });
+
+  describe('createTraceparent', () => {
+    test('creates the traceparent of a new sampled trace', () => {
+      const first = createTraceparent();
+
+      expect(first).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+      expect(createTraceparent()).not.toBe(first);
     });
   });
 

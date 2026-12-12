@@ -366,6 +366,7 @@ type ClientConfig = {
   middlewares?: Middleware[]; // Additional openapi-fetch middlewares
   auth?: AuthConfig; // Authentication strategy
   fetch?: FetchHandler; // Custom fetch implementation
+  traceparent?: () => string | undefined; // W3C trace context sent with every request and realtime action
   realtime?: RealtimeClientOptions; // Options of client.realtime
 };
 ```
@@ -445,6 +446,43 @@ const client = createClient({
   ]
 });
 ```
+
+The server takes a valid `X-Request-Id` as the id of the request (`requestId` of the problem details, the logs and the
+audit log) and answers every request with its id in the same header.
+
+### Trace context
+
+`traceparent` returns the W3C trace context of the caller. It is sent as the `traceparent` header of every request
+without one, and with every realtime action over the WebSocket, so the server continues the trace of the client
+(see [telemetry](./telemetry.md#clients)).
+
+```ts
+import { createTraceparent } from '@appweaver/client';
+
+// Without a tracing SDK: one trace per session, found on the server by its id
+const traceparent = createTraceparent(); // 00-<trace id>-<span id>-01
+const client = createClient({
+  baseUrl: 'https://api.example.com',
+  traceparent: () => traceparent
+});
+const traceId = traceparent.split('-')[1];
+
+// With the OpenTelemetry web SDK: the context of the active span
+import { context, propagation } from '@opentelemetry/api';
+
+const traced = createClient({
+  baseUrl: 'https://api.example.com',
+  traceparent: () => {
+    const carrier: Record<string, string> = {};
+    propagation.inject(context.active(), carrier);
+    return carrier.traceparent;
+  }
+});
+```
+
+Every traced response also carries the `traceresponse` header, `00-<trace id>-<span id>-<flags>`, readable from
+`sendRequestRaw(...).response.headers`. `createTraceparent` needs the global `crypto.getRandomValues`, which React
+Native gets from `react-native-get-random-values`.
 
 ---
 

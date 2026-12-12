@@ -1,5 +1,6 @@
 import { FastifyRequest } from 'fastify';
 import {
+  clientTraceContext,
   DURATION_BUCKETS,
   extractTraceContext,
   failSpan,
@@ -9,6 +10,7 @@ import {
   SpanKind,
   SpanStatusCode,
   spanErrorType,
+  spanTraceparent,
   startSpan,
   telemetryEnabled,
   telemetryHistogram,
@@ -44,8 +46,9 @@ const activeRequests = telemetryUpDownCounter('http.server.active_requests', {
 
 /**
  * Traces and measures the requests of a server: a server span per request, named after its method and route
- * (`GET /api/posts/:id`), continuing the trace of its `traceparent` header, and the duration and the number of the
- * requests in flight. Registered before any plugin, so the span covers the hooks of every one of them.
+ * (`GET /api/posts/:id`), continuing the trace of its `traceparent` header as `telemetry.clientTraceContext` tells and
+ * answering its own trace context in the `traceresponse` header, and the duration and the number of the requests in
+ * flight. Registered before any plugin, so the span covers the hooks of every one of them.
  *
  * @param {Server} server - The server to trace the requests of.
  */
@@ -55,18 +58,20 @@ export function registerHttpTelemetry(server: Server): void {
   }
   const ignored = pathMatcher();
 
-  server.addHook('onRequest', (request, _reply, done) => {
+  server.addHook('onRequest', (request, reply, done) => {
     const path = request.url.split('?')[0];
     if (ignored(path)) {
       done();
       return;
     }
     const route = request.routeOptions?.url;
+    const client = clientTraceContext(request.headers);
     const { span, context } = startSpan(
       route ? `${request.method} ${route}` : request.method,
       {
         kind: SpanKind.SERVER,
-        parent: extractTraceContext(request.headers),
+        parent: client.parent ?? extractTraceContext(),
+        links: client.links,
         attributes: {
           'http.request.method': request.method,
           'url.path': path,
@@ -88,6 +93,11 @@ export function registerHttpTelemetry(server: Server): void {
       method: request.method
     });
     activeRequests().add(1, { 'http.request.method': request.method });
+    // The trace of the request, for a client to find it by
+    const traceparent = spanTraceparent(span);
+    if (traceparent) {
+      reply.header('traceresponse', traceparent);
+    }
     done();
   });
 

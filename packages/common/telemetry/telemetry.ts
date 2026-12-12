@@ -19,6 +19,7 @@ import {
   UpDownCounter
 } from '@opentelemetry/api';
 import {
+  ClientTraceContext,
   telemetryConfig,
   telemetryInstrumentationsConfig
 } from './telemetry-config';
@@ -232,6 +233,20 @@ export function spanTraceId(span?: Span): string | undefined {
 }
 
 /**
+ * Returns the trace context of a span as a W3C `traceparent` value, i.e. for the `traceresponse` header of a
+ * response.
+ *
+ * @param {Span} [span] - The span.
+ * @return {string | undefined} The value, or `undefined` without a span or for a span of no trace.
+ */
+export function spanTraceparent(span?: Span): string | undefined {
+  const spanContext = span?.spanContext();
+  return spanContext && isSpanContextValid(spanContext)
+    ? `00-${spanContext.traceId}-${spanContext.spanId}-0${spanContext.traceFlags.toString(16)}`
+    : undefined;
+}
+
+/**
  * Returns the fields correlating a log record with the active span, named as the OpenTelemetry log bridges name
  * them.
  *
@@ -274,6 +289,30 @@ export function injectTraceContext(
  */
 export function extractTraceContext(carrier?: object | null): Context {
   return carrier ? propagation.extract(ROOT_CONTEXT, carrier) : ROOT_CONTEXT;
+}
+
+/**
+ * Reads the trace context sent by a client, i.e. the headers of a request, as the `telemetry.clientTraceContext`
+ * config tells: the parent of the span continuing its trace, or the link of a span starting a trace of its own.
+ *
+ * @param {Object} [carrier] - The headers, or an object with the `traceparent`.
+ * @return {Object} The `parent` or the `links` of the span to start, neither when the context is ignored or missing.
+ */
+export function clientTraceContext(
+  carrier?: object | null
+): Pick<WithSpanOptions, 'parent' | 'links'> {
+  const mode = telemetryConfig.CLIENT_TRACE_CONTEXT;
+  if (!carrier || mode === ClientTraceContext.Ignore) {
+    return {};
+  }
+  const parent = propagation.extract(ROOT_CONTEXT, carrier);
+  if (mode === ClientTraceContext.Continue) {
+    return { parent };
+  }
+  const spanContext = trace.getSpanContext(parent);
+  return spanContext && isSpanContextValid(spanContext)
+    ? { links: [{ context: spanContext }] }
+    : {};
 }
 
 /**
