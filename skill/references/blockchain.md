@@ -374,6 +374,8 @@ transaction with the cursor, then handed to the handler. So:
 
 - an event is handled **at least once**, also after a restart or a downtime: the listener continues from its cursor.
   Make the handler idempotent, i.e. keyed by `event.transactionHash` and `event.logIndex`.
+- the chain of the `mock` network starts again with the process, so its listeners then read it from its first block
+  (or their `fromBlock`) instead of their cursor.
 - an event is only handled once its block is final, so a reorganization of the chain never undoes a handled event.
   Lower `confirmations` only for what may be undone: with `0` an event of a replaced block stays handled, and the
   ones of the block replacing it are not read. The listener trusts the node answering: behind a provider balancing

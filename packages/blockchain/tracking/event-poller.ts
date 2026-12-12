@@ -6,8 +6,9 @@ import {
   contractListeners
 } from '../contract/contract-listeners';
 import { ContractRegistry } from '../contract/contract-registry';
-import { networkRegistry } from '../driver/network-registry';
-import { ContractEvent } from '../types';
+import { BlockchainDriver } from '../driver/blockchain-driver';
+import { MOCK_NETWORK, networkRegistry } from '../driver/network-registry';
+import { BlockchainCursorRecord, ContractEvent } from '../types';
 import { countContractEvent, traceBlockchainCall } from '../utils/telemetry';
 import { toJsonValue } from '../utils/unit-util';
 import {
@@ -101,6 +102,13 @@ export class EventPoller {
         listener: listener.name,
         blockNumber: start < -1n ? -1n : start
       });
+    } else if (await this.chainRestarted(driver, cursor)) {
+      const restarted = await this.restartCursor(listener, cursor);
+      if (!restarted) {
+        // Another instance moved the cursor
+        return 0;
+      }
+      cursor = restarted;
     }
 
     let stored = 0;
@@ -234,6 +242,47 @@ export class EventPoller {
       status: 'processed',
       processedAt: { lt: new Date(now.getTime() - retention) }
     });
+  }
+
+  /**
+   * Tells whether the chain started again after the cursor was last moved. Only the mock chain does: it is kept in
+   * the process, its cursors in the database, so they would skip the first blocks of the next process.
+   * @internal
+   */
+  private async chainRestarted(
+    driver: BlockchainDriver,
+    cursor: BlockchainCursorRecord
+  ): Promise<boolean> {
+    if (driver.network.driver !== MOCK_NETWORK) {
+      return false;
+    }
+    const genesis = await driver.getBlock('earliest');
+    return genesis !== null && cursor.updatedAt < genesis.timestamp;
+  }
+
+  /**
+   * Moves the cursor before the first block of a chain started again, every event of it being new to the listener.
+   *
+   * @return {Promise<BlockchainCursorRecord | undefined>} The moved cursor, `undefined` when another run moved it.
+   * @internal
+   */
+  private async restartCursor(
+    listener: ContractListener,
+    cursor: BlockchainCursorRecord
+  ): Promise<BlockchainCursorRecord | undefined> {
+    const blockNumber = (listener.fromBlock ?? 0n) - 1n;
+    const moved = await this._store.cursors.updateWhere(
+      { id: cursor.id, blockNumber: cursor.blockNumber },
+      { blockNumber }
+    );
+    if (!moved) {
+      return undefined;
+    }
+    logger.debug(
+      { listener: listener.name, network: cursor.network },
+      'The mock chain started again, reading the events of the listener from its first block'
+    );
+    return { ...cursor, blockNumber };
   }
 
   /**

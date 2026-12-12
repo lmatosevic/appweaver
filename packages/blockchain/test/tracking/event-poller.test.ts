@@ -271,6 +271,100 @@ describe('EventPoller', () => {
       expect(handled).toHaveLength(1);
     });
 
+    describe('after a restart of the mock chain', () => {
+      /** The chain starts again at its first block, the cursor was stored by the process before. */
+      const restart = () => {
+        app.chain.reset();
+        cursor()!.updatedAt = new Date(Date.now() - 60_000);
+      };
+
+      const values = () => handled.map(({ args }) => args.value);
+
+      test('reads the new chain from its first block', async () => {
+        listen();
+        await poller.poll();
+        emit(1n);
+        emit(2n);
+        await poller.poll();
+        expect(cursor()!.blockNumber).toBe(2n);
+
+        restart();
+        emit(3n);
+
+        expect(await poller.poll()).toBe(1);
+        expect(values()).toEqual(['1', '2', '3']);
+        expect(cursor()!.blockNumber).toBe(1n);
+      });
+
+      test('reads a new chain already longer than the one before', async () => {
+        listen();
+        await poller.poll();
+        emit(1n);
+        await poller.poll();
+
+        restart();
+        emit(2n);
+        emit(3n);
+
+        expect(await poller.poll()).toBe(2);
+        expect(values()).toEqual(['1', '2', '3']);
+      });
+
+      test('starts again at the first block of the listener', async () => {
+        listen({ fromBlock: 2n });
+        emit(1n);
+        emit(2n);
+        await poller.poll();
+
+        restart();
+        emit(3n);
+        emit(4n);
+
+        expect(await poller.poll()).toBe(1);
+        expect(values()).toEqual(['2', '4']);
+      });
+
+      test('starts again once', async () => {
+        listen();
+        await poller.poll();
+        restart();
+        emit(1n);
+        await poller.poll();
+        const driver = await networkRegistry().driver('mock');
+        const getEvents = jest.spyOn(driver, 'getEvents');
+
+        expect(await poller.poll()).toBe(0);
+        expect(values()).toEqual(['1']);
+        expect(getEvents).not.toHaveBeenCalled();
+      });
+
+      test('leaves a cursor another instance moved', async () => {
+        listen();
+        await poller.poll();
+        restart();
+        emit();
+        app.tables.BlockchainCursor.updateMany = async () => ({ count: 0 });
+
+        expect(await poller.poll()).toBe(0);
+        expect(handled).toHaveLength(0);
+      });
+
+      test('keeps the cursor of a network of another driver', async () => {
+        listen();
+        await poller.poll();
+        emit(1n);
+        await poller.poll();
+        const driver = await networkRegistry().driver('mock');
+        driver.network.driver = 'ethereum';
+
+        restart();
+        emit(2n);
+
+        expect(await poller.poll()).toBe(0);
+        expect(cursor()!.blockNumber).toBe(1n);
+      });
+    });
+
     test('leaves the blocks another instance read', async () => {
       listen({ fromBlock: 0n });
       emit();

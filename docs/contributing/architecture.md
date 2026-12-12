@@ -551,7 +551,8 @@ The rules the module keeps:
   a bounded number of ranges per run, and stores the events of a range and the new cursor in one database
   transaction, the cursor moved with a compare-and-set so two instances never store a range twice. The stored events
   are delivered by the `blockchain` queue (in the job itself without a `Queue`), and the ones no job finished are
-  handed out again by the poll job.
+  handed out again by the poll job. The mock chain lives in the process and its cursors in the database, so a cursor
+  last moved before the first block of the mock chain is moved back to the start (`chainRestarted`).
 - **The models are optional** (`blockchain.transactions.enabled`, `blockchain.events.enabled`): the `resources` of
   the manifest loads `resources/transactions.ts` and `resources/events.ts` by their flags, so a feature that is off
   gets no table, and the code reaching a table of `BlockchainStore` asks its `exists()` first.

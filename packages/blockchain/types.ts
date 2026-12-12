@@ -375,6 +375,7 @@ export type BlockchainCursorRecord = {
   network: string;
   listener: string;
   blockNumber: bigint;
+  updatedAt: Date;
 };
 
 /** What became of a stored transaction, told to the handlers of `onBlockchainTransaction`. */
