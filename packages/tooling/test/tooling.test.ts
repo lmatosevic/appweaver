@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import vm from 'node:vm';
+import { Options, transformSync } from '@swc/core';
 import { toolBin } from '../index';
 import { eslintConfig } from '../eslint';
 import prettierConfig from '../prettier';
@@ -76,6 +78,32 @@ describe('tooling', () => {
       expect(fs.existsSync(transformer)).toBe(true);
       expect(fs.existsSync(reporter)).toBe(true);
       expect(jestPreset.testPathIgnorePatterns).toContain('/test/e2e/');
+    });
+
+    test('compiles the standard decorators TypeScript builds', () => {
+      const [, options] = Object.values(jestPreset.transform ?? {})[0] as [
+        string,
+        Options
+      ];
+      const { code } = transformSync(
+        [
+          'const tagged = (value: () => string, context: ClassMethodDecoratorContext) =>',
+          '  () => `${String(context.name)}:${value()}`;',
+          'export class Greeter {',
+          '  @tagged',
+          "  hi(): string { return 'hi'; }",
+          '}'
+        ].join('\n'),
+        { ...options, filename: 'greeter.ts' }
+      );
+      const module = { exports: {} as { Greeter: new () => { hi(): string } } };
+      vm.compileFunction(code, ['module', 'exports', 'require'])(
+        module,
+        module.exports,
+        require
+      );
+
+      expect(new module.exports.Greeter().hi()).toBe('hi:hi');
     });
 
     test.each([
