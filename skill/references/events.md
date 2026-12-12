@@ -132,6 +132,11 @@ down or reconnecting misses it. Use it for what every instance should know now (
 signal), and the `Queue` for work that must run once and survive a failure (an email, a payment). The `realtime:`
 channels belong to `@appweaver/realtime`.
 
+With `redis`, a `publish` while Redis is down fails after one reconnection attempt rather than waiting for Redis. The
+channels of Redis belong to the server, not to a database: the applications sharing a Redis server, even on databases
+of their own, each set their own `PUBSUB_REDIS_CHANNEL_PREFIX` (i.e. `orders-api:`), or receive each other's messages,
+the realtime events and user revocations included.
+
 ## Configuration
 
 | Key                    | Type     | Default  | Description                           |

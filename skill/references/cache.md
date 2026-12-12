@@ -84,7 +84,9 @@ The `Memory` provider the cache stores its entries in (`memory` or `redis`, inje
 the same `get`, `set`, `has`, `delete`, `deleteMatching`, and `keys` methods, along with `sizeBytes(key)` and
 `lock(resource)`. Both store a value as plain JSON: a `Date` is read back as its ISO string, and a value JSON cannot
 hold (a circular reference, a `BigInt`, `undefined`) fails with `MEMORY_VALUE_INVALID` naming its key, so turn an
-object graph into JSON (references into IDs) before storing it.
+object graph into JSON (references into IDs) before storing it. The `redis` memory keeps no prefix on its keys, so the
+applications sharing a Redis server each take a database of their own in `MEMORY_REDIS_URL` (`redis://host:6379/2`,
+`rediss://` for TLS), and a fractional time to live is rounded up to whole milliseconds.
 
 ---
 

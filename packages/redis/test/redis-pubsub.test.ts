@@ -65,6 +65,53 @@ describe('RedisPubSub', () => {
     expect(unsubscribe).toHaveBeenCalledWith('appweaver:orders');
   });
 
+  test('resolves every subscription of a channel once Redis confirms it', async () => {
+    const subscriber = (pubsub as any).subscriber();
+    let confirm!: () => void;
+    jest
+      .spyOn(subscriber, 'subscribe')
+      .mockReturnValueOnce(new Promise<void>((resolve) => (confirm = resolve)));
+    const resolved: string[] = [];
+
+    const first = pubsub
+      .subscribe('orders', () => undefined)
+      .then(() => resolved.push('first'));
+    const second = pubsub
+      .subscribe('orders', () => undefined)
+      .then(() => resolved.push('second'));
+    await wait();
+    expect(resolved).toEqual([]);
+
+    confirm();
+    await Promise.all([first, second]);
+    expect(resolved).toEqual(['first', 'second']);
+    expect(subscriber.subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('subscribes again after a failed subscription', async () => {
+    const subscriber = (pubsub as any).subscriber();
+    const subscribe = jest
+      .spyOn(subscriber, 'subscribe')
+      .mockRejectedValueOnce(new Error('down'));
+    const messages: unknown[] = [];
+
+    await expect(
+      pubsub.subscribe('orders', () => messages.push('failed'))
+    ).rejects.toThrow('down');
+    await pubsub.subscribe('orders', (message) => messages.push(message));
+    await pubsub.publish('orders', 1);
+    await wait();
+
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(messages).toEqual([1]);
+  });
+
+  test('fails a publish after one reconnection attempt', async () => {
+    await pubsub.publish('orders', 1);
+
+    expect((pubsub as any)._publisher.options.maxRetriesPerRequest).toBe(1);
+  });
+
   test('disconnects a client failing to quit', async () => {
     await pubsub.publish('orders', 1);
     const publisher = (pubsub as any)._publisher;

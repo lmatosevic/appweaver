@@ -1,4 +1,4 @@
-import { Redis as RedisClient } from 'ioredis';
+import { Redis as RedisClient, RedisOptions } from 'ioredis';
 import { createLogger, PubSub, PubSubHandler, uuidv4 } from '@appweaver/common';
 import { runInRootContext } from '@appweaver/core';
 import { redisConfig, redisPubSubConfig } from './config';
@@ -16,6 +16,8 @@ export class RedisPubSub extends PubSub {
     string,
     { channel: string; handler: PubSubHandler }
   >();
+  /** The SUBSCRIBE of each channel, settled once Redis confirms it. @internal */
+  private readonly _channels = new Map<string, Promise<unknown>>();
   /** @internal */
   private _publisher?: RedisClient;
   /** @internal */
@@ -23,6 +25,7 @@ export class RedisPubSub extends PubSub {
 
   public async onDestroy(): Promise<void> {
     this._subscriptions.clear();
+    this._channels.clear();
     const clients = [this._publisher, this._subscriber].filter(
       (client): client is RedisClient => client !== undefined
     );
@@ -34,7 +37,10 @@ export class RedisPubSub extends PubSub {
   }
 
   public async publish<T>(channel: string, message: T): Promise<void> {
-    this._publisher ??= this.createClient('appweaver-publisher');
+    // A publish fails after one reconnection attempt while Redis is down, instead of waiting for it
+    this._publisher ??= this.createClient('appweaver-publisher', {
+      maxRetriesPerRequest: 1
+    });
     await this._publisher.publish(
       this.channelName(channel),
       JSON.stringify(message ?? null)
@@ -47,12 +53,24 @@ export class RedisPubSub extends PubSub {
   ): Promise<string> {
     const subscriber = this.subscriber();
     const subscriptionId = uuidv4();
-    const subscribed = this.isSubscribed(channel);
 
     this._subscriptions.set(subscriptionId, { channel, handler });
 
+    // Every subscription of a channel waits for its one SUBSCRIBE, so none resolves before Redis delivers to it
+    let subscribed = this._channels.get(channel);
     if (!subscribed) {
-      await subscriber.subscribe(this.channelName(channel));
+      subscribed = subscriber.subscribe(this.channelName(channel));
+      this._channels.set(channel, subscribed);
+    }
+    try {
+      await subscribed;
+    } catch (e) {
+      // A failed SUBSCRIBE leaves nothing behind, so the next subscription sends it again
+      this._subscriptions.delete(subscriptionId);
+      if (this._channels.get(channel) === subscribed) {
+        this._channels.delete(channel);
+      }
+      throw e;
     }
 
     return subscriptionId;
@@ -67,6 +85,7 @@ export class RedisPubSub extends PubSub {
     this._subscriptions.delete(subscriptionId);
 
     if (!this.isSubscribed(subscription.channel)) {
+      this._channels.delete(subscription.channel);
       await this._subscriber?.unsubscribe(
         this.channelName(subscription.channel)
       );
@@ -87,8 +106,14 @@ export class RedisPubSub extends PubSub {
   }
 
   /** @internal */
-  private createClient(connectionName: string): RedisClient {
-    const client = new RedisClient(redisConfig.URL, { connectionName });
+  private createClient(
+    connectionName: string,
+    options: RedisOptions = {}
+  ): RedisClient {
+    const client = new RedisClient(redisConfig.URL, {
+      connectionName,
+      ...options
+    });
     client.on('error', (e) => logger.error(e, 'Redis pub/sub error'));
     return client;
   }
