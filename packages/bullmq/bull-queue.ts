@@ -46,8 +46,11 @@ export class BullQueue extends CommonQueue {
   private _healthCheckQueue?: BullQueueProcessor;
 
   public async onDestroy(): Promise<void> {
-    await this.closeAll();
-    await this._healthCheckQueue?.close();
+    try {
+      await this.closeAll();
+    } finally {
+      await this._healthCheckQueue?.close();
+    }
   }
 
   public get<Data = any, Response = any>(
@@ -66,14 +69,24 @@ export class BullQueue extends CommonQueue {
     if (!processor) {
       return false;
     }
-    await processor.close();
-    this._queues.delete(name);
+    try {
+      await processor.close();
+    } finally {
+      // A processor failing to close is closed all the same, the name gets a new one
+      this._queues.delete(name);
+    }
     return true;
   }
 
   public async closeAll(): Promise<void> {
-    for (const queueName of this._queues.keys()) {
-      await this.close(queueName);
+    const failures: unknown[] = [];
+    for (const queueName of [...this._queues.keys()]) {
+      await this.close(queueName).catch((e: unknown) => {
+        failures.push(e);
+      });
+    }
+    if (failures.length) {
+      throw failures[0];
     }
   }
 
@@ -362,25 +375,46 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     return this._closing;
   }
 
-  /** @internal */
+  /**
+   * Closes the queue, the workers and the connection, each even when the one before failed, so a failed close leaves
+   * nothing running: the processor stays closed, and its close keeps rejecting with the first failure.
+   *
+   * @internal
+   */
   private async closeQueue(): Promise<void> {
     const connected = this._connection.status === 'ready';
+    const failures: unknown[] = [];
+    const attempt = (step: () => Promise<unknown>) =>
+      step().catch((e: unknown) => {
+        failures.push(e);
+      });
 
-    await this._queue.close();
+    await attempt(() => this._queue.close());
     this.ignoreLateErrors(this._queue);
 
     for (const worker of this._workers) {
       // Running jobs cannot finish while Redis is down, nor while the worker
       // reconnects its blocking connection
-      await worker.close(!connected || !(await this.isBlockingReady(worker)));
+      await attempt(async () =>
+        worker.close(!connected || !(await this.isBlockingReady(worker)))
+      );
       this.ignoreLateErrors(worker);
     }
 
     // BullMQ does not close a connection it was given
     if (connected) {
-      await this._connection.quit();
+      await attempt(() =>
+        this._connection.quit().catch((e: unknown) => {
+          this._connection.disconnect();
+          throw e;
+        })
+      );
     } else {
       this._connection.disconnect();
+    }
+
+    if (failures.length) {
+      throw failures[0];
     }
   }
 

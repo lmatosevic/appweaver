@@ -206,6 +206,44 @@ describe('bull-queue', () => {
       expect(queues()[0].add).not.toHaveBeenCalled();
     });
 
+    test('releases the workers and the connection of a failed close, reporting the failure', async () => {
+      const processor = queue.get('emails');
+      processor.addWorker(async () => true);
+      const failure = new Error('Queue close failed');
+      queues()[0].close.mockRejectedValueOnce(failure);
+
+      await expect(queue.closeAll()).rejects.toBe(failure);
+
+      expect(workers()[0].close).toHaveBeenCalled();
+      expect(connection.quit).toHaveBeenCalled();
+      // The closed processor keeps reporting the failure, its name gets a new one
+      await expect(processor.close()).rejects.toBe(failure);
+      expect(queues()[0].close).toHaveBeenCalledTimes(1);
+      const reopened = queue.get('emails');
+      expect(reopened).not.toBe(processor);
+      await expect(reopened.sendJob({})).resolves.toBeDefined();
+    });
+
+    test('closes every queue when one fails to close', async () => {
+      queue.get('emails');
+      queue.get('reports');
+      queues()[0].close.mockRejectedValueOnce(new Error('Queue close failed'));
+
+      await expect(queue.closeAll()).rejects.toThrow('Queue close failed');
+
+      expect(queues()[1].close).toHaveBeenCalled();
+      expect(await queue.close('reports')).toBe(false);
+    });
+
+    test('disconnects a connection failing to quit', async () => {
+      const processor = queue.get('emails');
+      connection.quit.mockRejectedValueOnce(new Error('Connection is closed'));
+
+      await expect(processor.close()).rejects.toThrow('Connection is closed');
+
+      expect(connection.disconnect).toHaveBeenCalled();
+    });
+
     test('drops the connection that is down, forcing the workers to close', async () => {
       const processor = queue.get('emails');
       processor.addWorker(async () => true);
@@ -411,6 +449,16 @@ describe('bull-queue', () => {
       expect(result.success).toBe(false);
       expect(result.message).toContain('Redis connection is not ready');
       await queue.onDestroy();
+    });
+
+    test('closes its queue on destroy when another fails to close', async () => {
+      await queue.checkHealth();
+      queue.get('emails');
+      queues()[1].close.mockRejectedValueOnce(new Error('Queue close failed'));
+
+      await expect(queue.onDestroy()).rejects.toThrow('Queue close failed');
+
+      expect(queues()[0].close).toHaveBeenCalled();
     });
   });
 });

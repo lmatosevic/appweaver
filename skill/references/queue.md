@@ -57,6 +57,10 @@ Returns a `HealthCheckResult` indicating whether the underlying queue backend is
 `sendBulkJobs` throw a `QueueError` with the `QUEUE_UNAVAILABLE` code right away instead of waiting for
 the reconnection, so callers that must not fail should catch it. Workers pick jobs up again once Redis reconnects.
 A closed queue (`close`, `closeAll`, the shutdown) refuses the new jobs with `QUEUE_CLOSED`, with every driver.
+A `bullmq` close that fails (Redis dropping the connection meanwhile) still closes the workers and the connection and
+rejects with the failure, as does every later `close` of that processor. `queue.close(name)` forgets the processor all
+the same, so `queue.get(name)` opens a new one, and `closeAll` closes every queue before rejecting with the first
+failure.
 
 BullMQ keeps a queue under its name in the Redis database of `MEMORY_REDIS_URL`, so two applications sharing a database
 share their queues of the same name, each one's workers taking the other's jobs: give each application its own
