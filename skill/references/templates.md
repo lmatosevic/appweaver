@@ -238,6 +238,10 @@ translates with the locale service, see [Localization](#localization).
 | `json value [indent]`                     | `{{{json payload}}}`                                                               |
 | `cdata value`                             | `<note>{{cdata note}}</note>`                                                      |
 
+The `json` helper escapes `<`, `>`, `&` and the line separators of the JSON as `\u003c`..., so `{{{json payload}}}`
+is safe inside a `<script>` of a page. The `cdata` helper writes its value unescaped in a CDATA section, which only
+an XML format (`xml`, `rss`, `atom`, `svg`, `xhtml`) parses as text: never use it in an `html` template.
+
 ### Custom helpers and templates
 
 Register them from a module the application loads, i.e. `src/features/index.ts`:

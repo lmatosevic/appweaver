@@ -91,6 +91,17 @@ describe('handlebars-helpers', () => {
       ).toBe('{"a":1}|{\n  "a": 1\n}');
     });
 
+    test('escapes the markup characters of the JSON, keeping its value', () => {
+      const value = { note: '</script><script>alert(1)</script> & \u2028' };
+
+      const json = handlebars.compile('{{{json value}}}')({ value });
+
+      expect(json).toBe(
+        '{"note":"\\u003c/script\\u003e\\u003cscript\\u003ealert(1)\\u003c/script\\u003e \\u0026 \\u2028"}'
+      );
+      expect(JSON.parse(json)).toEqual(value);
+    });
+
     test('wraps a value in a CDATA section', () => {
       expect(render('{{cdata value}}', { value: 'a]]>b' })).toBe(
         '<![CDATA[a]]]]><![CDATA[>b]]>'

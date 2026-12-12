@@ -4,6 +4,10 @@ import { LocaleService } from '@appweaver/core';
 
 const DATE_STYLES = new Set(['full', 'long', 'medium', 'short']);
 
+// The characters of a JSON closing a `<script>` or a line of JavaScript, as a
+// string since a compiler may write the line separators into a literal
+const UNSAFE_JSON_CHARS = new RegExp('[<>&\\u2028\\u2029]', 'g');
+
 /**
  * Creates the built-in helpers of the Handlebars template engine.
  *
@@ -63,7 +67,13 @@ export function createHandlebarsHelpers(
 
     json(value: unknown, ...args: unknown[]) {
       const [, [indent]] = splitArgs(args);
-      return JSON.stringify(value, null, Number(indent) || undefined) ?? '';
+      // Escaped as JSON, so a value cannot close the `<script>` of an unescaped `{{{json value}}}` in a page
+      return (
+        JSON.stringify(value, null, Number(indent) || undefined)?.replace(
+          UNSAFE_JSON_CHARS,
+          (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
+        ) ?? ''
+      );
     },
     cdata: (value: unknown) =>
       new Handlebars.SafeString(
