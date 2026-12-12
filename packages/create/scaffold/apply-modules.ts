@@ -1009,11 +1009,19 @@ function updateJson(
     }
   }
 
-  // Kept sorted like in the template, whichever module added a package
-  if (file === 'package.json' && config.allowScripts) {
-    config.allowScripts = Object.fromEntries(
-      Object.entries(config.allowScripts).sort(([a], [b]) => a.localeCompare(b))
-    );
+  if (file === 'package.json') {
+    // Kept sorted like in the template, whichever module added a package
+    if (config.allowScripts) {
+      config.allowScripts = Object.fromEntries(
+        Object.entries(config.allowScripts).sort(([a], [b]) =>
+          a.localeCompare(b)
+        )
+      );
+    }
+    // Absent from the template, so dropped with the last override of a module
+    if (config.overrides && Object.keys(config.overrides).length === 0) {
+      delete config.overrides;
+    }
   }
 
   files.writeJson(file, config);

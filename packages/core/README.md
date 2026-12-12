@@ -22,8 +22,9 @@
 - **Modules** – the application is assembled from module manifests: the npm packages declaring an
   `appweaver.module` field (`@appweaver/data`, `@appweaver/web`, the drivers), the local `src/modules/*/module.ts`,
   and the paths of `app.modules`. A driver is selected by name in its `provider` key, `auto` by default.
-- **Application** – `createApp`, the lifecycle hooks (`onInit`, `onReady`, `onShutdown`, `onDestroy`), the health
-  listener of the applications without a server, and the `weaver run` tasks of `createTask`.
+- **Application** – `createApp`, the lifecycle hooks (`onInit`, `onReady`, `onShutdown`, `onDestroy`, and
+  `onTerminate` last, once the drivers stopped), the health listener of the applications without a server, and the
+  `weaver run` tasks of `createTask`.
 - **Dependency injection** – `define`, `inject`, `injectService` and `isDefined`, the auth user context with
   `runAs`, and the transaction scope with `afterCommit`.
 - **In-process drivers** – the memory, the cache, the queue, the node events, the `local` file storage, the `json`

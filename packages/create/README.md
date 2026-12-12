@@ -61,6 +61,10 @@ Next steps:
 | `--bun`                  | Use Bun as the application runtime                                                | Node         |
 | `--agent <agent>`        | `claude`, `codex`, `junie`, `cursor`, `copilot`, `opencode`, `kiro`, `pi`, `none` | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                         | installs     |
+| `-f, --force`            | Create the project in a directory that is not empty, overwriting its files        | refused      |
+
+An existing directory that is not empty (anything but `.git`) is refused without `--force`, for a project and a module
+package alike.
 
 The base project depends only on `@appweaver/cli`, `@appweaver/common`, `@appweaver/core` and TypeBox, a minimal
 application without a database or a server, and `data` and `web` are added to it by default, making a web API.
@@ -114,10 +118,11 @@ npm create @appweaver module @acme/appweaver-vonage "Vonage SMS sender" -- --con
 npx @appweaver/create module @acme/appweaver-audit
 ```
 
-| Flag                     | Description                                                            | Default                        |
-|--------------------------|------------------------------------------------------------------------|--------------------------------|
-| `-o, --output-dir <dir>` | Output directory                                                       | package name without its scope |
-| `--contract <contract>`  | The contract its driver implements: `storage`, `mailer`, `sms`, `none` | `none`                         |
+| Flag                     | Description                                                                | Default                        |
+|--------------------------|----------------------------------------------------------------------------|--------------------------------|
+| `-o, --output-dir <dir>` | Output directory                                                           | package name without its scope |
+| `--contract <contract>`  | The contract its driver implements: `storage`, `mailer`, `sms`, `none`     | `none`                         |
+| `-f, --force`            | Create the package in a directory that is not empty, overwriting its files | refused                        |
 
 The package is a module enabled by installing it: its `package.json` has the `appweaver.module` field and the
 `appweaver-module` keyword, with `@appweaver/common` and `@appweaver/core` as peer dependencies. It holds the manifest

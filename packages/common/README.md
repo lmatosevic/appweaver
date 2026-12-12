@@ -34,7 +34,8 @@
 - **Modules** – `defineModule`, the manifest of a module declaring its contracts, providers, services, setup,
   resources and startup code, the same format for the framework's own modules, npm packages, and the `src/modules/`
   of an app.
-- **Lifecycle** – the `OnInit`, `OnReady`, `OnShutdown`, and `OnDestroy` hooks of the application services.
+- **Lifecycle** – the `OnInit`, `OnReady`, `OnShutdown`, `OnDestroy`, and `OnTerminate` hooks of the application
+  services, `OnTerminate` running last, once every service and driver is destroyed (i.e. to flush the telemetry).
 - **Utilities** – string, object, date, and version helpers such as `randomString` and `compareVersions`.
 
 ## Installation

@@ -143,9 +143,10 @@ directory (`data/resource/utils/prune-util.ts`). The `npm run generate` of `pack
 and data keeps every model.
 
 `loadModels` (`utils/loader-util.ts`) throws a `ModelLoadError` naming the model files failing to load, which
-`generate` reports with exit code 1, `migration check` with 2 and `migration new` refuses to run on (`checkSqlDrops`
-code 2), since a model left out would be dropped from the schema and its table by the next migration. `generate`
-runs `validateRelations` before writing anything (a relation to an undefined model included), exiting with 2.
+`generate` and `test setup` report with exit code 1, `migration check` with 2 and `migration new` refuses to run on
+(`checkSqlDrops` code 2), since a model left out would be dropped from the schema and its table by the next migration.
+`generate` and `test setup` run `validateRelations` before writing or removing anything (a relation to an undefined
+model included), exiting with 2.
 
 The registry belongs to the application, so a model is registered once: run in a module package (its `package.json` has
 the `appweaver.module` field), `weaver generate` never writes the registry, and in an application it leaves out the
@@ -501,9 +502,10 @@ weaver test setup [options]
 | `--migration-name <name>`     | Initial migration name         | `init_test` |
 | `--verbose`                   | Verbose output                 | false       |
 
-Steps: removes temp dir → creates storage dir → generates schema → resets the test database (`prisma migrate reset
---force`, since a database server keeps the tables of the last run) → runs initial migration. The storage, schema, and
-client paths must lie inside the temporary directory.
+Steps: loads the models and checks their relations (exit code 1 or 2, the temp dir left as it is) → removes temp
+dir → creates storage dir → generates schema → resets the test database (`prisma migrate reset --force`, since a
+database server keeps the tables of the last run) → runs initial migration. The storage, schema, and client paths must
+lie inside the temporary directory.
 
 #### `weaver test reset`
 

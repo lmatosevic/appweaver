@@ -764,7 +764,9 @@ CLI's own version) are kept in the `scaffoldDependencies` field of the **root** 
 versions equal the root ones). The base template receives them through the `{{DEPENDENCIES}}` and `{{DEV_DEPENDENCIES}}` variables, and
 the modules write theirs into `package.json`, so bump versions there, not in the templates. Keep the versions equal
 to the root `dependencies` and `devDependencies`, which a test checks. The libraries of the drivers (BullMQ, Cron,
-Handlebars, IoRedis, Nodemailer, Sharp) are not among them, since they are dependencies of the driver packages.
+Handlebars, IoRedis, Nodemailer, Sharp) are not among them, since they are dependencies of the driver packages. Its `overrides` group holds the patched versions of transitive dependencies (`effect` of Prisma's config) that the
+data module writes into the `overrides` of a project's `package.json`; keep it equal to the root `overrides`, which a
+test checks.
 
 A package lists the root fields it needs in its own `rootFields` array (`cli` and `create` list
 `scaffoldDependencies`). `tools/copy-packages.js` copies them into `dist/package.json` and strips `rootFields`, the same

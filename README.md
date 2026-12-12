@@ -97,6 +97,7 @@ Common options:
 | `--bun`                  | Use Bun as the application runtime                                                                                                     | Node         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                                                                           | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                                                                              | installs     |
+| `-f, --force`            | Create the project in a directory that is not empty, overwriting its files                                                             | refused      |
 
 ### 2. Run the initial migration and seed
 
@@ -412,7 +413,7 @@ feature module, ready to publish.
 
 ```sh
 npm create @appweaver <name> [description] -- [options]
-npm create @appweaver module <package> [description] -- [--contract storage|mailer|sms|none] [-o dir]
+npm create @appweaver module <package> [description] -- [--contract storage|mailer|sms|none] [-o dir] [-f]
 ```
 
 ---

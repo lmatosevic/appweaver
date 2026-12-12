@@ -26,6 +26,9 @@
 - `sourceLoggerNames()` lists the `createLogger` names of a source directory, the `loggers` of a manifest are checked
   against.
 - `cliConventionViolations()` lists the violations of the CLI conventions by a Commander program.
+- `runTestsAsAnonymous()`, called at the top level of a test file, runs its `test` and `it` in an anonymous request,
+  so the policies apply. It wraps the globals of Jest or Vitest (with `globals: true`), and throws under Bun, which
+  gives them to the test files alone: there, a test runs its calls in `runAs(null, fn)` of `@appweaver/core`.
 
 Its contract suites test a driver against the behavior every driver of its contract shares.
 

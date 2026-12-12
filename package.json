@@ -165,6 +165,9 @@
     },
     "tooling": {
       "@types/bun": "1.4.2"
+    },
+    "overrides": {
+      "effect": "3.22.5"
     }
   },
   "overrides": {

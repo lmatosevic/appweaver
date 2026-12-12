@@ -38,6 +38,10 @@ describe('scaffoldDependencies', () => {
     expect(shared).toEqual(shared.map(([name]) => [name, rootVersions[name]]));
   });
 
+  test('override the versions the monorepo overrides', () => {
+    expect(rootPkg.scaffoldDependencies.overrides).toEqual(rootPkg.overrides);
+  });
+
   test('match the versions of the packages and the samples', () => {
     const repoRoot = path.join(packageRoot, '..', '..');
     const rootVersions: Record<string, string> = {
@@ -611,6 +615,25 @@ describe('create', () => {
       expect(read('my-app', 'docker-compose.yml')).toContain(
         '      DB_HOST: "sqlserver"\n'
       );
+    });
+
+    test('overrides the vulnerable dependencies of Prisma for npm and Bun', async () => {
+      await run('Npm', '--no-install', '--agent', 'none', '--add', 'data');
+      await run(
+        'Bun',
+        '--no-install',
+        '--agent',
+        'none',
+        '--bun',
+        '--add',
+        'data'
+      );
+
+      for (const dir of ['npm', 'bun']) {
+        expect(readJson(dir, 'package.json').overrides).toEqual(
+          rootPkg.scaffoldDependencies.overrides
+        );
+      }
     });
 
     test('builds the SQLite driver adapter and keeps its data directory on SQLite only', async () => {

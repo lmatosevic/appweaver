@@ -1,13 +1,15 @@
 import fsp from 'node:fs/promises';
 import { Command } from 'commander';
 import { storageConfig } from '@appweaver/core/config';
-import { generatePrismaSchema } from '../generate';
+import { generatePrismaSchema, validateRelations } from '../generate';
 import {
   assertEnv,
   assertPathInside,
   spatialStorage,
   importPackage,
+  LoadedModels,
   loadModels,
+  ModelLoadError,
   rimrafPath,
   runProcess,
   seriesInDatabase,
@@ -102,15 +104,34 @@ export function testingCommand(program: Command): void {
         `Client output path must be inside temp directory: ${tempDir}`
       );
 
+      // Loaded and checked first, so a failing setup leaves the test data of the last one in place
+      let loaded: LoadedModels;
+      try {
+        loaded = await loadModels(
+          command.getOptionValue('modelPattern') ?? resourceConfig.MODEL_PATTERN
+        );
+      } catch (error) {
+        if (error instanceof ModelLoadError) {
+          console.error(error.message);
+          return process.exit(1);
+        }
+        throw error;
+      }
+      const { models, modules } = loaded;
+      const relationErrors = validateRelations(models);
+      if (relationErrors.length > 0) {
+        relationErrors.forEach((relationError) => console.error(relationError));
+        console.error(
+          'Test setup failed due to inconsistent relation definitions, the test data was not changed.'
+        );
+        return process.exit(2);
+      }
+
       await rimrafPath(tempDir, quiet);
 
       await fsp.mkdir(storagePath, { recursive: true });
 
       console.log('\nStorage initialized');
-
-      const { models, modules } = await loadModels(
-        command.getOptionValue('modelPattern') ?? resourceConfig.MODEL_PATTERN
-      );
 
       const generateStatus = await generatePrismaSchema(
         models,

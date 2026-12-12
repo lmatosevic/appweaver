@@ -1,4 +1,5 @@
 import { getDatabaseAdapter, getDatabaseUrl } from './database-config';
+import { packageOverrides } from './package-versions';
 import {
   moduleNames,
   ModuleName,
@@ -95,6 +96,10 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
           ...(runtime === 'node' && database === 'sqlite'
             ? ([['allowScripts.better-sqlite3', true]] as ConfigEntry[])
             : []),
+          // The patched versions of the vulnerable dependencies of Prisma, read by npm and Bun
+          ...Object.entries(packageOverrides).map(
+            ([name, version]): ConfigEntry => [`overrides.${name}`, version]
+          ),
           ['scripts.generate', 'weaver generate'],
           ['scripts.migrate', 'weaver migrate'],
           [

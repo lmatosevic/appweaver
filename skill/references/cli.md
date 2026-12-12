@@ -693,7 +693,9 @@ Requires `NODE_ENV=test`.
 | `--verbose`                   | Print verbose output                  | `false`                                         |
 
 Aborts unless the storage, schema and client paths all resolve inside `--temp-dir`, so a misconfigured test run cannot
-touch the development database or uploads. It resets the test database (`prisma migrate reset --force`) before the
+touch the development database or uploads. The models are loaded before the temporary directory is removed: a model
+file failing to load exits with code 1 and an undefined relation with code 2, like `weaver generate`, leaving the test
+data of the last setup in place. It resets the test database (`prisma migrate reset --force`) before the
 initial migration, since a PostgreSQL or MySQL test database keeps the tables and migrations of the last run.
 
 ### `weaver test reset`
