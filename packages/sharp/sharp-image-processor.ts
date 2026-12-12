@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import Sharp, { OutputInfo } from 'sharp';
+import Sharp, { FormatEnum, OutputInfo } from 'sharp';
 import { createLogger, ImageConfig, ImageProcessor } from '@appweaver/common';
 
 const logger = createLogger('storage');
@@ -15,22 +15,22 @@ const IMAGE_MIME_FORMATS: Record<string, string> = {
 /** Transforms the uploaded images with sharp. */
 export class SharpImageProcessor extends ImageProcessor {
   public supports(mimeType: string): boolean {
-    return mimeType in IMAGE_MIME_FORMATS;
+    return Object.hasOwn(IMAGE_MIME_FORMATS, mimeType);
   }
 
   /**
-   * Applies the EXIF-based autorotation, then resizes and compresses the image by its config. When no config is
-   * provided, only the autorotation is applied.
+   * Applies the EXIF-based autorotation, then resizes and compresses the image by its config, writing it in the format
+   * of its MIME type without its metadata. When no config is provided, only the autorotation is applied.
    */
   public process(
     stream: Readable,
     mimeType: string,
     config?: ImageConfig
   ): Readable {
-    const format = IMAGE_MIME_FORMATS[mimeType];
-    if (!format) {
+    if (!this.supports(mimeType)) {
       return stream;
     }
+    const format = IMAGE_MIME_FORMATS[mimeType];
 
     let pipeline = Sharp().rotate();
 
@@ -47,10 +47,11 @@ export class SharpImageProcessor extends ImageProcessor {
           withoutEnlargement: !config.width && !config.height
         });
       }
-
-      const opts = config.quality ? { quality: config.quality } : {};
-      pipeline = pipeline.toFormat(format as any, opts);
     }
+
+    // The format of the MIME type it is stored with, whatever the upload holds
+    const opts = config?.quality ? { quality: config.quality } : {};
+    pipeline = pipeline.toFormat(format as keyof FormatEnum, opts);
 
     const start = performance.now();
     pipeline.once('info', (info: OutputInfo) =>
@@ -67,6 +68,9 @@ export class SharpImageProcessor extends ImageProcessor {
       )
     );
 
+    // pipe() does not forward the error of an aborted upload, which would
+    // leave the image waiting for the rest of its input
+    stream.once('error', (e) => pipeline.destroy(e));
     return stream.pipe(pipeline);
   }
 }
