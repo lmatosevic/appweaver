@@ -23,10 +23,14 @@ export class SmtpMailer extends Mailer {
       host: smtpConfig.HOST,
       port: smtpConfig.PORT,
       secure: smtpConfig.SECURE,
-      auth: {
-        user: smtpConfig.USER,
-        pass: smtpConfig.PASSWORD
-      }
+      // The contents are given in the email, never read from a file or a URL
+      // a path or an href of an untrusted email object would point to
+      disableFileAccess: true,
+      disableUrlAccess: true,
+      // Without a user, a server advertising AUTH is sent to without logging in
+      ...(smtpConfig.USER
+        ? { auth: { user: smtpConfig.USER, pass: smtpConfig.PASSWORD } }
+        : {})
     });
   }
 

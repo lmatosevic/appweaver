@@ -40,7 +40,10 @@ Sends an email. Returns `true` on success.
 The sender, recipients, headers, attachments and `providerOptions` form the `EmailEnvelope` type, shared by `Email` and
 `TemplateEmail`. An `EmailAttachment` is `{ filename, content, contentType?, encoding? }`, where `content` is a
 `string` or a `Buffer` and `encoding` is `'base64'` or `'utf8'` for a string. An email sent through the queue of
-`EmailService` keeps binary content as a `base64` string with `encoding: 'base64'`.
+`EmailService` keeps binary content as a `base64` string with `encoding: 'base64'`. The `smtp` driver never reads a
+content from a file or a URL, so an attachment or a body given as a `path` or an `href` (i.e. of an email object built
+from a request) fails the email. A `to`, `cc` or `bcc` string is a list of addresses (`a@x.com, b@x.com`), so validate
+an address a user gives (`format: 'email'`) and never build one from a user's name.
 
 ```ts
 await mailer.sendEmail({
@@ -140,7 +143,8 @@ tested with `testMailerContract`, see [modules](./modules.md#creating-a-module-p
 }
 ```
 
-Keep the password in the gitignored `.env` as `MAILER_SMTP_PASSWORD`.
+Keep the password in the gitignored `.env` as `MAILER_SMTP_PASSWORD`. Without `MAILER_SMTP_USER`, the driver sends
+without logging in, i.e. to a relay allowing the address of the application, even when the server offers `AUTH`.
 
 **Use `JsonMailer` in the tests:**
 
