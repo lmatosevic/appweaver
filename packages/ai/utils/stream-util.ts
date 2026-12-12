@@ -1,7 +1,9 @@
 import { Readable } from 'node:stream';
-import { isAppweaverError } from '@appweaver/common';
+import { createLogger, isAppweaverError } from '@appweaver/common';
 import { AiStream } from '../service/ai-stream';
 import { AiStreamPart } from '../types';
+
+const logger = createLogger('ai');
 
 /**
  * The writer of a stream the text of a model is piped into, i.e. a `StreamWriter` of `createStream` of
@@ -102,10 +104,11 @@ export function aiEventStream(stream: AiStream): Readable {
   return body;
 }
 
-/** The code and the message of the error of a stream, sent to its client. */
+/** The code and the message of the error of a stream, sent to its client: the message of any other error hidden. */
 function streamError(error: unknown): { code: string; message: string } {
-  return {
-    code: isAppweaverError(error) ? error.code : 'INTERNAL_ERROR',
-    message: (error as Error)?.message ?? String(error)
-  };
+  if (isAppweaverError(error)) {
+    return { code: error.code, message: error.message };
+  }
+  logger.error({ err: error }, 'AI stream failed');
+  return { code: 'INTERNAL_ERROR', message: 'Internal server error' };
 }

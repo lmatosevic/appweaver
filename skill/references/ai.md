@@ -53,7 +53,8 @@ npm install @appweaver/ai @appweaver/openai   # or: weaver module add ai
 ```
 
 Each endpoint property is also a variable, `AI_ENDPOINTS_<NAME>_<PROPERTY>` (`AI_ENDPOINTS_OPENROUTER_API_KEY`), and an
-endpoint without `apiKey` reads its preset's variable. Startup fails when a default model or alias names an unknown
+endpoint without `apiKey` reads its preset's variable. The config names the endpoints in camelCase, `AI_ENDPOINTS_MY_LOCAL_*`
+being the `myLocal` endpoint, which the models reference as `myLocal:<model>` or `my_local:<model>`. Startup fails when a default model or alias names an unknown
 endpoint.
 
 | Preset                                                                                 | Base URL                               | API key variable                 |
@@ -107,7 +108,10 @@ const { text, usage, messages } = await ai.generate({
 ### Streams
 
 An `AiStream` is read once: iterate it (text deltas), its `parts()` (`text-delta`, `reasoning-delta`, `tool-call`,
-`tool-result`, `finish`) or `text()`. `result` resolves once it ends, `abort()` aborts the call.
+`tool-result`, `finish`) or `text()`. `result` resolves once it ends, `abort()` aborts the call. A reader stopping
+early (a `break`, a client leaving `aiEventStream`) closes the request of the model, and cancels the worker's call of a
+queued stream. The `error` event of `aiEventStream` carries the code and message of an Appweaver error, any other error
+being logged and sent as `INTERNAL_ERROR`.
 
 ```ts
 for await (const text of ai.stream({ prompt: question, signal }))
@@ -138,7 +142,8 @@ const label = await ai.classify(ticket.body, ['bug', 'billing', 'question']);
 ```
 
 The JSON schema mode is used when the endpoint has it, otherwise its JSON mode or the prompt. An object not matching
-the schema is sent back with the errors up to `ai.repairAttempts` times, then fails with `AI_OUTPUT_INVALID`.
+the schema is sent back with the errors up to `ai.repairAttempts` times, then fails with `AI_OUTPUT_INVALID`. The
+`object` holds only the properties of the schema, any other one the model adds being dropped.
 `streamObject` yields the partial objects and checks the final one without repairs.
 
 ### Tools
@@ -154,7 +159,8 @@ await ai.generate({ prompt: 'Where is my order 42?', tools: [getOrder] });
 ```
 
 The model is called again with the tool results until it answers or `maxSteps` (`ai.maxSteps`) calls ran. Invalid
-arguments, thrown errors and unknown tools are sent back as failed results. A tool without `execute` ends the call and
+arguments, thrown errors and unknown tools are sent back as failed results, and the arguments the schema does not
+declare are dropped before `execute` runs. A tool without `execute` ends the call and
 returns its `toolCalls`. Registered tools can be named (`tools: ['getOrder']`), which queued prompts must do.
 
 ### Embeddings

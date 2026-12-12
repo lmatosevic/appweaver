@@ -472,6 +472,20 @@ describe('openai-driver', () => {
       });
     });
 
+    test('fails a response that is not a chat completion', async () => {
+      const driver = createDriver();
+      server.answers.push({ status: 200, body: '<html>Proxy login</html>' });
+
+      await expect(
+        driver.generate({ model: 'm', messages: [] })
+      ).rejects.toMatchObject({
+        code: ErrorCode.AiRequestFailed,
+        message:
+          "The AI endpoint 'local' failed: The response is not a chat completion",
+        details: { model: 'local:m', endpoint: 'local' }
+      });
+    });
+
     test('maps a connection error and a timeout', async () => {
       const driver = createDriver();
       server.fetch.mockRejectedValueOnce(new TypeError('fetch failed'));

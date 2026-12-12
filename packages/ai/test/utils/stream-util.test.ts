@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import { AiError, ErrorCode } from '@appweaver/common';
+import { AiError, createLogger, ErrorCode } from '@appweaver/common';
 import {
   aiEventStream,
   AiResult,
@@ -112,6 +112,23 @@ describe('stream-util', () => {
       expect(events).toBe(
         'event: error\ndata: {"code":"AI_TIMEOUT","message":"Too slow"}\n\n'
       );
+    });
+
+    test('hides the message of an error that is not an Appweaver error', async () => {
+      const logger = createLogger('ai');
+      const error = jest.spyOn(logger, 'error').mockImplementation();
+
+      const events = await collect(
+        toServerSentEvents(
+          streamOf([], new Error('connect ECONNREFUSED 10.0.0.5:5432'))
+        )
+      );
+
+      expect(events).toBe(
+        'event: error\ndata: {"code":"INTERNAL_ERROR","message":"Internal server error"}\n\n'
+      );
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
     });
   });
 
