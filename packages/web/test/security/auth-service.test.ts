@@ -1479,6 +1479,19 @@ describe('auth-service', () => {
     });
   });
 
+  describe('constructor', () => {
+    test('fails with a configuration error without an auth model', () => {
+      context.resource.services.delete('User');
+
+      expect(() => new AuthService()).toThrow(
+        expect.objectContaining({
+          code: 'CONFIGURATION_INVALID',
+          message: expect.stringContaining('createAuthModel')
+        })
+      );
+    });
+  });
+
   describe('auth user events', () => {
     test('evicts the previous and current user on an update', async () => {
       await eventListeners['User.update']({

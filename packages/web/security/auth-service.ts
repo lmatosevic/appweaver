@@ -6,6 +6,7 @@ import {
   AuthSource,
   AuthUser,
   CONFIG,
+  ConfigurationError,
   ContextError,
   createLogger,
   ErrorCode,
@@ -99,7 +100,7 @@ export class AuthService {
   /** @internal */
   private readonly _cacheService = inject(CacheService);
   /** @internal */
-  private readonly _authUserService = resourceAuthService()!;
+  private readonly _authUserService = requireAuthService();
   /** Optional, since an application with no OAuth2 provider never registers it.
    * @internal */
   private readonly _oauth2Service = inject(OAuth2Service, false);
@@ -1086,4 +1087,22 @@ function rejectionReason(
   return authUser.passwordHash && !passwordValid
     ? 'wrong password'
     : 'no password';
+}
+
+/**
+ * The service of the auth model of the application, which the authentication of the users needs: an application with
+ * a database and no auth model fails with a configuration error naming it, rather than a `TypeError`.
+ */
+function requireAuthService(): NonNullable<
+  ReturnType<typeof resourceAuthService>
+> {
+  const service = resourceAuthService();
+  if (!service) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      'The authentication of the users of the database needs the auth model of the application: define it with ' +
+        'createAuthModel, and its service with createAuthService'
+    );
+  }
+  return service;
 }
