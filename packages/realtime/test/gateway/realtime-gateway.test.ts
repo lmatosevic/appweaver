@@ -26,12 +26,19 @@ jest.mock('@appweaver/data', () => {
 });
 
 import { Type } from 'typebox';
-import { configOverrides, ErrorCode, Events, PubSub } from '@appweaver/common';
-import { currentAuthUser, define, inject } from '@appweaver/core';
+import {
+  configOverrides,
+  Database,
+  ErrorCode,
+  Events,
+  PubSub
+} from '@appweaver/common';
+import { CacheService, currentAuthUser, define, inject } from '@appweaver/core';
 import { MemoryPubSub, NodeEvents } from '@appweaver/core/drivers';
 import { context } from '@appweaver/core/internal';
-import { createModel } from '@appweaver/data';
+import { createModel, ResourceService } from '@appweaver/data';
 import {
+  createDatabaseStub,
   linkModels,
   recordTelemetry,
   resetContext,
@@ -365,12 +372,102 @@ describe('RealtimeGateway', () => {
       expect(events(byNotSecret)).toEqual([]);
     });
 
-    test('sends the state before an update only to a user who may read it', async () => {
+    test('matches a filter against no count left out for the subscriber', async () => {
       createModel({
-        name: 'Ticket',
-        scalars: { ownerId: { type: 'int' }, note: { type: 'string' } }
+        name: 'Member',
+        scalars: { email: { type: 'string' }, active: { type: 'boolean' } }
+      });
+      createModel({
+        name: 'Board',
+        scalars: { name: { type: 'string' } },
+        relations: {
+          members: {
+            model: 'Member',
+            type: 'manyToMany',
+            output: { type: 'always', count: true }
+          }
+        }
       });
       linkModels();
+      context.resource.routes.set('Board', {
+        config: {
+          modelName: 'Board',
+          events: { actions: ['update'], public: true }
+        },
+        basePath: 'boards',
+        handler: () => undefined
+      } as never);
+      context.resource.services.set('Board', {
+        checkEventAccess: async () => true
+      } as never);
+      // The subscriber reads the active members only, so the count of the writer is left out
+      context.resource.services.set('Member', {
+        inclusionRestrictions: async () => ({ active: true })
+      } as never);
+      await gateway.onReady();
+      const subscribe = async (filter: Record<string, unknown>) => {
+        const connection = new FakeConnection();
+        gateway.open(connection);
+        await gateway.subscribe(connection, {
+          id: 'b',
+          channel: 'resource:Board',
+          filter
+        });
+        return connection;
+      };
+      const byName = await subscribe({ name: 'x' });
+      const byCount = await subscribe({ membersCount: 2 });
+      const byOtherCount = await subscribe({ membersCount: { _ne: 3 } });
+
+      inject(Events).emitResourceEvent('Board', 'update', {
+        current: { id: 1, name: 'x', membersCount: 2 }
+      });
+      await wait(20);
+
+      const events = (connection: FakeConnection) =>
+        connection.messages.filter((m) => m.type === 'event');
+      expect(events(byName)).toEqual([
+        expect.objectContaining({
+          data: {
+            model: 'Board',
+            action: 'update',
+            current: { id: 1, name: 'x' }
+          }
+        })
+      ]);
+      expect(events(byCount)).toEqual([]);
+      expect(events(byOtherCount)).toEqual([]);
+    });
+
+    test('sends the state before an update only to a user who may read it', async () => {
+      createModel({ name: 'Team', scalars: { name: { type: 'string' } } });
+      createModel({
+        name: 'Ticket',
+        scalars: { ownerId: { type: 'int' }, note: { type: 'string' } },
+        relations: {
+          team: { model: 'Team', type: 'oneToMany', owner: true }
+        }
+      });
+      linkModels();
+      const db = createDatabaseStub(['Team', 'Ticket']);
+      define(db.database, Database as never);
+      define({ invalidateCache: async () => undefined }, CacheService);
+      // The owner of a ticket reads it, and so do the members of its team
+      class TicketService extends ResourceService<any> {
+        constructor() {
+          super('Ticket');
+        }
+        protected async readRestrictions() {
+          const user = currentAuthUser()!;
+          return {
+            OR: [
+              { ownerId: user.id },
+              { team: { members: { some: { id: user.id } } } }
+            ]
+          };
+        }
+      }
+      context.resource.services.set('Ticket', new TicketService());
       context.resource.routes.set('Ticket', {
         config: {
           modelName: 'Ticket',
@@ -379,14 +476,8 @@ describe('RealtimeGateway', () => {
         basePath: 'tickets',
         handler: () => undefined
       } as never);
-      // The owner of a ticket reads it
-      context.resource.services.set('Ticket', {
-        checkEventAccess: async ({
-          current
-        }: {
-          current: { ownerId: number };
-        }) => current.ownerId === 2
-      } as never);
+      // The ticket is in a team of the user once updated
+      db.setResult('Ticket', 'count', 1);
       await gateway.onReady();
       const connection = new FakeConnection();
       gateway.open(connection);
@@ -395,13 +486,15 @@ describe('RealtimeGateway', () => {
         channel: 'resource:Ticket'
       });
 
+      // Moved from a team of another user into one of the user's
       inject(Events).emitResourceEvent('Ticket', 'update', {
-        previous: { id: 1, ownerId: 1, note: 'private to 1' },
-        current: { id: 1, ownerId: 2, note: 'handed over' }
+        previous: { id: 1, ownerId: 7, teamId: 1, note: 'private to 1' },
+        current: { id: 1, ownerId: 7, teamId: 2, note: 'handed over' }
       });
+      // Owned by the user before and after
       inject(Events).emitResourceEvent('Ticket', 'update', {
-        previous: { id: 1, ownerId: 2, note: 'handed over' },
-        current: { id: 1, ownerId: 2, note: 'done' }
+        previous: { id: 2, ownerId: 1, teamId: 1, note: 'mine' },
+        current: { id: 2, ownerId: 1, teamId: 1, note: 'done' }
       });
       await wait(20);
 
@@ -413,14 +506,55 @@ describe('RealtimeGateway', () => {
         {
           model: 'Ticket',
           action: 'update',
-          current: { id: 1, ownerId: 2, note: 'handed over' }
+          current: { id: 1, ownerId: 7, note: 'handed over' }
         },
         {
           model: 'Ticket',
           action: 'update',
-          current: { id: 1, ownerId: 2, note: 'done' },
-          previous: { id: 1, ownerId: 2, note: 'handed over' }
+          current: { id: 2, ownerId: 1, note: 'done' },
+          previous: { id: 2, ownerId: 1, note: 'mine' }
         }
+      ]);
+      // The current state of the moved ticket only was matched on the database
+      expect(db.queries.map((query) => query.args.where.AND[0])).toEqual([
+        { id: 1 }
+      ]);
+    });
+
+    test('sends no state before an update for a service that cannot check it', async () => {
+      createModel({ name: 'Note', scalars: { text: { type: 'string' } } });
+      linkModels();
+      context.resource.routes.set('Note', {
+        config: {
+          modelName: 'Note',
+          events: { actions: ['update'], public: true }
+        },
+        basePath: 'notes',
+        handler: () => undefined
+      } as never);
+      context.resource.services.set('Note', {
+        checkEventAccess: async () => true
+      } as never);
+      await gateway.onReady();
+      const connection = new FakeConnection();
+      gateway.open(connection);
+      await gateway.subscribe(connection, {
+        id: 'n',
+        channel: 'resource:Note'
+      });
+
+      inject(Events).emitResourceEvent('Note', 'update', {
+        previous: { id: 1, text: 'a' },
+        current: { id: 1, text: 'b' }
+      });
+      await wait(20);
+
+      expect(
+        connection.messages
+          .filter((m) => m.type === 'event')
+          .map((m) => (m as { data: unknown }).data)
+      ).toEqual([
+        { model: 'Note', action: 'update', current: { id: 1, text: 'b' } }
       ]);
     });
 
@@ -591,6 +725,86 @@ describe('RealtimeGateway', () => {
         inject(Events).emitResourceEvent('User', 'delete', { current: user() })
       ).not.toThrow();
       await wait(20);
+    });
+
+    describe('with a failing publish', () => {
+      test('applies a change to the own connections at once and publishes it again for the others', async () => {
+        jest.useFakeTimers();
+        const revoked = openOf(user());
+        const other = new RealtimeGateway();
+        const remote = new FakeConnection(user());
+        other.open(remote);
+        await other.onReady();
+        const applied = jest.spyOn(gateway as never, 'applyUserChange');
+        const publish = jest
+          .spyOn(pubsub, 'publish')
+          .mockRejectedValueOnce(new Error('down'))
+          .mockRejectedValueOnce(new Error('still down'));
+
+        await expect(gateway.revoke(1)).rejects.toThrow('down');
+        expect(revoked.closedWith?.[0]).toBe(RealtimeCloseCode.Reauthenticate);
+        expect(remote.closed).toBe(false);
+
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(publish).toHaveBeenCalledTimes(2);
+        expect(remote.closed).toBe(false);
+
+        // The retry, then its delivery
+        await jest.advanceTimersByTimeAsync(2010);
+        expect(publish).toHaveBeenCalledTimes(3);
+        expect(remote.closedWith?.[0]).toBe(RealtimeCloseCode.Reauthenticate);
+        // Applied once by this instance, which skips its own retried message
+        expect(applied).toHaveBeenCalledTimes(2);
+        await expect(applied.mock.results[1].value).resolves.toBeUndefined();
+        await other.onDestroy();
+      });
+
+      test('revokes the own connections of a deleted user without the pub/sub', async () => {
+        const revoked = openOf(user());
+        jest.spyOn(pubsub, 'publish').mockRejectedValue(new Error('down'));
+
+        inject(Events).emitResourceEvent('User', 'delete', { current: user() });
+        await wait(20);
+
+        expect(revoked.closedWith?.[0]).toBe(RealtimeCloseCode.Reauthenticate);
+      });
+
+      test('applies a change once when its publish succeeds', async () => {
+        openOf(user());
+        const applied = jest.spyOn(gateway as never, 'applyUserChange');
+
+        await gateway.refresh(1);
+        await wait(20);
+
+        expect(applied).toHaveBeenCalledTimes(1);
+      });
+
+      test('gives up after a bounded number of retries', async () => {
+        jest.useFakeTimers();
+        const publish = jest
+          .spyOn(pubsub, 'publish')
+          .mockRejectedValue(new Error('down'));
+
+        await expect(gateway.refresh(1)).rejects.toThrow('down');
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(publish).toHaveBeenCalledTimes(6);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(publish).toHaveBeenCalledTimes(6);
+      });
+
+      test('stops retrying once the gateway is destroyed', async () => {
+        jest.useFakeTimers();
+        const publish = jest
+          .spyOn(pubsub, 'publish')
+          .mockRejectedValue(new Error('down'));
+
+        await expect(gateway.revoke(1)).rejects.toThrow('down');
+        await jest.advanceTimersByTimeAsync(1000);
+        await gateway.onDestroy();
+        await jest.advanceTimersByTimeAsync(60_000);
+
+        expect(publish).toHaveBeenCalledTimes(2);
+      });
     });
 
     test('watches the auth users once', async () => {

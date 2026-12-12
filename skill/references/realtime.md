@@ -91,9 +91,12 @@ it: a related record the `readRestrictions` of its model's policy hide from the 
 `null` as a single relation (also when only the database could match them, i.e. a relation filter), and the count of a
 relation whose model restricts the subscriber is left out, since it was counted for the writer. A subscription
 `filter` in the query filter syntax of the routes (`{ status: 'open', total: { _gt: 100 } }`) is matched against the
-scalar fields of `current` the subscriber receives, so a filter on a hidden field matches nothing, as a relation
-filter. The `previous` of an update reaches a subscriber only when `checkEventAccess` grants the record as it was too,
-so a record moving into the reach of a user (i.e. assigned to them) does not tell its former owner or values.
+scalar fields of `current` the subscriber receives, so a filter on a hidden field, or on the count of a relation left
+out for the subscriber, matches nothing, as a relation filter. The `previous` of an update reaches a subscriber only
+when `ResourceService.checkPreviousAccess` grants the record as it was too, so a record moving into the reach of a user
+(i.e. assigned to them) does not tell its former owner or values. It is checked like an event of that state, without
+the database, which holds the state after the update: `previous` is left out when only the database could match the
+`readRestrictions` (a relation filter), and for a service that is not a `ResourceService`.
 
 ### The `events` policy
 
@@ -102,8 +105,8 @@ Before an event reaches a user, `ResourceService.checkEventAccess` runs as that 
 1. the `events` callback of the policy decides alone, when defined;
 2. otherwise the `checkAccess` of a `find` must pass, and the record must match the `readRestrictions` of the `find`,
    matched in memory (`AND`, `OR`, `NOT`, `equals`, `not`, `in`, `notIn`, `lt`, `lte`, `gt`, `gte`, `contains`,
-   `startsWith`, `endsWith`, `mode`), or by a `count` of the database when they filter by a relation. A deleted record
-   only the database can match is denied.
+   `startsWith`, `endsWith`, `mode`), or by a `count` of the database when they filter by a relation. A deleted record,
+   or the state before an update, only the database can match is denied.
 
 ```ts
 createPolicy({
@@ -114,8 +117,8 @@ createPolicy({
 ```
 
 The access is checked once per event and user, on every instance holding a connection of the user. A service of
-`createService` overrides `eventAccess(event)` for the same. The records of the pub/sub messages hold the hidden
-fields, so the Redis server must be as private as the database.
+`createService` overrides `eventAccess(event, stored)` for the same, `stored` false for the state before an update.
+The records of the pub/sub messages hold the hidden fields, so the Redis server must be as private as the database.
 
 > **Known limitation: relation restrictions cost a query per user and event.** Without an `events` callback, a model
 > whose `readRestrictions` filter by a relation (`{ team: { members: { some: { userId } } } }`) is checked with one
@@ -476,6 +479,13 @@ events use it, and the subscriptions the user lost are removed, each answered wi
 error. A change the auth model does not see, i.e. the permissions of a role, applies at the next reconnection, or with
 `inject(RealtimeGateway).refresh(userId)`; `revoke(userId)` closes the connections, also in an application without
 an auth model, where `refresh` keeps them as they are.
+
+A change travels over the pub/sub. When its publish fails (i.e. a Redis failover), the instance applies it to its own
+connections and calls at once, so a disabled user is never left connected there, and publishes it again in the
+background for the other instances, up to 5 times, 1, 2, 4, 8 and 16 seconds apart, until the application stops;
+`revoke` and `refresh` still reject to tell the caller. An instance never applies its own retried change twice. The
+connections of the user on the other instances stay open until a retry succeeds, and after the last one fails, until
+they end (the expiry of their ticket's token, `realtime.connectionMaxAge`).
 
 ### Protocol
 

@@ -23,6 +23,7 @@ import {
   matchesWhere,
   projectRecord,
   queryFilterWhere,
+  ResourceService,
   resourceAuthService
 } from '@appweaver/data';
 import { toProblem } from '@appweaver/web';
@@ -85,8 +86,21 @@ const SUBSCRIPTION_ID_PATTERN = /^[\w.:-]{1,64}$/;
 /** The pub/sub channel of the changed users, never a channel name (they start with a letter or digit). */
 const USERS_CHANNEL = `${PUBSUB_CHANNEL_PREFIX}_users`;
 
-/** A change of a user, closing their connections or loading the user of their connections again. */
-type UserMessage = { userId: string; change: 'revoke' | 'refresh' };
+/**
+ * A change of a user, closing their connections or loading the user of their connections again, `from` the instance
+ * that applied it to its own connections already, when a publish of it failed.
+ */
+type UserMessage = {
+  userId: string;
+  change: 'revoke' | 'refresh';
+  from?: string;
+};
+
+/** The publishes of a user change retried in the background after a failed one. */
+const USER_CHANGE_RETRIES = 5;
+
+/** Milliseconds before the first retry of a user change publish, doubled for every next one. */
+const USER_CHANGE_RETRY_DELAY = 1000;
 
 /**
  * The realtime connections of the instance: their subscriptions to the channels, the delivery of the messages the
@@ -131,6 +145,12 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   private readonly _calls = new Map<string, ActionCall>();
   /** @internal */
   private _draining: boolean = false;
+  /** @internal */
+  private readonly _instanceId: string = uuidv4();
+  /** @internal */
+  private readonly _retries = new Set<NodeJS.Timeout>();
+  /** @internal */
+  private _destroyed: boolean = false;
 
   /** The open connections of the instance. */
   public get connections(): ReadonlyMap<string, RealtimeConnection> {
@@ -148,6 +168,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   }
 
   public async onDestroy(): Promise<void> {
+    this._destroyed = true;
+    for (const timer of this._retries) {
+      clearTimeout(timer);
+    }
+    this._retries.clear();
     for (const call of [...this._calls.values()]) {
       call.cancel();
     }
@@ -166,10 +191,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   /**
    * Closes the connections of a user on every instance, with a `reauth` message and the code `4401`, so the client
    * reconnects with a new ticket, refused once the user is logged out or disabled. Done on its own when the user of
-   * the auth model logs out, is disabled or deleted.
+   * the auth model logs out, is disabled or deleted. When the publish fails, the connections of this instance are
+   * closed at once, and the publish is retried in the background for the other instances.
    *
    * @param {ResourceId} userId - The ID of the user.
-   * @return {Promise<void>} Resolves once published.
+   * @return {Promise<void>} Resolves once published, rejects when the publish failed.
    */
   public async revoke(userId: ResourceId): Promise<void> {
     await this.publishUser({ userId: String(userId), change: 'revoke' });
@@ -178,10 +204,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   /**
    * Loads the user of the connections of a user again on every instance, so the access checks use the user as it is
    * now, and removes the subscriptions the user has lost the access of, each answered with its error. Done on its own
-   * on every other change of the user of the auth model, i.e. other roles.
+   * on every other change of the user of the auth model, i.e. other roles. A failed publish is handled like the one
+   * of {@link RealtimeGateway.revoke}.
    *
    * @param {ResourceId} userId - The ID of the user.
-   * @return {Promise<void>} Resolves once published.
+   * @return {Promise<void>} Resolves once published, rejects when the publish failed.
    */
   public async refresh(userId: ResourceId): Promise<void> {
     await this.publishUser({ userId: String(userId), change: 'refresh' });
@@ -1346,7 +1373,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     // The access of a user to a resource event and its record are computed once per event and user
     const access = new Map<string, Promise<boolean>>();
     const records = new Map<string, Promise<unknown>>();
-    // The fields a filter matches, the ones a subscriber receives, so a hidden field never decides a delivery
+    // The projected record, which a filter matches before the access and the record of a subscriber are computed
     let filtered: Record<string, unknown> | undefined;
 
     await Promise.all(
@@ -1380,6 +1407,17 @@ export class RealtimeGateway implements OnReady, OnDestroy {
               records.set(userKey, this.eventRecord(connection.user, event));
             }
             data = await records.get(userKey);
+            // Matched again on the record the subscriber receives, so a hidden field or a count left out for the
+            // subscriber never decides a delivery
+            if (
+              subscription.where &&
+              matchesWhere(
+                (data as { current: Record<string, unknown> }).current ?? {},
+                subscription.where
+              ) !== true
+            ) {
+              return;
+            }
           } else if (subscription.kind === 'channel') {
             const deliverFn = subscription.definition.config.deliver;
             if (
@@ -1463,7 +1501,9 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   }
 
   /**
-   * Whether the current user may read the state of a record before an update, checked as an event of that state.
+   * Whether the current user may read the state of a record before an update, checked as an event of that state
+   * without the database, which holds the state after the update: a state only the database could tell is denied, as
+   * is the one of a service that cannot check it.
    *
    * @internal
    */
@@ -1472,14 +1512,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     previous: unknown
   ): Promise<boolean> {
     const service = injectService(model as never, false) as
-      | IResourceService
+      | Partial<Pick<ResourceService, 'checkPreviousAccess'>>
       | undefined;
     return (
-      !!service &&
-      service.checkEventAccess({
-        action: 'update',
-        current: previous as never
-      })
+      typeof service?.checkPreviousAccess === 'function' &&
+      service.checkPreviousAccess(previous as never)
     );
   }
 
@@ -1592,16 +1629,66 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     await this._usersSubscription;
   }
 
-  /** @internal */
+  /**
+   * Publishes a user change to every instance, this one included. When the publish fails, the change is applied to
+   * the connections of this instance at once, never left open while the pub/sub is down, and published again in the
+   * background for the other instances (see {@link RealtimeGateway.retryUserChange}).
+   *
+   * @internal
+   */
   private async publishUser(message: UserMessage): Promise<void> {
-    await this._pubsub.publish(USERS_CHANNEL, message);
+    try {
+      await this._pubsub.publish(USERS_CHANNEL, message);
+    } catch (e) {
+      await this.applyUserChange(message).catch((err) =>
+        logger.error(err, 'Realtime user change failed')
+      );
+      this.retryUserChange({ ...message, from: this._instanceId });
+      throw e;
+    }
+  }
+
+  /**
+   * Publishes a user change this instance applied already again, at most `USER_CHANGE_RETRIES` times with a backoff,
+   * until the gateway is destroyed.
+   *
+   * @internal
+   */
+  private retryUserChange(message: UserMessage, attempt: number = 1): void {
+    if (this._destroyed) {
+      return;
+    }
+    if (attempt > USER_CHANGE_RETRIES) {
+      logger.error(
+        { userId: message.userId, change: message.change },
+        'Realtime user change not published to the other instances'
+      );
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        this._retries.delete(timer);
+        this._pubsub.publish(USERS_CHANNEL, message).catch((e) => {
+          logger.warn(e, 'Realtime user change publish retry failed');
+          this.retryUserChange(message, attempt + 1);
+        });
+      },
+      USER_CHANGE_RETRY_DELAY * 2 ** (attempt - 1)
+    );
+    timer.unref();
+    this._retries.add(timer);
   }
 
   /** @internal */
   private async applyUserChange({
     userId,
-    change
+    change,
+    from
   }: UserMessage): Promise<void> {
+    // Applied already by this instance, whose publish of it failed
+    if (from === this._instanceId) {
+      return;
+    }
     const connections = [...this._connections.values()].filter(
       (c) => c.user && String(c.user.id) === userId
     );

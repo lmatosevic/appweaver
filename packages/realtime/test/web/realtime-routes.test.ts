@@ -443,7 +443,8 @@ describe('realtime routes', () => {
       } as never);
       context.resource.services.set('Post', {
         checkEventAccess: async (event: any) =>
-          inject(Events) && event.current.ownerId !== 99
+          inject(Events) && event.current.ownerId !== 99,
+        checkPreviousAccess: async (previous: any) => previous.ownerId !== 99
       } as never);
     };
 
