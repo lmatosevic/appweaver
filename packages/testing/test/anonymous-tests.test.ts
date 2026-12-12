@@ -37,5 +37,20 @@ describe('anonymous-tests', () => {
     test("runs the application's own call with runAsSystem", () => {
       expect(runAsSystem(() => isSystemCall())).toBe(true);
     });
+
+    test('fails without the test globals instead of running the tests as the application', () => {
+      const globals = globalThis as Record<string, unknown>;
+      const { test: originalTest, it: originalIt } = globals;
+      delete globals.test;
+      delete globals.it;
+      try {
+        expect(() => runTestsAsAnonymous()).toThrow(
+          'runTestsAsAnonymous needs the test and it globals'
+        );
+      } finally {
+        globals.test = originalTest;
+        globals.it = originalIt;
+      }
+    });
   });
 });

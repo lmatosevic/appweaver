@@ -2079,7 +2079,9 @@ system. Both are exported by `@appweaver/core` too.
 A test calling a service directly is the application's own call, so it skips the policies too. A test file of the
 policies calls `runTestsAsAnonymous()` of `@appweaver/testing` once at its top level: every `test` and `it` (with
 `.only`, `.skip` and `.each`) then runs as an anonymous request (`runAs(null, ...)`), a test sets its user with
-`runAs(user, fn)`, and one of the application's own calls runs it in `runAsSystem(fn)`.
+`runAs(user, fn)`, and one of the application's own calls runs it in `runAsSystem(fn)`. It replaces the `test` and `it`
+globals of Jest or Vitest (with `globals: true`), and throws without them: Bun gives them to the test files alone, so
+there each test runs its calls in `runAs(null, fn)` itself.
 
 ```ts
 import { injectService, runAs } from '@appweaver/core';

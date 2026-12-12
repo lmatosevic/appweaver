@@ -64,13 +64,13 @@ testStorageContract('GcsStorage', () => new GcsStorage());
 | `testBlockchainDriverContract` | `BlockchainDriver` | Addresses, generated keys and the accounts of their private key and mnemonic, message signatures, sign-in messages, typed data, the calls of a missing capability, without a node; the account of an outside signer with the `signer` hook; a transaction signed, then broadcast, with the `funded` hook |
 
 The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
-(with `globals: true`) and Bun. The drivers of the framework run them too (`InMemory`, `RedisMemory`,
-`FilesystemStorage`, `MemoryQueue`, `CronScheduler`, `JsonMailer`, `SmtpMailer`, `JsonSms`, `TwilioSms`,
-`MemoryTimeSeries`, `DatabaseTimeSeries`, `TimescaleTimeSeries`, `FakePaymentGateway`, `StripeGateway`,
-`MockBlockchainDriver`, `EthereumDriver`), and so does the test of a module package created with
-`npm create @appweaver module` (`--contract storage`, `mailer` or `sms`). Run a driver of a remote service against a
-test instance or an emulator, the mailer suite against a test inbox or a mocked transport and the SMS suite against a
-test number or a mocked API, since they send real messages.
+(with `globals: true`) and Bun (from its `bun:test` module, since Bun gives them to the test files alone). The drivers
+of the framework run them too (`InMemory`, `RedisMemory`, `FilesystemStorage`, `MemoryQueue`, `CronScheduler`,
+`JsonMailer`, `SmtpMailer`, `JsonSms`, `TwilioSms`, `MemoryTimeSeries`, `DatabaseTimeSeries`, `TimescaleTimeSeries`,
+`FakePaymentGateway`, `StripeGateway`, `MockBlockchainDriver`, `EthereumDriver`), and so does the test of a module
+package created with `npm create @appweaver module` (`--contract storage`, `mailer` or `sms`). Run a driver of a remote
+service against a test instance or an emulator, the mailer suite against a test inbox or a mocked transport and the SMS
+suite against a test number or a mocked API, since they send real messages.
 
 ## Documentation
 
