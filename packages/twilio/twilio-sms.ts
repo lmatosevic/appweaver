@@ -54,14 +54,17 @@ export class TwilioSms extends SmsSender {
   }
 
   /**
-   * Sends a text message, from its own sender or the messaging service. The `providerOptions` are sent as additional
+   * Sends a text message, from its own sender, the `sms.sender` config or the messaging service. The `providerOptions` are sent as additional
    * parameters of the Messages resource, i.e. `{ StatusCallback: 'https://...' }`.
    *
    * @throws {SmsError} `SMS_SEND_FAILED` if the request fails or Twilio rejects the message.
    */
   public async sendSms(message: SmsMessage): Promise<boolean> {
-    const { to, text, from, providerOptions } = message;
+    const { to, text, providerOptions } = message;
     const messagingServiceSid = twilioConfig.MESSAGING_SERVICE_SID;
+    // Without a messaging service, Twilio needs a sender
+    const from =
+      message.from ?? (messagingServiceSid ? undefined : smsConfig.SENDER);
 
     const body = new URLSearchParams({ To: to, Body: text });
     if (from) {
@@ -82,7 +85,7 @@ export class TwilioSms extends SmsSender {
       const error = await this.readError(response);
       throw new SmsError(
         ErrorCode.SmsSendFailed,
-        `Twilio rejected the message: ${error.message ?? response.statusText}`,
+        `Twilio rejected the message: ${maskNumber(error.message ?? response.statusText, to)}`,
         {
           provider: 'twilio',
           status: response.status,
@@ -91,7 +94,8 @@ export class TwilioSms extends SmsSender {
       );
     }
 
-    const { sid, status } = (await response.json()) as {
+    // The message is accepted, so a body failing to read must not send it again on a retry
+    const { sid, status } = (await response.json().catch(() => ({}))) as {
       sid?: string;
       status?: string;
     };
@@ -160,4 +164,14 @@ export class TwilioSms extends SmsSender {
       return {};
     }
   }
+}
+
+/** Masks the recipient number in an error message of Twilio, which is logged, i.e. `+385*******67`. */
+function maskNumber(message: string, number: string): string {
+  return number.length > 6
+    ? message.replaceAll(
+        number,
+        `${number.slice(0, 4)}${'*'.repeat(number.length - 6)}${number.slice(-2)}`
+      )
+    : message;
 }
