@@ -86,7 +86,11 @@ the same `get`, `set`, `has`, `delete`, `deleteMatching`, and `keys` methods, al
 hold (a circular reference, a `BigInt`, `undefined`) fails with `MEMORY_VALUE_INVALID` naming its key, so turn an
 object graph into JSON (references into IDs) before storing it. The `redis` memory keeps no prefix on its keys, so the
 applications sharing a Redis server each take a database of their own in `MEMORY_REDIS_URL` (`redis://host:6379/2`,
-`rediss://` for TLS), and a fractional time to live is rounded up to whole milliseconds.
+`rediss://` for TLS), and a fractional time to live is rounded up to whole milliseconds. The memory, the pub/sub and
+the BullMQ queue read the URL alike: the credentials are percent-decoded and end at its last `@` (a raw `/`, `?` or `#`
+of a password is read as part of it, a `%` is written `%25`), a user alone is the password (`redis://secret@host`), and
+the query parameters are ioredis options (`?family=6`). A URL they cannot read fails the startup with
+`CONFIGURATION_INVALID` naming `MEMORY_REDIS_URL`, never connecting to `localhost:6379` instead.
 
 ---
 

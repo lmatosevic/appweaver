@@ -2,6 +2,7 @@ import { Redis as RedisClient, RedisOptions } from 'ioredis';
 import { createLogger, PubSub, PubSubHandler, uuidv4 } from '@appweaver/common';
 import { runInRootContext } from '@appweaver/core';
 import { redisConfig, redisPubSubConfig } from './config';
+import { parseRedisUrl } from './redis-url';
 
 const logger = createLogger('pubsub');
 
@@ -18,6 +19,8 @@ export class RedisPubSub extends PubSub {
   >();
   /** The SUBSCRIBE of each channel, settled once Redis confirms it. @internal */
   private readonly _channels = new Map<string, Promise<unknown>>();
+  /** The connection of the memory, read from the same URL. @internal */
+  private readonly _options: RedisOptions = parseRedisUrl(redisConfig.URL);
   /** @internal */
   private _publisher?: RedisClient;
   /** @internal */
@@ -110,7 +113,8 @@ export class RedisPubSub extends PubSub {
     connectionName: string,
     options: RedisOptions = {}
   ): RedisClient {
-    const client = new RedisClient(redisConfig.URL, {
+    const client = new RedisClient({
+      ...this._options,
       connectionName,
       ...options
     });

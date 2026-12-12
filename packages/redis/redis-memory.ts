@@ -13,6 +13,7 @@ import {
 import { CircuitBreaker } from './circuit-breaker';
 import { guardClient } from './client-guard';
 import { redisConfig } from './config';
+import { parseRedisUrl } from './redis-url';
 
 const logger = createLogger('memory');
 
@@ -43,7 +44,7 @@ export class RedisMemory extends Memory<RedisOptions, RedisClient> {
 
   constructor() {
     super();
-    this._options = this.parseConnectionUrl(redisConfig.URL);
+    this._options = parseRedisUrl(redisConfig.URL);
     // Commands fail right away while disconnected instead of queueing, so the
     // callers can fall back without waiting for the reconnection
     this._client = this.createClient({
@@ -223,39 +224,6 @@ export class RedisMemory extends Memory<RedisOptions, RedisClient> {
       connected = true;
       lost = false;
     });
-  }
-
-  /**
-   * The options of a `redis://` or `rediss://` (TLS) connection URL, reaching the server the pub/sub reaches with the
-   * same URL: the port defaulting to 6379, the credentials decoded, and a user alone being the password
-   * (`redis://secret@host`). A URL of another kind connects to `localhost:6379`.
-   *
-   * @internal
-   */
-  private parseConnectionUrl(url: string): RedisOptions {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      return { host: 'localhost', port: 6379 };
-    }
-    if (parsed.protocol !== 'redis:' && parsed.protocol !== 'rediss:') {
-      return { host: 'localhost', port: 6379 };
-    }
-
-    const user = decodeURIComponent(parsed.username);
-    const secret = decodeURIComponent(parsed.password);
-    const db = parsed.pathname.slice(1);
-
-    return {
-      username: secret ? user || undefined : undefined,
-      password: secret || user || undefined,
-      // An IPv6 address without its brackets
-      host: parsed.hostname.replace(/^\[(.*)\]$/, '$1') || 'localhost',
-      port: parsed.port ? parseInt(parsed.port, 10) : 6379,
-      db: /^\d+$/.test(db) ? parseInt(db, 10) : undefined,
-      ...(parsed.protocol === 'rediss:' ? { tls: {} } : {})
-    };
   }
 }
 

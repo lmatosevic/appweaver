@@ -8,7 +8,7 @@ jest.mock('ioredis', () => {
   };
 });
 
-import { configOverrides } from '@appweaver/common';
+import { configOverrides, ErrorCode } from '@appweaver/common';
 import { RedisPubSub } from '../redis-pubsub';
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -23,6 +23,31 @@ describe('RedisPubSub', () => {
   afterEach(async () => {
     await pubsub.onDestroy();
     delete configOverrides.PUBSUB_REDIS_CHANNEL_PREFIX;
+    delete configOverrides.MEMORY_REDIS_URL;
+  });
+
+  test('connects to the server of the memory URL', async () => {
+    configOverrides.MEMORY_REDIS_URL = 'redis://:pa/ss@cache:6380/3';
+    const other = new RedisPubSub();
+
+    await other.publish('orders', 1);
+
+    expect((other as any)._publisher.options).toMatchObject({
+      password: 'pa/ss',
+      host: 'cache',
+      port: 6380,
+      db: 3,
+      connectionName: 'appweaver-publisher'
+    });
+    await other.onDestroy();
+  });
+
+  test('refuses a memory URL it cannot read', () => {
+    configOverrides.MEMORY_REDIS_URL = 'redis://:50%off@cache';
+
+    expect(() => new RedisPubSub()).toThrow(
+      expect.objectContaining({ code: ErrorCode.ConfigurationInvalid })
+    );
   });
 
   test('publishes to the prefixed Redis channel', async () => {
