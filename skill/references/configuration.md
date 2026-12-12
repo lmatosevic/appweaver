@@ -485,25 +485,25 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 
 ### Resources (RESOURCE\_\*)
 
-| Property                            | Type     | Default                               | Description                                                                                                             |
-| ----------------------------------- | -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `RESOURCE_MODEL_PATTERN`            | string   | `'<srcPath>/resources/*/*model.ts'`   | Glob pattern for resource model files.                                                                                  |
-| `RESOURCE_SERVICE_PATTERN`          | string   | `'<srcPath>/resources/*/*service.ts'` | Glob pattern for resource service files.                                                                                |
-| `RESOURCE_POLICY_PATTERN`           | string   | `'<srcPath>/resources/*/*policy.ts'`  | Glob pattern for resource policy files.                                                                                 |
-| `RESOURCE_ROUTES_PATTERN`           | string   | `'<srcPath>/resources/*/*routes.ts'`  | Glob pattern for resource routes files.                                                                                 |
-| `RESOURCE_GENERATED_TYPES_PATH`     | string   | `'<srcPath>/types/generated.ts'`      | Output path for generated TypeScript types.                                                                             |
-| `RESOURCE_QUERY_METHOD`             | enum     | `'post'`                              | Methods of the `query` routes: `post`, `get`, or `get-post`. Overridable per route.                                     |
-| `RESOURCE_AGGREGATE_METHOD`         | enum     | `'post'`                              | Methods of the `aggregate` routes: `post`, `get`, or `get-post`. Overridable per route.                                 |
-| `RESOURCE_BULK_MAX_ITEMS`           | integer  | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                                                    |
-| `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.                                   |
-| `RESOURCE_BULK_RETURN_RECORDS`      | boolean  | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.                                          |
-| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer  | `100`                                 | Maximum conditions (field and operator keys) of a filter, nested filters included.                                      |
-| `RESOURCE_FILTER_MAX_DEPTH`         | integer  | `5`                                   | Maximum nesting depth of a filter, every nested object or list counting as a level.                                     |
-| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer  | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list.                                                  |
-| `RESOURCE_COUNT_LIMIT`              | integer  | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.                                       |
-| `RESOURCE_MAX_OFFSET`               | integer  | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors).                                 |
-| `RESOURCE_TEXT_SEARCH_MAX_MATCHES`  | integer  | `1000`                                | Records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most relevant.                     |
-| `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer  | `1000`                                | Periods an aggregate splits its range into by its `interval` (10,000 at most), `400 RESOURCE_INVALID_AGGREGATE` beyond. |
+| Property                            | Type     | Default                               | Description                                                                                                                         |
+| ----------------------------------- | -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `RESOURCE_MODEL_PATTERN`            | string   | `'<srcPath>/resources/*/*model.ts'`   | Glob pattern for resource model files.                                                                                              |
+| `RESOURCE_SERVICE_PATTERN`          | string   | `'<srcPath>/resources/*/*service.ts'` | Glob pattern for resource service files.                                                                                            |
+| `RESOURCE_POLICY_PATTERN`           | string   | `'<srcPath>/resources/*/*policy.ts'`  | Glob pattern for resource policy files.                                                                                             |
+| `RESOURCE_ROUTES_PATTERN`           | string   | `'<srcPath>/resources/*/*routes.ts'`  | Glob pattern for resource routes files.                                                                                             |
+| `RESOURCE_GENERATED_TYPES_PATH`     | string   | `'<srcPath>/types/generated.ts'`      | Output path for generated TypeScript types.                                                                                         |
+| `RESOURCE_QUERY_METHOD`             | enum     | `'post'`                              | Methods of the `query` routes: `post`, `get`, or `get-post`. Overridable per route.                                                 |
+| `RESOURCE_AGGREGATE_METHOD`         | enum     | `'post'`                              | Methods of the `aggregate` routes: `post`, `get`, or `get-post`. Overridable per route.                                             |
+| `RESOURCE_BULK_MAX_ITEMS`           | integer  | `2000`                                | Maximum items of a bulk request. Overridable per route (`maxItems`).                                                                |
+| `RESOURCE_BULK_TRANSACTION_TIMEOUT` | duration | `5000`                                | Timeout of the transaction a bulk request runs in, milliseconds or a duration string.                                               |
+| `RESOURCE_BULK_RETURN_RECORDS`      | boolean  | `true`                                | Respond with the records, or only `{ success, count }`. Overridable per route.                                                      |
+| `RESOURCE_FILTER_MAX_CONDITIONS`    | integer  | `100`                                 | Maximum conditions (field and operator keys) of a filter, nested filters included.                                                  |
+| `RESOURCE_FILTER_MAX_DEPTH`         | integer  | `5`                                   | Maximum nesting depth of a filter, every nested object or list counting as a level, a geometry of a spatial operator 6 levels more. |
+| `RESOURCE_FILTER_MAX_LIST_VALUES`   | integer  | `1000`                                | Maximum number of values of a list in a filter, i.e. of an `_in` list, up to `SPATIAL_MAX_VERTICES` in a geometry.                  |
+| `RESOURCE_COUNT_LIMIT`              | integer  | `10000`                               | Records the `totalCount` of a query counts, `totalCountExact: false` beyond them.                                                   |
+| `RESOURCE_MAX_OFFSET`               | integer  | `10000`                               | Records an offset page skips, `400 RESOURCE_OFFSET_TOO_LARGE` beyond (use the cursors).                                             |
+| `RESOURCE_TEXT_SEARCH_MAX_MATCHES`  | integer  | `1000`                                | Records the full-text search of a query matches (`textSearch: { mode: 'fts' }`), the most relevant.                                 |
+| `RESOURCE_AGGREGATE_MAX_PERIODS`    | integer  | `1000`                                | Periods an aggregate splits its range into by its `interval` (10,000 at most), `400 RESOURCE_INVALID_AGGREGATE` beyond.             |
 
 ### Data export (EXPORT\_\*)
 
