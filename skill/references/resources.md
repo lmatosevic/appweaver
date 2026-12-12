@@ -38,7 +38,7 @@ function createModel(
 ```
 
 | Property           | Type                           | Required | Default               | Description                                                                                                                          |
-|--------------------|--------------------------------|----------|-----------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------ | ------------------------------ | -------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `name`             | string                         | yes      | -                     | Model name (PascalCase). Used as database table name and type name.                                                                  |
 | `tableName`        | string                         | no       | (model name)          | Custom database table name override.                                                                                                 |
 | `generateTypes`    | boolean                        | no       | `true`                | Generate TypeScript types for this model.                                                                                            |
@@ -79,7 +79,7 @@ const config = {
 ```
 
 | Property    | Type                                                                                          | Default                                       | Description                                          |
-|-------------|-----------------------------------------------------------------------------------------------|-----------------------------------------------|------------------------------------------------------|
+| ----------- | --------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------- |
 | `type`      | `'string'` \| `'int'` \| `'bigInt'`                                                           | `'int'`                                       | ID field data type.                                  |
 | `generator` | `'uuid()'` \| `'uuid(7)'` \| `'cuid()'` \| `'cuid(2)'` \| `'nanoid()'` \| `'autoincrement()'` | `'autoincrement()'` (`'uuid()'` for `string`) | Value generator. String types use UUID/CUID/Nano ID. |
 
@@ -91,7 +91,7 @@ String IDs are generated on creation like auto-incrementing integers, so no valu
 across models in the same project, and the choice flows through everywhere the primary key appears:
 
 | Where                          | Integer ID               | String ID                               |
-|--------------------------------|--------------------------|-----------------------------------------|
+| ------------------------------ | ------------------------ | --------------------------------------- |
 | Prisma column                  | `id Int @id`             | `id String @id`                         |
 | Generated TypeScript type      | `id: number`             | `id: string`                            |
 | Route path parameter           | `GET /posts/{id}` number | `GET /comments/{id}` string             |
@@ -106,7 +106,7 @@ Generated string columns are sized after the value they hold, on the primary key
 any string scalar with a `defaultGenerator`. SQLite keeps the plain column.
 
 | Generator           | PostgreSQL        | MySQL             | SQL Server             |
-|---------------------|-------------------|-------------------|------------------------|
+| ------------------- | ----------------- | ----------------- | ---------------------- |
 | `uuid()`, `uuid(7)` | `@db.Uuid`        | `@db.Char(36)`    | `@db.UniqueIdentifier` |
 | `cuid()`            | `@db.VarChar(25)` | `@db.VarChar(25)` | `@db.VarChar(25)`      |
 | `cuid(2)`           | `@db.VarChar(24)` | `@db.VarChar(24)` | `@db.VarChar(24)`      |
@@ -148,7 +148,7 @@ const config = {
 ```
 
 | Property      | Type    | Default | Description                                     |
-|---------------|---------|---------|-------------------------------------------------|
+| ------------- | ------- | ------- | ----------------------------------------------- |
 | `createdAt`   | boolean | `true`  | Add `createdAt` timestamp field.                |
 | `updatedAt`   | boolean | `true`  | Add `updatedAt` timestamp field.                |
 | `createdById` | boolean | `true`  | Add `createdById` foreign key to the auth user. |
@@ -160,7 +160,7 @@ the record with two extra columns. They are hidden fields: typed on the full gen
 server code can read them, but never part of any API request or response, nor of the OpenAPI document:
 
 | Column        | Type                | Description                                                            |
-|---------------|---------------------|------------------------------------------------------------------------|
+| ------------- | ------------------- | ---------------------------------------------------------------------- |
 | `deletedAt`   | `DateTime?`         | When the record was deleted, `null` for a live record.                 |
 | `deletedById` | auth model id (`?`) | The user who deleted the record. Only added when an auth model exists. |
 
@@ -205,7 +205,7 @@ which all share the same `deletedAt` value. Unique values of a deleted record st
 The delete follows the `onDelete` action of every relation referencing the record, mirroring a database delete:
 
 | `onDelete` of the referencing relation        | On soft delete                                                                              |
-|-----------------------------------------------|---------------------------------------------------------------------------------------------|
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `cascade`                                     | The referencing records are soft deleted with the same `deletedAt`, level by level.         |
 | `restrict`, `noAction` (default if required)  | The delete fails with `RESOURCE_DELETE_RESTRICTED` (409) while a live record references it. |
 | `setNull`, `setDefault` (default if optional) | The reference is kept, so a manual restore brings the link back.                            |
@@ -228,7 +228,7 @@ After enabling `softDelete` on a model, regenerate the schema and create a migra
 All scalar fields share these common properties:
 
 | Property            | Type                        | Default | Description                                                                                                                  |
-|---------------------|-----------------------------|---------|------------------------------------------------------------------------------------------------------------------------------|
+| ------------------- | --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `required`          | boolean                     | `true`  | Whether the field is required.                                                                                               |
 | `unique`            | boolean                     | `false` | Add a unique constraint.                                                                                                     |
 | `hidden`            | boolean                     | `false` | Hide from API output (e.g. password hashes).                                                                                 |
@@ -269,7 +269,7 @@ const config = {
 ```
 
 | Property    | Type                                                                                  | Description                          |
-|-------------|---------------------------------------------------------------------------------------|--------------------------------------|
+| ----------- | ------------------------------------------------------------------------------------- | ------------------------------------ |
 | `type`      | `'string'`                                                                            | String field type.                   |
 | `minLength` | number                                                                                | Minimum string length.               |
 | `maxLength` | number                                                                                | Maximum string length.               |
@@ -301,7 +301,7 @@ const config = {
 ```
 
 | Property  | Type                               | Description        |
-|-----------|------------------------------------|--------------------|
+| --------- | ---------------------------------- | ------------------ |
 | `type`    | `'int'` \| `'bigInt'` \| `'float'` | Number field type. |
 | `minimum` | number                             | Minimum value.     |
 | `maximum` | number                             | Maximum value.     |
@@ -320,7 +320,7 @@ const config = {
 ```
 
 | Property | Type        | Description         |
-|----------|-------------|---------------------|
+| -------- | ----------- | ------------------- |
 | `type`   | `'boolean'` | Boolean field type. |
 
 #### DateTime
@@ -339,7 +339,7 @@ const config = {
 ```
 
 | Property | Type                                  | Description          |
-|----------|---------------------------------------|----------------------|
+| -------- | ------------------------------------- | -------------------- |
 | `type`   | `'dateTime'`                          | DateTime field type. |
 | `format` | `'date-time'` \| `'time'` \| `'date'` | DateTime format.     |
 
@@ -357,7 +357,7 @@ const config = {
 ```
 
 | Property | Type     | Description                                          |
-|----------|----------|------------------------------------------------------|
+| -------- | -------- | ---------------------------------------------------- |
 | `type`   | `'json'` | JSON field type. Stores arbitrary objects or arrays. |
 
 On SQLite the default is written to the schema as the quoted SQL literal (`@default(dbgenerated("'{}'"))`), since the
@@ -381,7 +381,7 @@ const config = {
 ```
 
 | Property | Type     | Description                     |
-|----------|----------|---------------------------------|
+| -------- | -------- | ------------------------------- |
 | `type`   | `'enum'` | Enum field type.                |
 | `values` | string[] | Allowed enum values (required). |
 
@@ -448,7 +448,7 @@ const config = {
 ```
 
 | Property        | Type              | Default      | Description                                                              |
-|-----------------|-------------------|--------------|--------------------------------------------------------------------------|
+| --------------- | ----------------- | ------------ | ------------------------------------------------------------------------ |
 | `model`         | string            | **required** | Target model name.                                                       |
 | `type`          | RelationType      | **required** | `'oneToOne'`, `'oneToMany'`, `'manyToOne'`, or `'manyToMany'`.           |
 | `owner`         | boolean           | `false`      | This side owns the foreign key column (implied by `manyToOne`).          |
@@ -597,7 +597,7 @@ validation; an inverse field is generated automatically in the Prisma schema.
 #### Relation input
 
 | Property      | Type                                            | Description                                                                                           |
-|---------------|-------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| ------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `type`        | `'all'` \| `'create'` \| `'update'` \| `'none'` | When the relation field is available as input.                                                        |
 | `allowCreate` | boolean                                         | Allow creating related records inline (input objects without an `id`).                                |
 | `allowUpdate` | boolean                                         | Allow updating related records inline on parent update requests (input objects with a required `id`). |
@@ -627,8 +627,11 @@ The policy of the related model applies to the records a relation input reaches.
 `uniqueKey` matches) needs a record its `readRestrictions` let the user read, under the `update` action when the
 connect writes the foreign key of the related record (a `oneToMany` list) and the `query` action otherwise, and an
 inline update a record they let the user update. A record the policy hides is rejected like a missing one, with a `400`
-`RESOURCE_INVALID_RELATION` error, so the response never tells it exists. The records the relation already holds are
-not checked again, and a call with internal access (`withoutPolicies`) checks none.
+`RESOURCE_INVALID_RELATION` error, so the response never tells it exists. A record created inline (and the create of
+a `uniqueKey` connect-or-create, even when it matches an existing record) gets the `writeRestrictions` of a `create`
+of its model merged into its data, and is refused with a `403` `RESOURCE_FORBIDDEN` error naming the related model
+when its `checkAccess` denies the `create`, as through the model's own route. The records the relation already holds
+are not checked again, and a call with internal access (`withoutPolicies`) checks none.
 
 Connect, create, and update inputs can be mixed within one list relation request:
 
@@ -653,7 +656,7 @@ an update keeps the current records the new value names by id or by unique key.
 #### Relation output
 
 | Property   | Type                                                 | Description                                                                                                                            |
-|------------|------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| ---------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `type`     | `'always'` \| `'single'` \| `'multiple'` \| `'none'` | When to include the relation in output. `always` = all reads, `single` = single record reads, `multiple` = list reads, `none` = never. |
 | `include`  | Record\<string, RelationOutput>                      | Nested relation output configuration.                                                                                                  |
 | `maxDepth` | number                                               | Levels of a relation pointing back at its own model. Default `1`.                                                                      |
@@ -756,7 +759,7 @@ const config = {
 ```
 
 | Property                | Type                   | Description                                                                                                                                                                                 |
-|-------------------------|------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mimeType`              | string \| RegExp       | Allowed MIME types (glob patterns like `'image/*'` supported).                                                                                                                              |
 | `namePattern`           | string \| function     | File naming pattern or function (available variables are listed below).                                                                                                                     |
 | `array`                 | boolean                | Allow multiple files.                                                                                                                                                                       |
@@ -782,7 +785,7 @@ field is checked against the stored type.
 Default pattern is: `{name}-{hash}.{extension}`.
 
 | Variable        | Type   | Description                                 |
-|-----------------|--------|---------------------------------------------|
+| --------------- | ------ | ------------------------------------------- |
 | `name`          | string | Original filename without extension.        |
 | `extension`     | string | Original file extension.                    |
 | `resourceField` | string | Field name the file is assigned to.         |
@@ -812,7 +815,7 @@ applies to supported image MIME types: `image/jpeg`, `image/png`, `image/webp`, 
 are passed through unchanged.
 
 | Property    | Type     | Description                                                                                                    |
-|-------------|----------|----------------------------------------------------------------------------------------------------------------|
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------- |
 | `quality`   | number   | Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF.                                       |
 | `width`     | number   | Exact resize width in pixels.                                                                                  |
 | `height`    | number   | Exact resize height in pixels.                                                                                 |
@@ -874,7 +877,7 @@ const config = {
 ```
 
 | Property         | Type                                                 | Description                                                |
-|------------------|------------------------------------------------------|------------------------------------------------------------|
+| ---------------- | ---------------------------------------------------- | ---------------------------------------------------------- |
 | _(scalar props)_ | -                                                    | All scalar field properties (type, minLength, etc.) apply. |
 | `input.type`     | `'all'` \| `'create'` \| `'update'` \| `'none'`      | When the virtual field accepts input.                      |
 | `input.value`    | primitive \| function                                | Default value or transformer for input.                    |
@@ -911,7 +914,7 @@ const config = {
 ```
 
 | Property | Type     | Description                                    |
-|----------|----------|------------------------------------------------|
+| -------- | -------- | ---------------------------------------------- |
 | `omit`   | string[] | Fields to exclude from the DTO.                |
 | `pick`   | string[] | Fields to include in the DTO (overrides omit). |
 
@@ -960,7 +963,9 @@ them (a field the model leaves out accepts any), so a view cannot `set` a field 
 ```ts
 export default createModel({
   name: 'Post',
-  scalars: { /* defined once */ },
+  scalars: {
+    /* defined once */
+  },
   views: {
     public: {
       read: { omit: ['seo', 'status'], audit: false },
@@ -1028,7 +1033,7 @@ const config = {
 ```
 
 | Property     | Type               | Description                        |
-|--------------|--------------------|------------------------------------|
+| ------------ | ------------------ | ---------------------------------- |
 | `headerName` | string             | Custom CSV column header name.     |
 | `exclude`    | boolean            | Exclude this field from exports.   |
 | `mapValue`   | string \| function | Transform the value during export. |
@@ -1070,21 +1075,21 @@ An entry can also be a definition with options:
 
 ```ts
 index: [
-  { fields: ['title'], type: 'gin', ops: 'gin_trgm_ops' },              // @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
-  { fields: ['-publishedAt'], where: `"status" = 'Published'` },        // a partial index
-  { expression: 'lower("email")', name: 'User_email_lower_idx' }        // an expression index
+  { fields: ['title'], type: 'gin', ops: 'gin_trgm_ops' }, // @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  { fields: ['-publishedAt'], where: `"status" = 'Published'` }, // a partial index
+  { expression: 'lower("email")', name: 'User_email_lower_idx' } // an expression index
 ];
-unique: [{ fields: ['slug'], where: '"deletedAt" IS NULL' }];           // unique among the live records
+unique: [{ fields: ['slug'], where: '"deletedAt" IS NULL' }]; // unique among the live records
 ```
 
-| Option       | Description                                                                                                     |
-|--------------|-----------------------------------------------------------------------------------------------------------------|
-| `fields`     | The indexed fields, with their `-`/`+` order prefix                                                             |
-| `type`       | `btree`, `hash`, `gin`, `gist`, `brin` or `spgist`, PostgreSQL only                                             |
-| `ops`        | The operator class of every field, PostgreSQL only (`gin_trgm_ops` with the `pg_trgm` extension)                |
-| `where`      | The SQL condition of a partial index (PostgreSQL, SQLite, SQL Server), the `partialIndexes` preview of Prisma   |
-| `expression` | A SQL expression indexed instead of the fields (PostgreSQL, SQLite), with `type`, `ops`, `where` and `name`     |
-| `name`       | The name of the index in the database                                                                           |
+| Option       | Description                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `fields`     | The indexed fields, with their `-`/`+` order prefix                                                           |
+| `type`       | `btree`, `hash`, `gin`, `gist`, `brin` or `spgist`, PostgreSQL only                                           |
+| `ops`        | The operator class of every field, PostgreSQL only (`gin_trgm_ops` with the `pg_trgm` extension)              |
+| `where`      | The SQL condition of a partial index (PostgreSQL, SQLite, SQL Server), the `partialIndexes` preview of Prisma |
+| `expression` | A SQL expression indexed instead of the fields (PostgreSQL, SQLite), with `type`, `ops`, `where` and `name`   |
+| `name`       | The name of the index in the database                                                                         |
 
 Prisma has no expression index, so `weaver generate` writes them into the repeatable SQL migration
 `database/sql/indexes/generated.sql`, which `weaver migrate` applies ([database.md](./database.md#sql-migrations)).
@@ -1101,7 +1106,10 @@ in the file of the next `weaver generate` only.
 ```ts
 createModel({
   name: 'Product',
-  scalars: { name: { type: 'string' }, description: { type: 'string', required: false } },
+  scalars: {
+    name: { type: 'string' },
+    description: { type: 'string', required: false }
+  },
   generatedColumns: {
     search: {
       dbType: 'tsvector',
@@ -1176,7 +1184,7 @@ generated as a unique index of its values instead, `@@unique([coverId], where: {
 `createModel` produces the following TypeBox schema models used internally by routes and services:
 
 | Model                    | Purpose                                        |
-|--------------------------|------------------------------------------------|
+| ------------------------ | ---------------------------------------------- |
 | `readModel`              | Full model with all visible fields             |
 | `createModel`            | Request body for create operations             |
 | `updateModel`            | Request body for update operations             |
@@ -1223,21 +1231,21 @@ function createService(
 ) {}
 ```
 
-| Property          | Type                           | Description                                                                                                                     |
-|-------------------|--------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| `modelName`       | string                         | Model name to bind this service to (required).                                                                                  |
-| `beforeFind`      | `(id) => void`                 | Hook called before finding a single resource.                                                                                   |
-| `beforeQuery`     | `(options) => void`            | Hook called before querying resources, with the query options as given. Mutate `options` to change the query.                   |
-| `beforeAggregate` | `(options) => void`            | Hook called before aggregation, with the aggregation options as given. Mutate `options` to change the aggregation.              |
-| `beforeCreate`    | `(data) => void`               | Hook called before creating a resource. Mutate `data` to modify input.                                                          |
-| `beforeUpdate`    | `(id, data) => void`           | Hook called before updating or replacing a resource.                                                                            |
-| `beforeDelete`    | `(id) => void`                 | Hook called before deleting a resource.                                                                                         |
-| `afterFind`       | `(resource) => void`           | Hook called after finding a resource.                                                                                           |
-| `afterQuery`      | `(response) => void`           | Hook called after querying resources.                                                                                           |
-| `afterAggregate`  | `(response) => void`           | Hook called after aggregation.                                                                                                  |
-| `afterCreate`     | `(resource) => void`           | Hook called after creating a resource.                                                                                          |
-| `afterUpdate`     | `(resource, previous) => void` | Hook called after updating or replacing a resource, with the state the resource had before the update.                          |
-| `afterDelete`     | `(resource) => void`           | Hook called after deleting a resource.                                                                                          |
+| Property          | Type                           | Description                                                                                                                                                   |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modelName`       | string                         | Model name to bind this service to (required).                                                                                                                |
+| `beforeFind`      | `(id) => void`                 | Hook called before finding a single resource.                                                                                                                 |
+| `beforeQuery`     | `(options) => void`            | Hook called before querying resources, with the query options as given. Mutate `options` to change the query.                                                 |
+| `beforeAggregate` | `(options) => void`            | Hook called before aggregation, with the aggregation options as given. Mutate `options` to change the aggregation.                                            |
+| `beforeCreate`    | `(data) => void`               | Hook called before creating a resource. Mutate `data` to modify input.                                                                                        |
+| `beforeUpdate`    | `(id, data) => void`           | Hook called before updating or replacing a resource.                                                                                                          |
+| `beforeDelete`    | `(id) => void`                 | Hook called before deleting a resource.                                                                                                                       |
+| `afterFind`       | `(resource) => void`           | Hook called after finding a resource.                                                                                                                         |
+| `afterQuery`      | `(response) => void`           | Hook called after querying resources.                                                                                                                         |
+| `afterAggregate`  | `(response) => void`           | Hook called after aggregation.                                                                                                                                |
+| `afterCreate`     | `(resource) => void`           | Hook called after creating a resource.                                                                                                                        |
+| `afterUpdate`     | `(resource, previous) => void` | Hook called after updating or replacing a resource, with the state the resource had before the update.                                                        |
+| `afterDelete`     | `(resource) => void`           | Hook called after deleting a resource.                                                                                                                        |
 | `textSearch`      | object \| function             | The full-text index of fields (`{ mode: 'fts', fields }`), a Prisma filter object (`'{input}'` as the placeholder) or a function `(input: string) => filter`. |
 
 All hooks can be synchronous or return a `Promise`. Every operation also emits a resource event once committed,
@@ -1249,7 +1257,7 @@ together ([database.md](./database.md#transactions)).
 The created service exposes the following methods:
 
 | Method      | Signature                                      | Description                                                                                                                                |
-|-------------|------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `find`      | `(id) => Promise<ReadOne>`                     | Find a single resource by ID.                                                                                                              |
 | `single`    | `(filter?, sort?) => Promise<ReadOne \| null>` | Find the first resource matching the filter, ordered by `sort` (default `-createdAt`), or `null` when none matches.                        |
 | `query`     | `(options?) => Promise<QueryResponse>`         | Query resources with filtering, pagination, and sorting (see [Query sorting](#query-sorting) and [Cursor pagination](#cursor-pagination)). |
@@ -1326,7 +1334,7 @@ request is validated; the service methods check the same limits. A JSON body is 
 **Logical operators** (filter level) — take a single filter object (each entry becomes one condition) or a list of them:
 
 | Operator | Description                               |
-|----------|-------------------------------------------|
+| -------- | ----------------------------------------- |
 | `_and`   | All nested conditions must match.         |
 | `_or`    | At least one nested condition must match. |
 | `_not`   | No nested condition may match.            |
@@ -1334,18 +1342,18 @@ request is validated; the service methods check the same limits. A JSON body is 
 
 **Comparison operators** (field level) — combined inside one object, all must match:
 
-| Operator                        | Description                                                                                                                            |
-|---------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| `_eq`                           | Equal to the given value.                                                                                                              |
-| `_ne`                           | Not equal to the given value.                                                                                                          |
-| `_gt`, `_gte`, `_lt`, `_lte`    | Greater/lower than (or equal to) the given value.                                                                                      |
-| `_in`, `_nin`                   | Included / not included in the given list.                                                                                             |
-| `_between`                      | Inside the inclusive `[min, max]` range.                                                                                               |
-| `_like`                         | SQL LIKE pattern with `%` wildcards (`Luk%` → starts with, `%avatar%` → contains, `%png` → ends with, no wildcard → equals).           |
+| Operator                        | Description                                                                                                                                                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_eq`                           | Equal to the given value.                                                                                                                                                                                                                       |
+| `_ne`                           | Not equal to the given value.                                                                                                                                                                                                                   |
+| `_gt`, `_gte`, `_lt`, `_lte`    | Greater/lower than (or equal to) the given value.                                                                                                                                                                                               |
+| `_in`, `_nin`                   | Included / not included in the given list.                                                                                                                                                                                                      |
+| `_between`                      | Inside the inclusive `[min, max]` range.                                                                                                                                                                                                        |
+| `_like`                         | SQL LIKE pattern with `%` wildcards (`Luk%` → starts with, `%avatar%` → contains, `%png` → ends with, no wildcard → equals).                                                                                                                    |
 | `_ilike`                        | Case-insensitive `_like`: `mode: 'insensitive'` on PostgreSQL, the collation on MySQL and SQL Server (insensitive by default). On SQLite a pattern with a wildcard ignores the ASCII case (`LIKE`, like `_like`), one without compares exactly. |
-| `_starts`, `_ends`, `_contains` | Starts with / ends with / contains the given string.                                                                                   |
-| `_exists`                       | Not null (`true`) or null (`false`).                                                                                                   |
-| `_not`                          | Negates a nested operator object or plain value.                                                                                       |
+| `_starts`, `_ends`, `_contains` | Starts with / ends with / contains the given string.                                                                                                                                                                                            |
+| `_exists`                       | Not null (`true`) or null (`false`).                                                                                                                                                                                                            |
+| `_not`                          | Negates a nested operator object or plain value.                                                                                                                                                                                                |
 
 **List (array scalar) operators**: `_has`, `_hasSome`, `_hasEvery`, `_isEmpty`.
 
@@ -1447,7 +1455,7 @@ field. In the object form a relation takes a nested object, and the only accepte
 and `desc`.
 
 | Field                  | String form         | Object form                         | Notes                                                                                  |
-|------------------------|---------------------|-------------------------------------|----------------------------------------------------------------------------------------|
+| ---------------------- | ------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- |
 | Scalar, `id`, audit    | `title`, `-id`      | `{ title: 'asc' }`                  | Hidden scalars, array scalars, and virtual fields cannot be sorted by.                 |
 | To-one relation field  | `-author.createdAt` | `{ author: { createdAt: 'desc' } }` | The relation must be included in the response of the action, at any nesting depth.     |
 | To-many relation count | `-tagsCount`        | `{ tagsCount: 'desc' }`             | Sorts by the number of related records; the relation name alone (`-tags`) is an alias. |
@@ -1527,7 +1535,7 @@ the operators to apply per field. Only the fields the database can aggregate are
 date scalars of the model together with its numeric `id` and audit fields:
 
 | Field kind                         | Operators                                            |
-|------------------------------------|------------------------------------------------------|
+| ---------------------------------- | ---------------------------------------------------- |
 | Numeric (`int`, `bigInt`, `float`) | `count`, `sum`, `avg`, `min`, `max`, `first`, `last` |
 | Date (`dateTime`)                  | `count`, `min`, `max`, `first`, `last`               |
 
@@ -1737,33 +1745,33 @@ function createRoutes(
 ) {}
 ```
 
-| Property            | Type                         | Description                                                                                                                                                                                                                                                                            |
-|---------------------|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `modelName`         | string                       | Model name to bind routes to (required).                                                                                                                                                                                                                                               |
-| `path`              | string                       | Custom base URL path (default: derived from model name).                                                                                                                                                                                                                               |
+| Property            | Type                         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `modelName`         | string                       | Model name to bind routes to (required).                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `path`              | string                       | Custom base URL path (default: derived from model name).                                                                                                                                                                                                                                                                                                                                                                                               |
 | `actions`           | (ResourceAction \| 'crud')[] | The actions whose routes are registered, `crud` standing for `find`, `query`, `create`, `update`, `replace` and `delete` (default: `['crud']`). `aggregate`, `export`, the bulk, file and series actions are registered only when listed: `files` stands for `fileUpload`, `fileDelete`, `fileVersions` and `fileVersionDelete`, `series` for `seriesWrite`, `seriesQuery` and `seriesDelete` (see [File and series routes](#file-and-series-routes)). |
-| `defaults`          | QueryRouteConfig             | Config applied to every route (see [Route defaults](#route-defaults)).                                                                                                                                                                                                                 |
-| `find`              | ReadRouteConfig              | `GET /:id` - Find single resource by ID.                                                                                                                                                                                                                                               |
-| `query`             | QueryRouteConfig             | `POST /query` - Query resources with filters.                                                                                                                                                                                                                                          |
-| `aggregate`         | QueryRouteConfig             | `POST /aggregate` - Aggregate resources.                                                                                                                                                                                                                                               |
-| `create`            | RouteConfig                  | `POST /` - Create a new resource.                                                                                                                                                                                                                                                      |
-| `update`            | RouteConfig                  | `PATCH /:id` - Update a resource (inherited by `replace`).                                                                                                                                                                                                                             |
-| `replace`           | RouteConfig                  | `PUT /:id` - Replace a resource (inherits `update`).                                                                                                                                                                                                                                   |
-| `delete`            | RouteConfig                  | `DELETE /:id` - Delete a resource.                                                                                                                                                                                                                                                     |
-| `export`            | RouteConfig                  | `POST /export` - Export resources to CSV.                                                                                                                                                                                                                                              |
-| `fileUpload`        | RouteConfig                  | `POST /:id/files` - Upload files to a resource.                                                                                                                                                                                                                                        |
-| `fileDelete`        | RouteConfig                  | `POST /:id/delete-files` - Delete files from a resource.                                                                                                                                                                                                                               |
-| `fileVersions`      | RouteConfig                  | `GET /:id/file-versions?name=` - List the versions of a file. Registered with `storage.versions.enabled` for a model with a field keeping versions.                                                                                                                                    |
-| `fileVersionDelete` | RouteConfig                  | `POST /:id/delete-file-versions` - Delete versions of files, `latest` restoring the previous version (inherits `fileDelete`). Registered like `fileVersions`.                                                                                                                          |
-| `seriesWrite`       | SeriesWriteRouteConfig       | `POST /:id/series`, `POST /series` - Write time series points ([timeseries.md](./timeseries.md)).                                                                                                                                                                                      |
-| `seriesQuery`       | RouteConfig                  | `GET /:id/series`, `POST /series/query` - Query time series points.                                                                                                                                                                                                                    |
-| `seriesDelete`      | RouteConfig                  | `POST /:id/delete-series` - Delete the time series points of a range.                                                                                                                                                                                                                  |
-| `bulkCreate`        | BulkRouteConfig              | `POST /bulk` - Create many (with the `bulkCreate` action).                                                                                                                                                                                                                             |
-| `bulkUpdate`        | BulkRouteConfig              | `PATCH /bulk` - Update many (with the `bulkUpdate` action).                                                                                                                                                                                                                            |
-| `bulkReplace`       | BulkRouteConfig              | `PUT /bulk` - Replace many (with the `bulkReplace` action, inherits `bulkUpdate`).                                                                                                                                                                                                     |
-| `bulkDelete`        | BulkRouteConfig              | `DELETE /bulk` - Delete many (with the `bulkDelete` action).                                                                                                                                                                                                                           |
-| `events`            | ResourceEventsConfig         | The `create`, `update` and `delete` events exposed to the realtime connections (`{ actions, public?, roles?, permissions? }`, an action as an object `{ action, public?, roles?, permissions? }` with its own access), none unless set ([realtime.md](./realtime.md#resource-events)). |
-| `mcp`               | ResourceMcpConfig            | The actions exposed as tools of the MCP server of `@appweaver/mcp` (`{ actions, description?, exclude?, maxLimit?, public?, roles?, permissions? }`, `update` and `delete` only with `mcp.destructiveEnabled`), none unless set ([mcp.md](./mcp.md)).                                  |
+| `defaults`          | QueryRouteConfig             | Config applied to every route (see [Route defaults](#route-defaults)).                                                                                                                                                                                                                                                                                                                                                                                 |
+| `find`              | ReadRouteConfig              | `GET /:id` - Find single resource by ID.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `query`             | QueryRouteConfig             | `POST /query` - Query resources with filters.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `aggregate`         | QueryRouteConfig             | `POST /aggregate` - Aggregate resources.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `create`            | RouteConfig                  | `POST /` - Create a new resource.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `update`            | RouteConfig                  | `PATCH /:id` - Update a resource (inherited by `replace`).                                                                                                                                                                                                                                                                                                                                                                                             |
+| `replace`           | RouteConfig                  | `PUT /:id` - Replace a resource (inherits `update`).                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `delete`            | RouteConfig                  | `DELETE /:id` - Delete a resource.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `export`            | RouteConfig                  | `POST /export` - Export resources to CSV.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `fileUpload`        | RouteConfig                  | `POST /:id/files` - Upload files to a resource.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `fileDelete`        | RouteConfig                  | `POST /:id/delete-files` - Delete files from a resource.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `fileVersions`      | RouteConfig                  | `GET /:id/file-versions?name=` - List the versions of a file. Registered with `storage.versions.enabled` for a model with a field keeping versions.                                                                                                                                                                                                                                                                                                    |
+| `fileVersionDelete` | RouteConfig                  | `POST /:id/delete-file-versions` - Delete versions of files, `latest` restoring the previous version (inherits `fileDelete`). Registered like `fileVersions`.                                                                                                                                                                                                                                                                                          |
+| `seriesWrite`       | SeriesWriteRouteConfig       | `POST /:id/series`, `POST /series` - Write time series points ([timeseries.md](./timeseries.md)).                                                                                                                                                                                                                                                                                                                                                      |
+| `seriesQuery`       | RouteConfig                  | `GET /:id/series`, `POST /series/query` - Query time series points.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `seriesDelete`      | RouteConfig                  | `POST /:id/delete-series` - Delete the time series points of a range.                                                                                                                                                                                                                                                                                                                                                                                  |
+| `bulkCreate`        | BulkRouteConfig              | `POST /bulk` - Create many (with the `bulkCreate` action).                                                                                                                                                                                                                                                                                                                                                                                             |
+| `bulkUpdate`        | BulkRouteConfig              | `PATCH /bulk` - Update many (with the `bulkUpdate` action).                                                                                                                                                                                                                                                                                                                                                                                            |
+| `bulkReplace`       | BulkRouteConfig              | `PUT /bulk` - Replace many (with the `bulkReplace` action, inherits `bulkUpdate`).                                                                                                                                                                                                                                                                                                                                                                     |
+| `bulkDelete`        | BulkRouteConfig              | `DELETE /bulk` - Delete many (with the `bulkDelete` action).                                                                                                                                                                                                                                                                                                                                                                                           |
+| `events`            | ResourceEventsConfig         | The `create`, `update` and `delete` events exposed to the realtime connections (`{ actions, public?, roles?, permissions? }`, an action as an object `{ action, public?, roles?, permissions? }` with its own access), none unless set ([realtime.md](./realtime.md#resource-events)).                                                                                                                                                                 |
+| `mcp`               | ResourceMcpConfig            | The actions exposed as tools of the MCP server of `@appweaver/mcp` (`{ actions, description?, exclude?, maxLimit?, public?, roles?, permissions? }`, `update` and `delete` only with `mcp.destructiveEnabled`), none unless set ([mcp.md](./mcp.md)).                                                                                                                                                                                                  |
 
 ### File and series routes
 
@@ -1800,7 +1808,7 @@ export default createRoutes({
 ### Route config (all operations)
 
 | Property          | Type                     | Default | Description                                                                                                                   |
-|-------------------|--------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------|
+| ----------------- | ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `public`          | boolean                  | `false` | No authentication required.                                                                                                   |
 | `roles`           | string[]                 | -       | Required roles (OR logic by default).                                                                                         |
 | `permissions`     | string[]                 | -       | Required permissions (OR logic by default).                                                                                   |
@@ -1823,11 +1831,11 @@ export default createRoutes({
 Extends RouteConfig with caching options (the global TTL and invalidation strategy are in [cache.md](./cache.md)):
 
 | Property | Type              | Default | Description                                                                 |
-|----------|-------------------|---------|-----------------------------------------------------------------------------|
+| -------- | ----------------- | ------- | --------------------------------------------------------------------------- |
 | `cache`  | boolean \| object | `false` | Cache the responses: `true`, or `{ scope, ttl, skipInvalidation }` (below). |
 
 | `cache` option     | Type                                 | Default                                      | Description                                    |
-|--------------------|--------------------------------------|----------------------------------------------|------------------------------------------------|
+| ------------------ | ------------------------------------ | -------------------------------------------- | ---------------------------------------------- |
 | `scope`            | `'public'` \| `'user'` \| `'shared'` | `public` on a public route, `user` otherwise | Who an entry is served to (below).             |
 | `ttl`              | number                               | `cache.defaultTtl`                           | Time to live in milliseconds.                  |
 | `skipInvalidation` | boolean                              | `false`                                      | Skip the automatic invalidation on the writes. |
@@ -1856,7 +1864,7 @@ the request in the key, never the scope (the user in the `user` scope) nor the m
 Extends ReadRouteConfig with the HTTP methods of the route:
 
 | Property | Type        | Default                                               | Description                                                   |
-|----------|-------------|-------------------------------------------------------|---------------------------------------------------------------|
+| -------- | ----------- | ----------------------------------------------------- | ------------------------------------------------------------- |
 | `method` | QueryMethod | `RESOURCE_QUERY_METHOD` / `RESOURCE_AGGREGATE_METHOD` | `'post'` (config default), `'get'`, or `'get-post'` for both. |
 
 The GET route takes the request body properties as query parameters: `filter` and `select` JSON-encoded, `sort` as a
@@ -1890,8 +1898,14 @@ createRoutes({
   replace: { roles: ['Admin'] } // PUT: Admin only, same rate limit
 });
 
-createRoutes({ modelName: 'Setting', actions: ['find', 'query', 'create', 'update', 'delete'] }); // PATCH only
-createRoutes({ modelName: 'Profile', actions: ['find', 'query', 'create', 'replace', 'delete'] }); // PUT only
+createRoutes({
+  modelName: 'Setting',
+  actions: ['find', 'query', 'create', 'update', 'delete']
+}); // PATCH only
+createRoutes({
+  modelName: 'Profile',
+  actions: ['find', 'query', 'create', 'replace', 'delete']
+}); // PUT only
 ```
 
 ### Optimistic concurrency (If-Match)
@@ -1929,7 +1943,7 @@ When `replace` and `bulkUpdate` set the same option group (i.e. `roles`), `bulkU
 on `bulkReplace` to keep the replace one.
 
 | Route          | Body                             | Service method       |
-|----------------|----------------------------------|----------------------|
+| -------------- | -------------------------------- | -------------------- |
 | `POST /bulk`   | `[<Model>Create]`                | `bulkCreate(items)`  |
 | `PATCH /bulk`  | `[{ id, data: <Model>Update }]`  | `bulkUpdate(items)`  |
 | `PUT /bulk`    | `[{ id, data: <Model>Replace }]` | `bulkReplace(items)` |
@@ -1969,7 +1983,7 @@ const config = {
 ```
 
 | Property       | Type                         | Description                                                                         |
-|----------------|------------------------------|-------------------------------------------------------------------------------------|
+| -------------- | ---------------------------- | ----------------------------------------------------------------------------------- |
 | `max`          | number \| function           | Maximum requests per time window. Function: `(req, key) => number`.                 |
 | `timeWindow`   | number \| string \| function | Window duration in ms. Function: `(req, key) => number`.                            |
 | `allowList`    | string[] \| function         | IPs exempt from limiting. Function: `(req, key) => boolean`.                        |
@@ -2010,7 +2024,7 @@ function createPolicy(
 ```
 
 | Property            | Type                                  | Description                                                                                                                                                                                                                   |
-|---------------------|---------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `modelName`         | string                                | Model name to bind this policy to (required).                                                                                                                                                                                 |
 | `checkAccess`       | `(user, resource, action) => boolean` | Dynamic access check against a resource instance. Return `true` to allow, `false` to deny.                                                                                                                                    |
 | `readRestrictions`  | `(user, resource, action) => filter`  | Returns a Prisma filter object applied to all read queries (find, query, aggregate). Restricts which records are visible.                                                                                                     |
@@ -2035,7 +2049,7 @@ view (`output.view`) applies the `readRestrictions` of the policy of that view t
 ### File policy
 
 | Property     | Type                                       | Default       | Description                                                                                      |
-|--------------|--------------------------------------------|---------------|--------------------------------------------------------------------------------------------------|
+| ------------ | ------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------ |
 | `accessType` | `'public'` \| `'protected'` \| `'private'` | `'protected'` | File access level. `public` = anyone, `protected` = authenticated users, `private` = owner only. |
 | `canAccess`  | `(user, resource, file) => boolean`        | -             | Custom access check for reading files.                                                           |
 | `canCreate`  | `(user, resource, file) => boolean`        | -             | Custom access check for uploading files.                                                         |
@@ -2092,8 +2106,12 @@ runTestsAsAnonymous();
 const admin = { id: 1, email: 'admin@example.com', roles: [adminRole] };
 
 test('hides the drafts from an anonymous user', async () => {
-  await expect(injectService('Post').query({})).resolves.toMatchObject({ total: 1 });
-  await expect(runAs(admin, () => injectService('Post').query({}))).resolves.toMatchObject({ total: 2 });
+  await expect(injectService('Post').query({})).resolves.toMatchObject({
+    total: 1
+  });
+  await expect(
+    runAs(admin, () => injectService('Post').query({}))
+  ).resolves.toMatchObject({ total: 2 });
 });
 ```
 
@@ -2135,7 +2153,7 @@ export default extendRoutes('ApiKey', {
 ```
 
 | Function        | Merges                                                                                                                                                                                                                                                                    |
-|-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `extendModel`   | Field by field: a new field is added (optional or with a default), the options of an existing one overridden (its `type` never changes); `index` and `unique` added; the `omit`/`pick` lists, the update `operations` and the `export` merged. A field cannot be removed. |
 | `extendService` | The hooks run after the ones of the service (before and after hooks alike); `textSearch` replaces its own. Without a service, the model gets one with the hooks.                                                                                                          |
 | `extendPolicy`  | `checkAccess`, `events` and the file and series checks must all pass; the `readRestrictions` of both apply (`AND`); the `writeRestrictions` of the extended policy win. Without a policy, the extension is the policy.                                                    |
@@ -2176,7 +2194,7 @@ registerRoute(
 ### Config options
 
 | Property          | Type                     | Description                                                                                            |
-|-------------------|--------------------------|--------------------------------------------------------------------------------------------------------|
+| ----------------- | ------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `exclude`         | boolean                  | Skip the registration of a file or series route, though `actions` lists it.                            |
 | `public`          | boolean                  | No authentication required.                                                                            |
 | `roles`           | string[]                 | Required roles.                                                                                        |
@@ -2222,7 +2240,7 @@ registerModel(
 ```
 
 | Parameter | Type    | Description                                                  |
-|-----------|---------|--------------------------------------------------------------|
+| --------- | ------- | ------------------------------------------------------------ |
 | `schema`  | TObject | TypeBox object schema definition.                            |
 | `name`    | string? | Override schema name identifier for `Type.Ref()` references. |
 
@@ -2248,7 +2266,7 @@ registerPlugin(
 ```
 
 | Parameter      | Type                                | Description                                           |
-|----------------|-------------------------------------|-------------------------------------------------------|
+| -------------- | ----------------------------------- | ----------------------------------------------------- |
 | `name`         | string                              | Plugin name (used for dependency resolution).         |
 | `plugin`       | `(server) => void \| Promise<void>` | Fastify plugin function.                              |
 | `dependencies` | string[]                            | Optional list of plugin names this plugin depends on. |

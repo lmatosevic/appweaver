@@ -28,6 +28,12 @@ export type RelationTargetRestrictions = (
   action: 'query' | 'update'
 ) => Promise<Record<string, any> | undefined>;
 
+/** Returns the data of a record of a related model created inline, as the create policy of that model writes it. */
+export type RelatedCreateData = (
+  modelName: string,
+  data: Record<string, any>
+) => Promise<Record<string, any>>;
+
 /** Levels of a self referencing relation read when the relation configures no
  * `maxDepth`, i.e. the relation itself and nothing below it. */
 const DEFAULT_RELATION_MAX_DEPTH = 1;
@@ -420,6 +426,56 @@ export async function assertAccessibleRelationTargets(
       if (accessible < existing) {
         reject();
       }
+    }
+  }
+}
+
+/**
+ * Applies the create policy of the related model to the records a relation write creates inline, a create or the
+ * create of a connect-or-create, as a create through the service of that model applies it: its write restrictions are
+ * merged into the data of each record, and its access check of a `create` refuses the write. The create of a
+ * connect-or-create is checked even when it matches an existing record, which never knows beforehand.
+ *
+ * @param {string} resourceName - The name of the model the write payload belongs to.
+ * @param {RelationActions} relationActions - The mapped relation write actions, whose created records are replaced.
+ * @param {RelatedCreateData} createDataOf - Returns the data of a record of a related model, or throws when its policy
+ * refuses to create it.
+ * @return {Promise<void>} Resolves when the policy of every created record is applied.
+ * @throws {ResourceError} `RESOURCE_FORBIDDEN` from `createDataOf`, if the access check of a related model refuses a
+ * create.
+ */
+export async function applyRelatedCreatePolicies(
+  resourceName: string,
+  relationActions: RelationActions,
+  createDataOf: RelatedCreateData
+): Promise<void> {
+  const relations = injectModel(resourceName, false)?.config?.relations ?? {};
+
+  for (const [key, actions] of Object.entries(relationActions)) {
+    const relation = relations[key];
+    if (!actions || !relation) {
+      continue;
+    }
+    const related = capitalize(relation.model);
+    // The audit relation is the one of the current user, never a policy's
+    const prepare = async ({ createdBy, ...data }: Record<string, any>) => ({
+      ...(await createDataOf(related, data)),
+      createdBy
+    });
+    const each = async <T>(value: T | T[], map: (item: T) => Promise<T>) =>
+      isArray(value) ? Promise.all(value.map(map)) : map(value);
+
+    if (actions.create !== undefined) {
+      actions.create = await each(actions.create, prepare);
+    }
+    if (actions.connectOrCreate !== undefined) {
+      actions.connectOrCreate = await each(
+        actions.connectOrCreate,
+        async (item: Record<string, any>) => ({
+          ...item,
+          create: await prepare(item.create)
+        })
+      );
     }
   }
 }

@@ -101,6 +101,7 @@ import {
   PeriodResult
 } from './utils/aggregate-sql-util';
 import {
+  applyRelatedCreatePolicies,
   assertAccessibleRelationTargets,
   createdByConnect,
   mapRelationActions,
@@ -1318,9 +1319,39 @@ export abstract class ResourceService<
   }
 
   /**
+   * Returns the data of a record of this model another model creates inline
+   * (a relation with `input.allowCreate`), merged with the write restrictions
+   * of a `create`, as a create of this model merges them, unless the call runs
+   * with internal access.
+   *
+   * @param {Object} data The data of the record to create.
+   * @return {Promise<Object>} The data merged with the write restrictions.
+   * @throws {@link ResourceError} `RESOURCE_FORBIDDEN` if the access check of a
+   * `create` denies it.
+   */
+  public async inlineCreateData(
+    data: Record<string, any>
+  ): Promise<Record<string, any>> {
+    const createData = removeUndefined({
+      ...data,
+      ...(await this.applyWriteRestrictions('create', data))
+    });
+    if (!(await this.applyAccessCheck('create', createData as ReadOne))) {
+      throw new ResourceError(
+        ErrorCode.ResourceForbidden,
+        `${this._client.name} create action is forbidden`,
+        { model: this._client.name, action: 'create' }
+      );
+    }
+    return createData;
+  }
+
+  /**
    * Rejects the relation writes reaching related records the policies of their
    * model hide from the current user (see {@link assertAccessibleRelationTargets}),
-   * unless the call runs with internal access.
+   * and applies the create policy of the related model to the records created
+   * inline (see {@link applyRelatedCreatePolicies}), unless the call runs with
+   * internal access.
    *
    * @internal
    */
@@ -1338,6 +1369,11 @@ export abstract class ResourceService<
       relationActions,
       relatedRestrictions,
       current
+    );
+    await applyRelatedCreatePolicies(
+      this._client.name,
+      relationActions,
+      relatedCreateData
     );
   }
 
@@ -2177,6 +2213,17 @@ async function relatedRestrictions(
   return (
     injectService(modelName, false) as ResourceService | undefined
   )?.inclusionRestrictions?.(view, action);
+}
+
+/** The data of a record of a related model created inline, as the create policy of that model writes it. */
+async function relatedCreateData(
+  modelName: string,
+  data: Record<string, any>
+): Promise<Record<string, any>> {
+  const service = injectService(modelName, false) as
+    | ResourceService
+    | undefined;
+  return service?.inlineCreateData ? service.inlineCreateData(data) : data;
 }
 
 /** The model delegate of a Prisma client, or of the client of a transaction, by its model key. */

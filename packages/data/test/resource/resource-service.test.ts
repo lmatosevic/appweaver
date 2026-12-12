@@ -1292,6 +1292,120 @@ describe('resource-service', () => {
       });
     });
 
+    test('applies the create policy of the related model to the records created inline', async () => {
+      createModel(
+        {
+          name: 'Tag',
+          scalars: {
+            name: { type: 'string' },
+            tenant: { type: 'string', required: false }
+          }
+        },
+        { override: true }
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            tags: {
+              model: 'Tag',
+              type: 'manyToMany',
+              input: { type: 'all', allowCreate: true }
+            }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      let allowed = true;
+      class TagService extends ResourceService<any> {
+        constructor() {
+          super('Tag');
+        }
+        protected async writeRestrictions() {
+          return { tenant: 'mine' };
+        }
+        protected async checkAccess(action: string, tag: any) {
+          return action !== 'create' || (allowed && tag.tenant === 'mine');
+        }
+      }
+      context.resource.services.set('Tag', new TagService());
+
+      await new PostService().create({
+        title: 'First',
+        tags: [{ name: 'fresh', tenant: 'other' }]
+      });
+      expect(db.lastQuery('create').args.data.tags).toEqual({
+        create: [{ name: 'fresh', tenant: 'mine' }]
+      });
+
+      allowed = false;
+      db.queries.length = 0;
+      await expect(
+        new PostService().create({ title: 'First', tags: [{ name: 'fresh' }] })
+      ).rejects.toMatchObject({
+        code: ErrorCode.ResourceForbidden,
+        details: { model: 'Tag', action: 'create' }
+      });
+      expect(db.queries.some((query) => query.method === 'create')).toBe(false);
+
+      // The application's own calls create it unchecked
+      await expect(
+        withoutPolicies(() =>
+          new PostService().create({ title: 'First', tags: [{ name: 'own' }] })
+        )
+      ).resolves.toBeDefined();
+      expect(db.lastQuery('create').args.data.tags).toEqual({
+        create: [{ name: 'own' }]
+      });
+    });
+
+    test('applies the create policy of the related model to a connect-or-create', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: {
+              model: 'User',
+              type: 'oneToMany',
+              owner: true,
+              input: { type: 'all', allowCreate: true, uniqueKey: 'email' }
+            }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      class UserService extends ResourceService<any> {
+        constructor() {
+          super('User');
+        }
+        protected async checkAccess(action: string, user: any) {
+          return action !== 'create' || user.email.endsWith('@mail.com');
+        }
+      }
+      context.resource.services.set('User', new UserService());
+
+      await new PostService().create({
+        title: 'First',
+        author: { email: 'ada@mail.com' }
+      });
+      expect(db.lastQuery('create').args.data.author).toEqual({
+        connectOrCreate: {
+          where: { email: 'ada@mail.com' },
+          create: { email: 'ada@mail.com' }
+        }
+      });
+      await expect(
+        new PostService().create({
+          title: 'First',
+          author: { email: 'eve@evil.com' }
+        })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
+    });
+
     test('rejects an inline update on the create action', async () => {
       createModel(
         {
@@ -1919,6 +2033,41 @@ describe('resource-service', () => {
         disconnect: [{ id: 2 }],
         update: [{ where: { id: 1 }, data: { name: 'renamed' } }]
       });
+    });
+
+    test('applies the create policy of the related model to the records an update creates inline', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            tags: {
+              model: 'Tag',
+              type: 'manyToMany',
+              input: { type: 'all', allowCreate: true }
+            }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      class TagService extends ResourceService<any> {
+        constructor() {
+          super('Tag');
+        }
+        protected async checkAccess(action: string) {
+          return action !== 'create';
+        }
+      }
+      context.resource.services.set('Tag', new TagService());
+
+      await expect(
+        new PostService().update(1, { tags: [{ name: 'fresh' }] })
+      ).rejects.toMatchObject({
+        code: ErrorCode.ResourceForbidden,
+        details: { model: 'Tag', action: 'create' }
+      });
+      expect(db.queries.some((query) => query.method === 'update')).toBe(false);
     });
 
     test('wraps a database error into a DatabaseError', async () => {
