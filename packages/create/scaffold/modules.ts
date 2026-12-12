@@ -187,12 +187,18 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
       'SMTP mailer (Nodemailer) of the account emails, otherwise disabled',
     packages: ['@appweaver/nodemailer'],
     requires: [],
-    // The json mailer of the tests still needs a sender, the other environments set their own
+    // Logged instead of sent while developing and testing, without an SMTP server, the json mailer still needing a
+    // sender; production sets its own
     enabledConfig: () => [
+      ['environments.dev.mailer.provider', 'json'],
+      ['environments.dev.mailer.senderAddress', 'no-reply@example.com'],
       ['environments.test.mailer.provider', 'json'],
       ['environments.test.mailer.senderAddress', 'no-reply@example.com']
     ],
-    disabledConfig: []
+    disabledConfig: [],
+    nextSteps: () => [
+      'Set MAILER_SENDER_ADDRESS and the SMTP server (MAILER_SMTP_HOST, MAILER_SMTP_PORT, MAILER_SMTP_USER, MAILER_SMTP_PASSWORD) of production to send the account emails, logged in the dev and test environments.'
+    ]
   },
   sms: {
     name: 'sms',

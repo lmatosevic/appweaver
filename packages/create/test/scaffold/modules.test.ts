@@ -137,9 +137,15 @@ describe('modules', () => {
     });
 
     test('lists nothing for the modules ready once they are added', () => {
-      expect(moduleNextSteps(['redis', 'queue', 'mailer'], context)).toEqual(
+      expect(moduleNextSteps(['redis', 'queue', 'scheduler'], context)).toEqual(
         []
       );
+    });
+
+    test('tells of the sender and the SMTP server of production, the emails logged until then', () => {
+      expect(moduleNextSteps(['mailer'], context)).toEqual([
+        expect.stringMatching(/^Set MAILER_SENDER_ADDRESS and the SMTP server/)
+      ]);
     });
 
     test('names the migration, and leaves out the generation that ran already', () => {

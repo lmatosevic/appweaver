@@ -190,6 +190,74 @@ describe('create', () => {
       expect(logs.join('\n')).toContain('Using existing directory');
       expect(exists('my-app', 'package.json')).toBe(true);
     });
+
+    test('uses an absolute output directory as it is', async () => {
+      const dir = path.join(tempDir, 'nested', 'absolute');
+
+      await run('MyApp', '--no-install', '--agent', 'none', '-o', dir);
+
+      expect(fs.existsSync(path.join(dir, 'package.json'))).toBe(true);
+      expect(exists(dir.slice(1), 'package.json')).toBe(false);
+    });
+
+    test('overwrites a directory that is not empty with the force flag', async () => {
+      fs.mkdirSync(path.join(tempDir, 'my-app'));
+      fs.writeFileSync(path.join(tempDir, 'my-app', 'notes.txt'), 'mine');
+
+      await run('MyApp', '--no-install', '--agent', 'none', '--force');
+
+      expect(exists('my-app', 'package.json')).toBe(true);
+      expect(read('my-app', 'notes.txt')).toBe('mine');
+    });
+
+    test('keeps the JSON files valid with quotes in the description', async () => {
+      await run(
+        'MyApp',
+        'A "quoted" \\ app',
+        '--no-install',
+        '--agent',
+        'none'
+      );
+
+      expect(readJson('my-app', 'package.json').description).toBe(
+        'A "quoted" \\ app'
+      );
+      expect(readJson('my-app', 'appweaver.json').config.app.description).toBe(
+        'A "quoted" \\ app'
+      );
+    });
+
+    test('exits with the status of a failed installation', async () => {
+      const exit = jest
+        .spyOn(process, 'exit')
+        .mockImplementation(() => undefined as never);
+      jest.spyOn(childProcess, 'spawn').mockImplementation(() => {
+        const child = new EventEmitter();
+        process.nextTick(() => child.emit('close', 2));
+        return child as ChildProcess;
+      });
+      const errors: string[] = [];
+      jest
+        .spyOn(console, 'error')
+        .mockImplementation((...parts: any[]) => errors.push(parts.join(' ')));
+      jest.spyOn(console, 'log').mockImplementation(() => undefined);
+
+      process.argv = ['node', 'create', 'MyApp', '--agent', 'none'];
+      jest.isolateModules(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('../create');
+      });
+      await new Promise<void>((resolve) => {
+        const check = () =>
+          exit.mock.calls.length > 0 ? resolve() : setTimeout(check, 10);
+        check();
+      });
+
+      expect(exit).toHaveBeenCalledWith(2);
+      expect(errors[0]).toBe(
+        'Installing the dependencies failed, run "npm install" in the my-app directory to retry.'
+      );
+    });
   });
 
   describe('template processing', () => {
@@ -928,6 +996,19 @@ describe('create', () => {
       );
     });
 
+    test('adds the SMTP mailer, logging the emails from a sender in dev and test', async () => {
+      await run('MyApp', '--no-install', '--agent', 'none', '--add', 'mailer');
+
+      const { config, environments } = readJson('my-app', 'appweaver.json');
+      expect(config).not.toHaveProperty('mailer');
+      for (const env of ['dev', 'test']) {
+        expect(environments[env].mailer).toEqual({
+          provider: 'json',
+          senderAddress: 'no-reply@example.com'
+        });
+      }
+    });
+
     test('adds the payments with the Stripe driver, on the fake gateway in test', async () => {
       await run(
         'MyApp',
@@ -1314,6 +1395,7 @@ describe('create', () => {
       expect(guidelines).toContain(
         'Add your own project-specific instructions below this line.'
       );
+      expect(guidelines).not.toMatch(/^ /m);
     });
 
     test('creates a markdown reference for the other agents', async () => {
@@ -1418,6 +1500,39 @@ describe('create', () => {
 
       expect(stderr).toContain('Must be one of following');
       expect(stderr).toContain('claude');
+    });
+
+    test.each(['../evil', 'acme/app', '.hidden', 'café'])(
+      'rejects the invalid project name %s',
+      (name) => {
+        const { stderr, exit } = runInvalid(name, '--no-install');
+
+        expect(stderr).toContain(`Invalid project name: ${name}`);
+        expect(exit).toHaveBeenCalledWith(1);
+        expect(fs.readdirSync(tempDir)).toEqual([]);
+      }
+    );
+
+    test('refuses a directory that is not empty without the force flag', () => {
+      fs.mkdirSync(path.join(tempDir, 'my-app'));
+      fs.writeFileSync(path.join(tempDir, 'my-app', 'notes.txt'), 'mine');
+
+      const { stderr, exit } = runInvalid('MyApp', '--no-install');
+
+      expect(stderr).toContain('is not empty, use --force');
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(fs.readdirSync(path.join(tempDir, 'my-app'))).toEqual([
+        'notes.txt'
+      ]);
+    });
+
+    test('refuses a module package directory that is not empty without the force flag', () => {
+      fs.mkdirSync(path.join(tempDir, 'appweaver-gcs'));
+      fs.writeFileSync(path.join(tempDir, 'appweaver-gcs', 'notes.txt'), '');
+
+      const { stderr } = runInvalid('module', '@acme/appweaver-gcs');
+
+      expect(stderr).toContain('is not empty, use --force');
     });
 
     test('rejects a missing project name', () => {
