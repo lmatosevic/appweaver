@@ -1453,10 +1453,34 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       model: event.model,
       action: event.action,
       current: await subscriberRecord(event.model, event.current),
-      ...(event.previous !== undefined
+      // The state before an update only to a user who may read it, so a record moving into the reach of a user does
+      // not tell its former owner or values
+      ...(event.previous !== undefined &&
+      (await this.previousAccess(event.model, event.previous))
         ? { previous: await subscriberRecord(event.model, event.previous) }
         : {})
     }));
+  }
+
+  /**
+   * Whether the current user may read the state of a record before an update, checked as an event of that state.
+   *
+   * @internal
+   */
+  private async previousAccess(
+    model: string,
+    previous: unknown
+  ): Promise<boolean> {
+    const service = injectService(model as never, false) as
+      | IResourceService
+      | undefined;
+    return (
+      !!service &&
+      service.checkEventAccess({
+        action: 'update',
+        current: previous as never
+      })
+    );
   }
 
   /** @internal */

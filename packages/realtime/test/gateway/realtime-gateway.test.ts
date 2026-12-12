@@ -365,6 +365,65 @@ describe('RealtimeGateway', () => {
       expect(events(byNotSecret)).toEqual([]);
     });
 
+    test('sends the state before an update only to a user who may read it', async () => {
+      createModel({
+        name: 'Ticket',
+        scalars: { ownerId: { type: 'int' }, note: { type: 'string' } }
+      });
+      linkModels();
+      context.resource.routes.set('Ticket', {
+        config: {
+          modelName: 'Ticket',
+          events: { actions: ['update'], public: true }
+        },
+        basePath: 'tickets',
+        handler: () => undefined
+      } as never);
+      // The owner of a ticket reads it
+      context.resource.services.set('Ticket', {
+        checkEventAccess: async ({
+          current
+        }: {
+          current: { ownerId: number };
+        }) => current.ownerId === 2
+      } as never);
+      await gateway.onReady();
+      const connection = new FakeConnection();
+      gateway.open(connection);
+      await gateway.subscribe(connection, {
+        id: 't',
+        channel: 'resource:Ticket'
+      });
+
+      inject(Events).emitResourceEvent('Ticket', 'update', {
+        previous: { id: 1, ownerId: 1, note: 'private to 1' },
+        current: { id: 1, ownerId: 2, note: 'handed over' }
+      });
+      inject(Events).emitResourceEvent('Ticket', 'update', {
+        previous: { id: 1, ownerId: 2, note: 'handed over' },
+        current: { id: 1, ownerId: 2, note: 'done' }
+      });
+      await wait(20);
+
+      expect(
+        connection.messages
+          .filter((m) => m.type === 'event')
+          .map((m) => (m as { data: unknown }).data)
+      ).toEqual([
+        {
+          model: 'Ticket',
+          action: 'update',
+          current: { id: 1, ownerId: 2, note: 'handed over' }
+        },
+        {
+          model: 'Ticket',
+          action: 'update',
+          current: { id: 1, ownerId: 2, note: 'done' },
+          previous: { id: 1, ownerId: 2, note: 'handed over' }
+        }
+      ]);
+    });
+
     test('logs a failed publish of a resource event', async () => {
       context.resource.routes.set('Post', {
         config: { modelName: 'Post', events: { actions: ['create'] } },

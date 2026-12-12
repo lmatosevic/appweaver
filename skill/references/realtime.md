@@ -92,7 +92,8 @@ it: a related record the `readRestrictions` of its model's policy hide from the 
 relation whose model restricts the subscriber is left out, since it was counted for the writer. A subscription
 `filter` in the query filter syntax of the routes (`{ status: 'open', total: { _gt: 100 } }`) is matched against the
 scalar fields of `current` the subscriber receives, so a filter on a hidden field matches nothing, as a relation
-filter.
+filter. The `previous` of an update reaches a subscriber only when `checkEventAccess` grants the record as it was too,
+so a record moving into the reach of a user (i.e. assigned to them) does not tell its former owner or values.
 
 ### The `events` policy
 
