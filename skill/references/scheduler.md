@@ -38,6 +38,8 @@ Registers a new cron job and returns a unique job ID. Jobs start immediately by 
 
 The `cron` driver waits for a tick to finish before the next one and logs the errors of a tick. Its other options
 (`start` to override `SCHEDULER_AUTO_START_JOB` for one job, `runOnInit`, `errorHandler`) go to `providerOptions`.
+An invalid expression or time zone, or a `Date` in the past, fails `addJob` with a `ConfigurationError`
+(`CONFIGURATION_INVALID`) naming the schedule and the job.
 
 Every run is the root span of its own OpenTelemetry trace, `scheduler <name>`, see [telemetry](./telemetry.md).
 
@@ -116,7 +118,8 @@ scheduler.startAll();
 
 #### `scheduler.stopAll()`
 
-Stops all running jobs. Called automatically during application shutdown.
+Stops all running jobs, waiting for the ticks running, a job of a single `Date` included. Called automatically during
+application shutdown.
 
 ```ts
 await scheduler.stopAll();
