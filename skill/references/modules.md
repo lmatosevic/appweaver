@@ -439,6 +439,7 @@ npx @appweaver/create module @acme/appweaver-vonage "Vonage SMS sender" --contra
 | `[description]`          | Description of the package                                                       | `Appweaver module`             |
 | `-o, --output-dir <dir>` | Directory of the package                                                         | package name without its scope |
 | `--contract <contract>`  | Contract its driver implements: `storage`, `mailer`, `sms`, `none` for a feature | `none`                         |
+| `-f, --force`            | Create the package in a directory that is not empty, overwriting its files       | refused                        |
 
 The short name of the module strips the scope and the `appweaver-` prefix (`@acme/appweaver-gcs` → `gcs`), and is the
 name of its provider. The package holds:
@@ -488,10 +489,11 @@ A driver of an external service runs the suite on an in-memory stand-in of its c
 | `testTimeSeriesContract`       | `TimeSeries`       | Writing and merging points, selecting fields and ranges, ordering and limiting, every aggregate by bucket and over the range, deleting a range (a store with `supportsDelete`), the health check                                                                                                                                                                                                                                                   |
 
 The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
-(with `globals: true`) and Bun. A driver of a remote service runs them against a test instance or emulator, the
-mailer suite against a test inbox or a mocked transport, since it sends a real email, and the SMS suite against a test
-number or a mocked API (`jest.spyOn(global, 'fetch')` for Twilio), and the payment gateway suite against a mocked
-API or a test account of the provider, since it creates payments. The blockchain driver suite calls a node only with its `funded` hook. Set the config the driver reads
+(with `globals: true`) and Bun (from its `bun:test` module, since Bun gives them to the test files alone). A driver of a
+remote service runs them against a test instance or emulator, the mailer suite against a test inbox or a mocked
+transport, since it sends a real email, and the SMS suite against a test number or a mocked API
+(`jest.spyOn(global, 'fetch')` for Twilio), and the payment gateway suite against a mocked API or a test account of the
+provider, since it creates payments. The blockchain driver suite calls a node only with its `funded` hook. Set the config the driver reads
 with `configOverrides` of `@appweaver/common` in the factory or a `beforeAll`.
 
 A driver delivering work later in its own process (a timer, an immediate, the events of a connection) creates it in

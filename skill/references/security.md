@@ -679,7 +679,7 @@ import {
   hasPermissions
 } from '@appweaver/data';
 
-const user = currentAuthUser();
+const user = currentAuthUser()!; // in an authenticated request, null for an anonymous one
 
 hasRole(user, 'Admin'); // boolean
 hasRoles(user, ['Admin', 'Editor']); // OR: has at least one

@@ -162,7 +162,9 @@ weaver test test/unit/a.test.ts --watch   # one file, again on every change
 ```
 
 `weaver test` runs the Jest of the `@appweaver/tooling` dev dependency on Node (the `"preset": "@appweaver/tooling"` of
-`jest.config.json`: SWC, the JUnit report of `reports/`), and `bun test` on Bun. The lint, the format and the test tools
+`jest.config.json`: SWC, compiling the standard decorators like `tsc`, the JUnit report of `reports/`), and `bun test`
+on Bun, with the preload of `test/e2e/support/` for `--e2e`. Both run in the `test` environment unless the shell sets
+`NODE_ENV`, whatever the `.env` file holds. The lint, the format and the test tools
 come with `@appweaver/tooling`: never add ESLint, Prettier, Jest or SWC to the project yourself.
 
 Test files must use the **`.test.ts`** extension. Place unit tests in `test/unit/` and end-to-end tests in `test/e2e/`,

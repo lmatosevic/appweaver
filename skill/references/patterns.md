@@ -31,14 +31,15 @@ npm create @appweaver <name> [description] -- [options]  # the same, npm passes 
 | `--bun`                  | Use Bun as the application runtime (Node and npm otherwise)                   | Node         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                  | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                     | installs     |
+| `-f, --force`            | Create the project in a directory that is not empty, overwriting its files    | refused      |
 
 **Modules:** the base project depends only on `@appweaver/cli`, `@appweaver/common`, `@appweaver/core` and TypeBox: an
-application with neither a database nor a server (`src/main.ts`, an e2e test of its health checks). `data` and `web`
-are the default modules, added to it unless excluded, so a project is a web API by default. Every other module is added
-with `--add`, `--all`, or later with `weaver module add` (see [Managing modules](#managing-modules)). `--exclude` leaves
-out any module, with or without `--all`: `--exclude web` for a database worker without a server, `--exclude data web`
-for the core application alone, i.e. a one-shot task (`weaver run`). `--database`, `--host` and `--port` apply only
-with `data` and `web`:
+application with neither a database nor a server (`src/main.ts`, an e2e test of its health checks). `data` and `web` are
+the default modules, added to it unless excluded, so a project is a web API by default. Every other module is added with
+`--add`, `--all`, or later with `weaver module add` (see [Managing modules](./workflow.md#managing-modules)).
+`--exclude` leaves out any module, with or without `--all`: `--exclude web` for a database worker without a server,
+`--exclude data web` for the core application alone, i.e. a one-shot task (`weaver run`). `--database`, `--host` and
+`--port` apply only with `data` and `web`:
 
 | Module           | Adds                                                                                                            | Without it                                  |
 | ---------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -47,7 +48,7 @@ with `data` and `web`:
 | `redis`          | `@appweaver/redis`, the `memory.redis.url`, the docker-compose Redis service                                    | memory, cache and rate limit in the process |
 | `queue`          | `@appweaver/bullmq` (requires `redis`, added along with it)                                                     | in-memory queue                             |
 | `scheduler`      | `@appweaver/cron`                                                                                               | scheduler disabled                          |
-| `mailer`         | `@appweaver/nodemailer`                                                                                         | mailer disabled (no email routes)           |
+| `mailer`         | `@appweaver/nodemailer`, the `json` mailer logging the emails in `dev` and `test`                               | mailer disabled (no email routes)           |
 | `templates`      | `@appweaver/handlebars`, `templates/`, the account emails with the mailer                                       | no template engine                          |
 | `locales`        | `locales/en.json`, the account email texts with the mailer                                                      | English texts written into the templates    |
 | `timeseries`     | The `series` fields in the database (requires `data`), `timescale` and the TimescaleDB image on PostgreSQL      | time series in the database (`auto`)        |
@@ -60,7 +61,9 @@ with `data` and `web`:
 | `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                 | no Docker files                             |
 
 Options are given after the positional arguments, since `--add` and `--exclude` take every following value up to the
-next option.
+next option. The name is sanitized into the package name and directory (`MyBlogAPI` → `my-blog-api`), which must be a
+package name without a scope, and an existing directory that is not empty (anything but `.git`) is refused without
+`--force`. The command exits with the status of a failed installation.
 
 **Example — PostgreSQL API with Redis, mailer and Docker:**
 

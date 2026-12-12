@@ -503,8 +503,8 @@ Exposes CRUD and file operations for a single resource endpoint. The `filter` an
 | `replace(resource, options?)`                | `PUT /{resource}/{id}`                       | Replace a whole record (`resource` must include `id`)            |
 | `delete(id, options?)`                       | `DELETE /{resource}/{id}`                    | Delete a record by ID                                            |
 | `export(request, options?)`                  | `POST /{resource}/export`                    | Export collection as a file; returns `FileDataResponse`          |
-| `uploadFiles(files, options?)`               | `POST /{resource}/{id}/files`                | Upload files to a record                                         |
-| `deleteFiles(files, options?)`               | `POST /{resource}/{id}/delete-files`         | Remove files from a record                                       |
+| `uploadFiles(id, files, options?)`           | `POST /{resource}/{id}/files`                | Upload files to a record                                         |
+| `deleteFiles(id, files, options?)`           | `POST /{resource}/{id}/delete-files`         | Remove files from a record                                       |
 | `fileVersions(id, name, options?)`           | `GET /{resource}/{id}/file-versions`         | List the versions of a file, newest first                        |
 | `deleteFileVersions(id, versions, options?)` | `POST /{resource}/{id}/delete-file-versions` | Delete versions of files                                         |
 | `bulkCreate(resources, options?)`            | `POST /{resource}/bulk`                      | Create many records (all or none)                                |
@@ -578,12 +578,12 @@ const file = await client.post.export({ filter: { published: true } });
 // file.stream — ReadableStream, file.fileName — string, file.type — string
 
 // Upload files
-const files = await client.post.uploadFiles({
+const files = await client.post.uploadFiles(1, {
   cover: new File([], 'cover.jpg')
 });
 
 // Delete files
-await client.post.deleteFiles({ fileIds: [42, 43] });
+await client.post.deleteFiles(1, { cover: 'covers/a-1f2e.jpg' });
 
 // Upload a new version of a file (with `storage.versions.enabled`)
 await client.post.uploadFiles(1, {
@@ -793,7 +793,7 @@ const { url } = await client.payments.portal({ returnUrl: window.location.href }
 
 | Method            | HTTP                | Description                                                   |
 |-------------------|---------------------|---------------------------------------------------------------|
-| `check(options?)` | `GET /health`       | Health check status, the body of its 503 when a check is down |
+| `check(options?)` | `GET /health/check` | Health check status, the body of its 503 when a check is down |
 | `ready(options?)` | `GET /health/ready` | Readiness probe, `{ ready: false }` on its 503                |
 
 ```ts
@@ -802,10 +802,10 @@ const status = await client.health.check();
 
 ### `FilesClient`
 
-| Method                      | HTTP                  | Description               |
-|-----------------------------|-----------------------|---------------------------|
-| `public(path, options?)`    | `GET /files/{path}`   | Download a public file    |
-| `protected(path, options?)` | `GET /files/p/{path}` | Download a protected file |
+| Method                      | HTTP                          | Description               |
+|-----------------------------|-------------------------------|---------------------------|
+| `public(path, options?)`    | `GET /files/public/{path}`    | Download a public file    |
+| `protected(path, options?)` | `GET /files/protected/{path}` | Download a protected file |
 
 ```ts
 const file = await client.files.public('images/photo.jpg');

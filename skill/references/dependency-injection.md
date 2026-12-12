@@ -190,6 +190,7 @@ Resolve every definition registered under a name (see the `'append'` mode of `de
 predicate, instantiating the class constructors as `inject` does. Both return an empty array when nothing matches.
 
 ```ts
+import { OnInit } from '@appweaver/common';
 import { define, injectAll, injectAllWhere } from '@appweaver/core';
 
 define(new SlackNotifier(), 'Notifier', 'append');
@@ -197,7 +198,7 @@ define(new EmailNotifier(), 'Notifier', 'append');
 
 const notifiers = injectAll<Notifier>('Notifier'); // [SlackNotifier, EmailNotifier]
 const lifecycle = injectAllWhere(
-  (def) => typeof def.value?.onInit === 'function'
+  (def) => typeof (def.value as Partial<OnInit>).onInit === 'function'
 );
 ```
 
@@ -251,15 +252,18 @@ client on every access.
 A class registered in the application context can run code when the application starts and stops by implementing the
 interfaces of `@appweaver/common`, called in this order:
 
-| Hook           | Interface    | Runs                                                                                                                 |
-| -------------- | ------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `onInit()`     | `OnInit`     | Once when the application starts.                                                                                    |
-| `onReady()`    | `OnReady`    | Once every `onInit` finished, i.e. to start serving requests (the server listens unless `SERVER_LISTEN` is `false`). |
-| `onShutdown()` | `OnShutdown` | First when the application stops, before any service is destroyed, i.e. to stop serving requests.                    |
-| `onDestroy()`  | `OnDestroy`  | Last when the application stops, after every `onShutdown`, to release the resources.                                 |
+| Hook            | Interface     | Runs                                                                                                                 |
+| --------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `onInit()`      | `OnInit`      | Once when the application starts.                                                                                    |
+| `onReady()`     | `OnReady`     | Once every `onInit` finished, i.e. to start serving requests (the server listens unless `SERVER_LISTEN` is `false`). |
+| `onShutdown()`  | `OnShutdown`  | First when the application stops, before any service is destroyed, i.e. to stop serving requests.                    |
+| `onDestroy()`   | `OnDestroy`   | When the application stops, after every `onShutdown`, to release the resources.                                      |
+| `onTerminate()` | `OnTerminate` | Last when the application stops, once every service and driver is destroyed.                                         |
 
 The services are destroyed before the drivers of the contracts (the queue, the database, ...), so the last writes of
-an `onDestroy` reach them; the hooks of one group run at once.
+an `onDestroy` reach them; the hooks of one group run at once. The drivers finish their in-flight work (i.e. the queue
+jobs) in their own `onDestroy`, so a service that must outlive them, like `TelemetryService` of
+`@appweaver/opentelemetry` exporting the spans and logs of those jobs, flushes and stops in `onTerminate`.
 
 The HTTP server is such a service: `HttpServer` of the `@appweaver/web` module listens in `onReady` and closes in
 `onShutdown`, finishing the requests in flight before any service is destroyed.
