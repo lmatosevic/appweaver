@@ -116,7 +116,13 @@ registerRoute(
       },
       async (req, reply) => {
         const abort = new AbortController();
-        req.raw.once('close', () => abort.abort());
+        // The response closes once it is sent or its client leaves, the request
+        // already once its body is read
+        reply.raw.once('close', () => {
+          if (!reply.raw.writableFinished) {
+            abort.abort();
+          }
+        });
         const stream = inject(AiService).stream(
           supportPrompt(req.body as SupportChatRequest, abort.signal)
         );
