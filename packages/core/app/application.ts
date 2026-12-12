@@ -83,7 +83,13 @@ export class Application extends LifecycleManager {
    */
   private addProcessHandlers(): void {
     const shutdown = async () => {
-      await this.stop();
+      // Its own handlers are removed by the stop, so a failure of it is handled here
+      try {
+        await this.stop();
+      } catch (e) {
+        logger.error(e, `Error while trying to stop application`);
+        process.exit(1);
+      }
       process.exit(0);
     };
 

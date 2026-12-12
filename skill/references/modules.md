@@ -52,9 +52,9 @@ The enabled modules come from:
 - The local pattern resolves against the build output on Node (`./dist/src/modules/*/module.js`) and against the
   sources with Bun and in `weaver generate`. An empty pattern turns the scan off.
 - Every module comes after the modules it `requires`, otherwise in the order above.
-- The startup fails with a `ModuleError` for a file not exporting a manifest (`MODULE_INVALID`), two modules of one
-  name (`MODULE_DUPLICATE`), a required module that is not enabled (`MODULE_MISSING`), or a `framework` range the
-  version of `@appweaver/core` does not satisfy (`MODULE_INCOMPATIBLE`).
+- The startup fails with a `ModuleError` for a file not exporting a manifest or modules requiring each other
+  (`MODULE_INVALID`), two modules of one name (`MODULE_DUPLICATE`), a required module that is not enabled
+  (`MODULE_MISSING`), or a `framework` range the version of `@appweaver/core` does not satisfy (`MODULE_INCOMPATIBLE`).
 
 `isModuleEnabled(modules, name)` and `loadModuleParts(modules, part)` of `@appweaver/core` take the result of
 `discoverModules`, for tooling that loads the modules itself.

@@ -314,6 +314,20 @@ describe('in-memory', () => {
       await expect(limited.has('key')).resolves.toBe(true);
     });
 
+    test('counts a value set concurrently under the same key once', async () => {
+      const limited = await createLimitedMemory('200');
+
+      // 102 bytes each, so counted twice they would leave no room for the next 92
+      await Promise.all([
+        limited.set('key', 'a'.repeat(100)),
+        limited.set('key', 'b'.repeat(100))
+      ]);
+      await limited.set('other', 'x'.repeat(90));
+
+      await expect(limited.has('key')).resolves.toBe(true);
+      await expect(limited.has('other')).resolves.toBe(true);
+    });
+
     test('counts the held locks toward the limit, never evicting them', async () => {
       const limited = await createLimitedMemory('200');
       await limited.set('key', 'x'.repeat(100));

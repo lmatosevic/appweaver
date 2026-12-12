@@ -184,6 +184,35 @@ describe('dependency-injection', () => {
   });
 
   describe('inject', () => {
+    test('fails for classes injecting each other while they are created', () => {
+      class First {
+        public readonly second: unknown = inject(Second);
+      }
+      class Second {
+        public readonly first: unknown = inject(First);
+      }
+      define(First);
+      define(Second);
+
+      expect(() => inject(First)).toThrow(
+        "Definition 'First' is injected while it is created, a circular injection: First -> Second -> First"
+      );
+      // Nothing is left half created, so the definitions still resolve once the cycle is broken
+      define({ name: 'stub' }, Second, 'override');
+      expect(inject(First)).toBeInstanceOf(First);
+    });
+
+    test('fails for a class injecting itself', () => {
+      class Itself {
+        public readonly self: unknown = inject(Itself);
+      }
+      define(Itself);
+
+      expect(() => inject(Itself)).toThrow(
+        'circular injection: Itself -> Itself'
+      );
+    });
+
     test('resolves a definition by name', () => {
       define({ port: 5000 }, 'ServerConfig');
 

@@ -1,6 +1,7 @@
 import {
   AuthUser,
   Cache,
+  capitalize,
   CacheInvalidationStrategy,
   createLogger,
   makeHash,
@@ -197,8 +198,9 @@ export class CacheService {
           allRelations.push(...this.collectAllRelations(model));
         }
       } else {
-        // Add all defined models as relations
+        // Add all defined models as relations, the ones no relation points at too
         for (const model of context.resource.models.values()) {
+          allRelations.push(model.name);
           for (const relation of Object.values(model.config.relations ?? {})) {
             allRelations.push(relation.model);
           }
@@ -245,8 +247,10 @@ export class CacheService {
       relations.push(relation.model);
 
       // Traverse nested includes (if any)
-      if (relation.output?.include) {
-        this.traverseInclude(relation.output.include, model, relations);
+      // The nested includes name the relations of the related model
+      const related = injectModel(capitalize(relation.model), false);
+      if (relation.output?.include && related) {
+        this.traverseInclude(relation.output.include, related, relations);
       }
     }
 
@@ -268,16 +272,19 @@ export class CacheService {
         continue;
       }
 
-      const relationDef = relations[relKey];
+      const relationDef = Object.hasOwn(relations, relKey)
+        ? relations[relKey]
+        : undefined;
       if (!relationDef) {
         continue;
       }
 
       acc.push(relationDef.model);
 
-      // If this include has nested includes, recurse
-      if (includeConfig.include) {
-        this.traverseInclude(includeConfig.include, model, acc);
+      // If this include has nested includes, recurse into the related model, whose relations they name
+      const related = injectModel(capitalize(relationDef.model), false);
+      if (includeConfig.include && related) {
+        this.traverseInclude(includeConfig.include, related, acc);
       }
     }
   }

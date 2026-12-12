@@ -94,6 +94,17 @@ describe('discover-modules', () => {
       });
     });
 
+    test('fails for modules requiring each other', async () => {
+      configOverrides.APP_MODULES = ['cycle/first.js', 'cycle/second.js'];
+
+      await expect(discoverNames()).rejects.toMatchObject({
+        code: ErrorCode.ModuleInvalid,
+        message: expect.stringContaining(
+          'cycle-first -> cycle-second -> cycle-first'
+        )
+      });
+    });
+
     test('fails for two modules with the same name', async () => {
       configOverrides.APP_MODULES = ['src/modules/billing/module.js'];
 

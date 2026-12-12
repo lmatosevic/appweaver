@@ -21,16 +21,31 @@ export function setValue(
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     if (i === keys.length - 1) {
-      current[key] = value;
+      setOwnValue(current, key, value);
     } else {
-      if (!isPlainObject(current[key])) {
-        current[key] = {};
+      // Only an own property is descended into, so `__proto__` or `constructor` never reaches a prototype
+      if (!Object.hasOwn(current, key) || !isPlainObject(current[key])) {
+        setOwnValue(current, key, {});
       }
       current = current[key];
     }
   }
 
   return obj;
+}
+
+/** Sets an own property, defining `__proto__` as `JSON.parse` does instead of replacing the prototype. */
+function setOwnValue(obj: Record<string, any>, key: string, value: any): void {
+  if (key === '__proto__') {
+    Object.defineProperty(obj, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+  } else {
+    obj[key] = value;
+  }
 }
 
 /**

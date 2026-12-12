@@ -342,6 +342,38 @@ describe('memory-queue', () => {
       jest.restoreAllMocks();
     });
 
+    test.each([
+      ['null', null],
+      ['undefined', undefined],
+      ['a string', 'temporary failure']
+    ])('retries a job throwing %s', async (_, thrown) => {
+      const processor = queue.get('emails');
+      const failed: unknown[] = [];
+      processor.onFailed((_job, error) => {
+        failed.push(error);
+      });
+      let attempts = 0;
+      processor.addWorker(async () => {
+        attempts++;
+        // eslint-disable-next-line @typescript-eslint/only-throw-error
+        throw thrown;
+      });
+      const logger = createLogger('queue');
+      const warn = jest.spyOn(logger, 'warn').mockImplementation();
+      jest.spyOn(logger, 'error').mockImplementation();
+
+      await processor.sendJob({}, undefined, { attempts: 2 });
+
+      await waitFor(() => failed.length === 1);
+      expect(attempts).toBe(2);
+      expect(failed).toEqual([thrown]);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ error: String(thrown), attempt: 1 }),
+        'Job failed, retrying'
+      );
+      jest.restoreAllMocks();
+    });
+
     test('emits an error event for a retried job', async () => {
       const processor = queue.get('emails');
       const errors: Error[] = [];

@@ -477,7 +477,7 @@ function checkClassAndInit(
   value?: DefinitionValue
 ): DefinitionValue | undefined {
   if (value && isConstructor(value)) {
-    const instance = new value();
+    const instance = construct(value);
     if (instance) {
       const name =
         isString(nameOrClass) || isSymbol(nameOrClass)
@@ -495,6 +495,30 @@ function checkClassAndInit(
     }
   }
   return value;
+}
+
+/** The classes being constructed, in order, so an injection back into one of them is reported instead of recursing. */
+const constructing: Ctor[] = [];
+
+/** Creates the instance of a class, failing for a class injecting itself, directly or through the ones it injects. */
+function construct(value: Ctor): DefinitionValue {
+  if (constructing.includes(value)) {
+    const cycle = [...constructing.slice(constructing.indexOf(value)), value]
+      .map((ctor) => ctor.name)
+      .join(' -> ');
+    throw new ContextError(
+      ErrorCode.ContextDefinitionMissing,
+      `Definition '${value.name}' is injected while it is created, a circular injection: ${cycle}. Inject one of ` +
+        'them when it is used, in a method, instead of in a field or the constructor',
+      { name: value.name, kind: 'definition' }
+    );
+  }
+  constructing.push(value);
+  try {
+    return new value();
+  } finally {
+    constructing.pop();
+  }
 }
 
 /** The error of a second resource defined under the name of another one, naming the files of both. */

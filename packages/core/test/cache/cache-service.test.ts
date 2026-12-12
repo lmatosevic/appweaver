@@ -322,6 +322,94 @@ describe('cache-service', () => {
       expect(key).not.toContain('User');
     });
 
+    test('collects the relations of the nested includes from their related models', () => {
+      createModel({ name: 'Tag' });
+      createModel({ name: 'User' });
+      createModel({
+        name: 'Comment',
+        relations: {
+          tags: { model: 'Tag', type: 'manyToMany' },
+          author: { model: 'User', type: 'manyToOne', owner: true }
+        }
+      });
+      createModel({
+        name: 'Post',
+        relations: {
+          comments: {
+            model: 'Comment',
+            type: 'oneToMany',
+            output: {
+              type: 'always',
+              include: {
+                tags: { type: 'always' },
+                author: { type: 'none' },
+                missing: { type: 'always' }
+              }
+            }
+          }
+        }
+      });
+
+      const key = service.buildCacheKey({
+        baseKey: 'route',
+        url: '/api/posts',
+        modelName: 'Post'
+      });
+
+      expect(key).toContain('!Post!Comment!Tag!');
+      expect(key).not.toContain('User');
+    });
+
+    test('follows the includes nested in an include', () => {
+      createModel({ name: 'Country' });
+      createModel({
+        name: 'User',
+        relations: { country: { model: 'Country', type: 'manyToOne' } }
+      });
+      createModel({
+        name: 'Comment',
+        relations: { author: { model: 'User', type: 'manyToOne' } }
+      });
+      createModel({
+        name: 'Post',
+        relations: {
+          comments: {
+            model: 'Comment',
+            type: 'oneToMany',
+            output: {
+              type: 'always',
+              include: {
+                author: {
+                  type: 'always',
+                  include: { country: { type: 'always' } }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      expect(
+        service.buildCacheKey({ baseKey: 'route', modelName: 'Post' })
+      ).toContain('!Post!Comment!User!Country!');
+    });
+
+    test('collects the models no relation points at for the wildcard', () => {
+      createModel({ name: 'User' });
+      createModel({
+        name: 'Post',
+        relations: { author: { model: 'User', type: 'oneToMany', owner: true } }
+      });
+
+      const key = service.buildCacheKey({
+        baseKey: 'route',
+        url: '/api/posts',
+        relations: ['*']
+      });
+
+      expect(key).toContain('!User!Post!');
+    });
+
     test('collects the relations of every model for the wildcard', () => {
       createModel({ name: 'User' });
       createModel({

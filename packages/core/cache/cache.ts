@@ -147,7 +147,8 @@ export abstract class Cache extends CommonCache {
 
     const data = await this._memory.get<T>(prefixedKey);
 
-    if (data) {
+    // A cached `0`, `false` or `''` is an entry too, kept in the eviction index
+    if (data !== null && data !== undefined) {
       const keyMeta = this._entryMeta.get(prefixedKey);
       const now = Date.now();
       const count = keyMeta?.usedCount ?? 0;

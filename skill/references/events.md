@@ -47,6 +47,9 @@ receives them readonly at every depth (`DeepReadonly` of `@appweaver/common`): `
 `current.items.push(item)` fails to compile. A function taking a record of an event takes it as
 `DeepReadonly<Product>`, or the `Pick` of the fields it reads; to change one, copy it (`{ ...current, status: 'x' }`).
 
+A listener throwing, or rejecting, never fails the request: the error is logged (`Event handler error`) and the other
+listeners of the event still run.
+
 ```ts
 const listenerId = events.onResourceEvent(
   'Product',

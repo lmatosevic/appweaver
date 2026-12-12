@@ -87,6 +87,51 @@ describe('application', () => {
       expect(listenerCounts()).toEqual(before);
     });
 
+    describe('on a signal', () => {
+      /** Starts the application and returns the handler it added for SIGTERM. */
+      const startHandler = async () => {
+        await new Application().start();
+        return process.listeners('SIGTERM').at(-1) as () => Promise<void>;
+      };
+
+      test('exits once the application stopped', async () => {
+        const exit = jest
+          .spyOn(process, 'exit')
+          .mockImplementation(() => undefined as never);
+
+        await (
+          await startHandler()
+        )();
+
+        expect(calls).toEqual(['server.close', 'service.onDestroy']);
+        expect(exit).toHaveBeenCalledWith(0);
+        expect(exit).not.toHaveBeenCalledWith(1);
+      });
+
+      test('exits with a failure when the stop fails', async () => {
+        define(
+          {
+            [LIFECYCLE]: true,
+            onInit: async () => undefined,
+            onDestroy: async () => {
+              throw new Error('destroy failed');
+            }
+          },
+          'FailingService'
+        );
+        const exit = jest
+          .spyOn(process, 'exit')
+          .mockImplementation(() => undefined as never);
+
+        await (
+          await startHandler()
+        )();
+
+        expect(calls).toEqual(['server.close', 'service.onDestroy']);
+        expect(exit).toHaveBeenCalledWith(1);
+      });
+    });
+
     test('shuts the server down before destroying the services', async () => {
       const app = new Application();
 

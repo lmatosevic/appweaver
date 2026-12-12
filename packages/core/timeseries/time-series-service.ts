@@ -369,7 +369,10 @@ export class TimeSeriesService implements OnReady {
       const values: Record<string, SeriesValue> = {};
 
       for (const [field, value] of Object.entries(point.values ?? {})) {
-        const config = model.fields[field];
+        // An own field only, so `constructor` or `toString` is no field
+        const config = Object.hasOwn(model.fields, field)
+          ? model.fields[field]
+          : undefined;
         if (!config) {
           throw new TimeSeriesError(
             ErrorCode.TimeSeriesInvalidField,
@@ -435,7 +438,7 @@ export class TimeSeriesService implements OnReady {
     }
 
     for (const field of query.fields ?? []) {
-      if (!model.fields[field]) {
+      if (!Object.hasOwn(model.fields, field)) {
         throw new TimeSeriesError(
           ErrorCode.TimeSeriesInvalidField,
           `${model.name} has no time series field '${field}'`,

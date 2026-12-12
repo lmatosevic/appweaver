@@ -21,7 +21,8 @@ export abstract class LifecycleManager {
 
   /**
    * Initializes the services and sets the initialized state.
-   * This method ensures that the initialization logic is executed only once.
+   * This method ensures that the initialization logic is executed only once. A hook failing fails it once every hook
+   * settled, the state still set, so the destroy releases what the other services opened.
    *
    * @return A promise that resolves when all services have completed their initialization.
    */
@@ -32,8 +33,11 @@ export abstract class LifecycleManager {
     const services = injectAllWhere<OnInit>((def) =>
       isLifecycleInit(def.value)
     );
-    await runHooks('onInit', services, (service) => service.onInit());
+    const failures = await runHooks('onInit', services, (service) =>
+      service.onInit()
+    );
     this._initialized = true;
+    throwFirst(failures);
   }
 
   /**
@@ -46,7 +50,9 @@ export abstract class LifecycleManager {
     const services = injectAllWhere<OnReady>((def) =>
       isLifecycleReady(def.value)
     );
-    await runHooks('onReady', services, (service) => service.onReady());
+    throwFirst(
+      await runHooks('onReady', services, (service) => service.onReady())
+    );
 
     // Not before every hook completed, since the server listens while the other
     // services still start
@@ -60,6 +66,8 @@ export abstract class LifecycleManager {
    * The services are destroyed before the drivers, so the last writes of a service (i.e. the audit log) reach the
    * queue or the database before they close.
    * Only the services already created are shut down and destroyed, since the others hold no resources.
+   * A hook failing never keeps the other services or the drivers from being destroyed: the destroy fails once every
+   * hook settled.
    * It also sets the initialized state to false.
    *
    * @return A promise that resolves when all cleanup operations are completed.
@@ -70,35 +78,44 @@ export abstract class LifecycleManager {
 
     const shutdownServices = createdServices<OnShutdown>(isLifecycleShutdown);
 
-    await runHooks('onShutdown', shutdownServices, (service) =>
+    const failures = await runHooks('onShutdown', shutdownServices, (service) =>
       service.onShutdown()
     );
-    if (!this._initialized) {
-      return;
+    if (this._initialized) {
+      const destroyServices = createdServices<OnDestroy>(isLifecycleDestroy);
+      const drivers = new Set(
+        createdServices<OnDestroy>(isLifecycleDestroy, isDriver)
+      );
+
+      failures.push(
+        ...(await runHooks(
+          'onDestroy',
+          destroyServices.filter((service) => !drivers.has(service)),
+          (service) => service.onDestroy()
+        )),
+        ...(await runHooks('onDestroy', [...drivers], (service) =>
+          service.onDestroy()
+        ))
+      );
+      this._initialized = false;
     }
-
-    const destroyServices = createdServices<OnDestroy>(isLifecycleDestroy);
-    const drivers = new Set(
-      createdServices<OnDestroy>(isLifecycleDestroy, isDriver)
-    );
-
-    await runHooks(
-      'onDestroy',
-      destroyServices.filter((service) => !drivers.has(service)),
-      (service) => service.onDestroy()
-    );
-    await runHooks('onDestroy', [...drivers], (service) => service.onDestroy());
-    this._initialized = false;
+    throwFirst(failures);
   }
 }
 
-/** Runs a lifecycle hook of every service at once, logging how long the hook of each one took. */
+/** A lifecycle hook of a service that failed. */
+type HookFailure = { service: string; hook: string; error: unknown };
+
+/**
+ * Runs a lifecycle hook of every service at once, logging how long the hook of each one took, and waits for all of
+ * them, so a failing hook never leaves another one running unawaited.
+ */
 async function runHooks<T extends object>(
   hook: string,
   services: T[],
   run: (service: T) => unknown
-): Promise<void> {
-  await Promise.all(
+): Promise<HookFailure[]> {
+  const results = await Promise.allSettled(
     services.map(async (service) => {
       const start = performance.now();
       await run(service);
@@ -112,6 +129,30 @@ async function runHooks<T extends object>(
       );
     })
   );
+  return results.flatMap((result, index) =>
+    result.status === 'rejected'
+      ? [
+          {
+            service: services[index].constructor.name,
+            hook,
+            error: result.reason
+          }
+        ]
+      : []
+  );
+}
+
+/** Throws the error of the first failed hook, after logging the others, which the caller never sees. */
+function throwFirst(failures: HookFailure[]): void {
+  for (const { service, hook, error } of failures.slice(1)) {
+    logger.error(
+      { err: error, service, hook },
+      'Service lifecycle hook failed'
+    );
+  }
+  if (failures.length > 0) {
+    throw failures[0].error;
+  }
 }
 
 /** Returns the created instances of the definitions matching a lifecycle check, without creating the other ones. */

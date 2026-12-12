@@ -300,18 +300,30 @@ function checkFramework(modules: EnabledModule[]): void {
 
 /**
  * Orders the modules so every module comes after the modules it requires, keeping the order they were found in
- * otherwise.
+ * otherwise. Modules requiring each other have no such order, and fail.
  */
 function orderByRequires(modules: EnabledModule[]): EnabledModule[] {
   const byName = new Map(modules.map((entry) => [entry.module.name, entry]));
   const ordered: EnabledModule[] = [];
   const visited = new Set<string>();
+  // The modules whose requires are being visited, in order
+  const visiting: string[] = [];
 
   const visit = (entry: EnabledModule) => {
-    if (visited.has(entry.module.name)) {
+    const name = entry.module.name;
+    if (visiting.includes(name)) {
+      const cycle = [...visiting.slice(visiting.indexOf(name)), name];
+      throw new ModuleError(
+        ErrorCode.ModuleInvalid,
+        `The modules require each other, so none can be set up first: ${cycle.join(' -> ')}`,
+        { path: entry.path ?? name }
+      );
+    }
+    if (visited.has(name)) {
       return;
     }
-    visited.add(entry.module.name);
+    visited.add(name);
+    visiting.push(name);
 
     for (const required of entry.module.requires ?? []) {
       const requiredEntry = byName.get(required);
@@ -325,6 +337,7 @@ function orderByRequires(modules: EnabledModule[]): EnabledModule[] {
       visit(requiredEntry);
     }
 
+    visiting.pop();
     ordered.push(entry);
   };
 

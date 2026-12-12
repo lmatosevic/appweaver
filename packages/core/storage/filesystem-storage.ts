@@ -67,11 +67,14 @@ export class FilesystemStorage extends Storage {
     }
 
     try {
-      await this.ensureDirectoryExists(filePath);
-      await pipeline(data, fs.createWriteStream(filePath));
+      await pipeline(data, await this.createFile(filePath));
       return normalizeStoragePath(fileName) ?? fileName;
     } catch (e) {
       logger.error(e, `Error storing file: ${filePath}`);
+      // Consumed when the file could not even be opened, as for a rejected path
+      if (!data.destroyed) {
+        data.resume();
+      }
       return null;
     }
   }
@@ -143,38 +146,43 @@ export class FilesystemStorage extends Storage {
     }
   }
 
-  /** @internal */
-  private async removeEmptyDirectories(filePath: string): Promise<void> {
-    const normalizedDirPath = path.normalize(filePath);
-    if (
-      !normalizedDirPath ||
-      normalizedDirPath === path.normalize(this._dirPath)
-    ) {
-      return;
-    }
-
-    try {
-      const fileStats = await fsp.lstat(filePath);
-      if (!fileStats.isDirectory()) {
+  /**
+   * Removes the directory of a deleted file and its parents while they are empty, up to the storage directory. A
+   * directory that is not empty, i.e. one a concurrent store just wrote into, ends the walk, and no error of it fails
+   * the delete of the file.
+   *
+   * @internal
+   */
+  private async removeEmptyDirectories(dirPath: string): Promise<void> {
+    const rootPath = path.resolve(this._dirPath);
+    let current = path.resolve(dirPath);
+    while (current.startsWith(rootPath + path.sep)) {
+      try {
+        // Fails for a directory that is not empty, without reading it first
+        await fsp.rmdir(current);
+      } catch {
         return;
       }
-    } catch {
-      return;
+      current = path.dirname(current);
     }
+  }
 
-    let files = await fsp.readdir(filePath);
-
-    if (files.length > 0) {
-      const recursiveRemovalActions = files.map((file) =>
-        this.removeEmptyDirectories(path.join(filePath, file))
-      );
-      await Promise.all(recursiveRemovalActions);
-      files = await fsp.readdir(filePath);
-    }
-
-    if (files.length === 0) {
-      await fsp.rmdir(filePath);
-      await this.removeEmptyDirectories(path.dirname(filePath));
+  /**
+   * Opens a file for writing, creating its directory, again when a concurrent delete removed it as empty in between.
+   *
+   * @internal
+   */
+  private async createFile(filePath: string): Promise<fs.WriteStream> {
+    for (let attempt = 1; ; attempt++) {
+      await this.ensureDirectoryExists(filePath);
+      try {
+        const handle = await fsp.open(filePath, 'w');
+        return handle.createWriteStream();
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT' || attempt >= 3) {
+          throw e;
+        }
+      }
     }
   }
 

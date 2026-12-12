@@ -203,6 +203,27 @@ describe('cache', () => {
       expect(keys).not.toContain(`${PREFIX}a`);
     });
 
+    test.each([false, 0, ''])(
+      'keeps tracking a cached %p once read',
+      async (value) => {
+        const limited = await createConfiguredCache({
+          CACHE_MAX_ITEMS: '2',
+          CACHE_EVICTION_GRACE_PERIOD: '0',
+          CACHE_EVICTION_STRATEGY: 'FIFO'
+        });
+
+        await limited.set('a', value);
+        await expect(limited.get('a')).resolves.toBe(value);
+        await limited.set('b', { id: 2 });
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await limited.set('c', { id: 3 });
+
+        const keys = await limited.keys();
+        expect(keys).toHaveLength(2);
+        expect(keys).not.toContain(`${PREFIX}a`);
+      }
+    );
+
     test('keeps entries that are still inside the eviction grace period', async () => {
       const limited = await createConfiguredCache({
         CACHE_MAX_ITEMS: '1',

@@ -37,35 +37,69 @@ export function isSecretName(name: string, extra: string[] = []): boolean {
   );
 }
 
+/** The value a reference back to one of its own ancestors is replaced with, as the logger writes it. */
+const CIRCULAR = '[Circular]';
+
 /**
  * Copies a value with the values of its secret keys (see {@link isSecretName}) replaced with {@link REDACTED}, in its
- * nested objects and arrays too.
+ * nested objects and arrays too. A value referenced by several keys is copied once, and a reference back to one of its
+ * own ancestors is replaced with `[Circular]`.
  *
  * @param {unknown} value - The value to redact.
  * @param {string[]} [extra=[]] - Other key names to redact.
  * @return {unknown} The redacted copy, or the value itself when it is neither an object nor an array.
  */
 export function redactSecrets<T>(value: T, extra: string[] = []): T {
-  return redactValue(value, extra, 0) as T;
+  return redactValue(value, extra, 0, new Map(), new Set()) as T;
 }
 
-function redactValue(value: unknown, extra: string[], depth: number): unknown {
+function redactValue(
+  value: unknown,
+  extra: string[],
+  depth: number,
+  copies: Map<object, unknown>,
+  ancestors: Set<object>
+): unknown {
   if (depth > MAX_DEPTH || value === null || typeof value !== 'object') {
     return value;
   }
-  if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item, extra, depth + 1));
+  if (ancestors.has(value)) {
+    return CIRCULAR;
   }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
+  if (copies.has(value)) {
+    return copies.get(value);
+  }
+  if (!Array.isArray(value) && !isRecord(value)) {
     return value;
   }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      item !== undefined && item !== null && isSecretName(key, extra)
-        ? REDACTED
-        : redactValue(item, extra, depth + 1)
-    ])
+
+  ancestors.add(value);
+  const redact = (item: unknown) =>
+    redactValue(item, extra, depth + 1, copies, ancestors);
+  const copy = Array.isArray(value)
+    ? value.map(redact)
+    : Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [
+          key,
+          item !== undefined && item !== null && isSecretName(key, extra)
+            ? REDACTED
+            : redact(item)
+        ])
+      );
+  ancestors.delete(value);
+  copies.set(value, copy);
+  return copy;
+}
+
+/**
+ * Tells whether an object is a record rather than a class instance: a literal, an `Object.create(null)` object, one of
+ * another realm, or one made by a constructor whose prototype has no prototype (the query of Fastify).
+ */
+function isRecord(value: object): boolean {
+  const prototype = Object.getPrototypeOf(value);
+  return (
+    prototype === null ||
+    prototype === Object.prototype ||
+    Object.getPrototypeOf(prototype) === null
   );
 }
