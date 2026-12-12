@@ -18,6 +18,7 @@ import {
   resourceModelProps,
   softDeleteCascadeErrors
 } from '../../utils/resource-util';
+import { AnyJson, Nullable } from '../../utils/schema-util';
 import {
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
@@ -320,11 +321,19 @@ describe('resource-util', () => {
       });
     });
 
-    test('returns undefined when the anyOf entry has no reference', () => {
+    test('returns a union without a reference as it is, i.e. a nullable JSON field', () => {
       const anyOfSchema = {
-        properties: { author: { anyOf: [{ type: 'string' }] } }
+        properties: {
+          author: { anyOf: [{ type: 'string' }] },
+          metadata: Nullable(AnyJson())
+        }
       } as any;
-      expect(extractSchemaProperties(anyOfSchema, 'author')).toBeUndefined();
+      expect(extractSchemaProperties(anyOfSchema, 'author')).toEqual({
+        anyOf: [{ type: 'string' }]
+      });
+      expect(extractSchemaProperties(anyOfSchema, 'metadata')).toBe(
+        anyOfSchema.properties.metadata
+      );
     });
   });
 

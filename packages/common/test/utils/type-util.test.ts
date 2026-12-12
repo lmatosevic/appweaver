@@ -7,6 +7,7 @@ import {
   isHealthCheck,
   isLifecycleDestroy,
   isLifecycleInit,
+  isLifecycleTerminate,
   isNumber,
   isObject,
   isPlainObject,
@@ -247,6 +248,27 @@ describe('type-util', () => {
 
     test('returns false when the tag is missing', () => {
       expect(isLifecycleDestroy({ onDestroy: () => undefined })).toBeFalsy();
+    });
+  });
+
+  describe('isLifecycleTerminate', () => {
+    test('returns true for a tagged instance exposing onTerminate', () => {
+      expect(
+        isLifecycleTerminate({
+          [LIFECYCLE]: true,
+          onTerminate: () => undefined
+        })
+      ).toBe(true);
+    });
+
+    test('returns false when onTerminate is missing', () => {
+      expect(isLifecycleTerminate(new LifecycleService())).toBeFalsy();
+    });
+
+    test('returns false when the tag is missing', () => {
+      expect(
+        isLifecycleTerminate({ onTerminate: () => undefined })
+      ).toBeFalsy();
     });
   });
 

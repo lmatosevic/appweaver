@@ -129,9 +129,17 @@ The request logs of Fastify are written by the `server` logger when `SERVER_REQU
 
 ## Redacted values
 
-The values of the keys `password`, `passwordHash`, `token`, `accessToken`, `refreshToken`, `apiKey` and `secret`, at the
-top of a record or one level down, and the `authorization`, `cookie` and `x-api-key` headers of a request, are written
-as `[Redacted]`. Still never log a credential under another key.
+The values of the keys naming a secret are written as `[Redacted]`, at any depth of the plain objects and arrays of a
+record and of the bindings of a child logger: a name ending with `password`, `passwd`, `passphrase`, `secret`,
+`token`, `credentials`, `apiKey`, `privateKey`, `secretKey`, `signingKey` or `encryptionKey` (in any case and
+separator: `clientSecret`, `DB_PASSWORD`, `x-api-key`, their plurals `apiKeys`, `secrets`), a last word `pass`
+(`smtp.auth.pass`, `SMTP_PASS`), the token lists `accessTokens`, `refreshTokens`, ..., and the whole names
+`authorization`, `proxy-authorization`, `cookie`, `set-cookie` and `sessionId`. The token counts (`maxTokens`,
+`inputTokens`) and the names only starting with a secret word (`passwordUpdatedAt`) are kept. The same names are
+redacted by the audit log, `weaver config print` and the OpenTelemetry log export (`isSecretName` and `redactSecrets`
+of `@appweaver/common`). A record without a secret is written as it is, without a copy; an `Error` (`err`) is written
+with its message and stack by its serializer, its own properties unredacted, and so are the class instances. Still
+never log a credential under another key.
 
 ## Output
 

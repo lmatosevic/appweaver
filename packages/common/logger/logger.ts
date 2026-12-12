@@ -12,7 +12,7 @@ import { LogLevel } from '../enums';
 import { appConfig, logConfig } from '../config/app-config';
 import { telemetryConfig } from '../telemetry/telemetry-config';
 import { traceLogFields } from '../telemetry/telemetry';
-import { REDACTED, SECRET_NAMES } from '../utils/redact-util';
+import { containsSecrets, REDACTED, redactSecrets } from '../utils/redact-util';
 
 const cli = !!process.env.WEAVER_CLI;
 
@@ -79,9 +79,6 @@ const stream = multistream(
   streams.map((stream) => ({ level: LogLevel.Trace, stream }))
 );
 
-// The credentials a record may carry, replaced before it is written
-const redactedKeys = SECRET_NAMES;
-
 // The trace and span ids of the active span, in every record written in it
 const correlated = telemetryConfig.ENABLED && telemetryConfig.LOG_CORRELATION;
 
@@ -89,13 +86,15 @@ const commonConfig = {
   level,
   timestamp: stdTimeFunctions.isoTime,
   ...(correlated ? { mixin: () => traceLogFields() ?? {} } : {}),
+  // The secrets of a record at any depth of its plain objects and arrays, copied only when one is found; an error is
+  // written by its serializer as it is
+  formatters: { log: redactRecord },
+  // The headers of a request, which its serializer writes after the formatters
   redact: {
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
-      'req.headers["x-api-key"]',
-      ...redactedKeys,
-      ...redactedKeys.map((key) => `*.${key}`)
+      'req.headers["x-api-key"]'
     ],
     censor: REDACTED
   }
@@ -104,6 +103,13 @@ const commonConfig = {
 const loggerConfig = enabled ? { ...commonConfig, stream } : false;
 
 const logger = pino(commonConfig, stream);
+
+// The bindings of a child too, which pino never formats; every child, Fastify's
+// included, inherits this method from the root logger
+const createChild = logger.child;
+logger.child = function (this: Logger, bindings, options) {
+  return createChild.call(this, redactRecord(bindings), options);
+} as Logger['child'];
 
 const loggers = new Map<string, Logger>();
 
@@ -173,6 +179,13 @@ export {
   unusedLogLevels,
   addLogDestination
 };
+
+/** Replaces the secrets of a record (see `isSecretName`), returning the record itself when it has none. */
+function redactRecord(
+  record: Record<string, unknown>
+): Record<string, unknown> {
+  return containsSecrets(record) ? redactSecrets(record) : record;
+}
 
 /** The interval of rotating-file-stream, in the largest unit dividing the milliseconds, at least a second. */
 function rotationInterval(ms: number): string {

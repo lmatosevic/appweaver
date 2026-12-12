@@ -1,6 +1,7 @@
 import { runInNewContext } from 'node:vm';
 
 import {
+  containsSecrets,
   isSecretName,
   REDACTED,
   redactSecrets,
@@ -20,17 +21,69 @@ describe('redact-util', () => {
       'x-api-key',
       'DB_PASSWORD',
       'PRIVATE_KEY',
-      'GOOGLE_CREDENTIALS'
+      'GOOGLE_CREDENTIALS',
+      'passwd',
+      'DB_PASSWD',
+      'passphrase',
+      'pass',
+      'SMTP_PASS',
+      'passwords',
+      'authorization',
+      'Authorization',
+      'proxy-authorization',
+      'cookie',
+      'cookies',
+      'set-cookie',
+      'Set-Cookie',
+      'secretKey',
+      'STRIPE_SECRET_KEY',
+      'secretAccessKey',
+      'privateKey',
+      'signingKey',
+      'encryptionKey',
+      'credential',
+      'secrets',
+      'sessionId',
+      'session_id',
+      'apiKeys',
+      'accessTokens',
+      'refreshTokens',
+      'idTokens'
     ])('treats %s as a secret', (name) => {
       expect(isSecretName(name)).toBe(true);
     });
 
-    test.each(['email', 'title', 'maxTokens', 'tokenId', 'keyHash'])(
-      'treats %s as no secret',
-      (name) => {
-        expect(isSecretName(name)).toBe(false);
-      }
-    );
+    test.each([
+      'email',
+      'title',
+      'maxTokens',
+      'tokenId',
+      'keyHash',
+      'tokens',
+      'tokenCount',
+      'tokenUsage',
+      'inputTokens',
+      'outputTokens',
+      'totalTokens',
+      'cachedInputTokens',
+      'passwordUpdatedAt',
+      'passwordMinLength',
+      'keyword',
+      'monkey',
+      'bypass',
+      'compass',
+      'passed',
+      'cookieName',
+      'isAuthorization',
+      'authorizationUrl',
+      'checkoutSessionId',
+      'sessionTimeout',
+      'apiKeyId',
+      'publicKey',
+      'PWD'
+    ])('treats %s as no secret', (name) => {
+      expect(isSecretName(name)).toBe(false);
+    });
 
     test('treats the extra names as secrets, in any case', () => {
       expect(isSecretName('Code', ['code'])).toBe(true);
@@ -39,6 +92,57 @@ describe('redact-util', () => {
 
     test('covers every name the logger redacts', () => {
       expect(SECRET_NAMES.every((name) => isSecretName(name))).toBe(true);
+    });
+  });
+
+  describe('containsSecrets', () => {
+    test('finds a secret key with a value at any depth of the objects and arrays', () => {
+      expect(containsSecrets({ a: { b: [{ c: { apiKey: 'k' } }] } })).toBe(
+        true
+      );
+      expect(containsSecrets([{ Authorization: 'Bearer x' }])).toBe(true);
+      expect(containsSecrets({ code: '1' }, ['code'])).toBe(true);
+    });
+
+    test('ignores the empty secrets, the class instances and the values', () => {
+      class Credentials {
+        password = 'secret';
+      }
+      expect(containsSecrets({ password: null, token: undefined })).toBe(false);
+      expect(containsSecrets({ login: new Credentials() })).toBe(false);
+      expect(containsSecrets({ err: new Error('boom') })).toBe(false);
+      expect(containsSecrets({ usage: { inputTokens: 3 } })).toBe(false);
+      expect(containsSecrets('password')).toBe(false);
+      expect(containsSecrets(null)).toBe(false);
+    });
+
+    test('stops at a circular reference', () => {
+      const value: Record<string, unknown> = { name: 'a' };
+      value.self = value;
+      value.list = [value];
+
+      expect(containsSecrets(value)).toBe(false);
+    });
+
+    test('counts a value of more than a thousand objects as holding a secret', () => {
+      const rows = (count: number) =>
+        Array.from({ length: count }, (_, id) => ({ id }));
+
+      expect(containsSecrets(rows(998))).toBe(false);
+      expect(containsSecrets(rows(1000))).toBe(true);
+    });
+
+    test('tells what redactSecrets redacts', () => {
+      const values = [
+        { user: { name: 'Ann', secret: 's' } },
+        { user: { name: 'Ann' } },
+        { list: [[{ refreshToken: 'r' }]] }
+      ];
+      for (const value of values) {
+        expect(containsSecrets(value)).toBe(
+          JSON.stringify(redactSecrets(value)) !== JSON.stringify(value)
+        );
+      }
     });
   });
 
