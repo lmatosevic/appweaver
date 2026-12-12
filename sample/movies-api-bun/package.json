@@ -51,5 +51,8 @@
     "msgpackr-extract",
     "prisma",
     "unrs-resolver"
-  ]
+  ],
+  "overrides": {
+    "effect": "3.22.5"
+  }
 }
