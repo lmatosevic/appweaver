@@ -2201,8 +2201,19 @@
               "default": 3600000
             },
             "trustProxy": {
-              "type": "boolean",
-              "default": true
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "default": false
             },
             "requestLoggingEnabled": {
               "type": "boolean",

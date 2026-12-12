@@ -144,7 +144,12 @@ describe('String primary key resources', () => {
     });
 
     test('creates a record through the route with a numeric relation id', async () => {
-      const post = await seedPost('route-create');
+      // Published, since the signed-in user may only connect a post they can read
+      const post = await posts.create({
+        title: 'Post route-create',
+        slug: 'route-create',
+        status: 'Published'
+      });
 
       const response = await app.server.inject({
         method: 'POST',

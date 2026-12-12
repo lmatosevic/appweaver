@@ -49,7 +49,8 @@
                       "type": "array",
                       "items": {
                         "type": "string"
-                      }
+                      },
+                      "secret": true
                     },
                     "capabilities": {
                       "type": "array",
@@ -3072,8 +3073,19 @@
               "default": 3600000
             },
             "trustProxy": {
-              "type": "boolean",
-              "default": true
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "default": false
             },
             "requestLoggingEnabled": {
               "type": "boolean",
@@ -3151,6 +3163,20 @@
                   "default": true
                 }
               }
+            }
+          }
+        },
+        "shop": {
+          "type": "object",
+          "properties": {
+            "usdcReceiver": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$"
+            },
+            "usdcPerEur": {
+              "type": "string",
+              "default": "1.1",
+              "pattern": "^\\d+(\\.\\d{1,6})?$"
             }
           }
         },
