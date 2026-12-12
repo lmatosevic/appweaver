@@ -140,10 +140,14 @@ export class TransactionTracker {
     let finalized = 0;
     // A network failing once is left to the next run, so a node that hangs holds back only its own transactions
     const failing = new Set<string>();
-    let after = '';
+    // No bound on the first page: an empty string is no value of a UUID column
+    let after: string | undefined;
     for (;;) {
       const open = await this._store.transactions.list(
-        { status: { in: ['pending', 'submitted'] }, id: { gt: after } },
+        {
+          status: { in: ['pending', 'submitted'] },
+          ...(after ? { id: { gt: after } } : {})
+        },
         { orderBy: { id: 'asc' }, take: batchSize }
       );
       for (const record of open) {

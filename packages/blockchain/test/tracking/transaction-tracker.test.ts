@@ -391,9 +391,10 @@ describe('TransactionTracker', () => {
 
       const open = findMany.mock.calls
         .map(([args]) => args.where)
-        .filter((where) => where?.id);
+        .filter((where) => where?.status?.in?.includes('pending'));
+      // The first page has no bound, since an empty string is no value of a UUID column of PostgreSQL
       expect(open.map((where) => where!.id)).toEqual([
-        { gt: '' },
+        undefined,
         { gt: 'id-1' }
       ]);
       expect(events).toHaveLength(3);

@@ -369,7 +369,8 @@ need a `name` each.
 
 How it works: the `blockchainEventsPoll` maintenance job reads the blocks after the cursor of each listener every
 `blockchain.events.pollingInterval` (`15s`), up to the last block with the confirmations of the network, in ranges of
-`blockchain.events.blockRange` blocks. The events of a range are stored as `BlockchainEvent` records in one database
+`blockchain.events.blockRange` blocks, a range the node refuses (too many events or blocks) read in halves down to one
+block. The events of a range are stored as `BlockchainEvent` records in one database
 transaction with the cursor, then handed to the handler. So:
 
 - an event is handled **at least once**, also after a restart or a downtime: the listener continues from its cursor.

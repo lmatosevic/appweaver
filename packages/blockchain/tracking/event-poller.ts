@@ -113,13 +113,13 @@ export class EventPoller {
 
     let stored = 0;
     let from = BigInt(cursor.blockNumber) + 1n;
+    let size = BigInt(blockchainEventsConfig.BLOCK_RANGE);
     for (let range = 0; range < MAX_RANGES && from <= safe; range++) {
-      const last = from + BigInt(blockchainEventsConfig.BLOCK_RANGE) - 1n;
+      const last = from + size - 1n;
       const to = last < safe ? last : safe;
-      const events = await traceBlockchainCall(
-        driver.network,
-        'getEvents',
-        () =>
+      let events: ContractEvent[];
+      try {
+        events = await traceBlockchainCall(driver.network, 'getEvents', () =>
           driver.getEvents({
             ...contract,
             event: listener.event,
@@ -127,7 +127,16 @@ export class EventPoller {
             fromBlock: from,
             toBlock: to
           })
-      );
+        );
+      } catch (e) {
+        // A node refuses a range with too many events or blocks: the half of it is read, down to one block
+        if (to === from) {
+          throw e;
+        }
+        size = (to - from + 1n) / 2n;
+        range--;
+        continue;
+      }
       const ids = await this.store(
         network,
         listener.name,
