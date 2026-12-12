@@ -1,6 +1,7 @@
 import { prismaError, resetContext } from '@appweaver/testing';
 import { PaymentStore } from '../../service/payment-store';
 import {
+  AMOUNT_MISMATCH,
   PAYMENT_METADATA_KEY,
   PaymentSync,
   SUBSCRIPTION_METADATA_KEY
@@ -313,6 +314,89 @@ describe('PaymentSync', () => {
       expect(late.record).toMatchObject({ status: 'succeeded' });
       expect(same.events).toEqual([]);
       expect(app.tables.PaymentEvent.rows).toHaveLength(1);
+    });
+
+    test('holds a payment the gateway took in another currency, telling of it once', async () => {
+      const local = await payment({
+        providerPaymentId: null,
+        amount: 10000,
+        currency: 'EUR'
+      });
+      const paid = gatewayPayment({
+        amount: 1,
+        currency: 'JPY',
+        amountCaptured: 1,
+        metadata: { [PAYMENT_METADATA_KEY]: local.id }
+      });
+
+      const first = await sync.applyPayment('fake', paid);
+      const again = await sync.applyPayment('fake', paid);
+
+      expect(first.record).toMatchObject({
+        id: local.id,
+        providerPaymentId: 'pi_1',
+        status: 'processing',
+        amountCaptured: 0,
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway reports 1 JPY instead of 10000 EUR'
+      });
+      expect(first.record!.paidAt ?? null).toBeNull();
+      expect(types(first.events)).toEqual(['payment.amountMismatch']);
+      expect(again.events).toEqual([]);
+      expect(again.record).toMatchObject({ status: 'processing' });
+      expect(app.tables.PaymentTransaction.rows).toHaveLength(0);
+    });
+
+    test('holds a payment of another amount, or with more captured than it', async () => {
+      await payment({ status: 'authorized' });
+      await payment({ providerPaymentId: 'pi_2' });
+
+      const captured = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ amountCaptured: 1200 })
+      );
+      const other = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ id: 'pi_2', status: 'authorized', amount: 900 })
+      );
+
+      expect(captured.record).toMatchObject({
+        status: 'authorized',
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway captured 1200 USD, above 1000 USD'
+      });
+      expect(other.record).toMatchObject({
+        status: 'processing',
+        failureMessage: 'The gateway reports 900 USD instead of 1000 USD'
+      });
+    });
+
+    test('pays a part captured of the amount, in a currency of another case', async () => {
+      await payment({ status: 'authorized', currency: 'usd' });
+
+      const { record, events } = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ amountCaptured: 600 })
+      );
+
+      expect(record).toMatchObject({
+        status: 'succeeded',
+        amountCaptured: 600,
+        failureCode: null
+      });
+      expect(types(events)).toEqual(['payment.succeeded']);
+    });
+
+    test('tells of a held payment once when another call held it first', async () => {
+      await payment();
+      loseRace('Payment');
+
+      const { events } = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ currency: 'EUR' })
+      );
+
+      expect(events).toEqual([]);
     });
 
     test('adds the fee of a charge once the gateway knows it', async () => {

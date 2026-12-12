@@ -27,6 +27,7 @@ export { sendPaymentEmail } from './service/payment-emails';
 export * from './service/payments-service';
 export * from './service/subscriptions-service';
 export {
+  AMOUNT_MISMATCH,
   PAYMENT_METADATA_KEY,
   SUBSCRIPTION_METADATA_KEY
 } from './service/payment-sync';

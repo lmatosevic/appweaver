@@ -63,6 +63,12 @@ const PAYMENT_EVENTS: Partial<Record<PaymentStatus, PaymentEventType>> = {
   canceled: 'payment.canceled'
 };
 
+/** The `failureCode` of a payment held because its gateway took another amount or currency. */
+export const AMOUNT_MISMATCH = 'amount_mismatch';
+
+/** The states of a payment in which its gateway holds or took its money. */
+const PAID: PaymentStatus[] = ['authorized', 'succeeded'];
+
 /** The states of a subscription that is running, the ones it is announced as created in. */
 const STARTED: SubscriptionStatus[] = ['trialing', 'active'];
 
@@ -139,6 +145,16 @@ export class PaymentSync {
       const local = await this.findPayment(provider, payment, recordId);
       if (!local) {
         return { record: null, events };
+      }
+      const pays =
+        PAID.includes(payment.status) &&
+        canTransition(local.status, payment.status);
+      const mismatch = pays ? amountMismatch(local, payment) : null;
+      if (mismatch) {
+        return {
+          record: await this.holdPayment(local, payment, mismatch, events),
+          events
+        };
       }
 
       const paymentMethodId =
@@ -667,6 +683,49 @@ export class PaymentSync {
     return this._store.events.create({ type, provider, ...refs });
   }
 
+  /**
+   * Keeps a payment its gateway authorized or took with another amount or currency from being paid: it waits in
+   * `processing`, with the reason in its `failureMessage`, and a `payment.amountMismatch` event tells of it once.
+   *
+   * @internal
+   */
+  private async holdPayment(
+    local: PaymentRecord,
+    payment: GatewayPayment,
+    reason: string,
+    events: PaymentEventRecord[]
+  ): Promise<PaymentRecord> {
+    if (local.failureCode === AMOUNT_MISMATCH) {
+      return local;
+    }
+    const held = await this._store.payments.updateWhere(
+      { id: local.id, status: local.status, failureCode: local.failureCode },
+      {
+        providerPaymentId: payment.id,
+        livemode: payment.livemode,
+        status: canTransition(local.status, 'processing')
+          ? 'processing'
+          : local.status,
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: reason
+      }
+    );
+    if (held) {
+      logger.warn(
+        { gateway: local.provider, payment: local.id, reason },
+        'Payment held: its gateway took another amount or currency'
+      );
+      events.push(
+        await this.event('payment.amountMismatch', local.provider, {
+          userId: local.userId,
+          paymentId: local.id,
+          subscriptionId: local.subscriptionId
+        })
+      );
+    }
+    return (await this._store.payments.findById(local.id))!;
+  }
+
   /** @internal */
   private async findPayment(
     provider: string,
@@ -917,6 +976,27 @@ export class PaymentSync {
       created: false
     };
   }
+}
+
+/**
+ * Tells how a payment of a gateway differs from what its record asked for: another currency, another amount (a part
+ * of it may be captured), or more captured than it.
+ */
+function amountMismatch(
+  local: PaymentRecord,
+  payment: GatewayPayment
+): string | null {
+  const expected = `${local.amount} ${local.currency.toUpperCase()}`;
+  if (payment.currency.toUpperCase() !== local.currency.toUpperCase()) {
+    return `The gateway reports ${payment.amount} ${payment.currency.toUpperCase()} instead of ${expected}`;
+  }
+  if (payment.amount !== local.amount) {
+    return `The gateway reports ${payment.amount} ${local.currency.toUpperCase()} instead of ${expected}`;
+  }
+  if (payment.amountCaptured > local.amount) {
+    return `The gateway captured ${payment.amountCaptured} ${local.currency.toUpperCase()}, above ${expected}`;
+  }
+  return null;
 }
 
 /** Tells whether a patch changes a field of a record. */

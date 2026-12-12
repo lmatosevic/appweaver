@@ -512,6 +512,7 @@ export type PaymentEventType =
   | 'payment.requiresAction'
   | 'payment.authorized'
   | 'payment.canceled'
+  | 'payment.amountMismatch'
   | 'refund.succeeded'
   | 'refund.failed'
   | 'dispute.opened'

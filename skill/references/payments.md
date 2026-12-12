@@ -236,6 +236,11 @@ A payment moves through `pending`, `requiresAction` (the bank wants a confirmati
 `authorized`, `succeeded`, `failed` and `canceled`. Only `succeeded` and `canceled` are final: a failed attempt may be
 confirmed again with another card, on the same payment. `isFinalStatus(status)` and `canTransition(from, to)` tell.
 
+A payment the gateway authorizes or takes in another currency, for another amount, or with more captured than its
+`amount` is never marked paid: it waits in `processing` (or stays `authorized` on its capture) with the `failureCode`
+`amount_mismatch` (`AMOUNT_MISMATCH`) and the amounts in its `failureMessage`, and a `payment.amountMismatch` event tells
+of it once. A capture of a part of the amount is no mismatch. Settle it on the dashboard of the gateway, i.e. refund it.
+
 ### Charging a saved payment method
 
 ```ts
@@ -471,6 +476,7 @@ file or the `main` of a module. It returns a function removing the handler.
 | `payment.requiresAction`                            | The bank holds a payment until the customer confirms it                                        | `payment`                                               |
 | `payment.authorized`                                | A payment with the `manual` capture is authorized                                              | `payment`                                               |
 | `payment.canceled`                                  | A payment was canceled, expired on its checkout page, or left unpaid for `payments.pendingTtl` | `payment`                                               |
+| `payment.amountMismatch`                            | The gateway took another amount or currency than the payment's, which is held unpaid           | `payment` (`failureMessage`)                            |
 | `refund.succeeded` / `refund.failed`                | A refund was made, or failed at the bank                                                       | `payment`, `transaction`                                |
 | `dispute.opened` / `dispute.closed`                 | A chargeback was opened, then won or lost (`transaction.status`)                               | `payment`, `transaction`                                |
 | `paymentMethod.attached` / `paymentMethod.detached` | A payment method was saved or removed                                                          | `paymentMethod`                                         |
@@ -756,7 +762,7 @@ The message of a decline is the one of the provider, written for the customer. T
 - **Telemetry**: a span per gateway call and the counters of the webhooks and the events, see
   [telemetry](./telemetry.md) (`telemetry.instrumentations.payments`).
 - **Logs**: the `payments` logger. A webhook event that failed for good is logged as an error with the ID of its
-  event, and a payment that could not be reconciled as a warning.
+  event, and a payment that could not be reconciled or was held for an amount mismatch as a warning.
 - **Audit**: the webhook and return routes are not recorded in the audit log.
 - **Going live**: set the live keys and the webhook secret of every gateway, install a persistent queue
   (`@appweaver/bullmq`), keep `payments.webhooks.refetch` on, and watch `PaymentWebhookEvent` and `PaymentEvent` for
