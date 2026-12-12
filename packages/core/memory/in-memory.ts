@@ -203,8 +203,11 @@ export class InMemory extends Memory {
         };
       }
 
-      await setTimeout(retryDelay);
       retries++;
+      // No wait after the last attempt, a lock taken with no retries fails at once
+      if (retries < retryCount) {
+        await setTimeout(retryDelay);
+      }
     } while (retries < retryCount);
 
     throw new LockError(

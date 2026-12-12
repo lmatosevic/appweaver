@@ -15,6 +15,7 @@ import {
   inject,
   injectAll,
   injectAllWhere,
+  injectCreated,
   injectDatabaseClient,
   injectModel,
   injectPolicy,
@@ -184,6 +185,23 @@ describe('dependency-injection', () => {
   });
 
   describe('inject', () => {
+    test('returns the primitive values defined under a name, the falsy ones included', () => {
+      // Type-checked by `npm run test:typecheck`: a primitive is a definition value
+      define('https://api.example.com', 'ApiBaseUrl');
+      define(0, 'RetryCount');
+      define('', 'Prefix');
+      define(false, 'FeatureOn');
+      define(10n, 'MaxBytes');
+
+      expect(inject<string>('ApiBaseUrl')).toBe('https://api.example.com');
+      expect(inject<number>('RetryCount')).toBe(0);
+      expect(inject<string>('Prefix')).toBe('');
+      expect(inject<boolean>('FeatureOn')).toBe(false);
+      expect(inject<bigint>('MaxBytes')).toBe(10n);
+      expect(injectCreated<number>('RetryCount')).toBe(0);
+      expect(injectAll<number>('RetryCount')).toEqual([0]);
+    });
+
     test('fails for classes injecting each other while they are created', () => {
       class First {
         public readonly second: unknown = inject(Second);

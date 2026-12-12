@@ -271,6 +271,20 @@ describe('in-memory', () => {
       ).rejects.toThrow('Unable to acquire lock on requested resource');
     });
 
+    test('fails at once after the last attempt, without waiting the retry delay', async () => {
+      await memory.lock('posts', { expireMs: 5000 });
+
+      const start = Date.now();
+      await expect(
+        memory.lock('posts', { retryCount: 0, retryDelay: 1000 })
+      ).rejects.toThrow('Unable to acquire lock');
+      await expect(
+        memory.lock('posts', { retryCount: 2, retryDelay: 200 })
+      ).rejects.toThrow('Unable to acquire lock');
+      // One wait between the two attempts, none after the last one
+      expect(Date.now() - start).toBeLessThan(600);
+    });
+
     test('acquires an expired lock', async () => {
       await memory.lock('posts', { expireMs: 10 });
 

@@ -20,7 +20,10 @@ const logger = createLogger('maintenance');
 /** The longest delay of a timer of Node, 2^31 - 1 ms (24.8 days), a longer one firing at once. */
 const MAX_TIMER_DELAY = 2 ** 31 - 1;
 
-/** How long a run of a cron schedule keeps the other instances, fired by the same tick, from running the job. */
+/**
+ * How long a run of a cron schedule keeps the other instances, fired by the same tick, from running the job, shorter
+ * for a schedule ticking more often (see {@link cronTickGap}).
+ */
 const CRON_RUN_WINDOW = 30_000;
 
 /** The outcome of a run of a job. */
@@ -37,8 +40,8 @@ export type MaintenanceRunResult = {
 /**
  * Runs the maintenance jobs on their schedule once the application is ready: on a timer for an interval, as a job of
  * the `Scheduler` for a cron expression. A run takes a lock of the `Memory` provider and records itself there for the
- * interval of its schedule (30 seconds for a cron expression), so with `redis` one instance of a cluster runs a job
- * once per interval, the others skipping it.
+ * interval of its schedule (30 seconds for a cron expression, less for one ticking more than twice a minute), so with
+ * `redis` one instance of a cluster runs a job once per interval, the others skipping it.
  */
 export class MaintenanceService implements OnReady, OnDestroy {
   static [LIFECYCLE] = true;
@@ -166,8 +169,7 @@ export class MaintenanceService implements OnReady, OnDestroy {
           `The schedule of the maintenance job ${job.name} is under a second`
         );
       }
-      // Short of the interval, so the timer of the instance running the job is never skipped by its own record
-      const window = interval - Math.min(1000, interval / 10);
+      const window = runWindow(interval);
       this.every(interval, () => run(window));
       run(window);
       return;
@@ -180,10 +182,15 @@ export class MaintenanceService implements OnReady, OnDestroy {
         `The maintenance job ${job.name} has the cron schedule '${schedule}', which needs a scheduler (@appweaver/cron)`
       );
     }
+    const gap = cronTickGap(String(schedule));
+    const window =
+      gap === undefined
+        ? CRON_RUN_WINDOW
+        : Math.min(CRON_RUN_WINDOW, runWindow(gap));
     const id = scheduler.addJob({
       name: `maintenance:${job.name}`,
       cronTime: String(schedule),
-      onTick: () => run(CRON_RUN_WINDOW)
+      onTick: () => run(window)
     });
     scheduler.startJob(id);
     this._schedulerJobs.push(id);
@@ -246,4 +253,51 @@ export class MaintenanceService implements OnReady, OnDestroy {
     }
     this._timers.clear();
   }
+}
+
+/** The window of a schedule ticking every interval: short of it, so the next tick of the instance running the job is
+ * never skipped by its own record. */
+function runWindow(interval: number): number {
+  return interval - Math.min(1000, interval / 10);
+}
+
+/**
+ * The shortest time between two ticks of a cron expression ticking more than once a minute, read from its seconds
+ * field (`*\/10 * * * * *`), `undefined` for an expression ticking at most once a minute or a field it cannot read.
+ */
+function cronTickGap(expression: string): number | undefined {
+  const fields = expression.trim().split(/\s+/);
+  if (fields.length !== 6) {
+    return undefined;
+  }
+  const seconds = new Set<number>();
+  for (const part of fields[0].split(',')) {
+    const match = /^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part);
+    if (!match) {
+      return undefined;
+    }
+    const [, from, to, step] = match;
+    const start = from === undefined ? 0 : Number(from);
+    // `5/15` steps from 5 to the end of the minute, like `*`
+    const end = to ?? (from === undefined || step ? 59 : from);
+    for (
+      let second = start;
+      second <= Number(end);
+      second += Number(step ?? 1) || 60
+    ) {
+      seconds.add(second);
+    }
+  }
+  const ticks = [...seconds]
+    .filter((second) => second < 60)
+    .sort((a, b) => a - b);
+  if (ticks.length < 2) {
+    return undefined;
+  }
+  const gaps = ticks.map((second, index) =>
+    index === 0
+      ? second + 60 - ticks[ticks.length - 1]
+      : second - ticks[index - 1]
+  );
+  return Math.min(...gaps) * 1000;
 }

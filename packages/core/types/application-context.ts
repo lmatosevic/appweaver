@@ -17,10 +17,19 @@ export type DefinitionMode =
 
 export type DefinitionClass<T = any> = AbstractCtor<T> | Ctor<T>;
 
-export type DefinitionValue =
+/** An instance, a class, a function or a plain object of the application context, what `inject` returns untyped. */
+export type DefinitionObject =
   | object
   | ((...args: any[]) => any)
   | Record<string, any>;
+
+/** A value of the application context: a {@link DefinitionObject} or a primitive (a URL, a limit, a switch). */
+export type DefinitionValue =
+  | DefinitionObject
+  | string
+  | number
+  | boolean
+  | bigint;
 
 export type DefinitionEntry = {
   name: string | symbol;

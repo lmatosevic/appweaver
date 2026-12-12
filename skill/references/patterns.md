@@ -584,7 +584,8 @@ import { createPolicy, hasRole } from '@appweaver/data';
 export default createPolicy({
   modelName: 'Book',
   checkAccess: (user, resource, action) =>
-    action !== 'update' || (!!user && (hasRole(user, 'Admin') || resource.createdById === user.id))
+    action !== 'update' ||
+    (!!user && (hasRole(user, 'Admin') || resource.createdById === user.id))
 });
 ```
 
@@ -1169,7 +1170,8 @@ if (isDefined(Mailer)) {
 
 A registered class setting the static `[LIFECYCLE] = true` tag has its hooks of `@appweaver/common` called:
 `onInit()` when the application starts, `onReady()` once every service is initialized, `onShutdown()`
-first on stop, and `onDestroy()` last;
+first on stop, `onDestroy()` then (the services before the drivers), and `onTerminate()` last, after every driver
+stopped (the telemetry flushing what the drivers recorded while stopping);
 see [dependency-injection.md](./dependency-injection.md#lifecycle-hooks).
 
 ## Writing a seeder

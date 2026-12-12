@@ -4,10 +4,12 @@ import {
   isLifecycleInit,
   isLifecycleReady,
   isLifecycleShutdown,
+  isLifecycleTerminate,
   OnDestroy,
   OnInit,
   OnReady,
   OnShutdown,
+  OnTerminate,
   isConstructor
 } from '@appweaver/common';
 import { context, inject, injectAllWhere, injectCreated } from '../context';
@@ -64,7 +66,8 @@ export abstract class LifecycleManager {
    * This method ensures that all registered services perform their individual cleanup operations.
    * The services stop serving requests first, so none of the requests in flight reaches a destroyed service.
    * The services are destroyed before the drivers, so the last writes of a service (i.e. the audit log) reach the
-   * queue or the database before they close.
+   * queue or the database before they close. The `onTerminate` hooks run last, once the drivers finished their
+   * in-flight work, so the telemetry recorded while stopping is still exported.
    * Only the services already created are shut down and destroyed, since the others hold no resources.
    * A hook failing never keeps the other services or the drivers from being destroyed: the destroy fails once every
    * hook settled.
@@ -95,6 +98,13 @@ export abstract class LifecycleManager {
         )),
         ...(await runHooks('onDestroy', [...drivers], (service) =>
           service.onDestroy()
+        ))
+      );
+      failures.push(
+        ...(await runHooks(
+          'onTerminate',
+          createdServices<OnTerminate>(isLifecycleTerminate),
+          (service) => service.onTerminate()
         ))
       );
       this._initialized = false;

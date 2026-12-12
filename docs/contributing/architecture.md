@@ -112,7 +112,7 @@ The framework is split into packages, each a module (see the module system below
 on it:
 
 | Package                                                           | Holds                                                                                               |
-|-------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `@appweaver/core`                                                 | The runtime: modules, lifecycle, dependency injection, the in-process drivers                       |
 | `@appweaver/data`                                                 | Prisma, the resources, the auth data model, `FileService`, the seeders and the CSV export           |
 | `@appweaver/web`                                                  | The Fastify server, the resource routes, the authentication, the problem details and Swagger        |
@@ -139,7 +139,7 @@ Every package declares its entry points in the `exports` field of its `package.j
 any other file. Besides `.` and `./package.json`:
 
 | Entry point                  | Holds                                                                                      |
-|------------------------------|--------------------------------------------------------------------------------------------|
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
 | `@appweaver/core/config`     | The config sections of core, without loading the runtime (the CLI)                         |
 | `@appweaver/core/drivers`    | The in-process drivers (`InMemory`, `NodeEvents`, `FilesystemStorage`, `MemoryQueue`, ...) |
 | `@appweaver/core/internal`   | `context`, the transaction scope, `LifecycleManager` and `loadProviders`, for the packages |
@@ -158,7 +158,7 @@ by them, since Jest maps every import to the sources.
 The runtime every application has, with neither a server nor a database. Organized into the following modules:
 
 | Module         | Purpose                                                                                                                                                                                        |
-|----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app/`         | `createApp`, `Application`, module discovery (`discover-modules.ts`), provider selection (`load-providers.ts`), app files, lifecycle                                                           |
 | `modules/`     | The manifest of the core module (`core.ts`): every contract and its in-process driver, always enabled first                                                                                    |
 | `context/`     | Dependency injection container (`define`, `inject`, `injectService`, ...), the auth user context (`runAs`), the transaction scope and the request scope of the audit log (`runInRequestScope`) |
@@ -172,7 +172,7 @@ The runtime every application has, with neither a server nor a database. Organiz
 | `mailer/`      | `EmailService`, rendering the template emails, and the `json` mailer of development and tests                                                                                                  |
 | `sms/`         | `SmsService`, sending the text messages through the `sms` queue, and the `json` SMS sender of development and tests                                                                            |
 | `task/`        | `createTask` and `isTask`, the tasks `weaver run` lists and runs by name                                                                                                                       |
-| `maintenance/` | `defineMaintenanceJob` and `MaintenanceService`: the jobs deleting the expired data, once per cluster and interval under a lock of the `Memory`, on a timer or the `Scheduler`                  |
+| `maintenance/` | `defineMaintenanceJob` and `MaintenanceService`: the jobs deleting the expired data, once per cluster and interval under a lock of the `Memory`, on a timer or the `Scheduler`                 |
 | `tasks/`       | The tasks of the core module, `weaver run maintenance [job]`                                                                                                                                   |
 | `template/`    | The template config and `registerTemplate` / `registerTemplateHelper`, the engine is `@appweaver/handlebars`                                                                                   |
 | `locale/`      | Locale service — translating the dotted keys of the nested JSON translation files, with the framework's own English translations                                                               |
@@ -210,7 +210,7 @@ The database module (`@appweaver/data`), built on Prisma, with `@prisma/client` 
 loads the resources of the application, then the `resources` of the modules.
 
 | Module        | Purpose                                                                                                                                                                                      |
-|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                   |
 | `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                     |
 | `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                            |
@@ -270,7 +270,7 @@ the resource routes of the application (`RESOURCE_ROUTES_PATTERN`), then the `we
 `Application` with `app.server` and `app.spec()`.
 
 | Module        | Purpose                                                                                                                                                                                       |
-|---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `server/`     | Fastify server creation, the `HttpServer` lifecycle service, `registerRoute`, `registerPlugin`, `registerModel`, Swagger/OpenAPI                                                              |
 | `resource/`   | The resource routes and their schemas, the route loader (the `setup`) and the route `utils/`                                                                                                  |
 | `factory/`    | `createRoutes`                                                                                                                                                                                |
@@ -293,7 +293,7 @@ installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` calls the REST
 the Twilio SDK.
 
 | Package                 | Driver                       | Provider                        | Config                                                               |
-|-------------------------|------------------------------|---------------------------------|----------------------------------------------------------------------|
+| ----------------------- | ---------------------------- | ------------------------------- | -------------------------------------------------------------------- |
 | `@appweaver/redis`      | `RedisMemory`, `RedisPubSub` | `redis` (`Memory`, `PubSub`)    | `redisConfig` (`memory.redis`), `redisPubSubConfig` (`pubsub.redis`) |
 | `@appweaver/bullmq`     | `BullQueue`                  | `bullmq` (`Queue`)              | — (requires `@appweaver/redis`)                                      |
 | `@appweaver/cron`       | `CronScheduler`              | `cron` (`Scheduler`)            | —                                                                    |
@@ -309,12 +309,12 @@ The OpenTelemetry SDK module (`@appweaver/opentelemetry`), carrying the SDK pack
 contract and no provider: its manifest lists its config sections and one lifecycle service.
 
 | File                     | Purpose                                                                                                              |
-|--------------------------|----------------------------------------------------------------------------------------------------------------------|
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | `config.ts`              | The module keys of `telemetry` (service, exporter, endpoint, headers), `telemetry.traces`, `.metrics` and `.logs`    |
 | `sdk.ts`                 | `startTelemetry`: the resource, the providers, the exporters of the config, the global registration and the shutdown |
 | `configure-telemetry.ts` | `configureTelemetry`, the functions changing the `TelemetryOptions` the SDK is started with                          |
 | `log-bridge.ts`          | `createLogBridge`, emitting the pino records of `addLogDestination` as OpenTelemetry log records                     |
-| `telemetry-service.ts`   | `TelemetryService`, starting the SDK on `onInit` and flushing and stopping it on `onDestroy`                         |
+| `telemetry-service.ts`   | `TelemetryService`, starting the SDK on `onInit` and flushing and stopping it on `onTerminate`, after the drivers    |
 
 The exporter defaults to `otlp`, and to `none` in the `test` environment. An endpoint or a header the config leaves
 out is read by the exporters from the standard `OTEL_EXPORTER_OTLP_*` environment variables. An SDK already registered
@@ -331,7 +331,7 @@ resource events of the models whose `createRoutes` sets `events`, calls the acti
 core (`memory`, or `redis` of `@appweaver/redis` to reach every instance), while the `Events` stay in the process.
 
 | File                          | Purpose                                                                                                                                                      |
-|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `config.ts`                   | The `realtime` section: the routes, the transports, the tickets, the limits                                                                                  |
 | `channel.ts`, `action.ts`     | `createChannel` and `createRealtimeAction`, defined in the context under their symbols                                                                       |
 | `gateway/realtime-gateway.ts` | `RealtimeGateway`: the connections and their subscriptions, the delivery checked per user, the actions, and the bridge of the resource events to the pub/sub |
@@ -390,7 +390,7 @@ every installed driver is usable at once. The `mock` driver is built in, `regist
 module.
 
 | File                    | Purpose                                                                                       |
-|-------------------------|-----------------------------------------------------------------------------------------------|
+| ----------------------- | --------------------------------------------------------------------------------------------- |
 | `config.ts`, `types.ts` | The `ai` section (endpoints are a record of objects), the messages, requests and stream parts |
 | `driver/`               | `AiDriver`, the presets, `ModelRegistry` and the `mock` driver                                |
 | `service/ai-service.ts` | `AiService`: one step loop (`run`, `steps`) serving generate and stream, objects, the queue   |
@@ -432,7 +432,7 @@ production, `registerPaymentGateway` registers one without a module. The name of
 `provider` of every record and ends the URL of its webhooks.
 
 | File                                                      | Purpose                                                                                              |
-|-----------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `config.ts`, `types.ts`                                   | The `payments` sections (the gateways are a record of objects), the gateway objects and the records  |
 | `gateway/`                                                | `PaymentGateway`, `GatewayRegistry` and `FakePaymentGateway`                                         |
 | `resources/`, `resources.ts`                              | The nine `Payment*` models, their services and read-only policies                                    |
@@ -495,22 +495,22 @@ the registry loads a driver by name from `context.modules.enabled`, like the pay
 built in and refused in production, `registerBlockchainDriver` registers one without a module. The name of the network
 is stored with every record.
 
-| File                                  | Purpose                                                                                                   |
-|---------------------------------------|-----------------------------------------------------------------------------------------------------------|
-| `config.ts`, `types.ts`               | The `blockchain` sections (networks, wallets and contracts are records of objects) and the shared types   |
-| `driver/`                             | The abstract `BlockchainDriver` with its capabilities, `NetworkRegistry` and `MockBlockchainDriver`       |
-| `wallet/`                             | `WalletRegistry` (the accounts of the wallets, the custom signers) and `NonceManager`                     |
-| `contract/`                           | `ContractRegistry` (config and `defineContract`), `BlockchainContract`, the event listeners               |
-| `service/blockchain-service.ts`       | `BlockchainService`, the API of the application                                                           |
-| `service/transaction-handlers.ts`     | `onBlockchainTransaction`                                                                                 |
-| `tracking/blockchain-store.ts`        | `BlockchainStore`: the tables behind the database client of the resource services, in the transaction     |
-| `tracking/transaction-tracker.ts`     | `TransactionTracker`: the record of a sent transaction, its monitoring and the outbox of its events       |
-| `tracking/event-poller.ts`            | `EventPoller`: the cursor of a listener, the stored events and their delivery                             |
-| `tracking/blockchain-tracking.ts`     | `BlockchainTracking`: the service holding the two, the `blockchain` queue worker                          |
-| `resources/`                          | The `BlockchainTransaction`, `BlockchainEvent` and `BlockchainCursor` models, their deny-all policies     |
-| `auth/`, `web/`                       | `WalletAuthService`, the `WalletAccounts` store of the linked wallets, the routes of the wallet sign-in   |
-| `maintenance/`                        | The monitor, poll and retention jobs                                                                      |
-| `utils/`                              | The base units, the EIP-4361 message, the telemetry                                                       |
+| File                              | Purpose                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `config.ts`, `types.ts`           | The `blockchain` sections (networks, wallets and contracts are records of objects) and the shared types |
+| `driver/`                         | The abstract `BlockchainDriver` with its capabilities, `NetworkRegistry` and `MockBlockchainDriver`     |
+| `wallet/`                         | `WalletRegistry` (the accounts of the wallets, the custom signers) and `NonceManager`                   |
+| `contract/`                       | `ContractRegistry` (config and `defineContract`), `BlockchainContract`, the event listeners             |
+| `service/blockchain-service.ts`   | `BlockchainService`, the API of the application                                                         |
+| `service/transaction-handlers.ts` | `onBlockchainTransaction`                                                                               |
+| `tracking/blockchain-store.ts`    | `BlockchainStore`: the tables behind the database client of the resource services, in the transaction   |
+| `tracking/transaction-tracker.ts` | `TransactionTracker`: the record of a sent transaction, its monitoring and the outbox of its events     |
+| `tracking/event-poller.ts`        | `EventPoller`: the cursor of a listener, the stored events and their delivery                           |
+| `tracking/blockchain-tracking.ts` | `BlockchainTracking`: the service holding the two, the `blockchain` queue worker                        |
+| `resources/`                      | The `BlockchainTransaction`, `BlockchainEvent` and `BlockchainCursor` models, their deny-all policies   |
+| `auth/`, `web/`                   | `WalletAuthService`, the `WalletAccounts` store of the linked wallets, the routes of the wallet sign-in |
+| `maintenance/`                    | The monitor, poll and retention jobs                                                                    |
+| `utils/`                          | The base units, the EIP-4361 message, the telemetry                                                     |
 
 The rules the module keeps:
 
@@ -542,7 +542,7 @@ The rules the module keeps:
   and its count is used again, which fills the gap.
 - **A record before the broadcast**: `TransactionTracker` stores a signed transaction as `pending` with its hash
   before its driver sends it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed |
-  dropped`), a transaction final by `isFinal` (the confirmations of its network on top of its block, for a reverted
+dropped`), a transaction final by `isFinal` (the confirmations of its network on top of its block, for a reverted
   one too). The handlers of a final transaction are an outbox on the record itself (`notifiedStatus`,
   `notifyAttempts`), dispatched by `BlockchainTracking` (a job of the queue, or at once) and redelivered by the
   monitor job, so they run at least once. A send inside a database transaction only logs a warning, since the
@@ -645,7 +645,7 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 **Key source locations:**
 
 | Path                            | Purpose                                                              |
-|---------------------------------|----------------------------------------------------------------------|
+| ------------------------------- | -------------------------------------------------------------------- |
 | `weaver-client.ts`              | CLI entry point                                                      |
 | `commands/generate-command.ts`  | `generate` command — schema I/O and file writing                     |
 | `generators/generate-types.ts`  | OpenAPI → TypeScript type definitions                                |
@@ -699,7 +699,7 @@ project, so both apply the same templates. `@appweaver/cli` depends on `@appweav
 (`tools/copy-packages.js` pins the `@appweaver/*` dependencies of the published manifests).
 
 | Path                                | Purpose                                                                                                                                                  |
-|-------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `create.ts`                         | CLI entry point: the project program (options, module selection, agent files, installation) and the `module` program                                     |
 | `scaffold/create-module-package.ts` | `createModulePackage` and `moduleShortName`, a module package from `templates/module-package/`                                                           |
 | `scaffold/modules.ts`               | The module catalog: packages, requirements, `appweaver.json` values when enabled / disabled                                                              |

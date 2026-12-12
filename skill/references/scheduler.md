@@ -179,6 +179,11 @@ The lock is left to expire instead of being released, so an instance whose clock
 again once the job has finished. Keep `expireMs` longer than the job and the clock drift between the instances, and
 shorter than the interval between the ticks.
 
+The [maintenance jobs](./modules.md#maintenance-jobs) with a cron schedule do this for you: a run takes a lock of the
+`Memory` and records itself there for 30 seconds, so the other instances fired by the same tick skip it. A schedule
+ticking more often, through its seconds field (`*/10 * * * * *`), is recorded for less than the time between its two
+closest ticks, so every tick runs the job once in the cluster.
+
 ---
 
 ## Real-world example

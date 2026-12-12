@@ -31,7 +31,10 @@ The `mode` decides what happens when a definition with the same name exists:
 import { define } from '@appweaver/core';
 
 define('https://api.example.com', 'ApiBaseUrl');
+define(0, 'RetryCount'); // a string, number, boolean or bigint, the falsy ones included
 ```
+
+A primitive needs its name, and `inject<string>('ApiBaseUrl')` types what it returns.
 
 **Register a class instance under an abstract class token:**
 

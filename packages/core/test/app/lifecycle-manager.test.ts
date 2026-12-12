@@ -106,6 +106,63 @@ describe('lifecycle-manager', () => {
         'Queue.onDestroy'
       ]);
     });
+
+    test('terminates the services once the drivers finished their in-flight work', async () => {
+      const exported: string[] = [];
+      let stopped = false;
+      class Queue {
+        static [LIFECYCLE] = true;
+
+        public async onDestroy() {
+          // A job finishing on stop, recording its span
+          await new Promise((resolve) => setImmediate(resolve));
+          if (!stopped) {
+            exported.push('process email');
+          }
+          calls.push('Queue.onDestroy');
+        }
+      }
+      class Telemetry {
+        static [LIFECYCLE] = true;
+
+        public async onTerminate() {
+          stopped = true;
+          calls.push(`Telemetry.onTerminate, exported: ${exported.join()}`);
+        }
+      }
+      define(Queue, 'Queue');
+      define(Telemetry);
+      context.modules.providers.set('Queue', 'memory');
+      const manager = new Manager();
+      inject(Queue);
+      inject(Telemetry);
+
+      await manager.init();
+      await manager.destroy();
+
+      expect(calls).toEqual([
+        'Database.onInit',
+        'Database.onDestroy',
+        'Queue.onDestroy',
+        'Telemetry.onTerminate, exported: process email'
+      ]);
+    });
+
+    test('never terminates the services of a manager that is not initialized', async () => {
+      class Telemetry {
+        static [LIFECYCLE] = true;
+
+        public onTerminate() {
+          calls.push('Telemetry.onTerminate');
+        }
+      }
+      define(Telemetry);
+      inject(Telemetry);
+
+      await new Manager().destroy();
+
+      expect(calls).toEqual([]);
+    });
   });
 
   describe('failing hooks', () => {
