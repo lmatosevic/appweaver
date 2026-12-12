@@ -10,6 +10,7 @@ import {
   createLogger,
   ErrorCode,
   Events,
+  isAppweaverError,
   Memory,
   ResourceId,
   RouteConfig,
@@ -137,9 +138,7 @@ export class AuthService {
   public async findById(id: ResourceId): Promise<AuthUser | null> {
     try {
       if (!cacheConfig.ENABLED || securityConfig.CACHE_TTL < 0) {
-        return await this.withTwoFactorMethods(
-          await withoutPolicies(() => this._authUserService.find(id))
-        );
+        return await this.withTwoFactorMethods(await this.findUser(id));
       }
 
       const cacheKey = this.authCacheKey(id);
@@ -149,9 +148,7 @@ export class AuthService {
         return value;
       }
 
-      const authUser = await this.withTwoFactorMethods(
-        await withoutPolicies(() => this._authUserService.find(id))
-      );
+      const authUser = await this.withTwoFactorMethods(await this.findUser(id));
 
       await this._cacheService.addToCache(
         cacheKey,
@@ -1040,6 +1037,22 @@ export class AuthService {
       .map((method) => method.type);
 
     return { ...authUser, twoFactorMethods };
+  }
+
+  /**
+   * The user of an id, `null` for one that does not exist (anymore), i.e. the subject of a token of a deleted user.
+   *
+   * @internal
+   */
+  private async findUser(id: ResourceId): Promise<AuthUser | null> {
+    try {
+      return await withoutPolicies(() => this._authUserService.find(id));
+    } catch (e) {
+      if (isAppweaverError(e) && e.is(ErrorCode.ResourceNotFound)) {
+        return null;
+      }
+      throw e;
+    }
   }
 
   /** @internal */

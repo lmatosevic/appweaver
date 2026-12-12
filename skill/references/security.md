@@ -145,11 +145,15 @@ or for an address of `rateLimit.allowList`. A route of the application signing a
 await checkLoginRateLimit(request); // RATE_LIMITED (429) past the limit
 ```
 
+A route checking a password on every request, like the HTTP Basic authentication, counts its failed sign-ins only, so
+a client that knows the password is never limited: `assertLoginAllowed(request)` before checking the password, and
+`countFailedLogin(request)` once it failed.
+
 `/auth/exchange-token` exchanges the one-time tokens of the OAuth2 sign-in and of the 2FA verification, so it is
 registered only with an enabled OAuth2 provider or 2FA, by `registerExchangeTokenRoute` of `@appweaver/web` (once,
 whichever registers it first).
 
-A failed login responds with the same `400` "Invalid user credentials" error whether the user does not exist, is
+A failed login responds with the same `401` `AUTH_INVALID_CREDENTIALS` error whether the user does not exist, is
 disabled, or gave a wrong password, so the response does not reveal which accounts exist. HTTP Basic authentication
 answers the same failures with its `401` challenge instead.
 
@@ -178,7 +182,9 @@ When enabled, requests with an `Authorization: Basic` header are authenticated a
 Uses `@fastify/basic-auth` plugin. Extracts Base64-encoded `username:password` from the header and validates against the
 user's stored password hash. A user who has to pass 2FA (a user with a method, or every user when it is forced) is
 rejected with `AUTH_FORBIDDEN`, since the password alone would skip the second factor; such a user authenticates with a
-JWT or an API key.
+JWT or an API key. The failed sign-ins count with those of `/auth/login` (`LOGIN_RATE_LIMIT`, 12 per minute of an IP
+address): past them, the requests of the address answer `429` `RATE_LIMITED` until the window ends, so the header does
+not lift the limit of the password guesses.
 
 ---
 
@@ -301,8 +307,10 @@ OpenID Connect provider. All of them are built from the same `createOAuth2Plugin
    GET /auth/login/{provider}?redirectToUrl=https://myapp.com/dashboard
 
 2. Server validates redirectToUrl against SECURITY_ALLOWED_REDIRECT_HOSTS
+   (400 AUTH_INVALID_REDIRECT_URL otherwise)
 
-3. Server generates a state token (OTT) and redirects to provider:
+3. Server generates a state token (OTT), sets it in the oauth2-redirect-state cookie of the browser and redirects
+   to provider:
    -> https://accounts.google.com/o/oauth2/v2/auth?
         client_id=...&
         redirect_uri=https://myapi.com/auth/login/google/callback&
@@ -315,7 +323,10 @@ OpenID Connect provider. All of them are built from the same `createOAuth2Plugin
 5. Provider redirects back to callback:
    GET /auth/login/{provider}/callback?code={authCode}&state={stateToken}
 
-6. Server verifies the state token (one-time use)
+6. Server verifies the state token (one-time use), which must match the oauth2-redirect-state cookie, so a callback
+   URL opened in another browser than the one that started the sign-in (a login CSRF) fails with 401
+   AUTH_INVALID_TOKEN. A provider posting its callback (Apple, `formPostCallback`) sends no cookie of the API, so its
+   state is verified without it
 7. Server exchanges the code for an access token with the provider
 8. Server fetches user info from the provider
 9. Server finds the user by email and invokes the optional checkOAuth2User callback
@@ -548,7 +559,9 @@ All redirect URLs (for OAuth2, email verification, password reset) are validated
 }
 ```
 
-`['*']` allows any host, an open redirect: keep it for development.
+`['*']` allows any host, an open redirect: keep it for development. A URL of a scheme running a script or holding a
+document (`javascript:`, `vbscript:`, `data:`, `blob:`, `file:`) is rejected whatever its host, while the custom scheme
+of a mobile app (`myapp://callback`) is allowed by its host (`callback`).
 
 ---
 
@@ -1075,6 +1088,9 @@ described in [mailer.md](./mailer.md#account-emails).
 - `auto` (default) – Generates a link that auto-verifies on click and redirects with a status query parameter
 - `manual` - Generates a link where the client must POST the token to the verified endpoint
 
+A token verifies only the address it was sent to: once the user changed their email, it fails with `401`
+`AUTH_INVALID_TOKEN` (`status=error` for the redirect), so a new verification is sent to the new address.
+
 ### Password reset
 
 | Method | Path                                | Auth   | Bot check | Description                                                                           |
@@ -1093,6 +1109,9 @@ The bot check is every enabled one of reCAPTCHA and Turnstile.
 3. User clicks a link, enters a new password
 4. Client sends: `POST /auth/account/reset-password { token, newPassword }`
 5. Server validates password complexity, updates hash, sets `logoutAt` (invalidates all sessions)
+
+A reset link works only while the password is the one it was sent for: once the password changed, by another reset
+link or `change-password`, every link sent before fails with `401` `AUTH_INVALID_TOKEN`.
 
 ---
 

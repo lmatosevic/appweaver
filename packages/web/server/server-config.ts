@@ -43,7 +43,10 @@ export const serverConfig = defineConfig('server', {
   /** The timeout of the routes transferring files: the file downloads and uploads, the exports and the static files,
    * milliseconds or a duration string; `0` for none. Default: `3600000` (an hour). */
   TRANSFER_TIMEOUT: Duration({ default: 3_600_000, minimum: 0 }),
-  /** Trust `X-Forwarded-*` headers from reverse proxies. Default: `true`. */
+  /** Trust `X-Forwarded-*` headers from reverse proxies, `request.ip` (the key of the rate limits) then being the first
+   * address of `X-Forwarded-For`. Keep it only behind a proxy replacing that header: a client reaching the server
+   * directly, or through a proxy appending to the header, chooses its address and escapes the rate limits. Default:
+   * `true`. */
   TRUST_PROXY: Type.Boolean({ default: true }),
   /** Enable HTTP request/response logging. Default: `false`. */
   REQUEST_LOGGING_ENABLED: Type.Boolean({ default: false }),

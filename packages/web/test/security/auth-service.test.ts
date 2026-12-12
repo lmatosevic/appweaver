@@ -15,6 +15,7 @@ import {
   RESOURCE_NAME,
   RESOURCE_SERVICE_TYPE,
   RESOURCE_TYPE,
+  ResourceError,
   SecurityStore
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from '../../security/security-config';
@@ -250,6 +251,17 @@ describe('auth-service', () => {
 
       await expect(service.findById(1)).resolves.toBeNull();
       expect(methodService.client.findMany).not.toHaveBeenCalled();
+    });
+
+    test('returns no user for an id that does not exist, i.e. the subject of a token of a deleted user', async () => {
+      authUserService.find.mockRejectedValue(
+        new ResourceError(ErrorCode.ResourceNotFound, 'User not found', {
+          model: 'User',
+          id: 1
+        })
+      );
+
+      await expect(service.findById(1)).resolves.toBeNull();
     });
 
     test('wraps a lookup failure into a server error', async () => {
