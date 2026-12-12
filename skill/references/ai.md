@@ -55,7 +55,7 @@ npm install @appweaver/ai @appweaver/openai   # or: weaver module add ai
 Each endpoint property is also a variable, `AI_ENDPOINTS_<NAME>_<PROPERTY>` (`AI_ENDPOINTS_OPENROUTER_API_KEY`), and an
 endpoint without `apiKey` reads its preset's variable. The config names the endpoints in camelCase, `AI_ENDPOINTS_MY_LOCAL_*`
 being the `myLocal` endpoint, which the models reference as `myLocal:<model>` or `my_local:<model>`. Startup fails when a default model or alias names an unknown
-endpoint.
+endpoint. The `apiKey` and the `headers` of an endpoint are secrets, which `weaver config print` hides.
 
 | Preset                                                                                 | Base URL                               | API key variable                 |
 | -------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------- |
