@@ -106,6 +106,8 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     string,
     { event: EventName; listener: QueueListener }
   > = {};
+  /** The closing of the processor, shared by the calls closing it. @internal */
+  private _closing?: Promise<void>;
 
   constructor(public readonly name: string) {
     super();
@@ -215,11 +217,13 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
         jobTraceContext(job),
         () => processor(job)
       );
+    this.checkOpen();
+    // Without skipVersionCheck: BullMQ would take Redis for 5.0 and round the
+    // waits of the delayed jobs and the retries up to whole seconds
     const worker = new Worker<Data, Response>(this.name, traced, {
       ...options.providerOptions,
       ...(options.concurrency ? { concurrency: options.concurrency } : {}),
       connection: this._connection as any, // Needed because of different ioredis types
-      skipVersionCheck: true,
       name: `${this.name}_${uuidv4()}`
     });
 
@@ -353,7 +357,13 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     return true;
   }
 
-  public async close(): Promise<void> {
+  public close(): Promise<void> {
+    this._closing ??= this.closeQueue();
+    return this._closing;
+  }
+
+  /** @internal */
+  private async closeQueue(): Promise<void> {
     const connected = this._connection.status === 'ready';
 
     await this._queue.close();
@@ -422,24 +432,44 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
    * @internal
    */
   public async ensureConnected(): Promise<void> {
+    this.checkOpen();
     const connection = this._connection;
 
     if (['wait', 'connecting', 'connect'].includes(connection.status)) {
+      // A connection closed while connecting emits `end`, never `ready`
       await new Promise<void>((resolve) => {
         const done = () => {
           connection.off('ready', done);
           connection.off('error', done);
+          connection.off('end', done);
           resolve();
         };
         connection.once('ready', done);
         connection.once('error', done);
+        connection.once('end', done);
       });
+      this.checkOpen();
     }
 
     if (connection.status !== 'ready') {
       throw new QueueError(
         ErrorCode.QueueUnavailable,
         `Queue '${this.name}' is unavailable, Redis connection is not ready`,
+        { queue: this.name }
+      );
+    }
+  }
+
+  /**
+   * Refuses the jobs and the workers of a closed processor.
+   *
+   * @internal
+   */
+  private checkOpen(): void {
+    if (this._closing) {
+      throw new QueueError(
+        ErrorCode.QueueClosed,
+        `Queue '${this.name}' is closed`,
         { queue: this.name }
       );
     }

@@ -176,6 +176,36 @@ describe('bull-queue', () => {
       }
     });
 
+    test('closes once when closed twice at a time, refusing the jobs and the workers', async () => {
+      const processor = queue.get('emails');
+
+      await Promise.all([processor.close(), processor.close()]);
+
+      expect(queues()[0].close).toHaveBeenCalledTimes(1);
+      expect(connection.quit).toHaveBeenCalledTimes(1);
+      await expect(processor.sendJob({})).rejects.toMatchObject({
+        code: ErrorCode.QueueClosed,
+        details: { queue: 'emails' }
+      });
+      expect(() => processor.addWorker(async () => true)).toThrow(
+        expect.objectContaining({ code: ErrorCode.QueueClosed })
+      );
+    });
+
+    // ioredis emits `end` for a connection closed while connecting, never `ready` nor `error`
+    test('refuses a job waiting for a connection closed meanwhile', async () => {
+      connection.status = 'connecting';
+      const processor = queue.get('emails');
+      const sent = processor.sendJob({});
+
+      await processor.close();
+      connection.status = 'end';
+      connection.emit('end');
+
+      await expect(sent).rejects.toMatchObject({ code: ErrorCode.QueueClosed });
+      expect(queues()[0].add).not.toHaveBeenCalled();
+    });
+
     test('drops the connection that is down, forcing the workers to close', async () => {
       const processor = queue.get('emails');
       processor.addWorker(async () => true);
@@ -310,6 +340,13 @@ describe('bull-queue', () => {
   });
 
   describe('workers and listeners', () => {
+    // BullMQ takes a Redis it does not check for 5.0, rounding the waits of the delayed jobs up to whole seconds
+    test('lets BullMQ check the Redis version of a worker', () => {
+      queue.get('emails').addWorker(async () => true);
+
+      expect(workers()[0].opts.skipVersionCheck).toBeUndefined();
+    });
+
     test('notifies only the listeners of the emitted event', async () => {
       const processor = queue.get('emails');
       const completed = jest.fn();
