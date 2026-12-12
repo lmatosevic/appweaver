@@ -71,6 +71,22 @@ describe('mcp-server', () => {
       });
     });
 
+    test('rejects an ID that is not a string, a number or null', async () => {
+      await expect(
+        handleMcpMessage(
+          { jsonrpc: '2.0', id: { session: 1 }, method: 'ping' },
+          null
+        )
+      ).resolves.toEqual({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32600, message: 'Invalid JSON-RPC request' }
+      });
+      await expect(
+        handleMcpMessage({ jsonrpc: '2.0', id: null, method: 'ping' }, null)
+      ).resolves.toEqual({ jsonrpc: '2.0', id: null, result: {} });
+    });
+
     test('serves a request of the protocol version of its _meta without initialize', async () => {
       const meta = (version: string) => ({
         _meta: { [MCP_META_PROTOCOL_VERSION]: version }
@@ -119,7 +135,8 @@ describe('mcp-server', () => {
           inputSchema: {
             type: 'object',
             properties: { word: { type: 'string' } },
-            required: ['word']
+            required: ['word'],
+            additionalProperties: false
           },
           outputSchema: {
             type: 'object',
@@ -143,6 +160,14 @@ describe('mcp-server', () => {
       ).resolves.toMatchObject({ error: { code: -32602 } });
       await expect(call('admin', {}, admin)).resolves.toMatchObject({
         structuredContent: { result: 1 }
+      });
+    });
+
+    test('rejects a tool name that is not a string', async () => {
+      await expect(
+        send('tools/call', { name: { toString: 1 }, arguments: {} })
+      ).resolves.toMatchObject({
+        error: { code: -32602, message: 'The tool name must be a string' }
       });
     });
 
@@ -208,6 +233,76 @@ describe('mcp-server', () => {
         { n: 3, step: 1 },
         expect.objectContaining({ user })
       );
+    });
+
+    test('rejects the arguments the schema does not declare', async () => {
+      const handler = jest.fn(() => 'ok');
+      createMcpTool({
+        name: 'search',
+        input: Type.Object({
+          filter: Type.Optional(Type.Object({ title: Type.String() })),
+          tags: Type.Optional(Type.Record(Type.String(), Type.String())),
+          meta: Type.Optional(Type.Object({}, { additionalProperties: true }))
+        }),
+        handler
+      });
+
+      const extra = await call('search', {
+        filter: { title: 'a', secret: 'b' },
+        role: 'admin'
+      });
+      await call('search', { tags: { any: 'x' }, meta: { open: 1 } });
+
+      expect(extra.isError).toBe(true);
+      expect(JSON.parse(extra.content[0].text).details.errors).toEqual([
+        '/role: unknown property',
+        '/filter/secret: unknown property'
+      ]);
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler).toHaveBeenCalledWith(
+        { tags: { any: 'x' }, meta: { open: 1 } },
+        expect.anything()
+      );
+    });
+
+    test('refuses a filter, a sort or a field of a resource tool its schema leaves out', async () => {
+      const service = usePosts({
+        actions: ['query', 'create'],
+        exclude: ['views']
+      });
+
+      const results = await Promise.all([
+        call('post_query', { filter: { secret: { _starts: 'h' } } }),
+        call('post_query', { filter: { views: { _gt: 1 } } }),
+        call('post_query', { sort: { secret: 'asc' } }),
+        call('post_query', { filter: { createdBy: { email: 'a' } } }),
+        call('post_create', {
+          title: 'a',
+          views: 1,
+          tags: [],
+          meta: {},
+          secret: 'injected'
+        })
+      ]);
+
+      expect(results.map((r) => JSON.parse(r.content[0].text))).toEqual(
+        [
+          '/filter/secret',
+          '/filter/views',
+          '/sort/secret',
+          '/filter/createdBy',
+          '/secret'
+        ].map((path) =>
+          expect.objectContaining({
+            code: ErrorCode.McpInputInvalid,
+            details: expect.objectContaining({
+              errors: [`${path}: unknown property`]
+            })
+          })
+        )
+      );
+      expect(service.query).not.toHaveBeenCalled();
+      expect(service.create).not.toHaveBeenCalled();
     });
 
     test('rejects a null or an empty argument instead of converting it', async () => {

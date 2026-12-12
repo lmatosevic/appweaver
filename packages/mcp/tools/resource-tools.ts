@@ -183,9 +183,7 @@ function resourceTool(
         Type.Object({
           select: aggregateSchema(visible),
           filter: Type.Optional(filterSchema(visible)),
-          dateField: Type.Optional(
-            Type.String({ description: 'The date field of the range' })
-          ),
+          dateField: Type.Optional(dateFieldSchema(visible)),
           from: Type.Optional(
             Type.String({
               format: 'date-time',
@@ -340,6 +338,14 @@ function filterSchema(fields: [string, TSchema][]): TObject {
         '_lte, _in, _exists, and _contains, _starts, _ends, _ilike for the texts)'
     }
   );
+}
+
+/** The date fields a range is sliced by, the visible ones only. */
+function dateFieldSchema(fields: [string, SchemaNode][]): TSchema {
+  const dates = fields
+    .filter(([, value]) => value.format === 'date-time')
+    .map(([name]) => name);
+  return StringEnum(dates, { description: 'The date field of the range' });
 }
 
 function sortSchema(fields: [string, TSchema][]): TObject {

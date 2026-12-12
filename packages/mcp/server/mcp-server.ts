@@ -1,3 +1,4 @@
+import { TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import {
   appConfig,
@@ -16,7 +17,7 @@ import { mcpConfig } from '../config';
 import { mcpTools } from '../tools/create-tool';
 import { resourceTools } from '../tools/resource-tools';
 import { McpTool } from '../types';
-import { toJsonSchema } from '../utils/schema-util';
+import { closeSchema, toJsonSchema } from '../utils/schema-util';
 import { traceToolCall } from '../utils/telemetry';
 import { checkRateLimit } from './rate-limit';
 import { cachedToolCall } from './tool-cache';
@@ -87,11 +88,13 @@ export async function handleMcpMessage(
   protocolVersion?: string
 ): Promise<JsonRpcResponse | undefined> {
   const request = (message ?? {}) as JsonRpcMessage;
-  const id = request.id ?? null;
+  const validId = request.id === undefined || isJsonRpcId(request.id);
+  const id = validId ? (request.id ?? null) : null;
   if (
     Array.isArray(message) ||
     request.jsonrpc !== '2.0' ||
-    typeof request.method !== 'string'
+    typeof request.method !== 'string' ||
+    !validId
   ) {
     return error(id, INVALID_REQUEST, 'Invalid JSON-RPC request');
   }
@@ -120,10 +123,16 @@ export async function handleMcpMessage(
         tools: availableTools(user).map(describeTool)
       });
     case 'tools/call': {
-      const name = request.params?.name;
+      const name: unknown = request.params?.name;
       const tool = availableTools(user).find((entry) => entry.name === name);
       if (!tool) {
-        return error(id, INVALID_PARAMS, `Unknown tool: ${String(name)}`);
+        return error(
+          id,
+          INVALID_PARAMS,
+          typeof name === 'string'
+            ? `Unknown tool: ${name}`
+            : 'The tool name must be a string'
+        );
       }
       // The audit log entry of the request, and the changes the tool makes, name the tool
       setRequestScope({ source: 'mcp', action: `mcp.${tool.name}` });
@@ -203,7 +212,7 @@ function describeTool(tool: McpTool): object {
     name: tool.name,
     ...(tool.title ? { title: tool.title } : {}),
     description: tool.description,
-    inputSchema: toJsonSchema(tool.input),
+    inputSchema: toJsonSchema(closeSchema(tool.input)),
     ...(tool.output ? { outputSchema: toJsonSchema(tool.output) } : {}),
     annotations: {
       readOnlyHint: tool.readOnly,
@@ -232,9 +241,7 @@ async function callTool(
       tool.input,
       Value.Default(tool.input, structuredClone(input))
     );
-    const errors = [...Value.Errors(tool.input, args)].map(
-      (item) => `${item.instancePath || '/'}: ${item.message}`
-    );
+    const errors = inputErrors(tool.input, args);
     if (errors.length) {
       throw new McpError(
         ErrorCode.McpInputInvalid,
@@ -309,6 +316,30 @@ function errorResult(tool: McpTool, e: unknown): McpToolResult {
     content: [{ type: 'text', text: JSON.stringify(body) }],
     isError: true
   };
+}
+
+/** The errors of the arguments of a tool, a property its schema does not declare refused like in the API. */
+function inputErrors(input: TSchema, args: unknown): string[] {
+  const errors: string[] = [];
+  for (const item of Value.Errors(closeSchema(input), args)) {
+    if (item.keyword === 'additionalProperties') {
+      // Reported per property by its false schema
+      continue;
+    }
+    const path = item.instancePath || '/';
+    errors.push(
+      item.keyword === 'boolean' &&
+        item.schemaPath.endsWith('/additionalProperties')
+        ? `${path}: unknown property`
+        : `${path}: ${item.message}`
+    );
+  }
+  return errors;
+}
+
+/** Whether the ID of a request is one JSON-RPC allows: a string, a number or null. */
+function isJsonRpcId(id: unknown): boolean {
+  return id === null || typeof id === 'string' || typeof id === 'number';
 }
 
 function hasAccess(user: AuthUser | null, access: RealtimeAccess): boolean {

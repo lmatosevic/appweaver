@@ -259,6 +259,17 @@ describe('resource-tools', () => {
       );
     });
 
+    test('slices an aggregation by the visible date fields only', () => {
+      usePosts({ actions: ['aggregate'], exclude: ['updatedAt'] });
+
+      const aggregate = toJsonSchema(tool('post_aggregate').input) as any;
+
+      expect(aggregate.properties.dateField).toMatchObject({
+        type: 'string',
+        enum: ['createdAt']
+      });
+    });
+
     test('queries the records, at most the limit per page', async () => {
       const service = usePosts({ actions: ['query'], maxLimit: 5 });
       const query = tool('post_query');

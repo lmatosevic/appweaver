@@ -179,7 +179,10 @@ export const refundOrder = createMcpTool({
 createMcpTool({ ...getOrder, roles: ['support'] }); // an AI tool of createAiTool (parameters, execute)
 ```
 
-The arguments are validated against `input` (defaults filled in) before the handler runs. A text result is returned
+The arguments are validated against `input` (defaults filled in) before the handler runs, an argument it does not
+declare refused like in the API (`<path>: unknown property`, its objects published with `additionalProperties: false`),
+so a resource tool never filters, sorts or writes a hidden or excluded field. The `signal` is aborted once the client
+leaves before the answer. A text result is returned
 as text, any other value as JSON text and `structuredContent` (an array or a scalar as `{ result }`).
 
 ## Caching
