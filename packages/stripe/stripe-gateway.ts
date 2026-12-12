@@ -572,7 +572,8 @@ export class StripeGateway extends PaymentGateway {
       type: event.type,
       occurredAt: new Date(event.created * 1000),
       livemode: event.livemode,
-      data: await this.eventData(event)
+      // An event of a connected account (Connect) is about objects of another account, never the ones of the gateway
+      data: event.account ? { kind: 'ignored' } : await this.eventData(event)
     };
   }
 

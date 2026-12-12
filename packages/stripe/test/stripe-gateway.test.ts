@@ -1225,6 +1225,30 @@ describe('StripeGateway', () => {
       });
     });
 
+    test('ignores an event of a connected account, whose objects are not the ones of the gateway', async () => {
+      const { body, headers } = await signed(
+        gateway,
+        server.event(
+          'payment_intent.succeeded',
+          {
+            id: 'pi_connected',
+            object: 'payment_intent',
+            status: 'succeeded',
+            amount: 1000,
+            currency: 'eur',
+            metadata: { [PAYMENT_METADATA_KEY]: 'pay_1' }
+          },
+          { account: 'acct_other' }
+        )
+      );
+      server.requests.length = 0;
+
+      const event = await gateway.verifyWebhook(body, headers, 300_000);
+
+      expect(event.data).toEqual({ kind: 'ignored' });
+      expect(server.requests).toHaveLength(0);
+    });
+
     test.each([
       'payment_intent.succeeded',
       'payment_intent.payment_failed',
