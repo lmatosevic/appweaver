@@ -1,12 +1,28 @@
 import { Type } from 'typebox';
 import { defineConfig } from '../config/define-config';
 
+/** What the trace context sent by a client does to the trace of its request or realtime action. */
+export enum ClientTraceContext {
+  /** The trace of the client is continued, with its sampling decision and its baggage. */
+  Continue = 'continue',
+  /** A new trace is started, linked to the span of the client. */
+  Link = 'link',
+  /** The trace context of the client is not read. */
+  Ignore = 'ignore'
+}
+
 export const telemetryConfig = defineConfig('telemetry', {
   /** Enable the OpenTelemetry instrumentation of the framework. The spans and metrics are recorded once an
    * OpenTelemetry SDK is registered, i.e. by the `@appweaver/opentelemetry` module. Default: `true`. */
   ENABLED: Type.Boolean({ default: true }),
   /** Add the `trace_id`, `span_id` and `trace_flags` of the active span to every log record. Default: `true`. */
-  LOG_CORRELATION: Type.Boolean({ default: true })
+  LOG_CORRELATION: Type.Boolean({ default: true }),
+  /** What the trace context sent by a client does, the `traceparent` header of a request or the `traceparent` of a
+   * realtime action: `continue` its trace, with its sampling decision and its baggage, `link` a new trace to it, or
+   * `ignore` it. Set `link` or `ignore` on an API open to clients that are not trusted. Default: `'continue'`. */
+  CLIENT_TRACE_CONTEXT: Type.Enum(ClientTraceContext, {
+    default: ClientTraceContext.Continue
+  })
 });
 
 export const telemetryInstrumentationsConfig = defineConfig(

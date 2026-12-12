@@ -156,8 +156,6 @@ export class ResourceClient<Resource extends ResourceType>
   extends BaseModule
   implements ResourceInterface
 {
-  private rawClient?: RawResourceClient<Resource>;
-
   constructor(
     client: BaseClientInterface,
     public readonly basePath: string,
@@ -177,11 +175,7 @@ export class ResourceClient<Resource extends ResourceType>
    * }
    */
   public get raw(): RawResourceClient<Resource> {
-    // A view of this client, sharing its path and methods, whose requests resolve raw
-    this.rawClient ??= Object.create(this, {
-      rawResponses: { value: true }
-    }) as RawResourceClient<Resource>;
-    return this.rawClient;
+    return this.rawClient();
   }
 
   /**

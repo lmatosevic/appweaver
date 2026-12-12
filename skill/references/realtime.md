@@ -483,8 +483,8 @@ Every message is a JSON object: a WebSocket text frame, or the `data` of an SSE 
 | `{ type: 'subscribe', id, channel, params?, filter? }`                        | `{ type: 'subscribed', id }`                                       |
 | `{ type: 'subscribe', id, channel: 'stream:<name>', key?, params?, resume? }` | `{ type: 'subscribed', id }`, then the streams                     |
 | `{ type: 'unsubscribe', id }`                                                 | `{ type: 'unsubscribed', id }`                                     |
-| `{ type: 'action', id, action, payload }`                                     | `{ type: 'result', id, result }`, the stream of a streaming action |
-| `{ type: 'action', action, payload }`                                         | nothing (fire-and-forget)                                          |
+| `{ type: 'action', id, action, payload, traceparent? }`                       | `{ type: 'result', id, result }`, the stream of a streaming action |
+| `{ type: 'action', action, payload, traceparent? }`                           | nothing (fire-and-forget)                                          |
 | `{ type: 'cancel', id }`                                                      | `stream.end` with `cancelled`                                      |
 | `{ type: 'input', id, data }`, or a binary message                            | `{ type: 'input.credit', id, bytes }` as the handler reads         |
 | `{ type: 'input.end', id }`                                                   | The result, or the end of the stream                               |
@@ -494,7 +494,9 @@ Every message is a JSON object: a WebSocket text frame, or the `data` of an SSE 
 The server sends `{ type: 'welcome', connectionId, expiresAt, heartbeat }` once open, `{ type: 'event', id, channel,
 eventId, data }` for the subscription `id` (chosen by the client, `[\w.:-]{1,64}`), `{ type: 'error', id?, error }` with
 the problem details of a failed message, and `{ type: 'reauth' }` before `4401`. The subscriptions change in the order
-of the messages; the actions run at once.
+of the messages; the actions run at once. The optional `traceparent` of an `action` is the W3C trace context of the
+caller, which the span of the action continues as `telemetry.clientTraceContext` tells (see
+[telemetry](./telemetry.md#clients)).
 
 A stream starts with `{ type: 'stream.start', id, sid, streamId, stream, key, codec, mimeType?, seq }` for the
 subscription or the call `id`. Its frames name it by `sid`, the ID of the stream on the connection, so every subscriber

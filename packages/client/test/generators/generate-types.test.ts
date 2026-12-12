@@ -11,41 +11,29 @@ describe('generate-types', () => {
     let commented: string;
 
     beforeAll(async () => {
-      types = await generateTypes(createOpenApiSchema());
-      commented = await generateTypes(createOpenApiSchema(), {
-        comments: true
-      });
+      types = await generateTypes(createOpenApiSchema(), { comments: false });
+      commented = await generateTypes(createOpenApiSchema());
     });
 
-    test('generates the paths type of the custom routes only', () => {
-      expect(types).toContain('"/api/publish-posts"');
-      expect(types).not.toMatch(/"\/api\/posts\/\{id\}": \{\s*parameters/);
-      expect(types).toContain('export type paths = routeErrors & {');
-    });
-
-    test('keeps the error codes of the module and the resource routes', () => {
-      const errors = extractType(types, 'routeErrors');
-      expect(errors).toContain("'/api/posts/{id}': {");
-      expect(errors).toMatch(
-        /get: \{ errors: (RouteErrors\d+|'[A-Z_]+'|never) \}/
+    test('types every route in the paths, the module and the resource ones included', () => {
+      const paths = types.slice(
+        types.indexOf('export type paths = {'),
+        types.indexOf('export type webhooks')
       );
+      expect(paths).toContain('"/api/publish-posts": {');
+      expect(paths).toContain('"/api/posts/{id}": {');
+      expect(paths).toContain('"/auth/login": {');
+      expect(paths).not.toContain('?: never');
+      expect(types).not.toContain('routeErrors');
     });
 
-    test('keeps a path whole when one of its routes is a custom one', async () => {
-      const schema: any = createOpenApiSchema();
-      schema.paths['/api/posts/{id}'].post = {
-        responses: { 200: { description: 'Custom' } }
-      };
-
-      const generated = await generateTypes(schema);
-
-      expect(generated).toMatch(/"\/api\/posts\/\{id\}": \{\s*parameters/);
-      expect(extractType(generated, 'routeErrors')).not.toContain(
-        "'/api/posts/{id}'"
-      );
+    test('writes the responses of the routes with the helpers', () => {
+      expect(types).toContain('200: JsonResponse<PostSingle>;');
+      expect(types).toContain('parameters: { path: { id: number; }; };');
+      expect(types).toContain('export type JsonResponse<T> =');
     });
 
-    test('keeps the doc comments only when asked', () => {
+    test('keeps the doc comments unless left out', () => {
       expect(types).not.toContain('/**');
       expect(commented).toContain('/**');
     });
@@ -228,11 +216,8 @@ describe('generate-types', () => {
       expect(payments).toContain('subscription: PaymentSubscriptionSingle');
       expect(payments).toContain('payment: Record<string, unknown>');
       expect(payments).toContain('transaction: Record<string, unknown>');
-      // The routes of the payments client are left out of the paths, with their error codes kept
-      expect(generated).not.toContain('"/api/payment-methods/setup"');
-      expect(extractType(generated, 'routeErrors')).toContain(
-        "'/api/payment-methods/setup'"
-      );
+      // The routes of the payments client are typed in the paths too
+      expect(generated).toContain('"/api/payment-methods/setup": {');
     });
 
     test('builds a module type for every resource', () => {
@@ -279,7 +264,7 @@ describe('generate-types', () => {
       const fromString = await generateTypes(
         JSON.stringify(createOpenApiSchema())
       );
-      expect(fromString).toBe(types);
+      expect(fromString).toBe(commented);
     });
 
     test('declares the enum objects when generating a declaration file', async () => {

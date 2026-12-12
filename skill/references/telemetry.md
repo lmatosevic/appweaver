@@ -55,6 +55,37 @@ of the framework are prefixed with `appweaver.`.
 - **Problem details**: an error response of a traced request carries the `traceId` next to the `requestId`, to find
   its trace from a bug report.
 
+## Clients
+
+A browser, a mobile app or another service joins the trace of its requests by sending the W3C `traceparent` header,
+which the HTTP server reads, and the `traceparent` of a realtime `action` message over the WebSocket.
+
+- **With a tracing SDK** (the OpenTelemetry web SDK with its fetch instrumentation, Sentry, ...): the SDK sends the
+  header itself, list the API in its `propagateTraceHeaderCorsUrls`. For the realtime actions give the client the
+  active trace context with its `traceparent` option (see [client](./client.md#trace-context)).
+- **Without one**: `createTraceparent()` of `@appweaver/client` creates the context of a new trace, i.e. one per
+  session or user action, and the `traceparent` option sends it with every request and realtime action
+  (see [client](./client.md#trace-context)). Its trace id (`traceparent.split('-')[1]`) finds the trace on the server.
+- **`traceresponse`**: every traced response carries its trace context, `00-<trace id>-<span id>-<flags>`, so a
+  client sending nothing still reads the trace id of a request, failed or not.
+- **`X-Request-Id`**: a request sent with this header (`[\w.:-]`, 128 characters at most) takes it as its id, in the
+  logs (`reqId`), the audit log and the problem details. Every response carries the id of its request in the same
+  header, generated when the client sent none.
+- **CORS**: `traceparent`, `tracestate`, `baggage` and `x-request-id` are always allowed and `traceresponse` and
+  `x-request-id` always exposed, whatever `cors.allowedHeaders` and `cors.exposedHeaders` list, since a `*` covers no
+  header of a request with credentials.
+
+`telemetry.clientTraceContext` tells what the trace context of a client does:
+
+| Value      | The span of the request or the action                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `continue` | Continues the trace of the client, with its sampling decision and its baggage. The default                    |
+| `link`     | Starts a trace of its own, sampled by `telemetry.traces.sampleRatio`, with a span link to the client's span   |
+| `ignore`   | Starts a trace of its own, the context of the client is not read                                              |
+
+Set `link` or `ignore` on an API open to clients that are not trusted: with `continue` a client decides which
+requests are sampled, and its `baggage` header travels to the services the application calls.
+
 ## Configuration
 
 ```jsonc
@@ -126,6 +157,7 @@ export async function issueInvoice(orderId: number) {
 | `currentSpan()` / `currentTraceId()`                                 | The active span and the id of its trace                                                             |
 | `telemetryCounter` / `telemetryUpDownCounter` / `telemetryHistogram` | Declare a metric once at module level, call the result to record: `counter().add(1)`                |
 | `injectTraceContext()` / `extractTraceContext(carrier)`              | Carry a trace through a transport of your own (a message, a file, a webhook)                        |
+| `clientTraceContext(carrier)`                                        | The `parent` or `links` of a span, from the trace context of a client, as the config tells          |
 | `traceQueueSend` / `traceQueueProcess`                               | The producer and consumer spans of a custom `Queue` driver                                          |
 | `telemetryEnabled(part?)`                                            | Whether telemetry, or one part of it, is on                                                         |
 | `telemetryTracer()` / `telemetryMeter()`                             | The tracer and the meter, for anything else                                                         |

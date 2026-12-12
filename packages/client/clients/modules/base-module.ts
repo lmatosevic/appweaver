@@ -14,6 +14,18 @@ export type RawResponse<T> =
   | { data: T; response: Response; error?: undefined }
   | { error: ClientProblem; response: Response; data?: undefined };
 
+/**
+ * The operations of a module client, each resolving to its {@link RawResponse} (`{ data, error, response }`) instead
+ * of its data, and not throwing for an error response.
+ */
+export type RawModuleClient<Client, Interface> = {
+  [K in keyof Interface & keyof Client]: Client[K] extends (
+    ...args: infer Args
+  ) => Promise<infer Data>
+    ? (...args: Args) => Promise<RawResponse<Data>>
+    : never;
+};
+
 // A parameter of a header value: its name, and its token or quoted string value
 const PARAMETER = /;\s*([^\s=;]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g;
 
@@ -55,8 +67,18 @@ function dispositionFileName(header: string | null): string | undefined {
 export abstract class BaseModule {
   /** Whether the requests resolve to their {@link RawResponse} instead of their data, an error response included. */
   protected readonly rawResponses: boolean = false;
+  private rawView?: object;
 
   protected constructor(private readonly _client: BaseClientInterface) {}
+
+  /**
+   * A view of this client, sharing its client, paths and methods, whose requests resolve to their
+   * {@link RawResponse} instead of their data.
+   */
+  protected rawClient<T>(): T {
+    this.rawView ??= Object.create(this, { rawResponses: { value: true } });
+    return this.rawView as T;
+  }
 
   /**
    * Sends a request through the client, resolving to the response data or throwing a `ClientError`. With

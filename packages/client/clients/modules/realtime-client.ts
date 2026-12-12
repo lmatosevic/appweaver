@@ -453,7 +453,13 @@ export class RealtimeClient<
         reject(requestFailed(`Realtime action '${action}' timed out`));
       }, this._options.actionTimeout ?? 30000);
       this._pending.set(id, { resolve, reject, timer });
-      this._transport?.send?.({ type: 'action', id, action, payload });
+      this._transport?.send?.({
+        type: 'action',
+        id,
+        action,
+        payload,
+        ...this.trace()
+      });
     });
   }
 
@@ -477,7 +483,14 @@ export class RealtimeClient<
     }
 
     this.connect()
-      .then(() => this._transport?.send?.({ type: 'action', action, payload }))
+      .then(() =>
+        this._transport?.send?.({
+          type: 'action',
+          action,
+          payload,
+          ...this.trace()
+        })
+      )
       .catch(() => undefined);
   }
 
@@ -551,7 +564,13 @@ export class RealtimeClient<
     this._calls.set(id, call);
     this.connect()
       .then(() =>
-        this._transport?.send?.({ type: 'action', id, action, payload })
+        this._transport?.send?.({
+          type: 'action',
+          id,
+          action,
+          payload,
+          ...this.trace()
+        })
       )
       .catch((e: Error) => {
         this._calls.delete(id);
@@ -1199,6 +1218,7 @@ export class RealtimeClient<
   private config(): {
     baseUrl?: string;
     fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+    traceparent?: () => string | undefined;
   } {
     return (
       (
@@ -1207,6 +1227,12 @@ export class RealtimeClient<
         }
       ).getConfig?.() ?? {}
     );
+  }
+
+  /** @internal */
+  private trace(): { traceparent?: string } {
+    const traceparent = this.config().traceparent?.();
+    return traceparent ? { traceparent } : {};
   }
 
   /** @internal */

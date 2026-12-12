@@ -293,7 +293,8 @@ export async function generateClient(
 
 /**
  * Sorts the routes of an OpenAPI schema into the operations of the module clients (auth, account, two-factor,
- * payments, health, files), of the resource clients, and the custom routes, the only ones called by their path.
+ * payments, health, files), of the resource clients, and the custom routes, which only the generated `customRequest`
+ * methods call.
  *
  * @param {OpenAPI3} schemaObject - The OpenAPI schema.
  * @return {SchemaRoutes} The routes of the schema by client.
@@ -558,7 +559,7 @@ function generateErrorExports(
 
   const routeErrorCode = [
     '/**',
-    " * The error codes a custom route of the API responds with, i.e. `RouteErrorCode<'post', '/api/reports'>`. Narrow a",
+    " * The error codes a route of the API responds with, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`. Narrow a",
     ' * caught error to them with `client.isRouteError(error, method, path)`.',
     ' */',
     `export type RouteErrorCode<Method extends string, Path extends keyof ${pathsType}> =`,

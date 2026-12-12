@@ -148,7 +148,14 @@ export type SubscriptionRequest = {
 export type RealtimeClientMessage =
   | ({ type: 'subscribe' } & SubscriptionRequest)
   | { type: 'unsubscribe'; id: string }
-  | { type: 'action'; action: string; id?: string; payload?: unknown }
+  | {
+      type: 'action';
+      action: string;
+      id?: string;
+      payload?: unknown;
+      /** The W3C trace context of the caller, read as `telemetry.clientTraceContext` tells */
+      traceparent?: string;
+    }
   | { type: 'cancel'; id: string }
   | { type: 'input'; id: string; data: unknown }
   | { type: 'input.end'; id: string }

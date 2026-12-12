@@ -48,11 +48,12 @@ helpers every package instruments with, and re-exports the few parts of the API 
 `SpanStatusCode`, `Span`), so no other framework package imports `@opentelemetry/api`:
 
 - `telemetry.ts`: `withSpan`, `startSpan`, `runInTraceContext`, `failSpan`, `currentSpan`, `currentTraceId`,
-  `injectTraceContext` / `extractTraceContext`, and the lazy instruments `telemetryCounter`, `telemetryUpDownCounter`
+  `injectTraceContext` / `extractTraceContext`, `clientTraceContext` (the `traceparent` of a client, read as
+  `telemetry.clientTraceContext` tells, for the HTTP server and the realtime actions), and the lazy instruments `telemetryCounter`, `telemetryUpDownCounter`
   and `telemetryHistogram`, created again once an SDK is registered since the metrics API has no proxy
 - `queue-telemetry.ts`: `traceQueueSend` and `traceQueueProcess`, which every `Queue` driver wraps its send and its
   worker processor with, storing the carrier with the job
-- `telemetry-config.ts`: the `telemetry` section (`ENABLED`, `LOG_CORRELATION`) and `telemetry.instrumentations`, one
+- `telemetry-config.ts`: the `telemetry` section (`ENABLED`, `LOG_CORRELATION`, `CLIENT_TRACE_CONTEXT`) and `telemetry.instrumentations`, one
   switch per instrumented part, read with `telemetryEnabled('queue')`
 
 The instrumented parts are the HTTP server (`web/telemetry/http-telemetry.ts`, the server span of a request started in
@@ -649,6 +650,7 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 | `generators/generate-types.ts`  | OpenAPI → TypeScript type definitions                                |
 | `generators/generate-client.ts` | OpenAPI → typed client class                                         |
 | `utils/hoist-util.ts`           | Hoists the schemas a document repeats inline into shared definitions |
+| `utils/paths-util.ts`           | Compacts the generated `paths`, its responses written with helpers   |
 | `utils/enum-util.ts`            | Rewrites the generated enums into constant objects and value unions  |
 | `utils/problem-util.ts`         | Inlines the error codes of every error response, names `ErrorCode`   |
 | `clients/fetch-client.ts`       | `FetchClient` base class with auth/middleware                        |

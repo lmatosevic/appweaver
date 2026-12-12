@@ -2,7 +2,6 @@ import path from 'node:path';
 import { AsyncResource } from 'node:async_hooks';
 import Fastify, { FastifyBaseLogger, LogController } from 'fastify';
 import { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import fastifyMultipart from '@fastify/multipart';
@@ -33,11 +32,12 @@ import {
 import { healthCheckConfig } from '../health/health-check-config';
 import {
   compressionConfig,
-  corsConfig,
   rateLimitConfig,
   serverConfig
 } from './server-config';
 import { registerCompression } from './compression';
+import { registerCors } from './cors';
+import { registerRequestId, requestIdOptions } from './request-id';
 import {
   registerRequestTimeout,
   requestTimeoutOptions
@@ -88,6 +88,7 @@ export function createServer(): Server {
   const server = Fastify({
     ...validation,
     ...requestTimeoutOptions(),
+    ...requestIdOptions(),
     schemaController: {
       compilersFactory: {
         ...validation.schemaController?.compilersFactory,
@@ -112,6 +113,9 @@ export function createServer(): Server {
   // A JSON body is parsed at once on the event loop, so it gets a limit of its own
   registerJsonParser(server);
 
+  // Answer the ID of every request, the ones every plugin rejects too
+  registerRequestId(server);
+
   // Trace the requests, from before the hooks of any plugin
   registerHttpTelemetry(server);
 
@@ -124,25 +128,7 @@ export function createServer(): Server {
   }
 
   // Register CORS rules
-  if (
-    corsConfig.ORIGIN.includes('*') &&
-    !isDevelopmentEnvironment(appConfig.ENV)
-  ) {
-    loggerInstance.warn(
-      { env: appConfig.ENV },
-      'CORS allows any origin: set cors.origin to the origins of the clients'
-    );
-  }
-  server.register(fastifyCors, {
-    // @fastify/cors matches a '*' inside a list literally, so it goes alone
-    origin: corsConfig.ORIGIN.includes('*') ? '*' : corsConfig.ORIGIN,
-    methods: corsConfig.METHODS,
-    allowedHeaders: corsConfig.ALLOWED_HEADERS,
-    exposedHeaders: corsConfig.EXPOSED_HEADERS,
-    // In seconds, the unit of Access-Control-Max-Age
-    maxAge: Math.floor(corsConfig.MAX_AGE / 1000),
-    credentials: corsConfig.CREDENTIALS
-  });
+  registerCors(server);
 
   // Register security rules
   server.register(fastifyHelmet, {

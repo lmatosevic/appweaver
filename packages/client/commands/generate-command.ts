@@ -60,8 +60,8 @@ export function generateCommand(program: Command): void {
       'Generate an untyped client class, without the TypeScript types.'
     )
     .option(
-      '--comments',
-      'Keep the descriptions and the constraints of the schema as doc comments of the types.'
+      '--no-comments',
+      'Generate the types without the descriptions and the constraints of the schema as doc comments.'
     )
     .action(async (schemaPath: string, _, command: Command) => {
       const outputPath: string = command.getOptionValue('outputPath');
@@ -90,7 +90,7 @@ export function generateCommand(program: Command): void {
           ? undefined
           : await generateTypes(schemaObject, {
               declaration: typesPath.endsWith('.d.ts'),
-              comments: !!command.getOptionValue('comments')
+              comments: command.getOptionValue('comments')
             });
 
       if (typesContent !== undefined && (typesOnly || !singleFile)) {

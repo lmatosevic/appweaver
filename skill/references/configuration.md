@@ -474,14 +474,14 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 
 ### CORS (CORS\_\*)
 
-| Property               | Type     | Default | Description                                                                            |
-|------------------------|----------|---------|----------------------------------------------------------------------------------------|
-| `CORS_ORIGIN`          | string[] | `['*']` | Allowed origins for CORS requests.                                                     |
-| `CORS_METHODS`         | string[] | `['*']` | Allowed HTTP methods.                                                                  |
-| `CORS_ALLOWED_HEADERS` | string[] | `['*']` | Allowed request headers.                                                               |
-| `CORS_EXPOSED_HEADERS` | string[] | `['*']` | Headers exposed to the browser.                                                        |
-| `CORS_MAX_AGE`         | duration | `'1d'`  | Preflight response cache duration, milliseconds or a duration string of whole seconds. |
-| `CORS_CREDENTIALS`     | boolean  | `true`  | Allow credentials (cookies, auth headers).                                             |
+| Property               | Type     | Default | Description                                                                                            |
+|------------------------|----------|---------|--------------------------------------------------------------------------------------------------------|
+| `CORS_ORIGIN`          | string[] | `['*']` | Allowed origins for CORS requests.                                                                     |
+| `CORS_METHODS`         | string[] | `['*']` | Allowed HTTP methods.                                                                                  |
+| `CORS_ALLOWED_HEADERS` | string[] | `['*']` | Allowed request headers. `traceparent`, `tracestate`, `baggage` and `x-request-id` are always allowed. |
+| `CORS_EXPOSED_HEADERS` | string[] | `['*']` | Headers exposed to the browser. `traceresponse` and `x-request-id` are always exposed.                 |
+| `CORS_MAX_AGE`         | duration | `'1d'`  | Preflight response cache duration, milliseconds or a duration string of whole seconds.                 |
+| `CORS_CREDENTIALS`     | boolean  | `true`  | Allow credentials (cookies, auth headers).                                                             |
 
 ### Resources (RESOURCE\_\*)
 
@@ -1200,26 +1200,27 @@ The sign-in with a wallet (Sign-In with Ethereum, EIP-4361), with `@appweaver/we
 The OpenTelemetry instrumentation of the framework, and the SDK of `@appweaver/opentelemetry` exporting it, see
 [telemetry](./telemetry.md). The keys of the first table belong to the framework, the others to the module.
 
-| Property                                | Type     | Default | Description                                                                                                                     |
-|-----------------------------------------|----------|---------|---------------------------------------------------------------------------------------------------------------------------------|
-| `TELEMETRY_ENABLED`                     | boolean  | `true`  | Enable the instrumentation, the log correlation and the SDK. Nothing is recorded until an SDK is registered.                    |
-| `TELEMETRY_LOG_CORRELATION`             | boolean  | `true`  | Add the `trace_id`, `span_id` and `trace_flags` of the active span to every log record.                                         |
-| `TELEMETRY_INSTRUMENTATIONS_HTTP`       | boolean  | `true`  | Trace and measure the requests of the HTTP server.                                                                              |
-| `TELEMETRY_INSTRUMENTATIONS_DATABASE`   | boolean  | `true`  | Trace and measure the database operations.                                                                                      |
-| `TELEMETRY_INSTRUMENTATIONS_QUEUE`      | boolean  | `true`  | Trace and measure the queue jobs, carrying the trace from the sender to the worker.                                             |
-| `TELEMETRY_INSTRUMENTATIONS_SCHEDULER`  | boolean  | `true`  | Trace and measure the runs of the scheduled jobs.                                                                               |
-| `TELEMETRY_INSTRUMENTATIONS_MAILER`     | boolean  | `true`  | Trace the emails the mailer sends.                                                                                              |
-| `TELEMETRY_INSTRUMENTATIONS_SMS`        | boolean  | `true`  | Trace the text messages the SMS sender sends.                                                                                   |
-| `TELEMETRY_INSTRUMENTATIONS_CACHE`      | boolean  | `true`  | Count the cache hits and misses.                                                                                                |
-| `TELEMETRY_INSTRUMENTATIONS_TASK`       | boolean  | `true`  | Trace the tasks of `weaver run`.                                                                                                |
-| `TELEMETRY_INSTRUMENTATIONS_REALTIME`   | boolean  | `true`  | Trace the realtime actions and streams, and measure the realtime connections, events and streams. (realtime)                    |
-| `TELEMETRY_INSTRUMENTATIONS_AI`         | boolean  | `true`  | Trace and measure the calls of the AI models, their tokens and the tool calls. (ai)                                             |
-| `TELEMETRY_INSTRUMENTATIONS_MCP`        | boolean  | `true`  | Trace and measure the calls of the MCP server. (mcp)                                                                            |
-| `TELEMETRY_INSTRUMENTATIONS_AUDIT`      | boolean  | `true`  | Count the audit log entries written and dropped. (audit)                                                                        |
-| `TELEMETRY_INSTRUMENTATIONS_PAYMENTS`   | boolean  | `true`  | Trace and measure the requests to the payment gateways, and count the webhook events and the events of the payments. (payments) |
-| `TELEMETRY_INSTRUMENTATIONS_BLOCKCHAIN` | boolean  | `true`  | Trace and measure the calls of the blockchain networks, and count the sent transactions and the contract events. (blockchain)   |
-| `TELEMETRY_HTTP_IGNORE_PATHS`           | string[] | `[]`    | URL paths left out of the traces and the metrics: an exact path, or a prefix ending with `*` (`/public/*`). (web)               |
-| `TELEMETRY_HTTP_HEALTH_CHECK`           | boolean  | `false` | Trace and measure the requests of the health check routes. (web)                                                                |
+| Property                                | Type     | Default      | Description                                                                                                                         |
+|-----------------------------------------|----------|--------------|-------------------------------------------------------------------------------------------------------------------------------------|
+| `TELEMETRY_ENABLED`                     | boolean  | `true`       | Enable the instrumentation, the log correlation and the SDK. Nothing is recorded until an SDK is registered.                        |
+| `TELEMETRY_LOG_CORRELATION`             | boolean  | `true`       | Add the `trace_id`, `span_id` and `trace_flags` of the active span to every log record.                                             |
+| `TELEMETRY_CLIENT_TRACE_CONTEXT`        | enum     | `'continue'` | What the `traceparent` of a client request or realtime action does: `continue` its trace, `link` a new trace to it, or `ignore` it. |
+| `TELEMETRY_INSTRUMENTATIONS_HTTP`       | boolean  | `true`       | Trace and measure the requests of the HTTP server.                                                                                  |
+| `TELEMETRY_INSTRUMENTATIONS_DATABASE`   | boolean  | `true`       | Trace and measure the database operations.                                                                                          |
+| `TELEMETRY_INSTRUMENTATIONS_QUEUE`      | boolean  | `true`       | Trace and measure the queue jobs, carrying the trace from the sender to the worker.                                                 |
+| `TELEMETRY_INSTRUMENTATIONS_SCHEDULER`  | boolean  | `true`       | Trace and measure the runs of the scheduled jobs.                                                                                   |
+| `TELEMETRY_INSTRUMENTATIONS_MAILER`     | boolean  | `true`       | Trace the emails the mailer sends.                                                                                                  |
+| `TELEMETRY_INSTRUMENTATIONS_SMS`        | boolean  | `true`       | Trace the text messages the SMS sender sends.                                                                                       |
+| `TELEMETRY_INSTRUMENTATIONS_CACHE`      | boolean  | `true`       | Count the cache hits and misses.                                                                                                    |
+| `TELEMETRY_INSTRUMENTATIONS_TASK`       | boolean  | `true`       | Trace the tasks of `weaver run`.                                                                                                    |
+| `TELEMETRY_INSTRUMENTATIONS_REALTIME`   | boolean  | `true`       | Trace the realtime actions and streams, and measure the realtime connections, events and streams. (realtime)                        |
+| `TELEMETRY_INSTRUMENTATIONS_AI`         | boolean  | `true`       | Trace and measure the calls of the AI models, their tokens and the tool calls. (ai)                                                 |
+| `TELEMETRY_INSTRUMENTATIONS_MCP`        | boolean  | `true`       | Trace and measure the calls of the MCP server. (mcp)                                                                                |
+| `TELEMETRY_INSTRUMENTATIONS_AUDIT`      | boolean  | `true`       | Count the audit log entries written and dropped. (audit)                                                                            |
+| `TELEMETRY_INSTRUMENTATIONS_PAYMENTS`   | boolean  | `true`       | Trace and measure the requests to the payment gateways, and count the webhook events and the events of the payments. (payments)     |
+| `TELEMETRY_INSTRUMENTATIONS_BLOCKCHAIN` | boolean  | `true`       | Trace and measure the calls of the blockchain networks, and count the sent transactions and the contract events. (blockchain)       |
+| `TELEMETRY_HTTP_IGNORE_PATHS`           | string[] | `[]`         | URL paths left out of the traces and the metrics: an exact path, or a prefix ending with `*` (`/public/*`). (web)                   |
+| `TELEMETRY_HTTP_HEALTH_CHECK`           | boolean  | `false`      | Trace and measure the requests of the health check routes. (web)                                                                    |
 
 With `@appweaver/opentelemetry`:
 

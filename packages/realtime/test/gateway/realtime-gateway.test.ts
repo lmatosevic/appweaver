@@ -522,6 +522,36 @@ describe('RealtimeGateway', () => {
       });
     });
 
+    test('continues the trace of the traceparent of a message', async () => {
+      createRealtimeAction({
+        name: 'ping',
+        payload: Type.Object({}),
+        public: true,
+        handler: () => 'pong'
+      });
+      const connection = new FakeConnection(null);
+      const message = { type: 'action', action: 'ping', payload: {} };
+
+      await gateway.handleMessage(
+        connection,
+        JSON.stringify({
+          ...message,
+          traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
+        })
+      );
+      await gateway.handleMessage(
+        connection,
+        JSON.stringify({ ...message, traceparent: 1 })
+      );
+
+      const [traced, untraced] = telemetry.spans();
+      expect(traced.spanContext().traceId).toBe(
+        '0af7651916cd43dd8448eb211c80319c'
+      );
+      expect(traced.parentSpanContext?.spanId).toBe('b7ad6b7169203331');
+      expect(untraced.parentSpanContext).toBeUndefined();
+    });
+
     test('calls the action untraced with the instrumentation off', async () => {
       configOverrides.TELEMETRY_INSTRUMENTATIONS_REALTIME = false;
       createRealtimeAction({
@@ -1170,16 +1200,17 @@ describe('RealtimeGateway', () => {
           type: 'action',
           id: 'c1',
           action: 'assistant',
-          payload: { prompt: 'p' }
+          payload: { prompt: 'p' },
+          traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
         });
         await wait(10);
 
-        expect(
-          telemetry.span('realtime action assistant').attributes
-        ).toMatchObject({
+        const span = telemetry.span('realtime action assistant');
+        expect(span.attributes).toMatchObject({
           'appweaver.realtime.action': 'assistant',
           'appweaver.realtime.transport': 'websocket'
         });
+        expect(span.parentSpanContext?.spanId).toBe('b7ad6b7169203331');
         await telemetry.stop();
       });
     });

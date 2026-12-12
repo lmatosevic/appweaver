@@ -115,4 +115,41 @@ describe('auth-client', () => {
       '/api/auth/me'
     ]);
   });
+
+  describe('raw', () => {
+    test('resolves the data and the response of an operation', async () => {
+      const response = new Response(null, { status: 200 });
+      const stub = createStubClient({ data: { id: 1 }, response });
+      const auth = new AuthClient<any>(stub.client, '/auth');
+
+      await expect(auth.raw.me()).resolves.toEqual({
+        data: { id: 1 },
+        error: undefined,
+        response
+      });
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/auth/me'
+      });
+      expect(auth.raw).toBe(auth.raw);
+    });
+
+    test('resolves the error of a failed operation without throwing', async () => {
+      const error = { status: 401, code: 'AUTH_INVALID_CREDENTIALS' };
+      const stub = createStubClient({
+        error,
+        response: new Response(null, { status: 401 })
+      });
+      const auth = new AuthClient<any>(stub.client, '/auth');
+
+      const result = await auth.raw.login({ username: 'a', password: 'b' });
+
+      expect(result.error).toEqual(error);
+      expect(result.response.status).toBe(401);
+      expect(stub.lastCall().params.body).toEqual({
+        username: 'a',
+        password: 'b'
+      });
+    });
+  });
 });

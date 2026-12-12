@@ -162,4 +162,39 @@ describe('files-client', () => {
       });
     });
   });
+
+  describe('raw', () => {
+    test('resolves the file as the data of a successful response', async () => {
+      const response = fileResponse({ 'Content-Type': 'text/plain' });
+      const stub = createStubClient({ response });
+      const files = new FilesClient(stub.client, '/files');
+
+      const {
+        data,
+        error,
+        response: raw
+      } = await files.raw.protected('docs/a.txt');
+
+      expect(error).toBeUndefined();
+      expect(raw).toBe(response);
+      expect(data?.fileName).toBe('docs/a.txt');
+      await expect(data?.text()).resolves.toBe('file-content');
+      expect(stub.lastCall().path).toBe('/files/protected/docs/a.txt');
+    });
+
+    test('resolves the error of a failed download without throwing', async () => {
+      const error = { status: 404, code: 'FILE_NOT_FOUND' };
+      const stub = createStubClient({
+        error,
+        response: new Response(null, { status: 404 })
+      });
+      const files = new FilesClient(stub.client, '/files');
+
+      const result = await files.raw.public('missing.png');
+
+      expect(result.data).toBeUndefined();
+      expect(result.error).toEqual(error);
+      expect(result.response.status).toBe(404);
+    });
+  });
 });

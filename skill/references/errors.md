@@ -42,7 +42,7 @@ cases apart by their `code` instead of parsing messages:
 | `code`      | The `ErrorCode` value (from `@appweaver/common`) or the code of an application error                         |
 | `detail`    | Explanation of this occurrence of the error                                                                  |
 | `instance`  | Path of the request, without the query string                                                                |
-| `requestId` | Id of the request, matching the `reqId` of the server logs                                                   |
+| `requestId` | Id of the request, matching the `reqId` of the server logs and the `X-Request-Id` response header            |
 | `traceId`   | Id of the OpenTelemetry trace of the request, when it is traced (see [telemetry](./telemetry.md))            |
 | `errors`    | Invalid fields of the request (`field`, `rule`, `message`, optional JSON `pointer`), when the error has them |
 | `details`   | Details specific to the error code, i.e. the `fields` of a constraint violation or the `maxCount` of files   |

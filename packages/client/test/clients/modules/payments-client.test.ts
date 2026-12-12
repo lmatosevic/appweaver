@@ -253,4 +253,25 @@ describe('payments-client', () => {
       });
     });
   });
+
+  describe('raw', () => {
+    test('resolves the error of a failed operation without throwing', async () => {
+      const error = { status: 404, code: 'RESOURCE_NOT_FOUND' };
+      const stub = createStubClient({
+        error,
+        response: new Response(null, { status: 404 })
+      });
+      const payments = new PaymentsClient<any>(stub.client, '/api');
+
+      const {
+        data,
+        error: problem,
+        response
+      } = await payments.raw.cancelSubscription('s1');
+
+      expect(data).toBeUndefined();
+      expect(problem).toEqual(error);
+      expect(response.status).toBe(404);
+    });
+  });
 });

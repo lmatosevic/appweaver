@@ -139,4 +139,24 @@ describe('account-client', () => {
       });
     });
   });
+
+  describe('raw', () => {
+    test('resolves the response of an operation without throwing', async () => {
+      const error = { status: 429, code: 'RATE_LIMITED' };
+      const stub = createStubClient({
+        error,
+        response: new Response(null, { status: 429 })
+      });
+      const account = new AccountClient<any>(stub.client, '/auth/account');
+
+      const result = await account.raw.sendResetPassword({ email: 'a@b.c' });
+
+      expect(result.error).toEqual(error);
+      expect(result.response.status).toBe(429);
+      expect(stub.lastCall()).toMatchObject({
+        method: 'post',
+        path: '/auth/account/send-reset-password'
+      });
+    });
+  });
 });

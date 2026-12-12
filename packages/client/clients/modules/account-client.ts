@@ -1,4 +1,4 @@
-import { BaseModule, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { ACCOUNT_OPERATIONS, ACCOUNT_TYPES } from '../../constants';
 
@@ -17,6 +17,17 @@ export class AccountClient<Account extends AccountType>
     public readonly basePath: string
   ) {
     super(client);
+  }
+
+  /**
+   * The same operations, each resolving to `{ data, error, response }` instead of its data, and not throwing for an
+   * error response. Use it to read the status or the headers of a response, or to handle an error inline.
+   *
+   * @example
+   * const { data, error, response } = await client.account.raw.sendResetPassword({ email });
+   */
+  public get raw(): RawModuleClient<AccountClient<Account>, AccountInterface> {
+    return this.rawClient();
   }
 
   /**

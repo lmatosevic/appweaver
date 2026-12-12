@@ -1,6 +1,7 @@
 import openapiTS, { astToString, OpenAPI3 } from 'openapi-typescript';
 import ts from 'typescript';
 import {
+  compactPaths,
   hoistSharedTypes,
   inlineResponseErrorCodes,
   nameErrorCodeEnum,
@@ -12,7 +13,6 @@ import {
 } from '../utils';
 import { deriveResourceTypes } from '../utils/derive-util';
 import { GenerateTypesOptions, RoutePathConfig } from '../types';
-import { collectSchemaRoutes } from './generate-client';
 import {
   ACCOUNT_MODULE_TYPE,
   ACCOUNT_TYPES,
@@ -51,10 +51,7 @@ export async function generateTypes(
   normalizeNullTypes(schemaObject);
   inlineResponseErrorCodes(schemaObject);
   const sharedTypes = hoistSharedTypes(schemaObject);
-  // The module and the resource clients type their requests by their module types, so `paths` keeps only the
-  // custom routes, called by their path
   const identity = identityType(schemaObject);
-  const routeErrors = pruneModulePaths(schemaObject);
 
   const ast = await openapiTS(schemaObject, {
     exportType: true,
@@ -113,7 +110,14 @@ export async function generateTypes(
     }
   });
 
-  let typesContent = astToString(deduplicateUnionConstituents(ast));
+  // Every route is typed in `paths`, the parts `openapi-fetch` does without left out and the responses written with
+  // the helpers, so a request by its path is typed as fully as the one of a module client
+  const compact = compactPaths(
+    deduplicateUnionConstituents(ast),
+    schemaTitles(schemaObject),
+    options.comments !== false
+  );
+  let typesContent = `${astToString(compact.ast)}\n${compact.declarations}\n`;
   typesContent = extractSchemaTypes(typesContent, sharedTypes);
   typesContent = combineModuleTypes(typesContent, schemaObject, identity);
   typesContent = deduplicateExportedTypes(typesContent);
@@ -124,8 +128,7 @@ export async function generateTypes(
     resourceNames(schemaObject)
   );
   typesContent = nameErrorCodeEnum(typesContent);
-  typesContent = addRouteErrors(typesContent, routeErrors);
-  if (!options.comments) {
+  if (options.comments === false) {
     typesContent = removeComments(typesContent);
   }
   return rewriteEnumsAsObjects(typesContent, options.declaration);
@@ -875,110 +878,14 @@ function identityType(schema: OpenAPI3): string | undefined {
   return definition?.title;
 }
 
-/** The error codes of the routes left out of `paths`, by path and method. */
-type RouteErrors = Map<string, Map<string, string[]>>;
-
-/**
- * Removes the module and the resource routes from the paths of a schema, keeping the custom routes the client calls by
- * their path, and the paths holding one, whole. The shared responses no remaining route references are removed too.
- *
- * @param {OpenAPI3} schema - The OpenAPI schema, changed in place.
- * @return {RouteErrors} The error codes of the removed routes, which `RouteErrorCode` still types.
- */
-function pruneModulePaths(schema: OpenAPI3): RouteErrors {
-  const custom = new Set(collectSchemaRoutes(schema).custom.map((r) => r.path));
-  const errors: RouteErrors = new Map();
-  for (const [path, item] of Object.entries(schema.paths ?? {})) {
-    if (custom.has(path) || '$ref' in item) {
-      continue;
-    }
-    const methods = new Map<string, string[]>();
-    for (const [method, operation] of Object.entries(item)) {
-      if (['parameters', 'servers'].includes(method)) {
-        continue;
-      }
-      methods.set(method, operationErrorCodes(schema, operation));
-    }
-    errors.set(path, methods);
-    delete schema.paths![path];
-  }
-
-  const used = JSON.stringify(schema.paths ?? {});
-  for (const name of Object.keys(schema.components?.responses ?? {})) {
-    if (!used.includes(`"#/components/responses/${name}"`)) {
-      delete schema.components!.responses![name];
-    }
-  }
-  return errors;
-}
-
-/** The error codes the error responses of an operation narrow their problem details to. */
-function operationErrorCodes(schema: OpenAPI3, operation: any): string[] {
-  const codes = new Set<string>();
-  for (const [status, reference] of Object.entries<any>(
-    operation?.responses ?? {}
-  )) {
-    if (!/^[45]/.test(status)) {
-      continue;
-    }
-    const response = reference?.$ref
-      ? (schema.components?.responses as any)?.[reference.$ref.split('/').pop()]
-      : reference;
-    for (const media of Object.values<any>(response?.content ?? {})) {
-      for (const part of media?.schema?.allOf ?? []) {
-        const code = part?.properties?.code;
-        for (const value of code?.enum ?? []) {
-          codes.add(value);
-        }
-        for (const variant of code?.anyOf ?? []) {
-          if (typeof variant?.const === 'string') {
-            codes.add(variant.const);
-          }
-        }
-      }
-    }
-  }
-  return [...codes].sort();
-}
-
-/**
- * Adds the error codes of the routes left out of `paths` to it, each operation as `{ errors: ... }`, the sets of codes
- * the routes share declared once (`RouteErrors1`, ...), so `RouteErrorCode` and `isRouteError` type every route.
- *
- * @param {string} content - The generated types.
- * @param {RouteErrors} errors - The error codes of the removed routes.
- * @return {string} The types with the error codes of the removed routes.
- */
-function addRouteErrors(content: string, errors: RouteErrors): string {
-  if (!errors.size || !content.includes('export type paths = {')) {
-    return content;
-  }
-  const sets = new Map<string, string>();
-  const declarations: string[] = [];
-  const entries: string[] = [];
-  for (const [path, methods] of errors) {
-    const operations: string[] = [];
-    for (const [method, codes] of methods) {
-      const union = codes.length
-        ? codes.map((code) => `'${code}'`).join(' | ')
-        : 'never';
-      let name = sets.get(union);
-      if (!name && codes.length > 1) {
-        name = `RouteErrors${sets.size + 1}`;
-        sets.set(union, name);
-        declarations.push(`export type ${name} = ${union};`);
-      }
-      operations.push(`${method}: { errors: ${name ?? union} };`);
-    }
-    entries.push(`'${path}': { ${operations.join(' ')} };`);
-  }
-  return (
-    content.replace(
-      'export type paths = {',
-      'export type paths = routeErrors & {'
-    ) +
-    `\n/** The error codes of the module and the resource routes, by path and method. */\n` +
-    `export type routeErrors = {\n${entries.join('\n')}\n};\n\n${declarations.join('\n')}\n`
+/** The titles of the schemas, the names of the types generated for them. */
+function schemaTitles(schema: OpenAPI3): Set<string> {
+  return new Set(
+    Object.values<{ title?: string }>(
+      (schema.components?.schemas ?? {}) as Record<string, { title?: string }>
+    )
+      .map((definition) => definition?.title)
+      .filter((title): title is string => !!title)
   );
 }
 
@@ -988,7 +895,7 @@ function resourceNames(schema: OpenAPI3): string[] {
   return config?.resourcePaths?.map((rp) => rp.name) ?? [];
 }
 
-/** Removes the doc comments of the generated types, opt-in with the `comments` option. */
+/** Removes the doc comments of the generated types, when the `comments` option is false. */
 function removeComments(content: string): string {
   return content.replace(/^[ \t]*\/\*\*(?:(?!\*\/)[\s\S])*\*\/[ \t]*\n?/gm, '');
 }
