@@ -55,19 +55,16 @@ type ResponseErrorCode<R> = R extends {
 
 /**
  * The error codes a route of an API can respond with, read from the problem
- * details of its error responses, or the `errors` of a route the generated
- * `paths` keeps only the error codes of, i.e.
+ * details of its error responses, i.e.
  * `ClientRouteErrorCode<paths, 'get', '/api/posts/{id}'>`.
  */
 export type ClientRouteErrorCode<
   Paths,
   Method extends string,
   Path extends keyof Paths
-> = Paths[Path] extends { [K in Method]: { errors: infer C } }
-  ? Extract<C, string>
-  : Paths[Path] extends { [K in Method]: { responses: infer R } }
-    ? Extract<{ [S in keyof R]: ResponseErrorCode<R[S]> }[keyof R], string>
-    : never;
+> = Paths[Path] extends { [K in Method]: { responses: infer R } }
+  ? Extract<{ [S in keyof R]: ResponseErrorCode<R[S]> }[keyof R], string>
+  : never;
 
 /**
  * An error response of the API. The `code` identifies the error case, i.e.

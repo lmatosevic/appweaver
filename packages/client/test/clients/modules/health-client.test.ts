@@ -71,4 +71,45 @@ describe('health-client', () => {
       await expect(health.ready()).rejects.toThrow(ClientError);
     });
   });
+
+  describe('raw', () => {
+    test('resolves the status of an unavailable service as the data', async () => {
+      const body = { status: 'down', services: { database: 'down' } };
+      const stub = createStubClient({
+        error: body,
+        response: new Response(null, { status: 503 })
+      });
+      const health = new HealthClient<any>(stub.client, '/health');
+
+      const { data, error, response } = await health.raw.check();
+
+      expect(data).toEqual(body);
+      expect(error).toBeUndefined();
+      expect(response.status).toBe(503);
+    });
+
+    test('resolves the data of a ready server', async () => {
+      const stub = createStubClient({ data: { ready: true } });
+      const health = new HealthClient<any>(stub.client, '/health');
+
+      await expect(health.raw.ready()).resolves.toMatchObject({
+        data: { ready: true }
+      });
+    });
+
+    test('resolves any other error response without throwing', async () => {
+      const error = { status: 403, code: 'AUTH_FORBIDDEN' };
+      const stub = createStubClient({
+        error,
+        response: new Response(null, { status: 403 })
+      });
+      const health = new HealthClient<any>(stub.client, '/health');
+
+      const result = await health.raw.ready();
+
+      expect(result.error).toEqual(error);
+      expect(result.data).toBeUndefined();
+      expect(result.response.status).toBe(403);
+    });
+  });
 });

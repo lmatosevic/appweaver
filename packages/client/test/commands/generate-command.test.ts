@@ -27,6 +27,13 @@ describe('generate-command', () => {
       expect(cliConventionViolations(generate())).toEqual([]);
     });
 
+    test('declares --no-comments as a negation of the comments option', () => {
+      const option = generate().options.find((o) => o.long === '--no-comments');
+
+      expect(option?.negate).toBe(true);
+      expect(option?.attributeName()).toBe('comments');
+    });
+
     test('declares --no-types as a negation of the types option', () => {
       const option = generate().options.find((o) => o.long === '--no-types');
 
@@ -39,8 +46,7 @@ describe('generate-command', () => {
       ['--types-path', 'typesPath'],
       ['--client-name', 'clientName'],
       ['--types-only', 'typesOnly'],
-      ['--client-only', 'clientOnly'],
-      ['--comments', 'comments']
+      ['--client-only', 'clientOnly']
     ])('reads %s as the %s option', (flag, attribute) => {
       const option = generate().options.find((o) => o.long === flag);
 
@@ -105,12 +111,12 @@ describe('generate-command', () => {
         expect(count(first, 'export type paths')).toBe(1);
       });
 
-      test('keeps the comments of the schema with --comments', async () => {
-        await run('-o', path.join(dir, 'client.ts'), '--comments');
+      test('keeps the comments of the schema unless --no-comments', async () => {
+        await run('-o', path.join(dir, 'client.ts'));
         const types = (content: string) =>
           content.slice(content.indexOf('export type paths'));
         const commented = types(read('client.ts'));
-        await run('-o', path.join(dir, 'client.ts'));
+        await run('-o', path.join(dir, 'client.ts'), '--no-comments');
 
         expect(commented).toContain('/**');
         expect(types(read('client.ts'))).not.toContain('/**');

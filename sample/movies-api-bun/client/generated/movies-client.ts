@@ -134,7 +134,7 @@ export function isApiError(error: unknown): error is ApiError {
 }
 
 /**
- * The error codes a custom route of the API responds with, i.e. `RouteErrorCode<'post', '/api/reports'>`. Narrow a
+ * The error codes a route of the API responds with, i.e. `RouteErrorCode<'get', '/api/posts/{id}'>`. Narrow a
  * caught error to them with `client.isRouteError(error, method, path)`.
  */
 export type RouteErrorCode<

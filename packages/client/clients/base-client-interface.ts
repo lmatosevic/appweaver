@@ -9,9 +9,8 @@ export type ExtendedPaths<Paths> = Paths &
   Record<string, Record<HttpMethod, {}>>;
 
 /**
- * The paths of the routes a request is typed for, by method: the ones `Paths` declares the responses of. The routes
- * the generated `paths` keeps only the error codes of (the module and the resource routes) are left out, since the
- * module clients type their requests.
+ * The paths of the routes a request is typed for, by method: the ones `Paths` declares the responses of, every route
+ * of the generated `paths`, the module and the resource routes included.
  */
 export type RequestPaths<Paths extends {}, Method extends HttpMethod> = {
   [Path in keyof Paths]: Paths[Path] extends {

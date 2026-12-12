@@ -58,13 +58,17 @@ type ClientModules = {
   realtime?: RealtimeClient<RealtimeType>;
 };
 
+/** A module client without the operations the schema has no routes for, raw or not. */
 export type ClientResult<
   TClient,
   Interface,
   OmitFields extends readonly (keyof Interface)[]
 > = [OmitFields[number]] extends [never]
   ? TClient
-  : Omit<TClient, OmitFields[number]>;
+  : Omit<TClient, OmitFields[number] | 'raw'> &
+      (TClient extends { raw: infer Raw }
+        ? { readonly raw: Omit<Raw, OmitFields[number]> }
+        : {});
 
 export type ClientResultMethods<T, B extends boolean> = B extends true
   ? ObservableMethods<T>

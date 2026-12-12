@@ -1,4 +1,4 @@
-import { BaseModule, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { FileDataResponse } from '../responses';
 import { FILE_OPERATIONS } from '../../constants';
@@ -16,6 +16,17 @@ export class FilesClient extends BaseModule implements FilesInterface {
   }
 
   /**
+   * The same operations, each resolving to `{ data, error, response }` instead of its data, and not throwing for an
+   * error response. Use it to read the status or the headers of a response, or to handle an error inline.
+   *
+   * @example
+   * const { data, error, response } = await client.files.raw.public('avatars/1.png');
+   */
+  public get raw(): RawModuleClient<FilesClient, FilesInterface> {
+    return this.rawClient();
+  }
+
+  /**
    * Downloads a publicly accessible file by its path/name.
    *
    * @param {string} fileName - The path or name of the file to retrieve from the public storage.
@@ -26,23 +37,7 @@ export class FilesClient extends BaseModule implements FilesInterface {
     fileName: string,
     options: RequestOptions = {}
   ): Promise<FileDataResponse> {
-    const { error, response } = await this.sendRequestRaw(
-      'get',
-      `${this.basePath}/public/${fileName}`,
-      {
-        ...options,
-        parseAs: 'stream'
-      }
-    );
-
-    if (error) {
-      this.handleError(error, response, {
-        method: 'get',
-        path: `${this.basePath}/public/{*}`
-      });
-    }
-
-    return this.toFileResponse(response, fileName);
+    return this.download('public', fileName, options);
   }
 
   /**
@@ -56,19 +51,31 @@ export class FilesClient extends BaseModule implements FilesInterface {
     fileName: string,
     options: RequestOptions = {}
   ): Promise<FileDataResponse> {
+    return this.download('protected', fileName, options);
+  }
+
+  /** Downloads a file of the public or the protected storage, streaming its content. */
+  private async download(
+    storage: 'public' | 'protected',
+    fileName: string,
+    options: RequestOptions
+  ): Promise<any> {
     const { error, response } = await this.sendRequestRaw(
       'get',
-      `${this.basePath}/protected/${fileName}`,
-      {
-        ...options,
-        parseAs: 'stream'
-      }
+      `${this.basePath}/${storage}/${fileName}`,
+      { ...options, parseAs: 'stream' }
     );
+
+    if (this.rawResponses) {
+      return response.ok
+        ? { data: this.toFileResponse(response, fileName), response }
+        : { error, response };
+    }
 
     if (error) {
       this.handleError(error, response, {
         method: 'get',
-        path: `${this.basePath}/protected/{*}`
+        path: `${this.basePath}/${storage}/{*}`
       });
     }
 

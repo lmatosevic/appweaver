@@ -43,7 +43,9 @@ class TestClient extends FetchClient {
   >('/api/photos');
 }
 
-/** The paths of a generated client: a custom route declared whole, and a resource route keeping its error codes. */
+type Headers = { [name: string]: unknown };
+
+/** The paths of a generated client: a custom route, and a resource route written with the response helpers. */
 type TypedPaths = {
   '/api/reports': {
     get: {
@@ -53,7 +55,26 @@ type TypedPaths = {
       };
     };
   };
-  '/api/posts/{id}': { get: { errors: 'RESOURCE_NOT_FOUND' } };
+  '/api/posts/{id}': {
+    get: {
+      parameters: { path: { id: number } };
+      responses: {
+        200: {
+          headers: Headers;
+          content: { 'application/json': { id: number } };
+        };
+        404: {
+          headers: Headers;
+          content: {
+            'application/problem+json': {
+              status: number;
+              code: 'RESOURCE_NOT_FOUND';
+            };
+          };
+        };
+      };
+    };
+  };
 };
 
 class TypedClient extends FetchClient<TypedPaths> {}
@@ -533,24 +554,46 @@ describe('base-client', () => {
       expect(total).toBe(3);
     });
 
-    test('rejects the path of a route keeping only its error codes', async () => {
+    test('types the request and the response of a resource route', async () => {
       const requests: Request[] = [];
       const client = new TypedClient({
         baseUrl: 'https://api.test',
         fetch: async (input) => {
           requests.push(input as Request);
-          return jsonResponse({ id: 1 });
+          return new Response(
+            JSON.stringify({ status: 404, code: 'RESOURCE_NOT_FOUND' }),
+            {
+              status: 404,
+              headers: { 'Content-Type': 'application/problem+json' }
+            }
+          );
         }
       });
 
-      // @ts-expect-error The requests of a resource route are typed by its resource client
-      await client.sendRequest('get', '/api/posts/{id}');
-      // @ts-expect-error The requests of a resource route are typed by its resource client
-      await client.sendRequestRaw('get', '/api/posts/{id}');
+      const { data, error, response } = await client.sendRequestRaw(
+        'get',
+        '/api/posts/{id}',
+        { params: { path: { id: 7 } } }
+      );
+      const id: number | undefined = data?.id;
+      const code: 'RESOURCE_NOT_FOUND' | undefined = error?.code;
 
-      // The path is only left out of the types
-      expect(requests).toHaveLength(2);
-      expect(client.isRouteError(null, 'get', '/api/posts/{id}')).toBe(false);
+      expect(id).toBeUndefined();
+      expect(code).toBe('RESOURCE_NOT_FOUND');
+      expect(response.status).toBe(404);
+      expect(requests[0].url).toBe('https://api.test/api/posts/7');
+      await expect(
+        client.sendRequest('get', '/api/posts/{id}', {
+          params: { path: { id: 7 } }
+        })
+      ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+
+      // @ts-expect-error The path parameters of the route are required
+      await client.sendRequestRaw('get', '/api/posts/{id}');
+      await client.sendRequestRaw('get', '/api/posts/{id}', {
+        // @ts-expect-error The id of a post is a number
+        params: { path: { id: 'seven' } }
+      });
     });
   });
 

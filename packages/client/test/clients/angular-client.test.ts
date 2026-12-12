@@ -100,5 +100,19 @@ describe('angular-client', () => {
         atPeriodEnd: false
       });
     });
+
+    test('returns observables of the raw responses from the raw operations', async () => {
+      const { client, lastRequest } = createClient();
+
+      const result = await firstValueFrom(
+        client.payments.raw.resumeSubscription('s1')
+      );
+
+      expect(result.data).toEqual({ ok: true });
+      expect(result.response.status).toBe(200);
+      expect(new URL(lastRequest().url).pathname).toBe(
+        '/api/payment-subscriptions/s1/resume'
+      );
+    });
   });
 });

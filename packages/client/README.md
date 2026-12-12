@@ -39,7 +39,7 @@ weaver-client generate ./openapi.json --output-path ./src/generated/client.ts
 ```
 
 The command writes the client and its types into the one file (`client.ts`). `--types-path` writes the types into a
-file of their own, which the client re-exports, and `--comments` keeps the descriptions of the schema as doc comments.
+file of their own, which the client re-exports, and `--no-comments` leaves the descriptions of the schema, kept as doc comments by default, out of them.
 
 ```ts
 import { createClient } from './src/generated/client';
@@ -52,6 +52,11 @@ const client = createClient({
 const posts = await client.post.query({
   filter: { published: true },
   sort: '-createdAt'
+});
+
+// Any route by its path, resolving to the data, the typed error and the response
+const { data, error, response } = await client.sendRequestRaw('get', '/api/posts/{id}', {
+  params: { path: { id: 1 } }
 });
 ```
 
