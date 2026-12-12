@@ -5,7 +5,7 @@
 
 datasource db {
   provider   = "postgresql"
-  extensions = [postgis]
+  extensions = [postgis, timescaledb]
 }
 
 generator client {

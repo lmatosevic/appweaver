@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  configOverrides,
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
   RESOURCE_TYPE,
@@ -1351,6 +1352,75 @@ describe('generate-schema', () => {
       expect(schema).toMatch(/shapeMaxLat\s+Float\?/);
       expect(schema).toContain('@@index([locationMinLng, locationMinLat])');
       expect(schema).not.toContain('@@index([shapeMinLng, shapeMinLat])');
+    });
+
+    describe('declares the timescaledb extension', () => {
+      const spatial = { location: { type: 'point' } } as const;
+      const series = { speed: { type: 'float' } } as const;
+      const build = (
+        models: Record<string, ResourceModel>,
+        seriesTables = true,
+        storage: 'postgis' | 'database' = 'postgis'
+      ) =>
+        buildPrismaSchema(
+          models,
+          schemaPath,
+          clientPath,
+          seriesTables,
+          storage
+        );
+
+      beforeEach(() => {
+        databaseType = 'postgresql';
+        configOverrides.TIMESERIES_PROVIDER = 'timescale';
+      });
+
+      afterEach(() => {
+        delete configOverrides.TIMESERIES_PROVIDER;
+      });
+
+      test('beside the PostGIS one, for series on the timescale provider', () => {
+        expect(
+          build({
+            Store: model('Store', { spatial }),
+            Vehicle: model('Vehicle', { series })
+          })
+        ).toContain('  extensions = [postgis, timescaledb]');
+      });
+
+      test('not on another provider', () => {
+        configOverrides.TIMESERIES_PROVIDER = 'database';
+
+        expect(
+          build({ Vehicle: model('Vehicle', { spatial, series }) })
+        ).toContain('  extensions = [postgis]');
+      });
+
+      test('not without series tables in the schema', () => {
+        expect(build({ Store: model('Store', { spatial }) })).toContain(
+          '  extensions = [postgis]'
+        );
+        expect(
+          build({ Vehicle: model('Vehicle', { spatial, series }) }, false)
+        ).toContain('  extensions = [postgis]');
+        expect(
+          build({
+            Store: model('Store', { spatial }),
+            Vehicle: model('Vehicle', { series, generateSchema: false })
+          })
+        ).toContain('  extensions = [postgis]');
+      });
+
+      test('not without PostGIS, where Prisma ignores the extensions', () => {
+        const schema = build(
+          { Vehicle: model('Vehicle', { spatial, series }) },
+          true,
+          'database'
+        );
+
+        expect(schema).not.toContain('extensions');
+        expect(schema).not.toContain('postgresqlExtensions');
+      });
     });
 
     test('stores the GeoJSON of SQL Server in a string column', async () => {

@@ -8,6 +8,9 @@ CREATE TYPE "OrderStatus" AS ENUM ('Pending', 'Paid', 'Shipped', 'Delivered', 'C
 CREATE TYPE "ProductStatus" AS ENUM ('Draft', 'Active', 'Archived');
 
 -- CreateEnum
+CREATE TYPE "BlockchainEventStatus" AS ENUM ('received', 'processed', 'failed');
+
+-- CreateEnum
 CREATE TYPE "PaymentStatus" AS ENUM ('pending', 'requiresAction', 'processing', 'authorized', 'succeeded', 'failed', 'canceled');
 
 -- CreateEnum
@@ -125,6 +128,8 @@ CREATE TABLE "Order" (
     "trackingNumber" VARCHAR(100),
     "note" VARCHAR(500),
     "language" VARCHAR(8) NOT NULL DEFAULT 'en',
+    "usdcAmount" VARCHAR(40),
+    "usdcTransfer" VARCHAR(100),
     "customerId" INTEGER NOT NULL,
     "couponId" INTEGER,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -195,6 +200,40 @@ CREATE TABLE "User" (
 );
 
 -- CreateTable
+CREATE TABLE "BlockchainEvent" (
+    "id" UUID NOT NULL,
+    "network" VARCHAR(64) NOT NULL,
+    "listener" VARCHAR(255) NOT NULL,
+    "address" VARCHAR(128) NOT NULL,
+    "event" VARCHAR(255) NOT NULL,
+    "args" JSONB,
+    "blockNumber" BIGINT NOT NULL,
+    "blockHash" VARCHAR(128) NOT NULL,
+    "transactionHash" VARCHAR(128) NOT NULL,
+    "logIndex" INTEGER NOT NULL,
+    "status" "BlockchainEventStatus" NOT NULL DEFAULT 'received',
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "lastError" VARCHAR(2000),
+    "processedAt" TIMESTAMP(3),
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BlockchainEvent_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "BlockchainCursor" (
+    "id" UUID NOT NULL,
+    "network" VARCHAR(64) NOT NULL,
+    "listener" VARCHAR(255) NOT NULL,
+    "blockNumber" BIGINT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BlockchainCursor_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "ApiKey" (
     "id" SERIAL NOT NULL,
     "key" TEXT NOT NULL,
@@ -209,6 +248,20 @@ CREATE TABLE "ApiKey" (
     "createdById" INTEGER,
 
     CONSTRAINT "ApiKey_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ConnectedAccount" (
+    "id" SERIAL NOT NULL,
+    "provider" VARCHAR(255) NOT NULL,
+    "providerAccountId" VARCHAR(255) NOT NULL,
+    "scope" TEXT,
+    "lastLoginAt" TIMESTAMP(3) NOT NULL,
+    "userId" INTEGER NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ConnectedAccount_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -523,6 +576,9 @@ CREATE INDEX "OrderItem_createdById_idx" ON "OrderItem"("createdById");
 CREATE UNIQUE INDEX "Order_number_key" ON "Order"("number");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "Order_usdcTransfer_key" ON "Order"("usdcTransfer");
+
+-- CreateIndex
 CREATE INDEX "Order_customerId_createdAt_idx" ON "Order"("customerId", "createdAt" DESC);
 
 -- CreateIndex
@@ -571,6 +627,15 @@ CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 CREATE INDEX "User_createdById_idx" ON "User"("createdById");
 
 -- CreateIndex
+CREATE INDEX "BlockchainEvent_status_createdAt_idx" ON "BlockchainEvent"("status", "createdAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "BlockchainEvent_network_listener_transactionHash_logIndex_key" ON "BlockchainEvent"("network", "listener", "transactionHash", "logIndex");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "BlockchainCursor_network_listener_key" ON "BlockchainCursor"("network", "listener");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "ApiKey_keyHash_key" ON "ApiKey"("keyHash");
 
 -- CreateIndex
@@ -578,6 +643,12 @@ CREATE INDEX "ApiKey_userId_idx" ON "ApiKey"("userId");
 
 -- CreateIndex
 CREATE INDEX "ApiKey_createdById_idx" ON "ApiKey"("createdById");
+
+-- CreateIndex
+CREATE INDEX "ConnectedAccount_userId_idx" ON "ConnectedAccount"("userId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ConnectedAccount_provider_providerAccountId_key" ON "ConnectedAccount"("provider", "providerAccountId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "OneTimeToken_tokenHash_key" ON "OneTimeToken"("tokenHash");
@@ -755,6 +826,9 @@ ALTER TABLE "ApiKey" ADD CONSTRAINT "ApiKey_userId_fkey" FOREIGN KEY ("userId") 
 
 -- AddForeignKey
 ALTER TABLE "ApiKey" ADD CONSTRAINT "ApiKey_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ConnectedAccount" ADD CONSTRAINT "ConnectedAccount_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Role" ADD CONSTRAINT "Role_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;

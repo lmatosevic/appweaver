@@ -1,6 +1,9 @@
 -- CreateExtension
 CREATE EXTENSION IF NOT EXISTS "postgis";
 
+-- CreateExtension
+CREATE EXTENSION IF NOT EXISTS "timescaledb";
+
 -- CreateEnum
 CREATE TYPE "AlertType" AS ENUM ('GeofenceEnter', 'GeofenceExit', 'RestrictedZone', 'Speeding', 'OffRoute', 'StopArrival', 'LowFuel', 'SignalLost');
 

@@ -124,6 +124,19 @@ CREATE TABLE "WatchlistEntry" (
 );
 
 -- CreateTable
+CREATE TABLE "ConnectedAccount" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "provider" TEXT NOT NULL,
+    "providerAccountId" TEXT NOT NULL,
+    "scope" TEXT,
+    "lastLoginAt" DATETIME NOT NULL,
+    "userId" INTEGER NOT NULL,
+    "updatedAt" DATETIME NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "ConnectedAccount_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
 CREATE TABLE "OneTimeToken" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "tokenHash" TEXT NOT NULL,
@@ -303,6 +316,12 @@ CREATE INDEX "WatchlistEntry_createdById_idx" ON "WatchlistEntry"("createdById")
 
 -- CreateIndex
 CREATE UNIQUE INDEX "WatchlistEntry_userId_movieId_key" ON "WatchlistEntry"("userId", "movieId");
+
+-- CreateIndex
+CREATE INDEX "ConnectedAccount_userId_idx" ON "ConnectedAccount"("userId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "ConnectedAccount_provider_providerAccountId_key" ON "ConnectedAccount"("provider", "providerAccountId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "OneTimeToken_tokenHash_key" ON "OneTimeToken"("tokenHash");

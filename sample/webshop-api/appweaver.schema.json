@@ -3330,6 +3330,14 @@
               "type": "boolean",
               "default": true
             },
+            "clientTraceContext": {
+              "enum": [
+                "continue",
+                "link",
+                "ignore"
+              ],
+              "default": "continue"
+            },
             "serviceName": {
               "type": "string"
             },

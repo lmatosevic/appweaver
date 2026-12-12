@@ -43,6 +43,7 @@ import {
   uncapitalize,
   appConfig
 } from '@appweaver/common';
+import { timeseriesConfig } from '@appweaver/core/config';
 import { GeneratedDefaults, readGeneratedDefaults } from './generated-columns';
 import {
   expressionIndexes,
@@ -274,6 +275,17 @@ export function buildPrismaSchema(
       (model) =>
         model.config.generateSchema !== false && hasSpatialFields(model.config)
     );
+  // Declaring one extension makes Prisma compare them all, so the one the
+  // timescale provider creates outside of the migrations would be a drift
+  const timescale =
+    postgis &&
+    seriesTables &&
+    timeseriesConfig.PROVIDER === 'timescale' &&
+    Object.values(models).some(
+      (model) =>
+        model.config.generateSchema !== false && hasSeries(model.config)
+    );
+  const extensions = ['postgis', ...(timescale ? ['timescaledb'] : [])];
 
   // SQL Server keeps a single NULL in a unique constraint, so an optional
   // unique column is a partial unique index (see applySqlServerUniqueIndexes)
@@ -305,7 +317,10 @@ export function buildPrismaSchema(
     ``,
     `datasource db {`,
     ...(postgis
-      ? [`  provider   = "${dbType}"`, `  extensions = [postgis]`]
+      ? [
+          `  provider   = "${dbType}"`,
+          `  extensions = [${extensions.join(', ')}]`
+        ]
       : [`  provider = "${dbType}"`]),
     `}`,
     ``,

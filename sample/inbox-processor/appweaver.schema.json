@@ -2522,6 +2522,14 @@
               "type": "boolean",
               "default": true
             },
+            "clientTraceContext": {
+              "enum": [
+                "continue",
+                "link",
+                "ignore"
+              ],
+              "default": "continue"
+            },
             "http": {
               "type": "object",
               "properties": {
@@ -2590,6 +2598,10 @@
                   "default": true
                 },
                 "payments": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "blockchain": {
                   "type": "boolean",
                   "default": true
                 }

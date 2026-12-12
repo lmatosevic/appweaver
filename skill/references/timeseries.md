@@ -122,6 +122,11 @@ starting instances set them up once. Only what differs is changed, so a start wi
 DDL. `weaver migrate` sets them up too, after the migrations, as the user of `database.migrationUrl`. The buckets use
 `time_bucket`.
 
+With PostGIS [spatial](./spatial.md) fields in the project, the generated schema declares the `timescaledb` extension,
+so a migration creates it. Where the provider created it before a migration did, `weaver migration new` reports a drift:
+add a migration with `CREATE EXTENSION IF NOT EXISTS "timescaledb"` and record it with
+`prisma migrate resolve --applied <migration>`.
+
 ```json
 {
   "config": {

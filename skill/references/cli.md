@@ -240,8 +240,8 @@ module path, or `auto` with a module package of another store enabled. `weaver t
 provider of the `test` environment.
 
 A spatial field gets its GeoJSON and bounding box columns, and with the `postgis` provider of `spatial.provider` (the
-default on PostgreSQL) its PostGIS geometry column, a GiST index and the `postgis` extension of the datasource (see
-[spatial](./spatial.md)). The types use the geometry types of `@appweaver/common`, i.e. `GeoPoint`.
+default on PostgreSQL) its PostGIS geometry column, a GiST index and the `postgis` extension of the datasource, with
+`timescaledb` beside it for series on the `timescale` provider (see [spatial](./spatial.md)). The types use the geometry types of `@appweaver/common`, i.e. `GeoPoint`.
 
 The models come from the project and from the `resources` of the enabled modules (see [modules](./modules.md)). The
 framework models reach the schema only when the project uses them: `Role`, `Permission`, `ApiKey`, `OneTimeToken` and

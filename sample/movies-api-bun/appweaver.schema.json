@@ -3061,6 +3061,14 @@
               "type": "boolean",
               "default": true
             },
+            "clientTraceContext": {
+              "enum": [
+                "continue",
+                "link",
+                "ignore"
+              ],
+              "default": "continue"
+            },
             "http": {
               "type": "object",
               "properties": {

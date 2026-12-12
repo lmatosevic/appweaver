@@ -154,7 +154,10 @@ schema, so run `weaver generate` and create a migration after changing it.
 **PostGIS**: the generated schema declares the extension (`extensions = [postgis]`, with the `postgresqlExtensions`
 preview feature of Prisma), so the first migration runs `CREATE EXTENSION IF NOT EXISTS "postgis"`, which needs a
 server with PostGIS installed, i.e. the `postgis/postgis` Docker image (or `timescale/timescaledb-ha`, which has both
-TimescaleDB and PostGIS). The geometry column is written by the trigger `<table>_geo_sync` of its table, on an insert
+TimescaleDB and PostGIS). Declaring one extension makes Prisma compare them all with the migrations, so with `series`
+fields on the `timescale` provider the schema declares `timescaledb` too (`extensions = [postgis, timescaledb]`).
+
+The geometry column is written by the trigger `<table>_geo_sync` of its table, on an insert
 and on an update changing the GeoJSON, so a write with plain SQL keeps it in line too. `SpatialService` creates the
 trigger at startup when it is missing or the spatial fields of the model changed, and then writes the geometries missing,
 within `spatial.setupTimeout`. A start with the triggers in place changes nothing in the database. `weaver migrate`
