@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { compareVersions } from '@appweaver/common';
 import { runProcessOutput } from '../utils';
+import { findReplacedPackages } from './replaced-packages';
 import { isBunRuntime } from './upgrade-packages';
 
 /** The versions of the third-party packages an Appweaver release is built and scaffolded with. */
@@ -28,38 +29,64 @@ export type PackageUpdate = {
 export async function fetchScaffoldDependencies(
   version: string
 ): Promise<ScaffoldDependencies | null> {
-  const args = [`@appweaver/cli@${version}`, 'scaffoldDependencies', '--json'];
+  const scaffold = (await fetchReleaseField(
+    version,
+    'scaffoldDependencies'
+  )) as ScaffoldDependencies | null;
 
-  try {
-    const { code, stdout } = isBunRuntime()
-      ? await runProcessOutput('bun', ['info', ...args])
-      : await runProcessOutput('npm', ['view', ...args]);
-
-    if (code !== 0 || !stdout.trim()) {
-      return null;
-    }
-
-    // npm returns the field of every release matching the version in an array
-    const parsed = JSON.parse(stdout);
-    const scaffold = Array.isArray(parsed) ? parsed.at(-1) : parsed;
-
-    if (
-      typeof scaffold?.companion !== 'object' ||
-      typeof scaffold?.tooling !== 'object'
-    ) {
-      return null;
-    }
-
-    return scaffold;
-  } catch {
+  if (
+    typeof scaffold?.companion !== 'object' ||
+    typeof scaffold?.tooling !== 'object'
+  ) {
     return null;
   }
+
+  return scaffold;
+}
+
+/**
+ * Checks whether an upgrade moves every `@appweaver/*` package of the project to a later major version.
+ *
+ * @param {string[]} packages - The `@appweaver/*` packages to upgrade.
+ * @param {Record<string, string>} installed - The project's dependencies and devDependencies.
+ * @param {string} targetVersion - The version or dist-tag to upgrade to.
+ * @return {Promise<boolean>} `false` too when a package of the project is left out, or the registry could not be
+ * reached to resolve a dist-tag.
+ */
+export async function isMajorUpgrade(
+  packages: string[],
+  installed: Record<string, string>,
+  targetVersion: string
+): Promise<boolean> {
+  const declared = Object.keys(installed).filter((name) =>
+    name.startsWith('@appweaver/')
+  );
+  if (!declared.every((name) => packages.includes(name))) {
+    return false;
+  }
+
+  const version =
+    cleanVersion(targetVersion) ??
+    (await fetchReleaseField(targetVersion, 'version'));
+  const target = typeof version === 'string' && cleanVersion(version);
+  if (!target) {
+    return false;
+  }
+
+  for (const name of declared) {
+    const from =
+      (await loadInstalledVersion(name)) ?? cleanVersion(installed[name]);
+    if (from && majorOf(from) < majorOf(target)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
  * Selects the installed packages whose version is lower than the one in the scaffold dependencies. Packages missing
- * from the project are never added, and the ones not installed from the registry (e.g. `file:`, git, dist-tags) are
- * left as they are.
+ * from the project are never added, except a companion replacing a package the project has, and the ones not installed
+ * from the registry (e.g. `file:`, git, dist-tags) are left as they are.
  *
  * @param {ScaffoldDependencies} scaffold - The scaffold dependencies of the target release.
  * @param {Record<string, string>} installed - The project's dependencies and devDependencies.
@@ -93,6 +120,13 @@ export async function resolveScaffoldUpdates(
     }
   }
 
+  for (const { replacement } of findReplacedPackages(installed)) {
+    const to = versions[replacement];
+    if (to && !installed[replacement]) {
+      updates.push({ name: replacement, from: 'none', to });
+    }
+  }
+
   return updates;
 }
 
@@ -118,6 +152,34 @@ export async function loadInstalledVersion(
   } catch {
     return undefined;
   }
+}
+
+/** Reads a field of an `@appweaver/cli` release from the package registry, `null` when it has none. */
+async function fetchReleaseField(
+  version: string,
+  field: string
+): Promise<unknown> {
+  const args = [`@appweaver/cli@${version}`, field, '--json'];
+
+  try {
+    const { code, stdout } = isBunRuntime()
+      ? await runProcessOutput('bun', ['info', ...args])
+      : await runProcessOutput('npm', ['view', ...args]);
+
+    if (code !== 0 || !stdout.trim()) {
+      return null;
+    }
+
+    // npm returns the field of every release matching the version in an array
+    const parsed = JSON.parse(stdout);
+    return Array.isArray(parsed) ? parsed.at(-1) : parsed;
+  } catch {
+    return null;
+  }
+}
+
+function majorOf(version: string): number {
+  return Number(version.split('.')[0]);
 }
 
 /** Strips the range operators and the prerelease suffix of a version, or returns `undefined` for other specs. */

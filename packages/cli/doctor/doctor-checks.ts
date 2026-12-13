@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { glob, globSync } from 'glob';
 import type * as SkillPackage from '@appweaver/skill';
+import { findReplacedPackages } from '../upgrade/replaced-packages';
 
 /** The outcome of a check: `fail` exits `weaver doctor` with 1, `warn` only reports. */
 export type CheckStatus = 'pass' | 'warn' | 'fail';
@@ -48,7 +49,8 @@ export function checkRuntime(
 }
 
 /**
- * Checks that the `@appweaver/*` packages of the project are installed, all at the same version.
+ * Checks that the `@appweaver/*` packages of the project are installed, all at the same version, and that no package the
+ * framework replaced is left.
  *
  * @param {string} projectDir - The root directory of the project.
  * @return {CheckResult} The result.
@@ -65,10 +67,13 @@ export function checkPackages(projectDir: string): CheckResult {
     };
   }
 
-  const declared = Object.keys({
+  const dependencies = {
     ...manifest.dependencies,
     ...manifest.devDependencies
-  }).filter((pkg) => pkg.startsWith('@appweaver/'));
+  };
+  const declared = Object.keys(dependencies).filter((pkg) =>
+    pkg.startsWith('@appweaver/')
+  );
   const missing: string[] = [];
   const versions = new Map<string, string[]>();
   for (const pkg of declared) {
@@ -97,6 +102,15 @@ export function checkPackages(projectDir: string): CheckResult {
       status: 'warn',
       message: `The @appweaver packages differ in version: ${list}`,
       hint: 'Run weaver upgrade to bring them to one version'
+    };
+  }
+  const replaced = findReplacedPackages(dependencies);
+  if (declared.length > 0 && replaced.length > 0) {
+    return {
+      name,
+      status: 'warn',
+      message: `Replaced packages: ${replaced.map((pkg) => `${pkg.name} by ${pkg.replacement}`).join(', ')}`,
+      hint: `Install ${replaced.map((pkg) => pkg.replacement).join(', ')}, change the imports, then uninstall the replaced packages`
     };
   }
   const [version] = versions.keys();

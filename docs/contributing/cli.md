@@ -584,8 +584,14 @@ weaver upgrade [packages...] [options]
 
 The companion packages the project already has are bumped to the exact versions in the `scaffoldDependencies` of the
 target `@appweaver/cli` release (`npm view` / `bun info`), in the same install as the `@appweaver/*` packages so the
-peer ranges resolve together. Missing packages are never added and newer ones never downgraded. A failed lookup falls
-back to upgrading only the `@appweaver/*` packages.
+peer ranges resolve together. Missing packages are never added and newer ones never downgraded, except the replacement
+of a package in `REPLACED_PACKAGES` of `upgrade/replaced-packages.ts` (`typebox` for `@sinclair/typebox`), which
+`checkPackages` of `weaver doctor` reports too. A failed lookup falls back to upgrading only the `@appweaver/*` packages.
+
+npm refuses to move packages requiring each other as peers to a later major version, since the installed ones require
+the old one. When every `@appweaver/*` package of the project is upgraded to a later major (`isMajorUpgrade`),
+`upgradePackages` installs them with `--legacy-peer-deps`, then runs a plain `npm install`, which fails on a conflict of
+the new versions.
 
 ---
 

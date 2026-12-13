@@ -77,6 +77,53 @@ describe('upgrade-packages', () => {
       );
     });
 
+    describe('to a later major version', () => {
+      const upgrade = (force = false) =>
+        upgradePackages(
+          { '@appweaver/core': '4.0.0' },
+          force,
+          true,
+          '/projects/app',
+          true
+        );
+      const options = { quiet: true, cwd: '/projects/app' };
+      const install = [
+        'npm',
+        ['install', '@appweaver/core@4.0.0', '--legacy-peer-deps'],
+        options
+      ];
+
+      test('installs past the installed peers, then checks the new ones', async () => {
+        await expect(upgrade()).resolves.toBe(0);
+
+        expect(runProcess.mock.calls).toEqual([
+          install,
+          ['npm', ['install'], options]
+        ]);
+      });
+
+      test('does not check the peers when the installation fails or is forced', async () => {
+        await upgrade(true);
+        expect(runProcess.mock.calls).toEqual([install]);
+
+        runProcess.mockClear();
+        runProcess.mockResolvedValue(1);
+        await expect(upgrade()).resolves.toBe(1);
+        expect(runProcess.mock.calls).toEqual([install]);
+      });
+
+      test('fails on a conflict of the new versions', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation();
+        runProcess.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+
+        await expect(upgrade()).resolves.toBe(1);
+        expect(error).toHaveBeenCalledWith(
+          expect.stringContaining('Run npm install to see the conflicts')
+        );
+        error.mockRestore();
+      });
+    });
+
     test('passes the quiet flag through to the process', async () => {
       await upgradePackages({ '@appweaver/core': '1.2.3' }, false, false);
 

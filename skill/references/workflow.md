@@ -106,8 +106,9 @@ After the install, `weaver upgrade` runs `weaver skill sync`, which copies the s
 dev dependency into `skills/appweaver/` of every agent directory (`.claude`, `.agents`, `.github`, …); run it alone after
 installing the package by hand. Besides the `@appweaver/*` packages, `weaver upgrade` bumps the companion packages the project already has (Prisma
 and its adapters, TypeBox, TypeScript) to the exact versions the target release is built with. It never adds missing
-packages or downgrades newer ones. The libraries of the drivers (BullMQ, Cron, Handlebars, IoRedis, Nodemailer, Sharp)
-come with their `@appweaver/*` driver packages. Run `weaver generate` afterwards when Prisma is upgraded.
+packages (except `typebox`, when the project still has the `@sinclair/typebox` it replaces) or downgrades newer ones. An
+upgrade to a later major version needs no `--force`. The libraries of the drivers (BullMQ, Cron, Handlebars, IoRedis,
+Nodemailer, Sharp) come with their `@appweaver/*` driver packages. Run `weaver generate` afterwards when Prisma is upgraded.
 
 ## Managing modules
 

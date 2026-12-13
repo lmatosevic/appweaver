@@ -1,8 +1,10 @@
 import { Command } from 'commander';
 import { compareVersions } from '@appweaver/common';
 import { loadLocalPackageJson } from '../utils';
+import { findReplacedPackages } from './replaced-packages';
 import {
   fetchScaffoldDependencies,
+  isMajorUpgrade,
   loadInstalledVersion,
   PackageUpdate,
   resolveScaffoldUpdates
@@ -158,7 +160,12 @@ export function upgradeCommand(program: Command): void {
         Object.fromEntries(updates.map(({ name, to }) => [name, to])),
         force,
         quiet,
-        projectDir
+        projectDir,
+        await isMajorUpgrade(
+          appweaverPackages,
+          installedPackages,
+          targetVersion
+        )
       );
 
       if (status === 0) {
@@ -172,6 +179,17 @@ export function upgradeCommand(program: Command): void {
           console.log(
             '\nPrisma was upgraded, run `weaver generate` to regenerate the Prisma client.'
           );
+        }
+
+        const upgraded = new Set(updates.map(({ name }) => name));
+        for (const { name, replacement } of findReplacedPackages(
+          installedPackages
+        )) {
+          if (upgraded.has(replacement) || installedPackages[replacement]) {
+            console.log(
+              `\n${replacement} replaces ${name}: change the imports to ${replacement}, then uninstall ${name}.`
+            );
+          }
         }
       } else {
         console.error(
