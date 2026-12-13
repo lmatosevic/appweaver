@@ -19,6 +19,8 @@ permissions:
   # Comments on the issues and the pull requests of the release
   issues: write
   pull-requests: write
+  # Publishes to npm as a trusted publisher (OIDC), with provenance
+  id-token: write
 
 defaults:
   run:
