@@ -724,11 +724,12 @@ table and the `tenantId` columns.
 
 ### Which models belong to a tenant
 
-| Model                                          | Belongs to a tenant                                   |
-| ---------------------------------------------- | ----------------------------------------------------- |
-| A model of the application, the auth model too | Yes, unless it sets `tenant: false`                   |
-| `AuditLog`, `AuditChange`                      | Yes                                                   |
-| Every other model of the framework or a module | No, unless it or an `extendModel` sets `tenant: true` |
+| Model                                          | Belongs to a tenant                                            |
+| ---------------------------------------------- | -------------------------------------------------------------- |
+| The auth model                                 | Yes, unless it sets `tenant: false`                            |
+| Another model of the application               | Yes, unless it sets `tenant: false` (`tenancy.scopeByDefault`) |
+| `AuditLog`, `AuditChange`                      | Yes                                                            |
+| Every other model of the framework or a module | No, unless it or an `extendModel` sets `tenant: true`          |
 
 ```ts
 // Shared by every tenant: a lookup table
@@ -736,6 +737,19 @@ export default createModel({
   name: 'Country',
   tenant: false,
   scalars: { name: { type: 'string' } }
+});
+```
+
+With `tenancy.scopeByDefault` set to `false` (`TENANCY_SCOPE_BY_DEFAULT=false`) the default of the application models
+is reversed: only the auth model and the models setting `tenant: true` belong to a tenant, every other one is shared.
+It lets an existing project move its models to the tenants one by one, each with its own migration:
+
+```ts
+// tenancy.scopeByDefault: false
+export default createModel({
+  name: 'Invoice',
+  tenant: true,
+  scalars: { number: { type: 'string' } }
 });
 ```
 
@@ -791,7 +805,9 @@ export default createAuthService({
 });
 
 // Moving a record to another tenant
-await withoutPolicies(() => injectService('User').update(user.id, { tenantId: acme.id }));
+await withoutPolicies(() =>
+  injectService('User').update(user.id, { tenantId: acme.id })
+);
 ```
 
 A user moved to another tenant reads it from their next request on, with the tokens they have.

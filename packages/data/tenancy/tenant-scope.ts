@@ -1,6 +1,7 @@
 import {
   capitalize,
   RelationField,
+  RESOURCE_AUTH,
   RESOURCE_MODEL_EXTEND,
   ResourceId,
   ResourceModel,
@@ -61,7 +62,8 @@ export function hasTenant(
 
 /**
  * Marks the models of the application as belonging to a tenant with the tenancy on, unless a model says itself
- * whether it does (`tenant`). The models of the modules belong to one only when marked.
+ * whether it does (`tenant`). With `tenancy.scopeByDefault` off only the auth model is marked: the tenant of a
+ * request is the one of its user. The models of the modules belong to one only when marked.
  *
  * @param {ResourceModel[]} models - The models of the application.
  */
@@ -70,7 +72,10 @@ export function markTenantModels(models: ResourceModel[]): void {
     return;
   }
   for (const model of models) {
-    if (model.config.tenant === undefined) {
+    if (
+      model.config.tenant === undefined &&
+      (tenancyConfig.SCOPE_BY_DEFAULT || model[RESOURCE_AUTH])
+    ) {
       model[RESOURCE_MODEL_EXTEND]?.((base) => ({ ...base, tenant: true }));
     }
   }

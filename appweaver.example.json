@@ -377,7 +377,8 @@
       }
     },
     "tenancy": {
-      "enabled": false
+      "enabled": false,
+      "scopeByDefault": true
     },
     "memory": {
       "maxSize": "100M",

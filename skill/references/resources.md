@@ -56,7 +56,7 @@ function createModel(
 | `index`            | string[] \| string[][]         | no       | -                     | Database index definitions (`-field` desc, `+field` asc).                                                                            |
 | `unique`           | string[] \| string[][]         | no       | -                     | Composite unique constraints, in the same shape as `index`.                                                                          |
 | `softDelete`       | boolean \| `{ purgeAfter }`    | no       | `false`               | Mark deleted records instead of removing them, `purgeAfter` (a duration) removing them once deleted for it.                          |
-| `tenant`           | boolean                        | no       | -                     | With `tenancy.enabled`: `false` shares the model between the tenants ([security.md](./security.md#multitenancy)).                    |
+| `tenant`           | boolean                        | no       | -                     | With `tenancy.enabled`: whether its records belong to a tenant ([security.md](./security.md#multitenancy)).                          |
 
 The spatial fields are described in [spatial.md](./spatial.md#declaring-spatial-fields), the `series` fields and
 `seriesOptions` in [timeseries.md](./timeseries.md#declaring-series-fields).

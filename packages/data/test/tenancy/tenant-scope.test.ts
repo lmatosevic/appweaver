@@ -1,4 +1,8 @@
-import { configOverrides, RESOURCE_MODEL_EXTEND } from '@appweaver/common';
+import {
+  configOverrides,
+  RESOURCE_AUTH,
+  RESOURCE_MODEL_EXTEND
+} from '@appweaver/common';
 import { runAs, runAsSystem, withoutPolicies } from '@appweaver/core';
 import {
   linkModels,
@@ -41,6 +45,7 @@ describe('tenant-scope', () => {
 
   afterEach(() => {
     delete configOverrides.TENANCY_ENABLED;
+    delete configOverrides.TENANCY_SCOPE_BY_DEFAULT;
   });
 
   afterAll(() => {
@@ -101,6 +106,28 @@ describe('tenant-scope', () => {
       expect(country.config.relations?.tenant).toBe(TENANT_RELATION);
       expect(shared.config.tenant).toBe(false);
       expect(shared.config.relations?.tenant).toBeUndefined();
+    });
+
+    test('marks only the auth model with the default off', () => {
+      configOverrides.TENANCY_SCOPE_BY_DEFAULT = false;
+      const country = createModel(
+        { name: 'Country', scalars: { name: { type: 'string' } } },
+        { override: true }
+      );
+      const user = createModel({ name: 'User' });
+      user[RESOURCE_AUTH] = true;
+      const shared = createModel({ name: 'Admin', tenant: false });
+      shared[RESOURCE_AUTH] = true;
+      const scoped = createModel({ name: 'Invoice', tenant: true });
+
+      markTenantModels([country, user, shared, scoped]);
+
+      expect(country.config.tenant).toBeUndefined();
+      expect(country.config.relations?.tenant).toBeUndefined();
+      expect(user.config.tenant).toBe(true);
+      expect(user.config.relations?.tenant).toBe(TENANT_RELATION);
+      expect(shared.config.tenant).toBe(false);
+      expect(scoped.config.relations?.tenant).toBe(TENANT_RELATION);
     });
 
     test('skips a model that cannot be extended', () => {

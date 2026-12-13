@@ -2597,6 +2597,10 @@
             "enabled": {
               "type": "boolean",
               "default": false
+            },
+            "scopeByDefault": {
+              "type": "boolean",
+              "default": true
             }
           }
         },
