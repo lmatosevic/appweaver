@@ -10,7 +10,8 @@ Two parts, on purpose:
   only. It records nothing, at no cost, until an SDK is registered, and reaches _any_ registered SDK.
 - **SDK** — `@appweaver/opentelemetry`, enabled by installing it (`weaver module add telemetry`, or
   `npm install @appweaver/opentelemetry`). It reads the `telemetry` config, exports over OTLP (HTTP), and is flushed
-  and stopped with the application.
+  and stopped with the application, last (`onTerminate`), so the spans and logs of the jobs the queue drivers finish
+  while stopping are exported.
 
 There is no telemetry contract and no provider per vendor: OTLP is the standard every backend ingests, see
 [Backends](#backends).
@@ -77,11 +78,11 @@ which the HTTP server reads, and the `traceparent` of a realtime `action` messag
 
 `telemetry.clientTraceContext` tells what the trace context of a client does:
 
-| Value      | The span of the request or the action                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------- |
-| `continue` | Continues the trace of the client, with its sampling decision and its baggage. The default                    |
-| `link`     | Starts a trace of its own, sampled by `telemetry.traces.sampleRatio`, with a span link to the client's span   |
-| `ignore`   | Starts a trace of its own, the context of the client is not read                                              |
+| Value      | The span of the request or the action                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `continue` | Continues the trace of the client, with its sampling decision and its baggage. The default                  |
+| `link`     | Starts a trace of its own, sampled by `telemetry.traces.sampleRatio`, with a span link to the client's span |
+| `ignore`   | Starts a trace of its own, the context of the client is not read                                            |
 
 Set `link` or `ignore` on an API open to clients that are not trusted: with `continue` a client decides which
 requests are sampled, and its `baggage` header travels to the services the application calls.
@@ -119,7 +120,9 @@ The `log` config is untouched, telemetry adds two things to the logs:
   `trace_id`, `span_id` and `trace_flags`, on the console and in the log file, with or without the SDK module.
 - **Export** (`telemetry.logs.enabled`, off by default): the records of every logger are also sent over OTLP, from
   `telemetry.logs.level` up, with the logger name as `appweaver.logger`, the error as `exception.*` and the trace of
-  their span. The level never lowers what a logger writes (`log.level`, `log.levels`).
+  their span. The level never lowers what a logger writes (`log.level`, `log.levels`). The records arrive with the
+  fields named like a secret redacted by the logger, at any depth (see [logging](./logging.md#redacted-values)), and
+  the export redacts them again, the attributes of an object included.
 
 ## Custom spans and metrics
 

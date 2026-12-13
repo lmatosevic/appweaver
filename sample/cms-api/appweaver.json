@@ -142,6 +142,28 @@
       },
       "sms": {
         "provider": "json"
+      },
+      "security": {
+        "recaptcha": {
+          "secret": "test-recaptcha-secret"
+        },
+        "oauth2": {
+          "google": {
+            "clientId": "test-client-id",
+            "clientSecret": "test-client-secret"
+          },
+          "facebook": {
+            "clientId": "test-client-id",
+            "clientSecret": "test-client-secret"
+          }
+        },
+        "account": {
+          "twoFactor": {
+            "totp": {
+              "encryptionKey": "test-totp-encryption-key"
+            }
+          }
+        }
       }
     }
   }

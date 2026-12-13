@@ -11,8 +11,8 @@ export const aiEndpointSchema = Type.Object({
   baseUrl: Type.Optional(Type.String()),
   /** The API key. Default: the environment variable of the preset, i.e. `OPENROUTER_API_KEY`. */
   apiKey: Type.Optional(Type.String({ secret: true })),
-  /** Headers sent with every request, as `Name: value` strings. */
-  headers: Type.Optional(Type.Array(Type.String())),
+  /** Headers sent with every request, as `Name: value` strings, secret as they usually carry a credential. */
+  headers: Type.Optional(Type.Array(Type.String(), { secret: true })),
   /** The capabilities of its models (`tools`, `json`, `json-schema`, `images`, `files`, `reasoning`, `embeddings`).
    * Default: the ones of the preset. */
   capabilities: Type.Optional(Type.Array(Type.String())),

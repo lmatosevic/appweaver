@@ -739,11 +739,6 @@ export type LeaveRequestUpdate = {
   startDate?: Date;
   endDate?: Date;
   reason?: string | null;
-  employee?:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type LeaveRequestReplace = {
@@ -751,11 +746,6 @@ export type LeaveRequestReplace = {
   startDate: Date;
   endDate: Date;
   reason?: string | null;
-  employee?:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type LeaveRequestRelationCreate = {

@@ -269,6 +269,22 @@ describe('audit-hooks', () => {
     });
   });
 
+  test('records the query with its secrets redacted', async () => {
+    await createServer();
+
+    await server.inject({
+      method: 'PATCH',
+      url: '/api/posts/1?token=abc&code=def&draft=true',
+      payload: { title: 'Second' }
+    });
+
+    expect((await written('AuditLog'))[0].query).toEqual({
+      token: '[Redacted]',
+      code: '[Redacted]',
+      draft: 'true'
+    });
+  });
+
   test('takes the category and the action from the audit option of the route', async () => {
     await createServer();
 

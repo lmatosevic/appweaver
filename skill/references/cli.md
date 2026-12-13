@@ -101,8 +101,11 @@ STORAGE_PROVIDER     default   "auto"
 The source is `override` (`configOverrides` of a test), `env` (the environment and the `.env` files), `json` (the
 `appweaver*.json` files) or `default` (the schema default), the one `configSource(key)` of `@appweaver/common` returns.
 A value is hidden when its key ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or
-its schema has the `secret: true` option. The errors of the invalid sections are printed after the table, with exit
-code 1. `--json` prints `{ environment, keys: [{ key, value, source }], errors }`.
+its schema has the `secret: true` option, and so is the property of a record entry (an AI endpoint's `apiKey`). In the
+other values (and the strings of an array), the password of a URL (`postgresql://app:********@db/shop`), a URL parameter
+with such a name (`password=`, `?api_key=`) and a `Name: value` header carrying credentials (`Authorization`, `Cookie`,
+`x-api-key`) are hidden. The errors of the invalid sections are printed after the table, with exit code 1. `--json`
+prints `{ environment, keys: [{ key, value, source }], errors }`.
 
 ### `weaver config check`
 
@@ -247,6 +250,12 @@ The models come from the project and from the `resources` of the enabled modules
 framework models reach the schema only when the project uses them: `Role`, `Permission`, `ApiKey`, `OneTimeToken` and
 `ConnectedAccount` with an auth model, `File` when a model declares `files`, and `Seeder` when the seeders directory
 exists (or an enabled module declares `seeders`). `--no-prune` keeps all of them.
+
+A model file that fails to load (a syntax error, an error thrown on import, a model defined twice) fails the command
+with exit code 1, naming the file, and a relation to a model that is not defined fails it with exit code 2, both
+before the types or the schema are written: a model left out would be dropped from the schema, and its table by the
+next migration. `weaver migration new` (even with `--create-only`) and `weaver migration check` (exit code 2) refuse
+to run on such a model file too.
 
 The registry belongs to the application: in a module package (`appweaver.module` in its `package.json`) `weaver
 generate` never writes it, and in an application it leaves out, with a warning, the models of a module package whose
@@ -453,6 +462,7 @@ Next steps:
 | ------------ | -------------------------------------------------------------------------------------------- |
 | `data`       | The migration of the table of the seeders                                                    |
 | `web`        | The migration of the `User` model and the auth data model, then the seeders (`npm run seed`) |
+| `mailer`     | The sender and the SMTP server of production, the emails logged in dev and test (`json`)    |
 | `payments`   | The migration of the models of the payments, and the Stripe keys to set in `.env`            |
 | `blockchain` | With `data`, the migration of the transactions and events, and the keys to set in `.env`     |
 | `timeseries` | A migration once a model declares `series` fields, each getting its `<Model>Series` table    |
@@ -683,7 +693,9 @@ Requires `NODE_ENV=test`.
 | `--verbose`                   | Print verbose output                  | `false`                                         |
 
 Aborts unless the storage, schema and client paths all resolve inside `--temp-dir`, so a misconfigured test run cannot
-touch the development database or uploads. It resets the test database (`prisma migrate reset --force`) before the
+touch the development database or uploads. The models are loaded before the temporary directory is removed: a model
+file failing to load exits with code 1 and an undefined relation with code 2, like `weaver generate`, leaving the test
+data of the last setup in place. It resets the test database (`prisma migrate reset --force`) before the
 initial migration, since a PostgreSQL or MySQL test database keeps the tables and migrations of the last run.
 
 ### `weaver test reset`

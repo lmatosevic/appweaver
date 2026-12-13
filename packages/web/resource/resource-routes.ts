@@ -443,7 +443,7 @@ function registerResourceRoutes(
         attachValidation: true // Disable validation because of a multipart body.
       },
       async (request, reply) => {
-        const resource = await service.find(request.params.id);
+        const resource = await writableResource(service, request.params.id);
 
         const parts = request.parts({ limits: { fileSize: maxSize } });
 
@@ -473,7 +473,7 @@ function registerResourceRoutes(
         config: fileDeleteConfig
       },
       async (request, reply) => {
-        const resource = await service.find(request.params.id);
+        const resource = await writableResource(service, request.params.id);
 
         const files = await inject(FileService).deleteFiles(
           request.body,
@@ -535,7 +535,7 @@ function registerResourceRoutes(
         config: fileVersionDeleteConfig
       },
       async (request, reply) => {
-        const resource = await service.find(request.params.id);
+        const resource = await writableResource(service, request.params.id);
 
         const versions = await inject(FileService).deleteVersions(
           request.body,
@@ -673,6 +673,18 @@ function sendVersioned(reply: FastifyReply, resource: unknown): FastifyReply {
     void reply.header('etag', tag);
   }
   return reply.send(resource);
+}
+
+/**
+ * Finds the resource whose files a request writes, under the restrictions and the access check of an update, so a
+ * user reading a resource only cannot change its files.
+ */
+function writableResource(
+  service: { find(id: ResourceId): Promise<any> },
+  id: ResourceId
+): Promise<any> {
+  const writable = service as { findForUpdate?(id: ResourceId): Promise<any> };
+  return writable.findForUpdate ? writable.findForUpdate(id) : service.find(id);
 }
 
 /** A service whose calls run through a view (`runInView`), the service itself without one. */

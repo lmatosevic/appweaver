@@ -8,7 +8,7 @@ jest.mock('ioredis', () => {
   };
 });
 
-import { configOverrides } from '@appweaver/common';
+import { configOverrides, ErrorCode } from '@appweaver/common';
 import { RedisPubSub } from '../redis-pubsub';
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -23,6 +23,31 @@ describe('RedisPubSub', () => {
   afterEach(async () => {
     await pubsub.onDestroy();
     delete configOverrides.PUBSUB_REDIS_CHANNEL_PREFIX;
+    delete configOverrides.MEMORY_REDIS_URL;
+  });
+
+  test('connects to the server of the memory URL', async () => {
+    configOverrides.MEMORY_REDIS_URL = 'redis://:pa/ss@cache:6380/3';
+    const other = new RedisPubSub();
+
+    await other.publish('orders', 1);
+
+    expect((other as any)._publisher.options).toMatchObject({
+      password: 'pa/ss',
+      host: 'cache',
+      port: 6380,
+      db: 3,
+      connectionName: 'appweaver-publisher'
+    });
+    await other.onDestroy();
+  });
+
+  test('refuses a memory URL it cannot read', () => {
+    configOverrides.MEMORY_REDIS_URL = 'redis://:50%off@cache';
+
+    expect(() => new RedisPubSub()).toThrow(
+      expect.objectContaining({ code: ErrorCode.ConfigurationInvalid })
+    );
   });
 
   test('publishes to the prefixed Redis channel', async () => {
@@ -63,6 +88,53 @@ describe('RedisPubSub', () => {
     expect(unsubscribe).not.toHaveBeenCalled();
     await pubsub.unsubscribe(second);
     expect(unsubscribe).toHaveBeenCalledWith('appweaver:orders');
+  });
+
+  test('resolves every subscription of a channel once Redis confirms it', async () => {
+    const subscriber = (pubsub as any).subscriber();
+    let confirm!: () => void;
+    jest
+      .spyOn(subscriber, 'subscribe')
+      .mockReturnValueOnce(new Promise<void>((resolve) => (confirm = resolve)));
+    const resolved: string[] = [];
+
+    const first = pubsub
+      .subscribe('orders', () => undefined)
+      .then(() => resolved.push('first'));
+    const second = pubsub
+      .subscribe('orders', () => undefined)
+      .then(() => resolved.push('second'));
+    await wait();
+    expect(resolved).toEqual([]);
+
+    confirm();
+    await Promise.all([first, second]);
+    expect(resolved).toEqual(['first', 'second']);
+    expect(subscriber.subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('subscribes again after a failed subscription', async () => {
+    const subscriber = (pubsub as any).subscriber();
+    const subscribe = jest
+      .spyOn(subscriber, 'subscribe')
+      .mockRejectedValueOnce(new Error('down'));
+    const messages: unknown[] = [];
+
+    await expect(
+      pubsub.subscribe('orders', () => messages.push('failed'))
+    ).rejects.toThrow('down');
+    await pubsub.subscribe('orders', (message) => messages.push(message));
+    await pubsub.publish('orders', 1);
+    await wait();
+
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(messages).toEqual([1]);
+  });
+
+  test('fails a publish after one reconnection attempt', async () => {
+    await pubsub.publish('orders', 1);
+
+    expect((pubsub as any)._publisher.options.maxRetriesPerRequest).toBe(1);
   });
 
   test('disconnects a client failing to quit', async () => {

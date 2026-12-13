@@ -253,7 +253,7 @@ export function makeHash<T extends Readable | Buffer | string>(
     | 'sha3-512'
     | 'blake2s256'
     | 'blake2s512'
-    | 'md' = 'sha256',
+    | 'md5' = 'sha256',
   encoding: 'base64' | 'base64url' | 'hex' | 'binary' = 'hex'
 ): T extends Readable ? Promise<string> : string {
   const hash = createHash(algorithm);
@@ -459,17 +459,12 @@ export function replacePatternVariables(
     hash: generateToken('bytes', 32)
   };
 
-  let name = pattern;
+  const values: Record<string, unknown> = { ...variables, ...extraVariables };
 
-  for (const [key, value] of Object.entries({
-    ...variables,
-    ...extraVariables
-  })) {
-    const regex = new RegExp(`{${key}}`, 'g');
-    name = name.replace(regex, `${value}`);
-  }
-
-  return name;
+  // In one pass, so a value is inserted as it is: neither its `$&` nor a `{name}` it holds is replaced in turn
+  return pattern.replace(/\{([^{}]+)\}/g, (match, key: string) =>
+    Object.hasOwn(values, key) ? `${values[key]}` : match
+  );
 }
 
 /**

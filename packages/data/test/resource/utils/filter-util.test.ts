@@ -493,6 +493,46 @@ describe('filter-util', () => {
       );
     });
 
+    test('allows the levels and positions of the geometry of a spatial operator', () => {
+      configOverrides.SPATIAL_MAX_VERTICES = 6;
+      const ring = [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [0, 0]
+      ];
+      try {
+        expect(
+          check({
+            area: { _within: { type: 'Polygon', coordinates: [ring] } }
+          })
+        ).not.toThrow();
+        expect(
+          check({
+            path: {
+              _intersects: {
+                type: 'GeometryCollection',
+                geometries: [{ type: 'MultiPolygon', coordinates: [[ring]] }]
+              }
+            }
+          })
+        ).not.toThrow();
+        expect(
+          check({
+            area: {
+              _within: { type: 'Polygon', coordinates: [[...ring, ...ring]] }
+            }
+          })
+        ).toThrow(tooComplex('listValues', 6));
+        expect(
+          check({ area: { _within: { coordinates: [[[[[[[[0]]]]]]]] } } })
+        ).toThrow(tooComplex('depth', 9));
+      } finally {
+        delete configOverrides.SPATIAL_MAX_VERTICES;
+      }
+    });
+
     test('names the limit in its message', () => {
       expect(check({ id: [1, 2, 3, 4, 5] })).toThrow(
         'The Post filter holds a list of more than 4 values'

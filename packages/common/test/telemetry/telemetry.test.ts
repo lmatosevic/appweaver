@@ -179,6 +179,24 @@ describe('telemetry', () => {
       expect(spanErrorType(null)).toBe('Error');
       expect(spanErrorType({ name: 'Custom' })).toBe('Custom');
     });
+
+    test('keeps the error of a thrown value that has no text of its own', () => {
+      telemetry = recordTelemetry();
+      const thrown = Object.create(null);
+
+      let caught: unknown;
+      try {
+        withSpan('bare', {}, () => {
+          throw thrown;
+        });
+      } catch (e) {
+        caught = e;
+      }
+
+      expect(caught).toBe(thrown);
+      expect(telemetry.span('bare').status.message).toBeUndefined();
+      expect(telemetry.span('bare').attributes['error.type']).toBe('Error');
+    });
   });
 
   describe('startSpan', () => {

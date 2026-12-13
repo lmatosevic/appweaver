@@ -1,6 +1,10 @@
 jest.mock('../sdk', () => ({ startTelemetry: jest.fn() }));
 
-import { configOverrides } from '@appweaver/common';
+import {
+  configOverrides,
+  isLifecycleDestroy,
+  isLifecycleTerminate
+} from '@appweaver/common';
 import { startTelemetry } from '../sdk';
 import { TelemetryService } from '../telemetry-service';
 
@@ -28,7 +32,7 @@ describe('telemetry-service', () => {
     await service.forceFlush();
     expect(sdk.forceFlush).toHaveBeenCalledTimes(1);
 
-    await service.onDestroy();
+    await service.onTerminate();
     expect(sdk.shutdown).toHaveBeenCalledTimes(1);
     expect(service.sdk).toBeUndefined();
   });
@@ -38,7 +42,7 @@ describe('telemetry-service', () => {
 
     await service.onInit();
     await service.forceFlush();
-    await service.onDestroy();
+    await service.onTerminate();
 
     expect(startTelemetry).not.toHaveBeenCalled();
     expect(service.sdk).toBeUndefined();
@@ -50,6 +54,11 @@ describe('telemetry-service', () => {
     await service.onInit();
 
     expect(service.sdk).toBeUndefined();
-    await expect(service.onDestroy()).resolves.toBeUndefined();
+    await expect(service.onTerminate()).resolves.toBeUndefined();
+  });
+
+  test('stops with the last hooks, after the drivers finished their jobs', () => {
+    expect(isLifecycleTerminate(service)).toBe(true);
+    expect(isLifecycleDestroy(service)).toBeFalsy();
   });
 });

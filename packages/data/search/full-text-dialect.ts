@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { raw, Sql, sqltag } from '@prisma/client/runtime/client';
+import { join, raw, Sql, sqltag } from '@prisma/client/runtime/client';
 import { DatabaseType } from '@appweaver/common';
 
 /** The full-text index of a model, from the `textSearch` of its service. */
@@ -269,22 +269,29 @@ const mssqlDialect: FullTextDialect = {
     // Run by EXEC, since the key index is the primary key Prisma named, read first
     const escape = (sql: string) => sql.replace(/'/g, "''");
     const before = escape(
-      `CREATE FULLTEXT INDEX ON ${mssqlQuote(model.table)} (${columns}) KEY INDEX [`
+      `CREATE FULLTEXT INDEX ON ${mssqlQuote(model.table)} (${columns}) KEY INDEX `
     );
     const after = escape(
-      `] ON ${mssqlQuote(MSSQL_CATALOG)} WITH CHANGE_TRACKING AUTO`
+      ` ON ${mssqlQuote(MSSQL_CATALOG)} WITH CHANGE_TRACKING AUTO`
     );
+    // EXEC takes literals and variables only, so the statement is built in a variable first
     return [
       `IF NOT EXISTS (SELECT 1 FROM sys.fulltext_catalogs WHERE name = ${literal(MSSQL_CATALOG)}) CREATE FULLTEXT CATALOG ${mssqlQuote(MSSQL_CATALOG)}`,
       `DECLARE @key sysname = (SELECT name FROM sys.indexes WHERE object_id = OBJECT_ID(${literal(model.table)}) AND is_primary_key = 1); ` +
-        `EXEC('${before}' + REPLACE(@key, ']', ']]') + '${after}')`
+        `DECLARE @sql nvarchar(max) = N'${before}' + QUOTENAME(@key) + N'${after}'; EXEC(@sql)`
     ];
   },
   drop: (model) => [`DROP FULLTEXT INDEX ON ${mssqlQuote(model.table)}`],
   match: (model, words, limit) => {
     const table = raw(mssqlQuote(model.table));
     const columns = raw(model.fields.map(mssqlQuote).join(', '));
-    const query = words.map((word) => `"${word}*"`).join(' AND ');
-    return sqltag`SELECT TOP (${limit}) t.[id] AS id FROM ${table} t JOIN CONTAINSTABLE(${table}, (${columns}), ${query}, ${limit}) k ON t.[id] = k.[KEY] ORDER BY k.[RANK] DESC`;
+    // One CONTAINSTABLE per word: the AND of a single one holds within one column, so words of different fields never
+    // matched together
+    const matches = words.map((word, index) => {
+      const alias = raw(`k${index}`);
+      return sqltag`JOIN CONTAINSTABLE(${table}, (${columns}), ${`"${word}*"`}) ${alias} ON t.[id] = ${alias}.[KEY]`;
+    });
+    const rank = raw(words.map((_, index) => `k${index}.[RANK]`).join(' + '));
+    return sqltag`SELECT TOP (${limit}) t.[id] AS id FROM ${table} t ${join(matches, ' ')} ORDER BY ${rank} DESC`;
   }
 };

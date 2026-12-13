@@ -271,6 +271,20 @@ describe('in-memory', () => {
       ).rejects.toThrow('Unable to acquire lock on requested resource');
     });
 
+    test('fails at once after the last attempt, without waiting the retry delay', async () => {
+      await memory.lock('posts', { expireMs: 5000 });
+
+      const start = Date.now();
+      await expect(
+        memory.lock('posts', { retryCount: 0, retryDelay: 1000 })
+      ).rejects.toThrow('Unable to acquire lock');
+      await expect(
+        memory.lock('posts', { retryCount: 2, retryDelay: 200 })
+      ).rejects.toThrow('Unable to acquire lock');
+      // One wait between the two attempts, none after the last one
+      expect(Date.now() - start).toBeLessThan(600);
+    });
+
     test('acquires an expired lock', async () => {
       await memory.lock('posts', { expireMs: 10 });
 
@@ -312,6 +326,20 @@ describe('in-memory', () => {
       }
 
       await expect(limited.has('key')).resolves.toBe(true);
+    });
+
+    test('counts a value set concurrently under the same key once', async () => {
+      const limited = await createLimitedMemory('200');
+
+      // 102 bytes each, so counted twice they would leave no room for the next 92
+      await Promise.all([
+        limited.set('key', 'a'.repeat(100)),
+        limited.set('key', 'b'.repeat(100))
+      ]);
+      await limited.set('other', 'x'.repeat(90));
+
+      await expect(limited.has('key')).resolves.toBe(true);
+      await expect(limited.has('other')).resolves.toBe(true);
     });
 
     test('counts the held locks toward the limit, never evicting them', async () => {

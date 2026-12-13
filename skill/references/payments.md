@@ -129,7 +129,7 @@ its refund, capture or cancellation always goes to its `provider`, whatever the 
    (Developers > API keys). The test keys (`sk_test_...`) of a sandbox move no money.
 2. Add a webhook endpoint (Developers > Webhooks) at `https://<host>/payments/webhooks/<gateway>`, the name of the
    gateway at its end (`/payments/webhooks/stripe`), and set its signing secret as `webhookSecret`. Each gateway has
-   its own endpoint and secret.
+   its own endpoint and secret. The events of connected accounts (Connect) are ignored.
 3. Select the events of the endpoint:
 
 | Events                                                                                                                      | Moves                         |
@@ -151,7 +151,24 @@ stripe listen --forward-to localhost:3000/payments/webhooks/stripe
 ```
 
 The driver creates PaymentIntents with automatic payment methods, Checkout Sessions, SetupIntents, Billing
-subscriptions and customer portal sessions. `(await payments.gateway('stripe') as StripeGateway).client` is the client
+subscriptions and customer portal sessions. Its Checkout Sessions turn Adaptive Pricing off
+(`adaptive_pricing: { enabled: false }`, whatever the dashboard setting): the customer pays in the currency of the
+payment, the one of its record, its refunds and its ledger, as with the PaymentIntents of `createPayment`, which Stripe
+never localizes, and a payment taken in another currency would be [held](#a-payment-the-client-confirms). To charge
+local currencies, list them in `payments.currencies` and pass the `currency` of each payment.
+
+The driver converts the ISO 4217 minor units of the module to the ones of Stripe for every amount it sends (payments,
+captures, refunds, checkout prices) and reads (payments, refunds, disputes, invoices, prices, fees), where they differ:
+
+| Currency     | ISO 4217 decimals | Stripe decimals | The driver                                                                    |
+| ------------ | ----------------- | --------------- | ----------------------------------------------------------------------------- |
+| `ISK`, `UGX` | 0                 | 2, always `00`  | Sends `amount * 100`, reads the amount divided by 100                         |
+| `MGA`        | 2                 | 0               | Sends `amount / 100`, refusing a fractional one with `PAYMENT_AMOUNT_INVALID` |
+
+These values come from the "zero-decimal currencies" and "special cases" of the Stripe documentation, which could not
+be checked again online when they were written. `HUF` and `TWD` are two-decimal at Stripe like in ISO 4217 (whole
+amounts only in their payouts). A capture or a refund of an amount without the `currency` of the payment reads it from
+Stripe first. `(await payments.gateway('stripe') as StripeGateway).client` is the client
 of the SDK, for a call the module does not wrap. The health check of a Stripe gateway reads the balance of its account.
 
 ## One-time payments
@@ -220,7 +237,7 @@ onPaymentEvent('payment.succeeded', async ({ payment }) => {
 | `captureMethod`                      | `manual` only authorizes the amount, see [manual capture](#manual-capture). Default: `automatic`                                                                                                                   |
 | `description`, `statementDescriptor` | What is paid for, and the text on the statement of the customer                                                                                                                                                    |
 | `reference`, `referenceType`         | What the payment is for in the application, found again with `findPayments(reference, type)`                                                                                                                       |
-| `idempotencyKey`                     | A key of the caller: a second call with it returns the payment of the first one                                                                                                                                    |
+| `idempotencyKey`                     | A key of the caller: a second call with it returns the payment of the first one, a call of another amount, currency or user fails with `PAYMENT_REQUEST_INVALID` (`param: 'idempotencyKey'`)                       |
 | `returnUrl`                          | Where the gateway sends the customer back after a redirect of their bank. Default: the return route                                                                                                                |
 | `metadata`                           | String values stored with the record and sent to the gateway                                                                                                                                                       |
 
@@ -235,6 +252,30 @@ The `nextAction` of a result tells the client what to do:
 A payment moves through `pending`, `requiresAction` (the bank wants a confirmation, i.e. 3D Secure), `processing`,
 `authorized`, `succeeded`, `failed` and `canceled`. Only `succeeded` and `canceled` are final: a failed attempt may be
 confirmed again with another card, on the same payment. `isFinalStatus(status)` and `canTransition(from, to)` tell.
+
+A payment the gateway authorizes or takes in another currency, for another amount, or with more captured than its
+`amount` is never marked paid: it waits in `processing` (or stays `authorized` on its capture) with the `failureCode`
+`amount_mismatch` (`AMOUNT_MISMATCH`) and the amounts in its `failureMessage`, and a `payment.amountMismatch` event tells
+of it once. A capture of a part of the amount is no mismatch. An admin settles a held payment with the service:
+
+```ts
+await payments.refundPayment(payment.id, { amount: 200 }); // gives back a part of what the gateway took, still held
+await payments.acceptPayment(payment.id); // keeps it at what the gateway took, or
+await payments.cancelPayment(payment.id); // gives back what is left of it, or releases its authorization
+```
+
+- `refundPayment` refunds from what the gateway took (its captured amount, in its currency), i.e. the excess before
+  accepting it, and the payment stays held. The refund route of the admins does the same.
+- `acceptPayment` gives the payment the `amount` and `currency` the gateway reports, clears its `failureCode` and moves
+  it on to the state of the gateway with its usual event (`payment.succeeded`, or `payment.authorized` to capture it).
+  It is then like any other payment, the refunds made while it was held in its ledger. A payment that is not held
+  fails with `PAYMENT_INVALID_STATE`.
+- `cancelPayment` of a held payment whose money the gateway took refunds what is left of it (nothing when it was
+  refunded on the dashboard) and cancels it (`payment.canceled`), keeping its `failureCode`. One the gateway only
+  authorized has its authorization released, as any other.
+
+A held payment keeps its amounts and reason while the gateway reports it again, and its `amountRefunded` counts only
+refunds in its own currency (the ledger entries carry theirs).
 
 ### Charging a saved payment method
 
@@ -310,8 +351,8 @@ const refund = await payments.refundPayment(payment.id, {
 
 It returns the `PaymentTransaction` of the refund and raises the `amountRefunded` of the payment, whose status stays
 `succeeded`. A refund above what is left fails with `PAYMENT_REFUND_EXCEEDED` (`details.refundable`), one of a payment
-that is not paid with `PAYMENT_INVALID_STATE`. A refund made in the dashboard of the gateway arrives by webhook and is
-recorded the same way.
+that is not paid with `PAYMENT_INVALID_STATE`, except one held for an [amount mismatch](#a-payment-the-client-confirms). A refund the gateway still processes (`pending`) counts as made: what is
+left excludes it. A refund made in the dashboard of the gateway arrives by webhook and is recorded the same way.
 
 ### Reading payments
 
@@ -322,6 +363,7 @@ recorded the same way.
 | `listTransactions(id)`                    | The ledger of a payment: its authorization, charge, capture, refunds and disputes           |
 | `syncPayment(id)`                         | Reads the payment from its gateway and applies its state, returning it with its next action |
 | `cancelPayment(id)`                       | Cancels a payment that is not paid, closing its hosted checkout page                        |
+| `acceptPayment(id)`                       | Accepts a payment held for an amount mismatch at the amount and currency its gateway took   |
 | `gateways()` / `selectGateway(selection)` | The names of the gateways, and the one a selection resolves to                              |
 | `gateway(name?)` / `publicKey(name?)`     | The driver of a gateway, and its public key                                                 |
 
@@ -471,6 +513,7 @@ file or the `main` of a module. It returns a function removing the handler.
 | `payment.requiresAction`                            | The bank holds a payment until the customer confirms it                                        | `payment`                                               |
 | `payment.authorized`                                | A payment with the `manual` capture is authorized                                              | `payment`                                               |
 | `payment.canceled`                                  | A payment was canceled, expired on its checkout page, or left unpaid for `payments.pendingTtl` | `payment`                                               |
+| `payment.amountMismatch`                            | The gateway took another amount or currency than the payment's, which is held unpaid           | `payment` (`failureMessage`)                            |
 | `refund.succeeded` / `refund.failed`                | A refund was made, or failed at the bank                                                       | `payment`, `transaction`                                |
 | `dispute.opened` / `dispute.closed`                 | A chargeback was opened, then won or lost (`transaction.status`)                               | `payment`, `transaction`                                |
 | `paymentMethod.attached` / `paymentMethod.detached` | A payment method was saved or removed                                                          | `paymentMethod`                                         |
@@ -567,21 +610,21 @@ API prefix and the OpenAPI document:
 
 `payments.routes.enabled: true` adds the routes of the API (`/api` by default), for an authenticated user:
 
-| Route                                                                   | Purpose                                                                                                                       |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `GET /payments/:id`, `POST /payments/query`                             | The payments of the user                                                                                                      |
-| `GET /payment-methods/:id`, `POST /payment-methods/query`               | Their saved payment methods                                                                                                   |
-| `GET /payment-transactions/:id`, `POST /payment-transactions/query`     | Their ledger entries: charges, refunds, disputes                                                                              |
-| `GET /payment-subscriptions/:id`, `POST /payment-subscriptions/query`   | Their subscriptions                                                                                                           |
-| `GET /payment-invoices/:id`, `POST /payment-invoices/query`             | Their invoices                                                                                                                |
-| `GET /payment-plans/:id`, `POST /payment-plans/query`                   | The active plans                                                                                                              |
-| `POST /payment-methods/setup`                                           | Starts saving a payment method, answering `{ nextAction }`                                                                    |
-| `POST /payment-methods/:id/default`, `DELETE /payment-methods/:id`      | Sets the default payment method, removes one                                                                                  |
-| `POST /payment-subscriptions/subscribe`                                 | Subscribes to `{ plan, quantity?, paymentMethodId? }`, answering `{ subscription, nextAction }`                               |
-| `POST /payment-subscriptions/checkout`                                  | Subscribes on the page of the gateway, answering the `redirect` next action                                                   |
-| `POST /payment-subscriptions/:id/cancel`, `/:id/resume`, `/:id/plan`    | Cancels (`{ atPeriodEnd? }`), keeps, or moves a subscription to `{ plan, quantity? }`                                         |
-| `POST /payments/portal`                                                 | Answers the `url` of the billing page of the gateway (`{ returnUrl? }`)                                                       |
-| `POST /payments/:id/refund`, `/:id/capture`, `/:id/cancel`, `/:id/sync` | The admin roles only (`payments.routes.adminRoles`): refund `{ amount?, reason? }`, capture `{ amount? }`, cancel, read again |
+| Route                                                                                  | Purpose                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /payments/:id`, `POST /payments/query`                                            | The payments of the user                                                                                                                                                    |
+| `GET /payment-methods/:id`, `POST /payment-methods/query`                              | Their saved payment methods                                                                                                                                                 |
+| `GET /payment-transactions/:id`, `POST /payment-transactions/query`                    | Their ledger entries: charges, refunds, disputes                                                                                                                            |
+| `GET /payment-subscriptions/:id`, `POST /payment-subscriptions/query`                  | Their subscriptions                                                                                                                                                         |
+| `GET /payment-invoices/:id`, `POST /payment-invoices/query`                            | Their invoices                                                                                                                                                              |
+| `GET /payment-plans/:id`, `POST /payment-plans/query`                                  | The active plans                                                                                                                                                            |
+| `POST /payment-methods/setup`                                                          | Starts saving a payment method, answering `{ nextAction }`                                                                                                                  |
+| `POST /payment-methods/:id/default`, `DELETE /payment-methods/:id`                     | Sets the default payment method, removes one                                                                                                                                |
+| `POST /payment-subscriptions/subscribe`                                                | Subscribes to `{ plan, quantity?, paymentMethodId? }`, answering `{ subscription, nextAction }`                                                                             |
+| `POST /payment-subscriptions/checkout`                                                 | Subscribes on the page of the gateway, answering the `redirect` next action                                                                                                 |
+| `POST /payment-subscriptions/:id/cancel`, `/:id/resume`, `/:id/plan`                   | Cancels (`{ atPeriodEnd? }`), keeps, or moves a subscription to `{ plan, quantity? }`                                                                                       |
+| `POST /payments/portal`                                                                | Answers the `url` of the billing page of the gateway (`{ returnUrl? }`)                                                                                                     |
+| `POST /payments/:id/refund`, `/:id/capture`, `/:id/cancel`, `/:id/accept`, `/:id/sync` | The admin roles only (`payments.routes.adminRoles`): refund `{ amount?, reason? }`, capture `{ amount? }`, cancel, accept a payment held for an amount mismatch, read again |
 
 - The routes of the subscriptions, the invoices and the plans are registered with `payments.subscriptions.enabled`
   only, see [one-time payments only](#one-time-payments-only).
@@ -620,7 +663,8 @@ with its own `Payment` model renames it first.
   (`providerPaymentId`, `providerSubscriptionId`, ...), unique together.
 - Every amount (`amount`, `amountCaptured`, `amountRefunded`, `fee`, `amountDue`, `amountPaid`) is a `bigInt` column of
   minor units, read by the services as a number. `toMinorUnits(19.99, 'USD')`, `fromMinorUnits(1999, 'USD')`,
-  `formatAmount(1999, 'EUR', 'de')` and `currencyExponent('JPY')` convert and format them.
+  `formatAmount(1999, 'EUR', 'de')` and `currencyExponent('JPY')` convert and format them, with the minor units of
+  ISO 4217 (`2` for HUF, IDR or COP, which `Intl` displays without decimals).
 - `userId` is text without a relation to the user model, so deleting a user never deletes or blocks the financial
   records, which outlive them.
 - The records are written by the module only. Read them with `injectService('Payment')` like any resource, i.e. to
@@ -711,7 +755,7 @@ A `PaymentError` of `@appweaver/common`, mapped to the status below by the web m
 | Code                             | Status | Thrown when                                                                            | Details                                                         |
 | -------------------------------- | ------ | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `PAYMENT_DECLINED`               | 402    | The bank refused the payment method                                                    | `gateway`, `operation`, `declineCode`, `status`, `providerCode` |
-| `PAYMENT_REQUEST_INVALID`        | 400    | The provider rejected the request                                                      | `gateway`, `operation`, `param`, `status`, `providerCode`       |
+| `PAYMENT_REQUEST_INVALID`        | 400    | The provider rejected the request, or an idempotency key of another payment            | `gateway`, `operation`, `param`, `status`, `providerCode`       |
 | `PAYMENT_GATEWAY_UNAVAILABLE`    | 503    | The provider is unreachable, rate limiting or failing; a retry may succeed             | `gateway`, `operation`, `status`, `providerCode`                |
 | `PAYMENT_GATEWAY_FAILED`         | 502    | Any other failure of the provider, i.e. wrong credentials                              | `gateway`, `operation`, `status`, `providerCode`                |
 | `PAYMENT_GATEWAY_UNKNOWN`        | 500    | A gateway that is not configured                                                       | `gateway`                                                       |
@@ -755,7 +799,7 @@ The message of a decline is the one of the provider, written for the customer. T
 - **Telemetry**: a span per gateway call and the counters of the webhooks and the events, see
   [telemetry](./telemetry.md) (`telemetry.instrumentations.payments`).
 - **Logs**: the `payments` logger. A webhook event that failed for good is logged as an error with the ID of its
-  event, and a payment that could not be reconciled as a warning.
+  event, and a payment that could not be reconciled or was held for an amount mismatch as a warning.
 - **Audit**: the webhook and return routes are not recorded in the audit log.
 - **Going live**: set the live keys and the webhook secret of every gateway, install a persistent queue
   (`@appweaver/bullmq`), keep `payments.webhooks.refetch` on, and watch `PaymentWebhookEvent` and `PaymentEvent` for
@@ -768,7 +812,8 @@ implements the customers, `createPayment`, `getPayment`, `cancelPayment`, `refun
 `checkHealth`, declares its `capabilities` (`checkout`, `manualCapture`, `savedMethods`, `subscriptions`, `portal`,
 `prices`) and overrides the methods of the ones it has (`createCheckout`, `getCheckout` and `expireCheckout` for
 `checkout`); the others throw `PAYMENT_CAPABILITY_UNSUPPORTED`. It speaks
-minor units and the statuses of the module, sends the idempotency key of every write, normalizes its webhook events
+the ISO 4217 minor units of the module (`currencyExponent`), converting those of a provider that counts some currencies
+otherwise (the `currency` of a `GatewayRefundInput` names the one of its amount), and the statuses of the module, sends the idempotency key of every write, normalizes its webhook events
 into `GatewayEventData`, and throws a `PaymentError` (`PAYMENT_DECLINED`, `PAYMENT_REQUEST_INVALID`,
 `PAYMENT_GATEWAY_UNAVAILABLE`, `PAYMENT_GATEWAY_FAILED`). Its module provides it by its driver name:
 

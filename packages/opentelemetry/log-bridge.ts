@@ -1,5 +1,10 @@
 import { Attributes, logs, SeverityNumber } from '@opentelemetry/api';
-import { TELEMETRY_SCOPE } from '@appweaver/common';
+import {
+  isSecretName,
+  REDACTED,
+  redactSecrets,
+  TELEMETRY_SCOPE
+} from '@appweaver/common';
 
 // The pino levels as OpenTelemetry severities
 const SEVERITIES: Record<number, [SeverityNumber, string]> = {
@@ -29,7 +34,9 @@ const RESERVED = new Set([
 /**
  * Creates the log destination emitting every record of the application loggers as an OpenTelemetry log record: the
  * message as its body, the level as its severity, the other fields as its attributes and the logger name
- * (`createLogger`) as the `appweaver.logger` attribute. A record written in a span carries its trace context.
+ * (`createLogger`) as the `appweaver.logger` attribute. A record written in a span carries its trace context. The
+ * values of the secret fields are redacted at any depth, besides the paths the logger redacts, since the records leave
+ * the host.
  *
  * @return {Object} The destination, for `addLogDestination` of `@appweaver/common`.
  */
@@ -89,10 +96,12 @@ function setAttribute(
   if (value === undefined || value === null) {
     return;
   }
-  if (typeof value !== 'object') {
+  if (isSecretName(name.slice(name.lastIndexOf('.') + 1))) {
+    attributes[name] = REDACTED;
+  } else if (typeof value !== 'object') {
     attributes[name] = value;
   } else if (Array.isArray(value) || depth >= 2) {
-    attributes[name] = JSON.stringify(value);
+    attributes[name] = JSON.stringify(redactSecrets(value));
   } else {
     for (const [key, nested] of Object.entries(value)) {
       setAttribute(attributes, `${name}.${key}`, nested, depth + 1);

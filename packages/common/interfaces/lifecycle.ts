@@ -28,3 +28,12 @@ export interface OnShutdown {
    */
   onShutdown(): Promise<void> | void;
 }
+
+export interface OnTerminate {
+  /** Called last on application shutdown, once every service and driver is destroyed, i.e. to export the telemetry
+   * they recorded while stopping.
+   *
+   * @return A promise that resolves when the service stopped.
+   */
+  onTerminate(): Promise<void> | void;
+}

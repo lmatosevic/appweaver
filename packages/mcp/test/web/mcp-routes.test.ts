@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http';
 import { Type } from 'typebox';
 import { configOverrides, createLogger } from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
@@ -84,6 +85,67 @@ describe('mcp-routes', () => {
       await expect(client.callTool('echo', { text: 'hi' })).resolves.toEqual({
         content: [{ type: 'text', text: 'hi' }]
       });
+    });
+
+    test('aborts the signal of a tool once its client leaves, not once the request is read', async () => {
+      const seen: (boolean | undefined)[][] = [];
+      let left!: () => void;
+      const finished = new Promise<void>((resolve) => (left = resolve));
+      createMcpTool({
+        name: 'wait',
+        handler: async (_, { signal }) => {
+          const call = [signal?.aborted];
+          seen.push(call);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          call.push(signal?.aborted);
+          if (seen.length === 2) {
+            left();
+          }
+          return 'done';
+        }
+      });
+      const { server } = await start(user);
+      const address = new URL(
+        await server.listen({ port: 0, host: '127.0.0.1' })
+      );
+      const send = () =>
+        httpRequest({
+          host: address.hostname,
+          port: address.port,
+          path: '/mcp',
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${JSON.stringify(user)}`
+          }
+        }).end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name: 'wait' }
+          })
+        );
+
+      const answered = await new Promise<string>((resolve) =>
+        send().on('response', (response) => {
+          let body = '';
+          response.on('data', (chunk) => (body += chunk));
+          response.on('end', () => resolve(body));
+        })
+      );
+      const leaving = send().on('error', () => {});
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      leaving.destroy();
+      await finished;
+
+      expect(JSON.parse(answered).result.content).toEqual([
+        { type: 'text', text: 'done' }
+      ]);
+      expect(seen).toEqual([
+        [false, false],
+        [false, true]
+      ]);
     });
 
     test('answers a notification with 202', async () => {

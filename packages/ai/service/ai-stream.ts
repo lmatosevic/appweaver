@@ -95,9 +95,11 @@ export class AiStream<R = AiResult> implements AsyncIterable<string> {
       this._reject(error);
       throw error;
     } finally {
-      if (!this._controller.signal.aborted) {
-        // A reader stopping early ends the stream
+      // A reader stopping early, or aborting, ends the source, which closes the request of the model
+      try {
         await parts.return?.(undefined as R);
+      } catch {
+        // The source already failed, or was aborted
       }
       this._reject(new Error('The AI stream was not read to its end'));
     }

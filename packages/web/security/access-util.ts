@@ -1,23 +1,41 @@
 import { appConfig, AuthScope, ValidationResult } from '@appweaver/common';
 import { accountConfig, securityConfig } from './security-config';
 
+/** The schemes a redirect URL may not have, whatever its host: a link of them runs a script or opens a document. */
+const UNSAFE_REDIRECT_PROTOCOLS = [
+  'javascript:',
+  'vbscript:',
+  'data:',
+  'blob:',
+  'file:'
+];
+
 /**
- * Validates a URL and checks if it's allowed based on the configured list of allowed hosts.
+ * Validates a URL and checks if it's allowed based on the configured list of allowed hosts. A URL of a scheme running
+ * a script or holding a document (`javascript:`, `vbscript:`, `data:`, `blob:`, `file:`) is never allowed, while the
+ * custom schemes of the mobile apps are, by their host.
  *
  * @param {string} url - The URL string to validate.
  * @return {ValidationResult} An object containing validation result and message.
  */
 export function validateRedirectUrl(url: string): ValidationResult {
+  let checkUrl: URL;
   try {
-    new URL(url);
-  } catch (e) {
+    checkUrl = new URL(url);
+  } catch {
     return {
       valid: false,
       message: `Invalid URL format: ${url}`
     };
   }
 
-  const checkUrl = new URL(url);
+  // A link of these schemes runs or holds a document instead of leading to the client, whatever its host
+  if (UNSAFE_REDIRECT_PROTOCOLS.includes(checkUrl.protocol)) {
+    return {
+      valid: false,
+      message: `The URL scheme '${checkUrl.protocol}' is not allowed`
+    };
+  }
 
   const allowedHosts = securityConfig.ALLOWED_REDIRECT_HOSTS ?? [appHost()];
   if (

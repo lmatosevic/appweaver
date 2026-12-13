@@ -21,6 +21,7 @@ jest.mock('fkill', () => ({
   })
 }));
 
+import childProcess, { type SpawnSyncReturns } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,6 +32,7 @@ import {
   assertEnv,
   assertEnvs,
   isBunProcess,
+  runInBun,
   runProcess,
   runProcessOutput,
   setAiDangerousActionConsent
@@ -367,6 +369,46 @@ describe('process-util', () => {
       } finally {
         delete (globalThis as any).Bun;
       }
+    });
+  });
+
+  describe('runInBun', () => {
+    const spawned = (status: number | null) =>
+      ({ status }) as SpawnSyncReturns<NonSharedBuffer>;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    test('runs the arguments as they are, with the environment of the shell and no .env file', () => {
+      const spawnSync = jest
+        .spyOn(childProcess, 'spawnSync')
+        .mockReturnValueOnce(spawned(0))
+        .mockReturnValueOnce(spawned(3));
+
+      const status = runInBun(['weaver.js', 'run', 'task', 'a b'], {
+        PATH: '/bin'
+      });
+
+      expect(status).toBe(3);
+      const [command, args, options] = spawnSync.mock.calls[1] as any[];
+      expect(command).toBe('bun');
+      const quoted = process.platform === 'win32';
+      expect(args).toEqual(
+        ['--no-env-file', 'weaver.js', 'run', 'task', 'a b'].map((arg) =>
+          quoted ? `"${arg}"` : arg
+        )
+      );
+      expect(options.env).toEqual({ PATH: '/bin' });
+    });
+
+    test('returns nothing when Bun is not installed', () => {
+      const spawnSync = jest
+        .spyOn(childProcess, 'spawnSync')
+        .mockReturnValueOnce(spawned(127));
+
+      expect(runInBun(['weaver.js'])).toBeUndefined();
+      expect(spawnSync).toHaveBeenCalledTimes(1);
     });
   });
 });

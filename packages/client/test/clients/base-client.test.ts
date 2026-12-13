@@ -31,7 +31,7 @@ class TestClient extends FetchClient {
       subscription: { id: string; status: string };
       transaction: Record<string, unknown>;
     },
-    ['refund', 'capture', 'cancel', 'sync']
+    ['refund', 'capture', 'cancel', 'accept', 'sync']
   >('/api');
   public note = this.resourceClient<
     { single: { id: number }; create: { title: string } },

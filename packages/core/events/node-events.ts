@@ -33,8 +33,17 @@ export class NodeEvents extends Events {
   ): string {
     const listenerId = uuidv4();
     const eventName = this.resourceEventName(resourceName, event);
-    this._eventListeners[listenerId] = { eventName, listener };
-    this.on(eventName, listener);
+    // A listener throwing is logged like one rejecting, so it never fails the call that emitted the event, i.e. a
+    // request whose change is already written, nor keeps the next listeners from being called
+    const safeListener: EventListener<T> = (data) => {
+      try {
+        return listener(data);
+      } catch (e) {
+        logger.error(e, 'Event handler error');
+      }
+    };
+    this._eventListeners[listenerId] = { eventName, listener: safeListener };
+    this.on(eventName, safeListener);
     logger.debug({ event: eventName, listenerId }, 'Event listener added');
     return listenerId;
   }

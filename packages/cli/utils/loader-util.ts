@@ -86,6 +86,14 @@ export async function discoverProjectModules(): Promise<EnabledModule[]> {
   });
 }
 
+/** The error of a model file failing to load, which leaves its models out. */
+export class ModelLoadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ModelLoadError';
+  }
+}
+
 /** The models of the project and its modules, with the modules found in its sources. */
 export type LoadedModels = {
   /** The resource models, keyed by their names. */
@@ -109,6 +117,7 @@ export type LoadedModels = {
  * @param {EnabledModule[]} [discovered] - The modules already discovered with `discoverProjectModules`.
  * @return {Promise<LoadedModels>} A promise resolving to the loaded resource models, keyed by their names, and the
  * enabled modules.
+ * @throws {ModelLoadError} When a model file fails to load.
  */
 export async function loadModels(
   modelPattern: string,
@@ -128,20 +137,26 @@ export async function loadModels(
   // Sort is needed since glob returns files in non-deterministic order
   modelPaths.sort();
 
+  // A model left out would drop its table in the next migration, so a file failing to load fails the command
+  const failed: string[] = [];
   for (const modelPath of modelPaths) {
     try {
       // Clear cache to ensure fresh model data
       delete require.cache[require.resolve(modelPath)];
       modelExports.push(await import(modelPath));
     } catch (error) {
-      console.log(
-        'Cannot load module:',
-        modelPath,
-        '\nError:',
-        error,
-        '\nSkipping...'
+      failed.push(path.relative(cwd, modelPath));
+      console.error(
+        `Cannot load the model file ${path.relative(cwd, modelPath)}:`,
+        error
       );
     }
+  }
+  if (failed.length > 0) {
+    throw new ModelLoadError(
+      `Cannot load the model files ${failed.join(', ')}, fix them first: the models of a file left out would ` +
+        'be dropped from the schema and the database.'
+    );
   }
 
   // Add the resources of the modules, which may relate to the project models

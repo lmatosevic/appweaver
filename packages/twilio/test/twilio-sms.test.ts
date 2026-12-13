@@ -139,6 +139,41 @@ describe('twilio-sms', () => {
       });
     });
 
+    test('sends a message without a sender from the sender of the config', async () => {
+      await new TwilioSms().sendSms({ to: '+385911234567', text: 'Hi' });
+
+      const [, init] = fetchMock.mock.calls[0];
+      expect(Object.fromEntries(init.body)).toEqual({
+        To: '+385911234567',
+        Body: 'Hi',
+        From: '+15005550006'
+      });
+    });
+
+    test('masks the recipient number in the error of a rejected message', async () => {
+      fetchMock.mockResolvedValue(
+        json(400, {
+          code: 21211,
+          message: "The 'To' number +385911234567 is not a valid phone number."
+        })
+      );
+
+      await expect(
+        new TwilioSms().sendSms({ to: '+385911234567', text: 'Hi' })
+      ).rejects.toMatchObject({
+        message:
+          "Twilio rejected the message: The 'To' number +385*******67 is not a valid phone number."
+      });
+    });
+
+    test('succeeds for an accepted message whose body fails to read', async () => {
+      fetchMock.mockResolvedValue(new Response('OK', { status: 201 }));
+
+      await expect(
+        new TwilioSms().sendSms({ to: '+385911234567', text: 'Hi' })
+      ).resolves.toBe(true);
+    });
+
     test('fails when the request fails', async () => {
       fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
 

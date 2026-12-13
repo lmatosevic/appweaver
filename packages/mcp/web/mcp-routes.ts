@@ -50,8 +50,13 @@ export function registerMcpRoutes(): void {
           }
         },
         (async (request: FastifyRequest, reply: FastifyReply) => {
+          // The request emits `close` once its body is read, the response only once it is sent or its client leaves
           const controller = new AbortController();
-          request.raw.once('close', () => controller.abort());
+          reply.raw.once('close', () => {
+            if (!reply.raw.writableFinished) {
+              controller.abort();
+            }
+          });
           const version = request.headers['mcp-protocol-version'];
           if (typeof version === 'string' && !isSupportedVersion(version)) {
             return reply.code(400).send({

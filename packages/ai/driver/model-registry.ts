@@ -3,7 +3,8 @@ import {
   camelToSnakeCase,
   ConfigurationError,
   createLogger,
-  ErrorCode
+  ErrorCode,
+  snakeToCamelCase
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { aiConfig } from '../config';
@@ -89,8 +90,11 @@ export class ModelRegistry {
    * @throws {AiError} `AI_MODEL_UNKNOWN` for an endpoint that is not configured.
    */
   public endpoint(name: string): AiEndpoint {
+    // The config names its entries in camelCase (`AI_ENDPOINTS_MY_LOCAL_*` is `myLocal`), so `my_local` is found too
     const config =
-      aiConfig.ENDPOINTS[name] ?? (name === 'mock' ? {} : undefined);
+      aiConfig.ENDPOINTS[name] ??
+      aiConfig.ENDPOINTS[snakeToCamelCase(name)] ??
+      (name === 'mock' ? {} : undefined);
     if (!config) {
       throw new AiError(
         ErrorCode.AiModelUnknown,

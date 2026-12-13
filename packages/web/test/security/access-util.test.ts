@@ -35,6 +35,29 @@ describe('access-util', () => {
     test('rejects an empty URL', () => {
       expect(validateRedirectUrl('').valid).toBe(false);
     });
+
+    test('rejects the schemes running a script or holding a document, whatever their host', () => {
+      configOverrides.SECURITY_ALLOWED_REDIRECT_HOSTS = ['*'];
+      try {
+        for (const url of [
+          'javascript://localhost/%0aalert(1)',
+          'JavaScript://localhost/%0aalert(1)',
+          'vbscript://localhost/x',
+          'data://localhost/text/html,x',
+          'blob:http://localhost/1',
+          'file://localhost/etc/passwd'
+        ]) {
+          expect(validateRedirectUrl(url)).toEqual({
+            valid: false,
+            message: expect.stringContaining('scheme')
+          });
+        }
+        // The custom scheme of a mobile app is allowed by its host
+        expect(validateRedirectUrl('myapp://callback').valid).toBe(true);
+      } finally {
+        delete configOverrides.SECURITY_ALLOWED_REDIRECT_HOSTS;
+      }
+    });
   });
 
   describe('checkScopeAccess', () => {

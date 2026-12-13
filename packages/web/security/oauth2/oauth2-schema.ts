@@ -54,7 +54,8 @@ export function createOAuth2RedirectSchema(providerName: string): RouteSchema {
     response: {
       302: {
         description: `Redirect to ${providerName} authentication page`
-      }
+      },
+      ...errorResponses(ErrorCode.AuthInvalidRedirectUrl)
     }
   };
 }

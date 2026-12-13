@@ -112,6 +112,25 @@ describe('log-bridge', () => {
     });
   });
 
+  test('redacts the secret fields the logger left at any depth', () => {
+    const record = emit({
+      level: 30,
+      user: { name: 'Ana', apiToken: 't1' },
+      request: { headers: { authorization: 'Bearer t2', accept: '*/*' } },
+      config: { smtp: { auth: { password: 'p1', user: 'shop' } } },
+      clients: [{ id: 1, clientSecret: 's1' }]
+    });
+
+    expect(record?.attributes).toEqual({
+      'user.name': 'Ana',
+      'user.apiToken': '[Redacted]',
+      'request.headers.authorization': '[Redacted]',
+      'request.headers.accept': '*/*',
+      'config.smtp.auth': '{"password":"[Redacted]","user":"shop"}',
+      clients: '[{"id":1,"clientSecret":"[Redacted]"}]'
+    });
+  });
+
   test('ignores a line that is not a record', () => {
     expect(emit('not json')).toBeUndefined();
   });

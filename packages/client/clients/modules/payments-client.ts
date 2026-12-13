@@ -279,6 +279,25 @@ export class PaymentsClient<Payments extends PaymentsType>
   }
 
   /**
+   * Accepts a payment held for an amount mismatch at the amount and the currency its gateway took. For the admin
+   * roles only.
+   *
+   * @param {string} id - The id of the payment.
+   * @param {RequestOptions} options - Additional request options.
+   * @return The payment.
+   */
+  public async accept(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<Payments['payment']> {
+    return this.sendRequest(
+      'post',
+      `${this.basePath}/payments/{id}/accept`,
+      this.withId(id, options)
+    );
+  }
+
+  /**
    * Reads a payment from its gateway again, applying a change no webhook told of. For the admin roles only.
    *
    * @param {string} id - The id of the payment.

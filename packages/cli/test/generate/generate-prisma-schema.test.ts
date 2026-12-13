@@ -38,7 +38,8 @@ jest.mock('../../utils', () => {
 
 import {
   buildPrismaSchema,
-  generatePrismaSchema
+  generatePrismaSchema,
+  validateRelations
 } from '../../generate/generate-prisma-schema';
 
 /** Creates a minimal resource model as produced by `createModel`. */
@@ -1720,6 +1721,20 @@ describe('generate-schema', () => {
       expect(runProcess).not.toHaveBeenCalled();
       expect(built).toContain('model Post {');
       expect(built).toBe((await generate(models)).schema);
+    });
+  });
+
+  describe('validateRelations', () => {
+    test('reports a relation to a model that is not defined', () => {
+      expect(
+        validateRelations({
+          Post: model('Post', {
+            relations: { author: { model: 'Writer', type: 'oneToMany' } }
+          })
+        })
+      ).toEqual([
+        "Relation 'Post.author' references the model 'Writer', which is not defined."
+      ]);
     });
   });
 });

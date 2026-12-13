@@ -1,6 +1,7 @@
 import { ErrorCode, isAppweaverError, ResourceClient } from '@appweaver/common';
 import { injectService } from '@appweaver/core';
-import { toDatabaseError } from '@appweaver/data';
+import { currentTransaction } from '@appweaver/core/internal';
+import { runTransaction, toDatabaseError } from '@appweaver/data';
 import {
   PaymentCustomerRecord,
   PaymentEventRecord,
@@ -119,6 +120,35 @@ export class PaymentStore {
  */
 export function isUniqueViolation(error: unknown): boolean {
   return isAppweaverError(error) && error.is(ErrorCode.DatabaseUniqueViolation);
+}
+
+/** The errors of a write that lost a race with another call applying the same object. */
+const CONFLICTS = [
+  ErrorCode.DatabaseUniqueViolation,
+  ErrorCode.DatabaseWriteConflict,
+  ErrorCode.DatabaseOperationFailed
+];
+
+/**
+ * Runs the application of an object of a gateway in a transaction, once more when it lost a race: on PostgreSQL the
+ * record another call created first fails the whole transaction, even with its unique violation caught, where the
+ * second run finds the record. Inside the transaction of a caller it runs once, the caller retrying it.
+ *
+ * @param {Function} fn - The application, which changes nothing when it runs again.
+ * @return {Promise<Object>} The value of the function.
+ */
+export async function applyTransaction<T>(fn: () => Promise<T>): Promise<T> {
+  if (currentTransaction()) {
+    return runTransaction(fn);
+  }
+  try {
+    return await runTransaction(fn);
+  } catch (e) {
+    if (!isAppweaverError(e) || !CONFLICTS.some((code) => e.is(code))) {
+      throw e;
+    }
+    return runTransaction(fn);
+  }
 }
 
 /** Reads the `BigInt` columns of a record, or of a list of them, as numbers. */

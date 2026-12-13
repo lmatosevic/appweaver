@@ -46,8 +46,11 @@ export class BullQueue extends CommonQueue {
   private _healthCheckQueue?: BullQueueProcessor;
 
   public async onDestroy(): Promise<void> {
-    await this.closeAll();
-    await this._healthCheckQueue?.close();
+    try {
+      await this.closeAll();
+    } finally {
+      await this._healthCheckQueue?.close();
+    }
   }
 
   public get<Data = any, Response = any>(
@@ -66,14 +69,24 @@ export class BullQueue extends CommonQueue {
     if (!processor) {
       return false;
     }
-    await processor.close();
-    this._queues.delete(name);
+    try {
+      await processor.close();
+    } finally {
+      // A processor failing to close is closed all the same, the name gets a new one
+      this._queues.delete(name);
+    }
     return true;
   }
 
   public async closeAll(): Promise<void> {
-    for (const queueName of this._queues.keys()) {
-      await this.close(queueName);
+    const failures: unknown[] = [];
+    for (const queueName of [...this._queues.keys()]) {
+      await this.close(queueName).catch((e: unknown) => {
+        failures.push(e);
+      });
+    }
+    if (failures.length) {
+      throw failures[0];
     }
   }
 
@@ -106,6 +119,8 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     string,
     { event: EventName; listener: QueueListener }
   > = {};
+  /** The closing of the processor, shared by the calls closing it. @internal */
+  private _closing?: Promise<void>;
 
   constructor(public readonly name: string) {
     super();
@@ -215,11 +230,13 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
         jobTraceContext(job),
         () => processor(job)
       );
+    this.checkOpen();
+    // Without skipVersionCheck: BullMQ would take Redis for 5.0 and round the
+    // waits of the delayed jobs and the retries up to whole seconds
     const worker = new Worker<Data, Response>(this.name, traced, {
       ...options.providerOptions,
       ...(options.concurrency ? { concurrency: options.concurrency } : {}),
       connection: this._connection as any, // Needed because of different ioredis types
-      skipVersionCheck: true,
       name: `${this.name}_${uuidv4()}`
     });
 
@@ -353,24 +370,51 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     return true;
   }
 
-  public async close(): Promise<void> {
-    const connected = this._connection.status === 'ready';
+  public close(): Promise<void> {
+    this._closing ??= this.closeQueue();
+    return this._closing;
+  }
 
-    await this._queue.close();
+  /**
+   * Closes the queue, the workers and the connection, each even when the one before failed, so a failed close leaves
+   * nothing running: the processor stays closed, and its close keeps rejecting with the first failure.
+   *
+   * @internal
+   */
+  private async closeQueue(): Promise<void> {
+    const connected = this._connection.status === 'ready';
+    const failures: unknown[] = [];
+    const attempt = (step: () => Promise<unknown>) =>
+      step().catch((e: unknown) => {
+        failures.push(e);
+      });
+
+    await attempt(() => this._queue.close());
     this.ignoreLateErrors(this._queue);
 
     for (const worker of this._workers) {
       // Running jobs cannot finish while Redis is down, nor while the worker
       // reconnects its blocking connection
-      await worker.close(!connected || !(await this.isBlockingReady(worker)));
+      await attempt(async () =>
+        worker.close(!connected || !(await this.isBlockingReady(worker)))
+      );
       this.ignoreLateErrors(worker);
     }
 
     // BullMQ does not close a connection it was given
     if (connected) {
-      await this._connection.quit();
+      await attempt(() =>
+        this._connection.quit().catch((e: unknown) => {
+          this._connection.disconnect();
+          throw e;
+        })
+      );
     } else {
       this._connection.disconnect();
+    }
+
+    if (failures.length) {
+      throw failures[0];
     }
   }
 
@@ -422,24 +466,44 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
    * @internal
    */
   public async ensureConnected(): Promise<void> {
+    this.checkOpen();
     const connection = this._connection;
 
     if (['wait', 'connecting', 'connect'].includes(connection.status)) {
+      // A connection closed while connecting emits `end`, never `ready`
       await new Promise<void>((resolve) => {
         const done = () => {
           connection.off('ready', done);
           connection.off('error', done);
+          connection.off('end', done);
           resolve();
         };
         connection.once('ready', done);
         connection.once('error', done);
+        connection.once('end', done);
       });
+      this.checkOpen();
     }
 
     if (connection.status !== 'ready') {
       throw new QueueError(
         ErrorCode.QueueUnavailable,
         `Queue '${this.name}' is unavailable, Redis connection is not ready`,
+        { queue: this.name }
+      );
+    }
+  }
+
+  /**
+   * Refuses the jobs and the workers of a closed processor.
+   *
+   * @internal
+   */
+  private checkOpen(): void {
+    if (this._closing) {
+      throw new QueueError(
+        ErrorCode.QueueClosed,
+        `Queue '${this.name}' is closed`,
         { queue: this.name }
       );
     }

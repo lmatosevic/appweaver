@@ -10,13 +10,28 @@ import {
 } from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
 import { databaseConfig } from '../../database/database-config';
+import { spatialConfig } from '../../spatial/spatial-config';
 import { resourceConfig } from '../resource-config';
 import { liveRelationFilter } from './delete-util';
+
+/** The filter operators of the spatial fields, whose operand is a geometry (or a box, a point and distances). */
+const SPATIAL_OPERATORS = new Set([
+  '_near',
+  '_within',
+  '_withinBox',
+  '_intersects'
+]);
+
+/** The levels below the operand of a spatial operator: the `geometries` of a collection, a geometry, the
+ * `coordinates` of a multi-polygon, its polygons, their rings and their positions. */
+const GEOMETRY_LEVELS = 6;
 
 /**
  * Checks a filter against the complexity limits of the `resource` config before it is mapped, so a single request
  * cannot build a query the database takes seconds to plan or run: the number of its conditions (every field and
- * operator key, nested filters included), its nesting depth and the length of its value lists.
+ * operator key, nested filters included), its nesting depth and the length of its value lists. The geometry of a
+ * spatial operator (`_within`, `_intersects`, ...) is a value, not a nested filter: its levels are allowed beyond the
+ * depth of the filter holding it, and its lists up to the `spatial.maxVertices` positions.
  *
  * @param {*} filter - The filter of the request.
  * @param {string} modelName - The name of the model the filter is matched against, for the error details.
@@ -45,29 +60,35 @@ export function assertFilterComplexity(
   };
 
   // Iterative, so a deeply nested filter cannot exhaust the stack before its depth is checked
-  const stack: [unknown, number][] = [[filter, 0]];
+  const stack: [unknown, number, boolean][] = [[filter, 0, false]];
   while (stack.length > 0) {
-    const [value, depth] = stack.pop()!;
+    const [value, depth, geometry] = stack.pop()!;
+    const maxValues = geometry
+      ? Math.max(maxListValues, spatialConfig.MAX_VERTICES)
+      : maxListValues;
     if (isArray(value)) {
-      if (value.length > maxListValues) {
-        fail('listValues', maxListValues);
+      if (value.length > maxValues) {
+        fail('listValues', maxValues);
       }
     } else if (!isPlainObject(value)) {
       continue;
     }
-    if (depth >= maxDepth) {
-      fail('depth', maxDepth);
+    const levels = geometry ? maxDepth + GEOMETRY_LEVELS : maxDepth;
+    if (depth >= levels) {
+      fail('depth', levels);
     }
-    const children = isArray(value) ? value : Object.values(value);
-    if (!isArray(value)) {
-      conditions += children.length;
+    const entries = Object.entries(value);
+    if (!isArray(value) && !geometry) {
+      conditions += entries.length;
       if (conditions > maxConditions) {
         fail('conditions', maxConditions);
       }
     }
-    for (const child of children) {
+    for (const [key, child] of entries) {
       if (isArray(child) || isPlainObject(child)) {
-        stack.push([child, depth + 1]);
+        const isGeometry =
+          geometry || (!isArray(value) && SPATIAL_OPERATORS.has(key));
+        stack.push([child, depth + 1, isGeometry]);
       }
     }
   }

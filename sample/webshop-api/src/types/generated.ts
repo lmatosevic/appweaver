@@ -668,30 +668,10 @@ export type OrderCreate = {
 
 export type OrderUpdate = {
   note?: string | null;
-  customer?:
-    | {
-        id: number;
-      }
-    | number;
-  coupon?:
-    | {
-        id: number;
-      }
-    | number;
 };
 
 export type OrderReplace = {
   note?: string | null;
-  customer:
-    | {
-        id: number;
-      }
-    | number;
-  coupon?:
-    | {
-        id: number;
-      }
-    | number;
 };
 
 export type OrderRelationCreate = {
@@ -983,22 +963,12 @@ export type ReviewUpdate = {
   rating?: number;
   title?: string | null;
   body?: string | null;
-  product?:
-    | {
-        id: number;
-      }
-    | number;
 };
 
 export type ReviewReplace = {
   rating: number;
   title?: string | null;
   body?: string | null;
-  product:
-    | {
-        id: number;
-      }
-    | number;
 };
 
 export type ReviewRelationCreate = {

@@ -153,7 +153,7 @@ describe('full-text-dialect', () => {
       expect(dialect.ownsIndex(model, 'anything')).toBe(true);
       expect(statements[0]).toContain('CREATE FULLTEXT CATALOG [appweaver]');
       expect(statements[1]).toContain(
-        `EXEC('CREATE FULLTEXT INDEX ON [Post] ([title] LANGUAGE ''English'', [content] LANGUAGE ''English'') KEY INDEX [' + REPLACE(@key, ']', ']]') + '] ON [appweaver] WITH CHANGE_TRACKING AUTO')`
+        `DECLARE @sql nvarchar(max) = N'CREATE FULLTEXT INDEX ON [Post] ([title] LANGUAGE ''English'', [content] LANGUAGE ''English'') KEY INDEX ' + QUOTENAME(@key) + N' ON [appweaver] WITH CHANGE_TRACKING AUTO'; EXEC(@sql)`
       );
       expect(dialect.create({ ...model, language: '1033' })[1]).toContain(
         '[title] LANGUAGE 1033'
@@ -161,11 +161,13 @@ describe('full-text-dialect', () => {
       expect(dialect.drop(model, 'content,title')).toEqual([
         'DROP FULLTEXT INDEX ON [Post]'
       ]);
-      expect(dialect.match(model, ['ferries', 'split'], 5).values).toEqual([
-        5,
-        '"ferries*" AND "split*"',
-        5
-      ]);
+      // One CONTAINSTABLE per word, since the words of different columns never match one together
+      const match = dialect.match(model, ['ferries', 'split'], 5);
+      expect(match.values).toEqual([5, '"ferries*"', '"split*"']);
+      expect(match.sql).toContain(
+        'JOIN CONTAINSTABLE([Post], ([title], [content]), ?) k1 ON t.[id] = k1.[KEY]'
+      );
+      expect(match.sql).toContain('ORDER BY k0.[RANK] + k1.[RANK] DESC');
     });
   });
 });

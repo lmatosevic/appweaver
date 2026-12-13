@@ -8,7 +8,6 @@ import {
   QueueJob
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
-import { runTransaction } from '@appweaver/data';
 import {
   paymentsConfig,
   paymentsSubscriptionsConfig,
@@ -16,6 +15,7 @@ import {
 } from '../config';
 import { onFakePaymentEvent } from '../gateway/fake-gateway';
 import { gatewayRegistry } from '../gateway/gateway-registry';
+import { PaymentGateway } from '../gateway/payment-gateway';
 import {
   GatewayEvent,
   GatewayEventData,
@@ -27,7 +27,11 @@ import {
 import { countPaymentEvent, countWebhookEvent } from '../utils/telemetry';
 import { sendPaymentEmail } from './payment-emails';
 import { paymentEventHandlers } from './payment-handlers';
-import { isUniqueViolation, PaymentStore } from './payment-store';
+import {
+  applyTransaction,
+  isUniqueViolation,
+  PaymentStore
+} from './payment-store';
 import {
   PAYMENT_METADATA_KEY,
   PaymentSync,
@@ -198,7 +202,7 @@ export class PaymentEvents implements OnInit {
         record.provider,
         reviveDates(record.payload)
       );
-      const events = await runTransaction(async () => {
+      const events = await applyTransaction(async () => {
         const applied: PaymentEventRecord[] = [];
         for (const step of steps) {
           applied.push(...(await this.apply(record.provider, step)));
@@ -475,14 +479,19 @@ export class PaymentEvents implements OnInit {
     const gateway = await this._registry.gateway(provider);
     const refetch = paymentsWebhooksConfig.REFETCH;
     switch (data.kind) {
-      case 'payment':
+      case 'payment': {
+        const payment = refetch
+          ? await gateway.getPayment(data.payment.id)
+          : data.payment;
         return [
-          {
-            data: refetch
-              ? { ...data, payment: await gateway.getPayment(data.payment.id) }
-              : data
-          }
+          ...(await this.subscriptionStep(
+            provider,
+            gateway,
+            payment.subscriptionId
+          )),
+          { data: { ...data, payment } }
         ];
+      }
       case 'subscription':
         return [
           {
@@ -496,14 +505,19 @@ export class PaymentEvents implements OnInit {
               : data
           }
         ];
-      case 'invoice':
+      case 'invoice': {
+        const invoice = refetch
+          ? await gateway.getInvoice(data.invoice.id)
+          : data.invoice;
         return [
-          {
-            data: refetch
-              ? { ...data, invoice: await gateway.getInvoice(data.invoice.id) }
-              : data
-          }
+          ...(await this.subscriptionStep(
+            provider,
+            gateway,
+            invoice.subscriptionId
+          )),
+          { data: { ...data, invoice } }
         ];
+      }
       case 'checkout': {
         const checkout = refetch
           ? await gateway.getCheckout(data.checkout.id)
@@ -541,6 +555,37 @@ export class PaymentEvents implements OnInit {
       default:
         return [{ data }];
     }
+  }
+
+  /**
+   * The subscription of an invoice or a payment of a gateway that has no record yet, read to be applied first: the
+   * events of a gateway arrive in any order, and an invoice or a payment applied before its subscription would never
+   * be linked to it.
+   *
+   * @internal
+   */
+  private async subscriptionStep(
+    provider: string,
+    gateway: PaymentGateway,
+    subscriptionId: string | undefined
+  ): Promise<Step[]> {
+    if (!subscriptionId || !this.applies('subscription')) {
+      return [];
+    }
+    const known = await this._store.subscriptions.find({
+      provider,
+      providerSubscriptionId: subscriptionId
+    });
+    return known
+      ? []
+      : [
+          {
+            data: {
+              kind: 'subscription',
+              subscription: await gateway.getSubscription(subscriptionId)
+            }
+          }
+        ];
   }
 
   /** Tells whether the objects of a kind are applied: the ones of the subscriptions only when they are on. @internal */

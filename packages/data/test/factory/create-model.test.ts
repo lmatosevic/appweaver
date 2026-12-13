@@ -67,6 +67,48 @@ describe('create-model', () => {
       expect(JSON.stringify(postSchema)).not.toMatch(/"target"|"parameters"/);
     });
 
+    test('leaves the relations the read, create and update options exclude out of their schemas', () => {
+      createModel({ name: 'User', scalars: { email: { type: 'string' } } });
+      createModel({ name: 'Tag', scalars: { name: { type: 'string' } } });
+      createModel({
+        name: 'Post',
+        scalars: { title: { type: 'string' }, note: { type: 'string' } },
+        relations: {
+          owner: {
+            model: 'User',
+            type: 'manyToOne',
+            mappedBy: 'posts',
+            required: false
+          },
+          tags: { model: 'Tag', type: 'manyToMany', required: false }
+        },
+        files: { cover: {} },
+        read: { omit: ['owner', 'cover'] },
+        create: { pick: ['title', 'tags'] },
+        update: { omit: ['owner'] }
+      });
+      linkModels();
+      const post = context.resource.models.get('Post')!;
+      const props = (model: any) =>
+        Object.keys(
+          schemaNode(model).properties ??
+            schemaNode(model).$defs[schemaNode(model).$ref].properties
+        );
+
+      expect(props(post.createOneModel)).toEqual(['title', 'tags']);
+      expect(props(post.updateOneModel)).toEqual(
+        expect.arrayContaining(['title', 'note', 'tags'])
+      );
+      expect(props(post.updateOneModel)).not.toContain('owner');
+      expect(props(post.replaceOneModel)).not.toContain('owner');
+      const single = schemaNode(post.readOneModel).$defs.PostSingle;
+      expect(Object.keys(single.properties)).toEqual(
+        expect.arrayContaining(['title', 'tags'])
+      );
+      expect(single.properties).not.toHaveProperty('owner');
+      expect(single.properties).not.toHaveProperty('cover');
+    });
+
     test('takes the spatial fields as GeoJSON, a point input as a { lat, lng } too', () => {
       const model = createModel({
         name: 'Store',

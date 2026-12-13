@@ -33,6 +33,13 @@ const logger = createLogger('security');
 type VerifyEmailData = {
   authUserId: ResourceId;
   redirectToUrl: string;
+  /** The address the token was sent to, which it verifies only while it is still the one of the user */
+  email?: string;
+};
+
+type ResetPasswordData = OneTimeTokenData & {
+  /** The digest of the password hash the token was issued for, so a password changed since then spends it */
+  passwordDigest?: string;
 };
 
 export enum VerificationType {
@@ -100,7 +107,7 @@ export class AccountService {
     const token =
       await this._securityStore.generateOneTimeToken<VerifyEmailData>(
         OneTimeTokenPurpose.EmailVerification,
-        { authUserId: authUser.id, redirectToUrl },
+        { authUserId: authUser.id, redirectToUrl, email: authUser.email },
         accountConfig.VERIFY_EMAIL_TOKEN_TTL
       );
 
@@ -130,15 +137,17 @@ export class AccountService {
   }
 
   /**
-   * Verifies the email address associated with a given token and returns a success message.
+   * Verifies the email address associated with a given token and returns a success message. The token verifies only
+   * the address it was sent to, so it is rejected once the user changed their address.
    *
    * @param {string} token The one-time token used for email verification.
    * @return {Promise<string>} A confirmation message indicating the email address has been verified.
-   * @throws {AuthError} `AUTH_USER_NOT_FOUND` if the authentication user does not exist or is disabled.
+   * @throws {AuthError} `AUTH_USER_NOT_FOUND` if the authentication user does not exist or is disabled,
+   * `AUTH_INVALID_TOKEN` for an invalid token or one sent to another address than the current one of the user.
    * @throws {AccountError} `ACCOUNT_EMAIL_ALREADY_VERIFIED` if the email has already been verified.
    */
   public async verifyEmailAddress(token: string): Promise<string> {
-    const { authUserId } =
+    const { authUserId, email } =
       await this._securityStore.useOneTimeToken<VerifyEmailData>(
         token,
         OneTimeTokenPurpose.EmailVerification
@@ -149,6 +158,13 @@ export class AccountService {
       throw new AuthError(
         ErrorCode.AuthUserNotFound,
         'Auth user does not exist or is disabled'
+      );
+    }
+
+    if (!sentTo(authUser, email)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The email address changed since the verification was sent'
       );
     }
 
@@ -176,7 +192,7 @@ export class AccountService {
   public async verifyEmailAddressRedirect(
     token: string
   ): Promise<{ status: 'ok' | 'error'; message: string; redirectUrl: string }> {
-    const { authUserId, redirectToUrl } =
+    const { authUserId, redirectToUrl, email } =
       await this._securityStore.useOneTimeToken<VerifyEmailData>(
         token,
         OneTimeTokenPurpose.EmailVerification
@@ -191,6 +207,14 @@ export class AccountService {
         redirectUrl,
         status: 'error',
         message: 'Auth user does not exist or is disabled'
+      };
+    }
+
+    if (!sentTo(authUser, email)) {
+      return {
+        redirectUrl,
+        status: 'error',
+        message: 'The email address changed since the verification was sent'
       };
     }
 
@@ -252,9 +276,13 @@ export class AccountService {
     }
 
     const token =
-      await this._securityStore.generateOneTimeToken<OneTimeTokenData>(
+      await this._securityStore.generateOneTimeToken<ResetPasswordData>(
         OneTimeTokenPurpose.PasswordReset,
-        { authUserId: authUser.id, authSource: AuthSource.Password },
+        {
+          authUserId: authUser.id,
+          authSource: AuthSource.Password,
+          passwordDigest: makeHash(authUser.passwordHash)
+        },
         accountConfig.RESET_PASSWORD_TOKEN_TTL
       );
 
@@ -283,7 +311,8 @@ export class AccountService {
   }
 
   /**
-   * Resets the password for a user using a one-time token.
+   * Resets the password for a user using a one-time token. The token is spent by any change of the password since it
+   * was sent, i.e. another reset link used or the password changed, so every outstanding link stops working.
    *
    * @param {string} token - The one-time token used for password reset.
    * @param {string} password - The new password to be set for the user.
@@ -300,8 +329,8 @@ export class AccountService {
       });
     }
 
-    const { authUserId } =
-      await this._securityStore.useOneTimeToken<OneTimeTokenData>(
+    const { authUserId, passwordDigest } =
+      await this._securityStore.useOneTimeToken<ResetPasswordData>(
         token,
         OneTimeTokenPurpose.PasswordReset
       );
@@ -318,6 +347,17 @@ export class AccountService {
       throw new AccountError(
         ErrorCode.AccountPasswordNotSet,
         'Auth user does not have already set password'
+      );
+    }
+
+    // A reset, a change of the password, or another reset link used since the token was sent spends it
+    if (
+      passwordDigest !== undefined &&
+      passwordDigest !== makeHash(authUser.passwordHash)
+    ) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The password changed since the reset was requested'
       );
     }
 
@@ -449,4 +489,12 @@ export class AccountService {
 
     return 'Phone number verified';
   }
+}
+
+/**
+ * Whether the address of a user is still the one an email verification token was sent to. A token issued without the
+ * address, before it was recorded, verifies the current one.
+ */
+function sentTo(authUser: AuthUser, email?: string): boolean {
+  return email === undefined || email === authUser.email;
 }

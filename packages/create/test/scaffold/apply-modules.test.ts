@@ -574,6 +574,33 @@ describe('apply-modules', () => {
       });
     });
 
+    test('drops the overrides of Prisma with the data module, keeping the ones of the project', async () => {
+      const { overrides } = JSON.parse(
+        fs.readFileSync(
+          path.join(__dirname, '..', '..', '..', '..', 'package.json'),
+          'utf8'
+        )
+      ).scaffoldDependencies;
+      const dir = await create(['data']);
+      const pkg = JSON.parse(read(dir, 'package.json'));
+      expect(pkg.overrides).toEqual(overrides);
+      expect(Object.keys(overrides).length).toBeGreaterThan(0);
+
+      await remove(dir, 'data');
+      expect(JSON.parse(read(dir, 'package.json'))).not.toHaveProperty(
+        'overrides'
+      );
+
+      await add(dir, 'data');
+      const changed = JSON.parse(read(dir, 'package.json'));
+      changed.overrides.lodash = '4.17.21';
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(changed));
+      await remove(dir, 'data');
+      expect(JSON.parse(read(dir, 'package.json')).overrides).toEqual({
+        lodash: '4.17.21'
+      });
+    });
+
     test('restores the placeholder of the emptied template directory', async () => {
       const dir = await create(['mailer', 'templates']);
 

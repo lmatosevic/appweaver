@@ -20,7 +20,8 @@ import { exportConfig } from './export-config';
 import { injectModel, injectService } from '@appweaver/core';
 import { generateFileName } from '../utils/file-util';
 import { toCsv } from '../utils/export-util';
-import { projectRecord } from '../utils/record-util';
+import { projectRecord, recordTemplate } from '../utils/record-util';
+import { mapRelationInclusions } from '../resource/utils/relation-util';
 import { currentView, runInView } from '../resource/view-scope';
 
 const logger = createLogger('resource');
@@ -63,10 +64,13 @@ export class ExportService {
     try {
       const batchSize = exportConfig.BATCH_SIZE;
 
+      // The relations the records are read with, so an empty one is written as the columns of a related record
+      const include = mapRelationInclusions(modelName, 'query');
       const mapValues = (items: any[]) =>
         this.mapProperties(
           modelName,
-          items.map((item) => projectRecord(shape, item))
+          items.map((item) => projectRecord(shape, item)),
+          include
         );
       const readBatch = (cursor?: string | null) =>
         runInView(modelName, view, () =>
@@ -92,6 +96,8 @@ export class ExportService {
 
         let batch: QueryResponse<any> | undefined = firstBatch;
         let addHeaders = exportConfig.CSV_ADD_HEADERS;
+        // The columns of the first batch, which every following one is written in
+        let columns: string[] | undefined;
 
         while (batch) {
           let chunk: string | undefined;
@@ -99,7 +105,11 @@ export class ExportService {
 
           try {
             if (batch.resultCount > 0) {
-              chunk = toCsv(mapValues(batch.items), addHeaders);
+              const rows = mapValues(batch.items);
+              columns ??= [
+                ...new Set(rows.flatMap((row: object) => Object.keys(row)))
+              ];
+              chunk = toCsv(rows, addHeaders, columns);
               addHeaders = false;
             }
 
@@ -138,11 +148,15 @@ export class ExportService {
   }
 
   /** @internal */
-  private mapProperties(resourceName: string, items: any[]): any[] {
+  private mapProperties(
+    resourceName: string,
+    items: any[],
+    include: Record<string, any>
+  ): any[] {
     const properties: any[] = [];
 
     for (const item of items) {
-      const property = this.mapProperty(resourceName, item);
+      const property = this.mapProperty(resourceName, item, include, undefined);
       properties.push(property);
     }
 
@@ -153,6 +167,7 @@ export class ExportService {
   private mapProperty(
     resourceName: string,
     item: any,
+    include: Record<string, any>,
     resourceExportConfig?: ExportConfig,
     parentKey: string = ''
   ): any {
@@ -167,7 +182,9 @@ export class ExportService {
     for (const key in item) {
       let value = item[key];
 
-      const modelSchema = extractSchemaProperties(readModel, key);
+      // Read off the properties, since a nullable JSON field is a union the
+      // lookup of a single property resolves to no schema
+      const modelSchema = extractSchemaProperties(readModel)?.[key];
       const relationSchema = extractSchemaProperties(relationsModel, key);
       const fileSchema = extractSchemaProperties(filesModel, key);
       if (
@@ -240,19 +257,40 @@ export class ExportService {
         value = JSON.stringify(value);
       }
 
-      // Recursively map relation and file fields if the value is an object.
-      // Arrays of plain values are written as a single column below.
-      if (isPlainObject(value) || (isArrayValue && isPlainObject(value[0]))) {
-        const relationName = extractResourceName(relationSchema ?? fileSchema);
-        if (!relationName) {
-          continue;
-        }
+      // A relation without a related record is written as the empty columns
+      // of one, so every row holds the same columns whatever it relates to
+      const relationName = extractResourceName(relationSchema ?? fileSchema);
+      const nestedInclude = isPlainObject(include[key]?.include)
+        ? include[key].include
+        : {};
+      if (
+        relationName &&
+        include[key] &&
+        !exportField?.mapValue &&
+        (value === null || (isArrayValue && value.length === 0))
+      ) {
+        const relation = resourceModel.config.relations?.[key];
+        const view = relation?.output?.view;
+        value = recordTemplate(
+          view ? `${relationName}${capitalize(view)}` : relationName,
+          nestedInclude,
+          relation?.output?.omit
+        );
+      }
 
-        const subItems = isArrayValue ? value : [value];
+      // Recursively map relation and file fields if the value is a record.
+      // A date, a JSON value and an array of plain values are written as a
+      // single column below.
+      if (
+        relationName &&
+        (isRecord(value) || (isArray(value) && isRecord(value[0])))
+      ) {
+        const subItems = isArray(value) ? value : [value];
         for (const subItem of subItems) {
           const mappedItem = this.mapProperty(
             relationName,
             subItem,
+            nestedInclude,
             exportField,
             header
           );
@@ -281,4 +319,13 @@ export class ExportService {
       '{name}_{year}{month}{day}_{hours}{minutes}{seconds}.{extension}'
     );
   }
+}
+
+/** Whether a value is a record of a relation, a plain object, not a date or another instance. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  if (!isPlainObject(value)) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }

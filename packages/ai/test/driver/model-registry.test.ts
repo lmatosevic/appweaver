@@ -114,6 +114,21 @@ describe('model-registry', () => {
       expect(registry.endpoint('mock')).toMatchObject({ driver: 'mock' });
     });
 
+    test('finds an endpoint the config names in camelCase by its snake_case name', () => {
+      // As AI_ENDPOINTS_MY_LOCAL_BASE_URL names it
+      configOverrides.AI_ENDPOINTS = {
+        myLocal: { baseUrl: 'http://localhost:1234/v1' }
+      };
+
+      expect(registry.endpoint('my_local')).toMatchObject({
+        name: 'my_local',
+        baseUrl: 'http://localhost:1234/v1'
+      });
+      expect(registry.endpoint('myLocal').baseUrl).toBe(
+        'http://localhost:1234/v1'
+      );
+    });
+
     test('rejects an unknown endpoint or preset', () => {
       configOverrides.AI_ENDPOINTS = { odd: { preset: 'nope' } };
 

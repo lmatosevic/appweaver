@@ -35,6 +35,8 @@ jest.mock('../../../security/oauth2/oauth2-util', () => ({
 const fetchAvatarFileMock = fetchAvatarFile as jest.Mock;
 
 const REDIRECT_TO = 'https://app.example.com/login/handler';
+// The cookie the start of the sign-in set in the browser, which the callback comes with
+const STATE_COOKIE = { 'oauth2-redirect-state': 'oauth2state-token' };
 
 const userInfo: UserInfo = {
   id: '42',
@@ -223,13 +225,65 @@ describe('createOAuth2Plugin', () => {
 
     const callback = await server.inject({
       method: 'GET',
-      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(callback.statusCode).toBe(302);
     expect(callback.headers.location).toBe(
       `${REDIRECT_TO}?token=authentication-token`
     );
+    await server.close();
+  });
+
+  test('should bind the state to the browser that started the sign-in', async () => {
+    const server = await startServer(AuthSource.OAuth2Google);
+
+    const redirect = await server.inject({
+      method: 'GET',
+      url: `/auth/login/google?redirectToUrl=${encodeURIComponent(REDIRECT_TO)}`
+    });
+    expect(redirect.cookies).toContainEqual(
+      expect.objectContaining({
+        name: 'oauth2-redirect-state',
+        value: 'oauth2state-token'
+      })
+    );
+
+    // The callback URL of the sign-in of an attacker, opened by another browser (a login CSRF)
+    const foreignCookies: Record<string, string>[] = [
+      {},
+      { 'oauth2-redirect-state': 'another-state' }
+    ];
+    for (const cookies of foreignCookies) {
+      const callback = await server.inject({
+        method: 'GET',
+        url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+        cookies
+      });
+
+      expect(callback.statusCode).toBe(401);
+      expect(callback.json().code).toBe(ErrorCode.AuthInvalidToken);
+    }
+    expect(useOneTimeToken).not.toHaveBeenCalled();
+    expect(tokenRequest).not.toHaveBeenCalled();
+    await server.close();
+  });
+
+  test('should answer a redirect URL to a host that is not allowed with a problem', async () => {
+    const server = await startServer(AuthSource.OAuth2Google);
+
+    const response = await server.inject({
+      method: 'GET',
+      url: `/auth/login/google?redirectToUrl=${encodeURIComponent('https://evil.example.com/x')}`
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      code: ErrorCode.AuthInvalidRedirectUrl,
+      detail: "The URL hostname 'evil.example.com' is not allowed"
+    });
+    expect(generateOneTimeToken).not.toHaveBeenCalled();
     await server.close();
   });
 
@@ -368,7 +422,8 @@ describe('createOAuth2Plugin', () => {
 
     const callback = await server.inject({
       method: 'GET',
-      url: '/auth/login/microsoft/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/microsoft/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(callback.statusCode).toBe(302);
@@ -402,7 +457,8 @@ describe('createOAuth2Plugin', () => {
 
     const callback = await server.inject({
       method: 'GET',
-      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(callback.statusCode).toBe(302);
@@ -424,7 +480,8 @@ describe('createOAuth2Plugin', () => {
 
     await server.inject({
       method: 'GET',
-      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(generateOneTimeToken).toHaveBeenLastCalledWith(
@@ -448,7 +505,8 @@ describe('createOAuth2Plugin', () => {
 
     const callback = await server.inject({
       method: 'GET',
-      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(callback.headers.location).toBe(
@@ -468,7 +526,8 @@ describe('createOAuth2Plugin', () => {
 
     const callback = await server.inject({
       method: 'GET',
-      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(callback.headers.location).not.toContain('passwordRequired');
@@ -483,7 +542,8 @@ describe('createOAuth2Plugin', () => {
 
     const callback = await server.inject({
       method: 'GET',
-      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(callback.statusCode).toBe(302);
@@ -501,7 +561,8 @@ describe('createOAuth2Plugin', () => {
 
     await server.inject({
       method: 'GET',
-      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/google/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(registerAuthUser).toHaveBeenCalledWith(
@@ -527,7 +588,8 @@ describe('createOAuth2Plugin', () => {
 
     const callback = await server.inject({
       method: 'GET',
-      url: '/auth/login/microsoft/callback?code=auth-code&state=oauth2state-token'
+      url: '/auth/login/microsoft/callback?code=auth-code&state=oauth2state-token',
+      cookies: STATE_COOKIE
     });
 
     expect(callback.statusCode).toBe(403);

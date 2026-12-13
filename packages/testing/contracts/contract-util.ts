@@ -36,6 +36,22 @@ type TestGlobals = {
 
 /**
  * Returns the globals of the test runner (Jest, Vitest or Bun), read when a suite is called, so the package needs the
- * types of none of them.
+ * types of none of them. Bun gives them to the test files alone, so they are read from its `bun:test` module.
+ *
+ * @throws {Error} When the runner has no globals, i.e. Vitest without `globals: true`.
  */
-export const runner = (): TestGlobals => globalThis as unknown as TestGlobals;
+export const runner = (): TestGlobals => {
+  const globals = globalThis as unknown as Partial<TestGlobals> & {
+    Bun?: unknown;
+  };
+  if (typeof globals.describe === 'function') {
+    return globals as TestGlobals;
+  }
+  if (globals.Bun !== undefined) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('bun:test') as TestGlobals;
+  }
+  throw new Error(
+    'The contract suites need the describe, test and expect globals of Jest, Vitest (with globals: true) or Bun.'
+  );
+};

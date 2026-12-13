@@ -106,8 +106,11 @@ const sender = inject(SmsSender, false);
 await sender?.sendSms({ to: '+385911234567', text: 'Hello' });
 ```
 
-The health check of `TwilioSms` reads the status page of Twilio (`SMS_TWILIO_STATUS_URL`), reporting the sender down
-during a major or critical outage.
+`TwilioSms` sends a message without `from` from `SMS_SENDER`, or from `SMS_TWILIO_MESSAGING_SERVICE_SID` when set. A
+message Twilio accepts counts as sent even when its response fails to read, so a retry never sends it twice, and the
+number of the recipient is masked in the message of a rejection (`+385*******67`), which is logged. The health check
+of `TwilioSms` reads the status page of Twilio (`SMS_TWILIO_STATUS_URL`), reporting the sender down during a major or
+critical outage.
 
 ### A driver of another provider
 

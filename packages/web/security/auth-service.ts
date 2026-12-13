@@ -6,10 +6,12 @@ import {
   AuthSource,
   AuthUser,
   CONFIG,
+  ConfigurationError,
   ContextError,
   createLogger,
   ErrorCode,
   Events,
+  isAppweaverError,
   Memory,
   ResourceId,
   RouteConfig,
@@ -98,7 +100,7 @@ export class AuthService {
   /** @internal */
   private readonly _cacheService = inject(CacheService);
   /** @internal */
-  private readonly _authUserService = resourceAuthService()!;
+  private readonly _authUserService = requireAuthService();
   /** Optional, since an application with no OAuth2 provider never registers it.
    * @internal */
   private readonly _oauth2Service = inject(OAuth2Service, false);
@@ -137,9 +139,7 @@ export class AuthService {
   public async findById(id: ResourceId): Promise<AuthUser | null> {
     try {
       if (!cacheConfig.ENABLED || securityConfig.CACHE_TTL < 0) {
-        return await this.withTwoFactorMethods(
-          await withoutPolicies(() => this._authUserService.find(id))
-        );
+        return await this.withTwoFactorMethods(await this.findUser(id));
       }
 
       const cacheKey = this.authCacheKey(id);
@@ -149,9 +149,7 @@ export class AuthService {
         return value;
       }
 
-      const authUser = await this.withTwoFactorMethods(
-        await withoutPolicies(() => this._authUserService.find(id))
-      );
+      const authUser = await this.withTwoFactorMethods(await this.findUser(id));
 
       await this._cacheService.addToCache(
         cacheKey,
@@ -1042,6 +1040,22 @@ export class AuthService {
     return { ...authUser, twoFactorMethods };
   }
 
+  /**
+   * The user of an id, `null` for one that does not exist (anymore), i.e. the subject of a token of a deleted user.
+   *
+   * @internal
+   */
+  private async findUser(id: ResourceId): Promise<AuthUser | null> {
+    try {
+      return await withoutPolicies(() => this._authUserService.find(id));
+    } catch (e) {
+      if (isAppweaverError(e) && e.is(ErrorCode.ResourceNotFound)) {
+        return null;
+      }
+      throw e;
+    }
+  }
+
   /** @internal */
   private authCacheKey(idOrUsername: ResourceId): string {
     return this._cacheService.buildCacheKey({
@@ -1073,4 +1087,22 @@ function rejectionReason(
   return authUser.passwordHash && !passwordValid
     ? 'wrong password'
     : 'no password';
+}
+
+/**
+ * The service of the auth model of the application, which the authentication of the users needs: an application with
+ * a database and no auth model fails with a configuration error naming it, rather than a `TypeError`.
+ */
+function requireAuthService(): NonNullable<
+  ReturnType<typeof resourceAuthService>
+> {
+  const service = resourceAuthService();
+  if (!service) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      'The authentication of the users of the database needs the auth model of the application: define it with ' +
+        'createAuthModel, and its service with createAuthService'
+    );
+  }
+  return service;
 }

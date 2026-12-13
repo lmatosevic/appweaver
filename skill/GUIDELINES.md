@@ -358,6 +358,8 @@ export async function createAdminUser(): Promise<void> {
   considering the task done.
 - A test calling a service directly skips the policies (the application's own call): a test file of the policies calls
   `runTestsAsAnonymous()` of `@appweaver/testing` at its top level, and a test sets its user with `runAs(user, fn)`.
+  It wraps the `test` and `it` globals of Jest or Vitest, and throws under Bun (`bun test`), which gives them to the
+  test files alone: there, a test runs its calls in `runAs(null, fn)` of `@appweaver/core` itself.
 - Prisma refuses the dangerous database actions (`prisma migrate dev` and `reset`) of the `weaver migration` and
   `weaver test` commands when an AI agent runs them and `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Never
   change that config yourself to get past the refusal.

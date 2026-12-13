@@ -13,8 +13,12 @@ import {
 import { CircuitBreaker } from './circuit-breaker';
 import { guardClient } from './client-guard';
 import { redisConfig } from './config';
+import { parseRedisUrl } from './redis-url';
 
 const logger = createLogger('memory');
+
+/** The most keys a `DEL` of `deleteMatching` removes at once, so it never blocks Redis nor outlives its timeout. */
+const DELETE_BATCH = 1000;
 
 /** The Lua command releasing a lock, defined on the client with `defineCommand`. */
 type LockCommand = (key: string, value: string) => Promise<number>;
@@ -40,7 +44,7 @@ export class RedisMemory extends Memory<RedisOptions, RedisClient> {
 
   constructor() {
     super();
-    this._options = this.parseConnectionUrl(redisConfig.URL);
+    this._options = parseRedisUrl(redisConfig.URL);
     // Commands fail right away while disconnected instead of queueing, so the
     // callers can fall back without waiting for the reconnection
     this._client = this.createClient({
@@ -102,8 +106,9 @@ export class RedisMemory extends Memory<RedisOptions, RedisClient> {
 
   public async set(key: string, value: any, ttl?: number): Promise<boolean> {
     const jsonValue = serializeMemoryValue(key, value);
+    // PX takes whole milliseconds only
     const result = ttl
-      ? await this._client.set(key, jsonValue, 'PX', ttl)
+      ? await this._client.set(key, jsonValue, 'PX', Math.ceil(ttl))
       : await this._client.set(key, jsonValue);
     return result === 'OK';
   }
@@ -120,10 +125,12 @@ export class RedisMemory extends Memory<RedisOptions, RedisClient> {
 
   public async deleteMatching(pattern: string = '*'): Promise<number> {
     const keys = await this.keys(pattern);
-    if (keys.length === 0) {
-      return 0;
+    let deleted = 0;
+    // In batches: the arguments of one call overflow the stack past ~100k keys
+    for (let i = 0; i < keys.length; i += DELETE_BATCH) {
+      deleted += await this._client.del(...keys.slice(i, i + DELETE_BATCH));
     }
-    return this._client.del(...keys);
+    return deleted;
   }
 
   public async keys(pattern: string = '*'): Promise<string[]> {
@@ -218,25 +225,6 @@ export class RedisMemory extends Memory<RedisOptions, RedisClient> {
       lost = false;
     });
   }
-
-  /** @internal */
-  private parseConnectionUrl(url: string): RedisOptions {
-    const urlPattern =
-      /redis:\/\/(?:(.*?)(?::(.*?))?@)?(.*?):(\d+)(?:\/(\d+))?/;
-    const match = url.match(urlPattern);
-
-    if (!match) {
-      return { host: 'localhost', port: 6379 };
-    }
-
-    const username = match[2] ? match[1] : undefined;
-    const password = match[2] || match[1];
-    const host = match[3] || 'localhost';
-    const port = parseInt(match[4], 10) || 6379;
-    const db = match[5] ? parseInt(match[5], 10) : undefined;
-
-    return { username, password, host, port, db };
-  }
 }
 
 class RedisLock {
@@ -263,7 +251,7 @@ class RedisLock {
         resourceKey,
         lockValue,
         'PX',
-        this.expireMs,
+        Math.ceil(this.expireMs),
         'NX'
       );
       if (result === 'OK') {
@@ -273,9 +261,11 @@ class RedisLock {
               this._releaseLockCommand
             ](resourceKey, lockValue)) > 0
         };
-      } else {
+      }
+      retries++;
+      // No wait after the last attempt, a lock taken with no retries fails at once
+      if (retries < this.retryCount) {
         await setTimeout(this.retryDelay);
-        retries++;
       }
     } while (retries < this.retryCount);
 

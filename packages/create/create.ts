@@ -38,6 +38,9 @@ const agentTypes = [
   'none'
 ];
 
+/** A project name once sanitized: a package name without a scope, also the name of its directory. */
+const PROJECT_NAME = /^[a-z0-9][a-z0-9-._~]*$/;
+
 // `create-appweaver module <package>` creates a module package instead of a project
 if (process.argv[2] === 'module') {
   createModuleProgram().parse(process.argv.toSpliced(2, 1));
@@ -69,30 +72,49 @@ function createModuleProgram(): Command {
       parseContract,
       'none'
     )
-    .action(async (packageName: string, description: string, _, command) => {
+    .option(
+      '-f, --force',
+      'Create the package in a directory that is not empty, overwriting its files.'
+    )
+    .action((packageName: string, description: string, _, command) => {
       const dir = path.resolve(
         command.getOptionValue('outputDir') ??
           packageName.replace(/^@[^/]+\//, '')
       );
-      try {
-        const files = await createModulePackage({
-          dir,
-          packageName,
-          description,
-          contract: command.getOptionValue('contract')
-        });
-        console.log(
-          `Created module package in ${path.relative(process.cwd(), dir) || '.'}:`
+      if (!command.getOptionValue('force') && !isEmptyDirectory(dir)) {
+        command.error(
+          `error: Directory ${dir} is not empty, use --force to create the package in it anyway.`
         );
-        files.forEach((file) => console.log(`  ${file}`));
-        console.log('\nNext: npm install, npm test, then npm publish');
-      } catch (e) {
-        if (e instanceof ScaffoldError) {
-          command.error(`error: ${e.message}`);
-        }
-        throw e;
       }
+      return createPackage(dir, packageName, description, command);
     });
+}
+
+/** Creates the module package, reporting an invalid name as an error of the command. */
+async function createPackage(
+  dir: string,
+  packageName: string,
+  description: string,
+  command: Command
+): Promise<void> {
+  try {
+    const files = await createModulePackage({
+      dir,
+      packageName,
+      description,
+      contract: command.getOptionValue('contract')
+    });
+    console.log(
+      `Created module package in ${path.relative(process.cwd(), dir) || '.'}:`
+    );
+    files.forEach((file) => console.log(`  ${file}`));
+    console.log('\nNext: npm install, npm test, then npm publish');
+  } catch (e) {
+    if (e instanceof ScaffoldError) {
+      command.error(`error: ${e.message}`);
+    }
+    throw e;
+  }
 }
 
 function parseContract(value: string): ModuleContract {
@@ -160,7 +182,11 @@ function createProjectProgram(): Command {
       parseAgentType,
       'claude'
     )
-    .option('--no-install', 'Skip the installation of the dependencies.');
+    .option('--no-install', 'Skip the installation of the dependencies.')
+    .option(
+      '-f, --force',
+      'Create the project in a directory that is not empty, overwriting its files.'
+    );
 
   program.action((name: string, description: string, _, command: Command) => {
     // Validated before anything is created, reported as an invalid option
@@ -174,7 +200,26 @@ function createProjectProgram(): Command {
       throw e;
     }
 
-    return createApp(name, description, command, selectedModules);
+    const packageName = sanitizeProjectName(name);
+    if (!PROJECT_NAME.test(packageName)) {
+      command.error(
+        `error: Invalid project name: ${name}, use letters, digits, spaces, '-', '_' and '.', starting with a letter or a digit.`
+      );
+    }
+    const destDir = path.resolve(
+      command.getOptionValue('outputDir') ?? packageName
+    );
+    if (!command.getOptionValue('force') && !isEmptyDirectory(destDir)) {
+      command.error(
+        `error: Directory ${destDir} is not empty, use --force to create the project in it anyway.`
+      );
+    }
+
+    return createApp(
+      { name, packageName, description, destDir },
+      command,
+      selectedModules
+    );
   });
 
   return program;
@@ -182,12 +227,16 @@ function createProjectProgram(): Command {
 
 /** Creates the project with the selected modules, its agent files, and installs its dependencies. */
 async function createApp(
-  name: string,
-  description: string,
+  project: {
+    name: string;
+    packageName: string;
+    description: string;
+    destDir: string;
+  },
   command: Command,
   selectedModules: ModuleName[]
 ): Promise<void> {
-  const directory = command.getOptionValue('outputDir');
+  const { name, packageName: sanitizedName, description, destDir } = project;
   const runtime = command.getOptionValue('bun') ? 'bun' : 'node';
   const packageManager = runtime === 'bun' ? 'bun' : 'npm';
 
@@ -200,20 +249,12 @@ async function createApp(
     }
   }
 
-  // Sanitize and create a new directory
-  const sanitizedName = name
-    .replace(/\s+/g, '-')
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
-    .toLowerCase();
-
-  const projectDir = directory ?? sanitizedName;
-  const destDir = path.join(process.cwd(), projectDir);
+  const projectDir = path.relative(process.cwd(), destDir) || '.';
 
   // Initialize new project directory
   try {
     await fsp.access(destDir, fs.constants.F_OK);
-    console.log(`Using existing directory: ${path.dirname(destDir)}\n`);
+    console.log(`Using existing directory: ${projectDir}\n`);
   } catch (e) {
     await fsp.mkdir(destDir, { recursive: true });
     console.log(`Created new directory: ${projectDir}\n`);
@@ -279,7 +320,7 @@ async function createApp(
       `# ${displayName}\n\n` +
       `${description}\n\n` +
       `This is an [Appweaver](https://github.com/lmatosevic/appweaver) ` +
-      `project. Follow the framework conventions, architecture,\n and ` +
+      `project. Follow the framework conventions, architecture,\nand ` +
       `usage documented in the guidelines:\n\n${guidelinesReference}\n\n` +
       `<!-- Add your own project-specific instructions below this line. -->\n`;
     await fsp.writeFile(guidelinesFilePath, guidelinesContent, {
@@ -321,25 +362,35 @@ async function createApp(
 
   console.log(`Installing dependencies...`);
 
-  await runProcess(
+  const installed = await runProcess(
     packageManager,
     ['install', '--no-audit', '--no-fund', '--loglevel=error'],
     { destDir }
   );
+  if (installed !== 0) {
+    console.error(
+      `Installing the dependencies failed, run "${packageManager} install" in the ${projectDir} directory to retry.`
+    );
+    process.exit(installed || 1);
+  }
 
   console.log(`Done\n`);
 
   console.log(`Configuring application...`);
 
   // Without the data module, there are no types to generate, only the schema of appweaver.json
-  if (selectedModules.includes('data')) {
-    await runProcess(packageManager, ['run', 'generate'], { destDir });
-  } else {
-    await runProcess(
-      runtime === 'bun' ? 'bun' : 'npx',
-      ['weaver', 'config', 'schema'],
-      { destDir }
+  const configured = selectedModules.includes('data')
+    ? await runProcess(packageManager, ['run', 'generate'], { destDir })
+    : await runProcess(
+        runtime === 'bun' ? 'bun' : 'npx',
+        ['weaver', 'config', 'schema'],
+        { destDir }
+      );
+  if (configured !== 0) {
+    console.error(
+      `Configuring the application failed, run "${packageManager} run generate" in the ${projectDir} directory to retry.`
     );
+    process.exit(configured || 1);
   }
 
   console.log(`Done\n`);
@@ -387,6 +438,27 @@ function selectModules(command: Command): ModuleName[] {
     }
   }
   return resolved;
+}
+
+/** Turns a project name into its package name, i.e. `my-cool-app` of `MyCoolApp` or `My cool app`. */
+function sanitizeProjectName(name: string): string {
+  return name
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+    .toLowerCase();
+}
+
+/** Whether a directory is missing or holds nothing but its git repository, so files can be created in it. */
+function isEmptyDirectory(dir: string): boolean {
+  if (!fs.existsSync(dir)) {
+    return true;
+  }
+  return (
+    fs.statSync(dir).isDirectory() &&
+    fs.readdirSync(dir).every((entry) => entry === '.git')
+  );
 }
 
 function runProcess(

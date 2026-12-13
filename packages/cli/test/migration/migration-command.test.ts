@@ -167,6 +167,15 @@ describe('migrationCommand', () => {
       expect(runProcess).not.toHaveBeenCalled();
     });
 
+    test('refuses a migration, even with --create-only, when a model file fails to load', async () => {
+      checkSqlDrops.mockResolvedValue({ code: 2, models: {} });
+
+      await run('new', 'add_posts', '--create-only');
+
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(runProcess).not.toHaveBeenCalled();
+    });
+
     test('creates a migration dropping what a SQL migration created with --create-only', async () => {
       checkSqlDrops.mockResolvedValue({ code: 1, models });
 

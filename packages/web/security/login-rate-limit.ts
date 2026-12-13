@@ -35,22 +35,60 @@ const pending = new Map<string, Promise<number>>();
 export async function checkLoginRateLimit(
   request: FastifyRequest
 ): Promise<void> {
-  if (
-    !rateLimitConfig.ENABLED ||
-    rateLimitConfig.ALLOW_LIST?.includes(request.ip)
-  ) {
+  await limitLogin(request, true);
+}
+
+/**
+ * Checks, without counting it, that the IP address of a request has not made `LOGIN_RATE_LIMIT.max` password sign-ins
+ * in the window of `LOGIN_RATE_LIMIT`, for a route checking a password on every request, i.e. the Basic
+ * authentication: it counts its failed sign-ins only, with {@link countFailedLogin}, so a client that knows the
+ * password is never limited, while one guessing it is, like on `POST /auth/login`.
+ *
+ * @param {FastifyRequest} request - The request signing a user in.
+ * @return {Promise<void>} Resolves when the sign-in is allowed.
+ * @throws {RequestError} `RATE_LIMITED` when the address made `LOGIN_RATE_LIMIT.max` sign-ins in the window.
+ * @throws {MemoryError} `MEMORY_UNAVAILABLE` when the store fails.
+ */
+export async function assertLoginAllowed(
+  request: FastifyRequest
+): Promise<void> {
+  await limitLogin(request, false);
+}
+
+/**
+ * Counts a failed password sign-in of the IP address of a request, checked by {@link assertLoginAllowed}. A failing
+ * store is only logged, since the sign-in failed already.
+ *
+ * @param {FastifyRequest} request - The request whose sign-in failed.
+ * @return {Promise<void>} Resolves once the sign-in is counted.
+ */
+export async function countFailedLogin(request: FastifyRequest): Promise<void> {
+  if (!limited(request)) {
     return;
   }
-  const { max, window } = LOGIN_RATE_LIMIT;
-  const now = Date.now();
-  const start = now - (now % window);
-  const remaining = start + window - now;
-  const retryAfter = Math.ceil(remaining / 1000);
-  const key = `auth:login-limit:${request.ip}:${start}`;
-
-  let count: number;
+  const { key, start, remaining } = loginWindow(request);
   try {
-    count = await serialize(key, () => increment(key, start, remaining));
+    await serialize(key, () => increment(key, start, remaining));
+  } catch (error) {
+    logger.warn({ err: error }, 'Login rate limit store failed, not counted');
+  }
+}
+
+/** Counts (or only reads) the sign-ins of the window of the address of a request, failing past the limit. */
+async function limitLogin(
+  request: FastifyRequest,
+  count: boolean
+): Promise<void> {
+  if (!limited(request)) {
+    return;
+  }
+  const { key, start, remaining, retryAfter } = loginWindow(request);
+
+  let current: number;
+  try {
+    current = await serialize(key, () =>
+      count ? increment(key, start, remaining) : read(key, start)
+    );
   } catch (error) {
     if (rateLimitConfig.SECURE_SKIP_ON_ERROR) {
       logger.warn({ err: error }, 'Login rate limit store failed, allowed');
@@ -62,13 +100,49 @@ export async function checkLoginRateLimit(
       { retryAfter }
     );
   }
-  if (count > max) {
+  // A read count is the sign-ins made before this one
+  if (current > LOGIN_RATE_LIMIT.max - (count ? 0 : 1)) {
     throw new RequestError(
       ErrorCode.RateLimited,
       `Rate limit exceeded, retry in ${retryAfter} seconds`,
       { retryAfter }
     );
   }
+}
+
+/** Whether the sign-ins of the address of a request are limited. */
+function limited(request: FastifyRequest): boolean {
+  return (
+    rateLimitConfig.ENABLED && !rateLimitConfig.ALLOW_LIST?.includes(request.ip)
+  );
+}
+
+/** The key of the current window of the address of a request, its start, and the time left in it. */
+function loginWindow(request: FastifyRequest): {
+  key: string;
+  start: number;
+  remaining: number;
+  retryAfter: number;
+} {
+  const { window } = LOGIN_RATE_LIMIT;
+  const now = Date.now();
+  const start = now - (now % window);
+  const remaining = start + window - now;
+  return {
+    key: `auth:login-limit:${request.ip}:${start}`,
+    start,
+    remaining,
+    retryAfter: Math.ceil(remaining / 1000)
+  };
+}
+
+/** Reads the count of a key. */
+async function read(key: string, start: number): Promise<number> {
+  const memory = inject(Memory, false);
+  if (!memory) {
+    return local.start === start ? (local.counts.get(key) ?? 0) : 0;
+  }
+  return (await memory.get<number>(key)) ?? 0;
 }
 
 /** Increments the count of a key, kept until the end of its window. */

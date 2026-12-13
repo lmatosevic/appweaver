@@ -161,6 +161,47 @@ describe('node-events', () => {
   });
 
   describe('error handling', () => {
+    test('logs a throwing listener and still calls the next ones', () => {
+      const next = jest.fn();
+      events.onResourceEvent('Post', 'find', () => {
+        throw new Error('listener failed');
+      });
+      events.onResourceEvent('Post', 'find', next);
+
+      expect(() =>
+        events.emitResourceEvent('Post', 'find', { current: { id: 1 } })
+      ).not.toThrow();
+      expect(next).toHaveBeenCalledWith({ current: { id: 1 } });
+    });
+
+    test('removes a listener that is wrapped against throwing', () => {
+      const listener = jest.fn();
+      const listenerId = events.onResourceEvent('Post', 'find', listener);
+
+      events.removeResourceEvent(listenerId);
+      events.emitResourceEvent('Post', 'find', { current: { id: 1 } });
+
+      expect(listener).not.toHaveBeenCalled();
+      expect(events.listenerCount('Post.find')).toBe(0);
+    });
+
+    test('logs a rejecting listener without failing the emit', async () => {
+      const errors = jest.fn();
+      events.on('error', errors);
+      events.onResourceEvent('Post', 'create', async () => {
+        throw new Error('async listener failed');
+      });
+
+      expect(() =>
+        events.emitResourceEvent('Post', 'create', { current: { id: 1 } })
+      ).not.toThrow();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(errors).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'async listener failed' })
+      );
+    });
+
     test('registers an error listener so emitted errors do not crash', () => {
       expect(events.listenerCount('error')).toBe(1);
       expect(() => events.emit('error', new Error('boom'))).not.toThrow();

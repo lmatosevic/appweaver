@@ -247,6 +247,7 @@ export const PAYMENTS_OPERATIONS = {
   refund: 'post',
   capture: 'post',
   cancel: 'post',
+  accept: 'post',
   sync: 'post'
 } as const;
 
@@ -267,6 +268,7 @@ export const PAYMENTS_OPERATION_PATHS: Record<
   refund: 'payments/{id}/refund',
   capture: 'payments/{id}/capture',
   cancel: 'payments/{id}/cancel',
+  accept: 'payments/{id}/accept',
   sync: 'payments/{id}/sync'
 };
 

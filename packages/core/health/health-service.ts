@@ -5,6 +5,7 @@ import {
   IHealthCheck,
   isHealthCheck,
   createLogger,
+  errorMessage,
   uncapitalize
 } from '@appweaver/common';
 import { healthConfig } from './health-config';
@@ -42,7 +43,13 @@ export class HealthService {
     const hideMessages: string[] = [];
     const healthChecks: Record<string, Promise<HealthCheckResult>> = {};
     for (const instance of healthCheckInstances) {
-      healthChecks[instance.name] = instance.value.checkHealth();
+      // A check that throws is down, instead of failing the checks of the others
+      healthChecks[instance.name] = Promise.resolve()
+        .then(() => instance.value.checkHealth())
+        .catch((error: unknown) => ({
+          success: false,
+          message: errorMessage(error)
+        }));
       if (instance.config?.showMessage === false) {
         hideMessages.push(instance.name);
       }

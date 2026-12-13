@@ -63,6 +63,35 @@ function project(
   return projected;
 }
 
+/**
+ * A record of a model, or of the view of a model, holding every field of its response schema as null, the relations
+ * and files only when the `include` clause reads them, which stands for a record of a relation the database returned
+ * none for, i.e. to write the columns of an empty relation in an export.
+ *
+ * @param {string} modelName - The name of the model, or of the model of a view (`PostPublic`).
+ * @param {Object} [include] - The `include` clause the records are read with.
+ * @param {string[]} [omit] - The fields the relation reading the records leaves out.
+ * @return {Object} The record.
+ */
+export function recordTemplate(
+  modelName: string,
+  include: Record<string, unknown> = {},
+  omit: string[] = []
+): Record<string, null> {
+  const model = modelOrView(modelName);
+  const template: Record<string, null> = {};
+  if (!model) {
+    return template;
+  }
+  for (const key of Object.keys(properties(model.readOneModel))) {
+    const related = model.config.relations?.[key] ?? model.config.files?.[key];
+    if (!omit.includes(key) && (!related || include[key])) {
+      template[key] = null;
+    }
+  }
+  return template;
+}
+
 /** The properties of a model schema, the linked one of the TypeBox module of the models included. */
 function properties(schema: SchemaNode): Record<string, TSchema> {
   const object: SchemaNode | undefined =

@@ -470,20 +470,10 @@ export type TicketMessageCreate = {
 
 export type TicketMessageUpdate = {
   body?: string;
-  ticket?:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type TicketMessageReplace = {
   body: string;
-  ticket:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type TicketMessageRelationCreate = {

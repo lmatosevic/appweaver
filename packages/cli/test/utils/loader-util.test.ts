@@ -5,6 +5,8 @@ import { configOverrides, defineModule, TimeSeries } from '@appweaver/common';
 import {
   isModulePackage,
   loadCliPackageJson,
+  loadModels,
+  ModelLoadError,
   loadLocalPackageJson,
   spatialStorage,
   seriesInDatabase,
@@ -64,6 +66,43 @@ describe('loader-util', () => {
       fs.writeFileSync(path.join(tempDir, 'package.json'), '{ invalid', 'utf8');
 
       await expect(loadLocalPackageJson()).rejects.toThrow(SyntaxError);
+    });
+  });
+
+  describe('loadModels', () => {
+    let tempDir: string;
+    let originalCwd: string;
+
+    beforeEach(() => {
+      originalCwd = process.cwd();
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-cli-models-'));
+      process.chdir(tempDir);
+      fs.mkdirSync(path.join(tempDir, 'models'));
+      jest.spyOn(console, 'error').mockImplementation();
+    });
+
+    afterEach(() => {
+      process.chdir(originalCwd);
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      jest.restoreAllMocks();
+    });
+
+    test('fails on a model file that cannot be loaded, instead of leaving its models out', async () => {
+      fs.writeFileSync(
+        path.join(tempDir, 'models', 'post.js'),
+        "throw new Error('broken');"
+      );
+      fs.writeFileSync(
+        path.join(tempDir, 'models', 'tag.js'),
+        'module.exports = {};'
+      );
+
+      const loading = loadModels('models/*.js', false, undefined, []);
+
+      await expect(loading).rejects.toThrow(ModelLoadError);
+      await expect(loading).rejects.toThrow(
+        'Cannot load the model files models/post.js, fix them first'
+      );
     });
   });
 

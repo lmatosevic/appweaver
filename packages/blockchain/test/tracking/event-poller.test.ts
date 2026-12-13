@@ -1,4 +1,5 @@
 import {
+  contractListeners,
   onContractEvent,
   removeContractListener
 } from '../../contract/contract-listeners';
@@ -241,6 +242,53 @@ describe('EventPoller', () => {
         '4'
       ]);
       expect(cursor()!.blockNumber).toBe(4n);
+    });
+
+    test('reads the half of a range a node refuses, down to one block', async () => {
+      use({ BLOCKCHAIN_EVENTS_BLOCK_RANGE: 8 });
+      listen({ fromBlock: 0n });
+      app.chain.mine(6);
+      emit(1n);
+      emit(2n);
+      const driver = await networkRegistry().driver('mock');
+      const read = driver.getEvents.bind(driver);
+      // The node answers four blocks at most, as the nodes limiting the events of a query do
+      const getEvents = jest
+        .spyOn(driver, 'getEvents')
+        .mockImplementation(async (query) => {
+          if (BigInt(query.toBlock!) - BigInt(query.fromBlock!) > 3n) {
+            throw new Error('query returned more than 10000 results');
+          }
+          return read(query);
+        });
+
+      expect(await poller.poll()).toBe(2);
+
+      expect(
+        getEvents.mock.calls.map(([query]) => [query.fromBlock, query.toBlock])
+      ).toEqual([
+        [0n, 7n],
+        [0n, 3n],
+        [4n, 7n],
+        [8n, 8n]
+      ]);
+      expect(cursor()!.blockNumber).toBe(8n);
+    });
+
+    test('fails on a block a node refuses alone', async () => {
+      use({ BLOCKCHAIN_EVENTS_BLOCK_RANGE: 2 });
+      listen({ fromBlock: 0n });
+      app.chain.mine(2);
+      const driver = await networkRegistry().driver('mock');
+      const getEvents = jest
+        .spyOn(driver, 'getEvents')
+        .mockRejectedValue(new Error('down'));
+
+      await expect(
+        poller.pollListener(contractListeners().get('transfers')!)
+      ).rejects.toThrow('down');
+      expect(getEvents).toHaveBeenCalledTimes(2);
+      expect(cursor()!.blockNumber).toBe(-1n);
     });
 
     test('leaves the blocks past the ranges of a run to the next one', async () => {

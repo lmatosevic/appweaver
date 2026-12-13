@@ -62,6 +62,14 @@ export function testMemoryContract(
       await expect(memory.get('contract:ttl')).resolves.toBeNull();
     });
 
+    test('takes a fractional time to live', async () => {
+      await expect(memory.set('contract:ttl', 'value', 1000.5)).resolves.toBe(
+        true
+      );
+
+      await expect(memory.get('contract:ttl')).resolves.toBe('value');
+    });
+
     test('tells and deletes the stored keys', async () => {
       await memory.set('contract:a', 1);
 

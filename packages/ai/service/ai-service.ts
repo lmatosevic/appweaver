@@ -453,7 +453,17 @@ export class AiService implements OnInit, IHealthCheck {
             }
           }
         );
-        const cancel = () => void pubsub.publish(`${channel}:cancel`, {});
+        let ended = false;
+        const cancel = () => {
+          pubsub
+            .publish(`${channel}:cancel`, {})
+            .catch((error: unknown) =>
+              logger.warn(
+                { err: error, channel },
+                'Cancelling the queued AI stream failed'
+              )
+            );
+        };
         signal.addEventListener('abort', cancel, { once: true });
         try {
           this._results!.wait((jobId) =>
@@ -469,10 +479,15 @@ export class AiService implements OnInit, IHealthCheck {
             signal.throwIfAborted();
             yield part;
           }
+          ended = true;
           signal.throwIfAborted();
           return result!;
         } finally {
           signal.removeEventListener('abort', cancel);
+          if (!ended && !signal.aborted) {
+            // The reader stopped early, so the worker stops calling the model
+            cancel();
+          }
           await pubsub.unsubscribe(id);
         }
       }.bind(this),
@@ -524,13 +539,18 @@ export class AiService implements OnInit, IHealthCheck {
           decorate ? decorate(prepared, driver, model.model) : prepared,
           stream
         );
-        while (true) {
-          const next = await steps.next();
-          if (next.done) {
-            return next.value;
+        try {
+          while (true) {
+            const next = await steps.next();
+            if (next.done) {
+              return next.value;
+            }
+            streamed = true;
+            yield next.value;
           }
-          streamed = true;
-          yield next.value;
+        } finally {
+          // A reader stopping the stream ends the steps, closing the request of the model and its span
+          await steps.return(undefined as never);
         }
       } catch (error) {
         nextModel(models, i, error, streamed);
@@ -563,14 +583,24 @@ export class AiService implements OnInit, IHealthCheck {
       }
       const trace = traceAiCall('chat', driver.endpoint, request);
       let response: AiModelResponse;
+      let settled = false;
       try {
         response = stream
           ? yield* streamResponse(driver.stream(request, prepared.options))
           : await trace.run(() => driver.generate(request, prepared.options));
+        settled = true;
         trace.end(response);
       } catch (error) {
+        settled = true;
         trace.fail(error);
         throw error;
+      } finally {
+        if (!settled) {
+          // The reader stopped the stream
+          trace.fail(
+            new DOMException('The AI stream was closed early', 'AbortError')
+          );
+        }
       }
       messages.push(assistantMessage(response));
       const toolResults = await this.runTools(
@@ -666,14 +696,14 @@ export class AiService implements OnInit, IHealthCheck {
             isError: true
           };
         }
-        const args = convertValue(
+        const input = convertValue(
           tool.parameters,
           Value.Default(
             tool.parameters,
             structuredClone(toolCall.arguments ?? {})
           )
         );
-        const errors = schemaErrors(tool.parameters, args);
+        const errors = schemaErrors(tool.parameters, input);
         if (errors.length) {
           return {
             ...part,
@@ -681,6 +711,8 @@ export class AiService implements OnInit, IHealthCheck {
             isError: true
           };
         }
+        // The properties the schema does not declare never reach the tool, i.e. a field a prompt injection adds
+        const args = Value.Clean(tool.parameters, input);
         try {
           const result = await traceToolCall(toolCall, async () =>
             tool.execute!(args, { toolCall, messages, signal })
@@ -854,6 +886,8 @@ export class AiService implements OnInit, IHealthCheck {
         const parts = buffer;
         buffer = [];
         flushed = flushed.then(() => pubsub.publish(channel, { parts }));
+        // Awaited once the stream ends, a failed publish failing the job rather than the process
+        flushed.catch(() => {});
       }
     };
     const timer = setInterval(flush, aiConfig.STREAM_FLUSH_INTERVAL);
@@ -1057,7 +1091,7 @@ function sumUsage(steps: AiStep[]): AiUsage {
   return usage;
 }
 
-/** Parses the JSON of an output and checks it against a schema, filling in its defaults. */
+/** Parses the JSON of an output and checks it against a schema, filling in its defaults, without other properties. */
 function checkObject(
   schema: TSchema,
   text: string
@@ -1073,7 +1107,10 @@ function checkObject(
   }
   value = Value.Default(schema, value);
   const errors = schemaErrors(schema, value);
-  return errors.length ? { valid: false, errors } : { valid: true, value };
+  // Only the properties of the schema, never one the model adds
+  return errors.length
+    ? { valid: false, errors }
+    : { valid: true, value: Value.Clean(schema, value) };
 }
 
 /**

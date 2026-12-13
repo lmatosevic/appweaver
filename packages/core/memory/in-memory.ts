@@ -77,8 +77,12 @@ export class InMemory extends Memory {
 
     const expiresAt = ttl ? Date.now() + ttl : undefined;
 
-    // Removed first, so its size is not counted twice and it moves to the end of the eviction order
-    await this.delete(key);
+    // Removed first, so its size is not counted twice and it moves to the end of the eviction order. Without awaiting,
+    // so a concurrent set of the key cannot store its entry in between and have it replaced uncounted
+    const previous = this._storage.get(key);
+    if (previous) {
+      this.deleteEntry(key, previous);
+    }
     this._storage.set(key, {
       value: jsonValue,
       expiresAt
@@ -199,8 +203,11 @@ export class InMemory extends Memory {
         };
       }
 
-      await setTimeout(retryDelay);
       retries++;
+      // No wait after the last attempt, a lock taken with no retries fails at once
+      if (retries < retryCount) {
+        await setTimeout(retryDelay);
+      }
     } while (retries < retryCount);
 
     throw new LockError(

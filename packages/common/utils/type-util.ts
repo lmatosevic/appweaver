@@ -4,7 +4,8 @@ import {
   OnDestroy,
   OnInit,
   OnReady,
-  OnShutdown
+  OnShutdown,
+  OnTerminate
 } from '../interfaces';
 import { HEALTH_CHECK, LIFECYCLE } from '../constants';
 
@@ -183,6 +184,17 @@ export function isLifecycleReady(value: any): value is OnReady {
  */
 export function isLifecycleShutdown(value: any): value is OnShutdown {
   return hasTagAndFunction(value, LIFECYCLE, 'onShutdown');
+}
+
+/**
+ * Determines if the given value is an instance that implements the `OnTerminate` interface.
+ * The tested value must also have a `LIFECYCLE` symbol with truthy value added.
+ *
+ * @param {Object} value - The value to check.
+ * @return {boolean} Returns true if the value implements `OnTerminate` interface, otherwise false.
+ */
+export function isLifecycleTerminate(value: any): value is OnTerminate {
+  return hasTagAndFunction(value, LIFECYCLE, 'onTerminate');
 }
 
 /**

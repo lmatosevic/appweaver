@@ -492,9 +492,14 @@ export function splitRecordEntry(
   return { entry: recordEntryName(name.slice(0, -suffix.length)), field };
 }
 
-/** The camelCase name of a record entry, flattened in upper snake case (`RATE_LIMIT` → `rateLimit`). */
+/**
+ * The camelCase name of a record entry, flattened in upper snake case (`RATE_LIMIT` → `rateLimit`, `GPT4O` → `gpt4o`)
+ * or given in camelCase by a `name:value` pair (`rateLimit`).
+ */
 function recordEntryName(name: string): string {
-  return snakeToCamelCase(camelToSnakeCase(name).toLowerCase());
+  // A flattened name has no case left to split, and a digit before a capital (`GPT4O`) is no word boundary
+  const snake = name === name.toUpperCase() ? name : camelToSnakeCase(name);
+  return snakeToCamelCase(snake.toLowerCase());
 }
 
 /** The properties of the objects of a record of objects, `undefined` for a record of other values. */

@@ -394,6 +394,19 @@ describe('define-config', () => {
         });
       });
 
+      test('reads an entry whose name has a digit before a letter', () => {
+        const section = uniqueSection('record');
+        const prefix = sectionPrefix(section);
+        setRawConfig(
+          raw({ [`${prefix}LEVELS_GPT4O`]: 'trace' }),
+          raw({ [`${prefix}LEVELS`]: 'gpt4o:error,model2x:trace' })
+        );
+
+        const values = defineConfig(section, { LEVELS: levels });
+
+        expect(values.LEVELS).toEqual({ gpt4o: 'error', model2x: 'trace' });
+      });
+
       test('reads the name:value pairs of the environment string', () => {
         const section = uniqueSection('record');
         const prefix = sectionPrefix(section);
@@ -512,6 +525,13 @@ describe('define-config', () => {
         test('names the entry of a record of values', () => {
           expect(splitRecordEntry(levels, 'RATE_LIMIT')).toEqual({
             entry: 'rateLimit'
+          });
+        });
+
+        test('keeps a digit before a letter of a flattened name', () => {
+          expect(splitRecordEntry(levels, 'GPT4O')).toEqual({ entry: 'gpt4o' });
+          expect(splitRecordEntry(levels, 'S3_BUCKET2X')).toEqual({
+            entry: 's3Bucket2x'
           });
         });
 

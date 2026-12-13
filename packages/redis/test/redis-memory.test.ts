@@ -97,7 +97,21 @@ describe('redis-memory', () => {
         'redis://secret@cache:6379',
         { password: 'secret', host: 'cache', port: 6379 }
       ],
-      ['not-a-url', { host: 'localhost', port: 6379 }]
+      // The port and the TLS of the URLs ioredis reads for the pub/sub
+      ['redis://cache', { host: 'cache', port: 6379 }],
+      [
+        'rediss://default:p%40ss@cache.example.com:6380/1',
+        {
+          username: 'default',
+          password: 'p@ss',
+          host: 'cache.example.com',
+          port: 6380,
+          db: 1,
+          tls: {}
+        }
+      ],
+      ['redis://[::1]:6379', { host: '::1', port: 6379 }],
+      ['redis://:pa/ss@cache:6379', { password: 'pa/ss', host: 'cache' }]
     ])('parses the connection URL %s', (url, expected) => {
       (common as any).configOverrides.MEMORY_REDIS_URL = url;
 
@@ -106,6 +120,21 @@ describe('redis-memory', () => {
       expect(clients()[1].options).toMatchObject(expected);
       expect(clients()[1].options.connectionName).toBe('appweaver');
     });
+
+    test.each(['not-a-url', 'http://cache:6379', 'redis://:50%off@cache'])(
+      'refuses the connection URL %s instead of connecting to localhost',
+      (url) => {
+        (common as any).configOverrides.MEMORY_REDIS_URL = url;
+
+        expect(() => new RedisMemory()).toThrow(
+          expect.objectContaining({
+            code: ErrorCode.ConfigurationInvalid,
+            message: expect.stringContaining('MEMORY_REDIS_URL')
+          })
+        );
+        expect(clients()).toHaveLength(1);
+      }
+    );
   });
 
   describe('createClient', () => {
@@ -198,6 +227,12 @@ describe('redis-memory', () => {
 
       expect(client.set).toHaveBeenCalledWith('post', '1', 'PX', 5000);
     });
+
+    test('rounds a fractional TTL up to whole milliseconds', async () => {
+      await redis.set('post', 1, 1500.2);
+
+      expect(client.set).toHaveBeenCalledWith('post', '1', 'PX', 1501);
+    });
   });
 
   describe('has / delete / deleteMatching', () => {
@@ -211,6 +246,17 @@ describe('redis-memory', () => {
       expect(await redis.keys()).toEqual(['b']);
       expect(await redis.deleteMatching()).toBe(1);
       expect(await redis.deleteMatching()).toBe(0);
+    });
+
+    test('deletes many keys in batches', async () => {
+      for (let i = 0; i < 2500; i++) {
+        client.store.set(`key:${i}`, '1');
+      }
+
+      expect(await redis.deleteMatching()).toBe(2500);
+      expect(client.del).toHaveBeenCalledTimes(3);
+      expect(client.del.mock.calls[0]).toHaveLength(1000);
+      expect(client.store.size).toBe(0);
     });
   });
 
@@ -230,6 +276,28 @@ describe('redis-memory', () => {
         redis.lock('job', { retryCount: 2, retryDelay: 1 })
       ).rejects.toMatchObject({ code: ErrorCode.LockNotAcquired });
       expect(client.set).toHaveBeenCalledTimes(3);
+    });
+
+    test('fails at once without retries', async () => {
+      await redis.lock('job');
+      const start = Date.now();
+
+      await expect(
+        redis.lock('job', { retryCount: 0, retryDelay: 1000 })
+      ).rejects.toMatchObject({ code: ErrorCode.LockNotAcquired });
+      expect(Date.now() - start).toBeLessThan(500);
+    });
+
+    test('expires a lock after whole milliseconds', async () => {
+      await redis.lock('job', { expireMs: 999.5 });
+
+      expect(client.set).toHaveBeenCalledWith(
+        'lock:job',
+        expect.any(String),
+        'PX',
+        1000,
+        'NX'
+      );
     });
   });
 

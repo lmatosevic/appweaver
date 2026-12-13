@@ -265,6 +265,33 @@ describe('PaymentsService', () => {
       expect(app.tables.Payment.rows).toHaveLength(1);
     });
 
+    test('refuses the key of a payment of another amount, currency or user', async () => {
+      const input = { amount: 700, userId: 1, idempotencyKey: 'order-9' };
+      const first = await app.payments.createPayment(input);
+
+      for (const other of [
+        { ...input, amount: 1 },
+        { ...input, currency: 'EUR' },
+        { ...input, userId: 2 },
+        { amount: 700, idempotencyKey: 'order-9' }
+      ]) {
+        await expect(app.payments.createPayment(other)).rejects.toMatchObject({
+          code: 'PAYMENT_REQUEST_INVALID',
+          details: {
+            gateway: 'fake',
+            operation: 'createPayment',
+            param: 'idempotencyKey'
+          }
+        });
+      }
+      await expect(
+        app.payments.createCheckout({ ...input, userId: 2 })
+      ).rejects.toMatchObject({ details: { operation: 'createCheckout' } });
+      await expect(app.payments.createPayment(input)).resolves.toMatchObject({
+        payment: { id: first.payment.id }
+      });
+    });
+
     test('returns the payment another call created with the key first', async () => {
       const input = { amount: 700, idempotencyKey: 'order-2' };
       const first = await app.payments.createPayment(input);
@@ -655,6 +682,35 @@ describe('PaymentsService', () => {
       expect(received[0].transaction).toMatchObject({ amount: 400 });
     });
 
+    test('counts a pending refund as refunded, never making the next one with its key', async () => {
+      const payment = await pay();
+      const refundPayment = jest.spyOn(app.gateway, 'refundPayment');
+      refundPayment.mockResolvedValueOnce({
+        id: 're_pending',
+        paymentId: payment.providerPaymentId!,
+        amount: 500,
+        currency: 'USD',
+        status: 'pending'
+      });
+
+      const pending = await app.payments.refundPayment(payment.id, {
+        amount: 500
+      });
+      const second = await app.payments.refundPayment(payment.id, {
+        amount: 500
+      });
+
+      expect(pending).toMatchObject({ status: 'pending', amount: 500 });
+      expect(second).toMatchObject({ status: 'succeeded', amount: 500 });
+      expect(second.id).not.toBe(pending.id);
+      expect(
+        refundPayment.mock.calls.map(([input]) => input.idempotencyKey)
+      ).toEqual([`refund-${payment.id}-0-500`, `refund-${payment.id}-500-500`]);
+      await expect(
+        app.payments.refundPayment(payment.id, { amount: 1 })
+      ).rejects.toMatchObject({ code: 'PAYMENT_REFUND_EXCEEDED' });
+    });
+
     test('makes the refund of an idempotency key once', async () => {
       const payment = await pay();
 
@@ -691,6 +747,165 @@ describe('PaymentsService', () => {
       await expect(app.payments.refundPayment(unpaid.id)).rejects.toMatchObject(
         { code: 'PAYMENT_INVALID_STATE' }
       );
+    });
+  });
+
+  describe('held payments', () => {
+    /** A payment of 1000 its gateway charges or authorizes 1200 for, held for the mismatch. */
+    const held = async (captureMethod?: 'manual') => {
+      const { method } = await withCard();
+      const createPayment = app.gateway.createPayment.bind(app.gateway);
+      jest
+        .spyOn(app.gateway, 'createPayment')
+        .mockImplementationOnce((input) =>
+          createPayment({ ...input, amount: 1200 })
+        );
+      const { payment } = await app.payments.createPayment({
+        amount: 1000,
+        userId: 1,
+        paymentMethodId: method.id,
+        captureMethod
+      });
+      await app.settle();
+      expect(payment).toMatchObject({
+        status: 'processing',
+        failureCode: 'amount_mismatch'
+      });
+      received.length = 0;
+      return payment;
+    };
+
+    test('refunds a part of what the gateway took, the payment staying held', async () => {
+      const payment = await held();
+
+      const refund = await app.payments.refundPayment(payment.id, {
+        amount: 200
+      });
+      await app.settle();
+
+      expect(refund).toMatchObject({ status: 'succeeded', amount: 200 });
+      expect(app.tables.Payment.one()).toMatchObject({
+        status: 'processing',
+        failureCode: 'amount_mismatch',
+        amountRefunded: 200
+      });
+      await expect(
+        app.payments.refundPayment(payment.id, { amount: 1001 })
+      ).rejects.toMatchObject({
+        code: 'PAYMENT_REFUND_EXCEEDED',
+        details: { refundable: 1000 }
+      });
+      expect(received.map((event) => event.type)).toEqual(['refund.succeeded']);
+    });
+
+    test('accepts a payment at what the gateway took, refunded and paid as usual', async () => {
+      const payment = await held();
+      await app.payments.refundPayment(payment.id, { amount: 200 });
+
+      const accepted = await app.payments.acceptPayment(payment.id);
+      await app.settle();
+
+      expect(accepted).toMatchObject({
+        status: 'succeeded',
+        amount: 1200,
+        amountCaptured: 1200,
+        amountRefunded: 200,
+        failureCode: null
+      });
+      expect(received.map((event) => event.type)).toEqual([
+        'refund.succeeded',
+        'payment.succeeded'
+      ]);
+      await expect(
+        app.payments.refundPayment(payment.id)
+      ).resolves.toMatchObject({ amount: 1000 });
+      await expect(
+        app.payments.acceptPayment(payment.id)
+      ).rejects.toMatchObject({
+        code: 'PAYMENT_INVALID_STATE',
+        details: { status: 'succeeded', action: 'accept' }
+      });
+    });
+
+    test('accepts an authorization of another amount, captured afterwards', async () => {
+      const payment = await held('manual');
+
+      const accepted = await app.payments.acceptPayment(payment.id);
+      const captured = await app.payments.capturePayment(payment.id);
+
+      expect(accepted).toMatchObject({ status: 'authorized', amount: 1200 });
+      expect(captured).toMatchObject({
+        status: 'succeeded',
+        amountCaptured: 1200
+      });
+    });
+
+    test('cancels a payment, giving back what is left of what the gateway took', async () => {
+      const payment = await held();
+      await app.payments.refundPayment(payment.id, { amount: 200 });
+
+      const canceled = await app.payments.cancelPayment(payment.id);
+      await app.settle();
+
+      expect(canceled).toMatchObject({
+        status: 'canceled',
+        canceledAt: expect.any(Date),
+        failureCode: 'amount_mismatch'
+      });
+      await expect(
+        app.payments.listTransactions(payment.id)
+      ).resolves.toMatchObject([
+        { type: 'refund', amount: 200 },
+        { type: 'refund', amount: 1000 }
+      ]);
+      await expect(
+        app.gateway.getPayment(payment.providerPaymentId!)
+      ).resolves.toMatchObject({ amountRefunded: 1200 });
+      expect(received.map((event) => event.type)).toEqual([
+        'refund.succeeded',
+        'refund.succeeded',
+        'payment.canceled'
+      ]);
+    });
+
+    test('cancels a payment refunded on the dashboard of the gateway', async () => {
+      const payment = await held();
+      await app.gateway.refundPayment({
+        paymentId: payment.providerPaymentId!,
+        idempotencyKey: 'dashboard'
+      });
+      await app.settle();
+      const refundPayment = jest.spyOn(app.gateway, 'refundPayment');
+
+      const canceled = await app.payments.cancelPayment(payment.id);
+
+      expect(canceled.status).toBe('canceled');
+      expect(refundPayment).not.toHaveBeenCalled();
+    });
+
+    test('releases an authorization of another amount', async () => {
+      const payment = await held('manual');
+
+      const canceled = await app.payments.cancelPayment(payment.id);
+
+      expect(canceled).toMatchObject({
+        status: 'canceled',
+        failureCode: 'amount_mismatch'
+      });
+      await expect(
+        app.gateway.getPayment(payment.providerPaymentId!)
+      ).resolves.toMatchObject({ status: 'canceled' });
+    });
+
+    test('refuses to accept a payment that is not held', async () => {
+      const { payment } = await app.payments.createPayment({ amount: 300 });
+
+      await expect(
+        app.payments.acceptPayment(payment.id)
+      ).rejects.toMatchObject({
+        code: 'PAYMENT_INVALID_STATE',
+        details: { status: 'pending', action: 'accept' }
+      });
     });
   });
 

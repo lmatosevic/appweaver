@@ -152,7 +152,17 @@ describe('config-report', () => {
       [
         'sqlserver://db:1433;database=shop;user=sa;password=s3cret;encrypt=true',
         'sqlserver://db:1433;database=shop;user=sa;password=********;encrypt=true'
-      ]
+      ],
+      [
+        'https://api.example.com/v1?api_key=s3cret&model=a',
+        'https://api.example.com/v1?api_key=********&model=a'
+      ],
+      [
+        'wss://node.example.com/ws?access_token=s3cret',
+        'wss://node.example.com/ws?access_token=********'
+      ],
+      ['Authorization: Bearer s3cret', 'Authorization: ********'],
+      ['x-api-key: s3cret', 'x-api-key: ********']
     ])('hides the password of %s', (url, redacted) => {
       expect(redactUrlPassword(url)).toBe(redacted);
     });
@@ -161,9 +171,25 @@ describe('config-report', () => {
       'redis://localhost:6379/0',
       'mysql://app@db/shop',
       'file:./data/shop.db',
-      'http://localhost:3000/a:b@c'
+      'http://localhost:3000/a:b@c',
+      'https://api.example.com/v1?model=a&key-id=1',
+      'X-Frame-Options: DENY'
     ])('keeps %s without a password', (url) => {
       expect(redactUrlPassword(url)).toBe(url);
+    });
+
+    test('hides the credentials of every string of an array', () => {
+      expect(
+        redactUrlPassword([
+          'Authorization: Bearer s3cret',
+          'X-Title: shop',
+          'redis://:s3cret@cache:6379'
+        ])
+      ).toEqual([
+        'Authorization: ********',
+        'X-Title: shop',
+        'redis://:********@cache:6379'
+      ]);
     });
 
     test('keeps the values that are not strings', () => {
@@ -178,7 +204,8 @@ describe('config-report', () => {
       Type.Object({
         baseUrl: Type.Optional(Type.String()),
         apiKey: Type.Optional(Type.String()),
-        token: Type.Optional(Type.String({ secret: true }))
+        token: Type.Optional(Type.String({ secret: true })),
+        headers: Type.Optional(Type.Array(Type.String()))
       })
     );
 
@@ -189,7 +216,8 @@ describe('config-report', () => {
             main: {
               baseUrl: 'https://user:pass@example.com/v1',
               apiKey: 'sk-1',
-              token: 't'
+              token: 't',
+              headers: ['Authorization: Bearer sk-2', 'X-Title: shop']
             },
             local: { baseUrl: 'http://localhost:11434/v1' },
             broken: null
@@ -200,7 +228,8 @@ describe('config-report', () => {
         main: {
           baseUrl: 'https://user:********@example.com/v1',
           apiKey: '********',
-          token: '********'
+          token: '********',
+          headers: ['Authorization: ********', 'X-Title: shop']
         },
         local: { baseUrl: 'http://localhost:11434/v1' },
         broken: null

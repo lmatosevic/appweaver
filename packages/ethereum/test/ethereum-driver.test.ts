@@ -2156,6 +2156,23 @@ describe('EthereumDriver', () => {
       });
     });
 
+    test('leaves out a log removed by a reorganization of the chain', async () => {
+      rpc.handlers.eth_getLogs = [
+        log({ ...deposited, logIndex: '0x1', removed: true }),
+        deposited
+      ];
+
+      const events = await driver.getEvents({
+        address: CONTRACT,
+        abi: vaultAbi,
+        event: 'Deposited',
+        fromBlock: 5n,
+        toBlock: 10n
+      });
+
+      expect(events.map((event) => event.logIndex)).toEqual([2]);
+    });
+
     test('reads every event of the ABI in the latest block by default', async () => {
       rpc.handlers.eth_getLogs = [
         deposited,

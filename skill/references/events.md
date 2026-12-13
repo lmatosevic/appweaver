@@ -47,6 +47,9 @@ receives them readonly at every depth (`DeepReadonly` of `@appweaver/common`): `
 `current.items.push(item)` fails to compile. A function taking a record of an event takes it as
 `DeepReadonly<Product>`, or the `Pick` of the fields it reads; to change one, copy it (`{ ...current, status: 'x' }`).
 
+A listener throwing, or rejecting, never fails the request: the error is logged (`Event handler error`) and the other
+listeners of the event still run.
+
 ```ts
 const listenerId = events.onResourceEvent(
   'Product',
@@ -128,6 +131,11 @@ A message is JSON (dates arrive as strings), reaches the publisher too, and is d
 down or reconnecting misses it. Use it for what every instance should know now (a local cache, a flag, an ops
 signal), and the `Queue` for work that must run once and survive a failure (an email, a payment). The `realtime:`
 channels belong to `@appweaver/realtime`.
+
+With `redis`, a `publish` while Redis is down fails after one reconnection attempt rather than waiting for Redis. The
+channels of Redis belong to the server, not to a database: the applications sharing a Redis server, even on databases
+of their own, each set their own `PUBSUB_REDIS_CHANNEL_PREFIX` (i.e. `orders-api:`), or receive each other's messages,
+the realtime events and user revocations included.
 
 ## Configuration
 

@@ -84,9 +84,22 @@ export function readTemplateText(
   }
   // Inserted by a function, since a replacement string would read the '$$'
   // escapes of docker-compose as a pattern
-  return text.replace(VARIABLE, (match, name: string) =>
-    Object.hasOwn(variables, name) ? variables[name] : match
-  );
+  const json = file.path.endsWith('.json');
+  return text.replace(VARIABLE, (match, name: string, offset: number) => {
+    if (!Object.hasOwn(variables, name)) {
+      return match;
+    }
+    // A value inside a JSON string, i.e. a description with quotes, is escaped
+    return json && inJsonString(text, offset)
+      ? JSON.stringify(variables[name]).slice(1, -1)
+      : variables[name];
+  });
+}
+
+/** Whether the offset of a JSON text is inside a string: an odd number of unescaped quotes precede it on its line. */
+function inJsonString(text: string, offset: number): boolean {
+  const line = text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset);
+  return (line.replace(/\\./g, '').match(/"/g)?.length ?? 0) % 2 === 1;
 }
 
 /**

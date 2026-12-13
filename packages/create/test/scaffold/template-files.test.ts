@@ -73,5 +73,25 @@ describe('template-files', () => {
         '{{NAME}} Dockerfile'
       );
     });
+
+    test('escapes the values inside the strings of a JSON file', () => {
+      fs.writeFileSync(
+        path.join(dir, 'app.json.tpl'),
+        '{\n  "description": "{{DESCRIPTION}}",\n  "deps": {\n{{DEPENDENCIES}}\n  }\n}\n'
+      );
+      const file = collectTemplateFiles(dir, 'node').find(
+        ({ path }) => path === 'app.json'
+      )!;
+
+      const text = readTemplateFile(file, {
+        DESCRIPTION: 'A "quoted" \\ description',
+        DEPENDENCIES: '    "typebox": "1.4.7"'
+      });
+
+      expect(JSON.parse(text.toString())).toEqual({
+        description: 'A "quoted" \\ description',
+        deps: { typebox: '1.4.7' }
+      });
+    });
   });
 });

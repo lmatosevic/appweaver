@@ -48,10 +48,11 @@ export const resourceConfig = defineConfig(
     /** Maximum number of conditions (the fields and operators) a filter holds, its nested filters included. Default:
      * `100`. */
     FILTER_MAX_CONDITIONS: Type.Integer({ default: 100, minimum: 1 }),
-    /** Maximum nesting depth of a filter, every nested object or list counting as a level. Default: `5`. */
+    /** Maximum nesting depth of a filter, every nested object or list counting as a level, the geometry of a spatial
+     * operator (`_within`, `_intersects`, ...) being allowed 6 levels more. Default: `5`. */
     FILTER_MAX_DEPTH: Type.Integer({ default: 5, minimum: 1 }),
     /** Maximum number of values of a list in a filter, i.e. of an `_in` list, under the 2,100 parameters of a query of
-     * SQL Server. Default: `1000`. */
+     * SQL Server, a list of the geometry of a spatial operator up to `SPATIAL_MAX_VERTICES`. Default: `1000`. */
     FILTER_MAX_LIST_VALUES: Type.Integer({ default: 1000, minimum: 1 }),
     /** Maximum number of records the total count of a query counts, beyond which it answers this number with
      * `totalCountExact: false`. Default: `10000`. */

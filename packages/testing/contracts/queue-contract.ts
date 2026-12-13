@@ -104,6 +104,15 @@ export function testQueueContract(
       await expect(queue.close('contract-closed')).resolves.toBe(true);
     });
 
+    test('refuses a job of a closed queue', async () => {
+      const processor = queue.get('contract-refused');
+      await Promise.all([processor.close(), processor.close()]);
+
+      await expect(processor.sendJob({})).rejects.toMatchObject({
+        code: 'QUEUE_CLOSED'
+      });
+    });
+
     test('reports its health', async () => {
       await expect(queue.checkHealth()).resolves.toMatchObject({
         success: true

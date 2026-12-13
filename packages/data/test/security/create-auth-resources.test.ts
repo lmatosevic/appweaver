@@ -1,6 +1,13 @@
-import { configOverrides } from '@appweaver/common';
-import { createAuthModel } from '@appweaver/data';
-import { resetContext } from '@appweaver/testing';
+import { configOverrides, Database, Events } from '@appweaver/common';
+import { NodeEvents } from '@appweaver/core/drivers';
+import { CacheService, define } from '@appweaver/core';
+import { createAuthModel, createAuthService } from '@appweaver/data';
+import {
+  createDatabaseStub,
+  DatabaseStub,
+  linkModels,
+  resetContext
+} from '@appweaver/testing';
 
 describe('createAuthModel', () => {
   afterEach(() => {
@@ -134,5 +141,58 @@ describe('createAuthModel', () => {
       maxLength: 16,
       pattern: '^\\+[1-9]\\d{6,14}$'
     });
+  });
+});
+
+describe('createAuthService', () => {
+  let db: DatabaseStub;
+  let config: any;
+
+  beforeEach(() => {
+    resetContext();
+    db = createDatabaseStub(['User']);
+    define(db.database, Database as any);
+    define({ invalidateCache: jest.fn() }, CacheService);
+    define(new NodeEvents(), Events as any);
+    createAuthModel({ name: 'User' });
+    linkModels();
+    config = { modelName: 'User' };
+    createAuthService(config);
+    db.setResult('User', 'findUnique', { email: 'Alice@example.com' });
+  });
+
+  afterAll(() => {
+    resetContext();
+  });
+
+  test('marks a changed email as not verified', async () => {
+    const data: any = { email: 'mallory@example.com' };
+
+    await config.beforeUpdate(1, data);
+
+    expect(data.verifiedEmail).toBe(false);
+    expect(db.lastQuery('findUnique').args).toEqual({
+      where: { id: 1 },
+      select: { email: true }
+    });
+  });
+
+  test('keeps the verification of the same email, in any letter case', async () => {
+    const data: any = { email: 'alice@EXAMPLE.com', name: 'Alice' };
+
+    await config.beforeUpdate(1, data);
+
+    expect(data.verifiedEmail).toBeUndefined();
+  });
+
+  test('keeps the verification a write sets itself, and reads nothing without an email', async () => {
+    const verified: any = { email: 'new@example.com', verifiedEmail: true };
+    await config.beforeUpdate(1, verified);
+    await config.beforeUpdate(1, { name: 'Alice' });
+
+    expect(verified.verifiedEmail).toBe(true);
+    expect(db.queries.filter((query) => query.method === 'findUnique')).toEqual(
+      []
+    );
   });
 });

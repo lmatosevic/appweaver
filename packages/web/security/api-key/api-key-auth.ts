@@ -8,6 +8,7 @@ import {
   ErrorCode,
   makeHash,
   ResourceId,
+  safeEqual,
   toResourceId,
   uncapitalize,
   AuthError
@@ -120,7 +121,7 @@ export const apiKeyAuth = fastifyPlugin(async (server: Server) => {
     if (
       !apiKey ||
       !apiKey.enabled ||
-      apiKey.keyHash !== makeHash(apiKeyValue)
+      !safeEqual(apiKey.keyHash, makeHash(apiKeyValue))
     ) {
       logger.debug(
         {

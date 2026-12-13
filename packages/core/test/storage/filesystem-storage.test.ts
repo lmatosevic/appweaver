@@ -129,6 +129,91 @@ describe('FilesystemStorage', () => {
         false
       );
     });
+
+    test('removes the directories the delete left empty, and only them', async () => {
+      await storage.store('cleanup/a/b/file.txt', Readable.from(['data']));
+      await storage.store('cleanup/kept.txt', Readable.from(['data']));
+      fs.mkdirSync(path.join(tempDir, 'cleanup/a/empty-sibling/deep'), {
+        recursive: true
+      });
+      fs.mkdirSync(path.join(tempDir, 'cleanup/other/empty'), {
+        recursive: true
+      });
+
+      expect(await storage.delete('cleanup/a/b/file.txt')).toBe(true);
+
+      expect(fs.existsSync(path.join(tempDir, 'cleanup/a/b'))).toBe(false);
+      expect(
+        fs.existsSync(path.join(tempDir, 'cleanup/a/empty-sibling/deep'))
+      ).toBe(true);
+      expect(fs.existsSync(path.join(tempDir, 'cleanup/other/empty'))).toBe(
+        true
+      );
+      expect(fs.existsSync(path.join(tempDir, 'cleanup/kept.txt'))).toBe(true);
+    });
+
+    test('removes the parent directories up to the storage directory', async () => {
+      await storage.store('chain/x/y/file.txt', Readable.from(['data']));
+
+      expect(await storage.delete('chain/x/y/file.txt')).toBe(true);
+
+      expect(fs.existsSync(path.join(tempDir, 'chain'))).toBe(false);
+      expect(fs.existsSync(tempDir)).toBe(true);
+    });
+  });
+
+  describe('concurrent store and delete', () => {
+    test('stores into a directory a delete removed as empty in between', async () => {
+      const open = jest
+        .spyOn(fs.promises, 'open')
+        .mockImplementationOnce(async () => {
+          // A delete removes the directory, still empty, right before the file is opened
+          fs.rmSync(path.join(tempDir, 'race'), { recursive: true });
+          throw Object.assign(new Error('no directory'), { code: 'ENOENT' });
+        });
+
+      const stored = await storage.store(
+        'race/new.txt',
+        Readable.from(['data'])
+      );
+      open.mockRestore();
+
+      expect(stored).toBe('race/new.txt');
+      expect(fs.readFileSync(path.join(tempDir, 'race/new.txt'), 'utf8')).toBe(
+        'data'
+      );
+    });
+
+    test('gives up a directory removed again and again', async () => {
+      const open = jest
+        .spyOn(fs.promises, 'open')
+        .mockRejectedValue(
+          Object.assign(new Error('no directory'), { code: 'ENOENT' })
+        );
+
+      const stored = await storage.store(
+        'gone/new.txt',
+        Readable.from(['data'])
+      );
+
+      expect(open).toHaveBeenCalledTimes(3);
+      open.mockRestore();
+      expect(stored).toBeNull();
+    });
+
+    test('consumes the data of a file it cannot open', async () => {
+      const open = jest
+        .spyOn(fs.promises, 'open')
+        .mockRejectedValue(
+          Object.assign(new Error('denied'), { code: 'EACCES' })
+        );
+      const data = Readable.from(['data']);
+
+      expect(await storage.store('denied/file.txt', data)).toBeNull();
+      open.mockRestore();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(data.readableEnded || data.destroyed).toBe(true);
+    });
   });
 });
 

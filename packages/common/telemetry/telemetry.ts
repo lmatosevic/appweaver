@@ -183,10 +183,11 @@ export function runInTraceContext<T>(traceContext: Context, fn: () => T): T {
  * @param {unknown} error - The error.
  */
 export function failSpan(span: Span, error: unknown): void {
-  span.recordException(error instanceof Error ? error : String(error));
+  span.recordException(error instanceof Error ? error : errorText(error));
+  const message = (error as Error | null)?.message;
   span.setStatus({
     code: SpanStatusCode.ERROR,
-    message: (error as Error | null)?.message
+    message: typeof message === 'string' ? message : undefined
   });
   span.setAttribute('error.type', spanErrorType(error));
 }
@@ -391,6 +392,15 @@ function lazyInstrument<T>(create: (meter: Meter) => T): () => T {
     }
     return instrument;
   };
+}
+
+/** The text of a thrown value that is not an error, never throwing itself, i.e. for an object without a prototype. */
+function errorText(error: unknown): string {
+  try {
+    return String(error);
+  } catch {
+    return Object.prototype.toString.call(error);
+  }
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {

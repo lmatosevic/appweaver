@@ -452,7 +452,11 @@ export class FakePaymentGateway extends PaymentGateway {
     ) {
       throw this.invalidWebhook('The signature does not match');
     }
-    if (Math.abs(Date.now() - timestamp) > tolerance) {
+    // A missing timestamp is NaN, which no comparison would find too old
+    if (
+      !Number.isFinite(timestamp) ||
+      Math.abs(Date.now() - timestamp) > tolerance
+    ) {
       throw this.invalidWebhook('The signature is too old');
     }
     return reviveDates(JSON.parse(body.toString('utf8'))) as GatewayEvent;

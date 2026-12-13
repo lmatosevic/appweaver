@@ -242,6 +242,12 @@ describe('string-util', () => {
       expect(makeHash(content, 'sha512')).toHaveLength(128);
     });
 
+    test('supports md5', () => {
+      expect(makeHash(content, 'md5')).toBe(
+        createHash('md5').update(content).digest('hex')
+      );
+    });
+
     test('supports other encodings', () => {
       expect(makeHash(content, 'sha256', 'base64')).toBe(
         createHash('sha256').update(content).digest('base64')
@@ -430,6 +436,36 @@ describe('string-util', () => {
         }
       }
     );
+
+    test('inserts a value with replacement patterns as it is', () => {
+      expect(
+        replacePatternVariables('dir/{name}.{extension}', {
+          name: "a$'b$&c$`d",
+          extension: 'txt'
+        })
+      ).toBe("dir/a$'b$&c$`d.txt");
+    });
+
+    test('never replaces a variable named by the value of another', () => {
+      expect(
+        replacePatternVariables('{name}.{extension}', {
+          name: '{extension}',
+          extension: 'png'
+        })
+      ).toBe('{extension}.png');
+    });
+
+    test('matches the variable names literally', () => {
+      expect(replacePatternVariables('{a.b}-{axb}', { 'a.b': 1, axb: 2 })).toBe(
+        '1-2'
+      );
+    });
+
+    test('keeps an unknown variable', () => {
+      expect(replacePatternVariables('{unknown}-{toString}')).toBe(
+        '{unknown}-{toString}'
+      );
+    });
 
     test('replaces every occurrence of a variable', () => {
       const now = new Date();

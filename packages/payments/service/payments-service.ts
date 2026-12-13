@@ -33,7 +33,11 @@ import { isFinalStatus, OPEN_STATUSES } from '../utils/status-util';
 import { traceGatewayCall } from '../utils/telemetry';
 import { PaymentEvents } from './payment-events';
 import { isUniqueViolation, PaymentStore } from './payment-store';
-import { PAYMENT_METADATA_KEY, PaymentSync } from './payment-sync';
+import {
+  AMOUNT_MISMATCH,
+  PAYMENT_METADATA_KEY,
+  PaymentSync
+} from './payment-sync';
 
 const logger = createLogger('payments');
 
@@ -294,11 +298,11 @@ export class PaymentsService implements OnInit, IHealthCheck {
   public async createPayment(
     input: CreatePaymentInput
   ): Promise<PaymentResult> {
-    const existing = await this.findByKey(input.idempotencyKey);
+    const currency = this.currency(input);
+    const existing = await this.findByKey(input, currency, 'createPayment');
     if (existing) {
       return this.resume(existing);
     }
-    const currency = this.currency(input);
     validateAmount(input.amount, currency);
     const provider = this._registry.select({
       ...input,
@@ -381,11 +385,11 @@ export class PaymentsService implements OnInit, IHealthCheck {
   public async createCheckout(
     input: CreateCheckoutInput
   ): Promise<PaymentResult> {
-    const existing = await this.findByKey(input.idempotencyKey);
+    const currency = this.currency(input);
+    const existing = await this.findByKey(input, currency, 'createCheckout');
     if (existing) {
       return this.resume(existing);
     }
-    const currency = this.currency(input);
     validateAmount(input.amount, currency);
     const provider = this._registry.select({
       ...input,
@@ -540,7 +544,8 @@ export class PaymentsService implements OnInit, IHealthCheck {
 
   /**
    * Cancels a payment that is not paid, releasing its authorization. The hosted page of a payment is closed at the
-   * gateway first, so it cannot be paid once its payment is canceled.
+   * gateway first, so it cannot be paid once its payment is canceled. A payment held for an amount mismatch whose
+   * gateway took the money gets back what is left of it in a refund.
    *
    * @param {string} id - The ID of the payment.
    * @return {Promise<PaymentRecord>} The payment.
@@ -551,6 +556,16 @@ export class PaymentsService implements OnInit, IHealthCheck {
     let record = await this.getPayment(id);
     if (isFinalStatus(record.status)) {
       throw invalidState(record, 'cancel');
+    }
+    if (isHeld(record)) {
+      const taken = await this.gatewayPayment(record);
+      if (taken.status === 'succeeded') {
+        const left = await this.refundable(record, taken);
+        if (left.refundable > 0) {
+          await this.refund(record, {}, left);
+        }
+        return this.markCanceled(record);
+      }
     }
     if (!record.providerPaymentId && record.providerCheckoutId) {
       record = await this.closeCheckout(record);
@@ -563,19 +578,7 @@ export class PaymentsService implements OnInit, IHealthCheck {
     }
     if (!record.providerPaymentId) {
       // Never reached the gateway, or waited on a hosted page that is closed now
-      const moved = await this._store.payments.updateWhere(
-        { id, status: record.status },
-        { status: 'canceled', canceledAt: new Date() }
-      );
-      if (moved) {
-        await this._events.dispatch([
-          await this._sync.event('payment.canceled', record.provider, {
-            userId: record.userId,
-            paymentId: id
-          })
-        ]);
-      }
-      return this.getPayment(id);
+      return this.markCanceled(record);
     }
     const payment = await this.call(
       record.provider,
@@ -586,7 +589,8 @@ export class PaymentsService implements OnInit, IHealthCheck {
   }
 
   /**
-   * Refunds a paid payment, all of it or a part.
+   * Refunds a paid payment, all of it or a part. A payment held for an amount mismatch is refunded from what its
+   * gateway took, in the currency it took it in, and stays held: `acceptPayment` or `cancelPayment` settles it.
    *
    * @param {string} id - The ID of the payment.
    * @param {RefundInput} [input] - The amount, the reason and the idempotency key of the refund.
@@ -599,35 +603,38 @@ export class PaymentsService implements OnInit, IHealthCheck {
     input: RefundInput = {}
   ): Promise<PaymentTransactionRecord> {
     const record = await this.getPayment(id);
-    if (record.status !== 'succeeded' || !record.providerPaymentId) {
+    const held = isHeld(record);
+    if ((record.status !== 'succeeded' && !held) || !record.providerPaymentId) {
       throw invalidState(record, 'refund');
     }
-    const refundable = record.amountCaptured - record.amountRefunded;
-    const amount = input.amount ?? refundable;
-    if (input.amount !== undefined) {
-      validateAmount(input.amount, record.currency);
-    }
-    if (amount <= 0 || amount > refundable) {
-      throw new PaymentError(
-        ErrorCode.PaymentRefundExceeded,
-        `The refund of ${amount} is above the ${refundable} left of the payment '${id}'`,
-        { id, amount, refundable }
-      );
-    }
-    const refund = await this.call(
-      record.provider,
-      'refundPayment',
-      (gateway) =>
-        gateway.refundPayment({
-          paymentId: record.providerPaymentId!,
-          amount,
-          reason: input.reason,
-          // Without a key of the caller, the same refund asked twice is made once
-          idempotencyKey: `refund-${record.id}-${input.idempotencyKey ?? `${record.amountRefunded}-${amount}`}`,
-          metadata: { [PAYMENT_METADATA_KEY]: record.id }
-        })
+    return this.refund(
+      record,
+      input,
+      await this.refundable(
+        record,
+        held ? await this.gatewayPayment(record) : undefined
+      )
     );
-    const applied = await this._sync.applyRefund(record.provider, refund);
+  }
+
+  /**
+   * Accepts a payment held for an amount mismatch at what its gateway took: the payment takes the amount and the
+   * currency of the gateway and moves on to its state, announced as usual, i.e. `payment.succeeded`. Refunds made
+   * while it was held stay in its ledger.
+   *
+   * @param {string} id - The ID of the payment.
+   * @return {Promise<PaymentRecord>} The payment.
+   * @throws {PaymentError} `PAYMENT_NOT_FOUND`, `PAYMENT_INVALID_STATE` for a payment that is not held.
+   */
+  public async acceptPayment(id: string): Promise<PaymentRecord> {
+    const record = await this.getPayment(id);
+    if (!isHeld(record)) {
+      throw invalidState(record, 'accept');
+    }
+    const applied = await this._sync.acceptPayment(
+      record,
+      await this.gatewayPayment(record)
+    );
     await this._events.dispatch(applied.events);
     return applied.record!;
   }
@@ -893,9 +900,34 @@ export class PaymentsService implements OnInit, IHealthCheck {
     return normalizeCurrency(input.currency);
   }
 
-  /** @internal */
-  private async findByKey(key?: string): Promise<PaymentRecord | null> {
-    return key ? this._store.payments.find({ idempotencyKey: key }) : null;
+  /**
+   * Finds the payment of the idempotency key of a call, which must be the one of the same amount, currency and user:
+   * a key of a client never returns the payment of another one.
+   *
+   * @internal
+   */
+  private async findByKey(
+    input: CreatePaymentInput | CreateCheckoutInput,
+    currency: string,
+    operation: string
+  ): Promise<PaymentRecord | null> {
+    const key = input.idempotencyKey;
+    const existing = key
+      ? await this._store.payments.find({ idempotencyKey: key })
+      : null;
+    if (
+      existing &&
+      (existing.amount !== input.amount ||
+        existing.currency !== currency ||
+        existing.userId !== (toId(input.userId) ?? null))
+    ) {
+      throw new PaymentError(
+        ErrorCode.PaymentRequestInvalid,
+        'The idempotency key was used for a payment of another amount, currency or user',
+        { gateway: existing.provider, operation, param: 'idempotencyKey' }
+      );
+    }
+    return existing;
   }
 
   /** @internal */
@@ -951,7 +983,7 @@ export class PaymentsService implements OnInit, IHealthCheck {
       return { record, created: true };
     } catch (e) {
       const existing = isUniqueViolation(e)
-        ? await this.findByKey(input.idempotencyKey)
+        ? await this.findByKey(input, data.currency!, 'createPayment')
         : null;
       if (!existing) {
         throw e;
@@ -984,6 +1016,93 @@ export class PaymentsService implements OnInit, IHealthCheck {
       payment: applied.record ?? (await this.getPayment(recordId)),
       nextAction: this.withPublicKey(provider, payment.nextAction)
     };
+  }
+
+  /** Reads the payment of a record from its gateway. @internal */
+  private gatewayPayment(record: PaymentRecord): Promise<GatewayPayment> {
+    return this.call(record.provider, 'getPayment', (gateway) =>
+      gateway.getPayment(record.providerPaymentId!)
+    );
+  }
+
+  /**
+   * Tells what is left to refund of a payment, a pending refund counted as made: of a held one, what its gateway
+   * took, in the currency it took it in.
+   *
+   * @internal
+   */
+  private async refundable(
+    record: PaymentRecord,
+    taken?: GatewayPayment
+  ): Promise<Refundable> {
+    // A pending refund is money on its way back: never refunded again, nor a reason to reuse the key of its call
+    const refunds = await this._store.transactions.list({
+      paymentId: record.id,
+      type: 'refund',
+      status: { in: ['pending', 'succeeded'] }
+    });
+    const refunded = Math.max(
+      taken?.amountRefunded ?? record.amountRefunded,
+      refunds.reduce((sum, entry) => sum + entry.amount, 0)
+    );
+    return {
+      currency: taken?.currency.toUpperCase() ?? record.currency,
+      refunded,
+      refundable: (taken?.amountCaptured ?? record.amountCaptured) - refunded
+    };
+  }
+
+  /** Refunds a payment at its gateway and records the refund. @internal */
+  private async refund(
+    record: PaymentRecord,
+    input: RefundInput,
+    { currency, refunded, refundable }: Refundable
+  ): Promise<PaymentTransactionRecord> {
+    const amount = input.amount ?? refundable;
+    if (input.amount !== undefined) {
+      validateAmount(input.amount, currency);
+    }
+    if (amount <= 0 || amount > refundable) {
+      throw new PaymentError(
+        ErrorCode.PaymentRefundExceeded,
+        `The refund of ${amount} is above the ${refundable} left of the payment '${record.id}'`,
+        { id: record.id, amount, refundable }
+      );
+    }
+    const refund = await this.call(
+      record.provider,
+      'refundPayment',
+      (gateway) =>
+        gateway.refundPayment({
+          paymentId: record.providerPaymentId!,
+          amount,
+          currency,
+          reason: input.reason,
+          // Without a key of the caller, the same refund asked twice is made once
+          idempotencyKey: `refund-${record.id}-${input.idempotencyKey ?? `${refunded}-${amount}`}`,
+          metadata: { [PAYMENT_METADATA_KEY]: record.id }
+        })
+    );
+    const applied = await this._sync.applyRefund(record.provider, refund);
+    await this._events.dispatch(applied.events);
+    return applied.record!;
+  }
+
+  /** Cancels a payment without calling its gateway, announced as `payment.canceled`. @internal */
+  private async markCanceled(record: PaymentRecord): Promise<PaymentRecord> {
+    const moved = await this._store.payments.updateWhere(
+      { id: record.id, status: record.status },
+      { status: 'canceled', canceledAt: new Date() }
+    );
+    if (moved) {
+      await this._events.dispatch([
+        await this._sync.event('payment.canceled', record.provider, {
+          userId: record.userId,
+          paymentId: record.id
+        })
+      ]);
+    }
+    return this.getPayment(record.id);
   }
 
   /**
@@ -1060,6 +1179,16 @@ export class PaymentsService implements OnInit, IHealthCheck {
 
 function toId(id: string | number | undefined): string | undefined {
   return id === undefined ? undefined : String(id);
+}
+
+/** What is left to refund of a payment, and the currency of its refunds. */
+type Refundable = { currency: string; refunded: number; refundable: number };
+
+/** Tells whether a payment is held for an amount mismatch, its money neither kept nor given back yet. */
+function isHeld(record: PaymentRecord): boolean {
+  return (
+    record.failureCode === AMOUNT_MISMATCH && !isFinalStatus(record.status)
+  );
 }
 
 function invalidState(record: PaymentRecord, action: string): PaymentError {

@@ -657,6 +657,18 @@ describe('FakePaymentGateway', () => {
         gateway.verifyWebhook(array.body, array.headers, 60_000)
       ).resolves.toMatchObject({ data: [1] });
     });
+
+    test('refuses a signature without a timestamp, which never gets too old', async () => {
+      const signed = gateway.signWebhook(event, NaN);
+      const headers: Record<string, string> = { ...signed.headers };
+      delete headers['x-fake-timestamp'];
+
+      await expect(
+        gateway.verifyWebhook(signed.body, headers, 60_000)
+      ).rejects.toMatchObject({
+        details: { reason: 'The signature is too old' }
+      });
+    });
   });
 
   describe('customers', () => {

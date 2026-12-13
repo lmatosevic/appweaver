@@ -316,12 +316,13 @@ export function extractSchemaProperties(
     return undefined;
   }
 
-  // Nullable single relation and file fields are wrapped in a union with null
+  // Nullable single relation and file fields are wrapped in a union with null,
+  // like the nullable JSON fields, which have no reference
   if (isArray(field['anyOf'])) {
     const ref = field['anyOf'].find((entry: SchemaNode) => '$ref' in entry)?.[
       '$ref'
     ];
-    return ref ? defs?.[ref] : undefined;
+    return ref ? defs?.[ref] : field;
   }
 
   // Required single relation and file fields reference the target model

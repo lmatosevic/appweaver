@@ -83,8 +83,9 @@ Passwords and secrets never reach the audit log. A value is replaced with `[Reda
 recorded, when its field:
 
 - is `hidden` (`passwordHash`, `keyHash`) or has the `redact` option,
-- is named like a secret: `password`, `secret`, `token`, `privateKey`, `credentials`, `apiKey` and their compounds
-  (`clientSecret`, `refreshToken`),
+- is named like a secret, as the logger redacts it ([logging](./logging.md#redacted-values)): `password`, `passwd`,
+  `secret`, `token`, `privateKey`, `secretKey`, `credentials`, `apiKey` and their compounds (`clientSecret`,
+  `refreshToken`, `apiKeys`), `authorization`, `cookie` and `sessionId`,
 - or is one of `audit.redactKeys` (`['code']` by default, the 2FA and OAuth2 codes).
 
 The same names are redacted inside the JSON fields, the query and the body. `redact` keeps a field in the API output

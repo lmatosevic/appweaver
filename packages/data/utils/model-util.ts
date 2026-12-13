@@ -7,6 +7,7 @@ import {
   isBoolean,
   isNumber,
   isString,
+  OperationConfig,
   ResourceModel,
   resourceModelProps,
   ScalarField,
@@ -26,6 +27,23 @@ export function isSoftDeleteModel(resourceName?: string): boolean {
   }
   const model = injectModel(capitalize(resourceName), false);
   return hasSoftDelete(model?.config);
+}
+
+/**
+ * Checks whether the `pick` and `omit` of a `read`, `create` or `update` option of a model let a field through: a
+ * scalar, or a relation or file field, which they name the same way.
+ *
+ * @param {OperationConfig} [operation] - The option of the model.
+ * @param {string} field - The name of the field.
+ * @return {boolean} True if the option picks the field, or omits neither it nor picks any.
+ */
+export function operationIncludes(
+  operation: OperationConfig | undefined,
+  field: string
+): boolean {
+  return operation?.pick
+    ? operation.pick.includes(field)
+    : !operation?.omit?.includes(field);
 }
 
 /**

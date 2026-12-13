@@ -3,6 +3,7 @@ import { AuthSource, AuthType, ErrorCode, AuthError } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { AuthService } from '../../../security/auth-service';
 import { basicAuth, hasBasicAuth } from '../../../security/basic';
+import { LOGIN_RATE_LIMIT } from '../../../security/login-rate-limit';
 import { Server } from '../../../types/server';
 import { resetContext } from '@appweaver/testing';
 import {
@@ -77,6 +78,36 @@ describe('basic-auth', () => {
         source: AuthSource.Password
       });
       expect(authenticate).toHaveBeenCalledWith('user@test.com', 'secret');
+    });
+
+    test('limits the failed sign-ins of an address like the login route', async () => {
+      // A new address, the counts of the process kept between the tests
+      const getFrom = (password: string) =>
+        server.inject({
+          method: 'GET',
+          url: '/me',
+          remoteAddress: '10.20.30.40',
+          headers: { authorization: credentials('user@test.com', password) }
+        });
+      await startServer();
+      // The middle of a window, so every sign-in of the test falls in the same one
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1_800_000_030_000);
+
+      try {
+        for (let i = 0; i < 5; i++) {
+          expect((await getFrom('secret')).statusCode).toBe(200);
+        }
+        for (let i = 0; i < LOGIN_RATE_LIMIT.max; i++) {
+          expect((await getFrom('wrong')).statusCode).toBe(401);
+        }
+
+        const limited = await getFrom('secret');
+        expect(limited.statusCode).toBe(429);
+        expect(limited.json().code).toBe(ErrorCode.RateLimited);
+        expect(authenticate).toHaveBeenCalledTimes(5 + LOGIN_RATE_LIMIT.max);
+      } finally {
+        now.mockRestore();
+      }
     });
 
     test('keeps a colon that is part of the password', async () => {

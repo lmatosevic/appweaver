@@ -137,6 +137,40 @@ describe('database-error', () => {
       });
     });
 
+    test('reads the unique constraint of SQL Server from its message, its adapter reporting the table', () => {
+      const violation = (originalMessage: string) =>
+        toDatabaseError(
+          prismaError(
+            'P2002',
+            adapterMeta('Member', 'UniqueConstraintViolation', {
+              constraint: { index: 'dbo.Member' },
+              originalMessage
+            })
+          )
+        );
+
+      expect(
+        violation(
+          "Violation of UNIQUE KEY constraint 'Member_slug_tenant_key'. Cannot insert duplicate key in object " +
+            "'dbo.Member'. The duplicate key value is (a, b)."
+        )
+      ).toMatchObject({
+        message: 'Member with the same slug and tenant already exists',
+        details: {
+          fields: ['slug', 'tenant'],
+          constraint: 'Member_slug_tenant_key'
+        }
+      });
+      expect(
+        violation(
+          "Cannot insert duplicate key row in object 'dbo.Member' with unique index 'Member_email_key'. " +
+            'The duplicate key value is (a).'
+        )
+      ).toMatchObject({
+        details: { fields: ['email'], constraint: 'Member_email_key' }
+      });
+    });
+
     test('resolves the fields of a single field unique index', () => {
       const error: any = toDatabaseError(
         prismaError('P2002', {
@@ -224,6 +258,44 @@ describe('database-error', () => {
         details: { model: 'Member', fields: ['slug'] }
       });
     });
+
+    test.each([
+      [
+        'Argument `email`: Invalid value provided. Expected StringFilter or String, provided Int.',
+        ErrorCode.DatabaseInvalidValue,
+        ['email']
+      ],
+      [
+        'Invalid value for argument `createdAt`: input contains invalid characters. Expected ISO-8601 DateTime.',
+        ErrorCode.DatabaseInvalidValue,
+        ['createdAt']
+      ],
+      [
+        'Argument `in`: Invalid value provided. Expected Int or ListIntFieldRefInput, provided (String).',
+        ErrorCode.DatabaseInvalidValue,
+        []
+      ],
+      [
+        'Unable to fit value 100000000000000000000 into a 64-bit signed integer for field `id`',
+        ErrorCode.DatabaseValueOutOfRange,
+        ['id']
+      ]
+    ])(
+      'translates a value the client validation rejects: %s',
+      (message, code, fields) => {
+        const error: any = toDatabaseError(
+          Object.assign(new Error(`Invalid invocation\n\n${message}`), {
+            name: 'PrismaClientValidationError'
+          }),
+          'Member'
+        );
+
+        expect(error).toMatchObject({
+          code,
+          details: { model: 'Member', fields }
+        });
+      }
+    );
 
     test('translates a record that is not found', () => {
       expect(

@@ -1,6 +1,8 @@
 import { CronJob } from 'cron';
 import {
+  ConfigurationError,
   DURATION_BUCKETS,
+  ErrorCode,
   JobParams,
   createLogger,
   recordDuration,
@@ -41,7 +43,8 @@ export class CronScheduler extends Scheduler<CronJob> {
     const stopActions: Promise<void>[] = [];
 
     for (const job of Object.values(this._jobs)) {
-      if (!job.isActive) {
+      // A job of a single run is inactive while it runs, and waited for too
+      if (!job.isActive && !job.isCallbackRunning) {
         continue;
       }
       const stopAction = job.stop();
@@ -56,27 +59,37 @@ export class CronScheduler extends Scheduler<CronJob> {
   public addJob(jobParams: JobParams): string {
     const { cronTime, onTick, timeZone, name, providerOptions } = jobParams;
     const jobId = uuidv4();
-    this._jobs[jobId] = CronJob.from({
-      start: schedulerConfig.AUTO_START_JOB,
-      waitForCompletion: true,
-      errorHandler: (e) => {
-        logger.error({ err: e, jobId, name }, 'Job handler error');
-      },
-      ...providerOptions,
-      cronTime,
-      // In the root context, never as the call that added or started the job
-      onTick: () =>
-        runInRootContext(async () => {
-          const start = performance.now();
-          logger.debug({ jobId, name }, 'Job run started');
-          await runTraced(jobId, jobParams);
-          logger.debug(
-            { jobId, name, durationMs: Math.round(performance.now() - start) },
-            'Job run finished'
-          );
-        }),
-      timeZone
-    });
+    let cronJob: CronJob;
+    try {
+      cronJob = CronJob.from({
+        start: schedulerConfig.AUTO_START_JOB,
+        waitForCompletion: true,
+        errorHandler: (e) => {
+          logger.error({ err: e, jobId, name }, 'Job handler error');
+        },
+        ...providerOptions,
+        cronTime,
+        // In the root context, never as the call that added or started the job
+        onTick: () =>
+          runInRootContext(async () => {
+            const start = performance.now();
+            logger.debug({ jobId, name }, 'Job run started');
+            await runTraced(jobId, jobParams);
+            logger.debug(
+              {
+                jobId,
+                name,
+                durationMs: Math.round(performance.now() - start)
+              },
+              'Job run finished'
+            );
+          }),
+        timeZone
+      });
+    } catch (error) {
+      throw invalidSchedule(jobParams, error);
+    }
+    this._jobs[jobId] = cronJob;
     logger.debug(
       {
         jobId,
@@ -131,6 +144,22 @@ export class CronScheduler extends Scheduler<CronJob> {
 
     return true;
   }
+}
+
+/**
+ * The error of a job the cron library refuses, i.e. an invalid expression or time zone, or a date in the past, which it
+ * throws as a `CronError`.
+ */
+function invalidSchedule(job: JobParams, error: unknown): ConfigurationError {
+  const schedule =
+    job.cronTime instanceof Date ? job.cronTime.toISOString() : job.cronTime;
+  const reason = String((error as Error)?.message ?? error).split('\n')[0];
+  return new ConfigurationError(
+    ErrorCode.ConfigurationInvalid,
+    `Invalid schedule '${schedule}'${job.name ? ` of the job ${job.name}` : ''}: ${reason}`,
+    {},
+    { cause: error }
+  );
 }
 
 /** Runs a tick of a job in the root span of a new trace, measuring its duration. */

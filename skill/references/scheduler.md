@@ -38,6 +38,8 @@ Registers a new cron job and returns a unique job ID. Jobs start immediately by 
 
 The `cron` driver waits for a tick to finish before the next one and logs the errors of a tick. Its other options
 (`start` to override `SCHEDULER_AUTO_START_JOB` for one job, `runOnInit`, `errorHandler`) go to `providerOptions`.
+An invalid expression or time zone, or a `Date` in the past, fails `addJob` with a `ConfigurationError`
+(`CONFIGURATION_INVALID`) naming the schedule and the job.
 
 Every run is the root span of its own OpenTelemetry trace, `scheduler <name>`, see [telemetry](./telemetry.md).
 
@@ -116,7 +118,8 @@ scheduler.startAll();
 
 #### `scheduler.stopAll()`
 
-Stops all running jobs. Called automatically during application shutdown.
+Stops all running jobs, waiting for the ticks running, a job of a single `Date` included. Called automatically during
+application shutdown.
 
 ```ts
 await scheduler.stopAll();
@@ -175,6 +178,11 @@ inject(Scheduler).addJob({
 The lock is left to expire instead of being released, so an instance whose clock runs a little late cannot take it
 again once the job has finished. Keep `expireMs` longer than the job and the clock drift between the instances, and
 shorter than the interval between the ticks.
+
+The [maintenance jobs](./modules.md#maintenance-jobs) with a cron schedule do this for you: a run takes a lock of the
+`Memory` and records itself there for 30 seconds, so the other instances fired by the same tick skip it. A schedule
+ticking more often, through its seconds field (`*/10 * * * * *`), is recorded for less than the time between its two
+closest ticks, so every tick runs the job once in the cluster.
 
 ---
 

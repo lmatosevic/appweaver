@@ -14,7 +14,8 @@ import {
   appConfig,
   AuthError,
   camelToSnakeCase,
-  OAuth2Error
+  OAuth2Error,
+  safeEqual
 } from '@appweaver/common';
 import { oauth2Config, securityConfig } from '../security-config';
 import { inject } from '@appweaver/core';
@@ -67,6 +68,9 @@ export type OAuth2Config = {
    * sent in snake case (`loginHint` as `login_hint`), since the config reads the entries of a record in camelCase. */
   authorizationParams?: Record<string, string>;
 };
+
+/** The cookie the start of a sign-in sets with its state, which the callback must come with. */
+const STATE_COOKIE_NAME = 'oauth2-redirect-state';
 
 /** The parameters of the authorization request the flow sets itself. */
 const reservedAuthorizationParams = [
@@ -175,9 +179,8 @@ export function createOAuth2Plugin(
         : {}),
       scope: oAuth2Config.scope,
       callbackUriParams: authorizationParams,
-      schema: createOAuth2RedirectSchema(displayName),
-      startRedirectPath: `${prefix}/login/${lowerName}`,
       callbackUri: `${appConfig.HOSTNAME}${callbackPath}`,
+      redirectStateCookieName: STATE_COOKIE_NAME,
       ...(oAuth2Config.pkce ? { pkce: oAuth2Config.pkce } : {}),
       ...(oAuth2Config.userAgent ? { userAgent: oAuth2Config.userAgent } : {}),
       generateStateFunction: async (request: any) => {
@@ -197,6 +200,21 @@ export function createOAuth2Plugin(
       checkStateFunction: async (request: any) => {
         const state = authResponse(request).state;
 
+        // The state is bound to the browser that started the sign-in, so a callback URL of another one (a login CSRF)
+        // is rejected. A provider posting the callback from its own site sends no cookie of the API with it
+        if (
+          !oAuth2Config.formPostCallback &&
+          !safeEqual(
+            String(request.cookies?.[STATE_COOKIE_NAME] ?? ''),
+            String(state ?? '')
+          )
+        ) {
+          throw new AuthError(
+            ErrorCode.AuthInvalidToken,
+            'The sign-in was not started by this browser'
+          );
+        }
+
         request.oauth2State =
           await securityStore.useOneTimeToken<OAuth2StateData>(
             state,
@@ -206,6 +224,20 @@ export function createOAuth2Plugin(
         return true;
       }
     });
+
+    // Registered here rather than by the plugin, which would answer a rejected redirect URL with a plain 500
+    server.get(
+      `${prefix}/login/${lowerName}`,
+      { schema: createOAuth2RedirectSchema(displayName) },
+      async (request, reply) => {
+        const authorizationUri = await oauth2Namespace(
+          server,
+          authSource
+        )!.generateAuthorizationUri(request, reply);
+
+        return reply.redirect(authorizationUri);
+      }
+    );
 
     const callbackHandler = async function (request: any, reply: any) {
       const { token } = await oauth2Namespace(

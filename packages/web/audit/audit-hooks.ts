@@ -216,9 +216,10 @@ function endRequest(request: FastifyRequest, statusCode?: number): void {
     method: request.method,
     route: request.routeOptions?.url,
     path: request.url.split('?')[0],
+    // Copied: the query of Fastify has a prototype of its own, which the redaction leaves as it is
     query:
       isPlainObject(request.query) && Object.keys(request.query).length > 0
-        ? request.query
+        ? { ...request.query }
         : undefined,
     body:
       auditRequestConfig.REQUEST_BODY &&

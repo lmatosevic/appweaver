@@ -115,6 +115,35 @@ describe('health-service', () => {
       });
     });
 
+    test('reports a check that throws as down, still checking the others', async () => {
+      define(
+        healthCheck('Database', { success: true }, { name: 'database' }),
+        'Database'
+      );
+      const failing = healthCheck(
+        'Queue',
+        { success: true },
+        { name: 'queue' }
+      );
+      failing.checkHealth.mockRejectedValue(new Error('connection lost'));
+      define(failing, 'Queue');
+      const throwing = healthCheck(
+        'Cache',
+        { success: true },
+        { name: 'cache' }
+      );
+      throwing.checkHealth.mockImplementation(() => {
+        throw new Error('not connected');
+      });
+      define(throwing, 'Cache');
+
+      await expect(service.checkHealth()).resolves.toEqual({
+        database: { status: HealthCheckStatus.Up, message: undefined },
+        queue: { status: HealthCheckStatus.Down, message: 'connection lost' },
+        cache: { status: HealthCheckStatus.Down, message: 'not connected' }
+      });
+    });
+
     test('hides the message of a check configured not to show it', async () => {
       define(
         healthCheck(

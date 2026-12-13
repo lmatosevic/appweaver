@@ -226,6 +226,39 @@ describe('maintenance-service', () => {
       expect(scheduler.removeJob).toHaveBeenCalledWith('job-1');
     });
 
+    test.each([
+      ['*/10 * * * * *', 2],
+      ['0,5 * * * * *', 2],
+      ['30/10 * * * * *', 2],
+      ['0 */1 * * * *', 1],
+      ['* * * * *', 1]
+    ])(
+      'runs the cron schedule %s on each tick 10 seconds apart %s times, once per tick of the cluster',
+      async (cronTime, times) => {
+        jest.useFakeTimers();
+        define(new InMemory(), Memory);
+        const scheduler = {
+          addJob: jest.fn((_params: { onTick: () => void }) => 'job-1'),
+          startJob: jest.fn(),
+          removeJob: jest.fn(async () => true)
+        };
+        define(scheduler, Scheduler);
+        const run = job('purge', cronTime);
+        service.onReady();
+        const { onTick } = scheduler.addJob.mock.calls[0][0];
+
+        onTick();
+        await jest.advanceTimersByTimeAsync(100);
+        // A second instance fired by the same tick, once the run ended
+        onTick();
+        await jest.advanceTimersByTimeAsync(9_900);
+        onTick();
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(run).toHaveBeenCalledTimes(times);
+      }
+    );
+
     test('fails on a cron schedule without a scheduler, or an interval under a second', () => {
       job('purge', '0 3 * * *');
       expect(() => service.onReady()).toThrow(ConfigurationError);

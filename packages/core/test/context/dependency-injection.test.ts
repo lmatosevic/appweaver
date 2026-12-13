@@ -1,6 +1,7 @@
 import {
   Database,
   createLogger,
+  ErrorCode,
   Memory,
   RESOURCE_AUTH,
   RESOURCE_MODEL_TYPE,
@@ -15,6 +16,7 @@ import {
   inject,
   injectAll,
   injectAllWhere,
+  injectCreated,
   injectDatabaseClient,
   injectModel,
   injectPolicy,
@@ -70,6 +72,29 @@ describe('dependency-injection', () => {
         { name: 'DatabaseConfig', value: { url: 'localhost' } }
       ]);
     });
+
+    test.each([0, false, '', 0n])(
+      'detects a taken name holding the falsy value %p',
+      (value) => {
+        const warn = jest.spyOn(logger, 'warn').mockImplementation();
+        define(value, 'Setting');
+
+        expect(() => define(1, 'Setting', 'fail')).toThrow(
+          expect.objectContaining({
+            code: ErrorCode.ContextDefinitionDuplicate
+          })
+        );
+        define(1, 'Setting');
+        define(1, 'Setting', 'default');
+
+        expect(injectAll('Setting')).toEqual([value]);
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        define(1, 'Setting', 'override');
+        expect(inject<number>('Setting')).toBe(1);
+        warn.mockRestore();
+      }
+    );
 
     test('registers a value under a symbol name', () => {
       const token = Symbol('Token');
@@ -184,6 +209,52 @@ describe('dependency-injection', () => {
   });
 
   describe('inject', () => {
+    test('returns the primitive values defined under a name, the falsy ones included', () => {
+      // Type-checked by `npm run test:typecheck`: a primitive is a definition value
+      define('https://api.example.com', 'ApiBaseUrl');
+      define(0, 'RetryCount');
+      define('', 'Prefix');
+      define(false, 'FeatureOn');
+      define(10n, 'MaxBytes');
+
+      expect(inject<string>('ApiBaseUrl')).toBe('https://api.example.com');
+      expect(inject<number>('RetryCount')).toBe(0);
+      expect(inject<string>('Prefix')).toBe('');
+      expect(inject<boolean>('FeatureOn')).toBe(false);
+      expect(inject<bigint>('MaxBytes')).toBe(10n);
+      expect(injectCreated<number>('RetryCount')).toBe(0);
+      expect(injectAll<number>('RetryCount')).toEqual([0]);
+    });
+
+    test('fails for classes injecting each other while they are created', () => {
+      class First {
+        public readonly second: unknown = inject(Second);
+      }
+      class Second {
+        public readonly first: unknown = inject(First);
+      }
+      define(First);
+      define(Second);
+
+      expect(() => inject(First)).toThrow(
+        "Definition 'First' is injected while it is created, a circular injection: First -> Second -> First"
+      );
+      // Nothing is left half created, so the definitions still resolve once the cycle is broken
+      define({ name: 'stub' }, Second, 'override');
+      expect(inject(First)).toBeInstanceOf(First);
+    });
+
+    test('fails for a class injecting itself', () => {
+      class Itself {
+        public readonly self: unknown = inject(Itself);
+      }
+      define(Itself);
+
+      expect(() => inject(Itself)).toThrow(
+        'circular injection: Itself -> Itself'
+      );
+    });
+
     test('resolves a definition by name', () => {
       define({ port: 5000 }, 'ServerConfig');
 

@@ -32,6 +32,7 @@ import {
   DefinitionClass,
   DefinitionEntry,
   DefinitionMode,
+  DefinitionObject,
   DefinitionValue
 } from '../types/application-context';
 
@@ -60,7 +61,7 @@ const logger = createLogger('app');
  *             Defaults to 'ignore'.
  * @return void
  */
-export function define<T = DefinitionValue, S extends T = T>(
+export function define<T = DefinitionObject, S extends T = T>(
   value: DefinitionValue,
   nameOrClass?: string | symbol | DefinitionClass<S> | FunctionType,
   mode: DefinitionMode = 'ignore'
@@ -89,7 +90,7 @@ export function define<T = DefinitionValue, S extends T = T>(
     }
     // A second resource under a taken name extends it instead (extendModel, ...), or replaces it with 'override'
     if (existing !== undefined && (mode === 'ignore' || mode === 'fail')) {
-      throw duplicateResourceError(definitionName, existing, value);
+      throw duplicateResourceError(definitionName, existing, value as object);
     }
     if (shouldAddDefinition(resourceStore, definitionName, mode)) {
       resourceStore.set(definitionName, value as never);
@@ -174,7 +175,7 @@ export function loadProvider(
  * @return T - The resolved definition, typed as `T`. Will be `undefined` if the definition
  *               is not found and `required` is set to `false`.
  */
-export function inject<T = DefinitionValue, R extends boolean = true>(
+export function inject<T = DefinitionObject, R extends boolean = true>(
   nameOrClass: string | symbol | DefinitionClass<T> | FunctionType,
   required: R = true as R
 ): ConditionalOptional<R, T> {
@@ -191,7 +192,8 @@ export function inject<T = DefinitionValue, R extends boolean = true>(
     definition = findFirstDefinition(name);
   }
 
-  if (!definition && required) {
+  // A falsy primitive (`0`, `''`, `false`) is a definition too
+  if (definition === undefined && required) {
     throw new ContextError(
       ErrorCode.ContextDefinitionMissing,
       `Definition '${String(name)}' is not defined in the application context`,
@@ -209,7 +211,7 @@ export function inject<T = DefinitionValue, R extends boolean = true>(
  * @param {string | symbol | DefinitionClass | FunctionType} nameOrClass - The name or class of the definition.
  * @return {T | undefined} The instance, or undefined when the definition is missing or not created yet.
  */
-export function injectCreated<T = DefinitionValue>(
+export function injectCreated<T = DefinitionObject>(
   nameOrClass: string | symbol | DefinitionClass<T> | FunctionType
 ): T | undefined {
   const name =
@@ -217,7 +219,9 @@ export function injectCreated<T = DefinitionValue>(
       ? nameOrClass
       : nameOrClass.name;
   const value = findFirstDefinition(name);
-  return value && !isConstructor(value) ? (value as T) : undefined;
+  return value !== undefined && !isConstructor(value)
+    ? (value as T)
+    : undefined;
 }
 
 /**
@@ -243,7 +247,7 @@ export function isDefined(
  *                                                            class constructor to find matching definitions.
  * @return {[]} An array of definitions that match the provided name or class.
  */
-export function injectAll<T = DefinitionValue>(
+export function injectAll<T = DefinitionObject>(
   nameOrClass: string | symbol | DefinitionClass<T> | FunctionType
 ): T[] {
   const name =
@@ -261,7 +265,7 @@ export function injectAll<T = DefinitionValue>(
  *                                                              It should return true for definitions that match the desired criteria.
  * @return {[]} An array of definitions that meet the criteria specified by the search function.
  */
-export function injectAllWhere<T = DefinitionValue>(
+export function injectAllWhere<T = DefinitionObject>(
   searchFunction: (definition: DefinitionEntry) => boolean
 ): T[] {
   const defs = context.definitions.filter(searchFunction);
@@ -409,7 +413,8 @@ function shouldAddDefinition(
   mode: DefinitionMode
 ): boolean {
   if (
-    ((isArray(store) && findFirstDefinition(name)) ||
+    // A falsy primitive (`0`, `''`, `false`) takes its name too
+    ((isArray(store) && findFirstDefinition(name) !== undefined) ||
       (!isArray(store) && store.has(name))) &&
     !['append', 'override'].includes(mode)
   ) {
@@ -476,8 +481,8 @@ function checkClassAndInit(
   nameOrClass: string | symbol | DefinitionClass | FunctionType,
   value?: DefinitionValue
 ): DefinitionValue | undefined {
-  if (value && isConstructor(value)) {
-    const instance = new value();
+  if (value !== undefined && isConstructor(value)) {
+    const instance = construct(value);
     if (instance) {
       const name =
         isString(nameOrClass) || isSymbol(nameOrClass)
@@ -495,6 +500,30 @@ function checkClassAndInit(
     }
   }
   return value;
+}
+
+/** The classes being constructed, in order, so an injection back into one of them is reported instead of recursing. */
+const constructing: Ctor[] = [];
+
+/** Creates the instance of a class, failing for a class injecting itself, directly or through the ones it injects. */
+function construct(value: Ctor): DefinitionValue {
+  if (constructing.includes(value)) {
+    const cycle = [...constructing.slice(constructing.indexOf(value)), value]
+      .map((ctor) => ctor.name)
+      .join(' -> ');
+    throw new ContextError(
+      ErrorCode.ContextDefinitionMissing,
+      `Definition '${value.name}' is injected while it is created, a circular injection: ${cycle}. Inject one of ` +
+        'them when it is used, in a method, instead of in a field or the constructor',
+      { name: value.name, kind: 'definition' }
+    );
+  }
+  constructing.push(value);
+  try {
+    return new value();
+  } finally {
+    constructing.pop();
+  }
 }
 
 /** The error of a second resource defined under the name of another one, naming the files of both. */

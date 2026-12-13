@@ -223,7 +223,10 @@ export function createService<
       return super.checkAccess(action, resource);
     }
 
-    protected async eventAccess(event: ResourceEvent<T>): Promise<boolean> {
+    protected async eventAccess(
+      event: ResourceEvent<T>,
+      stored?: boolean
+    ): Promise<boolean> {
       const policy = injectPolicy(name, false);
 
       if (policy?.events) {
@@ -231,7 +234,7 @@ export function createService<
         return policy.events(user, event);
       }
 
-      return super.eventAccess(event);
+      return super.eventAccess(event, stored);
     }
   }
 

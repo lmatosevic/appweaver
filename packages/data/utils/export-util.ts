@@ -7,12 +7,21 @@ import { exportConfig } from '../export/export-config';
  *
  * @param {Object[]} data - The array of data to be converted into CSV format.
  * @param {boolean} [header=false] - Whether to include a header row in the generated CSV.
+ * @param {string[]} [columns] - The keys of the columns, in their order, so the rows of several calls line up: a key a
+ * record lacks is an empty cell, and a key outside of them is left out. Default: the keys of the first record.
  * @return {string} The CSV-formatted string representation of the input data.
  */
-export function toCsv(data: any[], header: boolean = false): string {
+export function toCsv(
+  data: any[],
+  header: boolean = false,
+  columns?: string[]
+): string {
   return stringify(Object.values(data), {
+    ...(columns ? { columns } : {}),
     delimiter: exportConfig.CSV_DELIMITER,
     cast: {
+      // `false` written as `0`, rather than as the empty cell of a null
+      boolean: (value: boolean) => (value ? '1' : '0'),
       date: (value: Date) => value.toISOString(),
       string: (value: string) => escapeFormula(value),
       object: (value: any) =>

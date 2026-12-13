@@ -238,7 +238,9 @@ declares `files`.
 The `image` options of a file field (dimensions, fit, quality) are applied by the `ImageProcessor` contract of
 `@appweaver/common`, `supports(mimeType)` and `process(stream, mimeType, config?)`. Its `sharp` driver
 (`SharpImageProcessor` of `@appweaver/sharp`, installed by the `data` module of a scaffolded project) is selected when
-the package is installed. Without a processor (`IMAGE_PROVIDER=none`, or no `@appweaver/sharp`), the images are stored
+the package is installed. It processes the JPEG, PNG, WebP, AVIF and TIFF uploads: it applies their EXIF orientation,
+strips their metadata (EXIF, GPS), and writes them in the format of their MIME type (the first frame of an animated
+WebP), so a file that is not an image of a supported format fails the upload. Without a processor (`IMAGE_PROVIDER=none`, or no `@appweaver/sharp`), the images are stored
 as they are uploaded, and the application warns at startup naming the file fields whose `image` options are not applied.
 
 ### Injecting FileService

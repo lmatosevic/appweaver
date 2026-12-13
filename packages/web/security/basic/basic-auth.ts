@@ -13,6 +13,7 @@ import { basicAuthConfig } from '../security-config';
 import { inject, setAuthContext } from '@appweaver/core';
 import { AuthService } from '../auth-service';
 import { twoFactorStatus } from '../two-factor/utils/method-util';
+import { assertLoginAllowed, countFailedLogin } from '../login-rate-limit';
 import { Server } from '../../types/server';
 
 export const basicAuth = fastifyPlugin(async (server: Server) => {
@@ -28,6 +29,9 @@ export const basicAuth = fastifyPlugin(async (server: Server) => {
       password: string,
       request: FastifyRequest
     ) => {
+      // The password of every request is checked, so the failed ones count with the other password sign-ins
+      await assertLoginAllowed(request);
+
       let authUser: AuthUser;
       try {
         authUser = await authService.authenticate(username, password);
@@ -36,6 +40,7 @@ export const basicAuth = fastifyPlugin(async (server: Server) => {
         if (!isAppweaverError(e) || e.module !== 'auth') {
           throw e;
         }
+        await countFailedLogin(request);
         // The plugin sends its challenge header, which a Basic auth client
         // expects for bad credentials, only with the status these codes map to
         throw new AuthError(

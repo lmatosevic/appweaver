@@ -5,7 +5,7 @@ import {
   DatabaseType,
   Events
 } from '@appweaver/common';
-import { define, CacheService } from '@appweaver/core';
+import { define, CacheService, withoutPolicies } from '@appweaver/core';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { ErrorCode } from '@appweaver/common';
 import { createModel } from '../../factory/create-model';
@@ -447,6 +447,46 @@ describe('resource-service', () => {
         current: { id: 1, title: 'First', excerpt: 'First...' }
       });
       expect(handler.mock.calls[0][0].current).toBe(post);
+    });
+  });
+
+  describe('findForUpdate', () => {
+    class OwnPostService extends PostService {
+      protected async readRestrictions(action: string): Promise<any> {
+        return action === 'update' ? { authorId: 7 } : {};
+      }
+
+      protected async checkAccess(action: string): Promise<boolean> {
+        return action !== 'update';
+      }
+    }
+
+    test('applies the read restrictions and the access check of an update', async () => {
+      db.setResult('Post', 'findFirst', { id: 1, title: 'First' });
+
+      await expect(new OwnPostService().findForUpdate(1)).rejects.toMatchObject(
+        { code: ErrorCode.ResourceForbidden, details: { action: 'update' } }
+      );
+      expect(db.lastQuery('findFirst').args.where).toEqual({
+        id: 1,
+        authorId: 7
+      });
+      // A find of the same record passes
+      await expect(new OwnPostService().find(1)).resolves.toMatchObject({
+        id: 1
+      });
+    });
+
+    test('returns the projected record without a resource event', async () => {
+      const handler = jest.fn();
+      events.onResourceEvent('Post', 'find', handler);
+      db.setResult('Post', 'findFirst', { id: 1, title: 'First' });
+
+      await expect(service.findForUpdate(1)).resolves.toMatchObject({
+        id: 1,
+        excerpt: 'First...'
+      });
+      expect(handler).not.toHaveBeenCalled();
     });
   });
 
@@ -1158,6 +1198,44 @@ describe('resource-service', () => {
       });
     });
 
+    test('rejects a connect to a record the policy of the related model hides', async () => {
+      class TagService extends ResourceService<any> {
+        constructor() {
+          super('Tag');
+        }
+        protected async readRestrictions() {
+          return { name: { not: 'Hidden' } };
+        }
+      }
+      context.resource.services.set('Tag', new TagService());
+      db.setResult('Tag', 'count', 1);
+      db.setResult('Tag', 'findMany', []);
+
+      await expect(
+        service.create({ title: 'First', tags: [1, 2] })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidRelation });
+
+      expect(db.lastQuery('count')).toMatchObject({
+        model: 'Tag',
+        args: {
+          where: {
+            AND: [{ id: { in: [1, 2] } }, { name: { not: 'Hidden' } }]
+          }
+        }
+      });
+      expect(db.queries.some((query) => query.method === 'create')).toBe(false);
+
+      // Every record visible, and the application's own calls unchecked
+      db.setResult('Tag', 'count', 2);
+      await expect(
+        service.create({ title: 'First', tags: [1, 2] })
+      ).resolves.toBeDefined();
+      db.setResult('Tag', 'count', 0);
+      await expect(
+        withoutPolicies(() => service.create({ title: 'First', tags: [1, 2] }))
+      ).resolves.toBeDefined();
+    });
+
     test('creates a related record inline when enabled', async () => {
       createModel(
         {
@@ -1212,6 +1290,120 @@ describe('resource-service', () => {
         connect: [{ id: 1 }],
         create: [{ name: 'fresh' }]
       });
+    });
+
+    test('applies the create policy of the related model to the records created inline', async () => {
+      createModel(
+        {
+          name: 'Tag',
+          scalars: {
+            name: { type: 'string' },
+            tenant: { type: 'string', required: false }
+          }
+        },
+        { override: true }
+      );
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            tags: {
+              model: 'Tag',
+              type: 'manyToMany',
+              input: { type: 'all', allowCreate: true }
+            }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      let allowed = true;
+      class TagService extends ResourceService<any> {
+        constructor() {
+          super('Tag');
+        }
+        protected async writeRestrictions() {
+          return { tenant: 'mine' };
+        }
+        protected async checkAccess(action: string, tag: any) {
+          return action !== 'create' || (allowed && tag.tenant === 'mine');
+        }
+      }
+      context.resource.services.set('Tag', new TagService());
+
+      await new PostService().create({
+        title: 'First',
+        tags: [{ name: 'fresh', tenant: 'other' }]
+      });
+      expect(db.lastQuery('create').args.data.tags).toEqual({
+        create: [{ name: 'fresh', tenant: 'mine' }]
+      });
+
+      allowed = false;
+      db.queries.length = 0;
+      await expect(
+        new PostService().create({ title: 'First', tags: [{ name: 'fresh' }] })
+      ).rejects.toMatchObject({
+        code: ErrorCode.ResourceForbidden,
+        details: { model: 'Tag', action: 'create' }
+      });
+      expect(db.queries.some((query) => query.method === 'create')).toBe(false);
+
+      // The application's own calls create it unchecked
+      await expect(
+        withoutPolicies(() =>
+          new PostService().create({ title: 'First', tags: [{ name: 'own' }] })
+        )
+      ).resolves.toBeDefined();
+      expect(db.lastQuery('create').args.data.tags).toEqual({
+        create: [{ name: 'own' }]
+      });
+    });
+
+    test('applies the create policy of the related model to a connect-or-create', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: {
+              model: 'User',
+              type: 'oneToMany',
+              owner: true,
+              input: { type: 'all', allowCreate: true, uniqueKey: 'email' }
+            }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      class UserService extends ResourceService<any> {
+        constructor() {
+          super('User');
+        }
+        protected async checkAccess(action: string, user: any) {
+          return action !== 'create' || user.email.endsWith('@mail.com');
+        }
+      }
+      context.resource.services.set('User', new UserService());
+
+      await new PostService().create({
+        title: 'First',
+        author: { email: 'ada@mail.com' }
+      });
+      expect(db.lastQuery('create').args.data.author).toEqual({
+        connectOrCreate: {
+          where: { email: 'ada@mail.com' },
+          create: { email: 'ada@mail.com' }
+        }
+      });
+      await expect(
+        new PostService().create({
+          title: 'First',
+          author: { email: 'eve@evil.com' }
+        })
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
     });
 
     test('rejects an inline update on the create action', async () => {
@@ -1840,6 +2032,289 @@ describe('resource-service', () => {
       expect(db.lastQuery('update').args.data.tags).toEqual({
         disconnect: [{ id: 2 }],
         update: [{ where: { id: 1 }, data: { name: 'renamed' } }]
+      });
+    });
+
+    test('applies the create policy of the related model to the records an update creates inline', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            tags: {
+              model: 'Tag',
+              type: 'manyToMany',
+              input: { type: 'all', allowCreate: true }
+            }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      class TagService extends ResourceService<any> {
+        constructor() {
+          super('Tag');
+        }
+        protected async checkAccess(action: string) {
+          return action !== 'create';
+        }
+      }
+      context.resource.services.set('Tag', new TagService());
+
+      await expect(
+        new PostService().update(1, { tags: [{ name: 'fresh' }] })
+      ).rejects.toMatchObject({
+        code: ErrorCode.ResourceForbidden,
+        details: { model: 'Tag', action: 'create' }
+      });
+      expect(db.queries.some((query) => query.method === 'update')).toBe(false);
+    });
+
+    describe('with the update and delete policies of the related models', () => {
+      const defineCommentModels = (orphanRemoval = false) => {
+        createModel(
+          {
+            name: 'Comment',
+            scalars: {
+              body: { type: 'string' },
+              locked: { type: 'boolean' },
+              editedBy: { type: 'string', required: false }
+            },
+            relations: {
+              post: {
+                model: 'Post',
+                type: 'oneToMany',
+                owner: true,
+                required: false,
+                mappedBy: 'comments'
+              }
+            }
+          },
+          { override: true }
+        );
+        createModel(
+          {
+            name: 'Post',
+            scalars: { title: { type: 'string' } },
+            relations: {
+              comments: {
+                model: 'Comment',
+                type: 'oneToMany',
+                mappedBy: 'post',
+                orphanRemoval,
+                input: { type: 'all', allowUpdate: true }
+              },
+              tags: { model: 'Tag', type: 'manyToMany' }
+            }
+          },
+          { override: true }
+        );
+        linkModels();
+      };
+
+      /** Comments of other users are locked, and the frozen ones never change. */
+      class CommentService extends ResourceService<any> {
+        constructor() {
+          super('Comment');
+        }
+        protected async readRestrictions(action: string): Promise<any> {
+          return action === 'query' ? {} : { locked: false };
+        }
+        protected async writeRestrictions() {
+          return { editedBy: 'me' };
+        }
+        protected async checkAccess(action: string, comment: any) {
+          return action === 'query' || comment.body !== 'frozen';
+        }
+      }
+
+      beforeEach(() => {
+        resetContext();
+        db = createDatabaseStub(['Post', 'Tag', 'Comment']);
+        define(db.database, Database as any);
+        define(events, Events as any);
+        define({ invalidateCache }, CacheService);
+        createModel({ name: 'Tag', scalars: { name: { type: 'string' } } });
+        db.setResult('Post', 'update', (args: any) => ({
+          id: 1,
+          ...args.data
+        }));
+        defineCommentModels();
+        context.resource.services.set('Comment', new CommentService());
+      });
+
+      const held = (...comments: object[]) =>
+        db.setResult('Post', 'findFirst', {
+          id: 1,
+          title: 'First',
+          comments,
+          tags: []
+        });
+      const updated = () => db.queries.some((q) => q.method === 'update');
+
+      test('applies the write restrictions and the access check of an update to an inline update', async () => {
+        held(
+          { id: 1, body: 'a', locked: false },
+          { id: 2, body: 'frozen', locked: false }
+        );
+
+        await new PostService().update(1, {
+          comments: [{ id: 1, body: 'b' }, { id: 2 }]
+        });
+        expect(db.lastQuery('update').args.data.comments).toEqual({
+          connect: [{ id: 2 }],
+          update: [{ where: { id: 1 }, data: { body: 'b', editedBy: 'me' } }]
+        });
+
+        db.queries.length = 0;
+        await expect(
+          new PostService().update(1, {
+            comments: [{ id: 1 }, { id: 2, body: 'thawed' }]
+          })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourceForbidden,
+          details: { model: 'Comment', action: 'update' }
+        });
+        expect(updated()).toBe(false);
+      });
+
+      test('rejects an inline update of a record the update restrictions hide', async () => {
+        held({ id: 3, body: 'a', locked: true });
+
+        await expect(
+          new PostService().update(1, { comments: [{ id: 3, body: 'b' }] })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourceInvalidRelation,
+          details: { model: 'Post', relation: 'comments' }
+        });
+        // Matched on the record the relation holds, without a query
+        expect(db.queries.some((q) => q.model === 'Comment')).toBe(false);
+        expect(updated()).toBe(false);
+      });
+
+      test('checks the update access of a record a disconnect clears the foreign key of', async () => {
+        held(
+          { id: 1, body: 'a', locked: false },
+          { id: 2, body: 'b', locked: true }
+        );
+        await expect(
+          new PostService().update(1, { comments: [{ id: 1 }] })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourceInvalidRelation,
+          details: { model: 'Post', relation: 'comments' }
+        });
+
+        held(
+          { id: 1, body: 'a', locked: false },
+          { id: 2, body: 'frozen', locked: false }
+        );
+        await expect(
+          new PostService().update(1, { comments: [{ id: 1 }] })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourceForbidden,
+          details: { model: 'Comment', action: 'update' }
+        });
+        expect(updated()).toBe(false);
+
+        held(
+          { id: 1, body: 'a', locked: false },
+          { id: 2, body: 'b', locked: false }
+        );
+        await new PostService().update(1, { comments: [{ id: 1 }] });
+        expect(db.lastQuery('update').args.data.comments).toEqual({
+          connect: [{ id: 1 }],
+          disconnect: [{ id: 2 }]
+        });
+      });
+
+      test('checks the delete access of the orphans a relation write deletes', async () => {
+        defineCommentModels(true);
+        held({ id: 2, body: 'b', locked: true });
+        await expect(
+          new PostService().update(1, { comments: [] })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourceInvalidRelation,
+          details: { model: 'Post', relation: 'comments' }
+        });
+
+        held({ id: 2, body: 'frozen', locked: false });
+        await expect(
+          new PostService().update(1, { comments: null })
+        ).rejects.toMatchObject({
+          code: ErrorCode.ResourceForbidden,
+          details: { model: 'Comment', action: 'delete' }
+        });
+        // Nothing removed
+        expect(db.queries.some((q) => q.model === 'Comment')).toBe(false);
+        expect(updated()).toBe(false);
+
+        held({ id: 2, body: 'b', locked: false });
+        db.setResult('Comment', 'findMany', [{ id: 2 }]);
+        db.setResult('Comment', 'count', 0);
+        await new PostService().update(1, { comments: [] });
+        expect(db.lastQuery('update').args.data.comments).toEqual({
+          delete: [{ id: 2 }]
+        });
+      });
+
+      test('matches the restrictions only the database can match on the database, in one query', async () => {
+        class RelationCommentService extends CommentService {
+          protected async readRestrictions(action: string) {
+            return action === 'query' ? {} : { post: { title: 'Mine' } };
+          }
+        }
+        context.resource.services.set('Comment', new RelationCommentService());
+        held(
+          { id: 1, body: 'a', locked: false },
+          { id: 2, body: 'b', locked: false },
+          { id: 3, body: 'c', locked: false }
+        );
+        db.setResult('Comment', 'count', 1);
+
+        await expect(
+          new PostService().update(1, {
+            comments: [{ id: 1, body: 'x' }]
+          })
+        ).rejects.toMatchObject({ code: ErrorCode.ResourceInvalidRelation });
+        expect(
+          db.queries.filter((q) => q.model === 'Comment').map((q) => q.args)
+        ).toEqual([
+          {
+            where: {
+              AND: [{ id: { in: [1, 2, 3] } }, { post: { title: 'Mine' } }]
+            }
+          }
+        ]);
+      });
+
+      test('leaves a disconnect of a many-to-many relation and the own calls unchecked', async () => {
+        class TagService extends ResourceService<any> {
+          constructor() {
+            super('Tag');
+          }
+          protected async checkAccess() {
+            return false;
+          }
+        }
+        context.resource.services.set('Tag', new TagService());
+        db.setResult('Post', 'findFirst', {
+          id: 1,
+          title: 'First',
+          comments: [{ id: 2, body: 'frozen', locked: true }],
+          tags: [{ id: 1, name: 'a' }]
+        });
+
+        await new PostService().update(1, { tags: [] });
+        expect(db.lastQuery('update').args.data.tags).toEqual({
+          disconnect: [{ id: 1 }]
+        });
+
+        await withoutPolicies(() =>
+          new PostService().update(1, { comments: [] })
+        );
+        expect(db.lastQuery('update').args.data.comments).toEqual({
+          disconnect: [{ id: 2 }]
+        });
       });
     });
 
@@ -3070,6 +3545,38 @@ describe('resource-service', () => {
 
       expect(handler.mock.calls[0][0].current).toBe(items);
       expect(items[0]).not.toHaveProperty('_count');
+    });
+  });
+
+  describe('checkPreviousAccess', () => {
+    class OwnPostService extends PostService {
+      protected async readRestrictions() {
+        return { OR: [{ views: 1 }, { author: { email: 'me@mail.com' } }] };
+      }
+    }
+
+    test('matches the restrictions in memory, never on the state the database holds', async () => {
+      const posts = new OwnPostService();
+      db.setResult('Post', 'count', 1);
+
+      await expect(
+        posts.checkPreviousAccess({ id: 1, views: 1 })
+      ).resolves.toBe(true);
+      // Only the database could match the relation, holding the state after the update
+      await expect(
+        posts.checkPreviousAccess({ id: 1, views: 2 })
+      ).resolves.toBe(false);
+      expect(db.queries.some((query) => query.method === 'count')).toBe(false);
+      // The update event itself is matched on the database
+      await expect(
+        posts.checkEventAccess({
+          action: 'update',
+          current: { id: 1, views: 2 }
+        })
+      ).resolves.toBe(true);
+      await expect(
+        withoutPolicies(() => posts.checkPreviousAccess({ id: 1, views: 2 }))
+      ).resolves.toBe(true);
     });
   });
 });

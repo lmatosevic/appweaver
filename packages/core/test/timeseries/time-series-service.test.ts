@@ -160,6 +160,8 @@ describe('time-series-service', () => {
 
     test.each([
       [{ humidity: 1 }, ErrorCode.TimeSeriesInvalidField],
+      [{ constructor: 1 }, ErrorCode.TimeSeriesInvalidField],
+      [{ toString: 1 }, ErrorCode.TimeSeriesInvalidField],
       [{ temperature: 'hot' }, ErrorCode.TimeSeriesInvalidValue],
       [{ temperature: Infinity }, ErrorCode.TimeSeriesInvalidValue],
       [{ temperature: 200 }, ErrorCode.TimeSeriesInvalidValue],
@@ -454,6 +456,7 @@ describe('time-series-service', () => {
 
     test.each([
       [{ fields: ['humidity'] }, ErrorCode.TimeSeriesInvalidField],
+      [{ fields: ['hasOwnProperty'] }, ErrorCode.TimeSeriesInvalidField],
       [{ from: at(2), to: at(1) }, ErrorCode.TimeSeriesInvalidRange],
       [{ bucket: 'soon' }, ErrorCode.TimeSeriesInvalidBucket],
       [{ bucket: '500ms' }, ErrorCode.TimeSeriesInvalidBucket],

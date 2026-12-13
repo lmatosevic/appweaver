@@ -568,15 +568,18 @@ export class EthereumDriver extends BlockchainDriver {
           toBlock: query.toBlock ?? 'latest',
           strict: true
         });
-        return (logs as unknown as DecodedLog[]).map((log) => ({
-          address: getAddress(log.address),
-          event: log.eventName,
-          args: namedArgs(log.args),
-          blockNumber: log.blockNumber,
-          blockHash: log.blockHash,
-          transactionHash: log.transactionHash,
-          logIndex: log.logIndex
-        }));
+        // A log of a block that left the chain in a reorganization never happened
+        return (logs as unknown as DecodedLog[])
+          .filter((log) => !log.removed)
+          .map((log) => ({
+            address: getAddress(log.address),
+            event: log.eventName,
+            args: namedArgs(log.args),
+            blockNumber: log.blockNumber,
+            blockHash: log.blockHash,
+            transactionHash: log.transactionHash,
+            logIndex: log.logIndex
+          }));
       },
       { contract: query.address, function: query.event }
     );
@@ -1099,6 +1102,7 @@ type DecodedLog = {
   blockHash: Hex;
   transactionHash: Hex;
   logIndex: number;
+  removed?: boolean;
 };
 
 /** A transaction before its nonce, fees and gas. */

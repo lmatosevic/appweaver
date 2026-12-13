@@ -139,7 +139,11 @@ describe('account-service', () => {
 
       expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
         OneTimeTokenPurpose.EmailVerification,
-        { authUserId: 1, redirectToUrl: 'https://app.test/verified' },
+        {
+          authUserId: 1,
+          redirectToUrl: 'https://app.test/verified',
+          email: 'user@test.com'
+        },
         accountConfig.VERIFY_EMAIL_TOKEN_TTL
       );
       expect(lastEmail()).toMatchObject({
@@ -298,6 +302,23 @@ describe('account-service', () => {
       );
       expect(authService.updateAuthUser).not.toHaveBeenCalled();
     });
+
+    test('verifies only the address the token was sent to', async () => {
+      tokenData.email = 'user@test.com';
+      authService.findById.mockResolvedValue(
+        authUser({ email: 'changed@test.com' })
+      );
+
+      await expect(service.verifyEmailAddress('ott')).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidToken
+      });
+      expect(authService.updateAuthUser).not.toHaveBeenCalled();
+
+      authService.findById.mockResolvedValue(authUser());
+      await expect(service.verifyEmailAddress('ott')).resolves.toBe(
+        'E-mail address verified'
+      );
+    });
   });
 
   describe('verifyEmailAddressRedirect', () => {
@@ -329,6 +350,21 @@ describe('account-service', () => {
       expect(authService.updateAuthUser).not.toHaveBeenCalled();
     });
 
+    test('reports an address changed since the token was sent as an error', async () => {
+      tokenData.email = 'user@test.com';
+      authService.findById.mockResolvedValue(
+        authUser({ email: 'changed@test.com' })
+      );
+
+      const result = await service.verifyEmailAddressRedirect('ott');
+
+      expect(result).toMatchObject({
+        status: 'error',
+        message: 'The email address changed since the verification was sent'
+      });
+      expect(authService.updateAuthUser).not.toHaveBeenCalled();
+    });
+
     test('reports an already verified email as an error', async () => {
       authService.findById.mockResolvedValue(authUser({ verifiedEmail: true }));
 
@@ -349,7 +385,11 @@ describe('account-service', () => {
 
       expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
         OneTimeTokenPurpose.PasswordReset,
-        { authUserId: 1, authSource: AuthSource.Password },
+        {
+          authUserId: 1,
+          authSource: AuthSource.Password,
+          passwordDigest: makeHash('hash')
+        },
         accountConfig.RESET_PASSWORD_TOKEN_TTL
       );
       expect(lastEmail().template).toBe('emails/password-reset');
@@ -486,6 +526,24 @@ describe('account-service', () => {
       await expect(
         service.resetPassword('ott', STRONG_PASSWORD)
       ).rejects.toMatchObject({ code: ErrorCode.AccountPasswordNotSet });
+    });
+
+    test('rejects a token sent before the password changed', async () => {
+      tokenData = {
+        authUserId: 1,
+        authSource: AuthSource.Password,
+        passwordDigest: makeHash('previous-hash')
+      };
+
+      await expect(
+        service.resetPassword('ott', STRONG_PASSWORD)
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(authService.updateAuthUser).not.toHaveBeenCalled();
+
+      tokenData.passwordDigest = makeHash('hash');
+      await expect(service.resetPassword('ott', STRONG_PASSWORD)).resolves.toBe(
+        'Password reset successfully'
+      );
     });
   });
 

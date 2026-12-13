@@ -52,6 +52,34 @@ describe('cron-scheduler', () => {
 
       expect(scheduler.getJob(jobId)!.cronTime.source).toBe('0 0 * * *');
     });
+
+    test.each([
+      [
+        { cronTime: '61 * * * *' },
+        "Invalid schedule '61 * * * *' of the job reports: Field value (61) is out of range"
+      ],
+      [
+        { cronTime: '0 0 31 2 *' },
+        "Invalid schedule '0 0 31 2 *' of the job reports: Something went wrong."
+      ],
+      [
+        { cronTime: '* * * * *', timeZone: 'Mars/Base' },
+        "Invalid schedule '* * * * *' of the job reports: Invalid timezone."
+      ],
+      [
+        { cronTime: new Date('2020-01-01T00:00:00.000Z') },
+        "Invalid schedule '2020-01-01T00:00:00.000Z' of the job reports: WARNING: Date in past."
+      ]
+    ])('refuses the invalid schedule %j', (params, message) => {
+      expect(() =>
+        scheduler.addJob({ ...params, name: 'reports', onTick: jest.fn() })
+      ).toThrow(
+        expect.objectContaining({
+          code: 'CONFIGURATION_INVALID',
+          message: expect.stringContaining(message)
+        })
+      );
+    });
   });
 
   describe('startJob', () => {
@@ -148,6 +176,29 @@ describe('cron-scheduler', () => {
 
       expect(scheduler.getJob(stopped)!.isActive).toBe(false);
       expect(scheduler.getJob(running)!.isActive).toBe(false);
+    });
+
+    test('waits for a running job of a single run', async () => {
+      let finished = false;
+      let started!: () => void;
+      const running = new Promise<void>((resolve) => (started = resolve));
+      const jobId = scheduler.addJob({
+        cronTime: new Date(Date.now() + 1000),
+        onTick: async () => {
+          started();
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          finished = true;
+        },
+        providerOptions: { start: false }
+      });
+      const cronJob = scheduler.getJob(jobId)!;
+      void cronJob.fireOnTick();
+      await running;
+
+      await scheduler.stopAll();
+
+      expect(cronJob.isActive).toBe(false);
+      expect(finished).toBe(true);
     });
 
     test('does nothing without registered jobs', async () => {

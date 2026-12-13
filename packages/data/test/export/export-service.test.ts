@@ -460,6 +460,105 @@ describe('export-service', () => {
       expect(csv).toContain('ada@mail.com');
     });
 
+    test('writes a missing relation as empty columns, lined up with the rows of every batch', async () => {
+      createModel({ name: 'User', scalars: { email: { type: 'string' } } });
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            author: { model: 'User', type: 'oneToMany', owner: true }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      const author = (id: number) => ({
+        id,
+        email: `${id}@mail.com`,
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        createdById: null
+      });
+      defineService(
+        [
+          { id: 1, title: 'First', author: null },
+          { id: 2, title: 'Second', author: author(7) },
+          { id: 3, title: 'Third', author: author(8) }
+        ],
+        2
+      );
+
+      const { stream } = await service.exportCsv('Post');
+      const rows = (await readStream(stream)).trim().split('\n');
+
+      const header = rows[0].split(exportConfig.CSV_DELIMITER);
+      expect(header).toEqual([
+        'id',
+        'title',
+        'author.id',
+        'author.email',
+        'author.updatedAt',
+        'author.createdAt',
+        'author.createdById'
+      ]);
+      expect(rows.map((row) => row.split(exportConfig.CSV_DELIMITER))).toEqual([
+        header,
+        ['1', 'First', '', '', '', '', ''],
+        [
+          '2',
+          'Second',
+          '7',
+          '7@mail.com',
+          '2026-01-01T00:00:00.000Z',
+          '2026-01-01T00:00:00.000Z',
+          ''
+        ],
+        [
+          '3',
+          'Third',
+          '8',
+          '8@mail.com',
+          '2026-01-01T00:00:00.000Z',
+          '2026-01-01T00:00:00.000Z',
+          ''
+        ]
+      ]);
+    });
+
+    test('writes the dates and the JSON values of a record', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: {
+            publishedAt: { type: 'dateTime' },
+            meta: { type: 'json', required: false }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      defineService([
+        {
+          id: 1,
+          publishedAt: new Date('2026-03-01T10:00:00.000Z'),
+          meta: { views: 3 }
+        }
+      ]);
+
+      const { stream } = await service.exportCsv('Post');
+      const csv = await readStream(stream);
+
+      expect(csv.split('\n')[0]).toBe(
+        ['id', 'publishedAt', 'meta'].join(exportConfig.CSV_DELIMITER)
+      );
+      expect(csv.split('\n')[1]).toBe(
+        ['1', '2026-03-01T10:00:00.000Z', '"{""views"":3}"'].join(
+          exportConfig.CSV_DELIMITER
+        )
+      );
+    });
+
     test('joins the values of an array relation into a single column', async () => {
       createModel({ name: 'Tag', scalars: { name: { type: 'string' } } });
       createModel(

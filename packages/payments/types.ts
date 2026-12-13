@@ -168,6 +168,8 @@ export type GatewayRefundInput = {
   idempotencyKey: string;
   /** The amount in minor units, the whole remainder when left out */
   amount?: number;
+  /** The ISO 4217 code of the currency of the amount, the one of the payment, in upper case */
+  currency?: string;
   reason?: string;
   metadata?: PaymentMetadata;
 };
@@ -512,6 +514,7 @@ export type PaymentEventType =
   | 'payment.requiresAction'
   | 'payment.authorized'
   | 'payment.canceled'
+  | 'payment.amountMismatch'
   | 'refund.succeeded'
   | 'refund.failed'
   | 'dispute.opened'

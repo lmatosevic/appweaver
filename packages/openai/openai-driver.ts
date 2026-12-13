@@ -69,6 +69,13 @@ export class OpenAiDriver extends AiDriver {
     } catch (error) {
       throw this.toError(error, request.model, options.signal);
     }
+    if (!Array.isArray(completion?.choices)) {
+      // i.e. the HTML page of a proxy at a wrong base URL
+      throw this.toError(
+        new Error('The response is not a chat completion'),
+        request.model
+      );
+    }
 
     const choice = completion.choices[0];
     const message = choice?.message;

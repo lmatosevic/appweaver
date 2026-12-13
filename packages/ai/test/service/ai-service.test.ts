@@ -19,6 +19,7 @@ import {
   currentApiKey,
   currentAuthUser,
   define,
+  inject,
   isSystemCall,
   runAs,
   withoutPolicies
@@ -305,6 +306,34 @@ describe('ai-service', () => {
       ]);
     });
 
+    test('passes a tool only the arguments of its schema', async () => {
+      const execute = jest.fn(() => 'ok');
+      const tool = createAiTool({
+        name: 'createTicket',
+        parameters: Type.Object({
+          title: Type.String(),
+          meta: Type.Optional(Type.Object({}, { additionalProperties: true }))
+        }),
+        execute
+      });
+      ScriptedDriver.answers.push({
+        toolCalls: [
+          {
+            id: 'c1',
+            name: 'createTicket',
+            arguments: { title: 'Help', role: 'admin', meta: { any: 1 } }
+          }
+        ]
+      });
+
+      await ai.generate({ prompt: 'Help', tools: [tool] });
+
+      expect(execute).toHaveBeenCalledWith(
+        { title: 'Help', meta: { any: 1 } },
+        expect.anything()
+      );
+    });
+
     test('finds a tool by its name', async () => {
       weather();
       ScriptedDriver.answers.push({
@@ -530,6 +559,32 @@ describe('ai-service', () => {
       expect(ScriptedDriver.requests).toHaveLength(1);
     });
 
+    test('closes the stream of the driver when the reader stops early', async () => {
+      const closed = jest.fn();
+      const stream = ScriptedDriver.prototype.stream;
+      jest
+        .spyOn(ScriptedDriver.prototype, 'stream')
+        .mockImplementation(async function* (this: ScriptedDriver, ...args) {
+          try {
+            yield* stream.apply(this, args);
+          } finally {
+            closed();
+          }
+        });
+      ScriptedDriver.answers.push({ text: 'One two three' }, { text: 'A B' });
+
+      for await (const _ of ai.stream({ prompt: 'Hi' })) {
+        break;
+      }
+      const aborted = ai.stream({ prompt: 'Hi' });
+      for await (const _ of aborted) {
+        aborted.abort(new Error('Client gone'));
+        break;
+      }
+
+      expect(closed).toHaveBeenCalledTimes(2);
+    });
+
     test('aborts a stream', async () => {
       ScriptedDriver.answers.push({ text: 'A B C D' });
       const controller = new AbortController();
@@ -619,6 +674,19 @@ describe('ai-service', () => {
         role: 'user',
         content: expect.stringContaining('/population')
       });
+    });
+
+    test('returns only the properties of the schema', async () => {
+      ScriptedDriver.answers.push({
+        text: '{"name":"Zagreb","population":800000,"isAdmin":true}'
+      });
+
+      const { object } = await ai.generateObject({
+        prompt: 'A city',
+        schema: City
+      });
+
+      expect(object).toEqual({ name: 'Zagreb', population: 800000, tags: [] });
     });
 
     test('fails once the repairs run out', async () => {
@@ -951,6 +1019,93 @@ describe('ai-service', () => {
       });
     });
 
+    describe('with a queued stream read slowly', () => {
+      let pubsub: MemoryPubSub;
+      let worker: AbortSignal | undefined;
+
+      beforeEach(() => {
+        configOverrides.AI_STREAM_FLUSH_INTERVAL = 1;
+        ai = createService({ pubsub: true });
+        pubsub = inject(PubSub) as MemoryPubSub;
+        worker = undefined;
+        const stream = ScriptedDriver.prototype.stream;
+        jest
+          .spyOn(ScriptedDriver.prototype, 'stream')
+          .mockImplementation(async function* (this: ScriptedDriver, ...args) {
+            worker = args[1]?.signal;
+            for await (const part of stream.apply(this, args)) {
+              await new Promise((resolve) => setTimeout(resolve, 5));
+              yield part;
+            }
+          });
+        ScriptedDriver.answers.push({ text: 'One two three four five six' });
+      });
+
+      /** Fails the publishing to the channels matching the pattern. */
+      const failPublish = (pattern: RegExp) => {
+        const publish = pubsub.publish.bind(pubsub);
+        jest
+          .spyOn(pubsub, 'publish')
+          .mockImplementation(async (channel: string, message: unknown) => {
+            if (pattern.test(channel)) {
+              throw new Error('Pub/sub down');
+            }
+            return publish(channel, message);
+          });
+      };
+
+      test('cancels the call of the worker when the reader stops early', async () => {
+        const publish = jest.spyOn(pubsub, 'publish');
+        const unsubscribe = jest.spyOn(pubsub, 'unsubscribe');
+
+        for await (const _ of ai.streamQueued({ prompt: 'Hi' })) {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(publish).toHaveBeenCalledWith(
+          expect.stringMatching(/^ai:stream:.+:cancel$/),
+          {}
+        );
+        expect(worker?.aborted).toBe(true);
+        // The stream of the reader, and the cancel of the worker
+        expect(unsubscribe).toHaveBeenCalledTimes(2);
+      });
+
+      // Jest fails a test leaving a rejection unhandled, which would stop the application
+      test('fails the stream, not the process, when a batch is not published', async () => {
+        failPublish(/^ai:stream:[^:]+$/);
+        ScriptedDriver.streamFailure = {
+          after: 3,
+          error: new Error('Upstream failed')
+        };
+
+        await expect(ai.streamQueued({ prompt: 'Hi' }).text()).rejects.toThrow(
+          'Upstream failed'
+        );
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+      test('keeps the process up when the cancel is not published', async () => {
+        failPublish(/:cancel$/);
+        jest.spyOn(logger, 'warn').mockImplementation();
+        const stream = ai.streamQueued({ prompt: 'Hi' });
+
+        const read = async () => {
+          for await (const _ of stream) {
+            stream.abort(new Error('Client gone'));
+          }
+        };
+
+        await expect(read()).rejects.toThrow('Client gone');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.objectContaining({ err: expect.any(Error) }),
+          'Cancelling the queued AI stream failed'
+        );
+      });
+    });
+
     test('rejects a queued stream without a pub/sub', async () => {
       await expect(ai.streamQueued({ prompt: 'Hi' }).text()).rejects.toThrow(
         ConfigurationError
@@ -1130,6 +1285,18 @@ describe('ai-service', () => {
 
       expect(telemetry.span('POST').parentSpanContext?.spanId).toBe(
         telemetry.span('chat model-a').spanContext().spanId
+      );
+    });
+
+    test('ends the span of a stream its reader stops early', async () => {
+      ScriptedDriver.answers.push({ text: 'One two three' });
+
+      for await (const _ of ai.stream({ prompt: 'Hi' })) {
+        break;
+      }
+
+      expect(telemetry.span('chat model-a').attributes['error.type']).toBe(
+        'AbortError'
       );
     });
 

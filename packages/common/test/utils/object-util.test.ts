@@ -40,6 +40,43 @@ describe('object-util', () => {
       expect(obj).toEqual({ a: { b: 2 } });
     });
 
+    describe('with a path through a prototype', () => {
+      afterEach(() => {
+        delete (Object.prototype as Record<string, unknown>).polluted;
+      });
+
+      test('sets __proto__ as an own key, never on Object.prototype', () => {
+        const obj: Record<string, any> = {};
+
+        setValue(obj, '__proto__.polluted', 'yes');
+
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect(Object.getPrototypeOf(obj)).toBe(Object.prototype);
+        expect(Object.hasOwn(obj, '__proto__')).toBe(true);
+        expect(obj['__proto__']).toEqual({ polluted: 'yes' });
+      });
+
+      test('sets a __proto__ leaf as an own key', () => {
+        const obj: Record<string, any> = {};
+
+        setValue(obj, '__proto__', { polluted: 'yes' });
+
+        expect(Object.getPrototypeOf(obj)).toBe(Object.prototype);
+        expect((obj as Record<string, unknown>).polluted).toBeUndefined();
+      });
+
+      test('creates constructor.prototype as own objects', () => {
+        const obj: Record<string, any> = {};
+
+        setValue(obj, 'constructor.prototype.polluted', 'yes');
+
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+        expect(obj).toEqual({
+          constructor: { prototype: { polluted: 'yes' } }
+        });
+      });
+    });
+
     test('supports any value type', () => {
       const obj: Record<string, any> = {};
       setValue(obj, 'list', [1, 2]);

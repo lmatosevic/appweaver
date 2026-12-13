@@ -6,7 +6,8 @@ import type { Config } from 'jest';
  * resolved from this package, wherever the package manager placed them. TypeBox and `content-disposition` ship ES
  * modules only, so SWC compiles them to CommonJS too, wherever they are installed: only the package of the last
  * `node_modules` of a path is checked, so a copy nested under another package (`node_modules/x/node_modules/typebox`,
- * the `.pnpm` store) is compiled too. The end-to-end tests of `test/e2e` are left out: their config sets
+ * the `.pnpm` store) is compiled too. The decorators are the standard ones TypeScript builds without
+ * `experimentalDecorators`. The end-to-end tests of `test/e2e` are left out: their config sets
  * `testPathIgnorePatterns` to `["/node_modules/", "/dist/"]`.
  */
 const preset: Config = {
@@ -19,7 +20,13 @@ const preset: Config = {
       require.resolve('@swc/jest'),
       {
         jsc: {
-          parser: { syntax: 'typescript', dynamicImport: true },
+          parser: {
+            syntax: 'typescript',
+            dynamicImport: true,
+            decorators: true
+          },
+          // The standard decorators TypeScript compiles without experimentalDecorators
+          transform: { decoratorVersion: '2022-03' },
           target: 'es2024'
         },
         module: { type: 'commonjs' },

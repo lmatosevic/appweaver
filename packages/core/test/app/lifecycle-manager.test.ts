@@ -106,6 +106,160 @@ describe('lifecycle-manager', () => {
         'Queue.onDestroy'
       ]);
     });
+
+    test('terminates the services once the drivers finished their in-flight work', async () => {
+      const exported: string[] = [];
+      let stopped = false;
+      class Queue {
+        static [LIFECYCLE] = true;
+
+        public async onDestroy() {
+          // A job finishing on stop, recording its span
+          await new Promise((resolve) => setImmediate(resolve));
+          if (!stopped) {
+            exported.push('process email');
+          }
+          calls.push('Queue.onDestroy');
+        }
+      }
+      class Telemetry {
+        static [LIFECYCLE] = true;
+
+        public async onTerminate() {
+          stopped = true;
+          calls.push(`Telemetry.onTerminate, exported: ${exported.join()}`);
+        }
+      }
+      define(Queue, 'Queue');
+      define(Telemetry);
+      context.modules.providers.set('Queue', 'memory');
+      const manager = new Manager();
+      inject(Queue);
+      inject(Telemetry);
+
+      await manager.init();
+      await manager.destroy();
+
+      expect(calls).toEqual([
+        'Database.onInit',
+        'Database.onDestroy',
+        'Queue.onDestroy',
+        'Telemetry.onTerminate, exported: process email'
+      ]);
+    });
+
+    test('never terminates the services of a manager that is not initialized', async () => {
+      class Telemetry {
+        static [LIFECYCLE] = true;
+
+        public onTerminate() {
+          calls.push('Telemetry.onTerminate');
+        }
+      }
+      define(Telemetry);
+      inject(Telemetry);
+
+      await new Manager().destroy();
+
+      expect(calls).toEqual([]);
+    });
+  });
+
+  describe('failing hooks', () => {
+    class Failing {
+      static [LIFECYCLE] = true;
+
+      public async onInit() {
+        throw new Error('init failed');
+      }
+
+      public async onDestroy() {
+        calls.push('Failing.onDestroy');
+        throw new Error('destroy failed');
+      }
+    }
+    class Driver {
+      static [LIFECYCLE] = true;
+
+      public async onDestroy() {
+        await new Promise((resolve) => setImmediate(resolve));
+        calls.push('Driver.onDestroy');
+      }
+    }
+
+    beforeEach(() => {
+      define(Failing);
+      define(Driver, 'Memory');
+      context.modules.providers.set('Memory', 'memory');
+    });
+
+    afterEach(() => {
+      context.modules.providers.delete('Memory');
+    });
+
+    test('destroys the services that initialized when another one failed', async () => {
+      const manager = new Manager();
+      inject('Memory');
+
+      await expect(manager.init()).rejects.toThrow('init failed');
+      expect(calls).toEqual(['Database.onInit']);
+
+      await expect(manager.destroy()).rejects.toThrow('destroy failed');
+      expect(calls).toEqual([
+        'Database.onInit',
+        'Database.onDestroy',
+        'Failing.onDestroy',
+        'Driver.onDestroy'
+      ]);
+    });
+
+    test('destroys the drivers and fails once every hook settled', async () => {
+      class AlsoFailing {
+        static [LIFECYCLE] = true;
+
+        public async onDestroy() {
+          throw new Error('second destroy failed');
+        }
+      }
+      define(AlsoFailing);
+      const manager = new Manager();
+      inject('Memory');
+      inject(AlsoFailing);
+      await manager.init().catch(() => undefined);
+
+      await expect(manager.destroy()).rejects.toThrow('destroy failed');
+
+      expect(calls).toContain('Driver.onDestroy');
+      // Destroyed once only, the next destroy has nothing left to do
+      await expect(manager.destroy()).resolves.toBeUndefined();
+    });
+
+    test('fails the ready once every ready hook settled', async () => {
+      const ready: string[] = [];
+      define(
+        {
+          [LIFECYCLE]: true,
+          onReady: async () => {
+            throw new Error('ready failed');
+          }
+        },
+        'FailingReady'
+      );
+      define(
+        {
+          [LIFECYCLE]: true,
+          onReady: async () => {
+            await new Promise((resolve) => setImmediate(resolve));
+            ready.push('slow');
+          }
+        },
+        'SlowReady'
+      );
+      const manager = new Manager();
+
+      await expect(manager.ready()).rejects.toThrow('ready failed');
+      expect(ready).toEqual(['slow']);
+    });
   });
 
   describe('ready', () => {

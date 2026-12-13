@@ -39,9 +39,8 @@ export async function loadAppFiles(
 }
 
 /**
- * Loads a module from the specified file path. Reads the file content and
- * ensures it meets the criteria before attempting to dynamically import the module.
- * Logs an error if module loading fails.
+ * Loads a module from the specified file path, unless the file is blank, however short it is (`define(Service)`).
+ * Logs an error if the file cannot be read.
  *
  * @param {string} modulePath - The file path of the module to be loaded.
  * @return {Promise<void>} A promise that resolves when the module is successfully loaded or rejects if an error occurs.
@@ -49,7 +48,7 @@ export async function loadAppFiles(
 async function loadModule(modulePath: string): Promise<void> {
   try {
     const fileContent = await fsp.readFile(modulePath, 'utf8');
-    if (fileContent.split('\n').length < 3) {
+    if (fileContent.trim() === '') {
       return;
     }
   } catch (error) {

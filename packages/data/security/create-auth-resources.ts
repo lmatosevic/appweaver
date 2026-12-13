@@ -21,6 +21,7 @@ import {
   updatePasswordHash,
   usesConnectedAccounts
 } from './helper';
+import { injectService } from '@appweaver/core';
 import { createModel } from '../factory/create-model';
 import { createService } from '../factory/create-service';
 import {
@@ -281,6 +282,7 @@ export function createAuthService<
 
   config.beforeUpdate = async (id: ResourceId, data: U): Promise<void> => {
     await updatePasswordHash(data as AuthUser, passwordOf(data), true);
+    await resetEmailVerification(config.modelName, id, data as AuthUser);
     await beforeUpdate?.(id, data);
   };
 
@@ -298,6 +300,30 @@ export function createAuthService<
   service[RESOURCE_AUTH] = true;
 
   return service;
+}
+
+/**
+ * Marks a changed email as not verified, so a user cannot carry the verification of an address over to another one,
+ * unless the write sets the verification itself. Letter case is no change.
+ */
+async function resetEmailVerification(
+  modelName: string,
+  id: ResourceId,
+  data: Partial<AuthUser>
+): Promise<void> {
+  if (typeof data.email !== 'string' || data.verifiedEmail !== undefined) {
+    return;
+  }
+  const current = await injectService(modelName).client.findUnique({
+    where: { id },
+    select: { email: true }
+  });
+  if (
+    typeof current?.email === 'string' &&
+    current.email.toLowerCase() !== data.email.toLowerCase()
+  ) {
+    data.verifiedEmail = false;
+  }
 }
 
 /** The plain password of the written data of an auth model, which the hook hashes. */

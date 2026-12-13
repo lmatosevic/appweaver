@@ -2,6 +2,7 @@ import {
   ErrorCode,
   HealthCheckResult,
   createLogger,
+  errorMessage,
   Queue as CommonQueue,
   QueueHandlerResponse,
   QueueJob,
@@ -520,7 +521,8 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
         job.status = 'waiting';
         logger.warn(
           {
-            error: (error as Error).message,
+            // Any value may be thrown, `null` included
+            error: errorMessage(error),
             queue: this.name,
             jobId: job.id,
             name: job.name,

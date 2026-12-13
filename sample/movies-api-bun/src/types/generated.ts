@@ -566,11 +566,6 @@ export type ReviewUpdate = {
   title?: string | null;
   body?: string | null;
   containsSpoilers?: boolean;
-  movie?:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type ReviewReplace = {
@@ -578,11 +573,6 @@ export type ReviewReplace = {
   title?: string | null;
   body?: string | null;
   containsSpoilers?: boolean;
-  movie:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type ReviewRelationCreate = {
@@ -798,22 +788,12 @@ export type WatchlistEntryUpdate = {
   status?: 'Planned' | 'Watching' | 'Watched';
   watchedAt?: Date | null;
   notes?: string | null;
-  movie?:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type WatchlistEntryReplace = {
   status?: 'Planned' | 'Watching' | 'Watched';
   watchedAt?: Date | null;
   notes?: string | null;
-  movie:
-    | {
-        id: string;
-      }
-    | string;
 };
 
 export type WatchlistEntryRelationCreate = {

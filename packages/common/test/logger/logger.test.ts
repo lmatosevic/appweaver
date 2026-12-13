@@ -341,6 +341,56 @@ describe('logger', () => {
       });
     });
 
+    test('redacts the secret names at any depth, in arrays and in the bindings of a child', () => {
+      const { createLogger } = loadLogger();
+
+      createLogger('mailer')
+        .child({ apiToken: 'child-token' })
+        .info(
+          {
+            apiToken: 'abc',
+            client: { clientSecret: 's3cr3t', id: 'app' },
+            headers: { authorization: 'Bearer x' },
+            config: { smtp: { auth: { user: 'me', pass: 'p4ss' } } },
+            users: [{ name: 'Ann', profile: { password: 'pw' } }],
+            usage: { inputTokens: 12, outputTokens: 34 },
+            empty: { password: null }
+          },
+          'sent'
+        );
+
+      const output = destination.mock.results[0].value.write.mock.calls[0][0];
+      expect(output).not.toMatch(/abc|child-token|s3cr3t|Bearer|p4ss|"pw"/);
+      expect(JSON.parse(output)).toMatchObject({
+        apiToken: '[Redacted]',
+        client: { clientSecret: '[Redacted]', id: 'app' },
+        headers: { authorization: '[Redacted]' },
+        config: { smtp: { auth: { user: 'me', pass: '[Redacted]' } } },
+        users: [{ name: 'Ann', profile: { password: '[Redacted]' } }],
+        usage: { inputTokens: 12, outputTokens: 34 },
+        empty: { password: null }
+      });
+    });
+
+    test('writes an error with its stack beside a redacted secret, and a circular record', () => {
+      const { logger } = loadLogger();
+      const err = new Error('boom');
+      const circular: Record<string, unknown> = { token: 't0k3n' };
+      circular.self = circular;
+
+      logger.error({ err, circular }, 'failed');
+
+      const record = JSON.parse(
+        destination.mock.results[0].value.write.mock.calls[0][0]
+      );
+      expect(record.err).toMatchObject({ type: 'Error', message: 'boom' });
+      expect(record.err.stack).toContain('Error: boom');
+      expect(record.circular).toEqual({
+        token: '[Redacted]',
+        self: '[Circular]'
+      });
+    });
+
     test('does not write records below the configured level', () => {
       const { logger } = loadLogger({ LOG_LEVEL: LogLevel.Error });
 

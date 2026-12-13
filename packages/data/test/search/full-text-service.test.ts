@@ -99,14 +99,27 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
         )) as { name: string }[]
       ).map(({ name }) => name);
     // SQL Server populates its index in the background
-    const search = async (text: string) => {
-      for (let attempt = 0; ; attempt++) {
-        const ids = await service.match('Article', text);
-        if (type !== DatabaseType.SQLServer || ids?.length || attempt > 20) {
-          return ids?.map(Number);
+    // Waits until the index of SQL Server has no population running and no tracked change left, so a search sees
+    // every row: a search polling until a match would stop at the rows indexed so far
+    const indexed = async () => {
+      for (let attempt = 0; attempt < 240; attempt++) {
+        const [state] = (await db
+          .client<any>()
+          .$queryRawUnsafe(
+            `SELECT CAST(OBJECTPROPERTYEX(OBJECT_ID('${table}'), 'TableFulltextPopulateStatus') AS int) AS populating, ` +
+              `CAST(OBJECTPROPERTYEX(OBJECT_ID('${table}'), 'TableFulltextPendingChanges') AS int) AS pending`
+          )) as { populating: number | null; pending: number | null }[];
+        if (!Number(state.populating) && !Number(state.pending)) {
+          return;
         }
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
+    };
+    const search = async (text: string) => {
+      if (type === DatabaseType.SQLServer) {
+        await indexed();
+      }
+      return (await service.match('Article', text))?.map(Number);
     };
 
     beforeAll(async () => {
@@ -194,14 +207,10 @@ function testFullText(type: DatabaseType, url: string | undefined): void {
         `UPDATE ${quote(table)} SET ${quote('title')} = 'Harbour weekend' WHERE ${quote('id')} = 4`
       );
       expect(await search('harbour')).toEqual([4]);
-      // The change tracking of SQL Server updates its index in the background
-      const tracked = type !== DatabaseType.SQLServer;
-      const oldTitle = await search('lighthouse');
-      expect(tracked ? oldTitle : []).toEqual([]);
+      expect(await search('lighthouse')).toEqual([]);
 
       await execute(`DELETE FROM ${quote(table)} WHERE ${quote('id')} = 4`);
-      const deleted = await search('harbour');
-      expect(tracked ? deleted : []).toEqual([]);
+      expect(await search('harbour')).toEqual([]);
     }, 30_000);
 
     test('keeps the most relevant matches of resource.textSearchMaxMatches', async () => {

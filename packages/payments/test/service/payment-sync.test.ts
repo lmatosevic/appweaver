@@ -1,6 +1,7 @@
 import { prismaError, resetContext } from '@appweaver/testing';
 import { PaymentStore } from '../../service/payment-store';
 import {
+  AMOUNT_MISMATCH,
   PAYMENT_METADATA_KEY,
   PaymentSync,
   SUBSCRIPTION_METADATA_KEY
@@ -10,7 +11,8 @@ import {
   GatewayPayment,
   GatewayPaymentMethod,
   GatewayRefund,
-  GatewaySubscription
+  GatewaySubscription,
+  PaymentRecord
 } from '../../types';
 import {
   clearPaymentOverrides,
@@ -315,6 +317,117 @@ describe('PaymentSync', () => {
       expect(app.tables.PaymentEvent.rows).toHaveLength(1);
     });
 
+    test('holds a payment the gateway took in another currency, telling of it once', async () => {
+      const local = await payment({
+        providerPaymentId: null,
+        amount: 10000,
+        currency: 'EUR'
+      });
+      const paid = gatewayPayment({
+        amount: 1,
+        currency: 'JPY',
+        amountCaptured: 1,
+        metadata: { [PAYMENT_METADATA_KEY]: local.id }
+      });
+
+      const first = await sync.applyPayment('fake', paid);
+      const again = await sync.applyPayment('fake', paid);
+
+      expect(first.record).toMatchObject({
+        id: local.id,
+        providerPaymentId: 'pi_1',
+        status: 'processing',
+        amountCaptured: 0,
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway reports 1 JPY instead of 10000 EUR'
+      });
+      expect(first.record!.paidAt ?? null).toBeNull();
+      expect(types(first.events)).toEqual(['payment.amountMismatch']);
+      expect(again.events).toEqual([]);
+      expect(again.record).toMatchObject({ status: 'processing' });
+      expect(app.tables.PaymentTransaction.rows).toHaveLength(0);
+    });
+
+    test('holds a payment of another amount, or with more captured than it', async () => {
+      await payment({ status: 'authorized' });
+      await payment({ providerPaymentId: 'pi_2' });
+
+      const captured = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ amountCaptured: 1200 })
+      );
+      const other = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ id: 'pi_2', status: 'authorized', amount: 900 })
+      );
+
+      expect(captured.record).toMatchObject({
+        status: 'authorized',
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway captured 1200 USD, above 1000 USD'
+      });
+      expect(other.record).toMatchObject({
+        status: 'processing',
+        failureMessage: 'The gateway reports 900 USD instead of 1000 USD'
+      });
+    });
+
+    test('pays a part captured of the amount, in a currency of another case', async () => {
+      await payment({ status: 'authorized', currency: 'usd' });
+
+      const { record, events } = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ amountCaptured: 600 })
+      );
+
+      expect(record).toMatchObject({
+        status: 'succeeded',
+        amountCaptured: 600,
+        failureCode: null
+      });
+      expect(types(events)).toEqual(['payment.succeeded']);
+    });
+
+    test('tells of a held payment once when another call held it first', async () => {
+      await payment();
+      loseRace('Payment');
+
+      const { events } = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ currency: 'EUR' })
+      );
+
+      expect(events).toEqual([]);
+    });
+
+    test('keeps the amounts and the reason of a held payment its gateway cancels', async () => {
+      await payment({
+        status: 'processing',
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway reports 900 USD instead of 1000 USD'
+      });
+
+      const { record, events } = await sync.applyPayment(
+        'fake',
+        gatewayPayment({
+          status: 'canceled',
+          amount: 900,
+          amountCaptured: 0,
+          amountRefunded: 50,
+          failureCode: 'expired'
+        })
+      );
+
+      expect(record).toMatchObject({
+        status: 'canceled',
+        amountCaptured: 0,
+        amountRefunded: 0,
+        failureCode: AMOUNT_MISMATCH,
+        failureMessage: 'The gateway reports 900 USD instead of 1000 USD'
+      });
+      expect(types(events)).toEqual(['payment.canceled']);
+    });
+
     test('adds the fee of a charge once the gateway knows it', async () => {
       await payment();
       await sync.applyPayment('fake', gatewayPayment({ chargeId: 'ch_1' }));
@@ -419,7 +532,87 @@ describe('PaymentSync', () => {
     });
   });
 
+  describe('acceptPayment', () => {
+    /** A record of `pi_1` held for an amount mismatch. */
+    const held = async (data: Record<string, unknown>) =>
+      (await payment({
+        failureCode: AMOUNT_MISMATCH,
+        ...data
+      })) as PaymentRecord;
+
+    test('pays a held payment at the amount and currency of its gateway', async () => {
+      const local = await held({
+        status: 'processing',
+        amount: 10000,
+        currency: 'EUR',
+        failureMessage: 'The gateway reports 1200 USD instead of 10000 EUR'
+      });
+      const paid = gatewayPayment({
+        amount: 1200,
+        currency: 'usd',
+        amountCaptured: 1200,
+        chargeId: 'ch_1'
+      });
+
+      const { record, events } = await sync.acceptPayment(local, paid);
+      const again = await sync.acceptPayment(local, paid);
+
+      expect(record).toMatchObject({
+        status: 'succeeded',
+        amount: 1200,
+        currency: 'USD',
+        amountCaptured: 1200,
+        failureCode: null,
+        failureMessage: null,
+        paidAt: expect.any(Date)
+      });
+      expect(types(events)).toEqual(['payment.succeeded']);
+      expect(app.tables.PaymentTransaction.one()).toMatchObject({
+        type: 'charge',
+        amount: 1200,
+        currency: 'USD'
+      });
+      expect(again).toMatchObject({
+        record: { id: local.id, status: 'succeeded' },
+        events: []
+      });
+    });
+
+    test('pays a payment its gateway captured beyond its amount', async () => {
+      const local = await held({ status: 'authorized' });
+
+      const { record, events } = await sync.acceptPayment(
+        local,
+        gatewayPayment({ amountCaptured: 1200 })
+      );
+
+      expect(record).toMatchObject({
+        status: 'succeeded',
+        amount: 1200,
+        amountCaptured: 1200
+      });
+      expect(types(events)).toEqual(['payment.succeeded']);
+    });
+  });
+
   describe('applyRefund', () => {
+    test('counts in the refunded amount only the refunds in the currency of the payment', async () => {
+      await payment({
+        status: 'processing',
+        currency: 'EUR',
+        failureCode: AMOUNT_MISMATCH
+      });
+
+      await sync.applyRefund('fake', gatewayRefund({ currency: 'JPY' }));
+      expect(app.tables.Payment.one()).toMatchObject({ amountRefunded: 0 });
+
+      await sync.applyRefund(
+        'fake',
+        gatewayRefund({ id: 're_2', currency: 'eur', amount: 100 })
+      );
+      expect(app.tables.Payment.one()).toMatchObject({ amountRefunded: 100 });
+    });
+
     test('ignores the refund of an unknown payment', async () => {
       await expect(sync.applyRefund('fake', gatewayRefund())).resolves.toEqual({
         record: null,
@@ -477,6 +670,30 @@ describe('PaymentSync', () => {
       await expect(
         sync.applyRefund('fake', gatewayRefund({ id: 're_2' }))
       ).rejects.toThrow();
+    });
+
+    test('applies a refund again when its transaction lost a race, as on PostgreSQL', async () => {
+      await payment({ status: 'succeeded', amountCaptured: 1000 });
+      const table = app.tables.PaymentTransaction;
+      const findFirst = table.findFirst;
+      let reads = 0;
+      // PostgreSQL fails the whole transaction once a write violated a unique constraint, the read after it too
+      table.findFirst = async (args) => {
+        if (++reads === 2) {
+          throw prismaError('P2010', 'current transaction is aborted');
+        }
+        return findFirst(args);
+      };
+      table.failures.create = conflict();
+
+      const { record, events } = await sync.applyRefund(
+        'fake',
+        gatewayRefund()
+      );
+
+      expect(record).toMatchObject({ status: 'succeeded', amount: 400 });
+      expect(types(events)).toEqual(['refund.succeeded']);
+      expect(table.rows.filter((row) => row.type === 'refund')).toHaveLength(1);
     });
   });
 
