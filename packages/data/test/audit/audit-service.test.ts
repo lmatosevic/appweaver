@@ -268,6 +268,32 @@ describe('audit-service', () => {
       expect(secondChange).not.toHaveProperty('tenantId');
     });
 
+    test('writes the tenant of the user a call signs in, or the one the entry names', async () => {
+      configOverrides.TENANCY_ENABLED = true;
+      createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });
+      createModel({ name: 'AuditLog', tenant: true });
+      createModel({ name: 'AuditChange', tenant: true });
+      linkModels();
+
+      // A sign-in: no user is authenticated, the scope names the one signed in
+      runInRequestScope({ source: 'http', userId: 7, tenantId: 3 }, () =>
+        service.record({ category: 'auth', action: 'auth.login' })
+      );
+      // The tenant of the authenticated user comes first
+      runInRequestScope({ source: 'http', tenantId: 3 }, () =>
+        runAs({ ...user, tenantId: 4 }, () =>
+          service.record({ category: 'custom', action: 'report.sent' })
+        )
+      );
+      // An entry of a job names its tenant itself
+      service.record({ category: 'custom', action: 'import', tenantId: 5 });
+      await service.flush();
+
+      expect(written('AuditLog').map(({ tenantId }) => tenantId)).toEqual([
+        3, 4, 5
+      ]);
+    });
+
     test('writes the tenant on the entry alone when its changes belong to none', async () => {
       configOverrides.TENANCY_ENABLED = true;
       createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });

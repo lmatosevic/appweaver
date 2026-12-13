@@ -416,6 +416,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     const apiKey = currentApiKey<{ id?: ResourceId }>();
     return {
       userId: user?.id ?? scope?.userId ?? null,
+      tenantId: currentTenantId() ?? scope?.tenantId ?? null,
       authType: currentAuthType() ?? null,
       apiKeyId: apiKey?.id ?? null,
       ip: scope?.ip,
@@ -466,7 +467,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
       metadata: value(fields.metadata),
       // The tenant of the user of the call, so a tenant reads its own entries
       tenantId: isTenantScoped('AuditLog')
-        ? (currentTenantId() ?? undefined)
+        ? (fields.tenantId ?? undefined)
         : undefined,
       createdAt: fields.createdAt ?? new Date()
     }) as AuditLogRow;

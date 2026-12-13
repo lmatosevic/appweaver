@@ -13,6 +13,7 @@ import {
   currentApiKey,
   currentAuthType,
   currentAuthUser,
+  currentTenantId,
   inject,
   RequestScope
 } from '@appweaver/core';
@@ -39,7 +40,10 @@ type AuditedRequest = {
   start: number;
   startedAt: Date;
   target: AuditTarget;
-  caller?: Pick<AuditEntry, 'userId' | 'authType' | 'apiKeyId' | 'traceId'>;
+  caller?: Pick<
+    AuditEntry,
+    'userId' | 'tenantId' | 'authType' | 'apiKeyId' | 'traceId'
+  >;
   error?: unknown;
 };
 
@@ -111,6 +115,7 @@ export function registerAuditHooks(server: Server): void {
     if (audited) {
       audited.caller = {
         userId: currentAuthUser()?.id ?? audited.scope.userId ?? null,
+        tenantId: currentTenantId() ?? audited.scope.tenantId ?? null,
         authType: currentAuthType() ?? null,
         apiKeyId: currentApiKey<{ id?: ResourceId }>()?.id ?? null,
         traceId: currentTraceId()
@@ -231,6 +236,7 @@ function endRequest(request: FastifyRequest, statusCode?: number): void {
     errorCode: typeof errorCode === 'string' ? errorCode : undefined,
     duration: Math.round((performance.now() - audited.start) * 1000) / 1000,
     userId: caller?.userId ?? null,
+    tenantId: caller?.tenantId ?? null,
     authType: caller?.authType ?? null,
     apiKeyId: caller?.apiKeyId ?? null,
     traceId: caller?.traceId,
