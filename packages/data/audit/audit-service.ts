@@ -25,6 +25,7 @@ import {
   currentAuthType,
   currentAuthUser,
   currentRequestScope,
+  currentTenantId,
   inject,
   injectModel,
   isDefined,
@@ -33,6 +34,7 @@ import {
 } from '@appweaver/core';
 import { afterCommit, currentTransaction } from '@appweaver/core/internal';
 import { PrismaDatabase } from '../database/prisma-database';
+import { isTenantScoped } from '../tenancy/tenant-scope';
 import type { Prisma } from '../prisma/client/client';
 import {
   auditAuthConfig,
@@ -462,6 +464,10 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
       model: clip(fields.model, 255),
       resourceId: text(fields.resourceId, 255),
       metadata: value(fields.metadata),
+      // The tenant of the user of the call, so a tenant reads its own entries
+      tenantId: isTenantScoped('AuditLog')
+        ? (currentTenantId() ?? undefined)
+        : undefined,
       createdAt: fields.createdAt ?? new Date()
     }) as AuditLogRow;
   }
@@ -694,8 +700,11 @@ function toBatch(entries: BufferedEntry[]): AuditBatch {
     maxValueSize: auditConfig.MAX_VALUE_SIZE
   };
   const batch: AuditBatch = { logs: [], changes: [] };
+  const tenantChanges = isTenantScoped('AuditChange');
   for (const entry of entries) {
     const changes: AuditChangeRow[] = [];
+    // The changes belong to the tenant of their entry
+    const { tenantId } = entry.log as { tenantId?: unknown };
     for (const change of entry.changes) {
       const config = injectModel(change.model, false)?.config;
       const diff = config
@@ -710,7 +719,8 @@ function toBatch(entries: BufferedEntry[]): AuditBatch {
         resourceId: change.resourceId,
         action: change.action,
         diff: diff as Prisma.InputJsonValue,
-        createdAt: change.createdAt
+        createdAt: change.createdAt,
+        ...(tenantChanges && tenantId !== undefined ? { tenantId } : {})
       });
     }
     if (entry.standalone && changes.length === 0) {

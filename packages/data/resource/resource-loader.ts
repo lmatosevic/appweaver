@@ -17,6 +17,7 @@ import {
   withViews
 } from '@appweaver/common';
 import { resourceConfig } from './resource-config';
+import { markTenantModels } from '../tenancy/tenant-scope';
 import { validateFileNamePatterns } from '../utils/file-util';
 import {
   validateRelationOmits,
@@ -64,11 +65,19 @@ export async function loadResources(
   paths: LoadResourcePaths = {},
   moduleResources: Array<() => unknown> = []
 ): Promise<Omit<ResourceContext, 'routes'>> {
-  const exports = (pattern: string) =>
-    findExports(pattern, baseDir ?? process.cwd(), moduleResources);
+  const application = (pattern: string) =>
+    findExports(pattern, baseDir ?? process.cwd());
+  const exports = async (pattern: string) => [
+    ...(await application(pattern)),
+    ...(await moduleExports(moduleResources))
+  ];
 
+  const applicationModels = await application(
+    paths.modelPattern || resourceConfig.MODEL_PATTERN
+  );
   const models = await loadModels(
-    await exports(paths.modelPattern || resourceConfig.MODEL_PATTERN)
+    [...applicationModels, ...(await moduleExports(moduleResources))],
+    applicationModels
   );
   const serviceExports = await exports(
     paths.servicePattern || resourceConfig.SERVICE_PATTERN
@@ -90,21 +99,13 @@ export async function loadResources(
 }
 
 async function loadModels(
-  exports: unknown[]
+  exports: unknown[],
+  applicationExports: unknown[] = []
 ): Promise<Record<string, ResourceModel>> {
-  const models: Record<string, ResourceModel> = {};
+  const models = exportedModels(exports);
 
-  for (const modelSchema of exports as ResourceModel[]) {
-    if (isResourceModel(modelSchema)) {
-      models[modelSchema.name] = definedModel(modelSchema);
-    } else {
-      for (const maybeSchema of Object.values(modelSchema)) {
-        if (isResourceModel(maybeSchema)) {
-          models[maybeSchema.name] = definedModel(maybeSchema);
-        }
-      }
-    }
-  }
+  // The models of the application belong to a tenant, before an extension says otherwise
+  markTenantModels(Object.values(exportedModels(applicationExports)));
 
   // The extensions of extendModel, before the models are pruned and linked
   applyModelExtensions(models);
@@ -163,6 +164,25 @@ async function loadModels(
   return models;
 }
 
+/** The models the files export, directly or as the values of an object, by name. */
+function exportedModels(exports: unknown[]): Record<string, ResourceModel> {
+  const models: Record<string, ResourceModel> = {};
+
+  for (const modelSchema of exports as ResourceModel[]) {
+    if (isResourceModel(modelSchema)) {
+      models[modelSchema.name] = definedModel(modelSchema);
+    } else {
+      for (const maybeSchema of Object.values(modelSchema)) {
+        if (isResourceModel(maybeSchema)) {
+          models[maybeSchema.name] = definedModel(maybeSchema);
+        }
+      }
+    }
+  }
+
+  return models;
+}
+
 function loadServices(exports: unknown[]): Record<string, IResourceService> {
   const services: Record<string, IResourceService> = {};
 
@@ -201,7 +221,6 @@ function loadPolicies(
   return policies;
 }
 
-/** The exports of the application files matching a pattern, then of the resources of the modules. */
 /**
  * The definitions the context holds under the name of a loaded one. Two files defining the same name (i.e. an
  * application model named like a framework model) keep the first one, or the one defined with `override`, and the
@@ -234,11 +253,8 @@ function resourceName(
   );
 }
 
-async function findExports(
-  pattern: string,
-  cwd: string,
-  moduleResources: Array<() => unknown>
-): Promise<unknown[]> {
+/** The exports of the application files matching a pattern. */
+async function findExports(pattern: string, cwd: string): Promise<unknown[]> {
   const exports: unknown[] = [];
 
   for (const filePath of await findFilesByPattern(pattern, cwd)) {
@@ -251,6 +267,15 @@ async function findExports(
       exports.push(value);
     }
   }
+
+  return exports;
+}
+
+/** The exports of the resources of the modules. */
+async function moduleExports(
+  moduleResources: Array<() => unknown>
+): Promise<unknown[]> {
+  const exports: unknown[] = [];
 
   for (const load of moduleResources) {
     exports.push(await load());

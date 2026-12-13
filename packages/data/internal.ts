@@ -1,5 +1,7 @@
 /** The internals of data the CLI builds on, which can change in a minor release. */
 export { pruneUnusedModels } from './resource/utils/prune-util';
+export { markTenantModels } from './tenancy/tenant-scope';
+export { applyModelExtensions } from './factory/extend-resources';
 export { setupDatabase } from './database/setup-database';
 export { listFullTextTables } from './search/full-text-tables';
 export type {

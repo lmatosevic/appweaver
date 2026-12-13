@@ -33,6 +33,7 @@ for the API keys, so the next migration does not drop the history.
 | `body`                                    | The redacted JSON body, with `audit.requestBody` only.                                                                                     |
 | `status`, `errorCode`, `duration`         | The response status, the error code of a failed request, the duration in milliseconds.                                                     |
 | `userId`, `authType`, `apiKeyId`          | The authenticated user, or the one a sign-in signs in, empty for an anonymous request. A plain value without a relation, kept on deletion. |
+| `tenantId`                                | With `tenancy.enabled`: the tenant of the user making the request, also on the rows of `AuditChange`.                                      |
 | `ip`, `userAgent`, `requestId`, `traceId` | The client and the request, the trace of the telemetry.                                                                                    |
 | `model`, `resourceId`                     | The record of a resource route, or the one record a request changed (i.e. created).                                                        |
 | `metadata`                                | Free JSON of the entries of the application.                                                                                               |
@@ -178,6 +179,11 @@ opening the connection.
 `audit.routes.enabled: true` serves the audit log with the routes of the framework: `/audit-logs` and
 `/audit-changes`, `find` and `query` only, for the roles of `audit.routes.roles` (`['Admin']`), left out of the audit
 log themselves, with a service and an append-only policy of each model. They are off by default.
+
+With `tenancy.enabled` both models belong to a tenant ([security.md](./security.md#multitenancy)): an entry takes the
+tenant of the user making the request, so the admins of a tenant read only the entries of their own. The entries of
+anonymous requests (a sign-in included), jobs and system calls have no tenant and are read only by calls skipping the
+policies.
 
 For other access rules, leave them off and expose the models like the application's own resources, with a service,
 its routes and a policy each (`src/resources/audit-log/`, `src/resources/audit-change/`):

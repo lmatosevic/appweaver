@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { AuthSource, AuthType, AuthUser } from '@appweaver/common';
+import { AuthSource, AuthType, AuthUser, ResourceId } from '@appweaver/common';
 
 /** The authenticated user of the current call, i.e. of an HTTP request or of a job run with {@link runAs}. */
 export type AuthContext = {
@@ -21,6 +21,15 @@ const internalAccess = new AsyncLocalStorage<boolean>();
  */
 export function currentAuthUser(): AuthUser | null | undefined {
   return authStorage.getStore()?.authUser;
+}
+
+/**
+ * Retrieves the tenant of the authenticated user of the current call, with `tenancy.enabled`.
+ *
+ * @return {ResourceId | null} The id of the tenant, or null without a user or for a user without a tenant.
+ */
+export function currentTenantId(): ResourceId | null {
+  return authStorage.getStore()?.authUser?.tenantId ?? null;
 }
 
 /**

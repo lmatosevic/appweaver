@@ -17,7 +17,8 @@ describe('core resources barrel', () => {
       DATABASE_KEEP_TABLES: 'OneTimeToken',
       SECURITY_OAUTH2_GOOGLE_ENABLED: 'true',
       SECURITY_ACCOUNT_TWO_FACTOR_ENABLED: 'true',
-      AUDIT_ENABLED: 'true'
+      AUDIT_ENABLED: 'true',
+      TENANCY_ENABLED: 'true'
     });
     jest.resetModules();
 
@@ -60,6 +61,7 @@ describe('core resources barrel', () => {
       'Role',
       'Seeder',
       'SqlMigration',
+      'Tenant',
       'TrustedDevice',
       'TwoFactorMethod',
       'TwoFactorRecoveryCode'
@@ -70,6 +72,7 @@ describe('core resources barrel', () => {
     // Without a service registered under the model name `injectService` finds nothing and the writes silently no-op
     expect(serviceNames).toContain('ApiKey');
     expect(serviceNames).toContain('ConnectedAccount');
+    expect(serviceNames).toContain('Tenant');
   });
 });
 
@@ -119,5 +122,43 @@ describe('ConnectedAccount of the barrel', () => {
 
     expect(models).not.toContain('ConnectedAccount');
     expect(services).not.toContain('ConnectedAccount');
+  });
+});
+
+describe('audit models of the barrel', () => {
+  const originalEnv = { ...process.env };
+
+  /** The relations of the audit models the barrel exports with the given environment. */
+  const load = async (env: Record<string, string>) => {
+    Object.assign(process.env, { AUDIT_ENABLED: 'true', ...env });
+    jest.resetModules();
+    const { auditLog, auditChange } = await import('../resources');
+    return [auditLog!, auditChange!].map((model) => model.config.relations);
+  };
+
+  afterEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in originalEnv)) {
+        delete process.env[key];
+      }
+    }
+    Object.assign(process.env, originalEnv);
+    jest.resetModules();
+    resetContext();
+  });
+
+  test('belong to the tenant of their request with the tenancy on, outliving it', async () => {
+    for (const relations of await load({ TENANCY_ENABLED: 'true' })) {
+      expect(relations?.tenant).toMatchObject({
+        model: 'Tenant',
+        onDelete: 'setNull'
+      });
+    }
+  });
+
+  test('belong to no tenant while the tenancy is off', async () => {
+    for (const relations of await load({})) {
+      expect(relations).not.toHaveProperty('tenant');
+    }
   });
 });

@@ -708,6 +708,116 @@ const source = currentAuthSource(); // AuthSource: 'password' | 'oauth2Google' |
 
 ---
 
+## Multitenancy
+
+Off by default. `tenancy.enabled` (`TENANCY_ENABLED=true`) turns on row-level multitenancy in one database: the
+framework adds the `Tenant` model and a nullable `tenantId` column (indexed, a foreign key) to every model belonging
+to a tenant, and `ResourceService` keeps every user inside the records of their own tenant. With the switch off none
+of it exists: no model, no column, no check, and the `tenant` option of a model is ignored.
+
+```json
+{ "tenancy": { "enabled": true } }
+```
+
+After switching it on, run `weaver generate` and `weaver migration new <name>`: the migration creates the `Tenant`
+table and the `tenantId` columns.
+
+### Which models belong to a tenant
+
+| Model                                          | Belongs to a tenant                                   |
+| ---------------------------------------------- | ----------------------------------------------------- |
+| A model of the application, the auth model too | Yes, unless it sets `tenant: false`                   |
+| `AuditLog`, `AuditChange`                      | Yes                                                   |
+| Every other model of the framework or a module | No, unless it or an `extendModel` sets `tenant: true` |
+
+```ts
+// Shared by every tenant: a lookup table
+export default createModel({
+  name: 'Country',
+  tenant: false,
+  scalars: { name: { type: 'string' } }
+});
+```
+
+A model of the framework left shared (`File`, `ApiKey`, ...) is still guarded by its own policy (the owner of the
+record), not by the tenant.
+
+### What is enforced
+
+The checks are part of `ResourceService`, applied with the policy of the model and not replaceable by one, on every
+call running under the policies (a request, `runAs`):
+
+- **Reads** (`find`, `query`, `aggregate`, export, relations, realtime events): only the records of the tenant of the
+  user. A record of another tenant answers `RESOURCE_NOT_FOUND`, and connecting one as a relation
+  `RESOURCE_INVALID_RELATION`.
+- **Creates**: the record takes the tenant of the user, the records created inside it too. A `tenantId` in the data is
+  ignored, and it is not part of the request body.
+- **Updates and deletes**: only the records of the tenant, and the tenant of a record cannot be changed.
+- **A user without a tenant** (`tenantId` `null`) and an anonymous request see no record of a tenant model and cannot
+  create one (`RESOURCE_FORBIDDEN`). Models with `tenant: false` are not affected.
+- **Calls skipping the policies** (seeders, jobs, `runAsSystem`, `withoutPolicies`) are not restricted: they read
+  every tenant and name the tenant of a record themselves. A create of them inside the request of a user still takes
+  the tenant of that user, unless it names another.
+
+The read models of a tenant model include `tenantId`, so the auth user carries it (`currentAuthUser()?.tenantId`,
+`currentTenantId()` of `@appweaver/core`) and `isTenantScoped('Post')` of `@appweaver/data` tells whether a model
+belongs to a tenant. The routes of a tenant model cannot use the `shared` cache scope (`CONFIGURATION_INVALID`), the
+`user` scope is fine.
+
+### Naming the tenant
+
+Only a call skipping the policies sets the tenant, with `tenantId` (in the generated `Create`, `Update` and `Replace`
+types of a tenant model, never in the request body), `null` for none:
+
+```ts
+// A seeder, a job or a test
+const acme = await injectService('Tenant').create({ name: 'Acme' });
+await injectService('User').create({
+  email: 'admin@acme.com',
+  password,
+  tenantId: acme.id
+});
+
+// Signing up creates the tenant of the new user
+export default createAuthService({
+  modelName: 'User',
+  registrationData: async (source, email, password) => {
+    const tenant = await injectService('Tenant').create({ name: email });
+    return { email, password, tenantId: tenant.id };
+  }
+});
+```
+
+Inviting a user into the tenant of the caller is a custom route that, after its own role check, creates the user
+with `withoutPolicies(() => users.create({ email, password }))`: the record takes the tenant of the caller.
+
+### The Tenant model
+
+`Tenant` has a `name`, a service (`injectService('Tenant')`) and a policy letting a user read only their own tenant
+and write none; it has no routes. Add fields with `extendModel('Tenant', { scalars: { plan: { type: 'string',
+required: false } } })`, routes with `createRoutes({ modelName: 'Tenant', ... })`, and loosen the policy by replacing
+it (`createPolicy({ modelName: 'Tenant', ... }, { override: true })`). A tenant with records cannot be deleted
+(`DATABASE_FOREIGN_KEY_VIOLATION`): delete or move its records first. The audit entries of a deleted tenant are kept
+without it.
+
+### Enabling it on an existing project
+
+The `tenantId` column is nullable, so the migration applies to tables with rows, and those rows belong to no tenant:
+no user sees them until a SQL migration or a script assigns them (`UPDATE "Post" SET "tenantId" = ...`), the users
+first.
+
+### Limits
+
+- One database and one schema: the isolation is the `tenantId` filter of `ResourceService`. Raw Prisma calls
+  (`service.client`, `$queryRaw`) and custom SQL are not filtered, add `tenantId: currentTenantId()` to their `where`.
+- The unique constraints stay global (one email signs in to one tenant). For a value unique per tenant declare
+  `unique: [['tenantId', 'slug']]`.
+- The tenant comes only from the signed-in user: no subdomain or header selects it, and a user belongs to one tenant.
+- The file and series routes find their record under the same restrictions, so the files and points of a record
+  follow its tenant. `FileService` and `TimeSeriesService` called directly check nothing, as before.
+
+---
+
 ## Two-factor authentication (2FA)
 
 When enabled, 2FA adds a second verification step to a sign-in, by a password or by OAuth2. A user enables any of

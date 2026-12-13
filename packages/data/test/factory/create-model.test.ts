@@ -1,8 +1,14 @@
 import { Value } from 'typebox/value';
-import { ErrorCode, schemaNode } from '@appweaver/common';
+import {
+  configOverrides,
+  ErrorCode,
+  RESOURCE_MODEL_EXTEND,
+  schemaNode
+} from '@appweaver/common';
 import { linkModels, resetContext } from '@appweaver/testing';
 import { context } from '@appweaver/core/internal';
 import { createModel } from '../../factory/create-model';
+import { TENANT_RELATION } from '../../tenancy/tenant-scope';
 
 describe('create-model', () => {
   beforeEach(() => {
@@ -387,6 +393,114 @@ describe('create-model', () => {
           }
         })
       ).not.toThrow();
+    });
+  });
+
+  describe('tenant', () => {
+    const readProperties = (model: any, name: string) =>
+      Object.keys(schemaNode(model.readOneModel).$defs[name].properties);
+
+    beforeEach(() => {
+      configOverrides.TENANCY_ENABLED = true;
+      createModel({
+        name: 'Tenant',
+        id: { type: 'string', generator: 'uuid()' },
+        scalars: { name: { type: 'string' } }
+      });
+    });
+
+    afterEach(() => {
+      delete configOverrides.TENANCY_ENABLED;
+    });
+
+    test('gives a model belonging to a tenant the relation and the id of its tenant', () => {
+      const post = createModel({
+        name: 'Post',
+        tenant: true,
+        scalars: { title: { type: 'string' } },
+        views: {
+          public: { read: { omit: ['title'] } },
+          bare: { read: { audit: false } }
+        }
+      });
+      linkModels();
+
+      expect(post.config.relations?.tenant).toBe(TENANT_RELATION);
+      // Read with the record, in the type of the id of the tenant, and never written
+      expect(
+        schemaNode(post.readOneModel).$defs.PostSingle.properties.tenantId
+      ).toMatchObject({ type: 'string', nullable: true });
+      expect(readProperties(post, 'PostPublicSingle')).toContain('tenantId');
+      expect(readProperties(post, 'PostBareSingle')).not.toContain('tenantId');
+      for (const name of ['PostCreate', 'PostUpdate']) {
+        expect(
+          Object.keys(schemaNode(post.createOneModel).$defs[name].properties)
+        ).toEqual(['title']);
+      }
+    });
+
+    test('keeps the tenant relation a model declares', () => {
+      const tenant = {
+        model: 'Tenant',
+        type: 'manyToOne',
+        onDelete: 'cascade'
+      } as const;
+      const post = createModel({
+        name: 'Post',
+        tenant: true,
+        relations: { tenant }
+      });
+
+      expect(post.config.relations?.tenant).toMatchObject({
+        onDelete: 'cascade',
+        owner: true
+      });
+    });
+
+    test('leaves the other models and the model of the tenants as they are', () => {
+      const country = createModel({ name: 'Country', tenant: false });
+      const plain = createModel({ name: 'Plain' });
+      const tenant = createModel(
+        { name: 'Tenant', tenant: true },
+        { override: true }
+      );
+      linkModels();
+
+      for (const model of [country, plain, tenant]) {
+        expect(model.config.relations?.tenant).toBeUndefined();
+        expect(readProperties(model, `${model.name}Single`)).not.toContain(
+          'tenantId'
+        );
+      }
+    });
+
+    test('follows an extension marking the model, or marking it otherwise', () => {
+      const post = createModel({ name: 'Post' });
+      const own = { model: 'Tenant', type: 'oneToMany', owner: true } as const;
+      const note = createModel({
+        name: 'Note',
+        tenant: true,
+        relations: { tenant: own }
+      });
+
+      post[RESOURCE_MODEL_EXTEND]!((base) => ({ ...base, tenant: true }));
+      expect(post.config.relations?.tenant).toBe(TENANT_RELATION);
+
+      post[RESOURCE_MODEL_EXTEND]!((base) => ({ ...base, tenant: false }));
+      expect(post.config.relations).toEqual({});
+
+      // The relation the model declares is its own
+      note[RESOURCE_MODEL_EXTEND]!((base) => ({ ...base, tenant: false }));
+      expect(note.config.relations?.tenant).toBe(own);
+    });
+
+    test('ignores the mark while the tenancy is off', () => {
+      configOverrides.TENANCY_ENABLED = false;
+      const post = createModel({ name: 'Post', tenant: true });
+      linkModels();
+
+      expect(post.config.relations).toBeUndefined();
+      expect(readProperties(post, 'PostSingle')).not.toContain('tenantId');
     });
   });
 

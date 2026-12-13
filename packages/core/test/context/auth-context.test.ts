@@ -5,6 +5,7 @@ import {
   currentAuthSource,
   currentAuthType,
   currentAuthUser,
+  currentTenantId,
   isSystemCall,
   runAs,
   runAsSystem,
@@ -22,6 +23,20 @@ describe('auth-context', () => {
       expect(currentAuthType()).toBeUndefined();
       expect(currentAuthSource()).toBeUndefined();
       expect(currentApiKey()).toBeUndefined();
+    });
+  });
+
+  describe('currentTenantId', () => {
+    test('returns the tenant of the user of the call', () => {
+      runAs({ ...user, tenantId: 3 }, () => {
+        expect(currentTenantId()).toBe(3);
+      });
+    });
+
+    test('returns null without a user or for a user without a tenant', () => {
+      expect(currentTenantId()).toBeNull();
+      runAs(null, () => expect(currentTenantId()).toBeNull());
+      runAs(user, () => expect(currentTenantId()).toBeNull());
     });
   });
 

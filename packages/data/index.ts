@@ -25,6 +25,7 @@ export * from './seeder';
 export * from './spatial/spatial-service';
 export * from './search/full-text-service';
 export * from './storage/file-service';
+export { isTenantScoped } from './tenancy/tenant-scope';
 export * from './timeseries';
 export * from './types/auth';
 export * from './types/generated';

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { configOverrides, defineModule, TimeSeries } from '@appweaver/common';
+import { resetContext } from '@appweaver/testing';
 import {
   isModulePackage,
   loadCliPackageJson,
@@ -103,6 +104,100 @@ describe('loader-util', () => {
       await expect(loading).rejects.toThrow(
         `Cannot load the model files ${path.join('models', 'post.js')}, fix them first`
       );
+    });
+  });
+
+  describe('loadModels tenancy', () => {
+    let tempDir: string;
+    let originalCwd: string;
+
+    /** The data module with a model of its own, as the project enables it. */
+    const dataModule = () => {
+      const { createModel } = jest.requireActual('@appweaver/data');
+      const setting = createModel({
+        name: 'Setting',
+        scalars: { key: { type: 'string' } }
+      });
+      return [
+        {
+          source: 'package',
+          module: defineModule({
+            name: '@appweaver/data',
+            resources: async () => ({ setting })
+          })
+        }
+      ] as any;
+    };
+
+    beforeEach(() => {
+      resetContext();
+      originalCwd = process.cwd();
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-cli-tenant-'));
+      process.chdir(tempDir);
+      fs.mkdirSync(path.join(tempDir, 'models'));
+      fs.writeFileSync(
+        path.join(tempDir, 'models', 'note.js'),
+        "const { createModel } = require('@appweaver/data');\n" +
+          "module.exports = createModel({ name: 'Note', scalars: { text: { type: 'string' } } });"
+      );
+    });
+
+    afterEach(() => {
+      process.chdir(originalCwd);
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      delete configOverrides.TENANCY_ENABLED;
+      resetContext();
+    });
+
+    test('marks the models of the project as belonging to a tenant with the tenancy on', async () => {
+      configOverrides.TENANCY_ENABLED = true;
+
+      const { models } = await loadModels(
+        'models/*.js',
+        false,
+        undefined,
+        dataModule()
+      );
+
+      expect(models.Note.config.tenant).toBe(true);
+      expect(models.Note.config.relations).toHaveProperty('tenant');
+      // The models of the modules belong to one only when marked
+      expect(models.Setting.config.tenant).toBeUndefined();
+    });
+
+    test('marks none while the tenancy is off, or without the data module', async () => {
+      const off = await loadModels(
+        'models/*.js',
+        false,
+        undefined,
+        dataModule()
+      );
+
+      expect(off.models.Note.config.tenant).toBeUndefined();
+
+      configOverrides.TENANCY_ENABLED = true;
+      resetContext();
+      const without = await loadModels('models/*.js', false, undefined, []);
+
+      expect(without.models.Note.config.tenant).toBeUndefined();
+    });
+
+    test('applies the extensions of extendModel to the models of the modules', async () => {
+      fs.writeFileSync(
+        path.join(tempDir, 'models', 'setting.js'),
+        "const { extendModel } = require('@appweaver/data');\n" +
+          "module.exports = extendModel('Setting', { scalars: { label: { type: 'string', required: false } } });"
+      );
+
+      const { models } = await loadModels(
+        'models/*.js',
+        false,
+        undefined,
+        dataModule()
+      );
+
+      expect(models.Setting.config.scalars).toHaveProperty('label');
+      expect(Object.keys(models).sort()).toEqual(['Note', 'Setting']);
     });
   });
 

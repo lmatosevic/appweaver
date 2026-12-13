@@ -376,6 +376,9 @@
         "roles": ["Admin"]
       }
     },
+    "tenancy": {
+      "enabled": false
+    },
     "memory": {
       "maxSize": "100M",
       "provider": "auto",
