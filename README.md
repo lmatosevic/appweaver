@@ -85,19 +85,19 @@ The driver adapters are `@prisma/adapter-pg` (PostgreSQL), `@prisma/adapter-mari
 
 Common options:
 
-| Flag                     | Description                                                                                                                            | Default      |
-|--------------------------|----------------------------------------------------------------------------------------------------------------------------------------|--------------|
+| Flag                     | Description                                                                                                                                                                               | Default      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `payments`, `blockchain`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
-| `--all`                  | Add every module                                                                                                                       | false        |
-| `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`                                                                                 | none         |
-| `-o, --output-dir <dir>` | Output directory (use ./ for current working directory)                                                                                | project name |
-| `--database <type>`      | `sqlite`, `postgresql`, `mysql`, `sqlserver`, with the `data` module                                                                   | `sqlite`     |
-| `--host <host>`          | Hostname or IP address the server of the `web` module binds to                                                                         | `0.0.0.0`    |
-| `--port <port>`          | Port number the server of the `web` module listens on                                                                                  | `5000`       |
-| `--bun`                  | Use Bun as the application runtime                                                                                                     | Node         |
-| `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                                                                           | `claude`     |
-| `--no-install`           | Skip the installation of the dependencies                                                                                              | installs     |
-| `-f, --force`            | Create the project in a directory that is not empty, overwriting its files                                                             | refused      |
+| `--all`                  | Add every module                                                                                                                                                                          | false        |
+| `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`                                                                                                                                    | none         |
+| `-o, --output-dir <dir>` | Output directory (use ./ for current working directory)                                                                                                                                   | project name |
+| `--database <type>`      | `sqlite`, `postgresql`, `mysql`, `sqlserver`, with the `data` module                                                                                                                      | `sqlite`     |
+| `--host <host>`          | Hostname or IP address the server of the `web` module binds to                                                                                                                            | `0.0.0.0`    |
+| `--port <port>`          | Port number the server of the `web` module listens on                                                                                                                                     | `5000`       |
+| `--bun`                  | Use Bun as the application runtime                                                                                                                                                        | Node         |
+| `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                                                                                                                              | `claude`     |
+| `--no-install`           | Skip the installation of the dependencies                                                                                                                                                 | installs     |
+| `-f, --force`            | Create the project in a directory that is not empty, overwriting its files                                                                                                                | refused      |
 
 ### 2. Run the initial migration and seed
 
@@ -203,11 +203,20 @@ export default createModel({
     slug: { type: 'string', unique: true },
     body: { type: 'string' },
     views: { type: 'int', minimum: 0 },
-    status: { type: 'enum', values: ['Draft', 'Published', 'Archived'], default: 'Draft' },
+    status: {
+      type: 'enum',
+      values: ['Draft', 'Published', 'Archived'],
+      default: 'Draft'
+    },
     published: { type: 'boolean', default: false }
   },
   relations: {
-    author: { model: 'User', type: 'manyToOne', mappedBy: 'posts', required: false }
+    author: {
+      model: 'User',
+      type: 'manyToOne',
+      mappedBy: 'posts',
+      required: false
+    }
   },
   files: {
     gallery: { array: true, mimeType: 'image/*', maxSize: '5 MB', maxCount: 25 }
@@ -248,7 +257,8 @@ import { createPolicy } from '@appweaver/data';
 
 export default createPolicy({
   modelName: 'Post',
-  readRestrictions: (user) => (user ? { author: { id: user.id } } : { published: true })
+  readRestrictions: (user) =>
+    user ? { author: { id: user.id } } : { published: true }
 });
 ```
 
@@ -313,16 +323,16 @@ application without a server leaves it out.
 One package per library or service, each carrying the library as a dependency and enabled by installing it:
 
 | Package                    | Provides                                                                 |
-|----------------------------|--------------------------------------------------------------------------|
+| -------------------------- | ------------------------------------------------------------------------ |
 | `@appweaver/redis`         | The `redis` memory (ioredis), also the store of the cache and rate limit |
 | `@appweaver/bullmq`        | The `bullmq` queue, requires `@appweaver/redis`                          |
 | `@appweaver/cron`          | The `cron` scheduler                                                     |
 | `@appweaver/nodemailer`    | The `smtp` mailer                                                        |
 | `@appweaver/twilio`        | The `twilio` SMS sender of the SMS 2FA codes and the phone verification  |
 | `@appweaver/realtime`      | Channels, resource events and actions over WebSocket and SSE             |
-| `@appweaver/ai`            | `AiService`: LLM calls, streams, objects, tools, embeddings, the queue    |
+| `@appweaver/ai`            | `AiService`: LLM calls, streams, objects, tools, embeddings, the queue   |
 | `@appweaver/mcp`           | The MCP server of the AI agents: resource actions and custom tools       |
-| `@appweaver/openai`        | The `openai` AI driver of OpenAI and every compatible server (Ollama...)  |
+| `@appweaver/openai`        | The `openai` AI driver of OpenAI and every compatible server (Ollama...) |
 | `@appweaver/payments`      | One-time and recurring payments, webhooks, refunds and payment emails    |
 | `@appweaver/stripe`        | The `stripe` payment gateway of `@appweaver/payments`, on the Stripe SDK |
 | `@appweaver/blockchain`    | Blockchain transfers, smart contracts, events, signing, wallet sign-in   |
@@ -384,10 +394,17 @@ weaver-client generate ./openapi.json --output-path ./src/generated/client.ts
 ```ts
 import { createClient } from './src/generated/client';
 
-const client = createClient({ baseUrl: 'http://localhost:5000', auth: { apiKey: 'myApiKey' } });
+const client = createClient({
+  baseUrl: 'http://localhost:5000',
+  auth: { apiKey: 'myApiKey' }
+});
 
 // Create a new user
-const user = await client.user.create({ name: 'Jane Doe', email: 'jane@example.com', password: 'secret' });
+const user = await client.user.create({
+  name: 'Jane Doe',
+  email: 'jane@example.com',
+  password: 'secret'
+});
 
 // Find the user by ID
 const foundUser = await client.user.find(user.id);
@@ -448,18 +465,16 @@ or changed config key is added to all three.
 
 ### Releasing
 
-Releases are automated via **semantic-release** using conventional commits. To make a new release:
+Releases are automated via **semantic-release** using conventional commits. To make a new release, run the `Release`
+workflow from the Actions page of GitHub, on `main`.
 
-```sh
-npm run release
-```
+This will: run every check of the CI, build all packages, determine the next version from commit messages (`fix:` → patch, `feat:` → minor,
+`feat!:` / `BREAKING CHANGE` → major), generate a changelog, bump versions across all `package.json` files, push
+the release commit and tag, and publish each package to npm.
 
-This will: build all packages, determine the next version from commit messages (`fix:` → patch, `feat:` → minor,
-`feat!:` / `BREAKING CHANGE` → major), generate a changelog, bump versions across all `package.json` files, publish
-each package to npm, and push the release commit and tag.
-
-Requires valid `NPM_TOKEN` and `GITHUB_TOKEN` environment variables with write access to the `@appweaver` npm
-organization.
+The packages are published with npm trusted publishing (OIDC), or staged for an approval with 2FA when the `stage` input
+is checked. See [Releasing new versions](./docs/contributing/releasing.md) for the details, the first release of a new
+package and the recovery of a failed release.
 
 ---
 

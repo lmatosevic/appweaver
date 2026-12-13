@@ -8,18 +8,17 @@ publishing.
 ## Release workflow
 
 The `Release` workflow (`.github/workflows/release.yml`) runs it by hand from the Actions page of GitHub, on `main`
-only, with the `NPM_TOKEN` secret of the repository (a granular token bypassing 2FA) and the `GITHUB_TOKEN` of the
-workflow; its `dry-run` input prints the next version without releasing it, and its `stage` input stages the packages
-instead of publishing them (see [Staged releases](#staged-releases)). It first runs every job of the `CI`
-workflow (`.github/workflows/ci.yml`, called with `workflow_call`) on the commit it releases, a dry run included, and
-releases only once they all pass, so a commit whose CI failed or never finished is never published. Locally:
+only. It publishes as a trusted publisher of npm, with OIDC instead of a token (see
+[Trusted publishing](#trusted-publishing)), and has two inputs:
 
-```bash
-# From the repository root:
-npm run release
-```
+- `dry-run` prints the next version without releasing it.
+- `stage` stages the packages instead of publishing them (see [Staged releases](#staged-releases)).
 
-This runs the following steps automatically:
+It first runs every job of the `CI` workflow (`.github/workflows/ci.yml`, called with `workflow_call`) on the commit it
+releases, a dry run included, and releases only once they all pass, so a commit whose CI failed or never finished is
+never published.
+
+It then runs `npm run release`, which runs the following steps automatically:
 
 1. **`prerelease`** — checks the tokens (`tools/check-tokens.js`), then runs `npm run build -- --sourceMap false` to
    produce fresh `dist/` output for all packages.
@@ -34,10 +33,12 @@ This runs the following steps automatically:
    `tooling`, `cli`, `client` and `create`.
 6. **Package copy** (`@semantic-release/exec`) — runs `node ./tools/copy-packages.js` to sync built packages into
    `node_modules/@appweaver`.
-7. **Publish** (`@semantic-release/exec`) — publishes each package's `dist/` directory to the npm registry with
+7. **Git commit** (`@semantic-release/git`) — commits the updated `package.json` files and `CHANGELOG.md` with a chore
+   commit, then semantic-release tags the release and pushes both, before anything is published.
+8. **Publish** (`@semantic-release/exec`) — publishes each package's `dist/` directory to the npm registry with
    `node ./tools/publish-package.js <package> <version>` (a Node script, since semantic-release runs its commands with
-   `cmd.exe` on Windows), every package after the ones it depends on, skipping a version the registry already has, so a
-   release failing halfway publishes the remaining packages when run again:
+   `cmd.exe` on Windows), every package after the ones it depends on, skipping a version the registry already has (see
+   [A release failing halfway](#a-release-failing-halfway)):
    ```bash
    cd packages/common/dist     && npm publish
    cd packages/core/dist       && npm publish
@@ -66,9 +67,8 @@ This runs the following steps automatically:
    cd packages/cli/dist        && npm publish
    cd packages/client/dist     && npm publish
    ```
-8. **Git commit** (`@semantic-release/git`) — commits the updated `package.json` files and `CHANGELOG.md` with a chore
-   commit, then tags the release, and `@semantic-release/github` creates the GitHub release,
-   without commenting on the released pull requests and issues (`successComment: false`).
+   Then `@semantic-release/github` creates the GitHub release, without commenting on the released pull requests and
+   issues (`successComment: false`).
 9. **Sample lockfiles** (`@semantic-release/exec`) — once the packages are published, runs
    `node ./tools/lock-samples.js <version> --commit`, which raises the `@appweaver/*` ranges of the samples to
    `^<version>`, pins their lockfile entries to the built `dist` manifests and their `npm pack` integrity (the exact
@@ -78,6 +78,33 @@ This runs the following steps automatically:
    release commit is made before the packages are published. The registry is never asked for the new release, so there
    is no wait for it to propagate.
 10. **`postrelease`** — runs `git push --follow-tags` to push the commits and tag to the remote.
+
+## Trusted publishing
+
+Every package has a trusted publisher on npm: the `release.yml` workflow of `lmatosevic/appweaver`, allowed to run
+`npm publish` and `npm stage publish`. npm exchanges the OIDC token of the workflow (`id-token: write`) for a short-lived
+one and adds the provenance of the package, so a direct release uses no stored token. Renaming the workflow or the
+repository breaks it until every package is registered again.
+
+```bash
+# Needs npm login with 2FA, a token is rejected
+npm trust list @appweaver/<package>
+
+# Registers a package, which must exist on npm. An existing registration is removed first with
+# npm trust revoke @appweaver/<package> --id <trust-id>
+npm trust github @appweaver/<package> --file release.yml --repo lmatosevic/appweaver --allow-publish --allow-stage-publish
+```
+
+A new registration expires unless its first publish succeeds within 2 days, and npm does not validate it when it is saved.
+Check that a release used it by its provenance, which a package published with a token lacks:
+
+```bash
+npm view @appweaver/<package> dist.attestations.url
+```
+
+The `NPM_TOKEN` secret is still needed: `tools/check-tokens.js` checks it, it lists the staged packages, and it stages a
+package without a trusted publisher. It is a granular token of the `@appweaver` scope with the **Read and write (stage
+only)** permission, so it cannot publish a version on its own. npm removes publishing directly with a token in January 2027.
 
 ## Staged releases
 
@@ -95,9 +122,33 @@ Only the packages wait for the approval. The release commit, the tag, the GitHub
 samples are pushed by the workflow, so the samples cannot be installed until the packages are approved, and a rejected
 version keeps its tag and its changelog entry.
 
-A trusted publisher (OIDC) needs the `npm stage publish` action allowed (`npm trust github --allow-stage-publish`). A
-version already staged is skipped like a published one, but only with an `NPM_TOKEN`, since OIDC cannot list the staged
+A version already staged is skipped like a published one, but only with an `NPM_TOKEN`, since OIDC cannot list the staged
 packages; without one the registry rejects the duplicate.
+
+## Publishing a new package
+
+A package has no trusted publisher until it exists on npm, so a direct release fails on it, after the tag is pushed.
+Add it to `release.config.js` and `tools/lock-samples.js`, then release it for the first time in one of two ways:
+
+- **Staged**, with no manual publish: run the `Release` workflow with `stage` checked and approve every package. The new
+  one is staged with the `NPM_TOKEN`, which must cover the whole `@appweaver` scope. npm creates it with a public
+  `0.0.0-stage` placeholder, and its first version stays hidden until the approval.
+- **By hand**, to keep the release direct: after `npm run build` and `npm login`, run `npm publish` in
+  `packages/<package>/dist`, which publishes the current version of the repository with 2FA.
+
+Then register its [trusted publisher](#trusted-publishing) right before the next release, since the registration expires
+after 2 days: after a staged first release it can wait until then, after a manual one the release follows at once.
+
+## A release failing halfway
+
+The release commit and the tag are pushed before the packages are published, so running the workflow again finds nothing
+to release. To publish the remaining packages, before anything else is merged to `main`:
+
+1. Fix the cause, i.e. the trusted publisher of the package it failed on.
+2. Delete the tag: `git push origin :refs/tags/v<version>`, and `git tag -d v<version>` locally.
+3. Run the `Release` workflow again, with the same `stage` input. It computes the same version, and skips the packages
+   already published or staged.
+4. Remove the second entry of the version from `CHANGELOG.md`.
 
 ## Registry
 
@@ -107,9 +158,9 @@ All packages are published to the public @appweaver organization npm registry:
 https://www.npmjs.com/package/@appweaver
 ```
 
-Ensure your environment has a valid `NPM_TOKEN`, with the right to publish and create the packages of the scope, and a
-`GITHUB_TOKEN` (or `GH_TOKEN`) for the GitHub release, before running a release; `tools/check-tokens.js` stops the
-release when either one is missing or rejected.
+A release needs a valid `NPM_TOKEN` and a `GITHUB_TOKEN` (or `GH_TOKEN`) for the GitHub release;
+`tools/check-tokens.js` stops it when either one is missing or rejected. The workflow has both. OIDC works only in the
+workflow, so a release run locally is a dry run (`npm run release -- --dry-run`) or a staged one (`NPM_STAGE=true`).
 
 ## Commit message conventions
 
