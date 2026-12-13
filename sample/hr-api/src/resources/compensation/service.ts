@@ -1,5 +1,5 @@
 import { ErrorCode, RequestError, ResourceError } from '@appweaver/common';
-import { createService } from '@appweaver/data';
+import { createService, tenantWhere } from '@appweaver/data';
 import db from '@db/client';
 
 export default createService({
@@ -21,7 +21,7 @@ async function assertWithinBand(
   reason?: string
 ): Promise<void> {
   const employee = await db.employee.findFirst({
-    where: { id: employeeId, deletedAt: null },
+    where: { id: employeeId, deletedAt: null, ...tenantWhere('Employee') },
     include: { position: true }
   });
   if (!employee) {

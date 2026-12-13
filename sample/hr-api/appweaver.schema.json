@@ -2591,6 +2591,15 @@
             }
           }
         },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
         "timeseries": {
           "type": "object",
           "properties": {

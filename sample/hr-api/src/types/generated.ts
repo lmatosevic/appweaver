@@ -16,9 +16,11 @@ export type Compensation = {
   effectiveFrom: Date;
   notes?: string | null;
   employee: EmployeeSingle;
+  tenant?: TenantSingle;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   deletedAt?: Date | null;
   deletedById?: string | null;
 };
@@ -34,6 +36,7 @@ export type CompensationSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle;
 };
 
@@ -48,6 +51,7 @@ export type CompensationMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle;
 };
 
@@ -63,6 +67,7 @@ export type CompensationCreate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type CompensationUpdate = {
@@ -77,6 +82,7 @@ export type CompensationUpdate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type CompensationReplace = {
@@ -91,6 +97,7 @@ export type CompensationReplace = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type CompensationRelationCreate = {
@@ -136,9 +143,11 @@ export type Department = {
   head?: EmployeeSingle;
   employees?: Array<EmployeeSingle>;
   positions?: Array<PositionSingle>;
+  tenant?: TenantSingle;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
 };
 
 export type DepartmentSingle = {
@@ -150,6 +159,7 @@ export type DepartmentSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   head?: EmployeeSingle | null;
   employeesCount?: number;
   positions?: Array<PositionSingle>;
@@ -164,6 +174,7 @@ export type DepartmentMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   head?: EmployeeSingle | null;
   employeesCount?: number;
 };
@@ -178,6 +189,7 @@ export type DepartmentCreate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type DepartmentUpdate = {
@@ -190,6 +202,7 @@ export type DepartmentUpdate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type DepartmentReplace = {
@@ -202,6 +215,7 @@ export type DepartmentReplace = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type DepartmentRelationCreate = {
@@ -240,10 +254,12 @@ export type EmployeeDocument = {
   category: 'Contract' | 'Payslip' | 'Certificate' | 'Policy' | 'Other';
   validUntil?: Date | null;
   employee: EmployeeSingle;
+  tenant?: TenantSingle;
   file?: FileSingle | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   deletedAt?: Date | null;
   deletedById?: string | null;
 };
@@ -256,6 +272,7 @@ export type EmployeeDocumentSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle;
   file?: FileSingle | null;
 };
@@ -268,6 +285,7 @@ export type EmployeeDocumentMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle;
   file?: FileSingle | null;
 };
@@ -281,6 +299,7 @@ export type EmployeeDocumentCreate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type EmployeeDocumentUpdate = {
@@ -292,6 +311,7 @@ export type EmployeeDocumentUpdate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type EmployeeDocumentReplace = {
@@ -303,6 +323,7 @@ export type EmployeeDocumentReplace = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type EmployeeDocumentRelationCreate = {
@@ -365,10 +386,12 @@ export type Employee = {
   reviews?: Array<PerformanceReviewSingle>;
   writtenReviews?: Array<PerformanceReviewSingle>;
   roles: Array<RoleSingle>;
+  tenant?: TenantSingle;
   avatar?: FileSingle | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   deletedAt?: Date | null;
   deletedById?: string | null;
 };
@@ -393,6 +416,7 @@ export type EmployeeSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   department?: DepartmentSingle | null;
   position?: PositionSingle | null;
   manager?: EmployeeSingle | null;
@@ -424,6 +448,7 @@ export type EmployeeMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   department?: DepartmentSingle | null;
   position?: PositionSingle | null;
   manager?: EmployeeSingle | null;
@@ -463,6 +488,7 @@ export type EmployeeCreate = {
       }
     | number
   >;
+  tenantId?: number | null;
 };
 
 export type EmployeeUpdate = {
@@ -495,6 +521,7 @@ export type EmployeeUpdate = {
       }
     | number
   >;
+  tenantId?: number | null;
 };
 
 export type EmployeeReplace = {
@@ -527,6 +554,7 @@ export type EmployeeReplace = {
       }
     | number
   >;
+  tenantId?: number | null;
 };
 
 export type EmployeeRelationCreate = {
@@ -574,9 +602,11 @@ export type LeaveBalance = {
   usedDays: number;
   remainingDays: number;
   employee: EmployeeSingle;
+  tenant?: TenantSingle;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   deletedAt?: Date | null;
   deletedById?: string | null;
 };
@@ -591,6 +621,7 @@ export type LeaveBalanceSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
 };
 
 export type LeaveBalanceMultiple = {
@@ -603,6 +634,7 @@ export type LeaveBalanceMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle;
 };
 
@@ -615,6 +647,7 @@ export type LeaveBalanceCreate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type LeaveBalanceUpdate = {
@@ -626,6 +659,7 @@ export type LeaveBalanceUpdate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type LeaveBalanceReplace = {
@@ -637,6 +671,7 @@ export type LeaveBalanceReplace = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type LeaveBalanceRelationCreate = {
@@ -679,10 +714,12 @@ export type LeaveRequest = {
   decisionNote?: string | null;
   employee?: EmployeeSingle;
   decidedBy?: EmployeeSingle;
+  tenant?: TenantSingle;
   attachment?: FileSingle | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   deletedAt?: Date | null;
   deletedById?: string | null;
 };
@@ -700,6 +737,7 @@ export type LeaveRequestSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle | null;
   decidedBy?: EmployeeSingle | null;
   attachment?: FileSingle | null;
@@ -718,6 +756,7 @@ export type LeaveRequestMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle | null;
   attachment?: FileSingle | null;
 };
@@ -732,6 +771,7 @@ export type LeaveRequestCreate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type LeaveRequestUpdate = {
@@ -739,6 +779,7 @@ export type LeaveRequestUpdate = {
   startDate?: Date;
   endDate?: Date;
   reason?: string | null;
+  tenantId?: number | null;
 };
 
 export type LeaveRequestReplace = {
@@ -746,6 +787,7 @@ export type LeaveRequestReplace = {
   startDate: Date;
   endDate: Date;
   reason?: string | null;
+  tenantId?: number | null;
 };
 
 export type LeaveRequestRelationCreate = {
@@ -788,9 +830,11 @@ export type PerformanceReview = {
   status: 'Draft' | 'Shared';
   employee: EmployeeSingle;
   reviewer?: EmployeeSingle;
+  tenant?: TenantSingle;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   deletedAt?: Date | null;
   deletedById?: string | null;
 };
@@ -806,6 +850,7 @@ export type PerformanceReviewSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle;
   reviewer?: EmployeeSingle | null;
 };
@@ -821,6 +866,7 @@ export type PerformanceReviewMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   employee?: EmployeeSingle;
   reviewer?: EmployeeSingle | null;
 };
@@ -837,6 +883,7 @@ export type PerformanceReviewCreate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type PerformanceReviewUpdate = {
@@ -851,6 +898,7 @@ export type PerformanceReviewUpdate = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type PerformanceReviewReplace = {
@@ -865,6 +913,7 @@ export type PerformanceReviewReplace = {
         id: string;
       }
     | string;
+  tenantId?: number | null;
 };
 
 export type PerformanceReviewRelationCreate = {
@@ -910,9 +959,11 @@ export type Position = {
   openings: number;
   department: DepartmentSingle;
   employees?: Array<EmployeeSingle>;
+  tenant?: TenantSingle;
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
 };
 
 export type PositionSingle = {
@@ -925,6 +976,7 @@ export type PositionSingle = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   department?: DepartmentSingle;
   employeesCount?: number;
 };
@@ -939,6 +991,7 @@ export type PositionMultiple = {
   updatedAt: Date;
   createdAt: Date;
   createdById?: string | null;
+  tenantId?: number | null;
   department?: DepartmentSingle;
   employeesCount?: number;
 };
@@ -954,6 +1007,7 @@ export type PositionCreate = {
         id: number;
       }
     | number;
+  tenantId?: number | null;
 };
 
 export type PositionUpdate = {
@@ -967,6 +1021,7 @@ export type PositionUpdate = {
         id: number;
       }
     | number;
+  tenantId?: number | null;
 };
 
 export type PositionReplace = {
@@ -980,6 +1035,7 @@ export type PositionReplace = {
         id: number;
       }
     | number;
+  tenantId?: number | null;
 };
 
 export type PositionRelationCreate = {
@@ -1354,6 +1410,74 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
+export type Tenant = {
+  id: number;
+  name: string;
+  slug?: string | null;
+  updatedAt: Date;
+  createdAt: Date;
+  createdById?: string | null;
+};
+
+export type TenantSingle = {
+  id: number;
+  name: string;
+  slug?: string | null;
+  updatedAt: Date;
+  createdAt: Date;
+  createdById?: string | null;
+};
+
+export type TenantMultiple = {
+  id: number;
+  name: string;
+  slug?: string | null;
+  updatedAt: Date;
+  createdAt: Date;
+  createdById?: string | null;
+};
+
+export type TenantCreate = {
+  name: string;
+  slug?: string | null;
+};
+
+export type TenantUpdate = {
+  name?: string;
+  slug?: string | null;
+};
+
+export type TenantReplace = {
+  name: string;
+  slug?: string | null;
+};
+
+export type TenantRelationCreate = {
+  name: string;
+  slug?: string | null;
+};
+
+export type TenantRelationUpdate = {
+  id: number;
+  name?: string;
+  slug?: string | null;
+};
+
+export type TenantQuery = QueryFilter<Tenant>;
+
+export type TenantSort = QuerySort<TenantMultiple>;
+
+export type TenantAggregate = AggregateSelect<Tenant>;
+
+export type TenantResourceService = IResourceService<
+  Tenant,
+  TenantMultiple,
+  TenantCreate,
+  TenantUpdate,
+  TenantQuery,
+  TenantReplace
+>;
+
 declare module '@appweaver/common' {
   interface ResourceRegistry {
     Compensation: {
@@ -1365,7 +1489,7 @@ declare module '@appweaver/common' {
       replace: CompensationReplace;
       query: CompensationQuery;
       service: CompensationResourceService;
-      relations: 'employee';
+      relations: 'employee' | 'tenant';
     };
     Department: {
       model: Department;
@@ -1376,7 +1500,7 @@ declare module '@appweaver/common' {
       replace: DepartmentReplace;
       query: DepartmentQuery;
       service: DepartmentResourceService;
-      relations: 'head' | 'employees' | 'positions';
+      relations: 'head' | 'employees' | 'positions' | 'tenant';
     };
     EmployeeDocument: {
       model: EmployeeDocument;
@@ -1387,7 +1511,7 @@ declare module '@appweaver/common' {
       replace: EmployeeDocumentReplace;
       query: EmployeeDocumentQuery;
       service: EmployeeDocumentResourceService;
-      relations: 'employee';
+      relations: 'employee' | 'tenant';
     };
     Employee: {
       model: Employee;
@@ -1411,7 +1535,8 @@ declare module '@appweaver/common' {
         | 'compensations'
         | 'reviews'
         | 'writtenReviews'
-        | 'roles';
+        | 'roles'
+        | 'tenant';
     };
     LeaveBalance: {
       model: LeaveBalance;
@@ -1422,7 +1547,7 @@ declare module '@appweaver/common' {
       replace: LeaveBalanceReplace;
       query: LeaveBalanceQuery;
       service: LeaveBalanceResourceService;
-      relations: 'employee';
+      relations: 'employee' | 'tenant';
     };
     LeaveRequest: {
       model: LeaveRequest;
@@ -1433,7 +1558,7 @@ declare module '@appweaver/common' {
       replace: LeaveRequestReplace;
       query: LeaveRequestQuery;
       service: LeaveRequestResourceService;
-      relations: 'employee' | 'decidedBy';
+      relations: 'employee' | 'decidedBy' | 'tenant';
     };
     PerformanceReview: {
       model: PerformanceReview;
@@ -1444,7 +1569,7 @@ declare module '@appweaver/common' {
       replace: PerformanceReviewReplace;
       query: PerformanceReviewQuery;
       service: PerformanceReviewResourceService;
-      relations: 'employee' | 'reviewer';
+      relations: 'employee' | 'reviewer' | 'tenant';
     };
     Position: {
       model: Position;
@@ -1455,7 +1580,7 @@ declare module '@appweaver/common' {
       replace: PositionReplace;
       query: PositionQuery;
       service: PositionResourceService;
-      relations: 'department' | 'employees';
+      relations: 'department' | 'employees' | 'tenant';
     };
     OneTimeToken: {
       model: OneTimeToken;
@@ -1510,6 +1635,17 @@ declare module '@appweaver/common' {
       replace: FileReplace;
       query: FileQuery;
       service: FileResourceService;
+      relations: never;
+    };
+    Tenant: {
+      model: Tenant;
+      single: TenantSingle;
+      multiple: TenantMultiple;
+      create: TenantCreate;
+      update: TenantUpdate;
+      replace: TenantReplace;
+      query: TenantQuery;
+      service: TenantResourceService;
       relations: never;
     };
   }

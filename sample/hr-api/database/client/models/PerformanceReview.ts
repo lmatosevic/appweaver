@@ -29,11 +29,13 @@ export type AggregatePerformanceReview = {
 export type PerformanceReviewAvgAggregateOutputType = {
   id: number | null
   rating: number | null
+  tenantId: number | null
 }
 
 export type PerformanceReviewSumAggregateOutputType = {
   id: number | null
   rating: number | null
+  tenantId: number | null
 }
 
 export type PerformanceReviewMinAggregateOutputType = {
@@ -46,6 +48,7 @@ export type PerformanceReviewMinAggregateOutputType = {
   status: string | null
   employeeId: string | null
   reviewerId: string | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -63,6 +66,7 @@ export type PerformanceReviewMaxAggregateOutputType = {
   status: string | null
   employeeId: string | null
   reviewerId: string | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -80,6 +84,7 @@ export type PerformanceReviewCountAggregateOutputType = {
   status: number
   employeeId: number
   reviewerId: number
+  tenantId: number
   updatedAt: number
   createdAt: number
   createdById: number
@@ -92,11 +97,13 @@ export type PerformanceReviewCountAggregateOutputType = {
 export type PerformanceReviewAvgAggregateInputType = {
   id?: true
   rating?: true
+  tenantId?: true
 }
 
 export type PerformanceReviewSumAggregateInputType = {
   id?: true
   rating?: true
+  tenantId?: true
 }
 
 export type PerformanceReviewMinAggregateInputType = {
@@ -109,6 +116,7 @@ export type PerformanceReviewMinAggregateInputType = {
   status?: true
   employeeId?: true
   reviewerId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -126,6 +134,7 @@ export type PerformanceReviewMaxAggregateInputType = {
   status?: true
   employeeId?: true
   reviewerId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -143,6 +152,7 @@ export type PerformanceReviewCountAggregateInputType = {
   status?: true
   employeeId?: true
   reviewerId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -247,6 +257,7 @@ export type PerformanceReviewGroupByOutputType = {
   status: string
   employeeId: string
   reviewerId: string | null
+  tenantId: number | null
   updatedAt: Date
   createdAt: Date
   createdById: string | null
@@ -287,6 +298,7 @@ export type PerformanceReviewWhereInput = {
   status?: Prisma.StringFilter<"PerformanceReview"> | string
   employeeId?: Prisma.StringFilter<"PerformanceReview"> | string
   reviewerId?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"PerformanceReview"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"PerformanceReview"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"PerformanceReview"> | Date | string
   createdById?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
@@ -294,6 +306,7 @@ export type PerformanceReviewWhereInput = {
   deletedById?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
   reviewer?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }
@@ -308,6 +321,7 @@ export type PerformanceReviewOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   reviewerId?: Prisma.SortOrderInput | Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -315,6 +329,7 @@ export type PerformanceReviewOrderByWithRelationInput = {
   deletedById?: Prisma.SortOrderInput | Prisma.SortOrder
   employee?: Prisma.EmployeeOrderByWithRelationInput
   reviewer?: Prisma.EmployeeOrderByWithRelationInput
+  tenant?: Prisma.TenantOrderByWithRelationInput
   createdBy?: Prisma.EmployeeOrderByWithRelationInput
   deletedBy?: Prisma.EmployeeOrderByWithRelationInput
 }
@@ -333,6 +348,7 @@ export type PerformanceReviewWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.StringFilter<"PerformanceReview"> | string
   employeeId?: Prisma.StringFilter<"PerformanceReview"> | string
   reviewerId?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"PerformanceReview"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"PerformanceReview"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"PerformanceReview"> | Date | string
   createdById?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
@@ -340,6 +356,7 @@ export type PerformanceReviewWhereUniqueInput = Prisma.AtLeast<{
   deletedById?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
   reviewer?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }, "id" | "employeeId_period">
@@ -354,6 +371,7 @@ export type PerformanceReviewOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   reviewerId?: Prisma.SortOrderInput | Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -379,6 +397,7 @@ export type PerformanceReviewScalarWhereWithAggregatesInput = {
   status?: Prisma.StringWithAggregatesFilter<"PerformanceReview"> | string
   employeeId?: Prisma.StringWithAggregatesFilter<"PerformanceReview"> | string
   reviewerId?: Prisma.StringNullableWithAggregatesFilter<"PerformanceReview"> | string | null
+  tenantId?: Prisma.IntNullableWithAggregatesFilter<"PerformanceReview"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"PerformanceReview"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PerformanceReview"> | Date | string
   createdById?: Prisma.StringNullableWithAggregatesFilter<"PerformanceReview"> | string | null
@@ -398,6 +417,7 @@ export type PerformanceReviewCreateInput = {
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutReviewsInput
   reviewer?: Prisma.EmployeeCreateNestedOneWithoutWrittenReviewsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPerformanceReviewsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPerformanceReviewsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedPerformanceReviewsInput
 }
@@ -412,6 +432,7 @@ export type PerformanceReviewUncheckedCreateInput = {
   status?: string
   employeeId: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -431,6 +452,7 @@ export type PerformanceReviewUpdateInput = {
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutReviewsNestedInput
   reviewer?: Prisma.EmployeeUpdateOneWithoutWrittenReviewsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPerformanceReviewsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPerformanceReviewsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedPerformanceReviewsNestedInput
 }
@@ -445,6 +467,7 @@ export type PerformanceReviewUncheckedUpdateInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -461,6 +484,7 @@ export type PerformanceReviewCreateManyInput = {
   status?: string
   employeeId: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -490,6 +514,7 @@ export type PerformanceReviewUncheckedUpdateManyInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -522,6 +547,7 @@ export type PerformanceReviewCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   reviewerId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -532,6 +558,7 @@ export type PerformanceReviewCountOrderByAggregateInput = {
 export type PerformanceReviewAvgOrderByAggregateInput = {
   id?: Prisma.SortOrder
   rating?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type PerformanceReviewMaxOrderByAggregateInput = {
@@ -544,6 +571,7 @@ export type PerformanceReviewMaxOrderByAggregateInput = {
   status?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   reviewerId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -561,6 +589,7 @@ export type PerformanceReviewMinOrderByAggregateInput = {
   status?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   reviewerId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -571,6 +600,7 @@ export type PerformanceReviewMinOrderByAggregateInput = {
 export type PerformanceReviewSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
   rating?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type PerformanceReviewCreateNestedManyWithoutEmployeeInput = {
@@ -741,6 +771,48 @@ export type PerformanceReviewUncheckedUpdateManyWithoutDeletedByNestedInput = {
   deleteMany?: Prisma.PerformanceReviewScalarWhereInput | Prisma.PerformanceReviewScalarWhereInput[]
 }
 
+export type PerformanceReviewCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.PerformanceReviewCreateWithoutTenantInput, Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput> | Prisma.PerformanceReviewCreateWithoutTenantInput[] | Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput | Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.PerformanceReviewCreateManyTenantInputEnvelope
+  connect?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+}
+
+export type PerformanceReviewUncheckedCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.PerformanceReviewCreateWithoutTenantInput, Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput> | Prisma.PerformanceReviewCreateWithoutTenantInput[] | Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput | Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.PerformanceReviewCreateManyTenantInputEnvelope
+  connect?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+}
+
+export type PerformanceReviewUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.PerformanceReviewCreateWithoutTenantInput, Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput> | Prisma.PerformanceReviewCreateWithoutTenantInput[] | Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput | Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.PerformanceReviewUpsertWithWhereUniqueWithoutTenantInput | Prisma.PerformanceReviewUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.PerformanceReviewCreateManyTenantInputEnvelope
+  set?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  disconnect?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  delete?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  connect?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  update?: Prisma.PerformanceReviewUpdateWithWhereUniqueWithoutTenantInput | Prisma.PerformanceReviewUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.PerformanceReviewUpdateManyWithWhereWithoutTenantInput | Prisma.PerformanceReviewUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.PerformanceReviewScalarWhereInput | Prisma.PerformanceReviewScalarWhereInput[]
+}
+
+export type PerformanceReviewUncheckedUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.PerformanceReviewCreateWithoutTenantInput, Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput> | Prisma.PerformanceReviewCreateWithoutTenantInput[] | Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput | Prisma.PerformanceReviewCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.PerformanceReviewUpsertWithWhereUniqueWithoutTenantInput | Prisma.PerformanceReviewUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.PerformanceReviewCreateManyTenantInputEnvelope
+  set?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  disconnect?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  delete?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  connect?: Prisma.PerformanceReviewWhereUniqueInput | Prisma.PerformanceReviewWhereUniqueInput[]
+  update?: Prisma.PerformanceReviewUpdateWithWhereUniqueWithoutTenantInput | Prisma.PerformanceReviewUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.PerformanceReviewUpdateManyWithWhereWithoutTenantInput | Prisma.PerformanceReviewUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.PerformanceReviewScalarWhereInput | Prisma.PerformanceReviewScalarWhereInput[]
+}
+
 export type PerformanceReviewCreateWithoutEmployeeInput = {
   period: string
   rating: number
@@ -752,6 +824,7 @@ export type PerformanceReviewCreateWithoutEmployeeInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   reviewer?: Prisma.EmployeeCreateNestedOneWithoutWrittenReviewsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPerformanceReviewsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPerformanceReviewsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedPerformanceReviewsInput
 }
@@ -765,6 +838,7 @@ export type PerformanceReviewUncheckedCreateWithoutEmployeeInput = {
   goals?: string | null
   status?: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -792,6 +866,7 @@ export type PerformanceReviewCreateWithoutReviewerInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutReviewsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPerformanceReviewsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPerformanceReviewsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedPerformanceReviewsInput
 }
@@ -805,6 +880,7 @@ export type PerformanceReviewUncheckedCreateWithoutReviewerInput = {
   goals?: string | null
   status?: string
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -833,6 +909,7 @@ export type PerformanceReviewCreateWithoutCreatedByInput = {
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutReviewsInput
   reviewer?: Prisma.EmployeeCreateNestedOneWithoutWrittenReviewsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPerformanceReviewsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedPerformanceReviewsInput
 }
 
@@ -846,6 +923,7 @@ export type PerformanceReviewUncheckedCreateWithoutCreatedByInput = {
   status?: string
   employeeId: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -873,6 +951,7 @@ export type PerformanceReviewCreateWithoutDeletedByInput = {
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutReviewsInput
   reviewer?: Prisma.EmployeeCreateNestedOneWithoutWrittenReviewsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPerformanceReviewsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPerformanceReviewsInput
 }
 
@@ -886,6 +965,7 @@ export type PerformanceReviewUncheckedCreateWithoutDeletedByInput = {
   status?: string
   employeeId: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -930,6 +1010,7 @@ export type PerformanceReviewScalarWhereInput = {
   status?: Prisma.StringFilter<"PerformanceReview"> | string
   employeeId?: Prisma.StringFilter<"PerformanceReview"> | string
   reviewerId?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"PerformanceReview"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"PerformanceReview"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"PerformanceReview"> | Date | string
   createdById?: Prisma.StringNullableFilter<"PerformanceReview"> | string | null
@@ -985,6 +1066,64 @@ export type PerformanceReviewUpdateManyWithWhereWithoutDeletedByInput = {
   data: Prisma.XOR<Prisma.PerformanceReviewUpdateManyMutationInput, Prisma.PerformanceReviewUncheckedUpdateManyWithoutDeletedByInput>
 }
 
+export type PerformanceReviewCreateWithoutTenantInput = {
+  period: string
+  rating: number
+  strengths?: string | null
+  improvements?: string | null
+  goals?: string | null
+  status?: string
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  employee: Prisma.EmployeeCreateNestedOneWithoutReviewsInput
+  reviewer?: Prisma.EmployeeCreateNestedOneWithoutWrittenReviewsInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPerformanceReviewsInput
+  deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedPerformanceReviewsInput
+}
+
+export type PerformanceReviewUncheckedCreateWithoutTenantInput = {
+  id?: number
+  period: string
+  rating: number
+  strengths?: string | null
+  improvements?: string | null
+  goals?: string | null
+  status?: string
+  employeeId: string
+  reviewerId?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type PerformanceReviewCreateOrConnectWithoutTenantInput = {
+  where: Prisma.PerformanceReviewWhereUniqueInput
+  create: Prisma.XOR<Prisma.PerformanceReviewCreateWithoutTenantInput, Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput>
+}
+
+export type PerformanceReviewCreateManyTenantInputEnvelope = {
+  data: Prisma.PerformanceReviewCreateManyTenantInput | Prisma.PerformanceReviewCreateManyTenantInput[]
+}
+
+export type PerformanceReviewUpsertWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.PerformanceReviewWhereUniqueInput
+  update: Prisma.XOR<Prisma.PerformanceReviewUpdateWithoutTenantInput, Prisma.PerformanceReviewUncheckedUpdateWithoutTenantInput>
+  create: Prisma.XOR<Prisma.PerformanceReviewCreateWithoutTenantInput, Prisma.PerformanceReviewUncheckedCreateWithoutTenantInput>
+}
+
+export type PerformanceReviewUpdateWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.PerformanceReviewWhereUniqueInput
+  data: Prisma.XOR<Prisma.PerformanceReviewUpdateWithoutTenantInput, Prisma.PerformanceReviewUncheckedUpdateWithoutTenantInput>
+}
+
+export type PerformanceReviewUpdateManyWithWhereWithoutTenantInput = {
+  where: Prisma.PerformanceReviewScalarWhereInput
+  data: Prisma.XOR<Prisma.PerformanceReviewUpdateManyMutationInput, Prisma.PerformanceReviewUncheckedUpdateManyWithoutTenantInput>
+}
+
 export type PerformanceReviewCreateManyEmployeeInput = {
   period: string
   rating: number
@@ -993,6 +1132,7 @@ export type PerformanceReviewCreateManyEmployeeInput = {
   goals?: string | null
   status?: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1008,6 +1148,7 @@ export type PerformanceReviewCreateManyReviewerInput = {
   goals?: string | null
   status?: string
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1024,6 +1165,7 @@ export type PerformanceReviewCreateManyCreatedByInput = {
   status?: string
   employeeId: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1039,6 +1181,7 @@ export type PerformanceReviewCreateManyDeletedByInput = {
   status?: string
   employeeId: string
   reviewerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1056,6 +1199,7 @@ export type PerformanceReviewUpdateWithoutEmployeeInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewer?: Prisma.EmployeeUpdateOneWithoutWrittenReviewsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPerformanceReviewsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPerformanceReviewsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedPerformanceReviewsNestedInput
 }
@@ -1069,6 +1213,7 @@ export type PerformanceReviewUncheckedUpdateWithoutEmployeeInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1085,6 +1230,7 @@ export type PerformanceReviewUncheckedUpdateManyWithoutEmployeeInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1103,6 +1249,7 @@ export type PerformanceReviewUpdateWithoutReviewerInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutReviewsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPerformanceReviewsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPerformanceReviewsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedPerformanceReviewsNestedInput
 }
@@ -1116,6 +1263,7 @@ export type PerformanceReviewUncheckedUpdateWithoutReviewerInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1132,6 +1280,7 @@ export type PerformanceReviewUncheckedUpdateManyWithoutReviewerInput = {
   goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1151,6 +1300,7 @@ export type PerformanceReviewUpdateWithoutCreatedByInput = {
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutReviewsNestedInput
   reviewer?: Prisma.EmployeeUpdateOneWithoutWrittenReviewsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPerformanceReviewsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedPerformanceReviewsNestedInput
 }
 
@@ -1164,6 +1314,7 @@ export type PerformanceReviewUncheckedUpdateWithoutCreatedByInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1180,6 +1331,7 @@ export type PerformanceReviewUncheckedUpdateManyWithoutCreatedByInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1198,6 +1350,7 @@ export type PerformanceReviewUpdateWithoutDeletedByInput = {
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutReviewsNestedInput
   reviewer?: Prisma.EmployeeUpdateOneWithoutWrittenReviewsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPerformanceReviewsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPerformanceReviewsNestedInput
 }
 
@@ -1211,6 +1364,7 @@ export type PerformanceReviewUncheckedUpdateWithoutDeletedByInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1227,10 +1381,77 @@ export type PerformanceReviewUncheckedUpdateManyWithoutDeletedByInput = {
   status?: Prisma.StringFieldUpdateOperationsInput | string
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type PerformanceReviewCreateManyTenantInput = {
+  period: string
+  rating: number
+  strengths?: string | null
+  improvements?: string | null
+  goals?: string | null
+  status?: string
+  employeeId: string
+  reviewerId?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type PerformanceReviewUpdateWithoutTenantInput = {
+  period?: Prisma.StringFieldUpdateOperationsInput | string
+  rating?: Prisma.IntFieldUpdateOperationsInput | number
+  strengths?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  improvements?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  employee?: Prisma.EmployeeUpdateOneRequiredWithoutReviewsNestedInput
+  reviewer?: Prisma.EmployeeUpdateOneWithoutWrittenReviewsNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPerformanceReviewsNestedInput
+  deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedPerformanceReviewsNestedInput
+}
+
+export type PerformanceReviewUncheckedUpdateWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  period?: Prisma.StringFieldUpdateOperationsInput | string
+  rating?: Prisma.IntFieldUpdateOperationsInput | number
+  strengths?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  improvements?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type PerformanceReviewUncheckedUpdateManyWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  period?: Prisma.StringFieldUpdateOperationsInput | string
+  rating?: Prisma.IntFieldUpdateOperationsInput | number
+  strengths?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  improvements?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  goals?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  reviewerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -1245,6 +1466,7 @@ export type PerformanceReviewSelect<ExtArgs extends runtime.Types.Extensions.Int
   status?: boolean
   employeeId?: boolean
   reviewerId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -1252,6 +1474,7 @@ export type PerformanceReviewSelect<ExtArgs extends runtime.Types.Extensions.Int
   deletedById?: boolean
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
   reviewer?: boolean | Prisma.PerformanceReview$reviewerArgs<ExtArgs>
+  tenant?: boolean | Prisma.PerformanceReview$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.PerformanceReview$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.PerformanceReview$deletedByArgs<ExtArgs>
 }, ExtArgs["result"]["performanceReview"]>
@@ -1268,6 +1491,7 @@ export type PerformanceReviewSelectScalar = {
   status?: boolean
   employeeId?: boolean
   reviewerId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -1275,10 +1499,11 @@ export type PerformanceReviewSelectScalar = {
   deletedById?: boolean
 }
 
-export type PerformanceReviewOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "period" | "rating" | "strengths" | "improvements" | "goals" | "status" | "employeeId" | "reviewerId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["performanceReview"]>
+export type PerformanceReviewOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "period" | "rating" | "strengths" | "improvements" | "goals" | "status" | "employeeId" | "reviewerId" | "tenantId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["performanceReview"]>
 export type PerformanceReviewInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
   reviewer?: boolean | Prisma.PerformanceReview$reviewerArgs<ExtArgs>
+  tenant?: boolean | Prisma.PerformanceReview$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.PerformanceReview$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.PerformanceReview$deletedByArgs<ExtArgs>
 }
@@ -1291,6 +1516,7 @@ export type $PerformanceReviewPayload<ExtArgs extends runtime.Types.Extensions.I
      */
     employee: Prisma.$EmployeePayload<ExtArgs>
     reviewer: Prisma.$EmployeePayload<ExtArgs> | null
+    tenant: Prisma.$TenantPayload<ExtArgs> | null
     createdBy: Prisma.$EmployeePayload<ExtArgs> | null
     deletedBy: Prisma.$EmployeePayload<ExtArgs> | null
   }
@@ -1304,6 +1530,7 @@ export type $PerformanceReviewPayload<ExtArgs extends runtime.Types.Extensions.I
     status: string
     employeeId: string
     reviewerId: string | null
+    tenantId: number | null
     /**
      * Audit columns
      */
@@ -1654,6 +1881,7 @@ export interface Prisma__PerformanceReviewClient<T, Null = never, ExtArgs extend
   readonly [Symbol.toStringTag]: "PrismaPromise"
   employee<T extends Prisma.EmployeeDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDefaultArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   reviewer<T extends Prisma.PerformanceReview$reviewerArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PerformanceReview$reviewerArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  tenant<T extends Prisma.PerformanceReview$tenantArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PerformanceReview$tenantArgs<ExtArgs>>): Prisma.Prisma__TenantClient<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.PerformanceReview$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PerformanceReview$createdByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deletedBy<T extends Prisma.PerformanceReview$deletedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PerformanceReview$deletedByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
@@ -1694,6 +1922,7 @@ export interface PerformanceReviewFieldRefs {
   readonly status: Prisma.FieldRef<"PerformanceReview", 'String'>
   readonly employeeId: Prisma.FieldRef<"PerformanceReview", 'String'>
   readonly reviewerId: Prisma.FieldRef<"PerformanceReview", 'String'>
+  readonly tenantId: Prisma.FieldRef<"PerformanceReview", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"PerformanceReview", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"PerformanceReview", 'DateTime'>
   readonly createdById: Prisma.FieldRef<"PerformanceReview", 'String'>
@@ -2062,6 +2291,25 @@ export type PerformanceReview$reviewerArgs<ExtArgs extends runtime.Types.Extensi
    */
   include?: Prisma.EmployeeInclude<ExtArgs> | null
   where?: Prisma.EmployeeWhereInput
+}
+
+/**
+ * PerformanceReview.tenant
+ */
+export type PerformanceReview$tenantArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
 }
 
 /**
