@@ -9,6 +9,9 @@ const { moduleName, packagesDir, distDir } = require('./constants');
 // Written in Node rather than as a shell line, since semantic-release runs its
 // commands with cmd.exe on Windows.
 //
+// With NPM_STAGE=true it stages the package instead, hidden on the registry
+// until a maintainer approves it with 2FA.
+//
 //   node tools/publish-package.js common 2.0.0
 
 const [pkg, version] = process.argv.slice(2);
@@ -20,6 +23,7 @@ if (!pkg || !version) {
 
 const name = `${moduleName}/${pkg}`;
 const cwd = path.join(packagesDir, pkg, distDir);
+const stage = process.env.NPM_STAGE === 'true';
 
 // npm view prints nothing (or fails with E404) for a version not published
 const view = npm(['view', `${name}@${version}`, 'version'], {
@@ -31,8 +35,32 @@ if (view.status === 0 && view.stdout.trim()) {
   process.exit(0);
 }
 
-const publish = npm(['publish'], { cwd, stdio: 'inherit' });
+if (stage && isStaged()) {
+  console.log(`${name}@${version} is already staged, skipping`);
+  process.exit(0);
+}
+
+const publish = npm(stage ? ['stage', 'publish'] : ['publish'], {
+  cwd,
+  stdio: 'inherit'
+});
 process.exit(publish.status ?? 1);
+
+/**
+ * Whether the version waits for its approval, which npm view does not show.
+ * Listing needs a token, OIDC is not enough: without one the version counts as
+ * not staged, and the registry rejects a duplicate.
+ */
+function isStaged() {
+  const list = npm(['stage', 'list', name, '--json'], {
+    cwd,
+    encoding: 'utf8'
+  });
+  return (
+    list.status === 0 &&
+    JSON.parse(list.stdout).some((item) => item.version === version)
+  );
+}
 
 /**
  * Runs npm synchronously. On Windows, npm is a script run through the shell,

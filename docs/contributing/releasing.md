@@ -9,7 +9,8 @@ publishing.
 
 The `Release` workflow (`.github/workflows/release.yml`) runs it by hand from the Actions page of GitHub, on `main`
 only, with the `NPM_TOKEN` secret of the repository (a granular token bypassing 2FA) and the `GITHUB_TOKEN` of the
-workflow; its `dry-run` input prints the next version without releasing it. It first runs every job of the `CI`
+workflow; its `dry-run` input prints the next version without releasing it, and its `stage` input stages the packages
+instead of publishing them (see [Staged releases](#staged-releases)). It first runs every job of the `CI`
 workflow (`.github/workflows/ci.yml`, called with `workflow_call`) on the commit it releases, a dry run included, and
 releases only once they all pass, so a commit whose CI failed or never finished is never published. Locally:
 
@@ -77,6 +78,26 @@ This runs the following steps automatically:
    release commit is made before the packages are published. The registry is never asked for the new release, so there
    is no wait for it to propagate.
 10. **`postrelease`** — runs `git push --follow-tags` to push the commits and tag to the remote.
+
+## Staged releases
+
+With the `stage` input of the workflow (`NPM_STAGE=true` locally), `tools/publish-package.js` runs `npm stage publish`
+instead of `npm publish`: the registry keeps every package hidden until a maintainer approves it with 2FA. Use it for a
+release to inspect first, such as a major version.
+
+1. Run the `Release` workflow with `stage` checked.
+2. Inspect the packages in the **Staged Packages** tab of the npm account settings, or with `npm stage list` and
+   `npm stage download <stage-id>`.
+3. Approve all of them in that tab, or one at a time with `npm stage approve <stage-id>`, in the publish order of
+   `release.config.js`, since the packages depend on each other.
+
+Only the packages wait for the approval. The release commit, the tag, the GitHub release and the lockfiles of the
+samples are pushed by the workflow, so the samples cannot be installed until the packages are approved, and a rejected
+version keeps its tag and its changelog entry.
+
+A trusted publisher (OIDC) needs the `npm stage publish` action allowed (`npm trust github --allow-stage-publish`). A
+version already staged is skipped like a published one, but only with an `NPM_TOKEN`, since OIDC cannot list the staged
+packages; without one the registry rejects the duplicate.
 
 ## Registry
 
