@@ -2,6 +2,7 @@ import {
   capitalize,
   RelationField,
   RESOURCE_MODEL_EXTEND,
+  ResourceId,
   ResourceModel,
   ResourceModelConfig
 } from '@appweaver/common';
@@ -100,6 +101,24 @@ export function tenantRestriction(
     return undefined;
   }
   return { tenantId: currentTenantId() ?? { in: [] } };
+}
+
+/**
+ * The filter of the records of a model the current call may reach, for the queries `ResourceService` does not make
+ * itself (`service.client`, the Prisma client, raw SQL): the records of the tenant of the current user, none for a
+ * user without a tenant, and every record for a call skipping the policies or a model whose records belong to no
+ * tenant.
+ *
+ * @example
+ * await db.employee.count({ where: { status: 'Active', ...tenantWhere('Employee') } });
+ *
+ * @param {string} modelName - The name of the model.
+ * @return {Object} The condition in the native Prisma filter syntax, to spread into a `where`.
+ */
+export function tenantWhere<Id extends ResourceId = number>(
+  modelName: string
+): { tenantId?: Id | { in: Id[] } } {
+  return arePoliciesSkipped() ? {} : (tenantRestriction(modelName) ?? {});
 }
 
 /**

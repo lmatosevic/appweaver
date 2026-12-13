@@ -15,6 +15,7 @@ import {
   TENANT_RELATION,
   tenantRelationAction,
   tenantRestriction,
+  tenantWhere,
   tenantWriteData
 } from '../../tenancy/tenant-scope';
 
@@ -153,6 +154,34 @@ describe('tenant-scope', () => {
     test('restricts no model whose records belong to no tenant', async () => {
       await runAs(userOf(3), async () => {
         expect(tenantRestriction('Country')).toBeUndefined();
+      });
+    });
+  });
+
+  describe('tenantWhere', () => {
+    test('filters the records of the tenant of the user', async () => {
+      await runAs(userOf(3), async () => {
+        expect(tenantWhere('Post')).toEqual({ tenantId: 3 });
+      });
+    });
+
+    test('matches no record without a user or without a tenant', async () => {
+      expect(tenantWhere('Post')).toEqual({ tenantId: { in: [] } });
+      await runAs(userOf(null), async () => {
+        expect(tenantWhere('Post')).toEqual({ tenantId: { in: [] } });
+      });
+    });
+
+    test('filters nothing for a call skipping the policies', async () => {
+      expect(runAsSystem(() => tenantWhere('Post'))).toEqual({});
+      await runAs(userOf(3), async () => {
+        expect(withoutPolicies(() => tenantWhere('Post'))).toEqual({});
+      });
+    });
+
+    test('filters no model whose records belong to no tenant', async () => {
+      await runAs(userOf(3), async () => {
+        expect(tenantWhere('Country')).toEqual({});
       });
     });
   });

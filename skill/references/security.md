@@ -762,7 +762,8 @@ call running under the policies (a request, `runAs`):
 The read models of a tenant model include `tenantId`, so the auth user carries it (`currentAuthUser()?.tenantId`,
 `currentTenantId()` of `@appweaver/core`) and `isTenantScoped('Post')` of `@appweaver/data` tells whether a model
 belongs to a tenant. The routes of a tenant model cannot use the `shared` cache scope (`CONFIGURATION_INVALID`), the
-`user` scope is fine.
+`user` scope is fine. A custom route is not checked: one caching a response of its tenant in the `shared` scope names
+the tenant in its key (`cache: { scope: 'shared', key: () => `report:${currentTenantId()}` }`).
 
 ### Naming the tenant
 
@@ -808,8 +809,10 @@ first.
 
 ### Limits
 
-- One database and one schema: the isolation is the `tenantId` filter of `ResourceService`. Raw Prisma calls
-  (`service.client`, `$queryRaw`) and custom SQL are not filtered, add `tenantId: currentTenantId()` to their `where`.
+- One database and one schema: the isolation is the `tenantId` filter of `ResourceService`. The Prisma client
+  (`service.client`, `$queryRaw`) and custom SQL are not filtered: spread `tenantWhere('Post')` of `@appweaver/data`
+  into their `where`, the tenant of the current user, no record for a user without one, and no condition for a call
+  skipping the policies.
 - The unique constraints stay global (one email signs in to one tenant). For a value unique per tenant declare
   `unique: [['tenantId', 'slug']]`.
 - The tenant comes only from the signed-in user: no subdomain or header selects it, and a user belongs to one tenant.
