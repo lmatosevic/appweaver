@@ -1,3 +1,9 @@
+## [3.3.1](https://github.com/lmatosevic/appweaver/compare/v3.3.0...v3.3.1) (2026-12-13)
+
+### Bug Fixes
+
+* **cli:** upgrade to a later major version without --force and add typebox in place of @sinclair/typebox ([ce4b10e](https://github.com/lmatosevic/appweaver/commit/ce4b10e5a5a825a18b9bef7f6d8f1da6055657ec))
+
 ## [3.3.0](https://github.com/lmatosevic/appweaver/compare/v3.2.0...v3.3.0) (2026-12-13)
 
 ### Features
