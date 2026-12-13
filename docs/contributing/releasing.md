@@ -73,10 +73,12 @@ It then runs `npm run release`, which runs the following steps automatically:
    `node ./tools/lock-samples.js <version> --commit`, which raises the `@appweaver/*` ranges of the samples to
    `^<version>`, pins their lockfile entries to the built `dist` manifests and their `npm pack` integrity (the exact
    published tarballs), adds the entries of the released packages a sample needs but its lockfile lacks (a package
-   published for the first time, with the root workspace of `bun.lock`), lets npm and Bun resolve the rest of the tree,
-   and commits the changes separately, since the
-   release commit is made before the packages are published. The registry is never asked for the new release, so there
-   is no wait for it to propagate.
+   published for the first time), lets npm and Bun resolve the rest of the tree, and commits the changes separately,
+   since the release commit is made before the packages are published. The registry is never asked for the new release,
+   so there is no wait for it to propagate. Bun trusts the entries of `bun.lock` and never resolves an outdated one
+   again, so when the lockfile lacks a version the releases need, the script resolves its packages from scratch in a
+   temporary workspace of the built manifests. Never change a version in a lockfile by hand: it keeps the integrity
+   hash of the old version, which only fails on a clean install.
 10. **`postrelease`** — runs `git push --follow-tags` to push the commits and tag to the remote.
 
 ## Trusted publishing

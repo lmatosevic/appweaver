@@ -260,8 +260,8 @@ function pinPackageLock(content, releases, needed) {
 
 /**
  * Rewrites the entries of the released packages in a bun.lock, each of which
- * is a single line in its "packages" section. A released package the sample
- * needs but the lockfile lacks gets its line at the start of the section.
+ * is a single line in its "packages" section. The section is resolved again
+ * first when it does not lock what the releases need.
  */
 function pinBunLock(content, releases, needed, pkgJson) {
   const entry = (name) => {
@@ -287,81 +287,84 @@ function pinBunLock(content, releases, needed, pkgJson) {
     ]);
   };
 
-  const pinned = content.replace(
+  const resolved = locksReleases(content, releases, needed)
+    ? content
+    : resolveBunPackages(content, releases, needed, pkgJson);
+  const pinned = resolved.replace(
     /^(\s*)"((?:[^"]+\/)?(@[^"/]+\/[^"/]+))": \[.*\](,?)$/gm,
     (line, indent, key, name, comma) =>
       releases.has(name) ? `${indent}"${key}": ${entry(name)}${comma}` : line
   );
 
-  const missing = [...needed.keys()].filter(
-    (name) => !pinned.includes(`"${name}": [`)
-  );
-  const lines = [
-    ...missing.map((name) => `"${name}": ${entry(name)},`),
-    ...lockDependencies(pinned, releases, needed)
-  ];
-  return withWorkspaceReleases(pinned, releases, pkgJson).replace(
-    /^(\s*)"packages": \{\n/m,
-    (section, indent) =>
-      section + lines.map((line) => `${indent}  ${line}\n`).join('')
-  );
+  return withWorkspaceReleases(pinned, releases, pkgJson);
 }
 
 /**
- * Locks the dependencies a release adds that the bun.lock lacks, which bun
- * would otherwise reject the whole lockfile for. They are published, so bun
- * resolves them in a temporary project, whose entries are returned as lines
- * of the "packages" section. An entry the lockfile has at another version is
- * left for bun to resolve again.
+ * Checks that a bun.lock has every needed release and the exact version of
+ * each of their dependencies. Bun trusts the entries of a lockfile, so it
+ * never resolves one again that the manifest of a new release outdates.
  */
-function lockDependencies(content, releases, needed) {
-  const locked = new Set(bunLockEntries(content).map(([key]) => key));
-  const dependencies = {};
-  for (const name of needed.keys()) {
-    const { manifest } = releases.get(name);
-    for (const [dependency, range] of Object.entries({
-      ...manifest.dependencies,
-      ...manifest.optionalDependencies
-    })) {
-      if (!releases.has(dependency) && !locked.has(dependency)) {
-        dependencies[dependency] = range;
-      }
-    }
-  }
-  if (Object.keys(dependencies).length === 0) {
-    return [];
-  }
+function locksReleases(content, releases, needed) {
+  const locked = new Map(
+    [...content.matchAll(/^\s*"([^"]+)": \["([^"]+)"/gm)].map(
+      ([, key, resolution]) => [key, resolution]
+    )
+  );
 
+  return [...needed.keys()].every((name) => {
+    const { manifest } = releases.get(name);
+    return (
+      locked.has(name) &&
+      Object.entries({
+        ...manifest.dependencies,
+        ...manifest.optionalDependencies
+      }).every(
+        ([dependency, version]) =>
+          releases.has(dependency) ||
+          (locked.get(`${name}/${dependency}`) ?? locked.get(dependency)) ===
+            `${dependency}@${version}`
+      )
+    );
+  });
+}
+
+/**
+ * Resolves the "packages" section of a bun.lock from scratch, in a temporary
+ * copy of the sample with the needed releases as its workspaces, since the
+ * registry may not serve them yet.
+ */
+function resolveBunPackages(content, releases, needed, pkgJson) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lock-samples-'));
+  const writeManifest = (dir, manifest) => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(manifest));
+  };
+
   try {
-    fs.writeFileSync(
-      path.join(tempDir, 'package.json'),
-      JSON.stringify({ name: 'lock-samples', private: true, dependencies })
-    );
-    console.log(
-      `Locking the new dependencies ${Object.keys(dependencies).join(', ')}...`
-    );
+    writeManifest(tempDir, { ...pkgJson, workspaces: ['packages/*'] });
+    for (const name of needed.keys()) {
+      const { manifest } = releases.get(name);
+      writeManifest(path.join(tempDir, 'packages', name.split('/')[1]), {
+        name,
+        version: manifest.version,
+        dependencies: manifest.dependencies,
+        optionalDependencies: manifest.optionalDependencies,
+        peerDependencies: manifest.peerDependencies,
+        peerDependenciesMeta: manifest.peerDependenciesMeta
+      });
+    }
+    console.log('Resolving the outdated dependencies of the releases...');
     run('bun', ['install', '--lockfile-only'], tempDir);
 
-    return bunLockEntries(
-      fs.readFileSync(path.join(tempDir, 'bun.lock'), 'utf8')
-    )
-      .filter(([key]) => !locked.has(key))
-      .map(([, line]) => line);
+    const resolved = fs.readFileSync(path.join(tempDir, 'bun.lock'), 'utf8');
+    const section = '"packages": {';
+    return (
+      content.slice(0, content.indexOf(section)) +
+      resolved.slice(resolved.indexOf(section))
+    );
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
-}
-
-/**
- * Lists the entries of the "packages" section of a bun.lock, each a key and
- * its line without the indentation.
- */
-function bunLockEntries(content) {
-  const section = content.slice(content.indexOf('"packages": {'));
-  return [...section.matchAll(/^\s*("([^"]+)": \[.*\],?)$/gm)].map(
-    ([, line, key]) => [key, line.endsWith(',') ? line : `${line},`]
-  );
 }
 
 /**
