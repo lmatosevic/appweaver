@@ -1,5 +1,9 @@
 import {
+  ActionType,
   capitalize,
+  CONFIG,
+  isArray,
+  isResourceAuthService,
   RelationField,
   RESOURCE_AUTH,
   RESOURCE_MODEL_EXTEND,
@@ -8,10 +12,15 @@ import {
   ResourceModelConfig
 } from '@appweaver/common';
 import {
+  allTenantsAccess,
   arePoliciesSkipped,
   currentTenantId,
-  injectModel
+  injectModel,
+  runInTenant
 } from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
+import { hasRoles } from '../security/helper';
+import { AllTenantsAccess } from '../types/auth';
 import { tenancyConfig } from './tenancy-config';
 
 /** The model of the tenants. */
@@ -92,17 +101,47 @@ export function isTenantScoped(modelName: string): boolean {
 }
 
 /**
- * The condition restricting the reads of a model to the records of the tenant of the current user, matching none for
+ * Checks whether the user of the current call reads the records of every tenant, as `allTenants` of
+ * `createAuthService` tells: a user with one of its roles, or one its function grants it, asked once per call. Never
+ * while the call acts in a tenant (the tenant header of a request), where the user is one of that tenant, nor for a
+ * call without a user.
+ *
+ * @return {boolean} True for a user reading every tenant.
+ */
+export function hasAllTenants(): boolean {
+  return (
+    tenancyConfig.ENABLED &&
+    allTenantsAccess((authUser) => {
+      const allTenants = allTenantsOption();
+      return isArray(allTenants)
+        ? hasRoles(authUser, allTenants)
+        : allTenants?.(authUser);
+    })
+  );
+}
+
+/** The `allTenants` of the service of the auth model. */
+function allTenantsOption(): AllTenantsAccess | undefined {
+  for (const service of context.resource.services.values()) {
+    if (isResourceAuthService(service)) {
+      return (service[CONFIG] as { allTenants?: AllTenantsAccess } | undefined)
+        ?.allTenants;
+    }
+  }
+}
+
+/**
+ * The condition restricting the reads of a model to the records of the tenant of the current call, matching none for
  * a call without a user or for a user without a tenant.
  *
  * @param {string} modelName - The name of the model.
  * @return {Object | undefined} The condition in the native Prisma filter syntax, undefined for a model whose records
- * belong to no tenant.
+ * belong to no tenant and for a user reading every tenant.
  */
 export function tenantRestriction(
   modelName: string
 ): Record<string, unknown> | undefined {
-  if (!isTenantScoped(modelName)) {
+  if (!isTenantScoped(modelName) || hasAllTenants()) {
     return undefined;
   }
   return { tenantId: currentTenantId() ?? { in: [] } };
@@ -110,9 +149,9 @@ export function tenantRestriction(
 
 /**
  * The filter of the records of a model the current call may reach, for the queries `ResourceService` does not make
- * itself (`service.client`, the Prisma client, raw SQL): the records of the tenant of the current user, none for a
- * user without a tenant, and every record for a call skipping the policies or a model whose records belong to no
- * tenant.
+ * itself (`service.client`, the Prisma client, raw SQL): the records of the tenant of the current call, none for a
+ * user without a tenant, and every record for a call skipping the policies, a user reading every tenant or a model
+ * whose records belong to no tenant.
  *
  * @example
  * await db.employee.count({ where: { status: 'Active', ...tenantWhere('Employee') } });
@@ -193,16 +232,45 @@ export function tenantRelationAction(
 }
 
 /**
- * Checks whether the current call may act on the records of a model: any call for a model whose records belong to no
- * tenant, else the application's own call or the request of a user of a tenant.
+ * Checks whether the current call may take an action on the records of a model: any call for a model whose records
+ * belong to no tenant, else the application's own call, the request of a user of a tenant, or the one of a user
+ * reading every tenant, who still needs a tenant to create a record in.
  *
  * @param {string} modelName - The name of the model.
+ * @param {ActionType} action - The action.
  * @return {boolean} False for a request without a tenant acting on a model whose records belong to one.
  */
-export function hasTenantAccess(modelName: string): boolean {
+export function hasTenantAccess(
+  modelName: string,
+  action: ActionType
+): boolean {
   return (
     !isTenantScoped(modelName) ||
     arePoliciesSkipped() ||
-    currentTenantId() !== null
+    currentTenantId() !== null ||
+    (action !== 'create' && hasAllTenants())
   );
+}
+
+/**
+ * Runs the relation checks of a write as a user of the tenant of the written record, for a user reading every
+ * tenant: the records it connects are the ones of that tenant, and the records it creates inline belong to it.
+ *
+ * @param {string} modelName - The name of the model of the written record.
+ * @param {Object} [record] - The stored record of an update, a create writing in the tenant of the call.
+ * @param {Function} fn - The checks to run.
+ * @return {Object} The value returned by the function.
+ */
+export function inRecordTenant<T>(
+  modelName: string,
+  record: { tenantId?: ResourceId | null } | undefined,
+  fn: () => T
+): T {
+  if (!isTenantScoped(modelName) || !hasAllTenants()) {
+    return fn();
+  }
+  const tenantId = record ? record.tenantId : currentTenantId();
+  return tenantId === null || tenantId === undefined
+    ? fn()
+    : runInTenant(tenantId, fn);
 }

@@ -8,6 +8,10 @@ export type AuthContext = {
   authSource: AuthSource | null;
   /** The API key the user authenticated with, when the auth type is `apiKey`. */
   apiKey: unknown;
+  /** The tenant the call acts in instead of the tenant of its user, i.e. the one the tenant header of a request names. */
+  tenantId?: ResourceId | null;
+  /** Whether the user reads every tenant, once {@link allTenantsAccess} has checked it for the call. */
+  allTenants?: boolean;
 };
 
 const authStorage = new AsyncLocalStorage<AuthContext>();
@@ -24,12 +28,49 @@ export function currentAuthUser(): AuthUser | null | undefined {
 }
 
 /**
- * Retrieves the tenant of the authenticated user of the current call, with `tenancy.enabled`.
+ * Retrieves the tenant of the current call, with `tenancy.enabled`: the tenant the call acts in (the tenant header
+ * of a request, {@link runInTenant}), else the tenant of its authenticated user.
  *
  * @return {ResourceId | null} The id of the tenant, or null without a user or for a user without a tenant.
  */
 export function currentTenantId(): ResourceId | null {
-  return authStorage.getStore()?.authUser?.tenantId ?? null;
+  const store = authStorage.getStore();
+  return store?.tenantId ?? store?.authUser?.tenantId ?? null;
+}
+
+/**
+ * Checks whether the user of the current call reads every tenant: never while the call acts in a tenant, else what
+ * `check` answers for its user, asked once per call and kept for it. Without `check` it tells what the call has
+ * found already.
+ *
+ * @param {Function} [check] - Decides for the user of the call, only `true` granting the access.
+ * @return {boolean} True for a user reading every tenant.
+ */
+export function allTenantsAccess(
+  check?: (authUser: AuthUser) => unknown
+): boolean {
+  const store = authStorage.getStore();
+  if (!store?.authUser || (store.tenantId ?? null) !== null) {
+    return false;
+  }
+  if (store.allTenants === undefined && check) {
+    // Anything but true refuses it, a pending promise too
+    store.allTenants = check(store.authUser) === true;
+  }
+  return store.allTenants === true;
+}
+
+/**
+ * Runs a function acting in the given tenant, as a user of that tenant: {@link currentTenantId} returns it and
+ * {@link allTenantsAccess} is false. Outside of an auth context the function runs as it is.
+ *
+ * @param {ResourceId} tenantId - The id of the tenant.
+ * @param {Function} fn - The function to run.
+ * @return {Object} The value returned by the function.
+ */
+export function runInTenant<T>(tenantId: ResourceId, fn: () => T): T {
+  const store = authStorage.getStore();
+  return store ? authStorage.run({ ...store, tenantId }, fn) : fn();
 }
 
 /**
@@ -117,7 +158,12 @@ export function currentApiKey<T = unknown>(): T | null | undefined {
 export function setAuthContext(values: Partial<AuthContext>): void {
   const store = authStorage.getStore();
   if (store) {
-    Object.assign(store, values);
+    // Another user is checked again
+    Object.assign(
+      store,
+      'authUser' in values ? { allTenants: undefined } : {},
+      values
+    );
   }
 }
 

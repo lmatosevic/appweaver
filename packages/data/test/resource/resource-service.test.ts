@@ -16,6 +16,7 @@ import { NodeEvents } from '@appweaver/core/drivers';
 import { ErrorCode } from '@appweaver/common';
 import { createModel } from '../../factory/create-model';
 import { createPolicy } from '../../factory/create-policy';
+import { createAuthService } from '../../security/create-auth-resources';
 import { runInView } from '../../resource/view-scope';
 import { context } from '@appweaver/core/internal';
 import { ResourceService } from '../../resource/resource-service';
@@ -4063,6 +4064,117 @@ describe('resource-service tenancy', () => {
     expect(db.lastQuery('create').args.data).toEqual({
       title: 'First',
       tenant: { connect: { id: 5 } }
+    });
+  });
+
+  describe('of a user reading every tenant', () => {
+    const owner = (tenantId: number | null) => ({
+      ...userOf(tenantId),
+      roles: [{ name: 'Owner' }]
+    });
+
+    beforeEach(() => {
+      createModel({ name: 'User' });
+      createAuthService({ modelName: 'User', allTenants: ['Owner'] } as any);
+    });
+
+    test('reads the records of every tenant', async () => {
+      db.setResult('Post', 'findMany', []);
+      db.setResult('Post', 'count', 0);
+
+      await runAs(owner(null), () => service.query({}));
+
+      const query = db.lastQuery('findMany').args;
+      expect(JSON.stringify(query.where)).not.toContain('tenantId');
+      expect(JSON.stringify(query.include ?? {})).not.toContain('tenantId');
+    });
+
+    test('reads the records of the tenant the call acts in', async () => {
+      db.setResult('Post', 'findMany', []);
+      db.setResult('Post', 'count', 0);
+
+      await runAs(owner(null), () => service.query({}), { tenantId: 5 });
+
+      expect(JSON.stringify(db.lastQuery('findMany').args.where)).toContain(
+        '"tenantId":5'
+      );
+    });
+
+    test('creates in its own tenant, or in the one the call acts in', async () => {
+      db.setResult('Post', 'create', { id: 1, title: 'First', tenantId: 3 });
+
+      await runAs(owner(3), () => service.create({ title: 'First' }));
+      expect(db.lastQuery('create').args.data.tenant).toEqual({
+        connect: { id: 3 }
+      });
+
+      await runAs(owner(3), () => service.create({ title: 'First' }), {
+        tenantId: 5
+      });
+      expect(db.lastQuery('create').args.data.tenant).toEqual({
+        connect: { id: 5 }
+      });
+    });
+
+    test('refuses a create without a tenant to create in', async () => {
+      await expect(
+        runAs(owner(null), () => service.create({ title: 'First' }))
+      ).rejects.toMatchObject({ code: ErrorCode.ResourceForbidden });
+    });
+
+    test('updates a record of any tenant without moving it, its relations in the tenant of the record', async () => {
+      db.setResult('Post', 'findFirst', {
+        id: 1,
+        title: 'First',
+        tenantId: 9,
+        tags: []
+      });
+      db.setResult('Post', 'update', { id: 1, title: 'Next', tenantId: 9 });
+      db.setResult('Tag', 'count', 1);
+
+      await runAs(owner(3), () =>
+        service.update(1, {
+          title: 'Next',
+          tenantId: 4,
+          tags: [4, { name: 'fresh' }]
+        })
+      );
+
+      expect(db.lastQuery('findFirst').args.where).toEqual({ id: 1 });
+      // The connected record is one of the tenant of the record, the created one belongs to it
+      expect(db.lastQuery('count')).toMatchObject({
+        model: 'Tag',
+        args: { where: { AND: [{ id: { in: [4] } }, { tenantId: 9 }] } }
+      });
+      const data = db.lastQuery('update').args.data;
+      expect(data.tenant).toBeUndefined();
+      expect(data.tags.connect).toEqual([{ id: 4 }]);
+      expect(data.tags.create).toEqual([
+        expect.objectContaining({
+          name: 'fresh',
+          tenant: { connect: { id: 9 } }
+        })
+      ]);
+    });
+
+    test('deletes a record of any tenant', async () => {
+      db.setResult('Post', 'findFirst', { id: 1, title: 'First', tenantId: 9 });
+      db.setResult('Post', 'delete', { id: 1, title: 'First', tenantId: 9 });
+
+      await runAs(owner(null), () => service.delete(1));
+
+      expect(db.lastQuery('findFirst').args.where).toEqual({ id: 1 });
+    });
+
+    test('receives the events of every tenant', async () => {
+      await runAs(owner(null), async () => {
+        await expect(
+          service.checkEventAccess({
+            action: 'create',
+            current: { id: 1, title: 'First', tenantId: 9 }
+          } as any)
+        ).resolves.toBe(true);
+      });
     });
   });
 

@@ -25,6 +25,7 @@ import { injectService } from '@appweaver/core';
 import { createModel } from '../factory/create-model';
 import { createService } from '../factory/create-service';
 import {
+  AllTenantsAccess,
   CheckOAuth2UserFn,
   RegistrationDataFn,
   RegistrationFilesFn
@@ -251,8 +252,8 @@ export function createAuthModel<
 
 /**
  * Creates the resource service of an authenticatable user, hashing the password on create and update, along with the
- * callbacks preparing the data and files of a registered user. Once the types are generated, the model, create, and
- * update types are inferred from the model name.
+ * callbacks preparing the data and files of a registered user, and `allTenants`, the users reading every tenant with
+ * the tenancy on. Once the types are generated, the model, create, and update types are inferred from the model name.
  *
  * @param {ResourceServiceConfig} config - The service configuration with the model name, hooks, and registration
  * callbacks.
@@ -269,6 +270,7 @@ export function createAuthService<
     registrationData?: RegistrationDataFn<C>;
     registrationFiles?: RegistrationFilesFn;
     checkOAuth2User?: CheckOAuth2UserFn;
+    allTenants?: AllTenantsAccess<T>;
   }
 ): Ctor<IResourceService<T, T, C, U>> & ResourceMarks {
   // Capture original functions to invoke after new auth logic
