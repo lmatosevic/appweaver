@@ -101,7 +101,7 @@ describe('loader-util', () => {
 
       await expect(loading).rejects.toThrow(ModelLoadError);
       await expect(loading).rejects.toThrow(
-        'Cannot load the model files models/post.js, fix them first'
+        `Cannot load the model files ${path.join('models', 'post.js')}, fix them first`
       );
     });
   });
