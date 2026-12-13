@@ -243,12 +243,12 @@ describe('cache-service', () => {
         'route:42~tenant5:/a:inv'
       );
       expect(runAs(user, build, { tenantId: 3 })).toBe('route:42:/a:inv');
-      expect(runAs(user, build, { allTenants: true })).toBe(
+      expect(runAs(user, build, { allTenantsAccess: true })).toBe(
         'route:42~tenants:/a:inv'
       );
-      expect(runAs(user, build, { apiKey: { id: 7 }, allTenants: true })).toBe(
-        'route:42~key7~tenants:/a:inv'
-      );
+      expect(
+        runAs(user, build, { apiKey: { id: 7 }, allTenantsAccess: true })
+      ).toBe('route:42~key7~tenants:/a:inv');
     });
 
     test('hashes the request body', () => {

@@ -13,11 +13,11 @@ import {
   injectService,
   setAuthContext
 } from '@appweaver/core';
-import { hasAllTenants, tenancyConfig } from '@appweaver/data';
+import { hasAllTenantsAccess, tenancyConfig } from '@appweaver/data';
 
 /**
  * Makes an authenticated request act in the tenant its tenant header names (`tenancy.headerName`), with the tenancy
- * on: from there on it is the request of a user of that tenant. Only a user reading every tenant (`allTenants` of
+ * on: from there on it is the request of a user of that tenant. Only a user reading every tenant (`allTenantsAccess` of
  * `createAuthService`) names another tenant than their own.
  *
  * @param {FastifyRequest} request - The authenticated request.
@@ -31,7 +31,7 @@ export async function actInHeaderTenant(
     return;
   }
   // Asked here once for the request, before its response is looked up in the cache of the user
-  const allTenants = hasAllTenants();
+  const everyTenant = hasAllTenantsAccess();
 
   const header = request.headers[tenancyConfig.HEADER_NAME.toLowerCase()];
   const value = isArray(header) ? header[0] : header;
@@ -40,11 +40,11 @@ export async function actInHeaderTenant(
   }
 
   const tenantId = headerTenantId(value);
-  if (!allTenants && tenantId !== null && tenantId === currentTenantId()) {
+  if (!everyTenant && tenantId !== null && tenantId === currentTenantId()) {
     return;
   }
   if (
-    !allTenants ||
+    !everyTenant ||
     tenantId === null ||
     !(await injectService('Tenant').client.findUnique({
       where: { id: tenantId },

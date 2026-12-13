@@ -927,7 +927,7 @@ The records of the application belonging to tenants, of `@appweaver/data`, see
 | -------------------------- | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `TENANCY_ENABLED`          | boolean | `false`         | Enable the tenancy: the `Tenant` model, the `tenantId` column of the models of the application (unless a model sets `tenant: false`), and the requests reading and writing the records of the tenant of their user only. |
 | `TENANCY_SCOPE_BY_DEFAULT` | boolean | `true`          | Whether a model of the application belongs to a tenant unless it sets `tenant: false`. With `false` only the auth model and the models setting `tenant: true` do.                                                        |
-| `TENANCY_HEADER_NAME`      | string  | `'X-Tenant-Id'` | The request header naming the tenant a user reading every tenant (`allTenants` of `createAuthService`) acts in.                                                                                                          |
+| `TENANCY_HEADER_NAME`      | string  | `'X-Tenant-Id'` | The request header naming the tenant a user reading every tenant (`allTenantsAccess` of `createAuthService`) acts in.                                                                                                    |
 
 ### Job queue (QUEUE\_\*)
 

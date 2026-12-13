@@ -769,7 +769,7 @@ call running under the policies (a request, `runAs`):
 - **Updates and deletes**: only the records of the tenant, and the tenant of a record cannot be changed.
 - **A user without a tenant** (`tenantId` `null`) and an anonymous request see no record of a tenant model and cannot
   create one (`RESOURCE_FORBIDDEN`). Models with `tenant: false` are not affected.
-- **A user reading every tenant** ([`allTenants`](#users-of-every-tenant)) is the exception: no tenant restricts
+- **A user reading every tenant** ([`allTenantsAccess`](#users-of-every-tenant)) is the exception: no tenant restricts
   their reads, updates and deletes.
 - **Calls skipping the policies** (seeders, jobs, `runAsSystem`, `withoutPolicies`) are not restricted: they read
   every tenant and name the tenant of a record themselves. A create of them inside the request of a user still takes
@@ -780,8 +780,8 @@ The read models of a tenant model include `tenantId`, so the auth user carries i
 belongs to a tenant. The routes of a tenant model cannot use the `shared` cache scope (`CONFIGURATION_INVALID`), the
 `user` scope is fine. A custom route is not checked: one caching a response of its tenant in the `shared` scope names
 the tenant in its key (`cache: { scope: 'shared', key: () => `report:${currentTenantId()}` }`), and, with
-[`allTenants`](#users-of-every-tenant), keeps the response of every tenant apart
-(`hasAllTenants() ? 'all' : currentTenantId()`).
+[`allTenantsAccess`](#users-of-every-tenant), keeps the response of every tenant apart
+(`hasAllTenantsAccess() ? 'all' : currentTenantId()`).
 
 ### Naming the tenant
 
@@ -821,20 +821,20 @@ with `withoutPolicies(() => users.create({ email, password }))`: the record take
 
 ### Users of every tenant
 
-The operators and the support staff of the platform read every tenant with `allTenants` of `createAuthService`: the
+The operators and the support staff of the platform read every tenant with `allTenantsAccess` of `createAuthService`: the
 names of the roles granting it (any of them), or a function deciding for the user of each call. Nobody has it by
 default.
 
 ```ts
 export default createAuthService({
   modelName: 'User',
-  allTenants: ['SuperAdmin']
+  allTenantsAccess: ['SuperAdmin']
 });
 
 // Or a function, asked once per request (or `runAs`), inside it: only `true` grants the access
 export default createAuthService({
   modelName: 'User',
-  allTenants: (user) =>
+  allTenantsAccess: (user) =>
     hasRole(user, 'Support') &&
     user.email.endsWith('@mycompany.com') &&
     currentAuthType() === AuthType.Jwt // not with an API key
@@ -843,7 +843,7 @@ export default createAuthService({
 
 The function is synchronous, a promise grants nothing, and it reads the request with `currentAuthType()`,
 `currentAuthSource()`, `currentApiKey()` and `currentRequestScope()` (the `ip`) of `@appweaver/core`.
-`hasAllTenants()` of `@appweaver/data` tells the answer for the current call.
+`hasAllTenantsAccess()` of `@appweaver/data` tells the answer for the current call.
 
 | A user reading every tenant | Without the tenant header                                        | With `X-Tenant-Id: 5`       |
 | --------------------------- | ---------------------------------------------------------------- | --------------------------- |

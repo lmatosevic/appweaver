@@ -11,7 +11,7 @@ export type AuthContext = {
   /** The tenant the call acts in instead of the tenant of its user, i.e. the one the tenant header of a request names. */
   tenantId?: ResourceId | null;
   /** Whether the user reads every tenant, once {@link allTenantsAccess} has checked it for the call. */
-  allTenants?: boolean;
+  allTenantsAccess?: boolean;
 };
 
 const authStorage = new AsyncLocalStorage<AuthContext>();
@@ -53,11 +53,11 @@ export function allTenantsAccess(
   if (!store?.authUser || (store.tenantId ?? null) !== null) {
     return false;
   }
-  if (store.allTenants === undefined && check) {
+  if (store.allTenantsAccess === undefined && check) {
     // Anything but true refuses it, a pending promise too
-    store.allTenants = check(store.authUser) === true;
+    store.allTenantsAccess = check(store.authUser) === true;
   }
-  return store.allTenants === true;
+  return store.allTenantsAccess === true;
 }
 
 /**
@@ -161,7 +161,7 @@ export function setAuthContext(values: Partial<AuthContext>): void {
     // Another user is checked again
     Object.assign(
       store,
-      'authUser' in values ? { allTenants: undefined } : {},
+      'authUser' in values ? { allTenantsAccess: undefined } : {},
       values
     );
   }

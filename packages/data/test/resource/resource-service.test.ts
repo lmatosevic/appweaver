@@ -4075,7 +4075,10 @@ describe('resource-service tenancy', () => {
 
     beforeEach(() => {
       createModel({ name: 'User' });
-      createAuthService({ modelName: 'User', allTenants: ['Owner'] } as any);
+      createAuthService({
+        modelName: 'User',
+        allTenantsAccess: ['Owner']
+      } as any);
     });
 
     test('reads the records of every tenant', async () => {

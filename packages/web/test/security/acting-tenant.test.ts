@@ -1,7 +1,11 @@
 import { configOverrides, ErrorCode } from '@appweaver/common';
 import { currentTenantId, runAs } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
-import { createAuthService, createModel, hasAllTenants } from '@appweaver/data';
+import {
+  createAuthService,
+  createModel,
+  hasAllTenantsAccess
+} from '@appweaver/data';
 import { linkModels, resetContext } from '@appweaver/testing';
 import { actInHeaderTenant } from '../../security/acting-tenant';
 
@@ -20,7 +24,7 @@ describe('acting-tenant', () => {
   const act = (user: unknown, headers: Record<string, unknown> = {}) =>
     runAs(user as any, async () => {
       await actInHeaderTenant({ headers } as any);
-      return { tenantId: currentTenantId(), all: hasAllTenants() };
+      return { tenantId: currentTenantId(), all: hasAllTenantsAccess() };
     });
 
   const tenants = (id: Record<string, unknown> = {}) => {
@@ -37,7 +41,10 @@ describe('acting-tenant', () => {
     findUnique.mockReset().mockResolvedValue({ id: 5 });
 
     createModel({ name: 'User' });
-    createAuthService({ modelName: 'User', allTenants: ['Owner'] } as any);
+    createAuthService({
+      modelName: 'User',
+      allTenantsAccess: ['Owner']
+    } as any);
     tenants();
     context.resource.services.set('Tenant', { client: { findUnique } } as any);
   });

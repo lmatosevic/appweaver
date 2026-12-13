@@ -18,7 +18,7 @@ import {
 import { createModel } from '../../factory/create-model';
 import { createAuthService } from '../../security/create-auth-resources';
 import {
-  hasAllTenants,
+  hasAllTenantsAccess,
   hasTenant,
   hasTenantAccess,
   inRecordTenant,
@@ -44,9 +44,9 @@ const userOf = (tenantId: number | null, ...roles: string[]) =>
   }) as any;
 
 /** Declares the auth service, with the users reading every tenant. */
-const allTenants = (access?: unknown) => {
+const allTenantsAccess = (access?: unknown) => {
   createModel({ name: 'User' });
-  createAuthService({ modelName: 'User', allTenants: access } as any);
+  createAuthService({ modelName: 'User', allTenantsAccess: access } as any);
 };
 
 describe('tenant-scope', () => {
@@ -184,15 +184,15 @@ describe('tenant-scope', () => {
     });
   });
 
-  describe('hasAllTenants', () => {
+  describe('hasAllTenantsAccess', () => {
     test('grants the users with one of the roles', async () => {
-      allTenants(['Support', 'Owner']);
+      allTenantsAccess(['Support', 'Owner']);
 
       await runAs(userOf(3, 'Owner'), async () => {
-        expect(hasAllTenants()).toBe(true);
+        expect(hasAllTenantsAccess()).toBe(true);
       });
       await runAs(userOf(3, 'Admin'), async () => {
-        expect(hasAllTenants()).toBe(false);
+        expect(hasAllTenantsAccess()).toBe(false);
       });
     });
 
@@ -200,61 +200,61 @@ describe('tenant-scope', () => {
       const access = jest.fn((user: any) =>
         user.email.endsWith('@example.com')
       );
-      allTenants(access);
+      allTenantsAccess(access);
 
       await runAs(userOf(null), async () => {
-        expect(hasAllTenants()).toBe(true);
-        expect(hasAllTenants()).toBe(true);
+        expect(hasAllTenantsAccess()).toBe(true);
+        expect(hasAllTenantsAccess()).toBe(true);
       });
       await runAs({ ...userOf(null), email: 'user@other.com' }, async () => {
-        expect(hasAllTenants()).toBe(false);
+        expect(hasAllTenantsAccess()).toBe(false);
       });
 
       expect(access).toHaveBeenCalledTimes(2);
     });
 
     test('refuses a function answering anything but true', async () => {
-      allTenants(async () => true);
+      allTenantsAccess(async () => true);
 
       await runAs(userOf(3), async () => {
-        expect(hasAllTenants()).toBe(false);
+        expect(hasAllTenantsAccess()).toBe(false);
       });
     });
 
     test('grants no user without the option, nor with no role', async () => {
       await runAs(userOf(3, 'Owner'), async () => {
-        expect(hasAllTenants()).toBe(false);
+        expect(hasAllTenantsAccess()).toBe(false);
       });
 
-      allTenants([]);
+      allTenantsAccess([]);
       await runAs(userOf(3, 'Owner'), async () => {
-        expect(hasAllTenants()).toBe(false);
+        expect(hasAllTenantsAccess()).toBe(false);
       });
     });
 
     test('grants no call without a user, nor one acting in a tenant', async () => {
-      allTenants(() => true);
+      allTenantsAccess(() => true);
 
-      expect(hasAllTenants()).toBe(false);
+      expect(hasAllTenantsAccess()).toBe(false);
       await runAs(userOf(3), async () => {
         setAuthContext({ tenantId: 5 });
-        expect(hasAllTenants()).toBe(false);
+        expect(hasAllTenantsAccess()).toBe(false);
       });
     });
 
     test('grants no user while the tenancy is off', async () => {
-      allTenants(() => true);
+      allTenantsAccess(() => true);
       configOverrides.TENANCY_ENABLED = false;
 
       await runAs(userOf(3), async () => {
-        expect(hasAllTenants()).toBe(false);
+        expect(hasAllTenantsAccess()).toBe(false);
       });
     });
   });
 
   describe('tenantRestriction', () => {
     test('restricts no read of a user reading every tenant', async () => {
-      allTenants(['Owner']);
+      allTenantsAccess(['Owner']);
 
       await runAs(userOf(3, 'Owner'), async () => {
         expect(tenantRestriction('Post')).toBeUndefined();
@@ -263,7 +263,7 @@ describe('tenant-scope', () => {
     });
 
     test('restricts the reads to the tenant a user reading every tenant acts in', async () => {
-      allTenants(['Owner']);
+      allTenantsAccess(['Owner']);
 
       await runAs(userOf(null, 'Owner'), async () => {
         setAuthContext({ tenantId: 5 });
@@ -442,7 +442,7 @@ describe('tenant-scope', () => {
     });
 
     test('grants a user reading every tenant everything but a create without a tenant', async () => {
-      allTenants(['Owner']);
+      allTenantsAccess(['Owner']);
 
       await runAs(userOf(null, 'Owner'), async () => {
         expect(hasTenantAccess('Post', 'find')).toBe(true);
@@ -457,10 +457,13 @@ describe('tenant-scope', () => {
   });
 
   describe('inRecordTenant', () => {
-    const tenant = () => ({ id: currentTenantId(), all: hasAllTenants() });
+    const tenant = () => ({
+      id: currentTenantId(),
+      all: hasAllTenantsAccess()
+    });
 
     test('runs the checks of a user reading every tenant in the tenant of the record', async () => {
-      allTenants(['Owner']);
+      allTenantsAccess(['Owner']);
 
       await runAs(userOf(3, 'Owner'), async () => {
         expect(inRecordTenant('Post', { tenantId: 9 }, tenant)).toEqual({
@@ -472,12 +475,12 @@ describe('tenant-scope', () => {
           id: 3,
           all: false
         });
-        expect(hasAllTenants()).toBe(true);
+        expect(hasAllTenantsAccess()).toBe(true);
       });
     });
 
     test('runs them as they are for a record or a call without a tenant', async () => {
-      allTenants(['Owner']);
+      allTenantsAccess(['Owner']);
 
       await runAs(userOf(null, 'Owner'), async () => {
         expect(inRecordTenant('Post', { tenantId: null }, tenant)).toEqual({
@@ -492,7 +495,7 @@ describe('tenant-scope', () => {
     });
 
     test('runs them as they are for another user and another model', async () => {
-      allTenants(['Owner']);
+      allTenantsAccess(['Owner']);
 
       await runAs(userOf(3), async () => {
         expect(inRecordTenant('Post', { tenantId: 9 }, tenant).id).toBe(3);

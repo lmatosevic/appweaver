@@ -53,7 +53,10 @@ describe('tenant policy', () => {
     const { createAuthService } =
       await import('../../../../security/create-auth-resources');
     createModel({ name: 'User' });
-    createAuthService({ modelName: 'User', allTenants: () => true } as any);
+    createAuthService({
+      modelName: 'User',
+      allTenantsAccess: () => true
+    } as any);
 
     expect(await restrictionsOf(policy, user)).toEqual({});
     expect(await restrictionsOf(policy, user, { tenantId: 5 })).toEqual({

@@ -101,31 +101,30 @@ export function isTenantScoped(modelName: string): boolean {
 }
 
 /**
- * Checks whether the user of the current call reads the records of every tenant, as `allTenants` of
+ * Checks whether the user of the current call reads the records of every tenant, as `allTenantsAccess` of
  * `createAuthService` tells: a user with one of its roles, or one its function grants it, asked once per call. Never
  * while the call acts in a tenant (the tenant header of a request), where the user is one of that tenant, nor for a
  * call without a user.
  *
  * @return {boolean} True for a user reading every tenant.
  */
-export function hasAllTenants(): boolean {
+export function hasAllTenantsAccess(): boolean {
   return (
     tenancyConfig.ENABLED &&
     allTenantsAccess((authUser) => {
-      const allTenants = allTenantsOption();
-      return isArray(allTenants)
-        ? hasRoles(authUser, allTenants)
-        : allTenants?.(authUser);
+      const access = allTenantsOption();
+      return isArray(access) ? hasRoles(authUser, access) : access?.(authUser);
     })
   );
 }
 
-/** The `allTenants` of the service of the auth model. */
+/** The `allTenantsAccess` of the service of the auth model. */
 function allTenantsOption(): AllTenantsAccess | undefined {
   for (const service of context.resource.services.values()) {
     if (isResourceAuthService(service)) {
-      return (service[CONFIG] as { allTenants?: AllTenantsAccess } | undefined)
-        ?.allTenants;
+      return (
+        service[CONFIG] as { allTenantsAccess?: AllTenantsAccess } | undefined
+      )?.allTenantsAccess;
     }
   }
 }
@@ -141,7 +140,7 @@ function allTenantsOption(): AllTenantsAccess | undefined {
 export function tenantRestriction(
   modelName: string
 ): Record<string, unknown> | undefined {
-  if (!isTenantScoped(modelName) || hasAllTenants()) {
+  if (!isTenantScoped(modelName) || hasAllTenantsAccess()) {
     return undefined;
   }
   return { tenantId: currentTenantId() ?? { in: [] } };
@@ -248,7 +247,7 @@ export function hasTenantAccess(
     !isTenantScoped(modelName) ||
     arePoliciesSkipped() ||
     currentTenantId() !== null ||
-    (action !== 'create' && hasAllTenants())
+    (action !== 'create' && hasAllTenantsAccess())
   );
 }
 
@@ -266,7 +265,7 @@ export function inRecordTenant<T>(
   record: { tenantId?: ResourceId | null } | undefined,
   fn: () => T
 ): T {
-  if (!isTenantScoped(modelName) || !hasAllTenants()) {
+  if (!isTenantScoped(modelName) || !hasAllTenantsAccess()) {
     return fn();
   }
   const tenantId = record ? record.tenantId : currentTenantId();
