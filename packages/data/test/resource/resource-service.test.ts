@@ -4066,6 +4066,32 @@ describe('resource-service tenancy', () => {
     });
   });
 
+  test("moves a record to another tenant, or to none, in the application's own call", async () => {
+    // The tenant relation is never read with the record
+    db.setResult('Post', 'findFirst', { id: 1, title: 'First', tenantId: 3 });
+    db.setResult('Post', 'update', { id: 1, title: 'First', tenantId: 5 });
+
+    await runAsSystem(() => service.update(1, { tenantId: 5 }));
+    expect(db.lastQuery('update').args.data).toEqual({
+      tenant: { connect: { id: 5 } }
+    });
+
+    await runAs(userOf(3), () =>
+      withoutPolicies(() => service.update(1, { tenant: { id: 5 } }))
+    );
+    expect(db.lastQuery('update').args.data).toEqual({
+      tenant: { connect: { id: 5 } }
+    });
+
+    await runAsSystem(() => service.update(1, { tenantId: null }));
+    expect(db.lastQuery('update').args.data).toEqual({
+      tenant: { disconnect: true }
+    });
+
+    await runAsSystem(() => service.update(1, { title: 'Next' }));
+    expect(db.lastQuery('update').args.data).toEqual({ title: 'Next' });
+  });
+
   test('creates for the tenant of the user with internal access', async () => {
     db.setResult('Post', 'create', { id: 1, title: 'First', tenantId: 3 });
 

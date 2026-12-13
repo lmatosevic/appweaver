@@ -92,6 +92,7 @@ import { isTruncatedTextSearch } from '../search/full-text-service';
 import { callModel, currentView, runInView, viewPolicy } from './view-scope';
 import {
   hasTenantAccess,
+  isTenantScoped,
   tenantRelationAction,
   tenantRestriction,
   tenantWriteData
@@ -1098,9 +1099,7 @@ export abstract class ResourceService<
             assertVersion(this._client.name, id, current, options.ifMatch);
           }
 
-          const setRelations = mapRelationActions(
-            this._client.name,
-            'update',
+          const setRelations = this.updateRelationActions(
             sanitizedData,
             current
           );
@@ -1655,6 +1654,31 @@ export abstract class ResourceService<
       ...(await this.writeRestrictions(action, data)),
       ...tenant
     };
+  }
+
+  /**
+   * Maps the relation actions of an update, the tenant included: its relation
+   * is never read with the record, so `mapRelationActions` maps no action for
+   * it.
+   *
+   * @internal
+   */
+  private updateRelationActions(
+    data: Record<string, any>,
+    current: Record<string, any>
+  ): RelationActions {
+    const actions = mapRelationActions(
+      this._client.name,
+      'update',
+      data,
+      current
+    );
+    return actions.tenant === undefined && isTenantScoped(this._client.name)
+      ? tenantRelationAction(this._client.name, {
+          ...actions,
+          tenant: data.tenant
+        })
+      : actions;
   }
 
   /**

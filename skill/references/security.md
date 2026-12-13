@@ -779,15 +779,22 @@ await injectService('User').create({
   tenantId: acme.id
 });
 
-// Signing up creates the tenant of the new user
+// Signing up creates the tenant of the new user: the sign-up is an anonymous request, which creates no tenant itself
 export default createAuthService({
   modelName: 'User',
   registrationData: async (source, email, password) => {
-    const tenant = await injectService('Tenant').create({ name: email });
+    const tenant = await withoutPolicies(() =>
+      injectService('Tenant').create({ name: email })
+    );
     return { email, password, tenantId: tenant.id };
   }
 });
+
+// Moving a record to another tenant
+await withoutPolicies(() => injectService('User').update(user.id, { tenantId: acme.id }));
 ```
+
+A user moved to another tenant reads it from their next request on, with the tokens they have.
 
 Inviting a user into the tenant of the caller is a custom route that, after its own role check, creates the user
 with `withoutPolicies(() => users.create({ email, password }))`: the record takes the tenant of the caller.
@@ -805,7 +812,8 @@ without it.
 
 The `tenantId` column is nullable, so the migration applies to tables with rows, and those rows belong to no tenant:
 no user sees them until a SQL migration or a script assigns them (`UPDATE "Post" SET "tenantId" = ...`), the users
-first.
+first. A user assigned by SQL while the application runs keeps reading as before until their cached auth user expires
+(`security.cacheTtl`, 5 minutes); `injectService('User').update(id, { tenantId })` applies at once.
 
 ### Limits
 
