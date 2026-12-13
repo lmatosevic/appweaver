@@ -8,13 +8,16 @@ import { isBunProcess, runProcess } from '../utils';
  * @param {boolean} [force=false] - Whether to forcibly update the packages, overriding any potential constraints.
  * @param {boolean} [quiet=true] - Whether to suppress output logs during the update process.
  * @param {string} [cwd] - The directory of the project, by default the working directory.
+ * @param {boolean} [major=false] - Whether every Appweaver package moves to a later major version, which npm refuses
+ * since the installed ones require each other at the old one.
  * @return {Promise<number>} A promise that resolves with the exit code of the package manager.
  */
 export async function upgradePackages(
   packages: Record<string, string>,
   force: boolean = false,
   quiet: boolean = true,
-  cwd: string = process.cwd()
+  cwd: string = process.cwd(),
+  major: boolean = false
 ): Promise<number> {
   const packagesWithVersion = Object.entries(packages).map(
     ([name, version]) => `${name}@${version}`
@@ -23,7 +26,7 @@ export async function upgradePackages(
   if (isBunRuntime()) {
     return upgradeBunPackages(packagesWithVersion, quiet, cwd);
   } else {
-    return upgradeNodePackages(packagesWithVersion, force, quiet, cwd);
+    return upgradeNodePackages(packagesWithVersion, force, quiet, cwd, major);
   }
 }
 
@@ -43,20 +46,35 @@ export function isBunRuntime(): boolean {
  * @param {boolean} force - A flag indicating whether to force the update by ignoring peer dependencies.
  * @param {boolean} quiet - A flag indicating whether to suppress output during the update process.
  * @param {string} cwd - The directory of the project.
+ * @param {boolean} major - Whether to install without the peer dependencies of the installed versions, then check the
+ * ones of the new versions.
  * @return {Promise<number>} A promise that resolves with the exit code of the npm process.
  */
 async function upgradeNodePackages(
   packages: string[],
   force: boolean,
   quiet: boolean,
-  cwd: string
+  cwd: string,
+  major: boolean
 ): Promise<number> {
   // npm keeps an installed package in the dependencies section it is already in
-  return runProcess(
+  const status = await runProcess(
     'npm',
-    ['install', ...packages, ...(force ? ['--legacy-peer-deps'] : [])],
+    ['install', ...packages, ...(force || major ? ['--legacy-peer-deps'] : [])],
     { quiet, cwd }
   );
+  if (status !== 0 || force || !major) {
+    return status;
+  }
+
+  // A plain install fails on a conflict of the new versions, and adds the peer dependencies the first one skipped
+  const checked = await runProcess('npm', ['install'], { quiet, cwd });
+  if (checked !== 0) {
+    console.error(
+      'The packages were upgraded, but npm refuses their peer dependencies. Run npm install to see the conflicts.'
+    );
+  }
+  return checked;
 }
 
 /**

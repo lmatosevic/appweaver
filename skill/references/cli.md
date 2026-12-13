@@ -131,7 +131,7 @@ check fails, so an agent or a CI step runs it first:
 | Check            | Fails or warns when                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------------- |
 | `runtime`        | Node is older than 24.7 (Bun passes)                                                                  |
-| `packages`       | an `@appweaver/*` package of `package.json` is not installed (fail), or they differ in version        |
+| `packages`       | a package is not installed (fail), the versions differ, or the replaced `@sinclair/typebox` is left   |
 | `env`            | the project has a `.env.example` but no `.env`                                                        |
 | `config`         | the application fails to load, or a config section is invalid (fail)                                  |
 | `generated`      | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file  |
@@ -751,8 +751,13 @@ weaver upgrade|up [options] [packages...]
 Upgrade the Appweaver packages. The companion packages installed in the project (Prisma and its adapters, TypeBox,
 TypeScript) are bumped along to the exact versions the target release is built with, read from the
 `scaffoldDependencies` of `@appweaver/cli` in the registry. The libraries of the drivers come with their `@appweaver/*`
-packages. Missing packages are never added and newer ones never downgraded. Run `weaver generate` afterward when Prisma
-is upgraded. The skill files are refreshed by `weaver skill sync` after the install.
+packages. Missing packages are never added and newer ones never downgraded, except `typebox`, added to a project that
+still has the `@sinclair/typebox` it replaces: change the imports, then uninstall the old package. Run `weaver generate`
+afterward when Prisma is upgraded. The skill files are refreshed by `weaver skill sync` after the install.
+
+An upgrade of every `@appweaver/*` package to a later major version needs no `--force`: npm installs them past the peer
+dependencies of the installed versions, then a plain `npm install` checks the ones of the new versions, failing the
+upgrade on a conflict.
 
 **Arguments:**
 

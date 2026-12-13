@@ -18,6 +18,7 @@ jest.mock('../../upgrade/upgrade-packages', () => ({
 
 import {
   fetchScaffoldDependencies,
+  isMajorUpgrade,
   loadInstalledVersion,
   resolveScaffoldUpdates,
   ScaffoldDependencies
@@ -168,6 +169,115 @@ describe('scaffold-dependencies', () => {
       );
 
       expect(updates).toEqual([]);
+    });
+  });
+
+  describe('replaced companions', () => {
+    const replacing: ScaffoldDependencies = {
+      companion: { typebox: '1.4.7' },
+      tooling: {}
+    };
+    const groups = { companion: true, tooling: false };
+
+    test('adds the companion replacing a package of the project', async () => {
+      // Installed as a dependency of the framework, not declared by the project
+      installModule('typebox', '1.4.7');
+
+      await expect(
+        resolveScaffoldUpdates(
+          replacing,
+          { '@sinclair/typebox': '0.34.49' },
+          groups
+        )
+      ).resolves.toEqual([{ name: 'typebox', from: 'none', to: '1.4.7' }]);
+    });
+
+    test('does not add a companion the project has', async () => {
+      await expect(
+        resolveScaffoldUpdates(
+          replacing,
+          { '@sinclair/typebox': '0.34.49', typebox: '1.4.7' },
+          groups
+        )
+      ).resolves.toEqual([]);
+    });
+
+    test('does not add a companion the release does not have or is told to skip', async () => {
+      const installed = { '@sinclair/typebox': '0.34.49' };
+
+      await expect(
+        resolveScaffoldUpdates(scaffold, installed, groups)
+      ).resolves.toEqual([]);
+      await expect(
+        resolveScaffoldUpdates(replacing, installed, {
+          companion: false,
+          tooling: true
+        })
+      ).resolves.toEqual([]);
+    });
+  });
+
+  describe('isMajorUpgrade', () => {
+    const installed = {
+      '@appweaver/core': '3.3.0',
+      '@appweaver/cli': '^3.3.0',
+      prisma: '7.9.1'
+    };
+    const packages = ['@appweaver/core', '@appweaver/cli'];
+
+    test.each([
+      ['4.0.0', true],
+      ['4', true],
+      ['3.5.0', false],
+      ['2.10.1', false]
+    ])('compares the major of the version %s', async (version, expected) => {
+      await expect(isMajorUpgrade(packages, installed, version)).resolves.toBe(
+        expected
+      );
+      expect(runProcessOutput).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['4.1.0', true],
+      ['3.5.0', false]
+    ])('resolves a dist-tag to %s', async (version, expected) => {
+      runProcessOutput.mockResolvedValue({
+        code: 0,
+        stdout: JSON.stringify(version)
+      });
+
+      await expect(isMajorUpgrade(packages, installed, 'latest')).resolves.toBe(
+        expected
+      );
+      expect(runProcessOutput).toHaveBeenCalledWith('npm', [
+        'view',
+        '@appweaver/cli@latest',
+        'version',
+        '--json'
+      ]);
+    });
+
+    test('compares with the version installed in node_modules', async () => {
+      installModule('@appweaver/core', '4.0.0');
+      installModule('@appweaver/cli', '4.0.0');
+
+      await expect(isMajorUpgrade(packages, installed, '4.1.0')).resolves.toBe(
+        false
+      );
+    });
+
+    test('is false when a package of the project is left out', async () => {
+      await expect(
+        isMajorUpgrade(['@appweaver/core'], installed, '4.0.0')
+      ).resolves.toBe(false);
+    });
+
+    test('is false when the dist-tag cannot be resolved', async () => {
+      runProcessOutput.mockRejectedValue(new Error('offline'));
+
+      await expect(isMajorUpgrade(packages, installed, 'latest')).resolves.toBe(
+        false
+      );
     });
   });
 

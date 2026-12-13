@@ -110,6 +110,26 @@ describe('doctor-checks', () => {
       });
     });
 
+    test('warns of a package the framework replaced', () => {
+      write(
+        'package.json',
+        JSON.stringify({
+          dependencies: {
+            '@appweaver/core': '^3.0.0',
+            '@sinclair/typebox': '0.34.49'
+          }
+        })
+      );
+      installed('@appweaver/core', '3.0.0');
+
+      const result = checkPackages(dir);
+      expect(result.status).toBe('warn');
+      expect(result.message).toBe(
+        'Replaced packages: @sinclair/typebox by typebox'
+      );
+      expect(result.hint).toContain('Install typebox');
+    });
+
     test('passes a project without the packages', () => {
       write('package.json', JSON.stringify({}));
       expect(checkPackages(dir).message).toBe(
