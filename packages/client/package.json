@@ -28,6 +28,16 @@
         "default": "./cjs/angular/index.js"
       }
     },
+    "./react": {
+      "import": {
+        "types": "./esm/react/index.d.ts",
+        "default": "./esm/react/index.js"
+      },
+      "require": {
+        "types": "./cjs/react/index.d.ts",
+        "default": "./cjs/react/index.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -40,6 +50,8 @@
     "openapi",
     "typescript",
     "code-generation",
+    "react",
+    "tanstack-query",
     "rest-api"
   ],
   "repository": {
@@ -74,12 +86,23 @@
     "typescript": "5.9.3"
   },
   "devDependencies": {
+    "@tanstack/react-query": "5.108.7",
+    "@types/react": "19.3.4",
+    "react": "19.3.1",
     "rxjs": "7.8.2"
   },
   "peerDependencies": {
+    "@tanstack/react-query": "^5.89.0",
+    "react": "^18.0.0 || ^19.0.0",
     "rxjs": "^7.8.0"
   },
   "peerDependenciesMeta": {
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
     "rxjs": {
       "optional": true
     }

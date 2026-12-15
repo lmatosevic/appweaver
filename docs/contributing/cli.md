@@ -619,7 +619,7 @@ weaver-client generate <schema-path> [options]
 | `-o, --output-path <path>` | Output path of the client and its types, written into one file                               | `./generated/client.ts`   |
 | `--types-path <path>`      | Output path of the types, written into a file of their own the client imports                | same as `--output-path`   |
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
-| `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
+| `--framework <framework>`  | Framework for the generated client class (`fetch`, `angular` or `react`)                     | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
 | `--no-comments`            | Generate the types without the descriptions and the constraints of the schema as doc comments | with comments             |
 
@@ -698,5 +698,27 @@ operation reading the raw response itself (`export`, the downloads of `FilesClie
 `rawResponses` to resolve it. `RawModuleClient<Client, Interface>` types the view by the operations of the interface of
 the client, never by its keys, which would hold `raw` itself. `AngularClient` wraps the view as it wraps the client, so
 its operations return observables.
+
+The `react` framework generates the fetch client, and the bindings `createReactClient` of `@appweaver/client/react`
+(`clients/react-client.ts`) creates for it: `ClientProvider`, `useClient`, `useApi` and `createApi`. `createQueryApi`
+maps every own property of a client: a module client (a `BaseModule` with a `raw`, so not the realtime client) into
+its operations, read from the prototypes of its class, and a function (a custom route) into one operation. An operation
+named in `QUERY_OPERATIONS` of `constants.ts` is a query, as is a custom route the generator lists in `customQueries`
+(the `GET` ones); every other one is a mutation. A new reading operation of a module client is added to
+`QUERY_OPERATIONS`. The types (`QueryApi`, `ModuleApi`) map the same operations, so an operation a client omits is
+omitted there too.
+
+- **Keys**: the `keyPrefix`, the name of the property, the name of the operation, then the arguments of the call without
+  the trailing `undefined` ones. An infinite query has `'infinite'` before its arguments, since its cache holds pages.
+- **Cancellation**: the request options are not at the same position in every operation (`querySeries(id, query?,
+  options?)`), so the query calls the operation on `BaseModule.withSignal(signal)`, a view of the module client
+  (`Object.create`, as `raw`) whose requests carry the signal unless their options have one. A custom route takes its
+  options first, which the signal is added to.
+- **Invalidation**: the `onSuccess` of `mutationOptions` invalidates the path key of the module client through the
+  `client` of the mutation context (TanStack Query 5.89, the minimum of the peer range), not awaited, then calls the
+  `onSuccess` it was given. The downloads (`export`, `public`, `protected`) and the custom routes invalidate nothing.
+- **Dependencies**: `react` and `@tanstack/react-query` are optional peers, imported by `clients/react-client.ts` only,
+  which the main entry never exports. The context is created by the first component using it, not by
+  `createReactClient`, so a module evaluated on the server can import the generated bindings for `createApi`.
 
 ---

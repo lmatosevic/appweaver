@@ -11,12 +11,13 @@ distinct parts:
 ## Module formats (ESM & CommonJS)
 
 The package ships **both** an ESM and a CommonJS build, selected automatically via the `exports` map — no configuration
-needed. Both import styles work for the main entry and the `/angular` subpath:
+needed. Both import styles work for the main entry and the `/angular` and `/react` subpaths:
 
 ```ts
 // ESM (tree-shakable — preferred for bundlers like Angular/Vite/webpack prod builds)
 import { FetchClient, ClientError } from '@appweaver/client';
 import { AngularClient } from '@appweaver/client/angular';
+import { createReactClient } from '@appweaver/client/react';
 
 // CommonJS (e.g. plain Node scripts without a build step)
 const { FetchClient, ClientError } = require('@appweaver/client');
@@ -62,7 +63,7 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 | `-o, --output-path <path>` | Output path of the client and its types, written into one file                                | `./generated/client.ts`   |
 | `--types-path <path>`      | Output path of the types, written into a file of their own the client imports                 | same as `--output-path`   |
 | `--client-name <name>`     | Custom name for the generated client class                                                    | derived from schema title |
-| `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                               | `fetch`                   |
+| `--framework <framework>`  | Framework for the generated client class (`fetch`, `angular` or `react`)                      | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                                | typed                     |
 | `--no-comments`            | Generate the types without the descriptions and the constraints of the schema as doc comments | with comments             |
 
@@ -352,6 +353,158 @@ client.user.find(123).subscribe({
 the main `@appweaver/client` entry point. This keeps `rxjs` completely out of the module graph (runtime and types) for
 `FetchClient` users. `rxjs` is an **optional peer dependency**: Angular projects already have it installed, while
 fetch-only projects do not need it at all.
+
+### React client (`--framework react`)
+
+Passing `--framework react` generates the same `FetchClient` class and `createClient` as `fetch`, plus the bindings of
+the client for [TanStack Query](https://tanstack.com/query) v5: a provider, two hooks, and the factories of the options
+`useQuery`, `useInfiniteQuery` and `useMutation` take, typed by the operations of the client.
+
+```ts
+// Generated, at the end of the client
+export const customQueries = ['getApiStats'] as const;
+
+export const { ClientProvider, useClient, useApi, createApi } =
+  createReactClient(createClient, { queries: customQueries });
+```
+
+`react` (18 or 19) and `@tanstack/react-query` (5.89 or newer) are **optional peer dependencies**, used by the
+`@appweaver/client/react` subpath only:
+
+```sh
+npm install @appweaver/client @tanstack/react-query
+```
+
+Render the `ClientProvider` inside the `QueryClientProvider`, with the `config` of the client it creates (read once, on
+the first render) or with a `client` created elsewhere:
+
+```tsx
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ClientProvider } from './generated/client';
+
+const queryClient = new QueryClient();
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ClientProvider config={{ baseUrl: 'http://localhost:3000', auth: { jwt: getToken } }}>
+        <Posts />
+      </ClientProvider>
+    </QueryClientProvider>
+  );
+}
+```
+
+`useApi()` returns the operations of every module client and every custom route under the names of the client
+(`api.post.find`, `api.auth.me`, `api.getApiStats`). `useClient()` returns the client itself, for a call outside a
+query (`useClient().realtime`, `useClient().files.public(name)`).
+
+- **Reading operations** offer `queryOptions(...args)`, `queryKey(...args)` and `pathKey()`: the `find`, `query`,
+  `aggregate`, `fileVersions`, `querySeries` and `queryManySeries` of a resource, `auth.me`, `twoFactor.listMethods`,
+  `twoFactor.listDevices`, `health.check`, `health.ready`, and the `GET` custom routes (`customQueries`).
+- **The `query` of a resource** offers `infiniteQueryOptions(...args)` and `infiniteQueryKey(...args)` too.
+- **Every other operation and custom route** offers `mutationOptions(options?)` and `mutationKey()`.
+- **A module client** (`api.post`) offers `pathKey()`, the key of all of its queries.
+
+**Queries.** `queryOptions` takes the arguments of the operation and returns the options of its query, for `useQuery`,
+`useSuspenseQuery`, `useQueries` and the methods of the `QueryClient`. Spread them to add options. The request of a
+query is aborted with it (when its component unmounts, or its key changes).
+
+```tsx
+import { useQuery } from '@tanstack/react-query';
+import { isApiError, ErrorCode, useApi } from './generated/client';
+
+function Post({ id }: { id: number }) {
+  const api = useApi();
+  const post = useQuery(api.post.find.queryOptions(id)); // post.data: Post | undefined
+  const titles = useQuery({
+    ...api.post.query.queryOptions({ filter: { published: true }, size: 20 }),
+    select: (page) => page.items.map((item) => item.title),
+    staleTime: 60_000
+  });
+
+  // The error of a query is an `Error`: a `ClientError` for an error response, anything else for a network failure
+  if (isApiError(post.error) && post.error.is(ErrorCode.ResourceNotFound)) {
+    return <p>Not found</p>;
+  }
+  return <h1>{post.data?.title}</h1>;
+}
+```
+
+A key is the name of the module client, the name of the operation and the arguments of the call
+(`['post', 'find', 1]`), so a `pathKey()` matches every query below it. `queryKey(...args)` types the data of the cache:
+
+```ts
+const queryClient = useQueryClient();
+const cached = queryClient.getQueryData(api.post.find.queryKey(1)); // Post | undefined
+queryClient.invalidateQueries({ queryKey: api.post.pathKey() }); // every query of the posts
+queryClient.invalidateQueries({ queryKey: api.post.query.pathKey() }); // their lists only
+```
+
+**Infinite queries.** The `query` of a resource pages by cursor: every page after the first one is requested with the
+`nextCursor` (or the `prevCursor`) of the page before it.
+
+```tsx
+const posts = useInfiniteQuery(
+  api.post.query.infiniteQueryOptions({ sort: '-createdAt', size: 20 })
+);
+const items = posts.data?.pages.flatMap((page) => page.items) ?? [];
+// posts.fetchNextPage(), posts.hasNextPage
+```
+
+**Mutations.** The variables of a mutation are the arguments of its operation, as an array, none for an operation
+without required arguments. Once it succeeds, a mutation of a module client invalidates the queries of that module
+client (`api.post.create` every query of `api.post`, `api.auth.login` the `api.auth.me`), without waiting for them. A
+custom route and a download (`export`, `files.public`, `files.protected`) invalidate nothing by default.
+
+```tsx
+const create = useMutation(api.post.create.mutationOptions());
+create.mutate([{ title: 'Hello' }]);
+
+const update = useMutation(
+  api.post.update.mutationOptions({
+    onSuccess: (post) => toast(`Saved ${post.title}`)
+  })
+);
+update.mutate([{ id: 1, title: 'Updated' }]);
+
+const logout = useMutation(api.auth.logout.mutationOptions());
+logout.mutate();
+
+// Other queries instead, or none
+api.publishPosts.mutationOptions({ invalidate: [api.post.pathKey()] });
+api.post.create.mutationOptions({ invalidate: false });
+```
+
+Pass the callbacks (`onSuccess`, `onError`, `onMutate`, ...) and the other options of `useMutation` to
+`mutationOptions`, never by spreading them over its result: a spread `onSuccess` replaces the one invalidating the
+queries.
+
+**Outside the components.** `createApi(client)` returns the same factories for a client, in a route loader or for
+prefetching on the server. It returns the same object for the same client.
+
+```ts
+const client = createClient({ baseUrl });
+const api = createApi(client);
+await queryClient.prefetchQuery(api.post.find.queryOptions(id));
+```
+
+In a framework with React Server Components, the `ClientProvider` and the hooks belong to a client module
+(`'use client'`).
+
+**Several APIs.** The keys of two clients sharing a `QueryClient` are kept apart with a `keyPrefix`, in bindings created
+beside the generated ones (`['cms', 'post', 'find', 1]`):
+
+```ts
+import { createReactClient } from '@appweaver/client/react';
+import { createClient, customQueries } from './generated/client';
+
+export const { ClientProvider, useClient, useApi, createApi } =
+  createReactClient(createClient, { queries: customQueries, keyPrefix: 'cms' });
+```
+
+`createQueryApi(client, { queries, keyPrefix })` of `@appweaver/client/react` creates the factories for any client
+extending `FetchClient`, without the provider and the hooks.
 
 ---
 

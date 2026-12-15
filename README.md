@@ -403,6 +403,15 @@ const avatarData = await avatarFile.base64();
 await client.user.delete(user.id);
 ```
 
+`--framework angular` generates the client for Angular's `HttpClient`, returning observables, and `--framework react`
+adds the provider, the hooks and the typed query and mutation options of the client for TanStack Query:
+
+```tsx
+const api = useApi();
+const user = useQuery(api.user.find.queryOptions(id));
+const create = useMutation(api.user.create.mutationOptions());
+```
+
 ### `@appweaver/create` (`create-appweaver`)
 
 Project scaffolding tool. Generates a complete Appweaver application from a template with support for Node and Bun

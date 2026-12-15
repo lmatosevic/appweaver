@@ -4,6 +4,7 @@ import * as ts from 'typescript';
 import { compileFunction } from 'vm';
 import * as clientLibrary from '../../index';
 import * as angularLibrary from '../../angular';
+import * as reactLibrary from '../../react';
 import { ClientError } from '../../errors';
 import { generateClient } from '../../generators/generate-client';
 import {
@@ -460,6 +461,80 @@ describe('generate-client', () => {
         await expect(rxjs.firstValueFrom(client.post.find(123))).rejects.toBe(
           networkError
         );
+      });
+    });
+
+    describe('React bindings', () => {
+      /** Compiles the generated React client and returns its exports. */
+      const compileReactClient = async () => {
+        const generated = await generateClient(
+          createOpenApiSchema(),
+          undefined,
+          'react',
+          undefined,
+          true
+        );
+        const { outputText } = ts.transpileModule(generated, {
+          compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2022
+          }
+        });
+        const modules: Record<string, unknown> = {
+          '@appweaver/client': clientLibrary,
+          '@appweaver/client/react': reactLibrary
+        };
+        const module = { exports: {} as any };
+        compileFunction(outputText, ['require', 'module', 'exports'])(
+          (name: string) => modules[name],
+          module,
+          module.exports
+        );
+        return module.exports;
+      };
+
+      test('generates a fetch client with the React bindings', async () => {
+        const generated = await generateClient(
+          createOpenApiSchema(),
+          undefined,
+          'react'
+        );
+
+        expect(generated).toContain(
+          `import { createReactClient } from '@appweaver/client/react';`
+        );
+        expect(generated).toContain(
+          'export class CMSAPIClient extends FetchClient<paths>'
+        );
+        expect(generated).toContain('export function createClient');
+        expect(generated).toContain(
+          `export const customQueries = ['info'] as const;`
+        );
+        expect(generated).toContain(
+          'export const { ClientProvider, useClient, useApi, createApi } = createReactClient(createClient, { queries: customQueries });'
+        );
+      });
+
+      test('leaves the bindings out of the fetch client', async () => {
+        const generated = await generateClient(createOpenApiSchema());
+
+        expect(generated).not.toContain('createReactClient');
+        expect(generated).not.toContain('customQueries');
+      });
+
+      test('makes queries of the GET custom routes and mutations of the others', async () => {
+        const { createClient, createApi, customQueries } =
+          await compileReactClient();
+
+        const api = createApi(createClient({ baseUrl: 'https://api.test' }));
+
+        expect(customQueries).toEqual(['info']);
+        expect(api.info.queryKey()).toEqual(['info']);
+        expect(api.postApiPublishPosts.mutationKey()).toEqual([
+          'postApiPublishPosts'
+        ]);
+        expect(api.post.find.queryKey(1)).toEqual(['post', 'find', 1]);
+        expect(api.auth.login.mutationKey()).toEqual(['auth', 'login']);
       });
     });
 
