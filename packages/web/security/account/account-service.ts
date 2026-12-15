@@ -247,7 +247,7 @@ export class AccountService {
    *
    * @param {string} email - The email address of the user requesting a password reset.
    * @param {string} [redirectToUrl] - The URL to be appended with a token for the password reset link. Without it,
-   * the link leads to the password reset page of `security.pages`.
+   * the link leads to the password reset page of `security.pages`, in the locale of the email.
    * @param {string} [locale] - The locale of the email, rendered from the `emails/password-reset` templates. Defaults
    * to the `LOCALE_DEFAULT` config.
    * @return {Promise<string>} A promise that resolves to a confirmation message, also when no user with a password
@@ -272,8 +272,10 @@ export class AccountService {
     }
 
     this.checkRedirectUrl(redirectToUrl, resetPasswordOffered());
+    // The page of the link is in the locale of its email
     const resetUrl =
-      redirectToUrl ?? `${appOrigin()}${authPagePath('reset-password')}`;
+      redirectToUrl ??
+      `${appOrigin()}${authPagePath('reset-password')}${locale ? `?locale=${encodeURIComponent(locale)}` : ''}`;
 
     const authUser = await this._authService.findByUsername(email);
     if (!authUser || !authUser.enabled || !authUser.passwordHash) {

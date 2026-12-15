@@ -38,7 +38,7 @@ import {
   sameBrowser,
   verifyPageCaptcha
 } from './page-security';
-import { appOrigin, authPagePath } from './page-util';
+import { appOrigin, authPagePath, authPageUrl } from './page-util';
 
 const logger = createLogger('security');
 
@@ -213,19 +213,20 @@ export async function startSignIn(
       pending,
       oauth2Config.STATE_TTL
     );
-    callbackUrl = `${appOrigin()}${authPagePath('sign-in/callback')}?request=${encodeURIComponent(token)}`;
+    const callback = authPageUrl('sign-in/callback', request);
+    callbackUrl = `${appOrigin()}${callback}${callback.includes('?') ? '&' : '?'}request=${encodeURIComponent(token)}`;
   }
   const captcha = authRouteCaptcha(CaptchaAuthRoute.Login);
   const form = password
     ? {
-        action: authPagePath('sign-in'),
+        action: authPageUrl('sign-in', request),
         state: await store.generateOneTimeToken(
           OneTimeTokenPurpose.AuthPageForm,
           { ...pending, step: 'login' } satisfies SignInState,
           oauth2Config.STATE_TTL
         ),
         ...(resetPasswordOffered()
-          ? { forgotPasswordUrl: authPagePath('forgot-password') }
+          ? { forgotPasswordUrl: authPageUrl('forgot-password', request) }
           : {})
       }
     : {};
@@ -631,7 +632,7 @@ async function sendStep(
     state,
     oauth2Config.STATE_TTL
   );
-  const action = authPagePath('sign-in');
+  const action = authPageUrl('sign-in', reply.request);
   if (state.step === 'password') {
     return sendAuthPage(
       reply,

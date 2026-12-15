@@ -76,8 +76,12 @@ export function createPageClient(inject: InjectPageRequest): PageTestClient {
     }
     return response;
   };
+  // The characters a template engine escapes in a URL
   const attribute = (page: PageResponse, pattern: RegExp) =>
-    pattern.exec(page.body)?.[1].replaceAll('&amp;', '&');
+    pattern
+      .exec(page.body)?.[1]
+      .replaceAll('&#x3D;', '=')
+      .replaceAll('&amp;', '&');
   const stateOf = (page: PageResponse) =>
     attribute(page, /name="state" value="([^"]*)"/);
   const post: PageTestClient['post'] = (url, fields, headers) =>

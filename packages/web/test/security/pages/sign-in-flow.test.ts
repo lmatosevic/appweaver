@@ -168,6 +168,54 @@ describe('sign-in-flow', () => {
       expect(page.body).not.toContain('name="password"');
     });
 
+    test('keeps the locale of the query through the steps of a sign-in', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+      define({} as never, EmailService);
+      await start({ password: true });
+      inject(LocaleService).addTranslations('de', {
+        auth: {
+          signIn: { title: 'Anmelden', invalid: 'Ungültig' },
+          twoFactor: { title: 'Zwei Faktoren' }
+        }
+      });
+      const english = { 'accept-language': 'en' };
+
+      const page = await browser.get('/start?locale=de', english);
+      expect(page.body).toContain('<h1>Anmelden</h1>');
+      expect(page.body).toContain('action="/auth/sign-in?locale=de"');
+      expect(page.body).toContain('href="/auth/forgot-password?locale=de"');
+      expect(page.body).toContain(
+        encodeURIComponent(
+          'http://api.test/auth/sign-in/callback?locale=de&request='
+        )
+      );
+
+      services.authService.login.mockRejectedValueOnce(
+        new AuthError(ErrorCode.AuthInvalidCredentials, 'Invalid')
+      );
+      const wrong = await browser.submit(page, {}, english);
+      expect(wrong.body).toContain('Ungültig');
+      expect(wrong.body).toContain('action="/auth/sign-in?locale=de"');
+
+      services.authService.login.mockResolvedValueOnce(
+        tokensOf(AuthScope.TwoFactor)
+      );
+      const code = await browser.submit(wrong, {}, english);
+      expect(code.body).toContain('<h1>Zwei Faktoren</h1>');
+      expect(code.body).toContain('action="/auth/sign-in?locale=de"');
+      expect(services.twoFactorService.sendChallenge).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ locale: 'de' })
+      );
+
+      // An expired form too
+      const expired = await browser.submit(wrong, {}, english);
+      expect(expired.statusCode).toBe(400);
+      expect((await browser.get('/start?locale=nope', english)).body).toContain(
+        '<h1>Sign in</h1>'
+      );
+    });
+
     test('binds the page to the browser with a cookie, set once', async () => {
       await start();
 

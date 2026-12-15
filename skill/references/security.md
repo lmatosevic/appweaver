@@ -1135,7 +1135,7 @@ users of the MCP clients ([mcp.md](./mcp.md#oauth-sign-in-of-the-mcp-clients)), 
 
 | Method        | Path                     | Description                                                                              |
 | ------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
-| `GET`         | `/auth/sign-in`          | The sign-in page. Takes `redirectToUrl` and an optional `codeChallenge` (PKCE `S256`).   |
+| `GET`         | `/auth/sign-in`          | The sign-in page. Takes `redirectToUrl`, and optionally `codeChallenge` and `locale`.    |
 | `POST`        | `/auth/sign-in`          | The forms: the email and password, the password of an account to link, the 2FA code.     |
 | `GET`         | `/auth/sign-in/callback` | Where an OAuth2 provider of the page sends the user back.                                |
 | `GET`, `POST` | `/auth/forgot-password`  | Asks for the email address and sends the reset link, answering the same for any address. |
@@ -1157,7 +1157,8 @@ users of the MCP clients ([mcp.md](./mcp.md#oauth-sign-in-of-the-mcp-clients)), 
 
 1. The client redirects the browser to `/auth/sign-in?redirectToUrl=<its URL>&codeChallenge=<challenge>`, the
    challenge being the base64url SHA-256 of a random `codeVerifier` it keeps (RFC 7636). The `redirectToUrl` is checked
-   like the one of the OAuth2 login ([Redirect URL validation](#redirect-url-validation)).
+   like the one of the OAuth2 login ([Redirect URL validation](#redirect-url-validation)). `&locale=<locale>` shows
+   the pages in the language of the client rather than of the browser.
 2. The page offers a link per enabled OAuth2 provider (`security.pages.providers` picks them), signing in through
    `/auth/login/<provider>` like the API, and the email and password form (`security.pages.passwordEnabled`), counted
    with the logins of the API by `checkLoginRateLimit`. A user of a provider whose email is the one of an existing
@@ -1221,10 +1222,13 @@ Each page renders the `auth/<page>.html` template of the template engine when th
 its name). A project with the `web` and `templates` modules starts with the six templates and their
 `layouts/page.html` layout.
 
-The pages are localized like every template ([templates.md](./templates.md#localization)): the locale is the first
-language of `Accept-Language`, resolved along the fallbacks (`de-AT`, `de`, then `locale.default`), the templates
-read it as `@locale`, and a whole page can have a variant of its own (`auth/sign-in.de.html.hbs`). The emails the pages
-send, the 2FA code and the reset link, are in the same locale.
+The pages are localized like every template ([templates.md](./templates.md#localization)): the locale is the
+`locale` query of the page (`/auth/sign-in?redirectToUrl=...&locale=de`), otherwise the first language of
+`Accept-Language`, resolved along the fallbacks (`de-AT`, `de`, then `locale.default`). The templates read it as
+`@locale`, and a whole page can have a variant of its own (`auth/sign-in.de.html.hbs`). A client showing its own
+language picker passes `locale`: every page takes it (`/auth/forgot-password?locale=de` too), a value that is no locale
+tag is ignored, and the links and the `action` of the forms keep it, so every step of a sign-in stays in it. The emails
+the pages send, the 2FA code and the reset link, are in the same locale, and so is the page of the reset link.
 
 | Page              | Data                                                                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |

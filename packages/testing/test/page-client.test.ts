@@ -34,7 +34,7 @@ describe('page-client', () => {
       const inject = jest.fn().mockResolvedValue(page('done'));
       const browser = createPageClient(inject);
       const form = page(
-        '<form method="post" action="/auth/sign-in?a=1&amp;b=2"><input type="hidden" name="state" value="s1"></form>'
+        '<form method="post" action="/auth/sign-in?a&#x3D;1&amp;b=2"><input type="hidden" name="state" value="s1"></form>'
       );
 
       expect(browser.stateOf(form)).toBe('s1');

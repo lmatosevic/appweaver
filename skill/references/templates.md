@@ -228,7 +228,8 @@ and the fields its form posts are listed in [security.md](security.md#customizin
 {{/layouts/page.html}}
 ```
 
-A template keeps the `state` field and the `action` of its form, and writes `captcha` unescaped inside the form. The
+A template keeps the `state` field and the `action` of its form (which carries the `locale` the page was asked in),
+and writes `captcha` unescaped inside the form. The
 pages allow inline styles and the images and fonts of the application only: a stylesheet or a script of another origin
 needs a `security.pages.contentSecurityPolicy` allowing it.
 

@@ -293,6 +293,36 @@ describe('auth-page-routes', () => {
       );
     });
 
+    test('resets a password in the locale of the query, of the page and of its email', async () => {
+      await start();
+      const english = { 'accept-language': 'en' };
+
+      const signIn = await browser.get(`${signInUrl}&locale=de`, english);
+      expect(signIn.body).toContain('href="/auth/forgot-password?locale=de"');
+
+      const forgot = await browser.get('/auth/forgot-password?locale=de');
+      expect(forgot.body).toContain('action="/auth/forgot-password?locale=de"');
+      await browser.submit(forgot, { email: 'user@test.com' }, english);
+      expect(services.accountService.sendResetPassword).toHaveBeenCalledWith(
+        'user@test.com',
+        undefined,
+        'de'
+      );
+
+      const reset = await browser.get(
+        '/auth/reset-password?locale=de&token=reset-token'
+      );
+      expect(reset.body).toContain('action="/auth/reset-password?locale=de"');
+      await browser.submit(reset, {
+        password: 'New-password-1',
+        confirmPassword: 'New-password-1'
+      });
+      expect(services.accountService.resetPassword).toHaveBeenCalledWith(
+        'reset-token',
+        'New-password-1'
+      );
+    });
+
     test('asks again for passwords that differ or are weak, keeping the link', async () => {
       await start();
       const page = await browser.get('/auth/reset-password?token=reset-token');

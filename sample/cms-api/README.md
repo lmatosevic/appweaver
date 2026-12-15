@@ -142,7 +142,8 @@ sign-ins count against the same 12 per minute and IP address as `POST /auth/logi
 
 The same pages sign in the users of a web client (`security.pages`): it sends the browser to
 `http://localhost:5001/auth/sign-in?redirectToUrl=<its URL>&codeChallenge=<PKCE challenge>` and exchanges the `token`
-it gets back at `POST /auth/exchange-token` with its `codeVerifier`. They are the templates of
+it gets back at `POST /auth/exchange-token` with its `codeVerifier`. `&locale=de` shows the pages in German whatever
+the language of the browser. They are the templates of
 [`templates/auth/`](templates/auth), and [`test/e2e/auth-pages.test.ts`](test/e2e/auth-pages.test.ts) walks through
 the sign-in and the password reset. The password reset pages (`/auth/forgot-password`) need
 `SECURITY_RECAPTCHA_SITE_KEY`, since the sample enables reCAPTCHA.

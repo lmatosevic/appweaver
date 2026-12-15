@@ -522,6 +522,23 @@ describe('account-service', () => {
       );
     });
 
+    test('links the password reset page in the locale of the email', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+
+      await service.sendResetPassword('user@test.com', undefined, 'de-AT');
+      expect(lastEmail().data.link).toBe(
+        'http://api.test/auth/reset-password?locale=de-AT&token=ott'
+      );
+
+      // A redirect URL of the client is left as given
+      await service.sendResetPassword(
+        'user@test.com',
+        'https://app.test/reset',
+        'de-AT'
+      );
+      expect(lastEmail().data.link).toBe('https://app.test/reset?token=ott');
+    });
+
     test('requires a redirect URL while the pages cannot reset a password', async () => {
       configOverrides.SECURITY_PAGES_ENABLED = true;
       // The form of the page cannot render the bot check without its site key

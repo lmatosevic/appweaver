@@ -17,7 +17,7 @@ import { OneTimeTokenData } from '../../types/http-auth';
 import { Server } from '../../types/server';
 import { requestLocale, sendAuthPage, translate } from './auth-pages';
 import { browserId, verifyPageCaptcha } from './page-security';
-import { authPagePath } from './page-util';
+import { authPagePath, authPageUrl } from './page-util';
 import {
   pageRoute,
   registerFormParser,
@@ -53,7 +53,8 @@ type Fields = Record<string, string | undefined>;
  * Registers the pages of `security.pages`, in a scope parsing the bodies of their forms: the sign-in
  * (`GET <security.routePrefix>/sign-in?redirectToUrl=`), ending with a redirect to the given URL with a one-time
  * token the client exchanges at `/exchange-token`, and with the password reset and a mailer, the pages asking for
- * (`/forgot-password`) and setting (`/reset-password?token=`) a new password.
+ * (`/forgot-password`) and setting (`/reset-password?token=`) a new password. Each page takes a `locale` query,
+ * which its links and forms keep.
  *
  * @param {Server} server - The scope the pages are registered in.
  */
@@ -177,7 +178,7 @@ async function accountPage(
     reply,
     page,
     {
-      action: authPagePath(page),
+      action: authPageUrl(page, request),
       state: token,
       error: error && translate(error.key, locale, error.params)
     },

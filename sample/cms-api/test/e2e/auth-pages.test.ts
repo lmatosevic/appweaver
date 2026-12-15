@@ -14,7 +14,8 @@ type Page = Awaited<ReturnType<Application['server']['inject']>>;
 /**
  * Exercises the hosted authentication pages of `security.pages`, rendered by the templates of `templates/auth`: a
  * client application sends the browser to `/auth/sign-in`, gets it back with a one-time token and exchanges it with
- * its PKCE verifier, a user resets a forgotten password on the pages, and a German browser gets them in German.
+ * its PKCE verifier, a user resets a forgotten password on the pages, and a German browser, or a client asking for
+ * `locale=de`, gets them in German.
  */
 describe('Authentication pages', () => {
   const email = 'pages@example.com';
@@ -50,12 +51,18 @@ describe('Authentication pages', () => {
     };
     return {
       get: (url: string) => send('GET', url),
-      /** Sends the form of a page with its single-use state. */
+      /** Sends the form of a page with its single-use state, to its action as the template escapes it. */
       submit: (page: Page, fields: Record<string, string>) =>
-        send('POST', /<form[^>]* action="([^"]+)"/.exec(page.body)![1], {
-          state: /name="state" value="([^"]+)"/.exec(page.body)![1],
-          ...fields
-        })
+        send(
+          'POST',
+          /<form[^>]* action="([^"]+)"/
+            .exec(page.body)![1]
+            .replaceAll('&#x3D;', '='),
+          {
+            state: /name="state" value="([^"]+)"/.exec(page.body)![1],
+            ...fields
+          }
+        )
     };
   };
 
@@ -204,6 +211,34 @@ describe('Authentication pages', () => {
     expect(sendEmail.mock.calls.at(-1)[0].subject).toBe(
       'Anfrage zum Zurücksetzen des Passworts'
     );
+  });
+
+  test('renders the pages in the locale the client asks for, whatever the browser', async () => {
+    const client = browser('en-US');
+
+    const page = await client.get(
+      `/auth/sign-in?${new URLSearchParams({ redirectToUrl, locale: 'de' })}`
+    );
+    expect(page.body).toContain('<html lang="de">');
+    expect(page.body).toContain('<h1>Anmelden</h1>');
+    expect(page.body).toContain('action="/auth/sign-in?locale&#x3D;de"');
+    expect(page.body).toContain('href="/auth/forgot-password?locale&#x3D;de"');
+
+    // The next step stays in German
+    const wrong = await client.submit(page, { username: email, password: 'x' });
+    expect(wrong.body).toContain(
+      'Die E-Mail-Adresse oder das Passwort ist ungültig.'
+    );
+
+    const forgot = await client.get('/auth/forgot-password?locale=de');
+    await client.submit(forgot, { email });
+    const link = await emailedLink();
+    expect(link.searchParams.get('locale')).toBe('de');
+    expect(sendEmail.mock.calls.at(-1)[0].subject).toBe(
+      'Anfrage zum Zurücksetzen des Passworts'
+    );
+    const reset = await client.get(link.pathname + link.search);
+    expect(reset.body).toContain('<h1>Neues Passwort wählen</h1>');
   });
 
   test('resets a forgotten password on the pages', async () => {

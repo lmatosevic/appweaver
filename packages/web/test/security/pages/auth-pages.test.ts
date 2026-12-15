@@ -52,6 +52,17 @@ describe('auth-pages', () => {
       expect(requestLocale(request(''))).toBeUndefined();
       expect(requestLocale(request())).toBeUndefined();
     });
+
+    test('is the locale of the query before the one of the header', () => {
+      const request = (locale: string) =>
+        ({
+          headers: { 'accept-language': 'en-GB' },
+          query: { locale }
+        }) as unknown as FastifyRequest;
+
+      expect(requestLocale(request('de'))).toBe('de');
+      expect(requestLocale(request('not a locale'))).toBe('en-GB');
+    });
   });
 
   describe('translate', () => {

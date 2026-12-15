@@ -7,6 +7,7 @@ import {
   recaptchaConfig,
   turnstileConfig
 } from '../security-config';
+import { queryLocale } from './page-util';
 
 /** A page of the authentication, the `auth/<page>.html` template when the application has one. */
 export type AuthPage =
@@ -63,10 +64,14 @@ export const CAPTCHA_FIELDS = {
   turnstile: 'cf-turnstile-response'
 };
 
-/** The locale of a request, the first of its `Accept-Language` header, resolved along the fallbacks. */
+/**
+ * The locale of a request, resolved along the fallbacks: the one of its `locale` query, otherwise the first of its
+ * `Accept-Language` header.
+ */
 export function requestLocale(request: FastifyRequest): string | undefined {
   return (
-    request.headers['accept-language']?.split(/[,;]/)[0]?.trim() || undefined
+    queryLocale(request) ??
+    (request.headers['accept-language']?.split(/[,;]/)[0]?.trim() || undefined)
   );
 }
 
