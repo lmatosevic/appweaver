@@ -22,4 +22,4 @@ jobs:
         with:
           go-version: stable
           cache: false
-      - run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0 scan source --recursive .
+      - run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0 scan source --recursive --config osv-scanner.toml .
