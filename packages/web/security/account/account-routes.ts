@@ -1,5 +1,5 @@
-import { AuthType } from '@appweaver/common';
-import { accountConfig } from '../security-config';
+import { AuthType, isAppweaverError } from '@appweaver/common';
+import { accountConfig, authPagesConfig } from '../security-config';
 import {
   resetPasswordSchema,
   sendEmailVerificationSchema,
@@ -12,6 +12,7 @@ import {
 import { AccountService } from './account-service';
 import { EmailService, inject, SmsService } from '@appweaver/core';
 import { Server } from '../../types/server';
+import { sendEmailVerified } from '../pages/auth-page-routes';
 
 /**
  * Registers the account routes: email and phone verification, and password reset, each with its config enabled and
@@ -88,8 +89,22 @@ export function accountRoutes(server: Server): void {
         }
       },
       async (request, reply) => {
-        const { redirectUrl, status, message } =
-          await accountService.verifyEmailAddressRedirect(request.query.token);
+        let result;
+        try {
+          result = await accountService.verifyEmailAddressRedirect(
+            request.query.token
+          );
+        } catch (e) {
+          // The link of an email is opened in a browser, told on a page when the application serves them
+          if (!authPagesConfig.ENABLED || !isAppweaverError(e)) {
+            throw e;
+          }
+          return sendEmailVerified(request, reply, false);
+        }
+        const { redirectUrl, status, message } = result;
+        if (redirectUrl === undefined) {
+          return sendEmailVerified(request, reply, status === 'ok');
+        }
 
         return reply.redirect(
           `${redirectUrl}status=${status}&message=${message}`

@@ -13,7 +13,7 @@ import { resetTestData } from './support/reset';
  * Exercises the templates of the `templates` directory and the translations of
  * the `locales` directory: a localized HTML page, an XML export for an external
  * integration, a localized email sent on demand, the localized sign-in pages
- * of the MCP clients, and a translated default value stored by a service hook.
+ * of the MCP clients (the authentication pages of `templates/auth`), and a translated default value stored by a service hook.
  */
 describe('Templates and locales', () => {
   let app: Application;
@@ -269,19 +269,19 @@ describe('Templates and locales', () => {
       expect(response.body).toContain('Claude of 127.0.0.1:4000 asks to act');
       expect(response.body).toContain('class="button outline provider-google"');
       expect(response.body).toContain('Continue with Facebook');
-      expect(response.body).toContain(
-        'Signing in to CMS API on behalf of your AI agent.'
-      );
+      expect(response.body).toContain('Secure sign-in to CMS API.');
     });
 
     test('signs a user in with the password form, showing a wrong password in the locale', async () => {
-      const headers = { 'accept-language': 'de' };
+      // The forms are bound to the cookie of the browser the sign-in started in
+      let cookie = '';
+      const headers = () => ({ 'accept-language': 'de', cookie });
       const submit = (page: string, password: string) =>
         app.server.inject({
           method: 'POST',
-          url: '/oauth/sign-in',
+          url: '/auth/sign-in',
           headers: {
-            ...headers,
+            ...headers(),
             'content-type': 'application/x-www-form-urlencoded'
           },
           payload: new URLSearchParams({
@@ -291,7 +291,8 @@ describe('Templates and locales', () => {
           }).toString()
         });
 
-      const page = await authorize(headers);
+      const page = await authorize({ 'accept-language': 'de' });
+      cookie = String(page.headers['set-cookie']).split(';')[0];
       expect(page.body).toContain('<div class="divider">oder</div>');
       expect(page.body).toContain('<label for="username">E-Mail</label>');
 
@@ -325,7 +326,7 @@ describe('Templates and locales', () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(response.body).toContain('<h1>Anmeldung fehlgeschlagen</h1>');
+      expect(response.body).toContain('<h1>Etwas ist schiefgelaufen</h1>');
       expect(response.body).toContain('Der Client ist unbekannt');
     });
 
@@ -333,8 +334,8 @@ describe('Templates and locales', () => {
       const engine = inject(TemplateEngine);
 
       const password = await engine.render(
-        'mcp/password.html',
-        { action: '/oauth/sign-in', state: 'abc', error: 'Wrong' },
+        'auth/password.html',
+        { action: '/auth/sign-in', state: 'abc', error: 'Wrong' },
         { locale: 'de' }
       );
       expect(password).toContain('<h1>Passwort bestätigen</h1>');
@@ -342,9 +343,9 @@ describe('Templates and locales', () => {
       expect(password).toContain('name="state" value="abc"');
 
       const twoFactor = await engine.render(
-        'mcp/two-factor.html',
+        'auth/two-factor.html',
         {
-          action: '/oauth/sign-in',
+          action: '/auth/sign-in',
           state: 'abc',
           hint: 'Enter the code of your authenticator app.',
           methods: [

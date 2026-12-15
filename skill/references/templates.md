@@ -62,6 +62,8 @@ templates/                         # TEMPLATE_PATH
 │   ├── order-shipped.txt.hbs
 │   ├── order-shipped.subject.hbs
 │   └── order-shipped.de.html.hbs  # whole template localized for `de`
+├── auth/
+│   └── sign-in.html.hbs           # an authentication page, see below
 ├── pages/invoice.html.hbs
 └── exports/orders.xml.hbs
 ```
@@ -205,6 +207,30 @@ layout or a component with content wraps it with `{{> @partial-block}}`:
   {{/each}}
 </orders>
 ```
+
+### Authentication pages
+
+The pages signing the users in ([security.md](security.md#authentication-pages)) and the sign-in of the MCP clients
+render the `auth/<page>.html` template when the project has one, otherwise a plain HTML page: `sign-in`, `password`,
+`two-factor`, `forgot-password`, `reset-password` and `message`. A project with the `web` and `templates` modules starts
+with all six and their `layouts/page.html` layout, their texts being the `auth.*` translations. The data of each page
+and the fields its form posts are listed in [security.md](security.md#customizing-the-pages).
+
+```handlebars
+{{#> layouts/page.html title=(t "auth.forgotPassword.title")}}
+<form method="post" action="{{action}}">
+  <input type="hidden" name="state" value="{{state}}" />
+  <label for="email">{{t "auth.forgotPassword.label"}}</label>
+  <input id="email" type="email" name="email" autocomplete="username" required />
+  {{{captcha}}}
+  <button>{{t "auth.forgotPassword.submit"}}</button>
+</form>
+{{/layouts/page.html}}
+```
+
+A template keeps the `state` field and the `action` of its form, and writes `captcha` unescaped inside the form. The
+pages allow inline styles and the images and fonts of the application only: a stylesheet or a script of another origin
+needs a `security.pages.contentSecurityPolicy` allowing it.
 
 ### Data variables
 

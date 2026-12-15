@@ -10,6 +10,7 @@ jest.mock('@appweaver/common', () => {
 import {
   OneTimeTokenPurpose,
   AuthSource,
+  configOverrides,
   ErrorCode,
   makeHash,
   SecurityStore,
@@ -125,6 +126,10 @@ describe('account-service', () => {
     unlinkConnectedAccounts = jest.fn().mockResolvedValue(0);
 
     service = createService();
+  });
+
+  afterEach(() => {
+    delete configOverrides.SECURITY_PAGES_ENABLED;
   });
 
   afterAll(() => {
@@ -254,6 +259,40 @@ describe('account-service', () => {
         )
       ).rejects.toMatchObject({ code: ErrorCode.AccountFeatureUnavailable });
     });
+
+    test('emails a link showing the result on a page without a redirect URL', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+
+      await service.sendEmailVerification(authUser());
+
+      expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
+        OneTimeTokenPurpose.EmailVerification,
+        { authUserId: 1, redirectToUrl: undefined, email: 'user@test.com' },
+        accountConfig.VERIFY_EMAIL_TOKEN_TTL
+      );
+      expect(lastEmail().data.link).toMatch(
+        /\/auth\/account\/verify-email-redirect\?token=ott$/
+      );
+    });
+
+    test('requires a redirect URL without the pages, and for the manual verification', async () => {
+      await expect(
+        service.sendEmailVerification(authUser())
+      ).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidRedirectUrl,
+        message: 'A redirect URL is required'
+      });
+
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+      await expect(
+        service.sendEmailVerification(
+          authUser(),
+          undefined,
+          VerificationType.Manual
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidRedirectUrl });
+      expect(securityStore.generateOneTimeToken).not.toHaveBeenCalled();
+    });
   });
 
   describe('verifyEmailAddress', () => {
@@ -339,6 +378,16 @@ describe('account-service', () => {
       const result = await service.verifyEmailAddressRedirect('ott');
 
       expect(result.redirectUrl).toBe('https://app.test/verified?lang=en&');
+    });
+
+    test('returns no redirect URL for a verification sent without one', async () => {
+      delete tokenData.redirectToUrl;
+
+      await expect(service.verifyEmailAddressRedirect('ott')).resolves.toEqual({
+        redirectUrl: undefined,
+        status: 'ok',
+        message: 'E-mail address verified'
+      });
     });
 
     test('reports a disabled user as an error', async () => {
@@ -460,6 +509,26 @@ describe('account-service', () => {
           'https://app.test/reset'
         )
       ).rejects.toMatchObject({ code: ErrorCode.AccountFeatureUnavailable });
+    });
+
+    test('emails a link to the password reset page without a redirect URL', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+
+      await service.sendResetPassword('user@test.com');
+
+      expect(lastEmail().data.link).toMatch(
+        /^http:\/\/api\.test\/auth\/reset-password\?token=ott$/
+      );
+    });
+
+    test('requires a redirect URL without the pages', async () => {
+      await expect(
+        service.sendResetPassword('user@test.com')
+      ).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidRedirectUrl,
+        message: 'A redirect URL is required'
+      });
+      expect(securityStore.generateOneTimeToken).not.toHaveBeenCalled();
     });
   });
 

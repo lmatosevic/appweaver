@@ -37,18 +37,18 @@
       "expires": "Der Code läuft in {count, plural, one {# Minute} other {# Minuten}} ab."
     }
   },
-  "mcp": {
-    "footer": "Anmeldung bei {appName} für Ihren KI-Agenten.",
+  "auth": {
+    "footer": "Sichere Anmeldung bei {appName}.",
     "signIn": {
       "title": "Anmelden",
-      "client": "Ein MCP-Client",
-      "message": "{client} von {host} möchte in Ihrem Namen handeln.",
       "continue": "Weiter mit {provider}",
       "or": "oder",
       "username": "E-Mail",
       "password": "Passwort",
       "submit": "Anmelden",
+      "forgotPassword": "Passwort vergessen?",
       "invalid": "Die E-Mail-Adresse oder das Passwort ist ungültig.",
+      "failed": "Die Anmeldung ist fehlgeschlagen. Versuchen Sie es erneut.",
       "rateLimited": "Zu viele Anmeldeversuche. Versuchen Sie es in einer Minute erneut.",
       "unavailable": "Die Anmeldung ist derzeit nicht verfügbar. Versuchen Sie es später erneut.",
       "providers": {
@@ -72,6 +72,7 @@
       "other": "oder eine andere Methode verwenden",
       "resend": "Neuen Code senden",
       "invalid": "Der Code ist ungültig, bitte versuchen Sie es erneut.",
+      "unavailable": "Diese Methode steht Ihnen nicht zur Verfügung, wählen Sie eine andere.",
       "methods": {
         "Email": "E-Mail",
         "Sms": "SMS",
@@ -79,10 +80,45 @@
         "Recovery": "Wiederherstellungscode"
       }
     },
+    "forgotPassword": {
+      "title": "Passwort zurücksetzen",
+      "message": "Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen einen Link, über den Sie ein neues Passwort wählen können.",
+      "label": "E-Mail",
+      "submit": "Link senden",
+      "sent": "Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir einen Link zum Wählen eines neuen Passworts gesendet."
+    },
+    "resetPassword": {
+      "title": "Neues Passwort wählen",
+      "label": "Neues Passwort",
+      "confirm": "Neues Passwort wiederholen",
+      "submit": "Passwort ändern",
+      "mismatch": "Die Passwörter stimmen nicht überein.",
+      "weak": "Das Passwort ist nicht stark genug: {reason}",
+      "expired": "Der Link ist abgelaufen oder wurde bereits verwendet. Fordern Sie einen neuen an.",
+      "done": "Ihr Passwort wurde geändert. Sie können sich jetzt damit anmelden."
+    },
+    "verifyEmail": {
+      "title": "E-Mail-Bestätigung",
+      "verified": "Ihre E-Mail-Adresse ist bestätigt.",
+      "failed": "Der Link ist abgelaufen, wurde bereits verwendet, oder die Adresse ist bereits bestätigt."
+    },
+    "captcha": {
+      "failed": "Wir konnten nicht bestätigen, dass Sie kein Roboter sind. Versuchen Sie es erneut."
+    },
     "error": {
-      "title": "Anmeldung fehlgeschlagen",
-      "invalid": "Der Client ist unbekannt oder seine Weiterleitungs-URI ist nicht registriert.",
-      "expired": "Die Anmeldung ist abgelaufen oder wurde bereits abgeschlossen. Beginnen Sie erneut in Ihrem Client."
+      "title": "Etwas ist schiefgelaufen",
+      "invalid": "Der Link der Anmeldung ist ungültig.",
+      "expired": "Die Seite ist abgelaufen oder wurde bereits verwendet. Beginnen Sie erneut.",
+      "unavailable": "Dies ist derzeit nicht verfügbar. Versuchen Sie es später erneut."
+    }
+  },
+  "mcp": {
+    "signIn": {
+      "client": "Ein MCP-Client",
+      "message": "{client} von {host} möchte in Ihrem Namen handeln."
+    },
+    "error": {
+      "invalid": "Der Client ist unbekannt oder seine Weiterleitungs-URI ist nicht registriert."
     }
   }
 }

@@ -164,6 +164,9 @@ await runInRequestScope({ source: 'job', action: 'import.products' }, () =>
 setRequestScope({ action: 'report.publish' }); // the action of the entry of the current request
 ```
 
+The authentication pages are recorded like the auth routes they are served under (`auth.sign-in`,
+`auth.forgot-password`, `auth.reset-password`), the passwords, codes and tokens of their forms redacted.
+
 A request is recorded with the user it authenticates. A route without authentication, i.e. a `public` route, reads no
 credentials, so its entries are anonymous even when the client sends a token. A sign-in (the password login, OAuth2,
 the token exchange ending the 2FA challenge) names the user it issues the tokens to in the scope (`userId`), so its

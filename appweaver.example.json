@@ -139,6 +139,12 @@
         "numeric": true,
         "special": true
       },
+      "pages": {
+        "enabled": false,
+        "providers": ["google", "github"],
+        "passwordEnabled": true,
+        "contentSecurityPolicy": "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'nonce-{nonce}'; base-uri 'none'; frame-ancestors 'none'"
+      },
       "account": {
         "routePrefix": "/auth/account",
         "verifyEmailEnabled": true,
@@ -184,6 +190,7 @@
       "recaptcha": {
         "enabled": false,
         "secret": "8LcDc8AUBBBBNKcefrwaDdfDSFdsfaewf",
+        "siteKey": "8LcDc8AUBBBBNKcefrwaDdfDSFdsfaewg",
         "headerName": "x-recaptcha-token",
         "minScore": 0.4,
         "authRoutes": [],
@@ -192,6 +199,7 @@
       "turnstile": {
         "enabled": false,
         "secret": "0x4AAAAAAABBBBBCCCCCDDDDDEEEEEFFFFF",
+        "siteKey": "0x4AAAAAAABBBBBCCCCCDDDDD",
         "headerName": "x-turnstile-token",
         "authRoutes": [],
         "verifyUrl": "https://challenges.cloudflare.com/turnstile/v0/siteverify"

@@ -54,6 +54,8 @@ export type OneTimeTokenData = {
   twoFactorVerified?: boolean;
   /** Set by a passed 2FA challenge asking to trust the device, so its exchange issues a device token. */
   rememberDevice?: boolean;
+  /** The PKCE challenge of a sign-in of the pages, whose exchange must come with its code verifier. */
+  codeChallenge?: string;
 };
 
 /** The data of a one-time token challenging a user for a code, counting the wrong ones. */

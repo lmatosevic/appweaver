@@ -9,8 +9,7 @@ import {
   isAllowedRedirectUri,
   readClientId,
   resourceMetadata,
-  resourceMetadataUrl,
-  verifyCodeChallenge
+  resourceMetadataUrl
 } from '../../oauth/oauth-util';
 
 const client = {
@@ -114,21 +113,6 @@ describe('oauth-util', () => {
       configOverrides.SECURITY_JWT_SECRET = 'secret';
       await expect(readClientId(clientId)).resolves.toBeUndefined();
       fs.rmSync(dir, { recursive: true });
-    });
-  });
-
-  describe('verifyCodeChallenge', () => {
-    test('checks the S256 challenge of a verifier', () => {
-      const verifier = 'a'.repeat(43);
-      const challenge = createHash('sha256')
-        .update(verifier)
-        .digest('base64url');
-
-      expect(verifyCodeChallenge(verifier, challenge)).toBe(true);
-      expect(verifyCodeChallenge('b'.repeat(43), challenge)).toBe(false);
-      expect(verifyCodeChallenge('short', challenge)).toBe(false);
-      expect(verifyCodeChallenge(undefined, challenge)).toBe(false);
-      expect(verifyCodeChallenge(verifier, 'x')).toBe(false);
     });
   });
 });

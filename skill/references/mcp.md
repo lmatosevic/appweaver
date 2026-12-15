@@ -38,12 +38,13 @@ authorization spec), the application acting as the authorization server:
    of `/.well-known/oauth-authorization-server` (RFC 8414).
 2. `POST /oauth/register` (RFC 7591) registers a public client of HTTPS or loopback redirect URIs, stored nowhere: the
    `client_id` holds them, signed with the JWT secret or private key.
-3. `GET /oauth/authorize` (code flow, PKCE `S256`, `resource` checked) shows a page naming the client and its
-   redirect host, with a link per OAuth2 provider of `security.oauth2` (`mcp.oauth2.providers` picks them), signing
-   in through `/auth/login/<provider>` like the API, and with `mcp.oauth2.passwordEnabled` a form signing in with the
-   email and password (see [below](#password-sign-in)). Back at `/oauth/callback`, the user confirms the password of
-   an existing account the provider account links to, then passes 2FA when required, on the forms of
-   `POST /oauth/sign-in`.
+3. `GET /oauth/authorize` (code flow, PKCE `S256`, `resource` checked) shows the sign-in page of the
+   [authentication pages](./security.md#authentication-pages) of `@appweaver/web`, naming the client and its redirect
+   host, with a link per OAuth2 provider of `security.oauth2` (`mcp.oauth2.providers` picks them), signing in through
+   `/auth/login/<provider>` like the API, and with `mcp.oauth2.passwordEnabled` a form signing in with the email and
+   password (see [below](#password-sign-in)). Back at `/auth/sign-in/callback`, the user confirms the password of an
+   existing account the provider account links to, then passes 2FA when required, on the forms of
+   `POST /auth/sign-in`.
 4. `POST /oauth/token` exchanges the code, then the refresh token, for the JWTs of the API login. A refresh token is
    used once, like on `POST /auth/refresh` (see [security](./security.md#token-lifetimes-and-refresh-rotation)): a
    replayed or revoked one, or one of a user who has to pass 2FA or enrol a method now, answers `invalid_grant`, and
@@ -78,44 +79,35 @@ authorization spec), the application acting as the authorization server:
 ### Password sign-in
 
 `mcp.oauth2.passwordEnabled` adds an email and password form to the sign-in page, below the provider links or alone
-without a provider, for the users without a provider account. It posts to `POST /oauth/sign-in`, signs in with
+without a provider, for the users without a provider account. It posts to `POST /auth/sign-in`, signs in with
 `AuthService.login` like `POST /auth/login`, then asks for the 2FA code when the user must pass it.
 
 - It is counted with the logins of the API by `checkLoginRateLimit` of `@appweaver/web`: 12 sign-ins of an IP address
   per minute across both, not 12 more ([security.md](./security.md#auth-routes)). A wrong password or the limit shows
   the page again with the error (`401`, `429` with `Retry-After`, `503` while the store fails) and a new state.
-- It needs `formsEnabled`, and is left out with a warning while the login requires a bot check (`login` in the
-  `authRoutes` of `security.recaptcha` or `security.turnstile`), since the page cannot run the widget.
+- It needs `formsEnabled`. While the login requires a bot check (`login` in the `authRoutes` of `security.recaptcha`
+  or `security.turnstile`) the form renders its widget with the `siteKey` of the check, and is left out with a warning
+  without one.
 - The page shows the client and the host of its redirect URI: since any client may register, a link of an
   impersonating client is told apart only by that host, as with the providers.
 
 ### Sign-in pages
 
-The pages are `mcp/sign-in`, `mcp/password`, `mcp/two-factor` and `mcp/error`, never cached nor framed. A wrong
-password of an account to link sends the user back to the client to start again (`access_denied`), like
-`/auth/exchange-token`. `POST /oauth/sign-in` has a secure rate limit, failing with `503` while its store fails. The 2FA
-form
-verifies a code of the default method of the user, sends a new code, or switches to another method of the user or to
-a recovery code; a wrong code is retried until `maxAttempts`, then the client gets `access_denied`.
+The pages are the ones of [security.md](./security.md#authentication-pages), served by `@appweaver/web` whether
+`security.pages` is enabled or not: bound to the browser by a cookie, never cached nor framed, with their bot checks
+and rate limit. A wrong password of an account to link sends the user back to the client to start again
+(`access_denied`), like `/auth/exchange-token`. The 2FA form verifies a code of the default method of the user, sends
+a new code, or switches to another method of the user or to a recovery code; a wrong code is retried until
+`maxAttempts`, then the client gets `access_denied`.
 
-Each page renders the `mcp/<page>.html` template of the template engine when the application has one, otherwise a
-plain HTML page, in the locale of `Accept-Language`. The texts are the `mcp.*` translations, defined in English by the
-framework and overridden by `locales/<locale>.json`, the provider names included (`mcp.signIn.providers.google`, a
-provider without one shown by its name). A project with the `mcp` and `templates` modules starts with the
-four templates and their `layouts/page.html` layout, in the card style of the email layout.
+They render the `auth/sign-in`, `auth/password`, `auth/two-factor` and `auth/message` templates
+([Customizing the pages](./security.md#customizing-the-pages)) with the `auth.*` translations. Only what the sign-in
+page tells about the client is of the MCP server: `mcp.signIn.message` (`{client}`, `{host}`), given to the template
+as `message`, `mcp.signIn.client` naming a client without a name, and `mcp.error.invalid` for an unknown client or
+redirect URI.
 
-| Page         | Data                                                                                                        |
-| ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `sign-in`    | `client`, `host`, `providers` (`{ name, label, url }`), `error`, and `action`, `state` of the password form |
-| `password`   | `action`, `state` (posted back as `state`), `error`                                                         |
-| `two-factor` | `action`, `state`, `error`, `hint`, `methods` (`{ value, label, selected }`)                                |
-| `error`      | `message`                                                                                                   |
-
-The forms post `state`, with `username` and `password` (the password form), `password`, or `code`, `method` and
-`action` (`verify` or `resend`).
-
-`mcp.oauth2.formsEnabled: false` removes the forms (`POST /oauth/sign-in` answers `404`) and refuses the users who
-must confirm a password or pass 2FA with `access_denied`. The consent page of `/oauth/authorize` always shows.
+`mcp.oauth2.formsEnabled: false` refuses the users who must confirm a password or pass 2FA with `access_denied`, and
+leaves the password form out. The consent page of `/oauth/authorize` always shows.
 
 ## Resource tools
 

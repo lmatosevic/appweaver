@@ -1,4 +1,4 @@
-import { argon2Sync, randomBytes } from 'node:crypto';
+import { argon2Sync, createHash, randomBytes } from 'node:crypto';
 import { TrustedDeviceService } from '../../security/two-factor/trusted-device-service';
 import {
   OneTimeTokenPurpose,
@@ -954,6 +954,28 @@ describe('auth-service', () => {
         scope: AuthScope.Auth,
         source: AuthSource.OAuth2Google
       });
+    });
+
+    test('exchanges the token of a sign-in started with a PKCE challenge for its verifier only', async () => {
+      const verifier = 'v'.repeat(43);
+      securityStore.useOneTimeToken.mockResolvedValue({
+        authUserId: 1,
+        authSource: AuthSource.Password,
+        codeChallenge: createHash('sha256').update(verifier).digest('base64url')
+      });
+      authUserService.find.mockResolvedValue(user());
+
+      await expect(service.exchangeToken('ott-token')).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidToken
+      });
+      await expect(
+        service.exchangeToken('ott-token', undefined, {}, 'w'.repeat(43))
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(signedTokens).toHaveLength(0);
+
+      await service.exchangeToken('ott-token', undefined, {}, verifier);
+
+      expect(signedTokens[0].payload).toMatchObject({ scope: AuthScope.Auth });
     });
 
     test('exchanges a valid one time token for auth tokens', async () => {

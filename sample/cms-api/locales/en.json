@@ -18,8 +18,8 @@
       "action": "Read the post"
     }
   },
-  "mcp": {
-    "footer": "Signing in to {appName} on behalf of your AI agent.",
+  "auth": {
+    "footer": "Secure sign-in to {appName}.",
     "twoFactor": {
       "other": "or use another method"
     }

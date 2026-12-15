@@ -12,12 +12,15 @@ import { VerificationType } from './account-service';
 
 export const AccountSendEmailVerificationRequest = Type.Object(
   {
-    redirectToUrl: Type.String({
-      format: 'uri',
-      description:
-        'A URL to redirect to with token or status code after email verification is completed',
-      example: 'https://example.com/account'
-    }),
+    redirectToUrl: Type.Optional(
+      Type.String({
+        format: 'uri',
+        description:
+          'A URL to redirect to with token or status code after email verification is completed. Without it, the ' +
+          'link of the email shows the result on a page of the application (`security.pages`)',
+        example: 'https://example.com/account'
+      })
+    ),
     verificationType: Type.Optional(
       StringEnum(VerificationType, {
         description:
@@ -42,18 +45,21 @@ export const AccountEmailVerificationRequest = Type.Object(
 
 export const AccountSendResetPasswordRequest = Type.Object(
   {
-    redirectToUrl: Type.String({
-      format: 'uri',
-      description:
-        'A URL to redirect to where the user will perform the password reset' +
-        ' with one-time-token in the request',
-      example: 'https://example.com/reset-password'
-    }),
     email: Type.String({
       format: 'email',
       description: 'A email address for which to perform password reset',
       example: 'account@example.com'
-    })
+    }),
+    redirectToUrl: Type.Optional(
+      Type.String({
+        format: 'uri',
+        description:
+          'A URL to redirect to where the user will perform the password reset' +
+          ' with one-time-token in the request. Without it, the link of the email leads to the password reset page ' +
+          'of the application (`security.pages`)',
+        example: 'https://example.com/reset-password'
+      })
+    )
   },
   { $id: 'AccountSendResetPasswordRequest' }
 );
@@ -166,7 +172,7 @@ export const verifyEmailRedirectSchema = {
   querystring: AccountEmailVerificationRequest,
   response: {
     302: {
-      description: `Redirect to URL provided in the request for sending verification email`
+      description: `Redirect to URL provided in the request for sending verification email, the result shown on a page of the application without one`
     },
     // A missing user or a verified address is told by the redirect
     ...errorResponses(ErrorCode.AuthInvalidToken)

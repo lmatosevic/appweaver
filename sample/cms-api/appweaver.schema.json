@@ -2183,6 +2183,29 @@
                 }
               }
             },
+            "pages": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "providers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                },
+                "passwordEnabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "contentSecurityPolicy": {
+                  "type": "string"
+                }
+              }
+            },
             "password": {
               "type": "object",
               "properties": {
@@ -2224,6 +2247,9 @@
                   "default": false
                 },
                 "secret": {
+                  "type": "string"
+                },
+                "siteKey": {
                   "type": "string"
                 },
                 "headerName": {
@@ -2268,6 +2294,9 @@
                   "default": false
                 },
                 "secret": {
+                  "type": "string"
+                },
+                "siteKey": {
                   "type": "string"
                 },
                 "headerName": {
