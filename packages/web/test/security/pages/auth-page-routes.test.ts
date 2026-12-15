@@ -15,6 +15,7 @@ import {
   authPageRoutes,
   sendEmailVerified
 } from '../../../security/pages/auth-page-routes';
+import { registerSignInRoutes } from '../../../security/pages/sign-in-flow';
 import { Server } from '../../../types/server';
 import {
   clearConfigOverrides,
@@ -74,6 +75,24 @@ describe('auth-page-routes', () => {
   });
 
   describe('authPageRoutes', () => {
+    test('parses its forms when another scope registered the routes of the sign-in', async () => {
+      const app = await startPagesServer((scope) => {
+        scope.register(async (other: Server) => registerSignInRoutes(other));
+        scope.register(async (pages: Server) => authPageRoutes(pages));
+      });
+      ({ server, browser } = app);
+
+      const sent = await browser.submit(
+        await browser.get('/auth/forgot-password'),
+        { email: 'user@test.com' }
+      );
+
+      expect(sent.statusCode).toBe(200);
+      expect(services.accountService.sendResetPassword).toHaveBeenCalledTimes(
+        1
+      );
+    });
+
     test('signs a user in with the password, redirecting with a token of the exchange', async () => {
       await start();
       services.authService.login.mockResolvedValue({

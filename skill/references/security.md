@@ -1113,9 +1113,9 @@ The bot check is every enabled one of reCAPTCHA and Turnstile.
 **Reset flow:**
 
 1. User requests reset: `POST /auth/account/send-reset-password { email, redirectToUrl }`
-2. Server generates OTT, emails a link: `{redirectToUrl}?token={ott}`. With the
-   [authentication pages](#authentication-pages) the `redirectToUrl` is optional, the link then leading to their
-   `/auth/reset-password` page, which does the next steps itself. The response is the same `200` when no enabled
+2. Server generates OTT, emails a link: `{redirectToUrl}?token={ott}`. While the
+   [authentication pages](#authentication-pages) serve the password reset, the `redirectToUrl` is optional, the link
+   then leading to their `/auth/reset-password` page, which does the next steps itself. The response is the same `200` when no enabled
    user with a password has that email, and nothing is sent, so the route does not reveal which addresses have an
    account. Only a redirect URL to a host that is not allowed is rejected (`400`).
 3. User clicks a link, enters a new password
@@ -1220,6 +1220,11 @@ Each page renders the `auth/<page>.html` template of the template engine when th
 `locales/<locale>.json`, the provider names included (`auth.signIn.providers.google`, a provider without one shown by
 its name). A project with the `web` and `templates` modules starts with the six templates and their
 `layouts/page.html` layout.
+
+The pages are localized like every template ([templates.md](./templates.md#localization)): the locale is the first
+language of `Accept-Language`, resolved along the fallbacks (`de-AT`, `de`, then `locale.default`), the templates
+read it as `@locale`, and a whole page can have a variant of its own (`auth/sign-in.de.html.hbs`). The emails the pages
+send, the 2FA code and the reset link, are in the same locale.
 
 | Page              | Data                                                                                                                                   |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |

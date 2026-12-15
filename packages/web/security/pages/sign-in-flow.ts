@@ -572,14 +572,22 @@ async function signIn(
         'The user must pass the two-factor authentication'
       );
     }
-    return sendChallenge(reply, requestLocale(request), {
-      flow: pending.flow,
-      data: pending.data,
-      browser: pending.browser,
-      step: 'twoFactor',
-      authUserId: payload.sub,
-      authSource: payload.source
-    });
+    try {
+      return await sendChallenge(reply, requestLocale(request), {
+        flow: pending.flow,
+        data: pending.data,
+        browser: pending.browser,
+        step: 'twoFactor',
+        authUserId: payload.sub,
+        authSource: payload.source
+      });
+    } catch (e) {
+      // A code that cannot be sent, i.e. too many of them asked for, ends the sign-in on a page
+      if (!isAppweaverError(e)) {
+        throw e;
+      }
+      return flow.deny(request, reply, pending.data, e.message);
+    }
   }
   return flow.complete(request, reply, pending.data, {
     authUserId: payload.sub,

@@ -20,6 +20,7 @@ import { browserId, verifyPageCaptcha } from './page-security';
 import { authPagePath } from './page-util';
 import {
   pageRoute,
+  registerFormParser,
   registerSignInFlow,
   registerSignInRoutes,
   RESET_CAPTCHA_ACTIONS,
@@ -86,6 +87,8 @@ export function authPageRoutes(server: Server): void {
       })
   });
   registerSignInRoutes(server);
+  // Also when another module registered the routes of the sign-in in its own scope
+  registerFormParser(server);
   pageRoute(server, 'GET', authPagePath('sign-in'), signInPage);
 
   if (resetPasswordOffered()) {

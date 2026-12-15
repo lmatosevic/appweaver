@@ -14,7 +14,7 @@ type Page = Awaited<ReturnType<Application['server']['inject']>>;
 /**
  * Exercises the hosted authentication pages of `security.pages`, rendered by the templates of `templates/auth`: a
  * client application sends the browser to `/auth/sign-in`, gets it back with a one-time token and exchanges it with
- * its PKCE verifier, and a user resets a forgotten password on the pages.
+ * its PKCE verifier, a user resets a forgotten password on the pages, and a German browser gets them in German.
  */
 describe('Authentication pages', () => {
   const email = 'pages@example.com';
@@ -23,8 +23,8 @@ describe('Authentication pages', () => {
   let app: Application;
   let sendEmail: jest.SpyInstance;
 
-  /** A browser, keeping the cookie the forms of the pages are bound to. */
-  const browser = () => {
+  /** A browser of a language, keeping the cookie the forms of the pages are bound to. */
+  const browser = (language?: string) => {
     let cookie = '';
     const send = async (
       method: 'GET' | 'POST',
@@ -36,6 +36,7 @@ describe('Authentication pages', () => {
         url,
         headers: {
           ...(cookie ? { cookie } : {}),
+          ...(language ? { 'accept-language': language } : {}),
           ...(fields
             ? { 'content-type': 'application/x-www-form-urlencoded' }
             : {})
@@ -94,6 +95,10 @@ describe('Authentication pages', () => {
     await authService.updateAuthUser(user.id, { verifiedEmail: true });
 
     sendEmail = jest.spyOn(inject(Mailer), 'sendEmail');
+  });
+
+  beforeEach(() => {
+    sendEmail.mockClear();
   });
 
   afterAll(async () => {
@@ -172,6 +177,33 @@ describe('Authentication pages', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.body).toContain('<h1>Something went wrong</h1>');
+  });
+
+  test('renders the pages and the reset email in the language of the browser', async () => {
+    const client = browser('de-DE,de;q=0.9,en;q=0.5');
+
+    const page = await client.get(
+      `/auth/sign-in?${new URLSearchParams({ redirectToUrl })}`
+    );
+    expect(page.body).toContain('<html lang="de-DE">');
+    expect(page.body).toContain('<h1>Anmelden</h1>');
+    expect(page.body).toContain('Weiter mit Google');
+    expect(page.body).toContain('Passwort vergessen?');
+    expect(page.body).toContain('Sichere Anmeldung bei CMS API.');
+
+    const wrong = await client.submit(page, { username: email, password: 'x' });
+    expect(wrong.body).toContain(
+      'Die E-Mail-Adresse oder das Passwort ist ungültig.'
+    );
+
+    const forgot = await client.get('/auth/forgot-password');
+    expect(forgot.body).toContain('<h1>Passwort zurücksetzen</h1>');
+    const sent = await client.submit(forgot, { email });
+    expect(sent.body).toContain('haben wir einen Link');
+    await emailedLink();
+    expect(sendEmail.mock.calls.at(-1)[0].subject).toBe(
+      'Anfrage zum Zurücksetzen des Passworts'
+    );
   });
 
   test('resets a forgotten password on the pages', async () => {

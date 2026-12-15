@@ -130,6 +130,7 @@ describe('account-service', () => {
 
   afterEach(() => {
     delete configOverrides.SECURITY_PAGES_ENABLED;
+    delete configOverrides.SECURITY_RECAPTCHA_ENABLED;
   });
 
   afterAll(() => {
@@ -519,6 +520,19 @@ describe('account-service', () => {
       expect(lastEmail().data.link).toMatch(
         /^http:\/\/api\.test\/auth\/reset-password\?token=ott$/
       );
+    });
+
+    test('requires a redirect URL while the pages cannot reset a password', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+      // The form of the page cannot render the bot check without its site key
+      configOverrides.SECURITY_RECAPTCHA_ENABLED = true;
+
+      await expect(
+        service.sendResetPassword('user@test.com')
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidRedirectUrl });
+      await expect(
+        service.sendResetPassword('user@test.com', 'https://app.test/reset')
+      ).resolves.toBe('Password reset email sent');
     });
 
     test('requires a redirect URL without the pages', async () => {

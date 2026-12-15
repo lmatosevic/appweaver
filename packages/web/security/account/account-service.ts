@@ -28,6 +28,7 @@ import {
 import { sendAccountEmail } from './utils/account-email';
 import { sendAccountSms } from './utils/account-sms';
 import { appOrigin, authPagePath } from '../pages/page-util';
+import { resetPasswordOffered } from '../pages/sign-in-flow';
 
 const logger = createLogger('security');
 
@@ -270,7 +271,7 @@ export class AccountService {
       );
     }
 
-    this.checkRedirectUrl(redirectToUrl);
+    this.checkRedirectUrl(redirectToUrl, resetPasswordOffered());
     const resetUrl =
       redirectToUrl ?? `${appOrigin()}${authPagePath('reset-password')}`;
 
@@ -500,7 +501,8 @@ export class AccountService {
   }
 
   /**
-   * Checks where the link of an account email leads to: an allowed URL, or without one a page of `security.pages`.
+   * Checks where the link of an account email leads to: an allowed URL, or without one a page of `security.pages`,
+   * when the application serves it.
    *
    * @internal
    */

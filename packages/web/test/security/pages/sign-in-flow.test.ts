@@ -584,6 +584,28 @@ describe('sign-in-flow', () => {
       expect(failed.statusCode).toBe(500);
     });
 
+    test('denies a user whose first 2FA code cannot be sent, and fails on another error', async () => {
+      await start();
+      services.authService.exchangeToken.mockResolvedValue(
+        tokensOf(AuthScope.TwoFactor)
+      );
+
+      services.twoFactorService.sendChallenge.mockRejectedValueOnce(
+        new AccountError(
+          ErrorCode.AccountTwoFactorTooManyAttempts,
+          'Too many codes',
+          { maxAttempts: 5 }
+        )
+      );
+      const denied = await callbackOf();
+      expect(JSON.parse(denied.body).reason).toBe('Too many codes');
+
+      services.twoFactorService.sendChallenge.mockRejectedValueOnce(
+        new Error('down')
+      );
+      expect((await callbackOf()).statusCode).toBe(500);
+    });
+
     test('denies the users the forms would ask, without the forms', async () => {
       await start({ forms: false });
 
