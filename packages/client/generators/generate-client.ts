@@ -415,7 +415,7 @@ function generateFetchClient(
   reactQueries?: string[]
 ): string {
   const react = reactQueries ? generateReactBindings(reactQueries) : undefined;
-  return `import { ClientConfig, ClientError, FetchClient${errorExports.imports} } from '@appweaver/client';
+  return `import { type ClientConfig, ClientError, FetchClient${errorExports.imports} } from '@appweaver/client';
 ${react ? `${react.imports}\n` : ''}${pathsTypeImport}
 export class ${className} extends FetchClient${pathsTypeGeneric} {
   ${clientMethodContent}
@@ -462,7 +462,7 @@ function generateAngularClient(
   clientMethodContent: string,
   errorExports: GeneratedErrorExports
 ): string {
-  return `import { ClientConfig, ClientError${errorExports.imports} } from '@appweaver/client';
+  return `import { type ClientConfig, ClientError${errorExports.imports} } from '@appweaver/client';
 import { AngularClient } from '@appweaver/client/angular';
 import {
   HttpClient,
@@ -607,7 +607,7 @@ function generateErrorExports(
   ].join('\n');
 
   return {
-    imports: ', ClientRouteErrorCode, isClientError',
+    imports: ', type ClientRouteErrorCode, isClientError',
     content: `\n${apiError}\n\n${routeErrorCode}\n`
   };
 }

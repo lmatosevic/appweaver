@@ -283,7 +283,7 @@ describe('generate-client', () => {
         const generated = await generateClient(withProblemDetails());
 
         expect(generated).toContain(
-          "import { ClientConfig, ClientError, FetchClient, ClientRouteErrorCode, isClientError } from '@appweaver/client';"
+          "import { type ClientConfig, ClientError, FetchClient, type ClientRouteErrorCode, isClientError } from '@appweaver/client';"
         );
         expect(generated).toContain(
           "export type ApiError = ClientError<components['schemas']['def-problem']['code']>;"
