@@ -721,7 +721,7 @@ project, so both apply the same templates. `@appweaver/cli` depends on `@appweav
 | `scaffold/compose-util.ts`          | Adds and removes the Redis service of `docker-compose.yml` with the `yaml` document API                                                                  |
 | `templates/base/`                   | The minimal core application every module is added to                                                                                                    |
 | `templates/modules/<name>/`         | The files of a module, deleted when it is removed                                                                                                        |
-| `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `web+templates` hold the account templates and the auth pages)        |
+| `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `web+templates` hold the account templates and the hosted auth pages) |
 | `templates/translations/en.json`    | The English texts of the scaffolded templates, merged into `locales/en.json` with the mailer                                                             |
 | `templates/module-package/`         | The files of every module package (`common/`), and those of each contract (`storage/`, `mailer/`, `sms/`, `none/`)                                       |
 
