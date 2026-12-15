@@ -1,6 +1,10 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { QueryClient, UseMutationOptions } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryObserver,
+  UseMutationOptions
+} from '@tanstack/react-query';
 import { ClientConfig } from '../../clients/base-client';
 import { FetchClient } from '../../clients/fetch-client';
 import {
@@ -450,6 +454,84 @@ describe('react-client', () => {
         );
       });
 
+      test('invalidates the queries once its callback has run', async () => {
+        const { api, requests } = createClient({ id: 1, title: 'Hello' });
+        const queryClient = createQueryClient();
+        await queryClient.fetchQuery(api.post.find.queryOptions(1));
+        const observer = new QueryObserver(
+          queryClient,
+          api.post.find.queryOptions(1)
+        );
+        const unsubscribe = observer.subscribe(() => undefined);
+        const sent = requests.length;
+        let sentBeforeCallback = -1;
+
+        await mutate(
+          queryClient,
+          api.post.update.mutationOptions({
+            onSuccess: async () => {
+              await Promise.resolve();
+              sentBeforeCallback = requests.length - sent;
+            }
+          }),
+          [{ id: 1, title: 'Updated' }]
+        );
+        unsubscribe();
+
+        // Only the request of the mutation was sent before the callback, the query being fetched again after it
+        expect(sentBeforeCallback).toBe(1);
+        expect(requests.length - sent).toBe(2);
+      });
+
+      test('invalidates every query of the client once the signed-in user changes', async () => {
+        const { client } = createClient({ id: 1, title: 'Hello' });
+        const queryClient = createQueryClient();
+        const other = createQueryApi(client, { keyPrefix: 'other' });
+        const api = createQueryApi(client, { keyPrefix: 'cms' });
+        await queryClient.fetchQuery(api.post.find.queryOptions(1));
+        await queryClient.fetchQuery(other.post.find.queryOptions(1));
+        const invalidated = () => [
+          queryClient.getQueryState(api.post.find.queryKey(1))?.isInvalidated,
+          queryClient.getQueryState(other.post.find.queryKey(1))?.isInvalidated
+        ];
+
+        await mutate(queryClient, api.auth.refresh.mutationOptions());
+        expect(invalidated()).toEqual([false, false]);
+
+        await mutate(queryClient, api.auth.login.mutationOptions(), [{}]);
+        expect(invalidated()).toEqual([true, false]);
+
+        const { api: unprefixed } = createClient();
+        await mutate(
+          queryClient,
+          unprefixed.auth.exchangeToken.mutationOptions(),
+          [{}]
+        );
+        expect(invalidated()).toEqual([true, true]);
+      });
+
+      test('resets every query of the client once the user signs out', async () => {
+        const { client } = createClient({ id: 1, title: 'Hello' });
+        const queryClient = createQueryClient();
+        const other = createQueryApi(client, { keyPrefix: 'other' });
+        const api = createQueryApi(client, { keyPrefix: 'cms' });
+        const data = () => [
+          queryClient.getQueryData(api.post.find.queryKey(1))?.title,
+          queryClient.getQueryData(other.post.find.queryKey(1))?.title
+        ];
+        await queryClient.fetchQuery(api.post.find.queryOptions(1));
+        await queryClient.fetchQuery(other.post.find.queryOptions(1));
+
+        await mutate(
+          queryClient,
+          api.auth.logout.mutationOptions({ invalidate: [api.post.pathKey()] })
+        );
+        expect(data()).toEqual(['Hello', 'Hello']);
+
+        await mutate(queryClient, api.auth.logout.mutationOptions());
+        expect(data()).toEqual([undefined, 'Hello']);
+      });
+
       test('invalidates no queries with `invalidate: false`', async () => {
         const { api } = createClient({ id: 1, title: 'Hello' });
         const queryClient = createQueryClient();
@@ -536,6 +618,36 @@ describe('react-client', () => {
         expect(typed.post.pathKey()).toEqual(['post']);
         expect(logout.mutationKey).toEqual(['auth', 'logout']);
       });
+
+      test('types the file versions of a resource by its file record', () => {
+        type Image = { name: string; version: number };
+        class PhotoClient extends FetchClient {
+          public photo = this.resourceClient<{
+            single: { id: number };
+            files: { cover?: Image | null; gallery: Image[] };
+          }>('/api/photos');
+          public album = this.resourceClient<
+            { single: { id: number }; files: { cover: Image } },
+            { only: ['fileVersions', 'deleteFiles'] }
+          >('/api/albums');
+        }
+        const api = createQueryApi(
+          new PhotoClient({ baseUrl: 'https://api.test' })
+        );
+        const queryClient = createQueryClient();
+
+        const versions = queryClient
+          .getQueryData(api.photo.fileVersions.queryKey(1, 'a.png'))
+          ?.map((file) => file.version);
+        const names = queryClient
+          .getQueryData(api.album.fileVersions.queryKey(1, 'a.png'))
+          ?.map((file) => file.name);
+        const deleted: UseMutationOptions<Image[], Error, any> =
+          api.photo.deleteFileVersions.mutationOptions();
+
+        expect([versions, names]).toEqual([undefined, undefined]);
+        expect(deleted.mutationKey).toEqual(['photo', 'deleteFileVersions']);
+      });
     });
   });
 
@@ -596,6 +708,42 @@ describe('react-client', () => {
       expect(bindings.createApi(first)).toBe(api);
       expect(bindings.createApi(new TestClient(config))).not.toBe(api);
       expect(api.getReports.queryKey()).toEqual(['getReports']);
+    });
+
+    test('fails with what to do in a server component', async () => {
+      await jest.isolateModulesAsync(async () => {
+        // The React of a server component has no state
+        jest.doMock('react', () => ({ createContext: () => ({}) }));
+        const serverModule = await import('../../clients/react-client');
+        const bindings = serverModule.createReactClient(
+          (config: ClientConfig) => new TestClient(config)
+        );
+
+        expect(() => bindings.ClientProvider({ config })).toThrow(
+          "ClientProvider is used in a React Server Component: use it in a module marked 'use client'."
+        );
+        expect(() => bindings.useApi()).toThrow(
+          'useClient is used in a React Server Component'
+        );
+        // The client is one of another copy of the library, the isolated one being loaded beside it
+        const api = bindings.createApi(new TestClient(config));
+        expect(api.post.find.queryOptions(1).queryKey).toEqual([
+          'post',
+          'find',
+          1
+        ]);
+        expect(Object.keys(api.auth).sort()).toEqual([
+          'changePassword',
+          'exchangeToken',
+          'login',
+          'logout',
+          'me',
+          'pathKey',
+          'refresh'
+        ]);
+        expect('realtime' in api).toBe(false);
+      });
+      jest.dontMock('react');
     });
 
     test('fails outside the provider of the client', () => {

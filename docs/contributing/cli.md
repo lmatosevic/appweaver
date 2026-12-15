@@ -714,11 +714,24 @@ omitted there too.
   options?)`), so the query calls the operation on `BaseModule.withSignal(signal)`, a view of the module client
   (`Object.create`, as `raw`) whose requests carry the signal unless their options have one. A custom route takes its
   options first, which the signal is added to.
-- **Invalidation**: the `onSuccess` of `mutationOptions` invalidates the path key of the module client through the
-  `client` of the mutation context (TanStack Query 5.89, the minimum of the peer range), not awaited, then calls the
-  `onSuccess` it was given. The downloads (`export`, `public`, `protected`) and the custom routes invalidate nothing.
+- **Invalidation**: the `onSuccess` of `mutationOptions` awaits the `onSuccess` it was given, which may store what the
+  queries are fetched again with (the token of a login), then invalidates the path key of the module client through
+  the `client` of the mutation context (TanStack Query 5.89, the minimum of the peer range), not awaited. The
+  operations changing who is signed in (`login`, `exchangeToken`, `verify`) invalidate the key prefix instead, every
+  query of the client, and `logout` resets it, since an invalidated query keeps the data of the user signed out when
+  it fails to be fetched again. The downloads (`export`, `public`, `protected`) and the custom routes invalidate
+  nothing.
+- **Module clients** are recognized by their shape (`raw` and `withSignal`), not by `instanceof BaseModule`, and the
+  walk of the prototypes ends at the one owning `withSignal`: a client created by another copy of the library (its
+  CommonJS build beside the ESM one) extends another `BaseModule`.
+- **File versions**: `fileVersions` and `deleteFileVersions` take the type of their records as a type argument, whose
+  default the type of the method alone loses, so `ModuleOperation` types them by the files of the upload or the delete
+  of files of the resource.
 - **Dependencies**: `react` and `@tanstack/react-query` are optional peers, imported by `clients/react-client.ts` only,
   which the main entry never exports. The context is created by the first component using it, not by
-  `createReactClient`, so a module evaluated on the server can import the generated bindings for `createApi`.
+  `createReactClient`, so a server component can import the generated bindings for `createApi`. The provider and the
+  hooks fail with what to do there (`assertClientComponent`), the React of a server component having no `useState`.
+- **Generated imports**: the types the generated client imports (`ClientConfig`, `ClientRouteErrorCode`) are marked
+  `type`, which the `verbatimModuleSyntax` of the Vite templates requires.
 
 ---

@@ -13,7 +13,7 @@ import {
   queryOptions
 } from '@tanstack/react-query';
 import { BaseClient, ClientConfig } from './base-client';
-import { BaseModule } from './modules';
+import type { BaseModule } from './modules';
 import { QUERY_OPERATIONS } from '../constants';
 
 type Operation = (...args: any[]) => Promise<any>;
@@ -55,8 +55,10 @@ export type MutationOperationOptions<
   'mutationFn' | 'mutationKey'
 > & {
   /**
-   * The queries invalidated once the mutation succeeds: those of its module client (`true`, the default), none
-   * (`false`), or the ones of the given keys. A custom route and a download invalidate none by default.
+   * The queries invalidated once the mutation succeeds, after its `onSuccess`: those of its module client (`true`,
+   * the default), none (`false`), or the ones of the given keys. By default, an operation changing who is signed in
+   * (`login`, `exchangeToken`, the `verify` of the two-factor authentication) invalidates every query of the client,
+   * `logout` resets them, dropping the data of the user signed out, and a custom route and a download invalidate none.
    */
   invalidate?: boolean | readonly QueryKey[];
 };
@@ -109,7 +111,7 @@ export type MutationOperation<Fn extends Operation> = {
   /**
    * The options of the mutation of the operation, for `useMutation`. The variables of the mutation are the arguments
    * of the operation, as an array (`mutate([id, data])`). Pass the callbacks here rather than spreading them over the
-   * result, so `onSuccess` runs after the queries are invalidated instead of replacing the invalidation.
+   * result, so the queries are invalidated after `onSuccess` instead of `onSuccess` replacing the invalidation.
    */
   mutationOptions<OnMutateResult = unknown>(
     options?: MutationOperationOptions<
@@ -129,15 +131,44 @@ export type MutationOperation<Fn extends Operation> = {
 /** The names of the operations of the module clients reading data. */
 type QueryOperationName = (typeof QUERY_OPERATIONS)[number];
 
+/** The files of the records of a resource client by field, read from its upload or its delete of files. */
+type ModuleFiles<Module> = Module extends {
+  uploadFiles: (...args: any[]) => Promise<infer Files>;
+}
+  ? Files
+  : Module extends { deleteFiles: (...args: any[]) => Promise<infer Files> }
+    ? Files
+    : unknown;
+
+/** The file record of a resource client, the type of the items of its file fields. */
+type ModuleFile<Module> =
+  NonNullable<ModuleFiles<Module>[keyof ModuleFiles<Module>]> extends infer F
+    ? F extends (infer E)[]
+      ? E
+      : F
+    : never;
+
+/**
+ * An operation of a module client as it is called without type arguments. The file versions of a resource are typed
+ * by a type argument defaulting to its file record, which the type of the method alone resolves to `unknown`.
+ */
+type ModuleOperation<Module, K extends keyof Module> = K extends
+  | 'fileVersions'
+  | 'deleteFileVersions'
+  ? Module[K] extends (...args: infer Args) => Promise<unknown[]>
+    ? (...args: Args) => Promise<ModuleFile<Module>[]>
+    : Module[K]
+  : Module[K];
+
 /** The operations of a module client as queries and mutations, and the key of all of its queries. */
 export type ModuleApi<Module> = {
   readonly [K in keyof Module as Module[K] extends Operation
     ? K
-    : never]: Module[K] extends Operation
+    : never]: ModuleOperation<Module, K> extends infer Fn extends Operation
     ? K extends QueryOperationName
-      ? QueryOperation<Module[K]> &
-          (K extends 'query' ? InfiniteQueryOperation<Module[K]> : {})
-      : MutationOperation<Module[K]>
+      ? QueryOperation<Fn> &
+          (K extends 'query' ? InfiniteQueryOperation<Fn> : {})
+      : MutationOperation<Fn>
     : never;
 } & {
   /** The key of every query of the module client, the ones its mutations invalidate. */
@@ -200,11 +231,28 @@ type MutationCall = (args: unknown[]) => Promise<any>;
 
 const QUERY_OPERATION_NAMES: ReadonlySet<string> = new Set(QUERY_OPERATIONS);
 
+/** Fails with what to do in a server component, whose React has neither state nor context. */
+function assertClientComponent(name: string): void {
+  if (typeof React.useState !== 'function') {
+    throw new Error(
+      `${name} is used in a React Server Component: use it in a module marked 'use client'.`
+    );
+  }
+}
+
 /** The operations downloading a file: mutations, a stream being read once, which change no data to invalidate. */
 const DOWNLOAD_OPERATION_NAMES: ReadonlySet<string> = new Set([
   'export',
   'public',
   'protected'
+]);
+
+/** The operations changing who is signed in, which every query may answer differently after. */
+const SESSION_OPERATION_NAMES: ReadonlySet<string> = new Set([
+  'login',
+  'logout',
+  'exchangeToken',
+  'verify'
 ]);
 
 /** The key of a call: its path and its arguments, without the trailing ones left out. */
@@ -270,11 +318,15 @@ function createQueryOperation(
 function createMutationOperation(
   path: QueryKey,
   call: MutationCall,
-  invalidated?: QueryKey
+  invalidated?: QueryKey,
+  reset: boolean = false
 ): MutationOperation<Operation> {
   return {
     mutationOptions: (options = {}) => {
       const { invalidate = true, onSuccess, ...rest } = options;
+      // The queries of the default key are reset instead, which drops their data before fetching them again
+      const refresh =
+        reset && invalidate === true ? 'resetQueries' : 'invalidateQueries';
       const queryKeys =
         typeof invalidate === 'boolean'
           ? invalidate && invalidated
@@ -286,12 +338,13 @@ function createMutationOperation(
         ...rest,
         mutationKey: path,
         mutationFn: (variables: unknown[] | void) => call(variables ?? []),
-        onSuccess: (data, variables, onMutateResult, context) => {
+        onSuccess: async (data, variables, onMutateResult, context) => {
+          // The callback first, so the queries are fetched again with what it stores, i.e. the token of a login
+          await onSuccess?.(data, variables, onMutateResult, context);
           // Not awaited, so the mutation settles without waiting for the queries to be fetched again
           for (const queryKey of queryKeys) {
-            void context.client.invalidateQueries({ queryKey });
+            void context.client[refresh]({ queryKey });
           }
-          return onSuccess?.(data, variables, onMutateResult, context);
         }
       });
     },
@@ -299,12 +352,27 @@ function createMutationOperation(
   };
 }
 
+/**
+ * Checks whether a property of a client is a module client with operations, which the realtime client has none of.
+ * By its shape, since a client created by another copy of the library (its CommonJS build beside the ESM one)
+ * extends another `BaseModule`.
+ */
+function isModuleClient(value: unknown): value is BaseModule {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'raw' in value &&
+    'withSignal' in value &&
+    typeof value.withSignal === 'function'
+  );
+}
+
 /** The names of the operations of a module client: the methods of its class, without the ones of every module. */
 function operationNames(module: BaseModule): string[] {
   const names = new Set<string>();
   for (
     let prototype = Object.getPrototypeOf(module);
-    prototype && prototype !== BaseModule.prototype;
+    prototype && !Object.hasOwn(prototype, 'withSignal');
     prototype = Object.getPrototypeOf(prototype)
   ) {
     for (const [name, descriptor] of Object.entries(
@@ -318,7 +386,19 @@ function operationNames(module: BaseModule): string[] {
   return [...names];
 }
 
-function createModuleApi(module: BaseModule, path: QueryKey): object {
+function createModuleApi(
+  module: BaseModule,
+  path: QueryKey,
+  clientPath: QueryKey
+): object {
+  // The key of the queries a mutation invalidates: none, every query of the client, or the ones of the module client
+  const invalidated = (name: string) => {
+    if (DOWNLOAD_OPERATION_NAMES.has(name)) {
+      return undefined;
+    }
+    return SESSION_OPERATION_NAMES.has(name) ? clientPath : path;
+  };
+
   const api: Record<string, unknown> = {};
   for (const name of operationNames(module)) {
     const operation = (module as unknown as Record<string, Operation>)[name];
@@ -331,7 +411,8 @@ function createModuleApi(module: BaseModule, path: QueryKey): object {
       : createMutationOperation(
           [...path, name],
           (args) => operation.apply(module, args),
-          DOWNLOAD_OPERATION_NAMES.has(name) ? undefined : path
+          invalidated(name),
+          name === 'logout'
         );
   }
   return { ...api, pathKey: () => path };
@@ -362,11 +443,8 @@ export function createQueryApi<
   const api: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(client)) {
     const path = [...prefix, name];
-    if (value instanceof BaseModule) {
-      // The realtime client has no operations answering with a response
-      if ('raw' in value) {
-        api[name] = createModuleApi(value, path);
-      }
+    if (isModuleClient(value)) {
+      api[name] = createModuleApi(value, path, prefix);
     } else if (typeof value === 'function') {
       // A custom route takes its request options first, which the signal of its query is added to
       api[name] = queries.has(name)
@@ -423,6 +501,7 @@ export function createReactClient<
     config,
     children
   }: ClientProviderProps<Client>): React.ReactElement => {
+    assertClientComponent('ClientProvider');
     const [created] = React.useState(() =>
       config ? createClient(config) : undefined
     );
@@ -434,6 +513,7 @@ export function createReactClient<
   };
 
   const useClient = (): Client => {
+    assertClientComponent('useClient');
     const client = React.useContext(clientContext());
     if (!client) {
       throw new Error(
