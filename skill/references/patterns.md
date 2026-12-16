@@ -1192,10 +1192,11 @@ applied every migration, with the Prisma client and the code of today. So:
   statements to its `migration.sql`, which runs at its place in the history on every database, new or existing.
 - **Write a seeder so that it can run on any state**: `upsert` and `connectOrCreate` instead of `create`, so a row a
   migration or another seeder already created does not fail it.
-- **Reference data that changes over time** (roles, permissions, plans, settings) goes into a repeatable seeder,
-  `<name>.repeatable.ts`, run again on every database whenever its file changes. It must be safe to run twice.
-- **Check a fresh deployment in CI** with `weaver migration verify`, which applies every migration and seeder to an
-  empty scratch database, and the repeatable seeders twice ([cli.md](./cli.md#weaver-migration-verify)).
+- **A change the existing databases need too goes into a new seeder**: a new role or setting is added by
+  `005-add-editor-role.ts`, which runs once on every database, after the changed seeders on a new one.
+- **Check a fresh deployment in CI** with `npm run verify` (`weaver migration verify`), which applies every migration
+  and seeder to an empty scratch database ([cli.md](./cli.md#weaver-migration-verify)).
+- **Do not rename a seeder that already ran**: it is recorded under its file name, so it would run again.
 
 During execution of seeder functions, the full application context is available, which means it is possible to inject
 any service or model previously defined in the main application logic or exported from other NPM packages.
@@ -1238,32 +1239,22 @@ export async function createAdminUser(): Promise<void> {
 }
 ```
 
-A repeatable seeder holds the data to keep in line with the code, written to be run again:
+A seeder added later is written so that it runs on any state, here after `001` whether it created the role or not:
 
 ```ts
-// database/seeders/002-roles.repeatable.ts
+// database/seeders/005-add-editor-role.ts
 
 import { db } from '@db/client';
 
-const roles = {
-  Admin: ['manage', 'view'],
-  Editor: ['view', 'publish']
-};
-
-export async function syncRoles(): Promise<void> {
-  for (const [name, permissions] of Object.entries(roles)) {
-    const connectOrCreate = permissions.map((permission) => ({
-      where: { name: permission },
-      create: { name: permission }
-    }));
-    await db.role.upsert({
-      where: { name },
-      create: { name, permissions: { connectOrCreate } },
-      update: { permissions: { connectOrCreate } }
-    });
-  }
+export async function addEditorRole(): Promise<void> {
+  const connectOrCreate = ['view', 'publish'].map((name) => ({
+    where: { name },
+    create: { name }
+  }));
+  await db.role.upsert({
+    where: { name: 'Editor' },
+    create: { name: 'Editor', permissions: { connectOrCreate } },
+    update: { permissions: { connectOrCreate } }
+  });
 }
 ```
-
-Adding the `Editor` role to the file runs it again on the next `weaver seed` of every database, the ones seeded long
-ago included. It is recorded as `002-roles`, so a seeder renamed to `.repeatable.ts` keeps its record.

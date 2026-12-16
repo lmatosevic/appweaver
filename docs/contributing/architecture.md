@@ -216,7 +216,7 @@ loads the resources of the application, then the `resources` of the modules.
 | `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                            |
 | `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                           |
 | `storage/`    | `FileService`, the File model and the image config                                                                                                                                           |
-| `seeder/`     | `createSeeder`, the `Seeder` running the one-shot and the repeatable (`<name>.repeatable.ts`) seeders, and the Seeder model                                                                  |
+| `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                          |
 | `export/`     | `ExportService` (CSV)                                                                                                                                                                        |
 | `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                               |
 | `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |

@@ -147,8 +147,7 @@ The directories of `seeders`, `tasks`, `locales` and `templates` are absolute, i
 
 - `weaver seed` (`createSeeder`) runs the seeders of the modules first, in their load order, each recorded under the
   name of its module (`appweaver-newsletter/1-lists`), then the seeders of the application. A module declaring
-  `seeders` keeps the `Seeder` model in `weaver generate`. Its `<name>.repeatable.js` seeders run again whenever a
-  new version of the module changes them ([patterns.md](./patterns.md#writing-a-seeder)).
+  `seeders` keeps the `Seeder` model in `weaver generate`.
 - The `LocaleService` reads the translation files of the modules, then of `LOCALE_PATH`, a key of the application
   replacing the same key of a module.
 - The Handlebars engine reads the templates of the modules, then of `TEMPLATE_PATH`, a template of the application

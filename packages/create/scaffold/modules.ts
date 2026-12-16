@@ -106,6 +106,13 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
             'scripts.seed',
             runtime === 'bun' ? 'weaver seed' : 'weaver seed --build-project'
           ],
+          // A fresh deployment on a scratch database: every migration, then every seeder
+          [
+            'scripts.verify',
+            runtime === 'bun'
+              ? 'weaver migration verify'
+              : 'weaver migration verify --build-project'
+          ],
           // The test database is set up before the end-to-end tests, and torn down after them
           ...(runtime === 'bun'
             ? ([

@@ -79,8 +79,8 @@ task): one JSON document on stdout, the logs and errors on stderr.
   `weaver migration new <name>`.
 - The seeders of `database/seeders/` run after every migration, on a new deployment too: when a model change breaks
   a seeder, fix that seeder (changing one that already ran is expected), put the data of the change itself into the
-  `migration.sql`, keep reference data in a `<name>.repeatable.ts` seeder written with `upsert`, and check it with
-  `weaver migration verify` ([patterns.md](references/patterns.md#writing-a-seeder)).
+  `migration.sql`, add the data existing databases need too as a new seeder written with `upsert`, and check it with
+  `npm run verify` (`weaver migration verify`, [patterns.md](references/patterns.md#writing-a-seeder)).
 - Keep the defaults: don't set default values, `omit`/`pick`, `input`/`output`, file `mimeType` and `namePattern`, or
   index arrays without an explicit requirement.
 - Every route needs an authenticated user unless it sets `public: true`; a policy narrows the records per user. A

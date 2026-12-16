@@ -34,7 +34,7 @@ export type CreateSeederParams = {
 /**
  * Creates the database seeder, loading the providers of the project first, and runs the pending seeders unless
  * `autoSeed` is disabled: the seeders of the modules declaring a `seeders` directory first, then the ones of the
- * application. A seeder runs once, a repeatable one (`<name>.repeatable.ts`) again whenever it changes.
+ * application. A seeder runs once, under a lock of the database two runs take in turn.
  *
  * @param {CreateSeederParams} [params={}] - The seeder parameters.
  * @return {Promise<Seeder>} The created seeder.

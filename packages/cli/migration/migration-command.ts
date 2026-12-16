@@ -6,6 +6,7 @@ import {
   runProcess,
   setAiDangerousActionConsent
 } from '../utils';
+import { buildProject } from '../build';
 import { checkMigration, checkSqlDrops } from './check-migration';
 import { withExternalTables } from './external-tables';
 import { recordGeneratedColumns } from './generated-columns-migration';
@@ -103,6 +104,12 @@ export function migrationCommand(program: Command): void {
     .description(
       'Verify a fresh deployment, applying every migration and seeder to an empty scratch database.'
     )
+    .option('--build-project', 'Build the project before verifying.')
+    .option(
+      '-p, --project <path>',
+      'TypeScript project config file of --build-project.',
+      'tsconfig.build.json'
+    )
     .option(
       '--database-url <url>',
       'URL of an empty scratch database. (default: a temporary file on SQLite)'
@@ -113,6 +120,12 @@ export function migrationCommand(program: Command): void {
       'Reset the scratch database of --database-url first, dropping its data.'
     )
     .action(async (_, command: Command) => {
+      if (command.getOptionValue('buildProject')) {
+        const built = await buildProject(command.getOptionValue('project'));
+        if (built !== 0) {
+          return process.exit(built);
+        }
+      }
       process.exit(
         await verifyDeployment({
           databaseUrl: command.getOptionValue('databaseUrl'),

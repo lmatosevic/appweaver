@@ -64,10 +64,7 @@ describe('verify-migration', () => {
     configOverrides.DATABASE_MIGRATIONS_DIR_PATH = './migrations';
     configOverrides.DATABASE_URL = 'file:./dev.db';
 
-    seeder = {
-      seed: jest.fn(async () => ({ executed: 2, repeatable: 1 })),
-      close: jest.fn()
-    };
+    seeder = { seed: jest.fn(), close: jest.fn() };
     runProcess.mockReset().mockResolvedValue(0);
     setAiDangerousActionConsent.mockReset();
     planMigrations.mockReset().mockResolvedValue({
@@ -125,7 +122,7 @@ describe('verify-migration', () => {
       });
       expect(runDatabaseSetup).toHaveBeenCalled();
       expect(createSeeder).toHaveBeenCalledWith({ autoSeed: false });
-      expect(seeder.seed.mock.calls).toEqual([[], [{ rerunRepeatable: true }]]);
+      expect(seeder.seed).toHaveBeenCalledTimes(1);
       expect(seeder.close).toHaveBeenCalled();
       expect(logged(log)).toContain('Applying 1 migration to the scratch');
       expect(logged(log)).toContain(
@@ -334,26 +331,6 @@ describe('verify-migration', () => {
       expect(createSeeder).not.toHaveBeenCalled();
       expect(logged(error)).toContain('A fresh deployment fails');
       expect(fs.existsSync(wrapper())).toBe(false);
-    });
-
-    test('runs the seeders once without a repeatable one', async () => {
-      seeder.seed.mockResolvedValue({ executed: 2, repeatable: 0 });
-
-      await expect(verifyDeployment()).resolves.toBe(0);
-
-      expect(seeder.seed).toHaveBeenCalledTimes(1);
-      expect(logged(log)).not.toContain('a second time');
-    });
-
-    test('fails on a repeatable seeder that cannot run twice', async () => {
-      seeder.seed
-        .mockResolvedValueOnce({ executed: 2, repeatable: 1 })
-        .mockRejectedValueOnce(new Error('Unique constraint failed'));
-
-      await expect(verifyDeployment()).resolves.toBe(1);
-
-      expect(logged(log)).toContain('a second time');
-      expect(seeder.close).toHaveBeenCalled();
     });
 
     test('fails on a failing seeder, closing the seeder', async () => {

@@ -2,16 +2,17 @@ import path from 'node:path';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import {
-  ConfigurationError,
   Database,
-  ErrorCode,
   importModule,
   isFunction,
-  makeHash
+  makeHash,
+  resolveDatabaseType
 } from '@appweaver/common';
 import { Seeder as SeederRecord } from '../prisma/client/client';
 import { LifecycleManager } from '@appweaver/core/internal';
 import { isPrismaError, PrismaDatabase } from '../database';
+import { databaseConfig } from '../database/database-config';
+import { DatabaseLock, withDatabaseLock } from '../utils/lock-util';
 import { inject } from '@appweaver/core';
 
 /** The seeders directory of a module, whose seeders run before the ones of the application. */
@@ -22,31 +23,15 @@ export type ModuleSeeders = {
   path: string;
 };
 
-/** The options of a run of the seeders. */
-export type SeedOptions = {
-  /** Runs every repeatable seeder again, changed or not, i.e. to check that it can run twice. */
-  rerunRepeatable?: boolean;
-};
-
-/** The outcome of a run of the seeders. */
-export type SeedResult = {
-  /** The number of seeders executed, or that a dry run would execute */
-  executed: number;
-  /** The number of repeatable seeders found, executed or not */
-  repeatable: number;
-};
-
 /** A seeder file, with the name it is recorded under. */
-type SeederFile = {
-  path: string;
-  name: string;
-  /** Run again whenever its checksum changes, a `<name>.repeatable.ts` file. */
-  repeatable: boolean;
-};
+type SeederFile = { path: string; name: string };
 
-/** The extension of a seeder file, and the suffix of a repeatable one before it. */
-const SEEDER_EXTENSION = /\.(js|ts)$/;
-const REPEATABLE_SUFFIX = /\.repeatable$/;
+/** The lock two runs of the seeders take in turn. */
+const SEEDERS_LOCK: DatabaseLock = {
+  name: 'appweaver:seeders',
+  subject: 'the seeders',
+  command: 'weaver seed'
+};
 
 /**
  * Represents a seeder class that manages the application seeders processes.
@@ -68,20 +53,19 @@ export class Seeder extends LifecycleManager {
 
   /**
    * Executes the seeders by discovering, validating, and running seeder files.
-   * A seeder runs once, and one changed afterwards only has its new checksum
-   * recorded, or is warned about with strict checksums. A repeatable seeder
-   * (`<name>.repeatable.ts`) runs again whenever it changes. Files that do
-   * not exist but are present in the database table are warned about. A dry
+   * A seeder runs once: one changed afterwards only has its new checksum
+   * recorded, or is warned about with strict checksums. Files that do not
+   * exist but are present in the database table are warned about. A dry
    * run only logs the seeders it would execute and the warnings it would fix.
    *
-   * @param {SeedOptions} [options={}] - The options of the run.
-   * @return {Promise<SeedResult>} The number of seeders executed and of the
-   * repeatable ones found, once all seeders have been processed. Logs
-   * relevant information during execution.
-   * @throws {ConfigurationError} `CONFIGURATION_INVALID` when two files of a
-   * directory share a name, i.e. `1-roles.ts` and `1-roles.repeatable.ts`.
+   * A run holds a lock of the database (none on SQLite), so two runs started
+   * together, i.e. by two instances of a deployment, execute a seeder once,
+   * the second one waiting for the first.
+   *
+   * @return Resolves when all seeders have been processed. Logs relevant
+   * information during execution.
    */
-  public async seed(options: SeedOptions = {}): Promise<SeedResult> {
+  public async seed(): Promise<void> {
     await this.init();
 
     // The seeders of the modules run first, in their load order
@@ -101,10 +85,36 @@ export class Seeder extends LifecycleManager {
     }
     if (missing.length === directories.length) {
       console.error('No seeders directory is accessible');
-      return { executed: 0, repeatable: 0 };
+      return;
     }
-    this.assertUniqueNames(seederFiles);
 
+    // A dry run changes nothing, and may read a database not migrated yet
+    if (this._dryRun) {
+      return this.runSeeders(seederFiles, missing);
+    }
+    await withDatabaseLock(
+      this._db.client(),
+      resolveDatabaseType(databaseConfig.TYPE, databaseConfig.URL),
+      SEEDERS_LOCK,
+      () => this.runSeeders(seederFiles, missing)
+    );
+  }
+
+  /** Destroys the services the seeder started, i.e. the database connection. */
+  public async close(): Promise<void> {
+    await this.destroy();
+  }
+
+  /**
+   * Runs the pending seeders of the files against the recorded ones, read
+   * here so a run waiting for the lock sees what the one before it executed.
+   *
+   * @internal
+   */
+  private async runSeeders(
+    seederFiles: SeederFile[],
+    missing: string[]
+  ): Promise<void> {
     let calledSeedersCount: number = 0;
 
     const relativePath = this._dirPath
@@ -129,27 +139,19 @@ export class Seeder extends LifecycleManager {
       const seederName = seederFile.name;
 
       const seeder = recorded.get(seederName);
-      const checksum = seeder
-        ? await this.seederHash(seederFile.path)
-        : undefined;
-      const changed = !!seeder && checksum !== seeder.checksum;
-      const again =
-        !!seeder &&
-        seederFile.repeatable &&
-        (changed || !!options.rerunRepeatable);
-
-      if (seeder && !again) {
-        if (changed) {
-          await this.reportChanged(seeder, checksum!);
+      if (seeder) {
+        const checksum = await this.seederHash(seederFile.path);
+        if (checksum !== seeder.checksum) {
+          await this.reportChanged(seeder, checksum);
         }
         continue;
       }
 
       if (this._dryRun) {
-        console.log(`Would seed ${seederName}${again ? ' again' : ''}`);
+        console.log(`Would seed ${seederName}`);
       } else {
-        console.log(`Seeding ${seederName}${again ? ' again' : ''}...`);
-        await this.executeSeeder(seederFile, seeder);
+        console.log(`Seeding ${seederName}...`);
+        await this.executeSeeder(seederFile);
         console.log(`${seederName} seeded`);
       }
       console.log('');
@@ -192,16 +194,6 @@ export class Seeder extends LifecycleManager {
     if (this._dryRun) {
       console.log('Dry run, no seeder was run.');
     }
-
-    return {
-      executed: calledSeedersCount,
-      repeatable: seederFiles.filter((file) => file.repeatable).length
-    };
-  }
-
-  /** Destroys the services the seeder started, i.e. the database connection. */
-  public async close(): Promise<void> {
-    await this.destroy();
   }
 
   /** @internal */
@@ -213,43 +205,19 @@ export class Seeder extends LifecycleManager {
     return entries
       .filter(
         (e) =>
-          e.isFile() &&
-          SEEDER_EXTENSION.test(e.name) &&
-          !e.name.endsWith('.d.ts')
+          e.isFile() && /\.(js|ts)$/.test(e.name) && !e.name.endsWith('.d.ts')
       )
       .map((e) => e.name)
       .sort((a, b) =>
         a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
       )
       .map((fileName) => {
-        const baseName = fileName.replace(SEEDER_EXTENSION, '');
-        const name = baseName.replace(REPEATABLE_SUFFIX, '');
+        const name = fileName.replace(/\.(js|ts)$/, '');
         return {
           path: path.join(dirPath, fileName),
-          name: moduleName ? `${moduleName}/${name}` : name,
-          repeatable: REPEATABLE_SUFFIX.test(baseName)
+          name: moduleName ? `${moduleName}/${name}` : name
         };
       });
-  }
-
-  /**
-   * Fails when two files are recorded under one name, the repeatable suffix
-   * not being part of it.
-   *
-   * @internal
-   */
-  private assertUniqueNames(seederFiles: SeederFile[]): void {
-    const paths = new Map<string, string>();
-    for (const { name, path: filePath } of seederFiles) {
-      const taken = paths.get(name);
-      if (taken) {
-        throw new ConfigurationError(
-          ErrorCode.ConfigurationInvalid,
-          `The seeders ${path.basename(taken)} and ${path.basename(filePath)} share the name ${name}, rename one of them`
-        );
-      }
-      paths.set(name, filePath);
-    }
   }
 
   /**
@@ -292,16 +260,8 @@ export class Seeder extends LifecycleManager {
     console.log('');
   }
 
-  /**
-   * Runs the functions of a seeder and records it, over its record when it
-   * runs again.
-   *
-   * @internal
-   */
-  private async executeSeeder(
-    seederFile: SeederFile,
-    recorded?: SeederRecord
-  ): Promise<void> {
+  /** @internal */
+  private async executeSeeder(seederFile: SeederFile): Promise<void> {
     const start = new Date();
 
     const { value, error } = await importModule(seederFile.path);
@@ -336,23 +296,16 @@ export class Seeder extends LifecycleManager {
 
     const checksum = await this.seederHash(seederFile.path);
 
-    const data = {
-      checksum,
-      startedAt: start,
-      finishedAt: new Date(),
-      logs: logs.length > 0 ? logs.join('\n') : null
-    };
-
-    // Write the seeder result into the database
-    if (recorded) {
-      await this._db
-        .client()
-        .seeder.update({ where: { id: recorded.id }, data });
-    } else {
-      await this._db
-        .client()
-        .seeder.create({ data: { ...data, seederName: seederFile.name } });
-    }
+    // Insert seeder result into the database
+    await this._db.client().seeder.create({
+      data: {
+        checksum,
+        seederName: seederFile.name,
+        startedAt: start,
+        finishedAt: new Date(),
+        logs: logs.length > 0 ? logs.join('\n') : null
+      }
+    });
   }
 
   /**

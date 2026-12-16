@@ -45,8 +45,8 @@ type ScratchDatabase = { url: string; tempDir?: string };
 
 /**
  * Verifies that the project deploys on an empty database, like `weaver migrate` and `weaver seed` of a first
- * deployment: every Prisma migration, the SQL migrations and the database setup, then every seeder, each repeatable
- * one a second time. It runs on a scratch database, never on the one of the project.
+ * deployment: every Prisma migration, the SQL migrations and the database setup, then every seeder. It runs on a
+ * scratch database, never on the one of the project.
  *
  * @param {VerifyDeploymentOptions} [options={}] - The scratch database, and whether the seeders run.
  * @return {Promise<number>} The exit code: `0`, or the code of the step that failed.
@@ -262,10 +262,7 @@ async function isEmptyDatabase(
   return true;
 }
 
-/**
- * Runs every seeder like the first `weaver seed` of a deployment, then the repeatable ones again, as they run on a
- * deployment once they change.
- */
+/** Runs every seeder, like the first `weaver seed` of a deployment. */
 async function runSeeders(): Promise<number> {
   const { createSeeder } = await importPackage<
     typeof import('@appweaver/data')
@@ -273,11 +270,7 @@ async function runSeeders(): Promise<number> {
   let seeder: Awaited<ReturnType<typeof createSeeder>> | undefined;
   try {
     seeder = await createSeeder({ autoSeed: false });
-    const { repeatable } = await seeder.seed();
-    if (repeatable > 0) {
-      console.log('\nRunning the repeatable seeders a second time...');
-      await seeder.seed({ rerunRepeatable: true });
-    }
+    await seeder.seed();
     return 0;
   } catch (error) {
     console.error(error);

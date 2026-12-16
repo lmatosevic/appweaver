@@ -381,19 +381,20 @@ migration from the models and runs no seeder) catch it.
 
 1. every Prisma migration of `database.migrationsDirPath` (`prisma migrate deploy`),
 2. the SQL migrations and the database setup, like `weaver migrate`,
-3. every seeder, like `weaver seed`,
-4. the repeatable seeders a second time, as they run again on a deployment once they change.
+3. every seeder, like `weaver seed`.
 
-| Option                 | Description                                                 | Default                    |
-| ---------------------- | ----------------------------------------------------------- | -------------------------- |
-| `--database-url <url>` | URL of an empty scratch database                            | a temporary file on SQLite |
-| `--no-seed`            | Verify the migrations alone, without the seeders            | seeders run                |
-| `--reset`              | Reset the scratch database of `--database-url` first        | `false`                    |
+| Option                 | Description                                          | Default                    |
+| ---------------------- | ---------------------------------------------------- | -------------------------- |
+| `--build-project`      | Build the project before verifying                   | `false`                    |
+| `-p, --project <path>` | TypeScript project config file of `--build-project`  | `tsconfig.build.json`      |
+| `--database-url <url>` | URL of an empty scratch database                     | a temporary file on SQLite |
+| `--no-seed`            | Verify the migrations alone, without the seeders     | seeders run                |
+| `--reset`              | Reset the scratch database of `--database-url` first | `false`                    |
 
 ```sh
-weaver build && weaver migration verify                                             # SQLite: a temporary file
-weaver build && weaver migration verify --database-url "$SCRATCH_DATABASE_URL"      # an empty database of the job
-weaver migration verify --database-url "$SCRATCH_DATABASE_URL" --reset              # run it again locally
+npm run verify                                                           # the script of a new project, SQLite: a temporary file
+npm run verify -- --database-url "$SCRATCH_DATABASE_URL"                 # an empty database of the job
+weaver migration verify --database-url "$SCRATCH_DATABASE_URL" --reset   # run it again locally, without building
 ```
 
 - The database of the project is never used: a `--database-url` of the database of `database.url` or
@@ -405,8 +406,8 @@ weaver migration verify --database-url "$SCRATCH_DATABASE_URL" --reset          
   write to the database.
 - The scratch database must have no migration applied, which fails the command before it changes anything. `--reset`
   drops its data first instead (`prisma migrate reset`), so only pass it with a database made for this.
-- The seeders run from the build output with the providers of the project, like `weaver seed`: build first, and give
-  the job the services they connect to.
+- The seeders run from the build output with the providers of the project, like `weaver seed`: build first or pass
+  `--build-project` (the `verify` script of a new project does), and give the job the services they connect to.
 - It exits with `0` when every step ran, and with the code of the failing step otherwise. Run it in CI on every
   change of a model, a migration or a seeder.
 
@@ -661,20 +662,19 @@ its recorded seeders are not reported as deleted; the command fails only when no
 
 A seeder runs once, recorded in the `_seeders` table with the checksum of its file:
 
-| Seeder                                | Not recorded yet | Changed after it ran                                                |
-| ------------------------------------- | ---------------- | ------------------------------------------------------------------- |
-| `001-admin-user.ts`                   | runs             | not run again, its new checksum is recorded with a line of output   |
-| `002-roles.repeatable.ts`             | runs             | runs again, over its record (`002-roles`)                           |
-| any, `database.seedersStrictChecksums` | runs             | a one-shot seeder warns on every run until `--fix-warnings` records it |
-
 - Changing a seeder that already ran is expected: the seeders always run after every migration, so they are kept in
-  line with the models, and the change reaches the new deployments only. `DATABASE_SEEDERS_STRICT_CHECKSUMS=true`
-  restores the warning of a changed seeder.
-- A repeatable seeder is named `<name>.repeatable.ts`, the suffix not being part of the name it is recorded under, so
-  renaming `002-roles.ts` keeps its record, and two files sharing a name fail the command. It runs in the order of its
-  file name, among the other seeders, and must be safe to run twice (`upsert`, `connectOrCreate`), see
+  line with the models. A changed seeder is not run again, its new checksum is recorded with a line of output, and
+  the change reaches the new deployments only. `DATABASE_SEEDERS_STRICT_CHECKSUMS=true` warns about it instead, on
+  every run until `--fix-warnings` records the checksum.
+- A change the existing databases need too (a new role, a new setting) goes into a new seeder, written so that it
+  also runs after the changed ones on a new deployment (`upsert`, `connectOrCreate`), see
   [patterns.md](./patterns.md#writing-a-seeder).
+- A seeder is recorded under its file name, so a renamed one runs again as a new seeder, and the old name warns as a
+  seeder without a file: rename a seeder only before it ran anywhere, or one that is safe to run twice.
 - A recorded seeder whose file is gone warns, and `--fix-warnings` removes its record.
+- A run holds a lock of the database (an advisory lock on PostgreSQL, `GET_LOCK` on MySQL, `sp_getapplock` on SQL
+  Server), so two `weaver seed` started together, i.e. by two instances of a deployment, run a seeder once: the
+  second one waits, then finds it recorded. SQLite has no such lock: run one at a time.
 - The checksum is the one of the file the command runs, the build output on Node: a compiler option changing the
   output (`target`, `removeComments`) changes it without a change of the source.
 

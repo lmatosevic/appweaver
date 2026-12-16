@@ -7,7 +7,7 @@ jest.mock('@appweaver/common', () => ({
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Database, importModule } from '@appweaver/common';
+import { configOverrides, Database, importModule } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { Seeder } from '../../seeder/seeder';
 import { prismaError, resetContext } from '@appweaver/testing';
@@ -79,10 +79,7 @@ describe('seeder', () => {
       });
       seederFile('types.d.ts', {});
 
-      await expect(new Seeder(dir).seed()).resolves.toEqual({
-        executed: 2,
-        repeatable: 0
-      });
+      await new Seeder(dir).seed();
 
       expect(order).toEqual(['users', 'posts']);
       expect(records.map((r) => r.seederName)).toEqual(['2-users', '10-posts']);
@@ -162,104 +159,139 @@ describe('seeder', () => {
       });
     });
 
-    test('runs a repeatable seeder again once it changed, over its record', async () => {
-      const roles = jest.fn(async () => ({ roles: 2 }));
-      const users = jest.fn();
-      const file = seederFile('1-roles.repeatable.ts', { roles });
-      const usersFile = seederFile('2-users.ts', { users });
-      await new Seeder(dir).seed();
-      expect(records.map((r) => r.seederName)).toEqual(['1-roles', '2-users']);
-      const { checksum } = records[0];
+    describe('on a database server', () => {
+      let statements: string[];
+      let transactions: unknown[];
 
-      // Unchanged, so not run again
-      await new Seeder(dir).seed();
-      expect(roles).toHaveBeenCalledTimes(1);
+      /** A client whose transaction records its statements, the lock being one of them. */
+      const lockingClient = (locked: unknown = 1) => {
+        const tx = {
+          $executeRawUnsafe: jest.fn(async (sql: string) => {
+            statements.push(sql);
+          }),
+          $queryRawUnsafe: jest.fn(async (sql: string) => {
+            statements.push(sql);
+            return [{ locked }];
+          })
+        };
+        return {
+          seeder: table,
+          $transaction: jest.fn(
+            async (fn: (client: typeof tx) => unknown, options: unknown) => {
+              transactions.push(options);
+              return fn(tx);
+            }
+          )
+        };
+      };
 
-      fs.writeFileSync(file, '// changed');
-      fs.writeFileSync(usersFile, '// changed');
-      await new Seeder(dir).seed();
-
-      expect(roles).toHaveBeenCalledTimes(2);
-      expect(users).toHaveBeenCalledTimes(1);
-      expect(records).toHaveLength(2);
-      expect(table.update).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: {
-          checksum: expect.not.stringMatching(checksum),
-          startedAt: expect.any(Date),
-          finishedAt: expect.any(Date),
-          logs: '{"roles":2}'
-        }
-      });
-      expect(logged(log)).toContain('Seeding 1-roles again...');
-      expect(logged(log)).toContain('Executed 1 seeder');
-    });
-
-    test('runs a changed repeatable seeder again with strict checksums, without a warning', async () => {
-      const roles = jest.fn();
-      const file = seederFile('1-roles.repeatable.js', { roles });
-      await new Seeder(dir).seed();
-      fs.writeFileSync(file, '// changed');
-
-      await new Seeder(dir, false, false, [], false, true).seed();
-
-      expect(roles).toHaveBeenCalledTimes(2);
-      expect(warn).not.toHaveBeenCalled();
-    });
-
-    test('keeps the record of a repeatable seeder failing again', async () => {
-      const roles = jest.fn();
-      const file = seederFile('1-roles.repeatable.ts', { roles });
-      await new Seeder(dir).seed();
-      const { checksum } = records[0];
-      fs.writeFileSync(file, '// changed');
-      roles.mockRejectedValue(new Error('boom'));
-
-      await expect(new Seeder(dir).seed()).rejects.toThrow('boom');
-
-      // Still changed, so the next run tries it again
-      expect(records[0].checksum).toBe(checksum);
-    });
-
-    test('runs every repeatable seeder again when asked, changed or not', async () => {
-      const roles = jest.fn();
-      const users = jest.fn();
-      seederFile('1-roles.repeatable.ts', { roles });
-      seederFile('2-users.ts', { users });
-      const seeder = new Seeder(dir);
-      await seeder.seed();
-
-      await expect(seeder.seed({ rerunRepeatable: true })).resolves.toEqual({
-        executed: 1,
-        repeatable: 1
+      beforeEach(() => {
+        statements = [];
+        transactions = [];
       });
 
-      expect(roles).toHaveBeenCalledTimes(2);
-      expect(users).toHaveBeenCalledTimes(1);
-    });
+      afterEach(() => {
+        delete configOverrides.DATABASE_URL;
+      });
 
-    test('lists a changed repeatable seeder on a dry run, without running it', async () => {
-      const roles = jest.fn();
-      seederFile('1-roles.repeatable.ts', { roles });
-      records.push({ id: 1, seederName: '1-roles', checksum: 'old' });
+      test('runs the seeders holding the lock of the database', async () => {
+        configOverrides.DATABASE_URL = 'postgresql://app:pw@localhost/shop';
+        const client = lockingClient();
+        define({ client: () => client }, Database, 'override');
+        const users = jest.fn(async () => {
+          // Taken before the recorded seeders are read
+          expect(statements).toEqual([
+            "SELECT pg_advisory_xact_lock(hashtext('appweaver:seeders'))"
+          ]);
+          expect(table.findMany).toHaveBeenCalledTimes(1);
+        });
+        seederFile('1-users.ts', { users });
 
-      await new Seeder(dir, false, false, [], true).seed();
+        await new Seeder(dir).seed();
 
-      expect(roles).not.toHaveBeenCalled();
-      expect(table.update).not.toHaveBeenCalled();
-      expect(logged(log)).toContain('Would seed 1-roles again');
-      expect(logged(log)).toContain('1 seeder would be executed');
-    });
+        expect(users).toHaveBeenCalledTimes(1);
+        expect(records.map((r) => r.seederName)).toEqual(['1-users']);
+        expect(transactions).toEqual([
+          { maxWait: 60_000, timeout: 86_400_000 }
+        ]);
+      });
 
-    test('fails on two seeders sharing a name', async () => {
-      const roles = jest.fn();
-      seederFile('1-roles.ts', { roles });
-      seederFile('1-roles.repeatable.ts', { roles });
+      test('skips what the run holding the lock before it executed', async () => {
+        configOverrides.DATABASE_URL = 'postgresql://app:pw@localhost/shop';
+        const client = lockingClient();
+        // The other run records the seeder while this one waits for the lock
+        client.$transaction.mockImplementationOnce(async (fn, options) => {
+          records.push({ id: 1, seederName: '1-users', checksum: 'other' });
+          transactions.push(options);
+          return fn({
+            $executeRawUnsafe: jest.fn(),
+            $queryRawUnsafe: jest.fn()
+          });
+        });
+        define({ client: () => client }, Database, 'override');
+        const users = jest.fn();
+        seederFile('1-users.ts', { users });
 
-      await expect(new Seeder(dir).seed()).rejects.toThrow(
-        'The seeders 1-roles.repeatable.ts and 1-roles.ts share the name 1-roles'
-      );
-      expect(roles).not.toHaveBeenCalled();
+        await new Seeder(dir).seed();
+
+        expect(users).not.toHaveBeenCalled();
+        expect(table.create).not.toHaveBeenCalled();
+      });
+
+      test('releases the lock of MySQL, after a failing seeder too', async () => {
+        configOverrides.DATABASE_URL = 'mysql://app:pw@localhost/shop';
+        define({ client: () => lockingClient() }, Database, 'override');
+        seederFile('1-users.ts', {
+          users: async () => {
+            throw new Error('boom');
+          }
+        });
+
+        await expect(new Seeder(dir).seed()).rejects.toThrow('boom');
+
+        expect(statements).toEqual([
+          "SELECT GET_LOCK('appweaver:seeders', 86400) AS locked",
+          "SELECT RELEASE_LOCK('appweaver:seeders') AS released"
+        ]);
+      });
+
+      test('fails when the lock is not granted', async () => {
+        configOverrides.DATABASE_URL = 'mysql://app:pw@localhost/shop';
+        define({ client: () => lockingClient(0) }, Database, 'override');
+        const users = jest.fn();
+        seederFile('1-users.ts', { users });
+
+        await expect(new Seeder(dir).seed()).rejects.toThrow(
+          'The lock of the seeders was not granted, another weaver seed holds it'
+        );
+        expect(users).not.toHaveBeenCalled();
+      });
+
+      test('takes the lock of SQL Server in its transaction', async () => {
+        configOverrides.DATABASE_URL = 'sqlserver://localhost;database=shop';
+        define({ client: () => lockingClient() }, Database, 'override');
+        seederFile('1-users.ts', { users: jest.fn() });
+
+        await new Seeder(dir).seed();
+
+        expect(statements).toEqual([
+          expect.stringContaining(
+            "sp_getapplock @Resource = N'appweaver:seeders'"
+          )
+        ]);
+      });
+
+      test('takes no lock on a dry run', async () => {
+        configOverrides.DATABASE_URL = 'postgresql://app:pw@localhost/shop';
+        const client = lockingClient();
+        define({ client: () => client }, Database, 'override');
+        seederFile('1-users.ts', { users: jest.fn() });
+
+        await new Seeder(dir, false, false, [], true).seed();
+
+        expect(client.$transaction).not.toHaveBeenCalled();
+        expect(logged(log)).toContain('Would seed 1-users');
+      });
     });
 
     test('warns about a recorded seeder without a file, and removes it when asked', async () => {
@@ -375,9 +407,7 @@ describe('seeder', () => {
     test('reports a seeders directory that is not accessible', async () => {
       const error = jest.spyOn(console, 'error');
 
-      await expect(
-        new Seeder(path.join(dir, 'missing')).seed()
-      ).resolves.toEqual({ executed: 0, repeatable: 0 });
+      await new Seeder(path.join(dir, 'missing')).seed();
 
       expect(logged(warn)).toContain('is not accessible');
       expect(logged(error)).toContain('No seeders directory is accessible');

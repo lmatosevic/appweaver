@@ -257,6 +257,8 @@ weaver migration verify [options]
 
 | Option                 | Description                                          | Default                    |
 |------------------------|------------------------------------------------------|----------------------------|
+| `--build-project`      | Build the project before verifying                   | false                      |
+| `-p, --project <path>` | TypeScript project config file of `--build-project`  | `tsconfig.build.json`      |
 | `--database-url <url>` | URL of an empty scratch database                     | a temporary file on SQLite |
 | `--no-seed`            | Verify the migrations alone, without the seeders     | seeders run                |
 | `--reset`              | Reset the scratch database of `--database-url` first | false                      |
@@ -282,8 +284,9 @@ weaver migration verify [options]
   `setAiDangerousActionConsent`.
 - `runSqlMigrations`, `runDatabaseSetup` and `createSeeder` run with `DATABASE_URL` and `DATABASE_MIGRATION_URL`
   overridden (`configOverrides`), restored afterwards.
-- The seeders run with `autoSeed: false`, `seed()` once, then `seed({ rerunRepeatable: true })` when there is a
-  repeatable one, so a repeatable seeder that cannot run twice fails here instead of on the deployment changing it.
+- The seeders run with `autoSeed: false` and `seed()`, so the seeder is closed when one fails.
+- `--build-project` (`-p, --project <path>`) builds the project first, like `weaver seed`; the `verify` script of a
+  scaffolded project (`scripts.verify` of the `data` module, and of every sample with a database) passes it on Node.
 
 It exits with the code of the failing step, `0` when every step ran.
 
@@ -484,10 +487,12 @@ A seeder runs once, recorded in `_seeders` with the checksum of its file (the bu
 seeders run after every migration, one that already ran is edited whenever the models change, so a changed checksum
 is not an anomaly: the `Seeder` records the new one with a line of output and does not run the seeder again. With
 `database.seedersStrictChecksums` (the `strictChecksums` of `createSeeder`) it warns instead, on every run until
-`--fix-warnings` records it. A `<name>.repeatable.ts` seeder runs again whenever its checksum changes, over its
-record: the suffix is not part of the recorded name, so two files sharing a name fail with `CONFIGURATION_INVALID`,
-and it is sorted among the other seeders by its file name. `seed()` returns the number of seeders executed and of the
-repeatable ones found, which `weaver migration verify` runs a second time (`rerunRepeatable`).
+`--fix-warnings` records it. A seeder is recorded under its file name, so a renamed one is a new seeder.
+
+Unless it is a dry run, `seed()` runs the seeders in `withDatabaseLock` (`data/utils/lock-util.ts`, shared with the
+SQL migrations) with the `appweaver:seeders` lock, held by a transaction of its own while the seeders run on the
+other connections. The recorded seeders are read once the lock is held, so the second of two runs started together
+(two instances of a deployment) finds the seeders of the first one recorded and executes none. SQLite has no lock.
 
 ---
 
