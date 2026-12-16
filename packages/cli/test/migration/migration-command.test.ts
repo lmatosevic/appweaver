@@ -7,6 +7,7 @@ const checkSqlDrops = jest.fn<
 const recordGeneratedColumns = jest.fn<Promise<number>, any[]>();
 const runSqlMigrations = jest.fn<Promise<number>, any[]>();
 const createSqlMigration = jest.fn<Promise<number>, any[]>();
+const verifyDeployment = jest.fn<Promise<number>, any[]>();
 
 jest.mock('../../migration/check-migration', () => ({
   checkMigration: jest.fn(),
@@ -20,6 +21,9 @@ jest.mock('../../migrate/sql-migrations', () => ({
 }));
 jest.mock('../../migration/sql-migration', () => ({
   createSqlMigration: (...args: any[]) => createSqlMigration(...args)
+}));
+jest.mock('../../migration/verify-migration', () => ({
+  verifyDeployment: (...args: any[]) => verifyDeployment(...args)
 }));
 
 const configArgs = jest.fn<string[], []>(() => []);
@@ -63,6 +67,7 @@ describe('migrationCommand', () => {
     recordGeneratedColumns.mockReset().mockResolvedValue(0);
     runSqlMigrations.mockReset().mockResolvedValue(0);
     createSqlMigration.mockReset().mockResolvedValue(0);
+    verifyDeployment.mockReset().mockResolvedValue(0);
     setAiDangerousActionConsent.mockReset();
     jest.spyOn(process, 'exit').mockImplementation((() => undefined) as any);
   });
@@ -186,6 +191,39 @@ describe('migrationCommand', () => {
         expect.arrayContaining(['--create-only'])
       );
       expect(process.exit).toHaveBeenCalledWith(0);
+    });
+  });
+
+  describe('verify', () => {
+    test('verifies a fresh deployment with the seeders', async () => {
+      await run('verify');
+
+      expect(verifyDeployment).toHaveBeenCalledWith({
+        databaseUrl: undefined,
+        seed: true,
+        reset: undefined
+      });
+      expect(process.exit).toHaveBeenCalledWith(0);
+    });
+
+    test('passes the scratch database and the options', async () => {
+      verifyDeployment.mockResolvedValue(1);
+      const databaseUrl = 'postgresql://ci:pw@localhost:5432/shop_verify';
+
+      await run(
+        'verify',
+        '--database-url',
+        databaseUrl,
+        '--no-seed',
+        '--reset'
+      );
+
+      expect(verifyDeployment).toHaveBeenCalledWith({
+        databaseUrl,
+        seed: false,
+        reset: true
+      });
+      expect(process.exit).toHaveBeenCalledWith(1);
     });
   });
 

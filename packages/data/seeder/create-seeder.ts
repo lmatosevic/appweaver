@@ -26,12 +26,15 @@ export type CreateSeederParams = {
   /** Log the pending seeders and the warnings it would fix, without executing
    * them or changing the database. (default: false) **/
   dryRun?: boolean;
+  /** Warn about a seeder changed after it ran instead of recording its new
+   * checksum. (default: database.seedersStrictChecksums) **/
+  strictChecksums?: boolean;
 };
 
 /**
  * Creates the database seeder, loading the providers of the project first, and runs the pending seeders unless
  * `autoSeed` is disabled: the seeders of the modules declaring a `seeders` directory first, then the ones of the
- * application.
+ * application. A seeder runs once, a repeatable one (`<name>.repeatable.ts`) again whenever it changes.
  *
  * @param {CreateSeederParams} [params={}] - The seeder parameters.
  * @return {Promise<Seeder>} The created seeder.
@@ -73,7 +76,8 @@ export async function createSeeder(
     modules.flatMap(({ module }) =>
       module.seeders ? [{ name: module.name, path: module.seeders }] : []
     ),
-    params.dryRun
+    params.dryRun,
+    params.strictChecksums ?? databaseConfig.SEEDERS_STRICT_CHECKSUMS
   );
 
   if (params.autoSeed !== false) {

@@ -49,6 +49,9 @@ export const databaseConfig = defineConfig('database', {
   SEEDERS_DIR_PATH: Type.String({
     default: './database/seeders'
   }),
+  /** Warn about a seeder changed after it ran, until `weaver seed --fix-warnings` records its new checksum, instead
+   * of recording it right away. Default: `false`. */
+  SEEDERS_STRICT_CHECKSUMS: Type.Boolean({ default: false }),
   /** Path for generated Prisma client output. Default: `'./database/client'`. */
   CLIENT_OUTPUT_DIR_PATH: Type.String({
     default: './database/client'

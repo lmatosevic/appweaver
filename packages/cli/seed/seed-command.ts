@@ -28,7 +28,7 @@ export function seedCommand(program: Command): void {
     )
     .option(
       '--fix-warnings',
-      'Fix the seeder warnings, like a wrong checksum or a deleted seeder file.'
+      'Fix the seeder warnings: a deleted seeder file, or a changed one with strict checksums.'
     )
     .option(
       '--dry-run',

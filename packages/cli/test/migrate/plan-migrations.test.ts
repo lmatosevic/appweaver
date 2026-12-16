@@ -95,6 +95,18 @@ describe('plan-migrations', () => {
       );
     });
 
+    test('reads the status with another Prisma config', async () => {
+      runProcessOutput.mockResolvedValue({ code: 0, stdout: '', stderr: '' });
+
+      await planMigrations(dir, ['--config', 'scratch.config.ts']);
+
+      expect(runProcessOutput).toHaveBeenCalledWith(
+        'prisma',
+        ['migrate', 'status', '--config', 'scratch.config.ts'],
+        { DEBUG: 'prisma:migrate:status', DEBUG_COLORS: 'false' }
+      );
+    });
+
     test('reports an up to date database', async () => {
       runProcessOutput.mockResolvedValue({
         code: 0,

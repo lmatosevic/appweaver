@@ -308,6 +308,7 @@
       "schemaPath": "./database/schema.prisma",
       "migrationsDirPath": "./database/migrations",
       "seedersDirPath": "./database/seeders",
+      "seedersStrictChecksums": false,
       "sqlDirPath": "./database/sql",
       "clientOutputDirPath": "./database/client",
       "transactionMaxWait": 2000,

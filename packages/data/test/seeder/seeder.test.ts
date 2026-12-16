@@ -42,7 +42,9 @@ describe('seeder', () => {
       create: jest.fn(async ({ data }) => {
         records.push({ id: records.length + 1, ...data });
       }),
-      update: jest.fn(),
+      update: jest.fn(async ({ where, data }) => {
+        Object.assign(records.find((r) => r.id === where.id) ?? {}, data);
+      }),
       delete: jest.fn()
     };
     define({ client: () => ({ seeder: table }) }, Database);
@@ -77,7 +79,10 @@ describe('seeder', () => {
       });
       seederFile('types.d.ts', {});
 
-      await new Seeder(dir).seed();
+      await expect(new Seeder(dir).seed()).resolves.toEqual({
+        executed: 2,
+        repeatable: 0
+      });
 
       expect(order).toEqual(['users', 'posts']);
       expect(records.map((r) => r.seederName)).toEqual(['2-users', '10-posts']);
@@ -103,20 +108,158 @@ describe('seeder', () => {
       expect(logged(log)).toContain('No pending seeders to execute');
     });
 
-    test('warns about a changed seeder, and fixes its checksum when asked', async () => {
+    test('records the new checksum of a changed seeder, without running it again', async () => {
+      const users = jest.fn();
+      const file = seederFile('1-users.ts', { users });
+      await new Seeder(dir).seed();
+      const { checksum } = records[0];
+      fs.writeFileSync(file, '// changed');
+
+      await new Seeder(dir).seed();
+
+      expect(users).toHaveBeenCalledTimes(1);
+      expect(warn).not.toHaveBeenCalled();
+      expect(table.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { checksum: expect.not.stringMatching(checksum) }
+      });
+      expect(logged(log)).toContain(
+        'Seeder 1-users changed after it ran, its new checksum was recorded'
+      );
+      expect(logged(log)).toContain('No pending seeders to execute');
+
+      // Reported once, the new checksum being the recorded one
+      log.mockClear();
+      await new Seeder(dir).seed();
+      expect(logged(log)).not.toContain('changed after it ran');
+    });
+
+    test('reports the checksum it would record on a dry run', async () => {
+      seederFile('1-users.ts', { users: jest.fn() });
+      records.push({ id: 1, seederName: '1-users', checksum: 'old' });
+
+      await new Seeder(dir, false, false, [], true).seed();
+
+      expect(logged(log)).toContain('its new checksum would be recorded');
+      expect(table.update).not.toHaveBeenCalled();
+    });
+
+    test('warns about a changed seeder with strict checksums, and fixes its checksum when asked', async () => {
       const file = seederFile('1-users.ts', { users: jest.fn() });
       await new Seeder(dir).seed();
       fs.writeFileSync(file, '// changed');
 
-      await new Seeder(dir).seed();
+      await new Seeder(dir, false, false, [], false, true).seed();
       expect(logged(warn)).toContain('has different checksum');
+      expect(logged(log)).not.toContain('Fix:');
       expect(table.update).not.toHaveBeenCalled();
 
-      await new Seeder(dir, false, true).seed();
+      await new Seeder(dir, false, true, [], false, true).seed();
+      expect(logged(log)).toContain('Fix: seeder checksum updated');
       expect(table.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { checksum: expect.any(String) }
       });
+    });
+
+    test('runs a repeatable seeder again once it changed, over its record', async () => {
+      const roles = jest.fn(async () => ({ roles: 2 }));
+      const users = jest.fn();
+      const file = seederFile('1-roles.repeatable.ts', { roles });
+      const usersFile = seederFile('2-users.ts', { users });
+      await new Seeder(dir).seed();
+      expect(records.map((r) => r.seederName)).toEqual(['1-roles', '2-users']);
+      const { checksum } = records[0];
+
+      // Unchanged, so not run again
+      await new Seeder(dir).seed();
+      expect(roles).toHaveBeenCalledTimes(1);
+
+      fs.writeFileSync(file, '// changed');
+      fs.writeFileSync(usersFile, '// changed');
+      await new Seeder(dir).seed();
+
+      expect(roles).toHaveBeenCalledTimes(2);
+      expect(users).toHaveBeenCalledTimes(1);
+      expect(records).toHaveLength(2);
+      expect(table.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: {
+          checksum: expect.not.stringMatching(checksum),
+          startedAt: expect.any(Date),
+          finishedAt: expect.any(Date),
+          logs: '{"roles":2}'
+        }
+      });
+      expect(logged(log)).toContain('Seeding 1-roles again...');
+      expect(logged(log)).toContain('Executed 1 seeder');
+    });
+
+    test('runs a changed repeatable seeder again with strict checksums, without a warning', async () => {
+      const roles = jest.fn();
+      const file = seederFile('1-roles.repeatable.js', { roles });
+      await new Seeder(dir).seed();
+      fs.writeFileSync(file, '// changed');
+
+      await new Seeder(dir, false, false, [], false, true).seed();
+
+      expect(roles).toHaveBeenCalledTimes(2);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    test('keeps the record of a repeatable seeder failing again', async () => {
+      const roles = jest.fn();
+      const file = seederFile('1-roles.repeatable.ts', { roles });
+      await new Seeder(dir).seed();
+      const { checksum } = records[0];
+      fs.writeFileSync(file, '// changed');
+      roles.mockRejectedValue(new Error('boom'));
+
+      await expect(new Seeder(dir).seed()).rejects.toThrow('boom');
+
+      // Still changed, so the next run tries it again
+      expect(records[0].checksum).toBe(checksum);
+    });
+
+    test('runs every repeatable seeder again when asked, changed or not', async () => {
+      const roles = jest.fn();
+      const users = jest.fn();
+      seederFile('1-roles.repeatable.ts', { roles });
+      seederFile('2-users.ts', { users });
+      const seeder = new Seeder(dir);
+      await seeder.seed();
+
+      await expect(seeder.seed({ rerunRepeatable: true })).resolves.toEqual({
+        executed: 1,
+        repeatable: 1
+      });
+
+      expect(roles).toHaveBeenCalledTimes(2);
+      expect(users).toHaveBeenCalledTimes(1);
+    });
+
+    test('lists a changed repeatable seeder on a dry run, without running it', async () => {
+      const roles = jest.fn();
+      seederFile('1-roles.repeatable.ts', { roles });
+      records.push({ id: 1, seederName: '1-roles', checksum: 'old' });
+
+      await new Seeder(dir, false, false, [], true).seed();
+
+      expect(roles).not.toHaveBeenCalled();
+      expect(table.update).not.toHaveBeenCalled();
+      expect(logged(log)).toContain('Would seed 1-roles again');
+      expect(logged(log)).toContain('1 seeder would be executed');
+    });
+
+    test('fails on two seeders sharing a name', async () => {
+      const roles = jest.fn();
+      seederFile('1-roles.ts', { roles });
+      seederFile('1-roles.repeatable.ts', { roles });
+
+      await expect(new Seeder(dir).seed()).rejects.toThrow(
+        'The seeders 1-roles.repeatable.ts and 1-roles.ts share the name 1-roles'
+      );
+      expect(roles).not.toHaveBeenCalled();
     });
 
     test('warns about a recorded seeder without a file, and removes it when asked', async () => {
@@ -183,7 +326,7 @@ describe('seeder', () => {
         { id: 7, seederName: 'removed', checksum: 'x' }
       );
 
-      await new Seeder(dir, false, true, [], true).seed();
+      await new Seeder(dir, false, true, [], true, true).seed();
 
       expect(logged(warn)).toContain('has different checksum');
       expect(logged(warn)).toContain('seeder removed does not exist');
@@ -232,7 +375,9 @@ describe('seeder', () => {
     test('reports a seeders directory that is not accessible', async () => {
       const error = jest.spyOn(console, 'error');
 
-      await new Seeder(path.join(dir, 'missing')).seed();
+      await expect(
+        new Seeder(path.join(dir, 'missing')).seed()
+      ).resolves.toEqual({ executed: 0, repeatable: 0 });
 
       expect(logged(warn)).toContain('is not accessible');
       expect(logged(error)).toContain('No seeders directory is accessible');

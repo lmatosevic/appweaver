@@ -10,11 +10,13 @@ import { checkMigration, checkSqlDrops } from './check-migration';
 import { withExternalTables } from './external-tables';
 import { recordGeneratedColumns } from './generated-columns-migration';
 import { createSqlMigration } from './sql-migration';
+import { verifyDeployment } from './verify-migration';
 import { localMigrations } from '../migrate/plan-migrations';
 import { runSqlMigrations } from '../migrate/sql-migrations';
 
 /**
- * Registers the `migration` command, creating and checking the database migrations, and resetting the database.
+ * Registers the `migration` command, creating, checking and verifying the database migrations, and resetting the
+ * database.
  *
  * @param {Command} program - The program to register the command on.
  */
@@ -22,7 +24,7 @@ export function migrationCommand(program: Command): void {
   const migration = program
     .command('migration')
     .description(
-      'Create and check the database migrations, and reset the database.'
+      'Create, check and verify the database migrations, and reset the database.'
     );
 
   migration
@@ -92,6 +94,30 @@ export function migrationCommand(program: Command): void {
         await checkMigration({
           modelPattern: command.getOptionValue('modelPattern'),
           prune: command.getOptionValue('prune')
+        })
+      );
+    });
+
+  migration
+    .command('verify')
+    .description(
+      'Verify a fresh deployment, applying every migration and seeder to an empty scratch database.'
+    )
+    .option(
+      '--database-url <url>',
+      'URL of an empty scratch database. (default: a temporary file on SQLite)'
+    )
+    .option('--no-seed', 'Verify the migrations alone, without the seeders.')
+    .option(
+      '--reset',
+      'Reset the scratch database of --database-url first, dropping its data.'
+    )
+    .action(async (_, command: Command) => {
+      process.exit(
+        await verifyDeployment({
+          databaseUrl: command.getOptionValue('databaseUrl'),
+          seed: command.getOptionValue('seed'),
+          reset: command.getOptionValue('reset')
         })
       );
     });

@@ -2,7 +2,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import {
+  ConfigurationError,
   Database,
+  ErrorCode,
   importModule,
   isFunction,
   makeHash
@@ -20,8 +22,31 @@ export type ModuleSeeders = {
   path: string;
 };
 
+/** The options of a run of the seeders. */
+export type SeedOptions = {
+  /** Runs every repeatable seeder again, changed or not, i.e. to check that it can run twice. */
+  rerunRepeatable?: boolean;
+};
+
+/** The outcome of a run of the seeders. */
+export type SeedResult = {
+  /** The number of seeders executed, or that a dry run would execute */
+  executed: number;
+  /** The number of repeatable seeders found, executed or not */
+  repeatable: number;
+};
+
 /** A seeder file, with the name it is recorded under. */
-type SeederFile = { path: string; name: string };
+type SeederFile = {
+  path: string;
+  name: string;
+  /** Run again whenever its checksum changes, a `<name>.repeatable.ts` file. */
+  repeatable: boolean;
+};
+
+/** The extension of a seeder file, and the suffix of a repeatable one before it. */
+const SEEDER_EXTENSION = /\.(js|ts)$/;
+const REPEATABLE_SUFFIX = /\.repeatable$/;
 
 /**
  * Represents a seeder class that manages the application seeders processes.
@@ -35,21 +60,28 @@ export class Seeder extends LifecycleManager {
     private readonly _continueOnError: boolean = false,
     private readonly _fixWarnings: boolean = false,
     private readonly _moduleSeeders: ModuleSeeders[] = [],
-    private readonly _dryRun: boolean = false
+    private readonly _dryRun: boolean = false,
+    private readonly _strictChecksums: boolean = false
   ) {
     super();
   }
 
   /**
    * Executes the seeders by discovering, validating, and running seeder files.
-   * Logs the seeding process, including warnings for checksum mismatches
-   * and files that do not exist but are present in the database table. A dry
+   * A seeder runs once, and one changed afterwards only has its new checksum
+   * recorded, or is warned about with strict checksums. A repeatable seeder
+   * (`<name>.repeatable.ts`) runs again whenever it changes. Files that do
+   * not exist but are present in the database table are warned about. A dry
    * run only logs the seeders it would execute and the warnings it would fix.
    *
-   * @return Resolves when all seeders have been processed. Logs relevant
-   * information during execution.
+   * @param {SeedOptions} [options={}] - The options of the run.
+   * @return {Promise<SeedResult>} The number of seeders executed and of the
+   * repeatable ones found, once all seeders have been processed. Logs
+   * relevant information during execution.
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` when two files of a
+   * directory share a name, i.e. `1-roles.ts` and `1-roles.repeatable.ts`.
    */
-  public async seed(): Promise<void> {
+  public async seed(options: SeedOptions = {}): Promise<SeedResult> {
     await this.init();
 
     // The seeders of the modules run first, in their load order
@@ -69,8 +101,9 @@ export class Seeder extends LifecycleManager {
     }
     if (missing.length === directories.length) {
       console.error('No seeders directory is accessible');
-      return;
+      return { executed: 0, repeatable: 0 };
     }
+    this.assertUniqueNames(seederFiles);
 
     let calledSeedersCount: number = 0;
 
@@ -96,35 +129,27 @@ export class Seeder extends LifecycleManager {
       const seederName = seederFile.name;
 
       const seeder = recorded.get(seederName);
-      if (seeder) {
-        const checksum = await this.seederHash(seederFile.path);
-        if (checksum !== seeder.checksum) {
-          console.warn(
-            `Warning: seeder ${seederName} has different checksum: ${checksum}, expected checksum: ${seeder.checksum}`
-          );
+      const checksum = seeder
+        ? await this.seederHash(seederFile.path)
+        : undefined;
+      const changed = !!seeder && checksum !== seeder.checksum;
+      const again =
+        !!seeder &&
+        seederFile.repeatable &&
+        (changed || !!options.rerunRepeatable);
 
-          if (this._fixWarnings && !this._dryRun) {
-            await this._db.client().seeder.update({
-              where: { id: seeder.id },
-              data: { checksum }
-            });
-          }
-          if (this._fixWarnings) {
-            console.log(
-              `Fix: seeder checksum ${this._dryRun ? 'would be ' : ''}updated`
-            );
-          }
-
-          console.log('');
+      if (seeder && !again) {
+        if (changed) {
+          await this.reportChanged(seeder, checksum!);
         }
         continue;
       }
 
       if (this._dryRun) {
-        console.log(`Would seed ${seederName}`);
+        console.log(`Would seed ${seederName}${again ? ' again' : ''}`);
       } else {
-        console.log(`Seeding ${seederName}...`);
-        await this.executeSeeder(seederFile);
+        console.log(`Seeding ${seederName}${again ? ' again' : ''}...`);
+        await this.executeSeeder(seederFile, seeder);
         console.log(`${seederName} seeded`);
       }
       console.log('');
@@ -167,6 +192,11 @@ export class Seeder extends LifecycleManager {
     if (this._dryRun) {
       console.log('Dry run, no seeder was run.');
     }
+
+    return {
+      executed: calledSeedersCount,
+      repeatable: seederFiles.filter((file) => file.repeatable).length
+    };
   }
 
   /** Destroys the services the seeder started, i.e. the database connection. */
@@ -183,23 +213,95 @@ export class Seeder extends LifecycleManager {
     return entries
       .filter(
         (e) =>
-          e.isFile() && /\.(js|ts)$/.test(e.name) && !e.name.endsWith('.d.ts')
+          e.isFile() &&
+          SEEDER_EXTENSION.test(e.name) &&
+          !e.name.endsWith('.d.ts')
       )
       .map((e) => e.name)
       .sort((a, b) =>
         a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
       )
       .map((fileName) => {
-        const name = fileName.replace(/\.(js|ts)$/, '');
+        const baseName = fileName.replace(SEEDER_EXTENSION, '');
+        const name = baseName.replace(REPEATABLE_SUFFIX, '');
         return {
           path: path.join(dirPath, fileName),
-          name: moduleName ? `${moduleName}/${name}` : name
+          name: moduleName ? `${moduleName}/${name}` : name,
+          repeatable: REPEATABLE_SUFFIX.test(baseName)
         };
       });
   }
 
-  /** @internal */
-  private async executeSeeder(seederFile: SeederFile): Promise<void> {
+  /**
+   * Fails when two files are recorded under one name, the repeatable suffix
+   * not being part of it.
+   *
+   * @internal
+   */
+  private assertUniqueNames(seederFiles: SeederFile[]): void {
+    const paths = new Map<string, string>();
+    for (const { name, path: filePath } of seederFiles) {
+      const taken = paths.get(name);
+      if (taken) {
+        throw new ConfigurationError(
+          ErrorCode.ConfigurationInvalid,
+          `The seeders ${path.basename(taken)} and ${path.basename(filePath)} share the name ${name}, rename one of them`
+        );
+      }
+      paths.set(name, filePath);
+    }
+  }
+
+  /**
+   * Reports a seeder changed after it ran, which is not run again: its new
+   * checksum is recorded, or with strict checksums only warned about until
+   * the warnings are fixed.
+   *
+   * @internal
+   */
+  private async reportChanged(
+    seeder: SeederRecord,
+    checksum: string
+  ): Promise<void> {
+    const record = !this._strictChecksums || this._fixWarnings;
+    if (record && !this._dryRun) {
+      await this._db.client().seeder.update({
+        where: { id: seeder.id },
+        data: { checksum }
+      });
+    }
+
+    if (!this._strictChecksums) {
+      console.log(
+        `Seeder ${seeder.seederName} changed after it ran, its new checksum ${
+          this._dryRun ? 'would be' : 'was'
+        } recorded`
+      );
+      console.log('');
+      return;
+    }
+
+    console.warn(
+      `Warning: seeder ${seeder.seederName} has different checksum: ${checksum}, expected checksum: ${seeder.checksum}`
+    );
+    if (this._fixWarnings) {
+      console.log(
+        `Fix: seeder checksum ${this._dryRun ? 'would be ' : ''}updated`
+      );
+    }
+    console.log('');
+  }
+
+  /**
+   * Runs the functions of a seeder and records it, over its record when it
+   * runs again.
+   *
+   * @internal
+   */
+  private async executeSeeder(
+    seederFile: SeederFile,
+    recorded?: SeederRecord
+  ): Promise<void> {
     const start = new Date();
 
     const { value, error } = await importModule(seederFile.path);
@@ -234,16 +336,23 @@ export class Seeder extends LifecycleManager {
 
     const checksum = await this.seederHash(seederFile.path);
 
-    // Insert seeder result into the database
-    await this._db.client().seeder.create({
-      data: {
-        checksum,
-        seederName: seederFile.name,
-        startedAt: start,
-        finishedAt: new Date(),
-        logs: logs.length > 0 ? logs.join('\n') : null
-      }
-    });
+    const data = {
+      checksum,
+      startedAt: start,
+      finishedAt: new Date(),
+      logs: logs.length > 0 ? logs.join('\n') : null
+    };
+
+    // Write the seeder result into the database
+    if (recorded) {
+      await this._db
+        .client()
+        .seeder.update({ where: { id: recorded.id }, data });
+    } else {
+      await this._db
+        .client()
+        .seeder.create({ data: { ...data, seederName: seederFile.name } });
+    }
   }
 
   /**

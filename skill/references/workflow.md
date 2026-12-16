@@ -39,6 +39,7 @@ weaver migrate --dry-run              # print the pending migrations and their S
 weaver migration check                # check if the models need a new migration, print its SQL (exit code 1)
 weaver migration new <name>           # create a new migration
 weaver migration new <name> --sql     # create a SQL migration of database/sql (triggers, views, expression indexes)
+weaver migration verify               # apply every migration and seeder to an empty scratch database (a fresh deployment)
 weaver migration reset                # reset database (prompts confirmation)
 weaver migration reset --yes --force  # force reset, skip confirmation
 ```
@@ -54,9 +55,13 @@ weaver seed                                                # run seeders
 weaver seed --build-project                                # build project first, then run seeders
 weaver seed --build-project --project tsconfig.build.json  # tsconfig file used for the build
 weaver seed --continue-on-error                            # continue if a seeder throws error
-weaver seed --fix-warnings                                 # fix all warnings like invalid checksum or missing seeder
+weaver seed --fix-warnings                                 # fix the warnings: a missing seeder, a changed one with strict checksums
 weaver seed --dry-run                                      # print the pending seeders, without running them
 ```
+
+A seeder runs once; changed afterwards, it only has its new checksum recorded, and a `<name>.repeatable.ts` seeder
+runs again. The seeders always run after every migration, so keep them working with the current models and check it
+with `weaver migration verify` in CI (see [patterns.md](./patterns.md#writing-a-seeder)).
 
 ## Generate OpenAPI specification
 
