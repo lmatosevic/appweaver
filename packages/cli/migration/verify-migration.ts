@@ -19,7 +19,17 @@ import { projectPrismaConfig } from './external-tables';
 /** The config written beside the one of the project while the scratch database is migrated. */
 export const SCRATCH_CONFIG = '.weaver-verify.prisma.config.ts';
 
+/** The variable the scratch config reads the URL from, in base64, so its credentials are never written to a file. */
+export const SCRATCH_URL_VARIABLE = 'WEAVER_SCRATCH_DATABASE_URL';
+
 const COMMAND = 'migration verify';
+
+/** The default ports of the database servers, for a URL leaving the port out. */
+const DEFAULT_PORTS: Partial<Record<DatabaseType, string>> = {
+  [DatabaseType.PostgreSQL]: '5432',
+  [DatabaseType.MySQL]: '3306',
+  [DatabaseType.SQLServer]: '1433'
+};
 
 export type VerifyDeploymentOptions = {
   /** The URL of an empty scratch database, by default a temporary file on SQLite */
@@ -80,7 +90,11 @@ export async function verifyDeployment(
     DATABASE_URL: configOverrides.DATABASE_URL,
     DATABASE_MIGRATION_URL: configOverrides.DATABASE_MIGRATION_URL
   };
-  await fsp.writeFile(wrapper, scratchConfig(config, scratch.url));
+  await fsp.writeFile(wrapper, scratchConfig(config));
+  // Read by the scratch config in the Prisma processes
+  process.env[SCRATCH_URL_VARIABLE] = Buffer.from(scratch.url).toString(
+    'base64'
+  );
   // The SQL migrations, the database setup and the seeders connect to the scratch database too
   configOverrides.DATABASE_URL = scratch.url;
   configOverrides.DATABASE_MIGRATION_URL = scratch.url;
@@ -127,6 +141,7 @@ export async function verifyDeployment(
     return code;
   } finally {
     restoreOverrides(previous);
+    delete process.env[SCRATCH_URL_VARIABLE];
     await fsp.rm(wrapper, { force: true });
     if (scratch.tempDir) {
       await fsp.rm(scratch.tempDir, { recursive: true, force: true });
@@ -135,23 +150,61 @@ export async function verifyDeployment(
 }
 
 /**
- * The content of the config running the migrations of the project on the scratch database.
+ * The content of the config running the migrations of the project on the scratch database, whose URL it reads from
+ * the environment: in base64, since the config of the project expands the `$` references of the variables, and a
+ * variable of this name is in no `.env` file overriding it.
  *
  * @param {string} config - The path of the config of the project.
- * @param {string} url - The URL of the scratch database.
  * @return {string} The TypeScript of the config.
  */
-export function scratchConfig(config: string, url: string): string {
+export function scratchConfig(config: string): string {
   return [
     `import config from ${JSON.stringify(`./${path.basename(config)}`)};`,
     '',
     '// The scratch database of weaver migration verify',
+    `const url = Buffer.from(process.env.${SCRATCH_URL_VARIABLE} ?? '', 'base64').toString();`,
+    '',
     'export default {',
     '  ...config,',
-    `  datasource: { ...(config as any).datasource, url: ${JSON.stringify(url)} }`,
+    '  datasource: { ...(config as any).datasource, url }',
     '};',
     ''
   ].join('\n');
+}
+
+/**
+ * Identifies the database of a URL by its server and its name, whatever the user, the password and the options, so
+ * two URLs of one database compare equal. `localhost` and its addresses are one host.
+ *
+ * @param {string} url - The connection URL.
+ * @return {string} The identity, or the URL itself when it cannot be parsed.
+ */
+export function databaseIdentity(url: string): string {
+  const type = resolveDatabaseType(undefined, url);
+  const host = (name: string) =>
+    /^(localhost|127\.0\.0\.1|\[?::1\]?)$/i.test(name)
+      ? 'localhost'
+      : name.toLowerCase();
+  if (type === DatabaseType.Sqlite) {
+    return `sqlite:${path.resolve(url.replace(/^file:/, '').split('?')[0])}`;
+  }
+  if (type === DatabaseType.SQLServer) {
+    const server = /^sqlserver:\/\/([^;:/]+)(?::(\d+))?/i.exec(url);
+    const name = /;\s*(?:database|initial catalog)\s*=\s*([^;]+)/i.exec(url);
+    return server
+      ? `${type}:${host(server[1])}:${server[2] ?? DEFAULT_PORTS[type]}/${name?.[1].trim().toLowerCase() ?? ''}`
+      : url;
+  }
+  try {
+    const parsed = new URL(url);
+    const schema = parsed.searchParams.get('schema');
+    return (
+      `${type}:${host(parsed.hostname)}:${parsed.port || DEFAULT_PORTS[type]}` +
+      `/${decodeURIComponent(parsed.pathname.slice(1))}${schema ? `?schema=${schema}` : ''}`
+    );
+  } catch {
+    return url;
+  }
 }
 
 /**
@@ -166,7 +219,7 @@ async function scratchDatabase(
   if (!url) {
     if (type !== DatabaseType.Sqlite) {
       throw new Error(
-        `Pass the URL of an empty scratch ${type} database with --database-url, it is never created or dropped here.`
+        `Pass the URL of an empty scratch ${type} database with --database-url, none is dropped for it here.`
       );
     }
     const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'weaver-verify-'));
@@ -174,7 +227,8 @@ async function scratchDatabase(
     const file = path.join(tempDir, 'verify.db').replace(/\\/g, '/');
     return { url: `file:${file}`, tempDir };
   }
-  if (projectUrls.includes(url)) {
+  const identity = databaseIdentity(url);
+  if (projectUrls.some((own) => own && databaseIdentity(own) === identity)) {
     throw new Error(
       '--database-url is the database of the project, pass the URL of an empty scratch database.'
     );

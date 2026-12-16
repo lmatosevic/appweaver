@@ -32,7 +32,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { configOverrides } from '@appweaver/common';
 import {
+  databaseIdentity,
   SCRATCH_CONFIG,
+  SCRATCH_URL_VARIABLE,
   scratchConfig,
   verifyDeployment
 } from '../../migration/verify-migration';
@@ -94,9 +96,11 @@ describe('verify-migration', () => {
     test('deploys to a temporary SQLite file, then removes it', async () => {
       let url = '';
       let config = '';
+      let variable = '';
       runProcess.mockImplementation(async () => {
         url = configOverrides.DATABASE_URL as string;
         config = fs.readFileSync(wrapper(), 'utf8');
+        variable = process.env[SCRATCH_URL_VARIABLE] ?? '';
         expect(configOverrides.DATABASE_MIGRATION_URL).toBe(url);
         return 0;
       });
@@ -104,7 +108,11 @@ describe('verify-migration', () => {
       await expect(verifyDeployment()).resolves.toBe(0);
 
       expect(url).toMatch(/^file:.*weaver-verify-.*\/verify\.db$/);
-      expect(config).toBe(scratchConfig('prisma.config.ts', url));
+      // The URL reaches Prisma through the environment, never through the file
+      expect(config).toBe(scratchConfig('prisma.config.ts'));
+      expect(config).not.toContain(url);
+      expect(Buffer.from(variable, 'base64').toString()).toBe(url);
+      expect(process.env[SCRATCH_URL_VARIABLE]).toBeUndefined();
       expect(runProcess).toHaveBeenCalledWith('prisma', [
         'migrate',
         'deploy',
@@ -174,7 +182,11 @@ describe('verify-migration', () => {
 
     test.each([
       ['the URL of the application', 'postgresql://app:pw@localhost:5432/shop'],
-      ['the migration URL', 'postgresql://owner:pw@localhost:5432/shop']
+      ['the migration URL', 'postgresql://owner:pw@localhost:5432/shop'],
+      [
+        'the database of the project with another user and address',
+        'postgresql://postgres:root@127.0.0.1/shop?sslmode=disable'
+      ]
     ])('refuses %s as the scratch database', async (_, databaseUrl) => {
       configOverrides.DATABASE_URL = 'postgresql://app:pw@localhost:5432/shop';
       configOverrides.DATABASE_MIGRATION_URL =
@@ -224,7 +236,7 @@ describe('verify-migration', () => {
           });
           runProcess.mockImplementation(async () => {
             expect(configOverrides.DATABASE_URL).toBe(scratchUrl);
-            expect(fs.readFileSync(wrapper(), 'utf8')).toContain(scratchUrl);
+            expect(fs.readFileSync(wrapper(), 'utf8')).not.toContain('ci:pw');
             return 0;
           });
 
@@ -365,13 +377,61 @@ describe('verify-migration', () => {
   });
 
   describe('scratchConfig', () => {
-    test('replaces the datasource URL of the project config', () => {
-      const config = scratchConfig('/app/prisma.config.ts', 'file:/tmp/v.db');
+    test('reads the datasource URL from the environment', () => {
+      const config = scratchConfig('/app/prisma.config.ts');
 
       expect(config).toContain('import config from "./prisma.config.ts";');
       expect(config).toContain(
-        'datasource: { ...(config as any).datasource, url: "file:/tmp/v.db" }'
+        `Buffer.from(process.env.${SCRATCH_URL_VARIABLE} ?? '', 'base64')`
       );
+      expect(config).toContain(
+        'datasource: { ...(config as any).datasource, url }'
+      );
+    });
+  });
+
+  describe('databaseIdentity', () => {
+    test.each([
+      [
+        'postgresql://app:pw@localhost:5432/shop',
+        'postgresql://owner:other@127.0.0.1/shop?sslmode=require'
+      ],
+      ['mysql://app:pw@DB.internal/shop', 'mysql://root@db.internal:3306/shop'],
+      [
+        'sqlserver://localhost:1433;database=Shop;user=sa;password=x',
+        'sqlserver://127.0.0.1;user=app;Initial Catalog=shop'
+      ],
+      ['file:./data/app.db', 'file:data/../data/app.db?mode=rwc']
+    ])('matches two URLs of one database: %s', (first, second) => {
+      expect(databaseIdentity(first)).toBe(databaseIdentity(second));
+    });
+
+    test.each([
+      [
+        'postgresql://app:pw@localhost:5432/shop',
+        'postgresql://app:pw@localhost:5432/shop_verify'
+      ],
+      [
+        'postgresql://app:pw@localhost:5432/shop',
+        'postgresql://app:pw@localhost:5433/shop'
+      ],
+      [
+        'postgresql://app:pw@localhost/shop',
+        'postgresql://app:pw@localhost/shop?schema=verify'
+      ],
+      ['mysql://app:pw@db-1/shop', 'mysql://app:pw@db-2/shop'],
+      [
+        'sqlserver://localhost;database=shop',
+        'sqlserver://localhost;database=shop_verify'
+      ],
+      ['file:./data/app.db', 'file:./data/verify.db']
+    ])('tells two databases apart: %s', (first, second) => {
+      expect(databaseIdentity(first)).not.toBe(databaseIdentity(second));
+    });
+
+    test('keeps a URL it cannot parse', () => {
+      expect(databaseIdentity('postgresql://[db')).toBe('postgresql://[db');
+      expect(databaseIdentity('sqlserver:invalid')).toBe('sqlserver:invalid');
     });
   });
 });

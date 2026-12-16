@@ -396,10 +396,13 @@ weaver build && weaver migration verify --database-url "$SCRATCH_DATABASE_URL"  
 weaver migration verify --database-url "$SCRATCH_DATABASE_URL" --reset              # run it again locally
 ```
 
-- The database of the project is never used: `--database-url` equal to `database.url` or `database.migrationUrl` is
-  refused, like one of another database type. On SQLite the scratch database is a file of the temporary directory of
-  the system, removed afterwards. A database server needs `--database-url`, a database Prisma creates when it does
-  not exist yet, never dropped by the command.
+- The database of the project is never used: a `--database-url` of the database of `database.url` or
+  `database.migrationUrl` is refused, whatever its user, password or options, like one of another database type. On
+  SQLite the scratch database is a file of the temporary directory of the system, removed afterwards. A database
+  server needs `--database-url`, a database Prisma creates when it does not exist yet, never dropped by the command.
+- Only the database is a scratch one: a seeder writing a file, queueing a job or sending an email does it with the
+  storage, the queue and the mail of the environment the command runs in, so run it in CI, or with seeders that only
+  write to the database.
 - The scratch database must have no migration applied, which fails the command before it changes anything. `--reset`
   drops its data first instead (`prisma migrate reset`), so only pass it with a database made for this.
 - The seeders run from the build output with the providers of the project, like `weaver seed`: build first, and give

@@ -267,11 +267,16 @@ weaver migration verify [options]
 `verifyDeployment` (`migration/verify-migration.ts`) replays it in one process:
 
 - The scratch database is `--database-url`, or `file:<tmpdir>/weaver-verify-*/verify.db` on SQLite, removed
-  afterwards. A database server needs the URL, since the command creates and drops none. A URL equal to
-  `database.url` or `migrationUrl()`, or of another database type, is refused.
-- Prisma reads the URL from `.weaver-verify.prisma.config.ts`, written beside the config of the project, which it
-  imports, passed with `--config` and removed afterwards (like `withExternalTables`). An environment variable would
-  not do: the `.env.<environment>` file of the project overrides the variables of the process.
+  afterwards. A database server needs the URL, since the command drops none. A URL of the database of
+  `database.url` or `migrationUrl()` is refused, compared by server and name (`databaseIdentity`: another user,
+  password, option or address of `localhost` is the same database), like one of another database type.
+- Prisma runs with `.weaver-verify.prisma.config.ts`, written beside the config of the project, which it imports,
+  passed with `--config` and removed afterwards (like `withExternalTables`). It reads the URL from
+  `WEAVER_SCRATCH_DATABASE_URL`, so the credentials are never written to a file a stopped command would leave
+  behind: `DATABASE_URL` would not do, since the `.env.<environment>` file of the project overrides it, and the value
+  is in base64, since the config loader expands the `$` references of every variable.
+- Only the database is a scratch one: the seeders run with the other providers of the project (storage, queue,
+  mail), like `weaver seed`.
 - A given database must have no migration applied (`planMigrations` with the config: `up-to-date` or `managed`
   fails), unless `--reset` runs `prisma migrate reset --force` instead of `prisma migrate deploy`, after
   `setAiDangerousActionConsent`.
