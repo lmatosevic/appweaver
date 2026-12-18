@@ -2,7 +2,8 @@ import {
   AudioProcessor,
   ImageProcessor,
   createLogger,
-  ModuleSetupContext
+  ModuleSetupContext,
+  VideoProcessor
 } from '@appweaver/common';
 import { isDefined } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
@@ -33,6 +34,7 @@ export async function loadDataResources(
 
   warnUnprocessedImages();
   warnUnprocessedAudio();
+  warnUnprocessedVideos();
 }
 
 /**
@@ -73,8 +75,27 @@ export function warnUnprocessedAudio(): void {
   }
 }
 
+/**
+ * Warns about the file fields transcoding their videos (`video`) when no video processor is provided, since their
+ * videos are then stored as they are uploaded.
+ */
+export function warnUnprocessedVideos(): void {
+  if (isDefined(VideoProcessor)) {
+    return;
+  }
+
+  const fields = fileFieldsWith('video');
+  if (fields.length > 0) {
+    logger.warn(
+      { fields },
+      'The videos of these file fields are stored unprocessed, since no video processor is provided: install ' +
+        '@appweaver/ffmpeg, or select one in VIDEO_PROVIDER'
+    );
+  }
+}
+
 /** The file fields of every model with a processing option, as `Model.field`. */
-function fileFieldsWith(option: 'image' | 'audio'): string[] {
+function fileFieldsWith(option: 'image' | 'audio' | 'video'): string[] {
   return [...context.resource.models.values()].flatMap((model) =>
     Object.entries(model.config.files ?? {})
       .filter(([, field]) => field?.[option])

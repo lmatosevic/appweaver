@@ -3794,6 +3794,22 @@
               }
             }
           }
+        },
+        "video": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "default": "auto"
+            },
+            "processing": {
+              "enum": [
+                "inline",
+                "background"
+              ],
+              "default": "background"
+            }
+          }
         }
       }
     },

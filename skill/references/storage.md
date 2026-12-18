@@ -174,6 +174,7 @@ time are rejected with a `400` error.
 | `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path   |
 | `IMAGE_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`sharp` with `@appweaver/sharp`, otherwise none), `sharp`, `none`, or a module path    |
 | `AUDIO_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none), `ffmpeg`, `none`, or a module path |
+| `VIDEO_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none), `ffmpeg`, `none`, or a module path |
 
 **`appweaver.json` example:**
 
@@ -275,6 +276,35 @@ cannot be run, so set `AUDIO_PROVIDER=none` in an environment without FFmpeg, i.
 - Without a processor (`AUDIO_PROVIDER=none`, or no `@appweaver/ffmpeg`), the audio is stored as it is uploaded, and
   the application warns at startup naming the file fields whose `audio` options are not applied.
 
+### Video processing
+
+The `video` options of a file field (format, size, frame rate, bitrate, the longest duration, see
+[resources.md](./resources.md#video-transcoding)) are applied by the `VideoProcessor` contract of `@appweaver/common`:
+`supports(mimeType)`, `output(mimeType, config?)` telling the MIME type and the extension a video is stored with, and
+`process(stream, mimeType, config?)`. Its `ffmpeg` driver (`FfmpegVideoProcessor` of `@appweaver/ffmpeg`) comes with
+the same package and binaries as the audio one, selected by `VIDEO_PROVIDER` (`none` in an environment without FFmpeg).
+
+- Only the uploads of a field with `video` are transcoded: MP4, MOV, M4V, 3GP, WebM, MKV, AVI and MPEG.
+- Every video is stored in the one `format` of the field, `mp4` (H.264 and AAC) by default or `webm` (VP9 and Opus).
+  The stored name gets the extension of the format and the `mimeType` of the file is the one of the format, while
+  `originalName` stays the uploaded name. The FFmpeg of the machine needs the encoders of the format (`libx264` and
+  `aac`, or `libvpx-vp9` and `libopus`), which the packages of Debian, Ubuntu, Alpine and Homebrew have.
+- The video is turned the way it is shown, scaled down to `maxWidth` and `maxHeight` with even numbers, written with
+  8 bit 4:2:0 pixels (an HDR video is not tone mapped), stereo sound and its index first, without its tags (unless
+  `keepMetadata`), subtitles and chapters.
+- **In the background by default** (`VIDEO_PROCESSING=background`), since a video takes about as long to transcode as
+  it plays: see [Background processing](#background-processing). A pending file already has its final name and URL,
+  and keeps the `mimeType` of its upload until it is `ready`.
+- A run longer than `FFMPEG_VIDEO_TIMEOUT` (30 minutes) is stopped, and at most `FFMPEG_CONCURRENCY` videos are
+  transcoded at once in an instance. A video uses every core of the machine while it is transcoded, so run the
+  processing in a worker instance (`STORAGE_PROCESSING_WORKER=false` on the API ones) for more than occasional uploads.
+- An upload that is not a video of its type, or longer than its `maxDuration`, fails with `FILE_PROCESSING_FAILED`
+  (`details.reason` `content` or `duration`), a run of FFmpeg that fails or times out with `FILE_PROCESSOR_ERROR`: in
+  the upload for an inline field, on the `processingError` of the `failed` file in the background.
+- Only one file is stored for a video: no poster image, and no other sizes or adaptive streaming (HLS, DASH).
+- Without a processor (`VIDEO_PROVIDER=none`, or no `@appweaver/ffmpeg`), the videos are stored as they are uploaded,
+  and the application warns at startup naming the file fields whose `video` options are not applied.
+
 ### Background processing
 
 By default a file is processed in its upload, whose response waits for it. With `processing: 'background'` the upload
@@ -299,6 +329,8 @@ const config = {
 ```
 
 `IMAGE_PROCESSING=background` and `AUDIO_PROCESSING=background` set it for every field without its own `processing`.
+The videos are processed in the background by default (`VIDEO_PROCESSING`), `processing: 'inline'` on the `video` of a
+field transcoding them in the upload.
 
 The `File` of the field tells where its processing is:
 
@@ -309,10 +341,11 @@ The `File` of the field tells where its processing is:
 | `processingError`  | The error of the last attempt, kept on a `failed` file.                                                                                             |
 
 - **Upload**: the response holds the file with `processingStatus: 'pending'` and the size and checksum of the upload.
-  The type, the `maxSize` and the upload check of the field are still applied in the request, the options of `image` and
-  `audio` (a `maxDuration`, a file that is not an image) only by the job.
-- **Processing**: the job replaces the content under the same name, so the URL of the file and its MIME type stay the
-  same, sets its `sizeBytes` and `checksum` to those of the processed content and its status to `ready`. It emits the
+  The type, the `maxSize` and the upload check of the field are still applied in the request, the options of `image`,
+  `audio` and `video` (a `maxDuration`, a file that is not an image) only by the job.
+- **Processing**: the job replaces the content under the same name, so the URL of the file stays the same, sets its
+  `sizeBytes` and `checksum` to those of the processed content, its `mimeType` to the one of its `format` for a video,
+  and its status to `ready`. It emits the
   `update` resource event of `File` (`events.onResourceEvent('File', 'update', ...)`, and the realtime channels of the
   model) and invalidates the cache of the owning resource.
 - **Serving**: a file that is `pending`, `processing` or `failed` is not served, as it is not resized, transcoded or
@@ -332,8 +365,8 @@ The `File` of the field tells where its processing is:
 
 ### Keeping the original
 
-A processed file replaces its upload. With `keepOriginal: true` on the `image` or `audio` of a file field, the upload is
-kept as a `File` of its own beside the processed one, to process it again later or for reference:
+A processed file replaces its upload. With `keepOriginal: true` on the `image`, `audio` or `video` of a file field, the
+upload is kept as a `File` of its own beside the processed one, to process it again later or for reference:
 
 ```ts
 const config = {
@@ -353,7 +386,8 @@ const config = {
 ```
 
 - **Storage**: the upload is stored under the name of its file with `.original` before the extension it was uploaded
-  with (`covers/cat-1f.png` keeps `covers/cat-1f.original.png`), with its own size and checksum. Processed in the
+  with (`covers/cat-1f.png` keeps `covers/cat-1f.original.png`, `clips/intro-1f.mp4` its `clips/intro-1f.original.mov`),
+  with its own type, size and checksum. Processed in the
   upload, it is stored first and the file processed from it. In the background, the job keeps it before it replaces
   the content of the file, and every later attempt reads the kept upload.
 - **Private by default**: a kept upload still has what its processing removes (EXIF and GPS data, tags, a cover
@@ -364,7 +398,7 @@ const config = {
   resource), is not counted in `maxCount`, is not listed as a version, and cannot be deleted or replaced on its own.
   Every version of a file keeps its own upload.
 - **Processing again**: `inject(FileProcessingService).reprocess(file.id)` sends a file with a kept upload to the
-  queue again, i.e. after the `image` or `audio` options of its field changed. The file is `pending`, so not served,
+  queue again, i.e. after the `image`, `audio` or `video` options of its field changed. The file is `pending`, so not served,
   until the job replaced its content. It needs a queue, and returns `false` for a file without a kept upload.
 - A field without a processor for a file (no `@appweaver/sharp`, a PDF in the field) keeps nothing: the stored file is
   the upload.

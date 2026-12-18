@@ -344,10 +344,15 @@
       "provider": "auto",
       "processing": "inline"
     },
+    "video": {
+      "provider": "auto",
+      "processing": "background"
+    },
     "ffmpeg": {
       "path": "ffmpeg",
       "probePath": "ffprobe",
       "timeout": "5m",
+      "videoTimeout": "30m",
       "concurrency": 2
     },
     "maintenance": {

@@ -20,7 +20,8 @@ import {
   Storage,
   toResourceId,
   uncapitalize,
-  FileError
+  FileError,
+  VideoProcessor
 } from '@appweaver/common';
 import {
   storageConfig,
@@ -45,6 +46,7 @@ import {
   generateFileName,
   isValidMimeType,
   parseRange,
+  replaceFileExtension,
   sizeInBytes
 } from '../utils/file-util';
 import { FileProcessingService } from './file-processing-service';
@@ -117,6 +119,8 @@ export class FileService {
   private readonly _imageProcessor = inject(ImageProcessor, false);
   /** @internal */
   private readonly _audioProcessor = inject(AudioProcessor, false);
+  /** @internal */
+  private readonly _videoProcessor = inject(VideoProcessor, false);
   /** @internal */
   private readonly _processing = inject(FileProcessingService, false);
   /** @internal The last upload to each file field with a `maxCount`, by resource. */
@@ -991,6 +995,16 @@ export class FileService {
       pattern = fileConfig.namePattern;
     }
 
+    const processor = selectFileProcessor(data.mimeType, fileConfig, {
+      image: this._imageProcessor,
+      audio: this._audioProcessor,
+      video: this._videoProcessor
+    });
+    // In the background the file is stored as uploaded, for a job to process
+    const deferred =
+      processor?.mode === 'background' &&
+      (this._processing?.canDefer() ?? false);
+
     let generatedName = generateFileName(data.fileName, pattern, {
       resourceField: data.fieldName,
       resourceName: client.name,
@@ -998,6 +1012,13 @@ export class FileService {
       userId: identity?.id,
       userEmail: identity?.email
     });
+    if (processor?.output) {
+      // Named after the type it is stored in, also while it waits for its job
+      generatedName = replaceFileExtension(
+        generatedName,
+        processor.output.extension
+      );
+    }
 
     // The generated name may come from a name pattern configured as a function,
     // which cannot be validated on startup, so it is checked here as well.
@@ -1029,7 +1050,10 @@ export class FileService {
     const createFile = {
       name: generatedName,
       originalName: data.fileName,
-      mimeType: data.mimeType,
+      // A file waiting for its job is still of the type of its upload
+      mimeType: deferred
+        ? data.mimeType
+        : (processor?.output?.mimeType ?? data.mimeType),
       sizeBytes: data.bytesRead(),
       resourceField: data.fieldName,
       resourceName: client.name,
@@ -1038,6 +1062,9 @@ export class FileService {
       lineageId: previous ? lineageOf(previous) : undefined,
       createdById: identity?.id
     } as File;
+    if (deferred) {
+      createFile.processingStatus = 'pending';
+    }
 
     if (
       !arePoliciesSkipped() &&
@@ -1049,20 +1076,6 @@ export class FileService {
         'Creating file is forbidden',
         { action: 'create' }
       );
-    }
-
-    const processor = selectFileProcessor(
-      data.mimeType,
-      fileConfig,
-      this._imageProcessor,
-      this._audioProcessor
-    );
-    // In the background the file is stored as uploaded, for a job to process
-    const deferred =
-      processor?.mode === 'background' &&
-      (this._processing?.canDefer() ?? false);
-    if (deferred) {
-      createFile.processingStatus = 'pending';
     }
 
     // The size limit applies to the received content, whose read size and
@@ -1078,11 +1091,12 @@ export class FileService {
       );
     const store = async (
       name: string,
-      stream: Readable
+      stream: Readable,
+      mimeType: string
     ): Promise<StoredContent> => {
       let content: StoredContent;
       try {
-        content = await this.storeStream(name, stream, data.mimeType);
+        content = await this.storeStream(name, stream, mimeType);
       } catch (e) {
         // A processor fails on the content of an upload cut at the limit
         throw tooLarge() ? tooLargeError() : e;
@@ -1103,7 +1117,8 @@ export class FileService {
         await freeOriginalFileName(generatedName, data.fileName, (name) =>
           this._storage.exists(name)
         ),
-        data.stream
+        data.stream,
+        data.mimeType
       );
       const source = await this._storage.stream(original.name, 0);
       try {
@@ -1113,7 +1128,11 @@ export class FileService {
             'Error reading file from storage'
           );
         }
-        content = await store(generatedName, processor.process(source.stream));
+        content = await store(
+          generatedName,
+          processor.process(source.stream),
+          createFile.mimeType
+        );
       } catch (e) {
         source?.stream.destroy();
         await this._storage.delete(original.name);
@@ -1123,14 +1142,15 @@ export class FileService {
     } else {
       content = await store(
         generatedName,
-        processor && !deferred ? processor.process(data.stream) : data.stream
+        processor && !deferred ? processor.process(data.stream) : data.stream,
+        createFile.mimeType
       );
     }
     const fileName = content.name;
 
     createFile.name = fileName;
     createFile.checksum = content.checksum;
-    // The size of the content in storage, which is the processed one for images and audio
+    // The size of the content in storage, the processed one for images, audio and videos
     createFile.sizeBytes = content.sizeBytes;
 
     try {

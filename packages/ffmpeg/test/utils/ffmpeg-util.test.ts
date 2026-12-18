@@ -1,5 +1,16 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PassThrough, Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import { configOverrides, ErrorCode } from '@appweaver/common';
-import { isBinaryAvailable, Limiter, runBinary } from '../../utils/ffmpeg-util';
+import {
+  assertBinariesAvailable,
+  isBinaryAvailable,
+  Limiter,
+  runBinary,
+  transcodeUpload
+} from '../../utils/ffmpeg-util';
 
 // Node stands for the binaries of FFmpeg, so the runs need none of them
 const node = process.execPath;
@@ -8,6 +19,10 @@ const script = (code: string) => ['-e', code];
 describe('ffmpeg-util', () => {
   afterEach(() => {
     delete configOverrides.FFMPEG_TIMEOUT;
+    delete configOverrides.FFMPEG_VIDEO_TIMEOUT;
+    delete configOverrides.FFMPEG_PATH;
+    delete configOverrides.FFMPEG_PROBE_PATH;
+    delete configOverrides.FFMPEG_TEMP_DIR;
   });
 
   describe('runBinary', () => {
@@ -42,6 +57,25 @@ describe('ffmpeg-util', () => {
       });
     });
 
+    test('stops the run of a video after its own time', async () => {
+      configOverrides.FFMPEG_TIMEOUT = 60000;
+      configOverrides.FFMPEG_VIDEO_TIMEOUT = 1000;
+
+      await expect(
+        runBinary(
+          node,
+          script('setTimeout(() => {}, 30000)'),
+          undefined,
+          'VIDEO_TIMEOUT'
+        )
+      ).rejects.toMatchObject({
+        code: ErrorCode.FileProcessorError,
+        message: expect.stringMatching(
+          /did not finish within 1000 ms.*ffmpeg\.videoTimeout.*FFMPEG_VIDEO_TIMEOUT/
+        )
+      });
+    });
+
     test('stops a run when it is aborted', async () => {
       const controller = new AbortController();
       const run = runBinary(
@@ -64,6 +98,120 @@ describe('ffmpeg-util', () => {
         code: ErrorCode.FileProcessorError,
         message: expect.stringContaining('failed')
       });
+    });
+  });
+
+  describe('transcodeUpload', () => {
+    let tempDir: string;
+
+    beforeEach(() => {
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-util-test-'));
+      configOverrides.FFMPEG_TEMP_DIR = path.join(tempDir, 'uploads');
+    });
+
+    afterEach(() => {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    const left = () => fs.readdirSync(path.join(tempDir, 'uploads'));
+
+    test('gives the output written from the upload, then removes its files', async () => {
+      const output = transcodeUpload(
+        Readable.from([Buffer.from('up'), Buffer.from('load')]),
+        'appweaver-test-',
+        async (inputPath, outputPath) => {
+          expect(path.dirname(inputPath)).toContain('appweaver-test-');
+          const content = await fs.promises.readFile(inputPath, 'utf8');
+          await fs.promises.writeFile(outputPath, content.toUpperCase());
+        }
+      );
+
+      await expect(buffer(output)).resolves.toEqual(Buffer.from('UPLOAD'));
+      expect(left()).toEqual([]);
+    });
+
+    test('fails with the error of the run', async () => {
+      const output = transcodeUpload(
+        Readable.from([Buffer.from('upload')]),
+        'appweaver-test-',
+        () => Promise.reject(new Error('Not a video'))
+      );
+
+      await expect(buffer(output)).rejects.toThrow('Not a video');
+      expect(left()).toEqual([]);
+    });
+
+    test('fails with the error of the upload, without a run', async () => {
+      const upload = new PassThrough();
+      const run = jest.fn();
+      const output = transcodeUpload(upload, 'appweaver-test-', run);
+      const result = buffer(output);
+
+      upload.destroy(new Error('Upload aborted'));
+
+      await expect(result).rejects.toThrow('Upload aborted');
+      expect(run).not.toHaveBeenCalled();
+    });
+
+    test('stops the run once its output is destroyed', async () => {
+      let signal: AbortSignal | undefined;
+      const output = transcodeUpload(
+        Readable.from([Buffer.from('upload')]),
+        'appweaver-test-',
+        (_inputPath, _outputPath, runSignal) => {
+          signal = runSignal;
+          return new Promise((_resolve, reject) =>
+            runSignal.addEventListener('abort', () =>
+              reject(new Error('Stopped'))
+            )
+          );
+        }
+      );
+      const closed = new Promise((resolve) => output.once('close', resolve));
+      output.resume();
+      while (!signal) {
+        await new Promise(setImmediate);
+      }
+
+      output.destroy();
+      await closed;
+
+      expect(signal.aborted).toBe(true);
+      expect(left()).toEqual([]);
+    });
+  });
+
+  describe('assertBinariesAvailable', () => {
+    test.each(['FFMPEG_PATH', 'FFMPEG_PROBE_PATH'])(
+      'fails when the binary of %s cannot be run',
+      (key) => {
+        // A binary that runs with any argument stands for the other one
+        configOverrides.FFMPEG_PATH = 'true';
+        configOverrides.FFMPEG_PROBE_PATH = 'true';
+        configOverrides[key] = '/missing/binary';
+
+        expect(() =>
+          assertBinariesAvailable('video', 'VIDEO_PROVIDER')
+        ).toThrow(
+          expect.objectContaining({
+            code: ErrorCode.ConfigurationInvalid,
+            message: expect.stringMatching(
+              new RegExp(
+                `FFmpeg video processor cannot run '/missing/binary'.*${key}.*VIDEO_PROVIDER=none`
+              )
+            )
+          })
+        );
+      }
+    );
+
+    test('passes when both binaries run', () => {
+      configOverrides.FFMPEG_PATH = 'true';
+      configOverrides.FFMPEG_PROBE_PATH = 'true';
+
+      expect(() =>
+        assertBinariesAvailable('audio', 'AUDIO_PROVIDER')
+      ).not.toThrow();
     });
   });
 

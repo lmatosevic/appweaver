@@ -13,3 +13,4 @@ export * from './sms';
 export * from './storage';
 export * from './template';
 export * from './time-series';
+export * from './video-processor';

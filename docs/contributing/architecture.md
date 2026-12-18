@@ -195,7 +195,7 @@ name selects a provider, and a module path still loads a class. The provider nam
 (`Memory`), `memory` (`Cache`), `node` (`Events`), `memory` and `redis` (`PubSub`), `local` (`Storage`), `database` and `memory` (`SecurityStore`),
 `memory` and `bullmq` (`Queue`), `smtp` and `json` (`Mailer`), `twilio` and `json` (`SmsSender`), `handlebars`
 (`TemplateEngine`), `cron` (`Scheduler`),
-`prisma` (`Database`), `sharp` (`ImageProcessor`), `ffmpeg` (`AudioProcessor`), and `database`, `timescale` and `memory` (`TimeSeries`). A new driver
+`prisma` (`Database`), `sharp` (`ImageProcessor`), `ffmpeg` (`AudioProcessor`, `VideoProcessor`), and `database`, `timescale` and `memory` (`TimeSeries`). A new driver
 goes into a module manifest with a provider name,
 never into `load-providers.ts`, and is documented in `skill/references/modules.md` and
 `skill/references/configuration.md`.
@@ -215,7 +215,7 @@ loads the resources of the application, then the `resources` of the modules.
 | `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                     |
 | `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                            |
 | `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                           |
-| `storage/`    | `FileService`, the File model, the image and audio config, and `FileProcessingService`, processing the files of the `processing: 'background'` fields from the `fileProcessing` queue |
+| `storage/`    | `FileService`, the File model, the image, audio and video config, and `FileProcessingService`, processing the files of the `processing: 'background'` fields from the `fileProcessing` queue |
 | `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                          |
 | `export/`     | `ExportService` (CSV)                                                                                                                                                                        |
 | `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                               |
@@ -291,20 +291,23 @@ the resource routes of the application (`RESOURCE_ROUTES_PATTERN`), then the `we
 when it has one, its `config.ts` section. The library a driver wraps is a dependency of its package, so an application
 installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` calls the REST API of Twilio with `fetch`, without
 the Twilio SDK. `@appweaver/ffmpeg` has no dependency either: it runs the `ffmpeg` and `ffprobe` binaries of the
-machine with `execFile` (`utils/ffmpeg-util.ts`), an upload in a temporary file, a few at once (`Limiter`), and fails
-the startup when a binary cannot be run. Its tests of the transcoding run the binaries, so they are skipped on a
+machine with `execFile` (`utils/ffmpeg-util.ts`), an upload in a temporary file (`transcodeUpload`), a few at once
+(`Limiter`), and fails the startup when a binary cannot be run. Its two processors share those helpers, the arguments
+of each built by `utils/audio-util.ts` and `utils/video-util.ts`, which force the demuxer of the MIME type so the
+format of an upload is never guessed from its content. The video one stores every upload in one format, so
+`VideoProcessor.output` tells `FileService` the MIME type and the extension before the file is named. Its tests of the transcoding run the binaries, so they are skipped on a
 machine without FFmpeg and required in the CI, which installs it in the test job.
 
-| Package                 | Driver                       | Provider                        | Config                                                               |
-| ----------------------- | ---------------------------- | ------------------------------- | -------------------------------------------------------------------- |
-| `@appweaver/redis`      | `RedisMemory`, `RedisPubSub` | `redis` (`Memory`, `PubSub`)    | `redisConfig` (`memory.redis`), `redisPubSubConfig` (`pubsub.redis`) |
-| `@appweaver/bullmq`     | `BullQueue`                  | `bullmq` (`Queue`)              | — (requires `@appweaver/redis`)                                      |
-| `@appweaver/cron`       | `CronScheduler`              | `cron` (`Scheduler`)            | —                                                                    |
-| `@appweaver/nodemailer` | `SmtpMailer`                 | `smtp` (`Mailer`)               | `smtpConfig` (`mailer.smtp`)                                         |
-| `@appweaver/twilio`     | `TwilioSms`                  | `twilio` (`SmsSender`)          | `twilioConfig` (`sms.twilio`)                                        |
-| `@appweaver/handlebars` | `HandlebarsTemplateEngine`   | `handlebars` (`TemplateEngine`) | —                                                                    |
-| `@appweaver/sharp`      | `SharpImageProcessor`        | `sharp` (`ImageProcessor`)      | —                                                                    |
-| `@appweaver/ffmpeg`     | `FfmpegAudioProcessor`       | `ffmpeg` (`AudioProcessor`)     | `ffmpegConfig` (`ffmpeg`)                                            |
+| Package                 | Driver                                         | Provider                                      | Config                                                               |
+| ----------------------- | ---------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------- |
+| `@appweaver/redis`      | `RedisMemory`, `RedisPubSub`                   | `redis` (`Memory`, `PubSub`)                  | `redisConfig` (`memory.redis`), `redisPubSubConfig` (`pubsub.redis`) |
+| `@appweaver/bullmq`     | `BullQueue`                                    | `bullmq` (`Queue`)                            | — (requires `@appweaver/redis`)                                      |
+| `@appweaver/cron`       | `CronScheduler`                                | `cron` (`Scheduler`)                          | —                                                                    |
+| `@appweaver/nodemailer` | `SmtpMailer`                                   | `smtp` (`Mailer`)                             | `smtpConfig` (`mailer.smtp`)                                         |
+| `@appweaver/twilio`     | `TwilioSms`                                    | `twilio` (`SmsSender`)                        | `twilioConfig` (`sms.twilio`)                                        |
+| `@appweaver/handlebars` | `HandlebarsTemplateEngine`                     | `handlebars` (`TemplateEngine`)               | —                                                                    |
+| `@appweaver/sharp`      | `SharpImageProcessor`                          | `sharp` (`ImageProcessor`)                    | —                                                                    |
+| `@appweaver/ffmpeg`     | `FfmpegAudioProcessor`, `FfmpegVideoProcessor` | `ffmpeg` (`AudioProcessor`, `VideoProcessor`) | `ffmpegConfig` (`ffmpeg`)                                            |
 
 ## `packages/opentelemetry`
 

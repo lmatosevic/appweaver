@@ -19,7 +19,8 @@ import {
   Queue,
   QueueProcessor,
   ResourceId,
-  Storage
+  Storage,
+  VideoProcessor
 } from '@appweaver/common';
 import { CacheService, inject, injectModel } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
@@ -35,6 +36,7 @@ import { audioConfig } from './audio-config';
 import { fileProcessingConfig } from './file-processing-config';
 import { imageConfig } from './image-config';
 import { selectFileProcessor } from './utils/file-processor-util';
+import { videoConfig } from './video-config';
 
 const logger = createLogger('storage');
 
@@ -49,7 +51,11 @@ const ERROR_LENGTH = 1023;
 
 type FileProcessingJob = { fileId: ResourceId };
 
-type ProcessedContent = { sizeBytes: number; checksum: string };
+type ProcessedContent = {
+  sizeBytes: number;
+  checksum: string;
+  mimeType: string;
+};
 
 /**
  * Processes the files of the fields with `processing: 'background'`: the upload stores a file as it is uploaded with
@@ -69,6 +75,8 @@ export class FileProcessingService implements OnReady {
   private readonly _imageProcessor = inject(ImageProcessor, false);
   /** @internal */
   private readonly _audioProcessor = inject(AudioProcessor, false);
+  /** @internal */
+  private readonly _videoProcessor = inject(VideoProcessor, false);
   /** @internal */
   private _queue?: QueueProcessor<FileProcessingJob, void>;
   /** @internal */
@@ -99,7 +107,8 @@ export class FileProcessingService implements OnReady {
   }
 
   /**
-   * Whether a file field, or the config of a media type, processes its files in the background.
+   * Whether a file field, or the config of a media type, processes its files in the background. The videos are by
+   * default, so they count only once a file field has a `video` config.
    *
    * @return {boolean} Whether files are processed in the background.
    */
@@ -111,7 +120,10 @@ export class FileProcessingService implements OnReady {
         Object.values(model.config.files ?? {}).some(
           (field) =>
             field.image?.processing === 'background' ||
-            field.audio?.processing === 'background'
+            field.audio?.processing === 'background' ||
+            (field.video &&
+              (field.video.processing ?? videoConfig.PROCESSING) ===
+                'background')
         )
       )
     );
@@ -285,8 +297,8 @@ export class FileProcessingService implements OnReady {
   }
 
   /**
-   * Processes a file again from its kept upload (`keepOriginal`), i.e. after the `image` or `audio` options of its
-   * field changed. The file is `pending` and not served until the job replaced its content.
+   * Processes a file again from its kept upload (`keepOriginal`), i.e. after the `image`, `audio` or `video` options
+   * of its field changed. The file is `pending` and not served until the job replaced its content.
    *
    * @param {ResourceId} fileId - The ID of the file.
    * @return {Promise<boolean>} Whether the file keeps its upload, is not being processed, and is sent.
@@ -370,12 +382,11 @@ export class FileProcessingService implements OnReady {
 
     const processor =
       fileConfig &&
-      selectFileProcessor(
-        content.mimeType,
-        fileConfig,
-        this._imageProcessor,
-        this._audioProcessor
-      );
+      selectFileProcessor(content.mimeType, fileConfig, {
+        image: this._imageProcessor,
+        audio: this._audioProcessor,
+        video: this._videoProcessor
+      });
     if (!processor) {
       logger.warn(
         { fileName: file.name, mimeType: file.mimeType },
@@ -421,10 +432,11 @@ export class FileProcessingService implements OnReady {
       }
 
       // Under its own name, so its URL and the row of its resource stay the same
+      const mimeType = processor.output?.mimeType ?? file.mimeType;
       const stored = await this._storage.store(
         file.name,
         fs.createReadStream(tempPath),
-        { contentType: file.mimeType, size }
+        { contentType: mimeType, size }
       );
       if (!stored) {
         throw new FileError(
@@ -443,7 +455,7 @@ export class FileProcessingService implements OnReady {
         'File processed'
       );
 
-      return { sizeBytes: size, checksum };
+      return { sizeBytes: size, checksum, mimeType };
     } finally {
       // A failed processor leaves the content it did not read open
       source.stream.destroy();

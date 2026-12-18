@@ -154,7 +154,7 @@ databaseConfig.URL; // string
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------- |
 | `appConfig`, `logConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `APP_*`, `LOG_*`                 | `@appweaver/common`     |
 | `cacheConfig`, `eventsConfig`, `healthConfig` (`HEALTH_CHECK_*`: `PORT`, `HOST`, `PICK_INSTANCES`, `OMIT_INSTANCES`), `localeConfig`, `mailerConfig`, `memoryConfig`, `queueConfig`, `schedulerConfig`, `securityStoreConfig` (`SECURITY_STORE_*`), `smsConfig`, `storageConfig`, `templateConfig`                                                                                                                                                                                                                                                                                                               | `CACHE_*`, `HEALTH_CHECK_*`, ... | `@appweaver/core`       |
-| `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `audioConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`, `AUDIT_ROUTES_*`)                                                                                                                                                                                                                                                                                                                              | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
+| `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `audioConfig`, `videoConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`, `AUDIT_ROUTES_*`)                                                                                                                                                                                                                                                                                                               | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
 | `serverConfig`, `rateLimitConfig`, `swaggerConfig`, `corsConfig`, `healthCheckConfig`, `templatePreviewConfig`, `securityConfig` (`SECURITY_*` not elsewhere), `accountConfig`, `twoFactorConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_*`), `totpConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_TOTP_*`), `recoveryCodesConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_*`), `recaptchaConfig`, `turnstileConfig`, `basicAuthConfig`, `jwtConfig`, `oauth2Config`, `oauth2<Provider>Config` (`SECURITY_OAUTH2_<PROVIDER>_*`, i.e. `oauth2GoogleConfig`), `auditRequestConfig` (`AUDIT_EXCLUDE_PATHS`, `AUDIT_REQUEST_BODY`) | `SERVER_*`, `SECURITY_*`, ...    | `@appweaver/web`        |
 | `redisConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `MEMORY_REDIS_*`                 | `@appweaver/redis`      |
 | `smtpConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `MAILER_SMTP_*`                  | `@appweaver/nodemailer` |
@@ -292,6 +292,7 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 | `Database`       | `DATABASE_PROVIDER`       | `prisma`                          | `prisma` with `@appweaver/data`                                                                                               |
 | `ImageProcessor` | `IMAGE_PROVIDER`          | `sharp`                           | `sharp` with `@appweaver/sharp`, otherwise none (images stored as uploaded)                                                   |
 | `AudioProcessor` | `AUDIO_PROVIDER`          | `ffmpeg`                          | `ffmpeg` with `@appweaver/ffmpeg`, otherwise none (audio stored as uploaded)                                                  |
+| `VideoProcessor` | `VIDEO_PROVIDER`          | `ffmpeg`                          | `ffmpeg` with `@appweaver/ffmpeg`, otherwise none (videos stored as uploaded)                                                 |
 | `TimeSeries`     | `TIMESERIES_PROVIDER`     | `database`, `timescale`, `memory` | `database` with `@appweaver/data`, unless a module of another driver is enabled; `timescale` and `memory` only by their names |
 
 - Each driver is the module of its package (see [modules](./modules.md)), enabled by installing the package, so
@@ -790,8 +791,8 @@ fail until it is reachable again.
 
 ### File processing (STORAGE_PROCESSING\_\*)
 
-The files of the fields processed in the background (`processing: 'background'` of their `image` or `audio`, or
-`IMAGE_PROCESSING` and `AUDIO_PROCESSING`), see [storage.md](./storage.md#background-processing).
+The files of the fields processed in the background (`processing: 'background'` of their `image`, `audio` or `video`,
+or `IMAGE_PROCESSING`, `AUDIO_PROCESSING` and `VIDEO_PROCESSING`), see [storage.md](./storage.md#background-processing).
 
 | Property                         | Type     | Default | Description                                                                                                                                                      |
 | -------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -815,18 +816,26 @@ The files of the fields processed in the background (`processing: 'background'` 
 | `AUDIO_PROVIDER`   | string | `'auto'`   | Audio processor of the uploads: `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none, keeping the audio as uploaded), `ffmpeg`, `none`, or a module path.                  |
 | `AUDIO_PROCESSING` | enum   | `'inline'` | When the audio is transcoded: `inline` in the upload, or `background` by a job of the queue, the upload answering at once. The `audio.processing` of a file field overrides it. |
 
+### Video processing (VIDEO\_\*)
+
+| Property           | Type   | Default        | Description                                                                                                                                                                       |
+| ------------------ | ------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VIDEO_PROVIDER`   | string | `'auto'`       | Video processor of the uploads: `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none, keeping the videos as uploaded), `ffmpeg`, `none`, or a module path.                   |
+| `VIDEO_PROCESSING` | enum   | `'background'` | When the videos are transcoded: `background` by a job of the queue, the upload answering at once, or `inline` in the upload. The `video.processing` of a file field overrides it. |
+
 ### FFmpeg (FFMPEG\_\*)
 
 The keys of `@appweaver/ffmpeg`, which runs the `ffmpeg` and `ffprobe` binaries installed on the machine or in the
 container image (`apt-get install ffmpeg`). The application fails to start when one of them cannot be run.
 
-| Property             | Type     | Default     | Description                                                                                                        |
-| -------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| `FFMPEG_PATH`        | string   | `'ffmpeg'`  | The `ffmpeg` binary, a name found in the `PATH` or a path.                                                         |
-| `FFMPEG_PROBE_PATH`  | string   | `'ffprobe'` | The `ffprobe` binary, a name found in the `PATH` or a path.                                                        |
-| `FFMPEG_TIMEOUT`     | duration | `'5m'`      | The longest a run of `ffmpeg` takes before it is stopped and the upload fails, milliseconds or a duration string.  |
-| `FFMPEG_CONCURRENCY` | integer  | `2`         | The most files processed at once, the others waiting for their turn.                                               |
-| `FFMPEG_TEMP_DIR`    | string?  | -           | Directory of the temporary files of the uploads being processed, the temporary directory of the system when unset. |
+| Property               | Type     | Default     | Description                                                                                                        |
+| ---------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `FFMPEG_PATH`          | string   | `'ffmpeg'`  | The `ffmpeg` binary, a name found in the `PATH` or a path.                                                         |
+| `FFMPEG_PROBE_PATH`    | string   | `'ffprobe'` | The `ffprobe` binary, a name found in the `PATH` or a path.                                                        |
+| `FFMPEG_TIMEOUT`       | duration | `'5m'`      | The longest a run of `ffmpeg` takes before it is stopped and the upload fails, milliseconds or a duration string.  |
+| `FFMPEG_VIDEO_TIMEOUT` | duration | `'30m'`     | The longest the transcoding of a video takes before it is stopped and fails, milliseconds or a duration string.    |
+| `FFMPEG_CONCURRENCY`   | integer  | `2`         | The most files of a media type processed at once, the others waiting for their turn.                               |
+| `FFMPEG_TEMP_DIR`      | string?  | -           | Directory of the temporary files of the uploads being processed, the temporary directory of the system when unset. |
 
 ### Memory (MEMORY\_\*)
 

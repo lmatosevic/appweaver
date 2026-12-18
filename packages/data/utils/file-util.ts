@@ -100,11 +100,28 @@ export function fileMediaConfig(
   mimeType: string
 ): FileOriginalConfig | undefined {
   const media = mimeType.split('/')[0];
-  return media === 'image'
-    ? fileConfig?.image
-    : media === 'audio'
-      ? fileConfig?.audio
-      : undefined;
+  return media === 'image' || media === 'audio' || media === 'video'
+    ? fileConfig?.[media]
+    : undefined;
+}
+
+/**
+ * Gives a file name the extension of the type its content is stored in: `clips/intro.mov` becomes `clips/intro.mp4`.
+ *
+ * @param {string} fileName - The name of the file, with its directories.
+ * @param {string} extension - The extension, without the dot.
+ * @return {string} The name with the extension, added to a name without one.
+ */
+export function replaceFileExtension(
+  fileName: string,
+  extension: string
+): string {
+  const directory = fileName.slice(0, fileName.lastIndexOf('/') + 1);
+  const base = fileName.slice(directory.length);
+  const dot = base.lastIndexOf('.');
+  // A name starting with its only dot has no extension
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return `${directory}${stem}.${extension}`;
 }
 
 /**

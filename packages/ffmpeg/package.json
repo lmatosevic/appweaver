@@ -18,8 +18,10 @@
     "appweaver-module",
     "ffmpeg",
     "audio-processing",
+    "video-processing",
     "transcoding",
-    "audio"
+    "audio",
+    "video"
   ],
   "repository": {
     "type": "git",

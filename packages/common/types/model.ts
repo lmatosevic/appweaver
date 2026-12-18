@@ -312,6 +312,31 @@ export type AudioConfig = {
   processing?: FileProcessingMode;
 } & FileOriginalConfig;
 
+export type VideoConfig = {
+  /** The format every video is stored in: `'mp4'` (H.264 and AAC, played everywhere) or `'webm'` (VP9 and Opus).
+   * Default: `'mp4'`. */
+  format?: 'mp4' | 'webm';
+  /** Maximum width in pixels. Only scales down a wider video, keeping its aspect ratio. */
+  maxWidth?: number;
+  /** Maximum height in pixels. Only scales down a taller video, keeping its aspect ratio. */
+  maxHeight?: number;
+  /** Maximum frame rate, i.e. `30`. Only lowers the rate of an upload. */
+  fps?: number;
+  /** The highest bitrate of the picture, bits per second or a string with a unit (`'2500k'`, `'4m'`). The quality is
+   * constant below it. */
+  bitrate?: number | string;
+  /** Bitrate of the sound, bits per second or a string with a unit. Default: `'128k'`. */
+  audioBitrate?: number | string;
+  /** Removes the sound. */
+  muted?: boolean;
+  /** The longest video accepted, milliseconds or a duration string (`'10m'`). A longer upload is rejected. */
+  maxDuration?: number | string;
+  /** Keeps the tags of the upload (title, creation time, location), removed by default. */
+  keepMetadata?: boolean;
+  /** When the videos are transcoded, `'inline'` or `'background'`. Default: the `video.processing` config. */
+  processing?: FileProcessingMode;
+} & FileOriginalConfig;
+
 export type FileField<T = any> = {
   /** Allowed MIME type(s) or regex pattern */
   mimeType?: string | RegExp;
@@ -336,6 +361,9 @@ export type FileField<T = any> = {
   /** Audio transcoding configuration. Only applies to audio files (MP3, M4A, AAC, Ogg, Opus, WebM, WAV, FLAC), written
    * in the format they are uploaded in. */
   audio?: AudioConfig;
+  /** Video transcoding configuration. Only applies to video files (MP4, MOV, M4V, 3GP, WebM, MKV, AVI, MPEG), all
+   * stored in the one `format` of the config. */
+  video?: VideoConfig;
   /** The previous versions of the files kept with `storage.versions.enabled`: `false` keeps none for this field, an
    * object overrides the `maxCount` and `maxAge` of the config */
   versions?: false | FileVersionsConfig;

@@ -8,7 +8,8 @@ import {
   ImageProcessor,
   RESOURCE_MODEL_TYPE,
   RESOURCE_TYPE,
-  Storage
+  Storage,
+  VideoProcessor
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import {
@@ -554,6 +555,195 @@ describe('file-service', () => {
         await expect(save()).rejects.toBeDefined();
 
         expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('video processing', () => {
+      let processor: {
+        supports: jest.Mock;
+        output: jest.Mock;
+        process: jest.Mock;
+      };
+      let processing: { canDefer: jest.Mock; enqueue: jest.Mock };
+
+      const mov = Buffer.from('\0\0\0\x14ftypqt  uploaded video', 'latin1');
+      const setVideo = (video: Record<string, any>, field = {}) =>
+        context.resource.models.set(
+          'User',
+          model({ intro: { mimeType: 'video/*', video, ...field } }) as any
+        );
+      const stored = () => {
+        const contents: Record<string, string> = {};
+        storage.store.mockImplementation(async (name: string, stream: any) => {
+          const chunks: Buffer[] = [];
+          for await (const chunk of stream) {
+            chunks.push(chunk);
+          }
+          contents[name] = Buffer.concat(chunks).toString('latin1');
+          return name;
+        });
+        return contents;
+      };
+      const save = (name = 'Intro.MOV') =>
+        service.saveBuffer(
+          'intro',
+          { name, mimeType: 'video/quicktime', data: mov },
+          resource,
+          client
+        );
+
+      beforeEach(() => {
+        setVideo({ maxWidth: 1280, processing: 'inline' });
+        client.update.mockImplementation(async ({ data }: any) => ({
+          intro: { id: 1, ...data.intro.create }
+        }));
+
+        processor = {
+          supports: jest.fn().mockReturnValue(true),
+          output: jest
+            .fn()
+            .mockReturnValue({ mimeType: 'video/mp4', extension: 'mp4' }),
+          process: jest.fn(() => Readable.from([Buffer.from('transcoded')]))
+        };
+        define(processor, VideoProcessor);
+        processing = {
+          canDefer: jest.fn().mockReturnValue(true),
+          enqueue: jest.fn().mockResolvedValue(true)
+        };
+        define(processing, FileProcessingService);
+        service = new FileService();
+      });
+
+      test('stores the video transcoded, under the type and the extension of its output', async () => {
+        const contents = stored();
+
+        const file = await save();
+
+        expect(processor.output).toHaveBeenCalledWith('video/quicktime', {
+          maxWidth: 1280,
+          processing: 'inline'
+        });
+        expect(processor.process).toHaveBeenCalledWith(
+          expect.anything(),
+          'video/quicktime',
+          { maxWidth: 1280, processing: 'inline' }
+        );
+        expect(file).toMatchObject({
+          originalName: 'Intro.MOV',
+          mimeType: 'video/mp4',
+          sizeBytes: 10
+        });
+        expect(file.name).toMatch(/\.mp4$/);
+        expect(file.processingStatus).toBeUndefined();
+        expect(contents).toEqual({ [file.name]: 'transcoded' });
+        expect(storage.store).toHaveBeenCalledWith(
+          file.name,
+          expect.anything(),
+          { contentType: 'video/mp4' }
+        );
+      });
+
+      test('gives the name of a pattern the extension of its output', async () => {
+        setVideo(
+          { processing: 'inline' },
+          { namePattern: 'intros/{resourceId}.{extension}' }
+        );
+
+        await expect(save()).resolves.toMatchObject({ name: 'intros/1.mp4' });
+      });
+
+      test('stores a video waiting for its job as uploaded, already named after its output', async () => {
+        setVideo({ maxWidth: 1280 });
+        const contents = stored();
+
+        const file = await save();
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(file).toMatchObject({
+          mimeType: 'video/quicktime',
+          processingStatus: 'pending',
+          sizeBytes: mov.length
+        });
+        expect(file.name).toMatch(/\.mp4$/);
+        expect(contents).toEqual({ [file.name]: mov.toString('latin1') });
+        expect(storage.store).toHaveBeenCalledWith(
+          file.name,
+          expect.anything(),
+          { contentType: 'video/quicktime' }
+        );
+        expect(processing.enqueue).toHaveBeenCalledWith(file);
+      });
+
+      test('transcodes the video in its upload without a queue', async () => {
+        setVideo({ maxWidth: 1280 });
+        processing.canDefer.mockReturnValue(false);
+
+        const file = await save();
+
+        expect(file).toMatchObject({ mimeType: 'video/mp4' });
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+
+      test('keeps the upload of an inline field under its own type and extension', async () => {
+        setVideo({ processing: 'inline', keepOriginal: true });
+        dbClient.file.create = jest.fn().mockResolvedValue({});
+        const contents = stored();
+        storage.stream = jest.fn(async (name: string) => ({
+          stream: Readable.from([Buffer.from(contents[name], 'latin1')]),
+          size: contents[name].length
+        }));
+
+        const file = await save('intro.mov');
+
+        const original = file.name.replace(/\.mp4$/, '.original.mov');
+        expect(file).toMatchObject({
+          mimeType: 'video/mp4',
+          originalFileName: original
+        });
+        expect(contents).toEqual({
+          [original]: mov.toString('latin1'),
+          [file.name]: 'transcoded'
+        });
+        expect(storage.store).toHaveBeenCalledWith(
+          original,
+          expect.anything(),
+          { contentType: 'video/quicktime' }
+        );
+        expect(dbClient.file.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            name: original,
+            mimeType: 'video/quicktime',
+            originalOf: file.name
+          })
+        });
+      });
+
+      test('stores the video of a field without a video config as uploaded', async () => {
+        context.resource.models.set(
+          'User',
+          model({ intro: { mimeType: 'video/*' } }) as any
+        );
+
+        const file = await save('intro.mov');
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(file).toMatchObject({ mimeType: 'video/quicktime' });
+        expect(file.name).toMatch(/\.mov$/);
+      });
+
+      test('rejects the upload for a video config its processor does not take', async () => {
+        processor.output.mockImplementation(() => {
+          throw new ConfigurationError(
+            ErrorCode.ConfigurationInvalid,
+            'Invalid format'
+          );
+        });
+
+        await expect(save()).rejects.toMatchObject({
+          code: ErrorCode.ConfigurationInvalid
+        });
+        expect(storage.store).not.toHaveBeenCalled();
       });
     });
 

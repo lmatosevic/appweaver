@@ -1,7 +1,11 @@
-import { AudioProcessor, defineModule } from '@appweaver/common';
+import {
+  AudioProcessor,
+  defineModule,
+  VideoProcessor
+} from '@appweaver/common';
 import { ffmpegConfig } from './config';
 
-/** The FFmpeg audio processor, transcoding the uploaded audio. */
+/** The FFmpeg audio and video processors, transcoding the uploaded audio and videos. */
 export default defineModule({
   name: '@appweaver/ffmpeg',
   config: [ffmpegConfig],
@@ -11,6 +15,11 @@ export default defineModule({
       contract: AudioProcessor,
       name: 'ffmpeg',
       load: () => import('./ffmpeg-audio-processor')
+    },
+    {
+      contract: VideoProcessor,
+      name: 'ffmpeg',
+      load: () => import('./ffmpeg-video-processor')
     }
   ]
 });

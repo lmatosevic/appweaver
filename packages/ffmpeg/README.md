@@ -17,9 +17,9 @@
 
 ## Description
 
-`@appweaver/ffmpeg` is the audio processor of [Appweaver](https://github.com/lmatosevic/appweaver), a module enabled by
-installing it, which provides the `ffmpeg` `AudioProcessor` provider. With `auto`, the default of the `audio.provider`
-config key, it is selected whenever the module is installed.
+`@appweaver/ffmpeg` is the audio and video processor of [Appweaver](https://github.com/lmatosevic/appweaver), a module
+enabled by installing it, which provides the `ffmpeg` `AudioProcessor` and `VideoProcessor` providers. With `auto`, the
+default of the `audio.provider` and `video.provider` config keys, they are selected whenever the module is installed.
 
 ## Installation
 
@@ -50,6 +50,28 @@ const config = {
         channels: 1,
         normalize: true,
         maxDuration: '10m'
+      }
+    }
+  }
+};
+```
+
+It transcodes the uploaded videos (MP4, MOV, M4V, 3GP, WebM, MKV, AVI, MPEG) by the `video` config of their file field,
+all to one format: an MP4 of H.264 and AAC by default, or a WebM of VP9 and Opus. A video is transcoded by a job of the
+queue after its upload answered, its `processingStatus` going from `pending` to `ready`.
+
+```ts
+const config = {
+  files: {
+    clip: {
+      mimeType: 'video/*',
+      maxSize: '500 MB',
+      video: {
+        maxWidth: 1280,
+        maxHeight: 720,
+        bitrate: '2500k',
+        maxDuration: '5m',
+        keepOriginal: true
       }
     }
   }

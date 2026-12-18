@@ -17,6 +17,7 @@ import {
   generateFileName,
   hasFileVersioning,
   originalFileName,
+  replaceFileExtension,
   sanitizeFilename,
   sanitizeFileSegment,
   sizeInBytes,
@@ -324,14 +325,31 @@ describe('file-util', () => {
     const image = { keepOriginal: true };
     const audio = { exposeOriginal: true };
 
+    const video = { keepOriginal: true, exposeOriginal: true };
+
     test('returns the config of the media type of the file', () => {
       expect(fileMediaConfig({ image, audio }, 'image/png')).toBe(image);
       expect(fileMediaConfig({ image, audio }, 'audio/mpeg')).toBe(audio);
+      expect(fileMediaConfig({ audio, video }, 'video/quicktime')).toBe(video);
+      expect(fileMediaConfig({ audio }, 'video/mp4')).toBeUndefined();
     });
 
     test('returns nothing for another type, or without a field', () => {
       expect(fileMediaConfig({ image, audio }, 'text/plain')).toBeUndefined();
       expect(fileMediaConfig(undefined, 'image/png')).toBeUndefined();
+    });
+  });
+
+  describe('replaceFileExtension', () => {
+    test.each([
+      ['clips/intro.mov', 'clips/intro.mp4'],
+      ['intro.final.MOV', 'intro.final.mp4'],
+      ['users/1/intro', 'users/1/intro.mp4'],
+      ['v1.2/intro', 'v1.2/intro.mp4'],
+      ['clips/.hidden', 'clips/.hidden.mp4'],
+      ['intro.mp4', 'intro.mp4']
+    ])('names %s as %s', (name, expected) => {
+      expect(replaceFileExtension(name, 'mp4')).toBe(expected);
     });
   });
 

@@ -16,7 +16,8 @@ import {
   Queue,
   RESOURCE_MODEL_TYPE,
   RESOURCE_TYPE,
-  Storage
+  Storage,
+  VideoProcessor
 } from '@appweaver/common';
 import { CacheService, define } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
@@ -257,6 +258,27 @@ describe('file-processing-service', () => {
 
       setFiles({ voice: { audio: { processing: 'background' } } });
       expect(service.hasBackgroundFields()).toBe(true);
+    });
+
+    test('is true for a field with a video config, processed in the background by default', () => {
+      setFiles({ intro: { video: {} } });
+      expect(service.hasBackgroundFields()).toBe(true);
+
+      setFiles({ intro: { video: { processing: 'inline' } } });
+      expect(service.hasBackgroundFields()).toBe(false);
+
+      configOverrides.VIDEO_PROCESSING = 'inline';
+      setFiles({ intro: { video: {} } });
+      expect(service.hasBackgroundFields()).toBe(false);
+
+      setFiles({ intro: { video: { processing: 'background' } } });
+      expect(service.hasBackgroundFields()).toBe(true);
+    });
+
+    test('is false without a video field, though the videos default to the background', () => {
+      setFiles({ avatar: { image: {} }, intro: {} });
+
+      expect(service.hasBackgroundFields()).toBe(false);
     });
 
     test('is false when every field is processed in its upload', () => {
@@ -736,6 +758,118 @@ describe('file-processing-service', () => {
       await expect(service.retry(file.id)).resolves.toBe(false);
 
       expect(queue.sendJob).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('videos', () => {
+    let video: { supports: jest.Mock; output: jest.Mock; process: jest.Mock };
+
+    const addVideo = (values: Row = {}) =>
+      addFile({
+        name: 'intro-1.mp4',
+        originalName: 'intro.mov',
+        mimeType: 'video/quicktime',
+        resourceField: 'intro',
+        ...values
+      });
+
+    beforeEach(() => {
+      setFiles({ intro: { video: { maxWidth: 1280 } } });
+      video = {
+        supports: jest.fn((mimeType: string) => mimeType.startsWith('video/')),
+        output: jest
+          .fn()
+          .mockReturnValue({ mimeType: 'video/mp4', extension: 'mp4' }),
+        process: jest.fn(() => Readable.from([Buffer.from('transcoded')]))
+      };
+      define(video, VideoProcessor);
+      service = new FileProcessingService();
+    });
+
+    test('gives the file the type of its transcoded content', async () => {
+      const file = addVideo();
+
+      await service.process(file.id);
+
+      expect(video.process).toHaveBeenCalledWith(
+        expect.anything(),
+        'video/quicktime',
+        { maxWidth: 1280 }
+      );
+      expect(stored.get('intro-1.mp4')!.toString()).toBe('transcoded');
+      expect(storage.store).toHaveBeenCalledWith(
+        'intro-1.mp4',
+        expect.anything(),
+        { contentType: 'video/mp4', size: 10 }
+      );
+      expect(file).toMatchObject({
+        mimeType: 'video/mp4',
+        sizeBytes: 10,
+        processingStatus: 'ready'
+      });
+      expect(events.emitResourceEvent).toHaveBeenCalledWith('File', 'update', {
+        current: expect.objectContaining({
+          mimeType: 'video/mp4',
+          processingStatus: 'ready'
+        }),
+        previous: expect.objectContaining({
+          mimeType: 'video/quicktime',
+          processingStatus: 'processing'
+        })
+      });
+    });
+
+    test('keeps the type of the upload on a file that failed', async () => {
+      video.process.mockReturnValue(
+        failing(
+          new FileError(ErrorCode.FileProcessingFailed, 'Not a video', {
+            mimeType: 'video/quicktime',
+            reason: 'content'
+          })
+        )
+      );
+      const file = addVideo();
+
+      await service.process(file.id);
+
+      expect(file).toMatchObject({
+        mimeType: 'video/quicktime',
+        processingStatus: 'failed',
+        processingError: 'Not a video'
+      });
+    });
+
+    test('keeps the upload under its own type and extension, and transcodes it again from there', async () => {
+      setFiles({ intro: { video: { keepOriginal: true } } });
+      const file = addVideo();
+
+      await service.process(file.id);
+
+      const original = rows.find((row) => row.originalOf === file.name)!;
+      expect(original).toMatchObject({
+        name: 'intro-1.original.mov',
+        mimeType: 'video/quicktime'
+      });
+      expect(stored.get(original.name)!.toString()).toBe('uploaded');
+      expect(file).toMatchObject({
+        mimeType: 'video/mp4',
+        originalFileName: 'intro-1.original.mov'
+      });
+
+      video.process.mockClear();
+      await expect(service.reprocess(file.id)).resolves.toBe(true);
+      await service.process(file.id);
+
+      // By the type of the kept upload, not the one the file has now
+      expect(video.process).toHaveBeenCalledWith(
+        expect.anything(),
+        'video/quicktime',
+        { keepOriginal: true }
+      );
+      expect(file).toMatchObject({
+        mimeType: 'video/mp4',
+        processingStatus: 'ready'
+      });
     });
   });
 
