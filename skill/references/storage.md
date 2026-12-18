@@ -334,11 +334,12 @@ field transcoding them in the upload.
 
 The `File` of the field tells where its processing is:
 
-| Field              | Description                                                                                                                                         |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `processingStatus` | `pending` (stored, waiting for its job), `processing`, `ready`, `failed`, or `null` for a file not processed in the background.                     |
-| `originalUrl`      | The URL of the kept upload, for a field with `keepOriginal` and `exposeOriginal` ([Keeping the original](#keeping-the-original)), otherwise `null`. |
-| `processingError`  | The error of the last attempt, kept on a `failed` file.                                                                                             |
+| Field                                                       | Description                                                                                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `processingStatus`                                          | `pending` (stored, waiting for its job), `processing`, `ready`, `failed`, or `null` for a file not processed in the background.                                          |
+| `originalUrl`                                               | The URL of the kept upload, for a field with `keepOriginal` and `exposeOriginal` ([Keeping the original](#keeping-the-original)), otherwise `null`.                      |
+| `originalMimeType`, `originalSizeBytes`, `originalChecksum` | The MIME type, the size and the SHA-256 checksum of the kept upload, beside the `mimeType`, `sizeBytes` and `checksum` of the processed file. `null` like `originalUrl`. |
+| `processingError`                                           | The error of the last attempt, kept on a `failed` file.                                                                                                                  |
 
 - **Upload**: the response holds the file with `processingStatus: 'pending'` and the size and checksum of the upload.
   The type, the `maxSize` and the upload check of the field are still applied in the request, the options of `image`,
@@ -392,7 +393,9 @@ const config = {
   the content of the file, and every later attempt reads the kept upload.
 - **Private by default**: a kept upload still has what its processing removes (EXIF and GPS data, tags, a cover
   image). Its URL answers `FILE_NOT_FOUND` and the file has `originalUrl: null`, while the application reads it with
-  `FileService.stream(name)` in `runAsSystem`. With `exposeOriginal: true` the file returns its `originalUrl` and the
+  `FileService.stream(name)` in `runAsSystem`. With `exposeOriginal: true` the file returns its `originalUrl`, with the
+  `originalMimeType`, `originalSizeBytes` and `originalChecksum` of the upload (a `clip.mov` of 80 MB behind a
+  `video/mp4` of 12 MB), and the
   URL is served under the same access rules as the file (`accessType`, `canAccess`).
 - **Lifetime**: a kept upload is deleted with its file (`delete-files`, a replaced file, a pruned version, the deleted
   resource), is not counted in `maxCount`, is not listed as a version, and cannot be deleted or replaced on its own.

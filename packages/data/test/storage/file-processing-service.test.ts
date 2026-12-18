@@ -916,10 +916,37 @@ describe('file-processing-service', () => {
       expect(stored.get(file.name)!.toString()).toBe('processed uploaded');
       expect(file).toMatchObject({
         processingStatus: 'ready',
-        originalFileName: original.name
+        originalFileName: original.name,
+        originalFileMimeType: 'image/png',
+        originalFileSizeBytes: 8,
+        originalFileChecksum: 'uploaded'
       });
       expect(events.emitResourceEvent.mock.calls[0][2].current).toMatchObject({
-        originalUrl: null
+        originalUrl: null,
+        originalSizeBytes: null
+      });
+    });
+
+    test('tells the listeners about the kept upload of a field exposing it', async () => {
+      setFiles({
+        avatar: {
+          image: {
+            processing: 'background',
+            keepOriginal: true,
+            exposeOriginal: true
+          }
+        }
+      });
+      const file = addFile();
+
+      await service.process(file.id);
+
+      expect(events.emitResourceEvent.mock.calls[0][2].current).toMatchObject({
+        sizeBytes: 18,
+        originalUrl: expect.stringMatching(/avatar-1\.original\.png$/),
+        originalMimeType: 'image/png',
+        originalSizeBytes: 8,
+        originalChecksum: 'uploaded'
       });
     });
 

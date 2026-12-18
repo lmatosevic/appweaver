@@ -433,25 +433,28 @@ model SqlMigration {
 }
 
 model File {
-  id                 Int                   @id @default(autoincrement())
-  name               String                @unique @db.VarChar(1023)
-  originalName       String                @db.VarChar(255)
-  mimeType           String                @db.VarChar(127)
-  sizeBytes          Int
-  checksum           String                @db.VarChar(127)
-  title              String?               @db.VarChar(511)
-  description        String?               @db.VarChar(4095)
-  resourceField      String?               @db.VarChar(255)
-  resourceName       String?               @db.VarChar(255)
-  resourceId         String?               @db.VarChar(36)
-  version            Int                   @default(1)
-  lineageId          String?               @db.VarChar(36)
-  supersededAt       DateTime?
-  processingStatus   FileProcessingStatus?
-  processingError    String?               @db.VarChar(1023)
-  processingAttempts Int                   @default(0)
-  originalFileName   String?               @db.VarChar(1023)
-  originalOf         String?               @db.VarChar(1023)
+  id                    Int                   @id @default(autoincrement())
+  name                  String                @unique @db.VarChar(1023)
+  originalName          String                @db.VarChar(255)
+  mimeType              String                @db.VarChar(127)
+  sizeBytes             Int
+  checksum              String                @db.VarChar(127)
+  title                 String?               @db.VarChar(511)
+  description           String?               @db.VarChar(4095)
+  resourceField         String?               @db.VarChar(255)
+  resourceName          String?               @db.VarChar(255)
+  resourceId            String?               @db.VarChar(36)
+  version               Int                   @default(1)
+  lineageId             String?               @db.VarChar(36)
+  supersededAt          DateTime?
+  processingStatus      FileProcessingStatus?
+  processingError       String?               @db.VarChar(1023)
+  processingAttempts    Int                   @default(0)
+  originalFileName      String?               @db.VarChar(1023)
+  originalOf            String?               @db.VarChar(1023)
+  originalFileMimeType  String?               @db.VarChar(127)
+  originalFileSizeBytes Int?
+  originalFileChecksum  String?               @db.VarChar(127)
 
   /// Related models with file columns
   logoBrands     Brand[]   @relation("BrandLogoFile")

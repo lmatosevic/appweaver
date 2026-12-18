@@ -157,6 +157,9 @@ CREATE TABLE "File" (
     "processingAttempts" INTEGER NOT NULL DEFAULT 0,
     "originalFileName" TEXT,
     "originalOf" TEXT,
+    "originalFileMimeType" TEXT,
+    "originalFileSizeBytes" INTEGER,
+    "originalFileChecksum" TEXT,
     "updatedAt" DATETIME NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deletedAt" DATETIME

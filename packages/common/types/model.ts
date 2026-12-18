@@ -270,8 +270,8 @@ export type FileProcessingMode = 'inline' | 'background';
 export type FileOriginalConfig = {
   /** Keeps the upload as a file of its own beside the processed one, i.e. to process it again later. */
   keepOriginal?: boolean;
-  /** Serves the kept upload and returns its URL as the `originalUrl` of the file. An upload is kept with all its
-   * metadata (EXIF, GPS, tags), so it is private by default. */
+  /** Serves the kept upload and returns it on the file: its `originalUrl`, `originalMimeType`, `originalSizeBytes`
+   * and `originalChecksum`. An upload is kept with all its metadata (EXIF, GPS, tags), so it is private by default. */
   exposeOriginal?: boolean;
 };
 

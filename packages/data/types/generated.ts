@@ -900,8 +900,14 @@ export type File = {
   processingAttempts: number;
   originalFileName?: string | null;
   originalOf?: string | null;
+  originalFileMimeType?: string | null;
+  originalFileSizeBytes?: number | null;
+  originalFileChecksum?: string | null;
   url: string;
   originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -923,6 +929,9 @@ export type FileSingle = {
   processingError?: string | null;
   url: string;
   originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -943,6 +952,9 @@ export type FileMultiple = {
   processingError?: string | null;
   url: string;
   originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;

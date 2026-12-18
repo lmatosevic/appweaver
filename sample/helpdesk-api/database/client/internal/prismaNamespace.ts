@@ -1906,6 +1906,9 @@ export const FileScalarFieldEnum = {
   processingAttempts: 'processingAttempts',
   originalFileName: 'originalFileName',
   originalOf: 'originalOf',
+  originalFileMimeType: 'originalFileMimeType',
+  originalFileSizeBytes: 'originalFileSizeBytes',
+  originalFileChecksum: 'originalFileChecksum',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -2107,7 +2110,9 @@ export const FileOrderByRelevanceFieldEnum = {
   lineageId: 'lineageId',
   processingError: 'processingError',
   originalFileName: 'originalFileName',
-  originalOf: 'originalOf'
+  originalOf: 'originalOf',
+  originalFileMimeType: 'originalFileMimeType',
+  originalFileChecksum: 'originalFileChecksum'
 } as const
 
 export type FileOrderByRelevanceFieldEnum = (typeof FileOrderByRelevanceFieldEnum)[keyof typeof FileOrderByRelevanceFieldEnum]

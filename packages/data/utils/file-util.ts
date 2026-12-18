@@ -182,23 +182,43 @@ export async function freeOriginalFileName(
   return name;
 }
 
+/** What a file tells about its kept upload: its URL, type, size and checksum. */
+export type OriginalFileInfo = Pick<
+  File,
+  'originalUrl' | 'originalMimeType' | 'originalSizeBytes' | 'originalChecksum'
+>;
+
 /**
- * Builds the URL of the upload kept beside a processed file, when its file field exposes it (`exposeOriginal`).
+ * Describes the upload kept beside a processed file (`keepOriginal`), read from the processed file itself. Every
+ * value is `null` unless the file field exposes its uploads (`exposeOriginal`), since an upload still has the metadata
+ * its processing removes.
  *
  * @param {File} file - The processed file.
- * @return {string | null} The URL of the kept upload, or `null` when none is kept or it is not exposed.
+ * @return {OriginalFileInfo} The URL, the MIME type, the size and the checksum of the kept upload, or `null` values
+ * when none is kept or it is not exposed.
  */
-export function buildOriginalFileUrl(file: File): string | null {
-  if (!file.originalFileName) {
-    return null;
-  }
-
+export function buildOriginalFileInfo(file: File): OriginalFileInfo {
   const fileConfig = injectModel(file.resourceName ?? '', false)?.config
     .files?.[file.resourceField ?? ''];
 
-  return fileMediaConfig(fileConfig, file.mimeType)?.exposeOriginal
-    ? buildFileUrl({ ...file, name: file.originalFileName })
-    : null;
+  if (
+    !file.originalFileName ||
+    !fileMediaConfig(fileConfig, file.mimeType)?.exposeOriginal
+  ) {
+    return {
+      originalUrl: null,
+      originalMimeType: null,
+      originalSizeBytes: null,
+      originalChecksum: null
+    };
+  }
+
+  return {
+    originalUrl: buildFileUrl({ ...file, name: file.originalFileName }),
+    originalMimeType: file.originalFileMimeType ?? null,
+    originalSizeBytes: file.originalFileSizeBytes ?? null,
+    originalChecksum: file.originalFileChecksum ?? null
+  };
 }
 
 /**

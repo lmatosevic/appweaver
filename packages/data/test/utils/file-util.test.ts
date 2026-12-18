@@ -9,7 +9,7 @@ import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';
 import { File } from '../../types/generated';
 import {
-  buildOriginalFileUrl,
+  buildOriginalFileInfo,
   deletedResourceFileFields,
   fileMediaConfig,
   fileVersioning,
@@ -353,14 +353,25 @@ describe('file-util', () => {
     });
   });
 
-  describe('buildOriginalFileUrl', () => {
+  describe('buildOriginalFileInfo', () => {
+    const none = {
+      originalUrl: null,
+      originalMimeType: null,
+      originalSizeBytes: null,
+      originalChecksum: null
+    };
     const file = (values: Partial<File> = {}) =>
       ({
-        name: 'covers/cat.png',
-        mimeType: 'image/png',
+        name: 'covers/cat.webp',
+        mimeType: 'image/webp',
+        sizeBytes: 512,
+        checksum: 'processed',
         resourceName: 'Post',
         resourceField: 'cover',
-        originalFileName: 'covers/cat.original.png',
+        originalFileName: 'covers/cat.original.webp',
+        originalFileMimeType: 'image/webp',
+        originalFileSizeBytes: 4096,
+        originalFileChecksum: 'uploaded',
         ...values
       }) as File;
     const setCover = (cover: Record<string, any>) =>
@@ -378,28 +389,54 @@ describe('file-util', () => {
       resetContext();
     });
 
-    test('builds the URL of the kept upload of a field exposing it', () => {
+    test('describes the kept upload of a field exposing it', () => {
       setCover({ image: { keepOriginal: true, exposeOriginal: true } });
 
-      expect(buildOriginalFileUrl(file())).toMatch(
-        /\/files\/protected\/covers\/cat\.original\.png$/
-      );
+      expect(buildOriginalFileInfo(file())).toEqual({
+        originalUrl: expect.stringMatching(
+          /\/files\/protected\/covers\/cat\.original\.webp$/
+        ),
+        originalMimeType: 'image/webp',
+        originalSizeBytes: 4096,
+        originalChecksum: 'uploaded'
+      });
     });
 
-    test('returns null for a field not exposing it', () => {
+    test('has the URL only for an upload kept before its type, size and checksum were', () => {
+      setCover({ image: { keepOriginal: true, exposeOriginal: true } });
+
+      expect(
+        buildOriginalFileInfo(
+          file({
+            originalFileMimeType: undefined,
+            originalFileSizeBytes: null,
+            originalFileChecksum: undefined
+          })
+        )
+      ).toEqual({
+        ...none,
+        originalUrl: expect.stringMatching(/cat\.original\.webp$/)
+      });
+    });
+
+    test('tells nothing for a field not exposing it', () => {
       setCover({ image: { keepOriginal: true } });
 
-      expect(buildOriginalFileUrl(file())).toBeNull();
+      expect(buildOriginalFileInfo(file())).toEqual(none);
     });
 
-    test('returns null for a file without a kept upload, or without its field', () => {
+    test('tells nothing for a file without a kept upload, or without its field', () => {
       setCover({ image: { exposeOriginal: true } });
 
-      expect(buildOriginalFileUrl(file({ originalFileName: null }))).toBeNull();
+      expect(buildOriginalFileInfo(file({ originalFileName: null }))).toEqual(
+        none
+      );
       expect(
-        buildOriginalFileUrl(file({ resourceName: null, resourceField: null }))
-      ).toBeNull();
-      expect(buildOriginalFileUrl(file({ resourceField: 'gone' }))).toBeNull();
+        buildOriginalFileInfo(file({ resourceName: null, resourceField: null }))
+      ).toEqual(none);
+      expect(buildOriginalFileInfo(file({ resourceField: 'gone' }))).toEqual(
+        none
+      );
     });
   });
 });

@@ -1,5 +1,5 @@
 import { createModel } from '../../../factory/create-model';
-import { buildFileUrl, buildOriginalFileUrl } from '../../../utils/file-util';
+import { buildFileUrl, buildOriginalFileInfo } from '../../../utils/file-util';
 import { File } from '../../../types/generated';
 
 export default createModel({
@@ -114,6 +114,25 @@ export default createModel({
       maxLength: 1023,
       required: false,
       hidden: true
+    },
+    // What the processed file tells about its kept upload, without reading it
+    originalFileMimeType: {
+      type: 'string',
+      maxLength: 127,
+      required: false,
+      hidden: true
+    },
+    originalFileSizeBytes: {
+      type: 'int',
+      minimum: 0,
+      required: false,
+      hidden: true
+    },
+    originalFileChecksum: {
+      type: 'string',
+      maxLength: 127,
+      required: false,
+      hidden: true
     }
   },
   virtual: {
@@ -126,7 +145,7 @@ export default createModel({
         value: (file: File) => buildFileUrl(file)
       }
     },
-    // The URL of the kept upload, for a file field exposing it
+    // The kept upload of the file, for a file field exposing it
     originalUrl: {
       type: 'string',
       required: false,
@@ -134,7 +153,39 @@ export default createModel({
         type: 'none'
       },
       output: {
-        value: (file: File) => buildOriginalFileUrl(file)
+        value: (file: File) => buildOriginalFileInfo(file).originalUrl
+      }
+    },
+    originalMimeType: {
+      type: 'string',
+      required: false,
+      example: 'image/png',
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileInfo(file).originalMimeType
+      }
+    },
+    originalSizeBytes: {
+      type: 'int',
+      required: false,
+      example: 4096,
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileInfo(file).originalSizeBytes
+      }
+    },
+    originalChecksum: {
+      type: 'string',
+      required: false,
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileInfo(file).originalChecksum
       }
     }
   },

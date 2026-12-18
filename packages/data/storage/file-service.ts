@@ -37,7 +37,7 @@ import { toDatabaseError } from '../database/database-error';
 import { arePoliciesSkipped } from '../utils/policy-util';
 import {
   buildFileUrl,
-  buildOriginalFileUrl,
+  buildOriginalFileInfo,
   deletedResourceFileFields,
   fileMediaConfig,
   FileVersioning,
@@ -1139,6 +1139,9 @@ export class FileService {
         throw e;
       }
       createFile.originalFileName = original.name;
+      createFile.originalFileMimeType = data.mimeType;
+      createFile.originalFileSizeBytes = original.sizeBytes;
+      createFile.originalFileChecksum = original.checksum;
     } else {
       content = await store(
         generatedName,
@@ -1210,7 +1213,7 @@ export class FileService {
       }
 
       file.url = buildFileUrl(file);
-      file.originalUrl = buildOriginalFileUrl(file);
+      Object.assign(file, buildOriginalFileInfo(file));
 
       logger.debug({ file }, 'File saved');
 
@@ -1702,7 +1705,7 @@ export class FileService {
     return {
       ...file,
       url: file.supersededAt ? `${url}?version=${file.version}` : url,
-      originalUrl: buildOriginalFileUrl(file)
+      ...buildOriginalFileInfo(file)
     };
   }
 

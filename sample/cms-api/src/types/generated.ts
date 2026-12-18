@@ -120,7 +120,7 @@ export type Comment = {
   body: string;
   guestName?: string | null;
   guestEmail?: string | null;
-  status?: ('Pending' | 'Approved' | 'Spam') | null;
+  status?: ('Pending' | 'Approved' | 'Spam' | null) | null;
   post: PostSingle;
   pinnedIn?: PostSingle;
   attachment?: FileSingle | null;
@@ -136,7 +136,7 @@ export type CommentSingle = {
   body: string;
   guestName?: string | null;
   guestEmail?: string | null;
-  status?: ('Pending' | 'Approved' | 'Spam') | null;
+  status?: ('Pending' | 'Approved' | 'Spam' | null) | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -150,7 +150,7 @@ export type CommentMultiple = {
   body: string;
   guestName?: string | null;
   guestEmail?: string | null;
-  status?: ('Pending' | 'Approved' | 'Spam') | null;
+  status?: ('Pending' | 'Approved' | 'Spam' | null) | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -172,7 +172,7 @@ export type CommentUpdate = {
   body?: string;
   guestName?: string | null;
   guestEmail?: string | null;
-  status?: ('Pending' | 'Approved' | 'Spam') | null;
+  status?: ('Pending' | 'Approved' | 'Spam' | null) | null;
   post?:
     | {
         id: number;
@@ -184,7 +184,7 @@ export type CommentReplace = {
   body: string;
   guestName?: string | null;
   guestEmail?: string | null;
-  status?: ('Pending' | 'Approved' | 'Spam') | null;
+  status?: ('Pending' | 'Approved' | 'Spam' | null) | null;
   post:
     | {
         id: number;
@@ -203,7 +203,7 @@ export type CommentRelationUpdate = {
   body?: string;
   guestName?: string | null;
   guestEmail?: string | null;
-  status?: ('Pending' | 'Approved' | 'Spam') | null;
+  status?: ('Pending' | 'Approved' | 'Spam' | null) | null;
 };
 
 export type CommentQuery = QueryFilter<Comment>;
@@ -226,7 +226,7 @@ export type Page = {
   title: string;
   slug: string;
   content: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu: boolean;
   menuPosition: number;
@@ -258,7 +258,7 @@ export type PageSingle = {
   title: string;
   slug: string;
   content: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu: boolean;
   menuPosition: number;
@@ -290,7 +290,7 @@ export type PageMultiple = {
   title: string;
   slug: string;
   content: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu: boolean;
   menuPosition: number;
@@ -321,7 +321,7 @@ export type PageCreate = {
   title: string;
   slug: string;
   content: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu?: boolean;
   menuPosition?: number;
@@ -332,7 +332,7 @@ export type PageUpdate = {
   title?: string;
   slug?: string;
   content?: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu?: boolean;
   menuPosition?: number;
@@ -343,7 +343,7 @@ export type PageReplace = {
   title: string;
   slug: string;
   content: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu?: boolean;
   menuPosition?: number;
@@ -354,7 +354,7 @@ export type PageRelationCreate = {
   title: string;
   slug: string;
   content: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu?: boolean;
   menuPosition?: number;
@@ -366,7 +366,7 @@ export type PageRelationUpdate = {
   title?: string;
   slug?: string;
   content?: string;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   showInMenu?: boolean;
   menuPosition?: number;
@@ -395,7 +395,7 @@ export type Post = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured: boolean;
   viewCount: number;
@@ -436,7 +436,7 @@ export type PostSingle = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured: boolean;
   viewCount: number;
@@ -477,7 +477,7 @@ export type PostMultiple = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured: boolean;
   viewCount: number;
@@ -513,7 +513,7 @@ export type PostCreate = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured?: boolean;
   seo?: any | null;
@@ -541,7 +541,7 @@ export type PostUpdate = {
   slug?: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured?: boolean;
   seo?: any | null;
@@ -563,7 +563,7 @@ export type PostReplace = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured?: boolean;
   seo?: any | null;
@@ -585,7 +585,7 @@ export type PostRelationCreate = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured?: boolean;
   seo?: any | null;
@@ -597,7 +597,7 @@ export type PostRelationUpdate = {
   slug?: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured?: boolean;
   seo?: any | null;
@@ -1790,13 +1790,21 @@ export type File = {
   version: number;
   lineageId?: string | null;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
   processingAttempts: number;
   originalFileName?: string | null;
   originalOf?: string | null;
+  originalFileMimeType?: string | null;
+  originalFileSizeBytes?: number | null;
+  originalFileChecksum?: string | null;
   url: string;
   originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1815,10 +1823,15 @@ export type FileSingle = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
   url: string;
   originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1835,10 +1848,15 @@ export type FileMultiple = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
   url: string;
   originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1854,7 +1872,9 @@ export type FileCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
 };
 
@@ -1868,7 +1888,9 @@ export type FileUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
 };
 
@@ -1882,7 +1904,9 @@ export type FileReplace = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
 };
 
@@ -1896,7 +1920,9 @@ export type FileRelationCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
 };
 
@@ -1911,7 +1937,9 @@ export type FileRelationUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingStatus?:
+    | ('pending' | 'processing' | 'ready' | 'failed' | null)
+    | null;
   processingError?: string | null;
 };
 
@@ -1937,7 +1965,7 @@ export type PostPublicSingle = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured: boolean;
   viewCount: number;
@@ -1974,7 +2002,7 @@ export type PostPublicMultiple = {
   slug: string;
   excerpt?: string | null;
   content?: string | null;
-  status?: ('Draft' | 'Published' | 'Archived') | null;
+  status?: ('Draft' | 'Published' | 'Archived' | null) | null;
   publishedAt?: Date | null;
   featured: boolean;
   viewCount: number;

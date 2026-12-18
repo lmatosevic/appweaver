@@ -29,7 +29,7 @@ import { toDatabaseError } from '../database/database-error';
 import { File } from '../types/generated';
 import {
   buildFileUrl,
-  buildOriginalFileUrl,
+  buildOriginalFileInfo,
   freeOriginalFileName
 } from '../utils/file-util';
 import { audioConfig } from './audio-config';
@@ -493,6 +493,14 @@ export class FileProcessingService implements OnReady {
       );
     }
 
+    // The file is still the upload: its type, size and checksum are those of the kept one
+    const kept = {
+      originalFileName: name,
+      originalFileMimeType: file.mimeType,
+      originalFileSizeBytes: file.sizeBytes,
+      originalFileChecksum: file.checksum
+    };
+
     let linked = false;
     try {
       await this.query((client) =>
@@ -513,9 +521,7 @@ export class FileProcessingService implements OnReady {
           }
         })
       );
-      linked = await this.update(file.id, 'processing', {
-        originalFileName: name
-      });
+      linked = await this.update(file.id, 'processing', kept);
     } finally {
       // The file was deleted meanwhile, or the upload could not be recorded
       if (!linked) {
@@ -529,7 +535,7 @@ export class FileProcessingService implements OnReady {
       return undefined;
     }
 
-    file.originalFileName = name;
+    Object.assign(file, kept);
     return { name, mimeType: file.mimeType };
   }
 
@@ -559,7 +565,7 @@ export class FileProcessingService implements OnReady {
     const previous: Partial<File> = {
       ...file,
       url: buildFileUrl(file),
-      originalUrl: buildOriginalFileUrl(file)
+      ...buildOriginalFileInfo(file)
     };
     // Hidden from the output of the model
     delete previous.processingAttempts;

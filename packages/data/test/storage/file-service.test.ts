@@ -2068,10 +2068,17 @@ describe('file-service versions', () => {
         originalOf: file.name
       });
       expect(original.checksum).toMatch(/^[0-9a-f]{64}$/);
+      // What the file records about its upload, told only by a field exposing it
       expect(file).toMatchObject({
         originalFileName: original.name,
+        originalFileMimeType: 'image/png',
+        originalFileSizeBytes: 8,
+        originalFileChecksum: original.checksum,
         sizeBytes: 18,
-        originalUrl: null
+        originalUrl: null,
+        originalMimeType: null,
+        originalSizeBytes: null,
+        originalChecksum: null
       });
       expect(owner.photoId).toBe(file.id);
     });
@@ -2094,6 +2101,12 @@ describe('file-service versions', () => {
       expect(file.originalUrl).toMatch(
         /\/files\/public\/cat-.+\.original\.png$/
       );
+      expect(file).toMatchObject({
+        sizeBytes: 18,
+        originalMimeType: 'image/png',
+        originalSizeBytes: 8,
+        originalChecksum: originalOf(file)!.checksum
+      });
       await expect(
         service.stream(file.originalFileName!)
       ).resolves.toMatchObject({ mimeType: 'image/png' });

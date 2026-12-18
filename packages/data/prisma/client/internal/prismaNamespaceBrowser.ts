@@ -260,6 +260,9 @@ export const FileScalarFieldEnum = {
   processingAttempts: 'processingAttempts',
   originalFileName: 'originalFileName',
   originalOf: 'originalOf',
+  originalFileMimeType: 'originalFileMimeType',
+  originalFileSizeBytes: 'originalFileSizeBytes',
+  originalFileChecksum: 'originalFileChecksum',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   deletedAt: 'deletedAt'

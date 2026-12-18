@@ -131,25 +131,28 @@ model Seeder {
 }
 
 model File {
-  id                 Int                   @id @default(autoincrement())
-  name               String                @unique
-  originalName       String
-  mimeType           String
-  sizeBytes          Int
-  checksum           String
-  title              String?
-  description        String?
-  resourceField      String?
-  resourceName       String?
-  resourceId         String?
-  version            Int                   @default(1)
-  lineageId          String?
-  supersededAt       DateTime?
-  processingStatus   FileProcessingStatus?
-  processingError    String?
-  processingAttempts Int                   @default(0)
-  originalFileName   String?
-  originalOf         String?
+  id                    Int                   @id @default(autoincrement())
+  name                  String                @unique
+  originalName          String
+  mimeType              String
+  sizeBytes             Int
+  checksum              String
+  title                 String?
+  description           String?
+  resourceField         String?
+  resourceName          String?
+  resourceId            String?
+  version               Int                   @default(1)
+  lineageId             String?
+  supersededAt          DateTime?
+  processingStatus      FileProcessingStatus?
+  processingError       String?
+  processingAttempts    Int                   @default(0)
+  originalFileName      String?
+  originalOf            String?
+  originalFileMimeType  String?
+  originalFileSizeBytes Int?
+  originalFileChecksum  String?
 
   /// Related models with file columns
   avatarUsers User[] @relation("UserAvatarFile")
