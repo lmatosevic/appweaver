@@ -113,23 +113,34 @@ export const AnyJson = (options: Record<string, unknown> = {}) =>
  * The function produces a schema that includes either the provided schema type or `null`.
  * It ensures compatibility with various schema constructs by safely handling unions,
  * references, and other cases where the schema might already include or allow nullable behavior.
- * The `hidden` option of a wrapped schema is kept on the nullable one, so the field stays hidden.
+ * The `hidden` option of a wrapped schema is kept on the nullable one, so the field stays hidden. A nullable enum
+ * lists `null` among its values, without which a validator rejects it.
  *
  * @template T - The base schema type that the function should make nullable.
  * @param {T} schema - The schema to be extended with nullability support.
  * @return Returns an optional schema that accepts both the original type and the `null` type.
  */
-export const Nullable = <T extends TSchema>(schema: T) =>
-  Type.Optional(
+export const Nullable = <T extends TSchema>(schema: T) => {
+  const values: unknown = schemaNode(schema).enum;
+
+  return Type.Optional(
     Type.Unsafe<Static<T> | null>({
       ...(Type.IsUnion(schema) || Type.IsAny(schema) || Type.IsRef(schema)
         ? Type.Union(
             [schema, Type.Null()],
             schemaNode(schema).hidden ? { hidden: true } : {}
           )
-        : { ...schema, nullable: true })
+        : {
+            ...schema,
+            nullable: true,
+            // An enum takes only its values, so `null` is one of them
+            ...(Array.isArray(values) && !values.includes(null)
+              ? { enum: [...values, null] }
+              : {})
+          })
     })
   );
+};
 
 /**
  * A utility function that builds a TypeScript Enum schema using specified string values,

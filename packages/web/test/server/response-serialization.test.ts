@@ -137,5 +137,63 @@ describe('response-serialization', () => {
       });
       expect(JSON.parse(user)).toEqual(author);
     });
+
+    test('serializes an optional relation to a model with an unset optional enum', () => {
+      resetContext();
+      // The shape of a file field: a `File` with no `processingStatus`
+      createModel({
+        name: 'Upload',
+        scalars: {
+          name: { type: 'string' },
+          status: {
+            type: 'enum',
+            values: ['pending', 'ready'],
+            required: false
+          }
+        }
+      });
+      createModel({
+        name: 'Post',
+        scalars: { title: { type: 'string' } },
+        relations: {
+          cover: {
+            model: 'Upload',
+            type: 'one',
+            required: false,
+            output: { type: 'always' }
+          }
+        }
+      } as never);
+      linkModels();
+      const models: Record<string, unknown> = {};
+      for (const model of context.resource.models.values()) {
+        for (const [suffix, property] of Object.entries(resourceModelProps)) {
+          const name = `${model.name}${suffix}`;
+          models[name] = (model as any)[property].$defs[name];
+        }
+      }
+      const stamps = {
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z'
+      };
+      const serialize = referencedSerializer()(models, {})(
+        route({ $ref: 'PostSingle' })
+      );
+      const post = (cover: unknown) =>
+        JSON.parse(serialize({ id: 1, title: 'Hello', cover, ...stamps }))
+          .cover;
+      resetContext();
+
+      expect(post({ id: 2, name: 'a.png', status: null, ...stamps })).toEqual({
+        id: 2,
+        name: 'a.png',
+        status: null,
+        ...stamps
+      });
+      expect(
+        post({ id: 2, name: 'a.png', status: 'ready', ...stamps })
+      ).toMatchObject({ status: 'ready' });
+      expect(post(null)).toBeNull();
+    });
   });
 });

@@ -140,6 +140,17 @@ describe('schema-util', () => {
       expect(node(schema).maxLength).toBe(10);
     });
 
+    test('lists null among the values of an enum, once', () => {
+      const schema = Nullable(StringEnum({ a: 'a', b: 'b' }));
+
+      expect(node(schema)).toMatchObject({
+        type: 'string',
+        nullable: true,
+        enum: ['a', 'b', null]
+      });
+      expect(node(Nullable(schema)).enum).toEqual(['a', 'b', null]);
+    });
+
     test('builds a union for a union schema', () => {
       const schema = Nullable(Type.Union([Type.String(), Type.Number()]));
       expect(node(schema).anyOf).toHaveLength(2);
