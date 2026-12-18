@@ -79,6 +79,44 @@ const H264 = ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'];
 const mov = (args: string[] = [], options?: Parameters<typeof video>[1]) =>
   video([...H264, '-c:a', 'aac', ...args, '-f', 'mov'], options);
 
+/** A video with the rotation a phone gives a portrait recording, its frames left as they are. */
+function rotated(content: Buffer): Buffer {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-fixture-'));
+  const input = path.join(dir, 'input.mov');
+  const output = path.join(dir, 'output.mov');
+  const rotate = (before: string[], after: string[]) =>
+    execFileSync(
+      'ffmpeg',
+      [
+        '-loglevel',
+        'error',
+        '-y',
+        ...before,
+        '-i',
+        input,
+        '-c',
+        'copy',
+        ...after,
+        '-f',
+        'mov',
+        output
+      ],
+      { stdio: 'ignore' }
+    );
+  try {
+    fs.writeFileSync(input, content);
+    try {
+      rotate(['-display_rotation', '90'], []);
+    } catch {
+      // FFmpeg before 6.0 has no such option, and takes the rotation as a tag
+      rotate([], ['-metadata:s:v:0', 'rotate=90']);
+    }
+    return fs.readFileSync(output);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** The streams, the format and the tags of a video content. */
 function probe(content: Buffer): Probe {
   const file = path.join(os.tmpdir(), `appweaver-probe-${process.pid}`);
@@ -235,31 +273,14 @@ describeWithFfmpeg('ffmpeg-video-processor', () => {
     });
 
     test('turns a portrait recording of a phone the way it is shown', async () => {
-      const recording = mov([], { size: '640x360' });
-      const rotated = path.join(tempDir, 'rotated.mov');
-      const upright = path.join(tempDir, 'upright.mov');
-      fs.writeFileSync(upright, recording);
-      execFileSync('ffmpeg', [
-        '-loglevel',
-        'error',
-        '-display_rotation',
-        '90',
-        '-i',
-        upright,
-        '-c',
-        'copy',
-        '-f',
-        'mov',
-        rotated
-      ]);
-      const content = fs.readFileSync(rotated);
-      fs.rmSync(rotated);
-      fs.rmSync(upright);
+      const content = rotated(mov([], { size: '640x360' }));
 
       const output = probe(
         await transcode(content, 'video/quicktime', { maxHeight: 320 })
       );
 
+      // The fixture is rotated, whatever the version of FFmpeg that wrote it
+      expect(streamOf(probe(content), 'video')?.side_data_list).toBeDefined();
       expect(streamOf(output, 'video')).toMatchObject({
         width: 180,
         height: 320
