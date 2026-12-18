@@ -223,6 +223,8 @@ CREATE TABLE [dbo].[File] (
     [processingStatus] NVARCHAR(10),
     [processingError] NVARCHAR(1023),
     [processingAttempts] INT NOT NULL CONSTRAINT [File_processingAttempts_df] DEFAULT 0,
+    [originalFileName] NVARCHAR(1023),
+    [originalOf] NVARCHAR(1023),
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [File_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
     [createdById] UNIQUEIDENTIFIER,

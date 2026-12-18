@@ -280,6 +280,8 @@ CREATE TABLE `File` (
     `processingStatus` ENUM('pending', 'processing', 'ready', 'failed') NULL,
     `processingError` VARCHAR(1023) NULL,
     `processingAttempts` INTEGER NOT NULL DEFAULT 0,
+    `originalFileName` VARCHAR(1023) NULL,
+    `originalOf` VARCHAR(1023) NULL,
     `updatedAt` DATETIME(3) NOT NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `createdById` INTEGER NULL,

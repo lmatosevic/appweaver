@@ -26,7 +26,11 @@ import { context } from '@appweaver/core/internal';
 import { PrismaDatabase } from '../database/prisma-database';
 import { toDatabaseError } from '../database/database-error';
 import { File } from '../types/generated';
-import { buildFileUrl } from '../utils/file-util';
+import {
+  buildFileUrl,
+  buildOriginalFileUrl,
+  freeOriginalFileName
+} from '../utils/file-util';
 import { audioConfig } from './audio-config';
 import { fileProcessingConfig } from './file-processing-config';
 import { imageConfig } from './image-config';
@@ -277,11 +281,43 @@ export class FileProcessingService implements OnReady {
     const file = await this.query((client) =>
       client.findFirst({ where: { id: fileId, processingStatus: 'failed' } })
     );
-    if (!file || !this.queue()) {
+    return !!file && this.resend(file);
+  }
+
+  /**
+   * Processes a file again from its kept upload (`keepOriginal`), i.e. after the `image` or `audio` options of its
+   * field changed. The file is `pending` and not served until the job replaced its content.
+   *
+   * @param {ResourceId} fileId - The ID of the file.
+   * @return {Promise<boolean>} Whether the file keeps its upload, is not being processed, and is sent.
+   */
+  public async reprocess(fileId: ResourceId): Promise<boolean> {
+    const file = await this.query((client) =>
+      client.findFirst({
+        where: {
+          id: fileId,
+          originalFileName: { not: null },
+          OR: [
+            { processingStatus: null },
+            { processingStatus: { in: ['ready', 'failed'] } }
+          ]
+        }
+      })
+    );
+    return !!file && this.resend(file);
+  }
+
+  /**
+   * Makes a file `pending` with all its attempts and sends it to the queue, unless its status changed meanwhile.
+   *
+   * @internal
+   */
+  private async resend(file: File): Promise<boolean> {
+    if (!this.queue()) {
       return false;
     }
 
-    const updated = await this.update(file.id, 'failed', {
+    const updated = await this.update(file.id, file.processingStatus ?? null, {
       processingStatus: 'pending',
       processingError: null,
       processingAttempts: 0
@@ -315,10 +351,27 @@ export class FileProcessingService implements OnReady {
   ): Promise<Partial<ProcessedContent> | undefined> {
     const fileConfig = injectModel(file.resourceName ?? '', false)?.config
       .files?.[file.resourceField ?? ''];
+
+    // A file keeping its upload is processed from it, also when processed again
+    let content: Pick<File, 'name' | 'mimeType'> = file;
+    if (file.originalFileName) {
+      const original = await this.query((client) =>
+        client.findFirst({ where: { name: file.originalFileName } })
+      );
+      if (!original) {
+        throw new FileError(
+          ErrorCode.FileNotFound,
+          'The original of the file does not exist',
+          { fileName: file.originalFileName }
+        );
+      }
+      content = original;
+    }
+
     const processor =
       fileConfig &&
       selectFileProcessor(
-        file.mimeType,
+        content.mimeType,
         fileConfig,
         this._imageProcessor,
         this._audioProcessor
@@ -331,7 +384,15 @@ export class FileProcessingService implements OnReady {
       return {};
     }
 
-    const source = await this._storage.stream(file.name, 0);
+    if (processor.keepOriginal && !file.originalFileName) {
+      const original = await this.keepOriginal(file);
+      if (!original) {
+        return undefined;
+      }
+      content = original;
+    }
+
+    const source = await this._storage.stream(content.name, 0);
     if (!source) {
       throw new FileError(
         ErrorCode.FileStorageError,
@@ -391,6 +452,76 @@ export class FileProcessingService implements OnReady {
   }
 
   /**
+   * Keeps the upload of a file as a file of its own, before its content is replaced with the processed one.
+   *
+   * @internal
+   */
+  private async keepOriginal(
+    file: File
+  ): Promise<Pick<File, 'name' | 'mimeType'> | undefined> {
+    const source = await this._storage.stream(file.name, 0);
+    if (!source) {
+      throw new FileError(
+        ErrorCode.FileStorageError,
+        'Error reading file from storage'
+      );
+    }
+
+    const name = await this._storage.store(
+      await freeOriginalFileName(file.name, file.originalName, (taken) =>
+        this._storage.exists(taken)
+      ),
+      source.stream,
+      { contentType: file.mimeType, size: file.sizeBytes }
+    );
+    if (!name) {
+      throw new FileError(
+        ErrorCode.FileStorageError,
+        'Error saving file to storage'
+      );
+    }
+
+    let linked = false;
+    try {
+      await this.query((client) =>
+        client.create({
+          data: {
+            name,
+            originalName: file.originalName,
+            mimeType: file.mimeType,
+            sizeBytes: file.sizeBytes,
+            checksum: file.checksum,
+            resourceField: file.resourceField,
+            resourceName: file.resourceName,
+            resourceId: file.resourceId,
+            originalOf: file.name,
+            ...(file.createdById != null
+              ? { createdById: file.createdById }
+              : {})
+          }
+        })
+      );
+      linked = await this.update(file.id, 'processing', {
+        originalFileName: name
+      });
+    } finally {
+      // The file was deleted meanwhile, or the upload could not be recorded
+      if (!linked) {
+        await this.query((client) =>
+          client.deleteMany({ where: { name } })
+        ).catch(() => undefined);
+        await this._storage.delete(name);
+      }
+    }
+    if (!linked) {
+      return undefined;
+    }
+
+    file.originalFileName = name;
+    return { name, mimeType: file.mimeType };
+  }
+
+  /**
    * Sets the outcome of a file being processed, telling the listeners and the cache of its resource. The content of a
    * file deleted while it was stored is removed from storage, where the processing has written it again.
    *
@@ -413,7 +544,11 @@ export class FileProcessingService implements OnReady {
       return;
     }
 
-    const previous: Partial<File> = { ...file, url: buildFileUrl(file) };
+    const previous: Partial<File> = {
+      ...file,
+      url: buildFileUrl(file),
+      originalUrl: buildOriginalFileUrl(file)
+    };
     // Hidden from the output of the model
     delete previous.processingAttempts;
     inject(Events, false)?.emitResourceEvent('File', 'update', {
@@ -468,7 +603,7 @@ export class FileProcessingService implements OnReady {
    */
   private async update(
     fileId: ResourceId,
-    status: NonNullable<File['processingStatus']>,
+    status: NonNullable<File['processingStatus']> | null,
     data: Record<string, unknown>
   ): Promise<boolean> {
     const result = await this.query((client) =>

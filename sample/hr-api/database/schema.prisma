@@ -363,6 +363,8 @@ model File {
   processingStatus   String?   @db.NVarChar(10)
   processingError    String?   @db.NVarChar(1023)
   processingAttempts Int       @default(0)
+  originalFileName   String?   @db.NVarChar(1023)
+  originalOf         String?   @db.NVarChar(1023)
 
   /// Related models with file columns
   fileEmployeeDocuments   EmployeeDocument[] @relation("EmployeeDocumentFileFile")

@@ -821,15 +821,17 @@ Configure automatic image compression and resizing by adding the `image` propert
 applies to supported image MIME types: `image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/tiff`. GIF files
 are passed through unchanged.
 
-| Property     | Type                         | Description                                                                                                                                                      |
-| ------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `quality`    | number                       | Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF.                                                                                         |
-| `width`      | number                       | Exact resize width in pixels.                                                                                                                                    |
-| `height`     | number                       | Exact resize height in pixels.                                                                                                                                   |
-| `maxWidth`   | number                       | Maximum width. Only downscales if the image exceeds this dimension.                                                                                              |
-| `maxHeight`  | number                       | Maximum height. Only downscales if the image exceeds this dimension.                                                                                             |
-| `fit`        | ImageFit                     | How the image fits the target dimensions: `'inside'` (default), `'contain'`, `'cover'`, `'fill'`, `'outside'`.                                                   |
-| `processing` | `'inline'` \| `'background'` | When the image is processed: in the upload, or by a job of the queue ([Background processing](./storage.md#background-processing)). Default: `IMAGE_PROCESSING`. |
+| Property         | Type                         | Description                                                                                                                                                      |
+| ---------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality`        | number                       | Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF.                                                                                         |
+| `width`          | number                       | Exact resize width in pixels.                                                                                                                                    |
+| `height`         | number                       | Exact resize height in pixels.                                                                                                                                   |
+| `maxWidth`       | number                       | Maximum width. Only downscales if the image exceeds this dimension.                                                                                              |
+| `maxHeight`      | number                       | Maximum height. Only downscales if the image exceeds this dimension.                                                                                             |
+| `fit`            | ImageFit                     | How the image fits the target dimensions: `'inside'` (default), `'contain'`, `'cover'`, `'fill'`, `'outside'`.                                                   |
+| `processing`     | `'inline'` \| `'background'` | When the image is processed: in the upload, or by a job of the queue ([Background processing](./storage.md#background-processing)). Default: `IMAGE_PROCESSING`. |
+| `keepOriginal`   | boolean                      | Keeps the upload as a file of its own beside the processed one ([Keeping the original](./storage.md#keeping-the-original)).                                      |
+| `exposeOriginal` | boolean                      | Returns the URL of the kept upload as the `originalUrl` of the file and serves it. Private by default, as it keeps its metadata.                                 |
 
 `width`/`height` take precedence over `maxWidth`/`maxHeight`. When using `maxWidth`/`maxHeight`, images smaller than the
 specified dimensions are not enlarged.
@@ -867,15 +869,17 @@ Add the `audio` property to a file field to transcode its audio uploads before t
 `audio/opus`, `audio/webm`, `audio/wav` and `audio/flac`. The audio is written in the format it is uploaded in, so the
 name and the MIME type of the file stay the same. A field without `audio` stores its audio as uploaded.
 
-| Property       | Type                         | Description                                                                                                                                                       |
-| -------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bitrate`      | number \| string             | Bitrate of a lossy format (MP3, AAC, Opus, Vorbis), bits per second or a string as `'64k'`. Ignored for WAV and FLAC.                                             |
-| `channels`     | number                       | Number of channels, `1` for mono.                                                                                                                                 |
-| `sampleRate`   | number                       | Sample rate in Hz, i.e. `22050`.                                                                                                                                  |
-| `normalize`    | boolean                      | Normalizes the loudness to -16 LUFS (EBU R128), so quiet and loud recordings play at the same level.                                                              |
-| `maxDuration`  | number \| string             | The longest audio accepted, milliseconds or a duration string (`'10m'`). A longer upload fails with `FILE_PROCESSING_FAILED`.                                     |
-| `keepMetadata` | boolean                      | Keeps the tags of the upload (title, artist, album), removed by default. A cover image is always removed.                                                         |
-| `processing`   | `'inline'` \| `'background'` | When the audio is transcoded: in the upload, or by a job of the queue ([Background processing](./storage.md#background-processing)). Default: `AUDIO_PROCESSING`. |
+| Property         | Type                         | Description                                                                                                                                                       |
+| ---------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bitrate`        | number \| string             | Bitrate of a lossy format (MP3, AAC, Opus, Vorbis), bits per second or a string as `'64k'`. Ignored for WAV and FLAC.                                             |
+| `channels`       | number                       | Number of channels, `1` for mono.                                                                                                                                 |
+| `sampleRate`     | number                       | Sample rate in Hz, i.e. `22050`.                                                                                                                                  |
+| `normalize`      | boolean                      | Normalizes the loudness to -16 LUFS (EBU R128), so quiet and loud recordings play at the same level.                                                              |
+| `maxDuration`    | number \| string             | The longest audio accepted, milliseconds or a duration string (`'10m'`). A longer upload fails with `FILE_PROCESSING_FAILED`.                                     |
+| `keepMetadata`   | boolean                      | Keeps the tags of the upload (title, artist, album), removed by default. A cover image is always removed.                                                         |
+| `processing`     | `'inline'` \| `'background'` | When the audio is transcoded: in the upload, or by a job of the queue ([Background processing](./storage.md#background-processing)). Default: `AUDIO_PROCESSING`. |
+| `keepOriginal`   | boolean                      | Keeps the upload as a file of its own beside the processed one ([Keeping the original](./storage.md#keeping-the-original)).                                       |
+| `exposeOriginal` | boolean                      | Returns the URL of the kept upload as the `originalUrl` of the file and serves it. Private by default, as it keeps its metadata.                                  |
 
 `bitrate`, `channels` and `sampleRate` only lower those of an upload: a 64 kbps mono recording stays as it is under
 `{ bitrate: '128k', channels: 2 }`. With an empty `audio: {}` the audio is still encoded again at its own bitrate,

@@ -58,6 +58,8 @@ export type FileMinAggregateOutputType = {
   processingStatus: $Enums.FileProcessingStatus | null
   processingError: string | null
   processingAttempts: number | null
+  originalFileName: string | null
+  originalOf: string | null
   updatedAt: Date | null
   createdAt: Date | null
   deletedAt: Date | null
@@ -81,6 +83,8 @@ export type FileMaxAggregateOutputType = {
   processingStatus: $Enums.FileProcessingStatus | null
   processingError: string | null
   processingAttempts: number | null
+  originalFileName: string | null
+  originalOf: string | null
   updatedAt: Date | null
   createdAt: Date | null
   deletedAt: Date | null
@@ -104,6 +108,8 @@ export type FileCountAggregateOutputType = {
   processingStatus: number
   processingError: number
   processingAttempts: number
+  originalFileName: number
+  originalOf: number
   updatedAt: number
   createdAt: number
   deletedAt: number
@@ -143,6 +149,8 @@ export type FileMinAggregateInputType = {
   processingStatus?: true
   processingError?: true
   processingAttempts?: true
+  originalFileName?: true
+  originalOf?: true
   updatedAt?: true
   createdAt?: true
   deletedAt?: true
@@ -166,6 +174,8 @@ export type FileMaxAggregateInputType = {
   processingStatus?: true
   processingError?: true
   processingAttempts?: true
+  originalFileName?: true
+  originalOf?: true
   updatedAt?: true
   createdAt?: true
   deletedAt?: true
@@ -189,6 +199,8 @@ export type FileCountAggregateInputType = {
   processingStatus?: true
   processingError?: true
   processingAttempts?: true
+  originalFileName?: true
+  originalOf?: true
   updatedAt?: true
   createdAt?: true
   deletedAt?: true
@@ -299,6 +311,8 @@ export type FileGroupByOutputType = {
   processingStatus: $Enums.FileProcessingStatus | null
   processingError: string | null
   processingAttempts: number
+  originalFileName: string | null
+  originalOf: string | null
   updatedAt: Date
   createdAt: Date
   deletedAt: Date | null
@@ -345,6 +359,8 @@ export type FileWhereInput = {
   processingStatus?: Prisma.EnumFileProcessingStatusNullableFilter<"File"> | $Enums.FileProcessingStatus | null
   processingError?: Prisma.StringNullableFilter<"File"> | string | null
   processingAttempts?: Prisma.IntFilter<"File"> | number
+  originalFileName?: Prisma.StringNullableFilter<"File"> | string | null
+  originalOf?: Prisma.StringNullableFilter<"File"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"File"> | Date | string
   deletedAt?: Prisma.DateTimeNullableFilter<"File"> | Date | string | null
@@ -368,6 +384,8 @@ export type FileOrderByWithRelationInput = {
   processingStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   processingError?: Prisma.SortOrderInput | Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrderInput | Prisma.SortOrder
+  originalOf?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -394,6 +412,8 @@ export type FileWhereUniqueInput = Prisma.AtLeast<{
   processingStatus?: Prisma.EnumFileProcessingStatusNullableFilter<"File"> | $Enums.FileProcessingStatus | null
   processingError?: Prisma.StringNullableFilter<"File"> | string | null
   processingAttempts?: Prisma.IntFilter<"File"> | number
+  originalFileName?: Prisma.StringNullableFilter<"File"> | string | null
+  originalOf?: Prisma.StringNullableFilter<"File"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"File"> | Date | string
   deletedAt?: Prisma.DateTimeNullableFilter<"File"> | Date | string | null
@@ -417,6 +437,8 @@ export type FileOrderByWithAggregationInput = {
   processingStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   processingError?: Prisma.SortOrderInput | Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrderInput | Prisma.SortOrder
+  originalOf?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -448,6 +470,8 @@ export type FileScalarWhereWithAggregatesInput = {
   processingStatus?: Prisma.EnumFileProcessingStatusNullableWithAggregatesFilter<"File"> | $Enums.FileProcessingStatus | null
   processingError?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
   processingAttempts?: Prisma.IntWithAggregatesFilter<"File"> | number
+  originalFileName?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
+  originalOf?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"File"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"File"> | Date | string
   deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"File"> | Date | string | null
@@ -470,6 +494,8 @@ export type FileCreateInput = {
   processingStatus?: $Enums.FileProcessingStatus | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -493,6 +519,8 @@ export type FileUncheckedCreateInput = {
   processingStatus?: $Enums.FileProcessingStatus | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -515,6 +543,8 @@ export type FileUpdateInput = {
   processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -538,6 +568,8 @@ export type FileUncheckedUpdateInput = {
   processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -561,6 +593,8 @@ export type FileCreateManyInput = {
   processingStatus?: $Enums.FileProcessingStatus | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -583,6 +617,8 @@ export type FileUpdateManyMutationInput = {
   processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -606,6 +642,8 @@ export type FileUncheckedUpdateManyInput = {
   processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -629,6 +667,8 @@ export type FileCountOrderByAggregateInput = {
   processingStatus?: Prisma.SortOrder
   processingError?: Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrder
+  originalOf?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
@@ -659,6 +699,8 @@ export type FileMaxOrderByAggregateInput = {
   processingStatus?: Prisma.SortOrder
   processingError?: Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrder
+  originalOf?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
@@ -682,6 +724,8 @@ export type FileMinOrderByAggregateInput = {
   processingStatus?: Prisma.SortOrder
   processingError?: Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrder
+  originalOf?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
@@ -718,6 +762,8 @@ export type FileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   processingStatus?: boolean
   processingError?: boolean
   processingAttempts?: boolean
+  originalFileName?: boolean
+  originalOf?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   deletedAt?: boolean
@@ -741,6 +787,8 @@ export type FileSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   processingStatus?: boolean
   processingError?: boolean
   processingAttempts?: boolean
+  originalFileName?: boolean
+  originalOf?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   deletedAt?: boolean
@@ -764,6 +812,8 @@ export type FileSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   processingStatus?: boolean
   processingError?: boolean
   processingAttempts?: boolean
+  originalFileName?: boolean
+  originalOf?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   deletedAt?: boolean
@@ -787,12 +837,14 @@ export type FileSelectScalar = {
   processingStatus?: boolean
   processingError?: boolean
   processingAttempts?: boolean
+  originalFileName?: boolean
+  originalOf?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   deletedAt?: boolean
 }
 
-export type FileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "originalName" | "mimeType" | "sizeBytes" | "checksum" | "title" | "description" | "resourceField" | "resourceName" | "resourceId" | "version" | "lineageId" | "supersededAt" | "processingStatus" | "processingError" | "processingAttempts" | "updatedAt" | "createdAt" | "deletedAt", ExtArgs["result"]["file"]>
+export type FileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "originalName" | "mimeType" | "sizeBytes" | "checksum" | "title" | "description" | "resourceField" | "resourceName" | "resourceId" | "version" | "lineageId" | "supersededAt" | "processingStatus" | "processingError" | "processingAttempts" | "originalFileName" | "originalOf" | "updatedAt" | "createdAt" | "deletedAt", ExtArgs["result"]["file"]>
 
 export type $FilePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "File"
@@ -815,6 +867,8 @@ export type $FilePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     processingStatus: $Enums.FileProcessingStatus | null
     processingError: string | null
     processingAttempts: number
+    originalFileName: string | null
+    originalOf: string | null
     /**
      * Audit columns
      */
@@ -1261,6 +1315,8 @@ export interface FileFieldRefs {
   readonly processingStatus: Prisma.FieldRef<"File", 'FileProcessingStatus'>
   readonly processingError: Prisma.FieldRef<"File", 'String'>
   readonly processingAttempts: Prisma.FieldRef<"File", 'Int'>
+  readonly originalFileName: Prisma.FieldRef<"File", 'String'>
+  readonly originalOf: Prisma.FieldRef<"File", 'String'>
   readonly updatedAt: Prisma.FieldRef<"File", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"File", 'DateTime'>
   readonly deletedAt: Prisma.FieldRef<"File", 'DateTime'>

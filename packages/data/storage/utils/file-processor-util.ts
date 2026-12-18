@@ -13,6 +13,8 @@ export type FileProcessor = {
   media: 'image' | 'audio';
   /** Whether the file is processed in its upload, or by a job of the queue. */
   mode: FileProcessingMode;
+  /** Whether the upload is kept beside the processed file. */
+  keepOriginal: boolean;
   process: (stream: Readable) => Readable;
 };
 
@@ -39,6 +41,7 @@ export function selectFileProcessor(
       mode:
         fileConfig.image?.processing ??
         (imageConfig.PROCESSING as FileProcessingMode),
+      keepOriginal: fileConfig.image?.keepOriginal ?? false,
       process: (stream) =>
         imageProcessor.process(stream, mimeType, fileConfig.image)
     };
@@ -50,6 +53,7 @@ export function selectFileProcessor(
       mode:
         fileConfig.audio.processing ??
         (audioConfig.PROCESSING as FileProcessingMode),
+      keepOriginal: fileConfig.audio.keepOriginal ?? false,
       process: (stream) =>
         audioProcessor.process(stream, mimeType, fileConfig.audio)
     };

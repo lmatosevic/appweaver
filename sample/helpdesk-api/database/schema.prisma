@@ -370,6 +370,8 @@ model File {
   processingStatus   FileProcessingStatus?
   processingError    String?               @db.VarChar(1023)
   processingAttempts Int                   @default(0)
+  originalFileName   String?               @db.VarChar(1023)
+  originalOf         String?               @db.VarChar(1023)
 
   /// Related models with file columns
   attachmentsTicketMessages TicketMessage[] @relation("TicketMessageAttachmentsFile")

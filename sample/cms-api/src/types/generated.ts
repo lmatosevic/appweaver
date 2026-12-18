@@ -1793,7 +1793,10 @@ export type File = {
   processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
   processingAttempts: number;
+  originalFileName?: string | null;
+  originalOf?: string | null;
   url: string;
+  originalUrl?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1815,6 +1818,7 @@ export type FileSingle = {
   processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
   url: string;
+  originalUrl?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1834,6 +1838,7 @@ export type FileMultiple = {
   processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
   url: string;
+  originalUrl?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;

@@ -343,6 +343,8 @@ CREATE TABLE "File" (
     "processingStatus" "FileProcessingStatus",
     "processingError" VARCHAR(1023),
     "processingAttempts" INTEGER NOT NULL DEFAULT 0,
+    "originalFileName" VARCHAR(1023),
+    "originalOf" VARCHAR(1023),
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdById" INTEGER,

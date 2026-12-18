@@ -195,6 +195,8 @@ CREATE TABLE "File" (
     "processingStatus" TEXT,
     "processingError" TEXT,
     "processingAttempts" INTEGER NOT NULL DEFAULT 0,
+    "originalFileName" TEXT,
+    "originalOf" TEXT,
     "updatedAt" DATETIME NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdById" INTEGER,

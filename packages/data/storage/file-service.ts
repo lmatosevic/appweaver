@@ -36,9 +36,12 @@ import { toDatabaseError } from '../database/database-error';
 import { arePoliciesSkipped } from '../utils/policy-util';
 import {
   buildFileUrl,
+  buildOriginalFileUrl,
   deletedResourceFileFields,
+  fileMediaConfig,
   FileVersioning,
   fileVersioning,
+  freeOriginalFileName,
   generateFileName,
   isValidMimeType,
   parseRange,
@@ -96,6 +99,9 @@ type FileContent = {
   /** The name of the current file this content is a new version of */
   replace?: string;
 };
+
+/** A content written to storage. */
+type StoredContent = { name: string; checksum: string; sizeBytes: number };
 
 /** The multipart field naming the file the next file of a file field replaces, `<field>:replace`. */
 export const FILE_REPLACE_SUFFIX = ':replace';
@@ -554,6 +560,7 @@ export class FileService {
     const currentUser = currentAuthUser();
 
     const file = await this.findByName(fileName);
+    this.assertNotOriginal(file);
     this.assertOwnedBy(file, resource, client, 'delete', fieldName);
 
     const policy = this.getFilePolicy(file.resourceName, file.resourceField);
@@ -586,6 +593,7 @@ export class FileService {
 
       logger.debug({ deletedFile }, 'File deleted');
 
+      await this.deleteOriginal(deletedFile);
       await this.deletePreviousVersions(deletedFile);
 
       return deletedFile;
@@ -702,7 +710,9 @@ export class FileService {
         where: {
           resourceName,
           resourceId: { in: resourceIds },
-          resourceField: { in: deleteFields }
+          resourceField: { in: deleteFields },
+          // A kept upload is deleted with the file processed from it
+          originalOf: null
         }
       })) as File[];
     } catch (e) {
@@ -748,6 +758,21 @@ export class FileService {
     content: boolean = true
   ): Promise<File> {
     const file = await this.authorizeAccess(fileName, version);
+
+    // A kept upload still has the metadata its processing removes, so only a
+    // field exposing it serves it, and the application itself
+    if (
+      file.originalOf &&
+      !arePoliciesSkipped() &&
+      !fileMediaConfig(
+        this.getFileConfig(file.resourceName, file.resourceField),
+        file.mimeType
+      )?.exposeOriginal
+    ) {
+      throw new FileError(ErrorCode.FileNotFound, 'File does not exist', {
+        fileName
+      });
+    }
 
     if (content && file.processingStatus && file.processingStatus !== 'ready') {
       throw new FileError(
@@ -1036,33 +1061,9 @@ export class FileService {
     const deferred =
       processor?.mode === 'background' &&
       (this._processing?.canDefer() ?? false);
-    const fileStream =
-      processor && !deferred ? processor.process(data.stream) : data.stream;
     if (deferred) {
       createFile.processingStatus = 'pending';
     }
-
-    // Tee the stream so the checksum and the stored size are calculated over the
-    // exact bytes written to storage in a single pass, without buffering the file.
-    let storedBytes = 0;
-    const storageStream = new Transform({
-      transform(chunk, _encoding, callback) {
-        storedBytes += chunk.length;
-        callback(null, chunk);
-      }
-    });
-    const checksumStream = new PassThrough();
-
-    fileStream.pipe(storageStream);
-    fileStream.pipe(checksumStream);
-
-    // pipe() does not forward source errors to destinations, so both branches
-    // must be destroyed manually to avoid hanging on a failed upload stream.
-    fileStream.on('error', (e) => {
-      logger.error(e, 'Error calculating file checksum');
-      storageStream.destroy(e);
-      checksumStream.destroy(e);
-    });
 
     // The size limit applies to the received content, whose read size and
     // truncation flag are only known once the stream has been consumed.
@@ -1075,37 +1076,62 @@ export class FileService {
         `File size exceeded limit of ${maxSizeBytes} bytes`,
         { maxSizeBytes }
       );
+    const store = async (
+      name: string,
+      stream: Readable
+    ): Promise<StoredContent> => {
+      let content: StoredContent;
+      try {
+        content = await this.storeStream(name, stream, data.mimeType);
+      } catch (e) {
+        // A processor fails on the content of an upload cut at the limit
+        throw tooLarge() ? tooLargeError() : e;
+      }
+      if (tooLarge()) {
+        await this._storage.delete(content.name);
+        throw tooLargeError();
+      }
+      return content;
+    };
 
-    let fileName: string | null;
-    let checksum: string;
-    try {
-      [fileName, checksum] = await Promise.all([
-        this._storage.store(generatedName, storageStream, {
-          contentType: data.mimeType
-        }),
-        makeHash(checksumStream)
-      ]);
-    } catch (e) {
-      // A processor fails on the content of an upload cut at the limit
-      throw tooLarge() ? tooLargeError() : e;
-    }
-    if (!fileName) {
-      throw new FileError(
-        ErrorCode.FileStorageError,
-        'Error saving file to storage'
+    let original: StoredContent | undefined;
+    let content: StoredContent;
+    if (processor?.keepOriginal && !deferred) {
+      // The upload is stored first, and the file processed from it. In the
+      // background the job keeps it, once it processes the file
+      original = await store(
+        await freeOriginalFileName(generatedName, data.fileName, (name) =>
+          this._storage.exists(name)
+        ),
+        data.stream
+      );
+      const source = await this._storage.stream(original.name, 0);
+      try {
+        if (!source) {
+          throw new FileError(
+            ErrorCode.FileStorageError,
+            'Error reading file from storage'
+          );
+        }
+        content = await store(generatedName, processor.process(source.stream));
+      } catch (e) {
+        source?.stream.destroy();
+        await this._storage.delete(original.name);
+        throw e;
+      }
+      createFile.originalFileName = original.name;
+    } else {
+      content = await store(
+        generatedName,
+        processor && !deferred ? processor.process(data.stream) : data.stream
       );
     }
-    afterRollback(() => this._storage.delete(fileName));
+    const fileName = content.name;
 
     createFile.name = fileName;
-    createFile.checksum = checksum;
+    createFile.checksum = content.checksum;
     // The size of the content in storage, which is the processed one for images and audio
-    createFile.sizeBytes = storedBytes;
-
-    if (tooLarge()) {
-      await this._storage.delete(fileName);
-      throw tooLargeError();
-    }
+    createFile.sizeBytes = content.sizeBytes;
 
     try {
       // Check if a resource already has a file for a single file property and
@@ -1114,6 +1140,23 @@ export class FileService {
       let existingFile: File | null = null;
       if (!fileConfig.array && !versioning) {
         existingFile = await this.currentFile(data.fieldName, resource, client);
+      }
+
+      if (original) {
+        await this._db.client().file.create({
+          data: {
+            name: original.name,
+            originalName: data.fileName,
+            mimeType: data.mimeType,
+            sizeBytes: original.sizeBytes,
+            checksum: original.checksum,
+            resourceField: data.fieldName,
+            resourceName: client.name,
+            resourceId: String(resource.id),
+            originalOf: fileName,
+            ...(identity?.id != null ? { createdById: identity.id } : {})
+          }
+        });
       }
 
       const result = previous
@@ -1147,6 +1190,7 @@ export class FileService {
       }
 
       file.url = buildFileUrl(file);
+      file.originalUrl = buildOriginalFileUrl(file);
 
       logger.debug({ file }, 'File saved');
 
@@ -1158,8 +1202,58 @@ export class FileService {
       return file;
     } catch (e) {
       await this.deleteSafe(fileName);
+      // Not deleted with the file when its row was never created
+      if (original && (await this._storage.exists(original.name))) {
+        await this.deleteSafe(original.name);
+      }
       throw toDatabaseError(e, 'File');
     }
+  }
+
+  /**
+   * Stores a stream under a name, with the checksum and the size of the exact bytes written, in a single pass
+   * without buffering the content. The content is removed when the current transaction rolls back.
+   *
+   * @internal
+   */
+  private async storeStream(
+    name: string,
+    stream: Readable,
+    mimeType: string
+  ): Promise<StoredContent> {
+    let sizeBytes = 0;
+    const storageStream = new Transform({
+      transform(chunk, _encoding, callback) {
+        sizeBytes += chunk.length;
+        callback(null, chunk);
+      }
+    });
+    const checksumStream = new PassThrough();
+
+    stream.pipe(storageStream);
+    stream.pipe(checksumStream);
+
+    // pipe() does not forward source errors to destinations, so both branches
+    // must be destroyed manually to avoid hanging on a failed upload stream.
+    stream.on('error', (e) => {
+      logger.error(e, 'Error calculating file checksum');
+      storageStream.destroy(e);
+      checksumStream.destroy(e);
+    });
+
+    const [fileName, checksum] = await Promise.all([
+      this._storage.store(name, storageStream, { contentType: mimeType }),
+      makeHash(checksumStream)
+    ]);
+    if (!fileName) {
+      throw new FileError(
+        ErrorCode.FileStorageError,
+        'Error saving file to storage'
+      );
+    }
+    afterRollback(() => this._storage.delete(fileName));
+
+    return { name: fileName, checksum, sizeBytes };
   }
 
   /**
@@ -1259,6 +1353,7 @@ export class FileService {
           resourceId: String(resource.id),
           resourceField: data.fieldName,
           supersededAt: null,
+          originalOf: null,
           ...liveRecordFilter('File')
         }
       })) as File | null;
@@ -1320,6 +1415,7 @@ export class FileService {
     client: ResourceClient
   ): Promise<File> {
     const current = await this.findByName(ref.name);
+    this.assertNotOriginal(current);
     this.assertOwnedBy(current, resource, client, 'delete', fieldName);
     const target = await this.findVersion(current, ref.version);
 
@@ -1351,6 +1447,7 @@ export class FileService {
       } catch (e) {
         throw toDatabaseError(e, 'File');
       }
+      await this.deleteOriginal(target);
     } else {
       await this.removeCurrent(current, resource, client);
     }
@@ -1402,6 +1499,7 @@ export class FileService {
     } catch (e) {
       throw toDatabaseError(e, 'File');
     }
+    await this.deleteOriginal(current);
   }
 
   /**
@@ -1583,8 +1681,39 @@ export class FileService {
     const url = buildFileUrl(current);
     return {
       ...file,
-      url: file.supersededAt ? `${url}?version=${file.version}` : url
+      url: file.supersededAt ? `${url}?version=${file.version}` : url,
+      originalUrl: buildOriginalFileUrl(file)
     };
+  }
+
+  /**
+   * A kept upload is deleted with the file processed from it, never on its own.
+   *
+   * @internal
+   */
+  private assertNotOriginal(file: File): void {
+    if (file.originalOf) {
+      throw new FileError(ErrorCode.FileNotFound, 'File does not exist', {
+        fileName: file.name
+      });
+    }
+  }
+
+  /**
+   * Deletes the upload kept beside a deleted file.
+   *
+   * @internal
+   */
+  private async deleteOriginal(file: File): Promise<void> {
+    if (
+      file.originalFileName &&
+      !(await this.deleteSafe(file.originalFileName))
+    ) {
+      logger.error(
+        { fileName: file.originalFileName },
+        'Cannot delete the original of the file'
+      );
+    }
   }
 
   /** @internal */
@@ -1672,9 +1801,12 @@ export class FileService {
     }
 
     try {
-      await this._db.client().file.delete({
+      const file = (await this._db.client().file.delete({
         where: { name: fileName }
-      });
+      })) as File | null;
+      if (file?.originalFileName) {
+        await this.deleteOriginal(file);
+      }
     } catch {
       success = false;
     }
@@ -1690,7 +1822,13 @@ export class FileService {
   ): Promise<number> {
     try {
       return await this._db.client().file.count({
-        where: { resourceField, resourceName, resourceId, supersededAt: null }
+        where: {
+          resourceField,
+          resourceName,
+          resourceId,
+          supersededAt: null,
+          originalOf: null
+        }
       });
     } catch (e) {
       throw toDatabaseError(e, 'File');

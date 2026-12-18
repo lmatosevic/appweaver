@@ -51,6 +51,35 @@ describe('file-processor-util', () => {
       expect(audio.process).toHaveBeenCalledWith(stream, 'audio/mpeg', config);
     });
 
+    test('tells whether the field keeps its uploads', () => {
+      expect(
+        selectFileProcessor('image/png', {}, processor(true))?.keepOriginal
+      ).toBe(false);
+      expect(
+        selectFileProcessor(
+          'image/png',
+          { image: { keepOriginal: true } },
+          processor(true)
+        )?.keepOriginal
+      ).toBe(true);
+      expect(
+        selectFileProcessor(
+          'audio/mpeg',
+          { audio: {} },
+          undefined,
+          processor(true)
+        )?.keepOriginal
+      ).toBe(false);
+      expect(
+        selectFileProcessor(
+          'audio/mpeg',
+          { audio: { keepOriginal: true } },
+          undefined,
+          processor(true)
+        )?.keepOriginal
+      ).toBe(true);
+    });
+
     test('selects no processor for a type none supports, or without one', () => {
       expect(
         selectFileProcessor(

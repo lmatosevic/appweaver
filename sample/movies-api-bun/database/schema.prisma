@@ -312,6 +312,8 @@ model File {
   processingStatus   FileProcessingStatus?
   processingError    String?
   processingAttempts Int                   @default(0)
+  originalFileName   String?
+  originalOf         String?
 
   /// Related models with file columns
   posterMovies Movie[]  @relation("MoviePosterFile")

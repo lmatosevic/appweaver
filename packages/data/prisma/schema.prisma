@@ -203,6 +203,8 @@ model File {
   processingStatus   FileProcessingStatus?
   processingError    String?
   processingAttempts Int                   @default(0)
+  originalFileName   String?
+  originalOf         String?
 
   /// Audit columns
   updatedAt DateTime  @updatedAt

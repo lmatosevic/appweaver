@@ -302,10 +302,11 @@ const config = {
 
 The `File` of the field tells where its processing is:
 
-| Field              | Description                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `processingStatus` | `pending` (stored, waiting for its job), `processing`, `ready`, `failed`, or `null` for a file not processed in the background. |
-| `processingError`  | The error of the last attempt, kept on a `failed` file.                                                                         |
+| Field              | Description                                                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `processingStatus` | `pending` (stored, waiting for its job), `processing`, `ready`, `failed`, or `null` for a file not processed in the background.                     |
+| `originalUrl`      | The URL of the kept upload, for a field with `keepOriginal` and `exposeOriginal` ([Keeping the original](#keeping-the-original)), otherwise `null`. |
+| `processingError`  | The error of the last attempt, kept on a `failed` file.                                                                                             |
 
 - **Upload**: the response holds the file with `processingStatus: 'pending'` and the size and checksum of the upload.
   The type, the `maxSize` and the upload check of the field are still applied in the request, the options of `image` and
@@ -328,6 +329,45 @@ The `File` of the field tells where its processing is:
   `STORAGE_PROCESSING_WORKER=false` an instance only sends them, for a worker instance sharing its queue
   (`@appweaver/bullmq`), database and storage to process: an API instance then needs neither FFmpeg nor the CPU of the
   processing. The processed content is kept in a temporary file (`STORAGE_PROCESSING_TEMP_DIR`) while it is stored.
+
+### Keeping the original
+
+A processed file replaces its upload. With `keepOriginal: true` on the `image` or `audio` of a file field, the upload is
+kept as a `File` of its own beside the processed one, to process it again later or for reference:
+
+```ts
+const config = {
+  files: {
+    // Kept, never served
+    cover: {
+      mimeType: 'image/*',
+      image: { maxWidth: 1600, keepOriginal: true }
+    },
+    // Kept, returned as `originalUrl` and served
+    photo: {
+      mimeType: 'image/*',
+      image: { maxWidth: 1600, keepOriginal: true, exposeOriginal: true }
+    }
+  }
+};
+```
+
+- **Storage**: the upload is stored under the name of its file with `.original` before the extension it was uploaded
+  with (`covers/cat-1f.png` keeps `covers/cat-1f.original.png`), with its own size and checksum. Processed in the
+  upload, it is stored first and the file processed from it. In the background, the job keeps it before it replaces
+  the content of the file, and every later attempt reads the kept upload.
+- **Private by default**: a kept upload still has what its processing removes (EXIF and GPS data, tags, a cover
+  image). Its URL answers `FILE_NOT_FOUND` and the file has `originalUrl: null`, while the application reads it with
+  `FileService.stream(name)` in `runAsSystem`. With `exposeOriginal: true` the file returns its `originalUrl` and the
+  URL is served under the same access rules as the file (`accessType`, `canAccess`).
+- **Lifetime**: a kept upload is deleted with its file (`delete-files`, a replaced file, a pruned version, the deleted
+  resource), is not counted in `maxCount`, is not listed as a version, and cannot be deleted or replaced on its own.
+  Every version of a file keeps its own upload.
+- **Processing again**: `inject(FileProcessingService).reprocess(file.id)` sends a file with a kept upload to the
+  queue again, i.e. after the `image` or `audio` options of its field changed. The file is `pending`, so not served,
+  until the job replaced its content. It needs a queue, and returns `false` for a file without a kept upload.
+- A field without a processor for a file (no `@appweaver/sharp`, a PDF in the field) keeps nothing: the stored file is
+  the upload.
 
 ### Injecting FileService
 

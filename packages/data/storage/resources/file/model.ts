@@ -1,5 +1,5 @@
 import { createModel } from '../../../factory/create-model';
-import { buildFileUrl } from '../../../utils/file-util';
+import { buildFileUrl, buildOriginalFileUrl } from '../../../utils/file-util';
 import { File } from '../../../types/generated';
 
 export default createModel({
@@ -100,6 +100,20 @@ export default createModel({
       minimum: 0,
       default: 0,
       hidden: true
+    },
+    // The upload kept beside a processed file is a file of its own: the
+    // processed file refers to it by its name, and it refers back
+    originalFileName: {
+      type: 'string',
+      maxLength: 1023,
+      required: false,
+      hidden: true
+    },
+    originalOf: {
+      type: 'string',
+      maxLength: 1023,
+      required: false,
+      hidden: true
     }
   },
   virtual: {
@@ -110,6 +124,17 @@ export default createModel({
       },
       output: {
         value: (file: File) => buildFileUrl(file)
+      }
+    },
+    // The URL of the kept upload, for a file field exposing it
+    originalUrl: {
+      type: 'string',
+      required: false,
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileUrl(file)
       }
     }
   },

@@ -58,6 +58,8 @@ export type FileMinAggregateOutputType = {
   processingStatus: string | null
   processingError: string | null
   processingAttempts: number | null
+  originalFileName: string | null
+  originalOf: string | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -83,6 +85,8 @@ export type FileMaxAggregateOutputType = {
   processingStatus: string | null
   processingError: string | null
   processingAttempts: number | null
+  originalFileName: string | null
+  originalOf: string | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -108,6 +112,8 @@ export type FileCountAggregateOutputType = {
   processingStatus: number
   processingError: number
   processingAttempts: number
+  originalFileName: number
+  originalOf: number
   updatedAt: number
   createdAt: number
   createdById: number
@@ -149,6 +155,8 @@ export type FileMinAggregateInputType = {
   processingStatus?: true
   processingError?: true
   processingAttempts?: true
+  originalFileName?: true
+  originalOf?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -174,6 +182,8 @@ export type FileMaxAggregateInputType = {
   processingStatus?: true
   processingError?: true
   processingAttempts?: true
+  originalFileName?: true
+  originalOf?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -199,6 +209,8 @@ export type FileCountAggregateInputType = {
   processingStatus?: true
   processingError?: true
   processingAttempts?: true
+  originalFileName?: true
+  originalOf?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -311,6 +323,8 @@ export type FileGroupByOutputType = {
   processingStatus: string | null
   processingError: string | null
   processingAttempts: number
+  originalFileName: string | null
+  originalOf: string | null
   updatedAt: Date
   createdAt: Date
   createdById: string | null
@@ -359,6 +373,8 @@ export type FileWhereInput = {
   processingStatus?: Prisma.StringNullableFilter<"File"> | string | null
   processingError?: Prisma.StringNullableFilter<"File"> | string | null
   processingAttempts?: Prisma.IntFilter<"File"> | number
+  originalFileName?: Prisma.StringNullableFilter<"File"> | string | null
+  originalOf?: Prisma.StringNullableFilter<"File"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdById?: Prisma.StringNullableFilter<"File"> | string | null
@@ -389,6 +405,8 @@ export type FileOrderByWithRelationInput = {
   processingStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   processingError?: Prisma.SortOrderInput | Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrderInput | Prisma.SortOrder
+  originalOf?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -422,6 +440,8 @@ export type FileWhereUniqueInput = Prisma.AtLeast<{
   processingStatus?: Prisma.StringNullableFilter<"File"> | string | null
   processingError?: Prisma.StringNullableFilter<"File"> | string | null
   processingAttempts?: Prisma.IntFilter<"File"> | number
+  originalFileName?: Prisma.StringNullableFilter<"File"> | string | null
+  originalOf?: Prisma.StringNullableFilter<"File"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdById?: Prisma.StringNullableFilter<"File"> | string | null
@@ -452,6 +472,8 @@ export type FileOrderByWithAggregationInput = {
   processingStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   processingError?: Prisma.SortOrderInput | Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrderInput | Prisma.SortOrder
+  originalOf?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -485,6 +507,8 @@ export type FileScalarWhereWithAggregatesInput = {
   processingStatus?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
   processingError?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
   processingAttempts?: Prisma.IntWithAggregatesFilter<"File"> | number
+  originalFileName?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
+  originalOf?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"File"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"File"> | Date | string
   createdById?: Prisma.StringNullableWithAggregatesFilter<"File"> | string | null
@@ -509,6 +533,8 @@ export type FileCreateInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -537,6 +563,8 @@ export type FileUncheckedCreateInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -564,6 +592,8 @@ export type FileUpdateInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -592,6 +622,8 @@ export type FileUncheckedUpdateInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -619,6 +651,8 @@ export type FileCreateManyInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -643,6 +677,8 @@ export type FileUpdateManyMutationInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -666,6 +702,8 @@ export type FileUncheckedUpdateManyInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -706,6 +744,8 @@ export type FileCountOrderByAggregateInput = {
   processingStatus?: Prisma.SortOrder
   processingError?: Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrder
+  originalOf?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -738,6 +778,8 @@ export type FileMaxOrderByAggregateInput = {
   processingStatus?: Prisma.SortOrder
   processingError?: Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrder
+  originalOf?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -763,6 +805,8 @@ export type FileMinOrderByAggregateInput = {
   processingStatus?: Prisma.SortOrder
   processingError?: Prisma.SortOrder
   processingAttempts?: Prisma.SortOrder
+  originalFileName?: Prisma.SortOrder
+  originalOf?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -926,6 +970,8 @@ export type FileCreateWithoutFileEmployeeDocumentsInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -953,6 +999,8 @@ export type FileUncheckedCreateWithoutFileEmployeeDocumentsInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -995,6 +1043,8 @@ export type FileUpdateWithoutFileEmployeeDocumentsInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1022,6 +1072,8 @@ export type FileUncheckedUpdateWithoutFileEmployeeDocumentsInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1048,6 +1100,8 @@ export type FileCreateWithoutAvatarEmployeesInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1075,6 +1129,8 @@ export type FileUncheckedCreateWithoutAvatarEmployeesInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1106,6 +1162,8 @@ export type FileCreateWithoutCreatedByInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1133,6 +1191,8 @@ export type FileUncheckedCreateWithoutCreatedByInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1168,6 +1228,8 @@ export type FileCreateWithoutDeletedByInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1195,6 +1257,8 @@ export type FileUncheckedCreateWithoutDeletedByInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1241,6 +1305,8 @@ export type FileUpdateWithoutAvatarEmployeesInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1268,6 +1334,8 @@ export type FileUncheckedUpdateWithoutAvatarEmployeesInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1314,6 +1382,8 @@ export type FileScalarWhereInput = {
   processingStatus?: Prisma.StringNullableFilter<"File"> | string | null
   processingError?: Prisma.StringNullableFilter<"File"> | string | null
   processingAttempts?: Prisma.IntFilter<"File"> | number
+  originalFileName?: Prisma.StringNullableFilter<"File"> | string | null
+  originalOf?: Prisma.StringNullableFilter<"File"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"File"> | Date | string
   createdById?: Prisma.StringNullableFilter<"File"> | string | null
@@ -1354,6 +1424,8 @@ export type FileCreateWithoutAttachmentLeaveRequestsInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1381,6 +1453,8 @@ export type FileUncheckedCreateWithoutAttachmentLeaveRequestsInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1423,6 +1497,8 @@ export type FileUpdateWithoutAttachmentLeaveRequestsInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1450,6 +1526,8 @@ export type FileUncheckedUpdateWithoutAttachmentLeaveRequestsInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1476,6 +1554,8 @@ export type FileCreateManyCreatedByInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1499,6 +1579,8 @@ export type FileCreateManyDeletedByInput = {
   processingStatus?: string | null
   processingError?: string | null
   processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1522,6 +1604,8 @@ export type FileUpdateWithoutCreatedByInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1549,6 +1633,8 @@ export type FileUncheckedUpdateWithoutCreatedByInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1576,6 +1662,8 @@ export type FileUncheckedUpdateManyWithoutCreatedByInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1599,6 +1687,8 @@ export type FileUpdateWithoutDeletedByInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1626,6 +1716,8 @@ export type FileUncheckedUpdateWithoutDeletedByInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1653,6 +1745,8 @@ export type FileUncheckedUpdateManyWithoutDeletedByInput = {
   processingStatus?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1726,6 +1820,8 @@ export type FileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   processingStatus?: boolean
   processingError?: boolean
   processingAttempts?: boolean
+  originalFileName?: boolean
+  originalOf?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -1759,6 +1855,8 @@ export type FileSelectScalar = {
   processingStatus?: boolean
   processingError?: boolean
   processingAttempts?: boolean
+  originalFileName?: boolean
+  originalOf?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -1766,7 +1864,7 @@ export type FileSelectScalar = {
   deletedById?: boolean
 }
 
-export type FileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "originalName" | "mimeType" | "sizeBytes" | "checksum" | "title" | "description" | "resourceField" | "resourceName" | "resourceId" | "version" | "lineageId" | "supersededAt" | "processingStatus" | "processingError" | "processingAttempts" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["file"]>
+export type FileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "originalName" | "mimeType" | "sizeBytes" | "checksum" | "title" | "description" | "resourceField" | "resourceName" | "resourceId" | "version" | "lineageId" | "supersededAt" | "processingStatus" | "processingError" | "processingAttempts" | "originalFileName" | "originalOf" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["file"]>
 export type FileInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   fileEmployeeDocuments?: boolean | Prisma.File$fileEmployeeDocumentsArgs<ExtArgs>
   avatarEmployees?: boolean | Prisma.File$avatarEmployeesArgs<ExtArgs>
@@ -1806,6 +1904,8 @@ export type $FilePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     processingStatus: string | null
     processingError: string | null
     processingAttempts: number
+    originalFileName: string | null
+    originalOf: string | null
     /**
      * Audit columns
      */
@@ -2205,6 +2305,8 @@ export interface FileFieldRefs {
   readonly processingStatus: Prisma.FieldRef<"File", 'String'>
   readonly processingError: Prisma.FieldRef<"File", 'String'>
   readonly processingAttempts: Prisma.FieldRef<"File", 'Int'>
+  readonly originalFileName: Prisma.FieldRef<"File", 'String'>
+  readonly originalOf: Prisma.FieldRef<"File", 'String'>
   readonly updatedAt: Prisma.FieldRef<"File", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"File", 'DateTime'>
   readonly createdById: Prisma.FieldRef<"File", 'String'>

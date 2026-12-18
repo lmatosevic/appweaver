@@ -1,9 +1,22 @@
-import { configOverrides, ResourceModel } from '@appweaver/common';
 import {
+  configOverrides,
+  ErrorCode,
+  RESOURCE_MODEL_TYPE,
+  RESOURCE_TYPE,
+  ResourceModel
+} from '@appweaver/common';
+import { context } from '@appweaver/core/internal';
+import { resetContext } from '@appweaver/testing';
+import { File } from '../../types/generated';
+import {
+  buildOriginalFileUrl,
   deletedResourceFileFields,
+  fileMediaConfig,
   fileVersioning,
+  freeOriginalFileName,
   generateFileName,
   hasFileVersioning,
+  originalFileName,
   sanitizeFilename,
   sanitizeFileSegment,
   sizeInBytes,
@@ -248,6 +261,127 @@ describe('file-util', () => {
       expect(sizeInBytes(2048)).toBe(2048);
       expect(sizeInBytes('big')).toBe(0);
       expect(sizeInBytes()).toBe(0);
+    });
+  });
+
+  describe('originalFileName', () => {
+    test('names the kept upload after its file, with the extension of the upload', () => {
+      expect(originalFileName('covers/cat-1f.png', 'cat.png')).toBe(
+        'covers/cat-1f.original.png'
+      );
+      expect(originalFileName('clips/trip-9a.mp4', 'Trip.MOV')).toBe(
+        'clips/trip-9a.original.MOV'
+      );
+    });
+
+    test('handles names without an extension or a directory', () => {
+      expect(originalFileName('cat', 'cat')).toBe('cat.original');
+      expect(originalFileName('a.b/cat', '.hidden')).toBe('a.b/cat.original');
+      expect(originalFileName('.cat', 'cat.png')).toBe('.cat.original.png');
+    });
+
+    test('adds a token before the suffix', () => {
+      expect(originalFileName('covers/cat.png', 'cat.png', 'ab12')).toBe(
+        'covers/cat.ab12.original.png'
+      );
+    });
+
+    test('keeps a traversal out of the extension', () => {
+      expect(originalFileName('cat.png', 'cat.p/../ng')).toBe(
+        'cat.original.ng'
+      );
+    });
+  });
+
+  describe('freeOriginalFileName', () => {
+    test('returns the name no file has', async () => {
+      const taken = jest.fn().mockResolvedValue(false);
+
+      await expect(
+        freeOriginalFileName('cat.png', 'cat.png', taken)
+      ).resolves.toBe('cat.original.png');
+    });
+
+    test('adds a token to a taken name', async () => {
+      const taken = jest
+        .fn()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValue(false);
+
+      await expect(
+        freeOriginalFileName('cat.png', 'cat.png', taken)
+      ).resolves.toMatch(/^cat\.[0-9a-f]+\.original\.png$/);
+    });
+
+    test('fails when no name is free', async () => {
+      await expect(
+        freeOriginalFileName('cat.png', 'cat.png', async () => true)
+      ).rejects.toMatchObject({ code: ErrorCode.FileStorageError });
+    });
+  });
+
+  describe('fileMediaConfig', () => {
+    const image = { keepOriginal: true };
+    const audio = { exposeOriginal: true };
+
+    test('returns the config of the media type of the file', () => {
+      expect(fileMediaConfig({ image, audio }, 'image/png')).toBe(image);
+      expect(fileMediaConfig({ image, audio }, 'audio/mpeg')).toBe(audio);
+    });
+
+    test('returns nothing for another type, or without a field', () => {
+      expect(fileMediaConfig({ image, audio }, 'text/plain')).toBeUndefined();
+      expect(fileMediaConfig(undefined, 'image/png')).toBeUndefined();
+    });
+  });
+
+  describe('buildOriginalFileUrl', () => {
+    const file = (values: Partial<File> = {}) =>
+      ({
+        name: 'covers/cat.png',
+        mimeType: 'image/png',
+        resourceName: 'Post',
+        resourceField: 'cover',
+        originalFileName: 'covers/cat.original.png',
+        ...values
+      }) as File;
+    const setCover = (cover: Record<string, any>) =>
+      context.resource.models.set('Post', {
+        name: 'Post',
+        config: { name: 'Post', files: { cover } },
+        [RESOURCE_TYPE]: RESOURCE_MODEL_TYPE
+      } as any);
+
+    beforeEach(() => {
+      resetContext();
+    });
+
+    afterAll(() => {
+      resetContext();
+    });
+
+    test('builds the URL of the kept upload of a field exposing it', () => {
+      setCover({ image: { keepOriginal: true, exposeOriginal: true } });
+
+      expect(buildOriginalFileUrl(file())).toMatch(
+        /\/files\/protected\/covers\/cat\.original\.png$/
+      );
+    });
+
+    test('returns null for a field not exposing it', () => {
+      setCover({ image: { keepOriginal: true } });
+
+      expect(buildOriginalFileUrl(file())).toBeNull();
+    });
+
+    test('returns null for a file without a kept upload, or without its field', () => {
+      setCover({ image: { exposeOriginal: true } });
+
+      expect(buildOriginalFileUrl(file({ originalFileName: null }))).toBeNull();
+      expect(
+        buildOriginalFileUrl(file({ resourceName: null, resourceField: null }))
+      ).toBeNull();
+      expect(buildOriginalFileUrl(file({ resourceField: 'gone' }))).toBeNull();
     });
   });
 });

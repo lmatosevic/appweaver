@@ -266,6 +266,15 @@ export type ImageFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
  */
 export type FileProcessingMode = 'inline' | 'background';
 
+/** What happens to the upload a file is processed from, the same for every media type. */
+export type FileOriginalConfig = {
+  /** Keeps the upload as a file of its own beside the processed one, i.e. to process it again later. */
+  keepOriginal?: boolean;
+  /** Serves the kept upload and returns its URL as the `originalUrl` of the file. An upload is kept with all its
+   * metadata (EXIF, GPS, tags), so it is private by default. */
+  exposeOriginal?: boolean;
+};
+
 export type ImageConfig = {
   /** Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF. */
   quality?: number;
@@ -283,7 +292,7 @@ export type ImageConfig = {
   fit?: ImageFit;
   /** When the images are processed, `'inline'` or `'background'`. Default: the `image.processing` config. */
   processing?: FileProcessingMode;
-};
+} & FileOriginalConfig;
 
 export type AudioConfig = {
   /** Bitrate of a lossy format (MP3, AAC, Opus, Vorbis), bits per second or a string with a unit (`'64k'`). Only
@@ -301,7 +310,7 @@ export type AudioConfig = {
   keepMetadata?: boolean;
   /** When the audio is transcoded, `'inline'` or `'background'`. Default: the `audio.processing` config. */
   processing?: FileProcessingMode;
-};
+} & FileOriginalConfig;
 
 export type FileField<T = any> = {
   /** Allowed MIME type(s) or regex pattern */
