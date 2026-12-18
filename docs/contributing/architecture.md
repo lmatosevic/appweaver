@@ -195,7 +195,7 @@ name selects a provider, and a module path still loads a class. The provider nam
 (`Memory`), `memory` (`Cache`), `node` (`Events`), `memory` and `redis` (`PubSub`), `local` (`Storage`), `database` and `memory` (`SecurityStore`),
 `memory` and `bullmq` (`Queue`), `smtp` and `json` (`Mailer`), `twilio` and `json` (`SmsSender`), `handlebars`
 (`TemplateEngine`), `cron` (`Scheduler`),
-`prisma` (`Database`), `sharp` (`ImageProcessor`), and `database`, `timescale` and `memory` (`TimeSeries`). A new driver
+`prisma` (`Database`), `sharp` (`ImageProcessor`), `ffmpeg` (`AudioProcessor`), and `database`, `timescale` and `memory` (`TimeSeries`). A new driver
 goes into a module manifest with a provider name,
 never into `load-providers.ts`, and is documented in `skill/references/modules.md` and
 `skill/references/configuration.md`.
@@ -287,10 +287,13 @@ the resource routes of the application (`RESOURCE_ROUTES_PATTERN`), then the `we
 
 ## Driver packages
 
-`packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp}` each hold one driver, its `module.ts` manifest and,
+`packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp,ffmpeg}` each hold one driver, its `module.ts` manifest and,
 when it has one, its `config.ts` section. The library a driver wraps is a dependency of its package, so an application
 installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` calls the REST API of Twilio with `fetch`, without
-the Twilio SDK.
+the Twilio SDK. `@appweaver/ffmpeg` has no dependency either: it runs the `ffmpeg` and `ffprobe` binaries of the
+machine with `execFile` (`utils/ffmpeg-util.ts`), an upload in a temporary file, a few at once (`Limiter`), and fails
+the startup when a binary cannot be run. Its tests of the transcoding run the binaries, so they are skipped on a
+machine without FFmpeg and required in the CI, which installs it in the test job.
 
 | Package                 | Driver                       | Provider                        | Config                                                               |
 | ----------------------- | ---------------------------- | ------------------------------- | -------------------------------------------------------------------- |
@@ -301,6 +304,7 @@ the Twilio SDK.
 | `@appweaver/twilio`     | `TwilioSms`                  | `twilio` (`SmsSender`)          | `twilioConfig` (`sms.twilio`)                                        |
 | `@appweaver/handlebars` | `HandlebarsTemplateEngine`   | `handlebars` (`TemplateEngine`) | —                                                                    |
 | `@appweaver/sharp`      | `SharpImageProcessor`        | `sharp` (`ImageProcessor`)      | —                                                                    |
+| `@appweaver/ffmpeg`     | `FfmpegAudioProcessor`       | `ffmpeg` (`AudioProcessor`)     | `ffmpegConfig` (`ffmpeg`)                                            |
 
 ## `packages/opentelemetry`
 

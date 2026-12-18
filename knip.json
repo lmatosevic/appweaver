@@ -27,6 +27,10 @@
     "@semantic-release/.*",
     "conventional-changelog-conventionalcommits"
   ],
+  "ignoreBinaries": [
+    "ffmpeg",
+    "ffprobe"
+  ],
   "jest": {
     "config": [
       "jest.config.json"

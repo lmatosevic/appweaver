@@ -1,4 +1,5 @@
 import {
+  AudioProcessor,
   ImageProcessor,
   createLogger,
   ModuleSetupContext
@@ -31,6 +32,7 @@ export async function loadDataResources(
   );
 
   warnUnprocessedImages();
+  warnUnprocessedAudio();
 }
 
 /**
@@ -42,12 +44,7 @@ export function warnUnprocessedImages(): void {
     return;
   }
 
-  const fields = [...context.resource.models.values()].flatMap((model) =>
-    Object.entries(model.config.files ?? {})
-      .filter(([, field]) => field?.image)
-      .map(([name]) => `${model.name}.${name}`)
-  );
-
+  const fields = fileFieldsWith('image');
   if (fields.length > 0) {
     logger.warn(
       { fields },
@@ -55,4 +52,32 @@ export function warnUnprocessedImages(): void {
         '@appweaver/sharp, or select one in IMAGE_PROVIDER'
     );
   }
+}
+
+/**
+ * Warns about the file fields transcoding their audio (`audio`) when no audio processor is provided, since their
+ * audio is then stored as it is uploaded.
+ */
+export function warnUnprocessedAudio(): void {
+  if (isDefined(AudioProcessor)) {
+    return;
+  }
+
+  const fields = fileFieldsWith('audio');
+  if (fields.length > 0) {
+    logger.warn(
+      { fields },
+      'The audio of these file fields is stored unprocessed, since no audio processor is provided: install ' +
+        '@appweaver/ffmpeg, or select one in AUDIO_PROVIDER'
+    );
+  }
+}
+
+/** The file fields of every model with a processing option, as `Model.field`. */
+function fileFieldsWith(option: 'image' | 'audio'): string[] {
+  return [...context.resource.models.values()].flatMap((model) =>
+    Object.entries(model.config.files ?? {})
+      .filter(([, field]) => field?.[option])
+      .map(([name]) => `${model.name}.${name}`)
+  );
 }

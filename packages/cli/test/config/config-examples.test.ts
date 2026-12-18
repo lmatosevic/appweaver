@@ -18,6 +18,7 @@ import bullmq from '@appweaver/bullmq/module';
 import core from '@appweaver/core/modules/core';
 import cron from '@appweaver/cron/module';
 import data from '@appweaver/data/module';
+import ffmpeg from '@appweaver/ffmpeg/module';
 import handlebars from '@appweaver/handlebars/module';
 import nodemailer from '@appweaver/nodemailer/module';
 import opentelemetry from '@appweaver/opentelemetry/module';
@@ -51,7 +52,8 @@ const modules = [
   blockchain,
   realtime,
   handlebars,
-  sharp
+  sharp,
+  ffmpeg
 ];
 
 type Key = {

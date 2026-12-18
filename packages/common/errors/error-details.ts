@@ -133,6 +133,12 @@ export interface ErrorDetailsMap {
   [ErrorCode.FileVersionNotFound]: FileDetails & { version: number | 'latest' };
   [ErrorCode.FileVersioningDisabled]: ModelDetails & { field?: string };
   [ErrorCode.FileReplaceTargetInvalid]: FileDetails & { field: string };
+  [ErrorCode.FileProcessingFailed]: {
+    mimeType: string;
+    reason: 'content' | 'duration';
+    maxDurationMs?: number;
+  };
+  [ErrorCode.FileProcessorError]: { processor: string };
 
   [ErrorCode.ExportFailed]: ModelDetails;
 

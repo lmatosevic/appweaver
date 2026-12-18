@@ -1,4 +1,5 @@
 import {
+  AudioProcessor,
   Database,
   defineModule,
   ImageProcessor,
@@ -24,6 +25,7 @@ import {
   systemConfig
 } from './security/auth-config';
 import { spatialConfig } from './spatial/spatial-config';
+import { audioConfig } from './storage/audio-config';
 import { fileVersionsConfig } from './storage/file-versions-config';
 import { imageConfig } from './storage/image-config';
 import { databaseSeriesConfig } from './timeseries/database-series-config';
@@ -37,6 +39,7 @@ export default defineModule({
     resourceConfig,
     exportConfig,
     imageConfig,
+    audioConfig,
     fileVersionsConfig,
     passwordConfig,
     apiKeyConfig,
@@ -62,7 +65,8 @@ export default defineModule({
   ],
   contracts: [
     { contract: Database, provider: () => databaseConfig.PROVIDER },
-    { contract: ImageProcessor, provider: () => imageConfig.PROVIDER }
+    { contract: ImageProcessor, provider: () => imageConfig.PROVIDER },
+    { contract: AudioProcessor, provider: () => audioConfig.PROVIDER }
   ],
   providers: [
     {

@@ -333,6 +333,15 @@
     "image": {
       "provider": "auto"
     },
+    "audio": {
+      "provider": "auto"
+    },
+    "ffmpeg": {
+      "path": "ffmpeg",
+      "probePath": "ffprobe",
+      "timeout": "5m",
+      "concurrency": 2
+    },
     "maintenance": {
       "enabled": true,
       "batchSize": 1000,

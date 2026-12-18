@@ -68,6 +68,9 @@
       "path": "./ethereum/tsconfig.build.json"
     },
     {
+      "path": "./ffmpeg/tsconfig.build.json"
+    },
+    {
       "path": "./testing/tsconfig.build.json"
     },
     {

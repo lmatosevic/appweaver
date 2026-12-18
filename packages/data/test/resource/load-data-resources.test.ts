@@ -1,8 +1,16 @@
-import { ImageProcessor, createLogger, ResourceModel } from '@appweaver/common';
+import {
+  AudioProcessor,
+  ImageProcessor,
+  createLogger,
+  ResourceModel
+} from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';
-import { warnUnprocessedImages } from '../../resource/load-data-resources';
+import {
+  warnUnprocessedAudio,
+  warnUnprocessedImages
+} from '../../resource/load-data-resources';
 
 const logger = createLogger('resource');
 
@@ -55,6 +63,37 @@ describe('load-data-resources', () => {
       model('User', { cv: {} });
 
       warnUnprocessedImages();
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('warnUnprocessedAudio', () => {
+    test('warns about the fields transcoding audio without a processor', () => {
+      model('User', { voice: { audio: { bitrate: '64k' } }, cv: {} });
+      model('Song', { track: { audio: {} }, cover: { image: {} } });
+
+      warnUnprocessedAudio();
+
+      expect(warn).toHaveBeenCalledWith(
+        { fields: ['User.voice', 'Song.track'] },
+        expect.stringContaining('no audio processor is provided')
+      );
+    });
+
+    test('stays silent with an audio processor', () => {
+      model('User', { voice: { audio: { bitrate: '64k' } } });
+      define({ supports: () => true }, AudioProcessor);
+
+      warnUnprocessedAudio();
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    test('stays silent without fields transcoding audio', () => {
+      model('User', { avatar: { image: { maxWidth: 256 } } });
+
+      warnUnprocessedAudio();
 
       expect(warn).not.toHaveBeenCalled();
     });

@@ -775,6 +775,7 @@ const config = {
 | `onResourceDeleted`     | `'delete'` \| `'keep'` | When the owning resource is removed from the database, also by a cascade or an orphan removal. `'delete'` (default) removes files from storage, `'keep'` retains them without serving them. |
 | `onResourceSoftDeleted` | `'delete'` \| `'keep'` | When the owning resource is soft deleted (see `softDelete`). `'keep'` (default) retains files for a manual restore without serving them, `'delete'` removes them from storage.              |
 | `image`                 | ImageConfig            | Image compression and resize settings. Only applies to image MIME types (excluding GIF).                                                                                                    |
+| `audio`                 | AudioConfig            | Audio transcoding settings, applied with `@appweaver/ffmpeg`. Only applies to audio MIME types ([Audio transcoding](#audio-transcoding)).                                                   |
 | `versions`              | false \| object        | Previous versions kept with `storage.versions.enabled`, `false` for none, `{ maxCount, maxAge }` overriding the config ([File versions](./storage.md#file-versions)).                       |
 
 The first bytes of an upload are checked against its declared type for a content a browser could run: an HTML page or
@@ -856,6 +857,48 @@ const config = {
   }
 };
 ```
+
+#### Audio transcoding
+
+Add the `audio` property to a file field to transcode its audio uploads before they are stored, with the
+`@appweaver/ffmpeg` module (`npm install @appweaver/ffmpeg`, and FFmpeg on the machine, see
+[storage.md](./storage.md#audio-processing)). It applies to `audio/mpeg`, `audio/mp4` (M4A), `audio/aac`, `audio/ogg`,
+`audio/opus`, `audio/webm`, `audio/wav` and `audio/flac`. The audio is written in the format it is uploaded in, so the
+name and the MIME type of the file stay the same. A field without `audio` stores its audio as uploaded.
+
+| Property       | Type             | Description                                                                                                                   |
+| -------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `bitrate`      | number \| string | Bitrate of a lossy format (MP3, AAC, Opus, Vorbis), bits per second or a string as `'64k'`. Ignored for WAV and FLAC.         |
+| `channels`     | number           | Number of channels, `1` for mono.                                                                                             |
+| `sampleRate`   | number           | Sample rate in Hz, i.e. `22050`.                                                                                              |
+| `normalize`    | boolean          | Normalizes the loudness to -16 LUFS (EBU R128), so quiet and loud recordings play at the same level.                          |
+| `maxDuration`  | number \| string | The longest audio accepted, milliseconds or a duration string (`'10m'`). A longer upload fails with `FILE_PROCESSING_FAILED`. |
+| `keepMetadata` | boolean          | Keeps the tags of the upload (title, artist, album), removed by default. A cover image is always removed.                     |
+
+`bitrate`, `channels` and `sampleRate` only lower those of an upload: a 64 kbps mono recording stays as it is under
+`{ bitrate: '128k', channels: 2 }`. With an empty `audio: {}` the audio is still encoded again at its own bitrate,
+without its tags and its cover image, and an M4A is written with its index first, so it plays before it is downloaded.
+
+```ts
+// Voice notes: small mono files of the same loudness, at most 10 minutes
+const config = {
+  files: {
+    voiceNote: {
+      mimeType: 'audio/(mpeg|mp4|ogg|webm|wav)',
+      maxSize: '20 MB',
+      audio: {
+        bitrate: '64k',
+        channels: 1,
+        normalize: true,
+        maxDuration: '10m'
+      }
+    }
+  }
+};
+```
+
+The upload is transcoded in its request, which answers once the file is stored: an audio takes a fraction of its
+duration, so keep `maxSize` and `maxDuration` at what a request may wait for.
 
 ### Virtual fields
 

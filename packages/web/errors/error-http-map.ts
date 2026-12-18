@@ -301,6 +301,14 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 400,
     title: 'Invalid file to replace'
   },
+  [ErrorCode.FileProcessingFailed]: {
+    status: 422,
+    title: 'File processing failed'
+  },
+  [ErrorCode.FileProcessorError]: {
+    status: 500,
+    title: 'File processor error'
+  },
 
   [ErrorCode.ExportFailed]: { status: 500, title: 'Export failed' },
 

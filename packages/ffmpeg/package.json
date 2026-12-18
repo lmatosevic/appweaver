@@ -1,0 +1,56 @@
+{
+  "name": "@appweaver/ffmpeg",
+  "version": "3.3.1",
+  "description": "Appweaver - the backend framework for AI-first development (@ffmpeg)",
+  "author": "Luka Matosevic",
+  "license": "MIT",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "appweaver",
+    "appweaver-module",
+    "ffmpeg",
+    "audio-processing",
+    "transcoding",
+    "audio"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lmatosevic/appweaver.git",
+    "directory": "packages/ffmpeg"
+  },
+  "maintainers": [
+    {
+      "name": "Luka Matosevic",
+      "email": "lukamatosevic5@gmail.com",
+      "web": "https://lukamatosevic.com"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">= 24.7"
+  },
+  "appweaver": {
+    "module": "./module.js"
+  },
+  "dependencies": {
+    "typebox": "1.4.7"
+  },
+  "peerDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0"
+  },
+  "devDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0"
+  }
+}

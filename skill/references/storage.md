@@ -164,15 +164,16 @@ time are rejected with a `400` error.
 
 ## Configuration
 
-| Key                          | Type       | Default                       | Description                                                                                  |
-| ---------------------------- | ---------- | ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `STORAGE_PATH`               | `string`   | `'./storage'`                 | Root directory where files are stored                                                        |
-| `STORAGE_RESERVED_PATHS`     | `string[]` | `['__keys__']`                | Paths inside the storage root that files cannot use                                          |
-| `STORAGE_NAME_PATTERN`       | `string`   | `'{name}-{hash}.{extension}'` | Template for deriving the stored file name                                                   |
-| `STORAGE_CACHE_TTL`          | duration   | `86400000`                    | Cache TTL for storage responses, milliseconds or a duration string (24h)                     |
-| `STORAGE_FILES_ROUTE_PREFIX` | `string`   | `/files`                      | URL prefix for file access routes.                                                           |
-| `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path |
-| `IMAGE_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`sharp` with `@appweaver/sharp`, otherwise none), `sharp`, `none`, or a module path  |
+| Key                          | Type       | Default                       | Description                                                                                    |
+| ---------------------------- | ---------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `STORAGE_PATH`               | `string`   | `'./storage'`                 | Root directory where files are stored                                                          |
+| `STORAGE_RESERVED_PATHS`     | `string[]` | `['__keys__']`                | Paths inside the storage root that files cannot use                                            |
+| `STORAGE_NAME_PATTERN`       | `string`   | `'{name}-{hash}.{extension}'` | Template for deriving the stored file name                                                     |
+| `STORAGE_CACHE_TTL`          | duration   | `86400000`                    | Cache TTL for storage responses, milliseconds or a duration string (24h)                       |
+| `STORAGE_FILES_ROUTE_PREFIX` | `string`   | `/files`                      | URL prefix for file access routes.                                                             |
+| `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path   |
+| `IMAGE_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`sharp` with `@appweaver/sharp`, otherwise none), `sharp`, `none`, or a module path    |
+| `AUDIO_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none), `ffmpeg`, `none`, or a module path |
 
 **`appweaver.json` example:**
 
@@ -242,6 +243,37 @@ the package is installed. It processes the JPEG, PNG, WebP, AVIF and TIFF upload
 strips their metadata (EXIF, GPS), and writes them in the format of their MIME type (the first frame of an animated
 WebP), so a file that is not an image of a supported format fails the upload. Without a processor (`IMAGE_PROVIDER=none`, or no `@appweaver/sharp`), the images are stored
 as they are uploaded, and the application warns at startup naming the file fields whose `image` options are not applied.
+
+### Audio processing
+
+The `audio` options of a file field (bitrate, channels, sample rate, loudness, the longest duration, see
+[resources.md](./resources.md#audio-transcoding)) are applied by the `AudioProcessor` contract of `@appweaver/common`,
+`supports(mimeType)` and `process(stream, mimeType, config?)`. Its `ffmpeg` driver (`FfmpegAudioProcessor` of
+`@appweaver/ffmpeg`) is selected when the package is installed:
+
+```bash
+npm install @appweaver/ffmpeg
+```
+
+The package carries no binary: it runs the `ffmpeg` and `ffprobe` of the machine (`apt-get install -y ffmpeg` in a
+Debian or Ubuntu image, `apk add ffmpeg` in Alpine, `brew install ffmpeg` on macOS), found in the `PATH` or at
+`FFMPEG_PATH` and `FFMPEG_PROBE_PATH`. The application fails to start with `CONFIGURATION_INVALID` when one of them
+cannot be run, so set `AUDIO_PROVIDER=none` in an environment without FFmpeg, i.e. `environments.test`.
+
+- Only the uploads of a field with `audio` are transcoded, and only the MP3, M4A, AAC, Ogg (Vorbis and Opus), WebM, WAV
+  and FLAC ones. An image processor, unlike it, processes every image it supports.
+- The audio is written in the format of its MIME type, its first audio stream only, without its tags (unless
+  `keepMetadata`) and its cover image. A recording of a browser (`MediaRecorder`, a WebM without a duration) gets its
+  duration, so it can be seeked.
+- The upload is kept in a temporary file (`FFMPEG_TEMP_DIR`) while it is transcoded, removed whether it is stored or
+  fails. At most `FFMPEG_CONCURRENCY` uploads are transcoded at once, the others waiting, and a run longer than
+  `FFMPEG_TIMEOUT` is stopped.
+- An upload that is not audio of its type, or longer than its `maxDuration`, fails with `FILE_PROCESSING_FAILED` (its
+  `details.reason` is `content` or `duration`), and a run of FFmpeg that fails or times out with
+  `FILE_PROCESSOR_ERROR`. An upload over the `maxSize` of its field still fails with `FILE_TOO_LARGE`. The upload
+  route reports them in the `errors` of its `FILE_UPLOAD_FAILED`, as every error of a file.
+- Without a processor (`AUDIO_PROVIDER=none`, or no `@appweaver/ffmpeg`), the audio is stored as it is uploaded, and
+  the application warns at startup naming the file fields whose `audio` options are not applied.
 
 ### Injecting FileService
 

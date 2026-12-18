@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import {
+  AudioProcessor,
   configOverrides,
   ConfigurationError,
   Database,
@@ -286,6 +287,142 @@ describe('file-service', () => {
 
       expect(storage.delete).toHaveBeenCalled();
       expect(client.update).not.toHaveBeenCalled();
+    });
+
+    describe('audio processing', () => {
+      let processor: { supports: jest.Mock; process: jest.Mock };
+
+      const audioConfig = { bitrate: '64k', channels: 1 };
+      const stored = async () => {
+        const chunks: Buffer[] = [];
+        storage.store.mockImplementation(async (name: string, stream: any) => {
+          for await (const chunk of stream) {
+            chunks.push(chunk);
+          }
+          return name;
+        });
+        return () => Buffer.concat(chunks).toString();
+      };
+      const save = (data = Buffer.from('ID3 uploaded audio'), size?: number) =>
+        service.saveBuffer(
+          'voice',
+          { name: 'voice.mp3', mimeType: 'audio/mpeg', data, size },
+          resource,
+          client
+        );
+
+      beforeEach(() => {
+        context.resource.models.set(
+          'User',
+          model({ voice: { mimeType: 'audio/*', audio: audioConfig } }) as any
+        );
+        client.update.mockImplementation(async ({ data }: any) => ({
+          voice: { id: 1, ...data.voice.create }
+        }));
+
+        processor = {
+          supports: jest.fn().mockReturnValue(true),
+          process: jest
+            .fn()
+            .mockImplementation(() =>
+              Readable.from([Buffer.from('transcoded')])
+            )
+        };
+        define(processor, AudioProcessor);
+        service = new FileService();
+      });
+
+      test('stores the audio transcoded by the config of its field', async () => {
+        const content = await stored();
+
+        const file = await save();
+
+        expect(processor.process).toHaveBeenCalledWith(
+          expect.anything(),
+          'audio/mpeg',
+          audioConfig
+        );
+        expect(content()).toBe('transcoded');
+        expect(file).toMatchObject({ mimeType: 'audio/mpeg', sizeBytes: 10 });
+      });
+
+      test('stores the audio of a field without an audio config as uploaded', async () => {
+        context.resource.models.set(
+          'User',
+          model({ voice: { mimeType: 'audio/*' } }) as any
+        );
+        const content = await stored();
+
+        await save();
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(content()).toBe('ID3 uploaded audio');
+      });
+
+      test('stores a type the processor does not transcode as uploaded', async () => {
+        processor.supports.mockReturnValue(false);
+        const content = await stored();
+
+        await save();
+
+        expect(processor.supports).toHaveBeenCalledWith('audio/mpeg');
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(content()).toBe('ID3 uploaded audio');
+      });
+
+      test('stores the audio as uploaded without a processor', async () => {
+        resetContext();
+        context.resource.models.set(
+          'User',
+          model({ voice: { mimeType: 'audio/*', audio: audioConfig } }) as any
+        );
+        define(storage, Storage as any);
+        define({ client: () => dbClient }, Database as any);
+        define({ invalidateCache: jest.fn() }, CacheService);
+        service = new FileService();
+        const content = await stored();
+
+        await save();
+
+        expect(content()).toBe('ID3 uploaded audio');
+      });
+
+      test('fails with the error of the processor', async () => {
+        const error = new Error('Not audio');
+        processor.process.mockImplementation(
+          () =>
+            new Readable({
+              read() {
+                this.destroy(error);
+              }
+            })
+        );
+
+        await expect(save()).rejects.toBe(error);
+        expect(client.update).not.toHaveBeenCalled();
+      });
+
+      test('reports an upload over the size limit the processor fails on as too large', async () => {
+        context.resource.models.set(
+          'User',
+          model({
+            voice: { mimeType: 'audio/*', maxSize: '10 B', audio: audioConfig }
+          }) as any
+        );
+        processor.process.mockImplementation(
+          () =>
+            new Readable({
+              read() {
+                this.destroy(new Error('Not audio'));
+              }
+            })
+        );
+
+        await expect(save(undefined, 100)).rejects.toMatchObject({
+          code: ErrorCode.FileTooLarge,
+          details: { maxSizeBytes: 10 }
+        });
+      });
     });
 
     describe('upload check', () => {

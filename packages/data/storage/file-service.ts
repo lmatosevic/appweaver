@@ -1,5 +1,6 @@
 import { PassThrough, Readable, Transform } from 'node:stream';
 import {
+  AudioProcessor,
   ConfigurationError,
   ContentStream,
   Database,
@@ -106,6 +107,8 @@ export class FileService {
   private readonly _cacheService = inject(CacheService);
   /** @internal */
   private readonly _imageProcessor = inject(ImageProcessor, false);
+  /** @internal */
+  private readonly _audioProcessor = inject(AudioProcessor, false);
   /** @internal The last upload to each file field with a `maxCount`, by resource. */
   private readonly _limitedUploads = new Map<string, Promise<unknown>>();
   /**
@@ -1004,6 +1007,16 @@ export class FileService {
         data.mimeType,
         fileConfig.image
       );
+    } else if (
+      fileConfig.audio &&
+      this._audioProcessor?.supports(data.mimeType)
+    ) {
+      // Only for a field transcoding its audio, since encoding it again loses quality
+      fileStream = this._audioProcessor.process(
+        data.stream,
+        data.mimeType,
+        fileConfig.audio
+      );
     }
 
     // Tee the stream so the checksum and the stored size are calculated over the
@@ -1028,12 +1041,31 @@ export class FileService {
       checksumStream.destroy(e);
     });
 
-    const [fileName, checksum] = await Promise.all([
-      this._storage.store(generatedName, storageStream, {
-        contentType: data.mimeType
-      }),
-      makeHash(checksumStream)
-    ]);
+    // The size limit applies to the received content, whose read size and
+    // truncation flag are only known once the stream has been consumed.
+    const maxSizeBytes = sizeInBytes(fileConfig.maxSize);
+    const tooLarge = () =>
+      data.truncated() || (maxSizeBytes > 0 && data.bytesRead() > maxSizeBytes);
+    const tooLargeError = () =>
+      new FileError(
+        ErrorCode.FileTooLarge,
+        `File size exceeded limit of ${maxSizeBytes} bytes`,
+        { maxSizeBytes }
+      );
+
+    let fileName: string | null;
+    let checksum: string;
+    try {
+      [fileName, checksum] = await Promise.all([
+        this._storage.store(generatedName, storageStream, {
+          contentType: data.mimeType
+        }),
+        makeHash(checksumStream)
+      ]);
+    } catch (e) {
+      // A processor fails on the content of an upload cut at the limit
+      throw tooLarge() ? tooLargeError() : e;
+    }
     if (!fileName) {
       throw new FileError(
         ErrorCode.FileStorageError,
@@ -1044,22 +1076,12 @@ export class FileService {
 
     createFile.name = fileName;
     createFile.checksum = checksum;
-    // The size of the content in storage, which is the processed one for images
+    // The size of the content in storage, which is the processed one for images and audio
     createFile.sizeBytes = storedBytes;
 
-    // The size limit applies to the received content, whose read size and
-    // truncation flag are only known once the stream has been consumed.
-    const maxSizeBytes = sizeInBytes(fileConfig.maxSize);
-    if (
-      data.truncated() ||
-      (maxSizeBytes > 0 && data.bytesRead() > maxSizeBytes)
-    ) {
+    if (tooLarge()) {
       await this._storage.delete(fileName);
-      throw new FileError(
-        ErrorCode.FileTooLarge,
-        `File size exceeded limit of ${maxSizeBytes} bytes`,
-        { maxSizeBytes }
-      );
+      throw tooLargeError();
     }
 
     try {

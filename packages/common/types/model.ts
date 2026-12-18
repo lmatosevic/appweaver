@@ -276,6 +276,22 @@ export type ImageConfig = {
   fit?: ImageFit;
 };
 
+export type AudioConfig = {
+  /** Bitrate of a lossy format (MP3, AAC, Opus, Vorbis), bits per second or a string with a unit (`'64k'`). Only
+   * lowers the bitrate of an upload. */
+  bitrate?: number | string;
+  /** Number of channels, `1` for mono. Only downmixes an upload with more channels. */
+  channels?: number;
+  /** Sample rate in Hz, i.e. `44100`. Only downsamples an upload of a higher rate. */
+  sampleRate?: number;
+  /** Normalizes the loudness to -16 LUFS (EBU R128). */
+  normalize?: boolean;
+  /** The longest audio accepted, milliseconds or a duration string (`'10m'`). A longer upload is rejected. */
+  maxDuration?: number | string;
+  /** Keeps the tags of the upload (title, artist, album), removed by default. A cover image is always removed. */
+  keepMetadata?: boolean;
+};
+
 export type FileField<T = any> = {
   /** Allowed MIME type(s) or regex pattern */
   mimeType?: string | RegExp;
@@ -297,6 +313,9 @@ export type FileField<T = any> = {
   /** Image compression and resizing configuration. Only applies to image files
    * (JPEG, PNG, WebP, AVIF, TIFF). GIF files are passed through unchanged. */
   image?: ImageConfig;
+  /** Audio transcoding configuration. Only applies to audio files (MP3, M4A, AAC, Ogg, Opus, WebM, WAV, FLAC), written
+   * in the format they are uploaded in. */
+  audio?: AudioConfig;
   /** The previous versions of the files kept with `storage.versions.enabled`: `false` keeps none for this field, an
    * object overrides the `maxCount` and `maxAge` of the config */
   versions?: false | FileVersionsConfig;

@@ -35,6 +35,8 @@
       "@appweaver/ethereum/*": ["./packages/ethereum/*"],
       "@appweaver/sharp": ["./packages/sharp"],
       "@appweaver/sharp/*": ["./packages/sharp/*"],
+      "@appweaver/ffmpeg": ["./packages/ffmpeg"],
+      "@appweaver/ffmpeg/*": ["./packages/ffmpeg/*"],
       "@appweaver/skill": ["./packages/skill"],
       "@appweaver/skill/*": ["./packages/skill/*"],
       "@appweaver/tooling": ["./packages/tooling"],
