@@ -580,7 +580,7 @@ export type Trip = {
   pings: number;
   offRoute: boolean;
   visitedStopIds: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition: GeoPoint;
   startPositionDistance?: number;
   endPosition?: GeoPoint | null;
@@ -608,7 +608,7 @@ export type TripSingle = {
   pings: number;
   offRoute: boolean;
   visitedStopIds: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition: GeoPoint;
   startPositionDistance?: number;
   endPosition?: GeoPoint | null;
@@ -636,7 +636,7 @@ export type TripMultiple = {
   pings: number;
   offRoute: boolean;
   visitedStopIds: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition: GeoPoint;
   startPositionDistance?: number;
   endPosition?: GeoPoint | null;
@@ -661,7 +661,7 @@ export type TripCreate = {
   pings?: number;
   offRoute?: boolean;
   visitedStopIds?: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition: GeoPoint | GeoLatLng;
   endPosition?: (GeoPoint | GeoLatLng) | null;
   path?: GeoLineString | null;
@@ -692,7 +692,7 @@ export type TripUpdate = {
   pings?: number;
   offRoute?: boolean;
   visitedStopIds?: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition?: GeoPoint | GeoLatLng;
   endPosition?: (GeoPoint | GeoLatLng) | null;
   path?: GeoLineString | null;
@@ -723,7 +723,7 @@ export type TripReplace = {
   pings?: number;
   offRoute?: boolean;
   visitedStopIds?: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition: GeoPoint | GeoLatLng;
   endPosition?: (GeoPoint | GeoLatLng) | null;
   path?: GeoLineString | null;
@@ -754,7 +754,7 @@ export type TripRelationCreate = {
   pings?: number;
   offRoute?: boolean;
   visitedStopIds?: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition: GeoPoint | GeoLatLng;
   endPosition?: (GeoPoint | GeoLatLng) | null;
   path?: GeoLineString | null;
@@ -771,7 +771,7 @@ export type TripRelationUpdate = {
   pings?: number;
   offRoute?: boolean;
   visitedStopIds?: Array<number>;
-  endReason?: ('IgnitionOff' | 'SignalLost' | null) | null;
+  endReason?: ('IgnitionOff' | 'SignalLost') | null;
   startPosition?: GeoPoint | GeoLatLng;
   endPosition?: (GeoPoint | GeoLatLng) | null;
   path?: GeoLineString | null;

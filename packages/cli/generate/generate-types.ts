@@ -333,7 +333,12 @@ function untypedRefs(node: unknown, untyped: ReadonlySet<string>): any {
 
 /** A field made nullable, optional in its object, written as the union with `null`. */
 function nullable(schema: SchemaNode): SchemaNode {
-  return { anyOf: [schema, { type: 'null' }] };
+  // A nullable enum lists `null` among its values, written once by the union
+  const type = isArray(schema.enum)
+    ? { ...schema, enum: schema.enum.filter((value) => value !== null) }
+    : schema;
+
+  return { anyOf: [type, { type: 'null' }] };
 }
 
 /** The object with its properties replaced, the given ones made optional. */

@@ -1382,9 +1382,7 @@ export type File = {
   version: number;
   lineageId?: string | null;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
   processingAttempts: number;
   originalFileName?: string | null;
@@ -1415,9 +1413,7 @@ export type FileSingle = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
   url: string;
   originalUrl?: string | null;
@@ -1440,9 +1436,7 @@ export type FileMultiple = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
   url: string;
   originalUrl?: string | null;
@@ -1464,9 +1458,7 @@ export type FileCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
 };
 
@@ -1480,9 +1472,7 @@ export type FileUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
 };
 
@@ -1496,9 +1486,7 @@ export type FileReplace = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
 };
 
@@ -1512,9 +1500,7 @@ export type FileRelationCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
 };
 
@@ -1529,9 +1515,7 @@ export type FileRelationUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
-  processingStatus?:
-    | ('pending' | 'processing' | 'ready' | 'failed' | null)
-    | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
   processingError?: string | null;
 };
 
