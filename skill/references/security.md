@@ -1091,7 +1091,8 @@ described in [mailer.md](./mailer.md#account-emails).
 - `manual` - Generates a link where the client must POST the token to the verified endpoint
 
 A token verifies only the address it was sent to: once the user changed their email, it fails with `401`
-`AUTH_INVALID_TOKEN` (`status=error` for the redirect), so a new verification is sent to the new address.
+`AUTH_INVALID_TOKEN` (`status=error` for the redirect), so a new verification is sent to the new address. See
+[Changing the email or the phone](#changing-the-email-or-the-phone) for everything such a change dismisses.
 
 ### Password reset
 
@@ -1113,7 +1114,8 @@ The bot check is every enabled one of reCAPTCHA and Turnstile.
 5. Server validates password complexity, updates hash, sets `logoutAt` (invalidates all sessions)
 
 A reset link works only while the password is the one it was sent for: once the password changed, by another reset
-link or `change-password`, every link sent before fails with `401` `AUTH_INVALID_TOKEN`.
+link or `change-password`, every link sent before fails with `401` `AUTH_INVALID_TOKEN`. So does a link sent to an
+address the user changed since.
 
 ---
 
@@ -1172,13 +1174,51 @@ The security module automatically adds the following fields to the user model. `
 | `passwordHash`  | string? (hidden) | -       | Argon2id password hash (never exposed in API).                      |
 | `verifiedEmail` | boolean          | `false` | Whether the user's email is verified. Reset by an email change.     |
 | `phone`         | string?          | -       | The phone number (E.164), set by the phone verification or the app. |
-| `verifiedPhone` | boolean          | `false` | Whether the phone number is verified.                               |
+| `verifiedPhone` | boolean          | `false` | Whether the phone number is verified. Reset by a phone change.      |
 | `enabled`       | boolean          | `true`  | Whether the account is active.                                      |
 | `logoutAt`      | dateTime?        | -       | Timestamp used to invalidate tokens issued before this time.        |
 
-An update changing the `email` of a user (other than in letter case) through the service of `createAuthService` sets
-`verifiedEmail` to `false`, so the verification of one address never carries over to another one, unless the update
-sets `verifiedEmail` itself (the code of the application, the routes never accept it).
+### Changing the email or the phone
+
+An update changing the `email` (other than in letter case) or the `phone` of a user through the service of
+`createAuthService` (the resource routes, `AuthService.updateAuthUser`, the code of the application) dismisses what
+was proven for, sent to or linked by the previous one, so none of it carries over to the new one:
+
+| Dismissed                                 | `email` change                                                 | `phone` change                              |
+| ----------------------------------------- | -------------------------------------------------------------- | ------------------------------------------- |
+| Verification                              | `verifiedEmail` set to `false`                                 | `verifiedPhone` set to `false`              |
+| Sessions                                  | `logoutAt` set, every access and refresh token is rejected     | Kept                                        |
+| 2FA method                                | `Email` removed                                                | `Sms` removed                               |
+| Trusted devices                           | Forgotten                                                      | Forgotten                                   |
+| Recovery codes                            | Removed with the last 2FA method                               | Removed with the last 2FA method            |
+| OAuth2 provider accounts                  | Unlinked (the wallets are kept, an address never linked them)  | Kept                                        |
+| Verification links and codes              | The email verification links sent to the previous address      | The phone verification codes sent before it |
+| Password reset links                      | The ones sent to the previous address                          | Kept                                        |
+| 2FA challenges                            | The codes emailed to the previous address                      | The codes texted to the previous number     |
+| Exchange tokens (`/auth/exchange-token`)  | The ones issued before the change, i.e. by an OAuth2 callback  | Kept                                        |
+
+A dismissed link, code or token fails with `401` `AUTH_INVALID_TOKEN`. The verification and the logout are written
+with the change itself, unless the update sets `verifiedEmail`, `verifiedPhone` or `logoutAt` on its own (the code of
+the application, the routes never accept them, i.e. the phone verification storing a number it just verified). The
+rest is removed right after the update, by its `afterUpdate` hook, before a configured `afterUpdate` runs. The TOTP
+method, the API keys and the password are kept. A user who signs in only with an OAuth2 provider signs in again with a
+provider account of the new address, which links it.
+
+Only the updates of the service are covered: a write of `service.client`, a raw query or the database itself changes
+the address or the number alone.
+
+`onAuthIdentifierChange` of `@appweaver/data` registers a listener called after the removals, which the update waits
+for, i.e. to tell the previous address about the change:
+
+```ts
+import { onAuthIdentifierChange } from '@appweaver/data';
+
+onAuthIdentifierChange(async ({ authUser, previous, email, phone }) => {
+  if (email) {
+    await notifyEmailChanged(previous.email, authUser.email);
+  }
+});
+```
 
 A model declaring `email` overrides only its `hidden`, `redact` (its values kept out of the audit log), `example`,
 `minLength`, `maxLength` and `pattern` (i.e. the addresses of a company domain), so it stays a required unique address in the email format, the one the sign-in, the

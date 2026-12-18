@@ -319,6 +319,14 @@ describe('account-service', () => {
         'E-mail address verified'
       );
     });
+
+    test('verifies the address the token was sent to in another letter case', async () => {
+      tokenData.email = 'User@Test.com';
+
+      await expect(service.verifyEmailAddress('ott')).resolves.toBe(
+        'E-mail address verified'
+      );
+    });
   });
 
   describe('verifyEmailAddressRedirect', () => {
@@ -388,7 +396,8 @@ describe('account-service', () => {
         {
           authUserId: 1,
           authSource: AuthSource.Password,
-          passwordDigest: makeHash('hash')
+          passwordDigest: makeHash('hash'),
+          email: 'user@test.com'
         },
         accountConfig.RESET_PASSWORD_TOKEN_TTL
       );
@@ -545,6 +554,25 @@ describe('account-service', () => {
         'Password reset successfully'
       );
     });
+
+    test('rejects a token sent to an address the user changed since', async () => {
+      tokenData = {
+        authUserId: 1,
+        authSource: AuthSource.Password,
+        passwordDigest: makeHash('hash'),
+        email: 'previous@test.com'
+      };
+
+      await expect(
+        service.resetPassword('ott', STRONG_PASSWORD)
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(authService.updateAuthUser).not.toHaveBeenCalled();
+
+      tokenData.email = 'user@test.com';
+      await expect(service.resetPassword('ott', STRONG_PASSWORD)).resolves.toBe(
+        'Password reset successfully'
+      );
+    });
   });
 
   describe('sendPhoneVerification', () => {
@@ -570,6 +598,7 @@ describe('account-service', () => {
         {
           authUserId: 1,
           phone: '+385911234567',
+          currentPhone: null,
           codeHash: makeHash(code),
           attempts: 0
         },
@@ -689,6 +718,43 @@ describe('account-service', () => {
       await expect(
         service.verifyPhone(authUser({ id: 2 }), 'challenge', '123456')
       ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+    });
+
+    test('rejects a code sent before the phone number of the user changed', async () => {
+      tokenData.currentPhone = '+385910000000';
+
+      await expect(
+        service.verifyPhone(
+          authUser({ phone: '+385919999999' }),
+          'challenge',
+          '123456'
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(authService.updateAuthUser).not.toHaveBeenCalled();
+
+      await expect(
+        service.verifyPhone(
+          authUser({ phone: '+385910000000' }),
+          'challenge',
+          '123456'
+        )
+      ).resolves.toBe('Phone number verified');
+    });
+
+    test('rejects a code sent to a user without a phone number who has one since', async () => {
+      tokenData.currentPhone = null;
+
+      await expect(
+        service.verifyPhone(
+          authUser({ phone: '+385919999999' }),
+          'challenge',
+          '123456'
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+
+      await expect(
+        service.verifyPhone(authUser(), 'challenge', '123456')
+      ).resolves.toBe('Phone number verified');
     });
   });
 });

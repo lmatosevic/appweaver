@@ -13,7 +13,7 @@ import {
 } from '@appweaver/common';
 import { accountConfig } from '../security-config';
 import { AuthService } from '../auth-service';
-import { hashPassword, validatePassword } from '@appweaver/data';
+import { hashPassword, isSameEmail, validatePassword } from '@appweaver/data';
 import { validateRedirectUrl } from '../access-util';
 import { inject, EmailService, SmsService } from '@appweaver/core';
 import { OneTimeTokenData, PhoneVerificationData } from '../../types/http-auth';
@@ -40,6 +40,8 @@ type VerifyEmailData = {
 type ResetPasswordData = OneTimeTokenData & {
   /** The digest of the password hash the token was issued for, so a password changed since then spends it */
   passwordDigest?: string;
+  /** The address the token was sent to, which it resets the password of only while it is still the one of the user */
+  email?: string;
 };
 
 export enum VerificationType {
@@ -281,7 +283,8 @@ export class AccountService {
         {
           authUserId: authUser.id,
           authSource: AuthSource.Password,
-          passwordDigest: makeHash(authUser.passwordHash)
+          passwordDigest: makeHash(authUser.passwordHash),
+          email: authUser.email
         },
         accountConfig.RESET_PASSWORD_TOKEN_TTL
       );
@@ -312,7 +315,8 @@ export class AccountService {
 
   /**
    * Resets the password for a user using a one-time token. The token is spent by any change of the password since it
-   * was sent, i.e. another reset link used or the password changed, so every outstanding link stops working.
+   * was sent, i.e. another reset link used or the password changed, so every outstanding link stops working, and by a
+   * change of the email address it was sent to.
    *
    * @param {string} token - The one-time token used for password reset.
    * @param {string} password - The new password to be set for the user.
@@ -329,7 +333,7 @@ export class AccountService {
       });
     }
 
-    const { authUserId, passwordDigest } =
+    const { authUserId, passwordDigest, email } =
       await this._securityStore.useOneTimeToken<ResetPasswordData>(
         token,
         OneTimeTokenPurpose.PasswordReset
@@ -347,6 +351,14 @@ export class AccountService {
       throw new AccountError(
         ErrorCode.AccountPasswordNotSet,
         'Auth user does not have already set password'
+      );
+    }
+
+    // The link proves the address it was sent to, never the one the user changed to since
+    if (!sentTo(authUser, email)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The email address changed since the reset was requested'
       );
     }
 
@@ -426,6 +438,7 @@ export class AccountService {
         {
           authUserId: authUser.id,
           phone,
+          currentPhone: authUser.phone ?? null,
           codeHash: makeHash(code),
           attempts: 0
         },
@@ -452,7 +465,8 @@ export class AccountService {
   /**
    * Verifies the code sent by {@link sendPhoneVerification}, setting the phone number as the verified one of the user.
    * A changed number removes the SMS 2FA method of the user, enabled again for the new number. A wrong code counts
-   * against the `security.account.twoFactor.maxAttempts` of the challenge.
+   * against the `security.account.twoFactor.maxAttempts` of the challenge, and a change of the phone number of the
+   * user since the code was sent revokes it.
    *
    * @param {AuthUser} authUser - The user verifying the phone number.
    * @param {string} challengeId - The id of the challenge.
@@ -471,8 +485,12 @@ export class AccountService {
       await this._securityStore.useOneTimeToken<PhoneVerificationData>(
         challengeId,
         OneTimeTokenPurpose.PhoneVerification,
-        codeChallengeValidator(authUser.id, (data) =>
-          matchesCodeHash(data.codeHash, code)
+        codeChallengeValidator(
+          authUser.id,
+          (data) => matchesCodeHash(data.codeHash, code),
+          (data) =>
+            data.currentPhone !== undefined &&
+            data.currentPhone !== (authUser.phone ?? null)
         )
       );
 
@@ -492,9 +510,9 @@ export class AccountService {
 }
 
 /**
- * Whether the address of a user is still the one an email verification token was sent to. A token issued without the
- * address, before it was recorded, verifies the current one.
+ * Whether the address of a user is still the one a token was sent to, letter case aside. A token issued without the
+ * address, before it was recorded, stands for the current one.
  */
 function sentTo(authUser: AuthUser, email?: string): boolean {
-  return email === undefined || email === authUser.email;
+  return email === undefined || isSameEmail(email, authUser.email);
 }

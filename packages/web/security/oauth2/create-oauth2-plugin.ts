@@ -300,7 +300,8 @@ export function createOAuth2Plugin(
           scope:
             (token as { scope?: string }).scope ?? oAuth2Config.scope.join(' '),
           passwordRequired,
-          emailVerified: userInfo.emailVerified === true
+          emailVerified: userInfo.emailVerified === true,
+          email: authUser.email
         },
         securityConfig.EXCHANGE_TOKEN_TTL
       );

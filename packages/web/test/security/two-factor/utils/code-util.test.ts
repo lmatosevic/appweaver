@@ -90,6 +90,34 @@ describe('codeChallengeValidator', () => {
       details: { maxAttempts: 2 }
     });
   });
+
+  test('should revoke a stale challenge whatever the code', () => {
+    const validateFresh = codeChallengeValidator<any>(
+      1,
+      (data) => data.ok,
+      (data) => data.stale
+    );
+
+    const result = validateFresh({ authUserId: 1, ok: true, stale: true });
+
+    expect(result.valid).toBe(false);
+    expect(result.revoke).toBe(true);
+    expect(result.data).toBeUndefined();
+    expect(result.error).toMatchObject({ code: ErrorCode.AuthInvalidToken });
+    expect(validateFresh({ authUserId: 1, ok: true, stale: false }).valid).toBe(
+      true
+    );
+  });
+
+  test('should keep the stale challenge of another user', () => {
+    const result = codeChallengeValidator<any>(
+      1,
+      () => true,
+      () => true
+    )({ authUserId: 2 });
+
+    expect(result.revoke).toBeUndefined();
+  });
 });
 
 describe('maskEmail', () => {

@@ -236,7 +236,8 @@ export class TwoFactorService {
           purpose,
           authSource: options.authSource ?? AuthSource.Password,
           codeHash: code ? makeHash(code) : undefined,
-          attempts: 0
+          attempts: 0,
+          destination: codeDestination(authUser, method)
         },
         expiresIn
       );
@@ -261,7 +262,8 @@ export class TwoFactorService {
   /**
    * Verifies the code of a 2FA challenge of the user, issuing the one-time token of its purpose. A wrong code counts
    * against the `maxAttempts` of the challenge. A recovery code is used up, and the user is emailed about it unless
-   * `recoveryCodes.notifyOnUse` is off.
+   * `recoveryCodes.notifyOnUse` is off. A code sent to an email address or a phone number the user changed since is
+   * revoked.
    *
    * @param {AuthUser} authUser - The user the challenge was sent to.
    * @param {string} challengeId - The id of the challenge.
@@ -292,19 +294,28 @@ export class TwoFactorService {
       await this._securityStore.useOneTimeToken<TwoFactorChallengeData>(
         challengeId,
         OneTimeTokenPurpose.TwoFactorVerification,
-        codeChallengeValidator(authUser.id, (challenge) => {
-          if (challenge.method === RECOVERY) {
-            return recoveryCodeId !== null;
-          }
-          if (
-            (challenge.method as TwoFactorMethodType) !==
-            TwoFactorMethodType.Totp
-          ) {
-            return matchesCodeHash(challenge.codeHash, code);
-          }
-          totp.step = totpMethod ? this.verifyTotpCode(totpMethod, code) : null;
-          return totp.step !== null;
-        })
+        codeChallengeValidator(
+          authUser.id,
+          (challenge) => {
+            if (challenge.method === RECOVERY) {
+              return recoveryCodeId !== null;
+            }
+            if (
+              (challenge.method as TwoFactorMethodType) !==
+              TwoFactorMethodType.Totp
+            ) {
+              return matchesCodeHash(challenge.codeHash, code);
+            }
+            totp.step = totpMethod
+              ? this.verifyTotpCode(totpMethod, code)
+              : null;
+            return totp.step !== null;
+          },
+          (challenge) =>
+            challenge.destination !== undefined &&
+            challenge.destination !==
+              codeDestination(authUser, challenge.method)
+        )
       );
 
     if (totp.step !== null && totpMethod) {
@@ -322,6 +333,7 @@ export class TwoFactorService {
         {
           authUserId: authUser.id,
           authSource: data.authSource,
+          email: authUser.email,
           twoFactorVerified: true,
           ...(rememberDevice && this._trustedDevices.enabled()
             ? { rememberDevice: true }
@@ -1126,4 +1138,18 @@ export class TwoFactorService {
   private authForeignKey(): string {
     return `${uncapitalize(this._authUserService.modelName)}Id`;
   }
+}
+
+/**
+ * Where the code of a challenge is sent: the email address of the user in lowercase, as letter case is no change of
+ * it, their phone number, or nowhere for the code of an authenticator app or a recovery code.
+ */
+function codeDestination(
+  authUser: AuthUser,
+  method: TwoFactorChallengeMethod
+): string | undefined {
+  if (method === 'Email') {
+    return authUser.email.toLowerCase();
+  }
+  return method === 'Sms' ? (authUser.phone ?? undefined) : undefined;
 }

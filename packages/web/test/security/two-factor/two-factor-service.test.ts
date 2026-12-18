@@ -325,7 +325,8 @@ describe('two-factor-service', () => {
         purpose: OneTimeTokenPurpose.Authentication,
         authSource: AuthSource.Password,
         codeHash: makeHash(code),
-        attempts: 0
+        attempts: 0,
+        destination: 'user@test.com'
       });
       expect(challenge).toEqual({
         challengeId: 'token-1',
@@ -505,9 +506,57 @@ describe('two-factor-service', () => {
         data: {
           authUserId: 1,
           authSource: AuthSource.OAuth2Github,
+          email: 'user@test.com',
           twoFactorVerified: true
         }
       });
+    });
+
+    test('revokes a code emailed to an address the user changed since', async () => {
+      addRow({ type: 'Email', confirmedAt: new Date() });
+      await service.sendChallenge(currentUser());
+      const code = sendEmail.mock.calls[0][0].text.match(/\n\n(\d{6})\n\n/)[1];
+
+      await expect(
+        service.verifyChallenge(
+          currentUser({ email: 'changed@test.com' }),
+          'token-1',
+          code
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(tokens.has('token-1')).toBe(false);
+    });
+
+    test('accepts a code emailed to the address in another letter case', async () => {
+      addRow({ type: 'Email', confirmedAt: new Date() });
+      await service.sendChallenge(currentUser());
+      const code = sendEmail.mock.calls[0][0].text.match(/\n\n(\d{6})\n\n/)[1];
+
+      await expect(
+        service.verifyChallenge(
+          currentUser({ email: 'User@Test.com' }),
+          'token-1',
+          code
+        )
+      ).resolves.toMatchObject({ token: 'token-2' });
+    });
+
+    test('revokes a code texted to a number the user changed since', async () => {
+      addRow({ type: 'Sms', confirmedAt: new Date() });
+      await service.sendChallenge(
+        currentUser({ phone: '+385911234567', verifiedPhone: true })
+      );
+      const code = sendSms.mock.calls[0][0].text.match(/^(\d{6}) /)[1];
+      expect(lastChallenge().destination).toBe('+385911234567');
+
+      await expect(
+        service.verifyChallenge(
+          currentUser({ phone: '+385910000000', verifiedPhone: true }),
+          'token-1',
+          code
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(tokens.has('token-1')).toBe(false);
     });
 
     test('counts the wrong codes and revokes the challenge on the last one', async () => {
