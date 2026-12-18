@@ -82,6 +82,24 @@ export default createModel({
     supersededAt: {
       type: 'dateTime',
       required: false
+    },
+    // The processing of a file stored as uploaded and processed in the
+    // background, unset for a file processed in its upload or not at all
+    processingStatus: {
+      type: 'enum',
+      values: ['pending', 'processing', 'ready', 'failed'],
+      required: false
+    },
+    processingError: {
+      type: 'string',
+      maxLength: 1023,
+      required: false
+    },
+    processingAttempts: {
+      type: 'int',
+      minimum: 0,
+      default: 0,
+      hidden: true
     }
   },
   virtual: {
@@ -96,5 +114,10 @@ export default createModel({
     }
   },
   // Leads with the exact match columns, so the prefix also serves lookups
-  index: [['resourceName', 'resourceId', 'resourceField'], ['lineageId']]
+  index: [
+    ['resourceName', 'resourceId', 'resourceField'],
+    ['lineageId'],
+    // The files the recovery of the background processing looks for
+    ['processingStatus', 'updatedAt']
+  ]
 });

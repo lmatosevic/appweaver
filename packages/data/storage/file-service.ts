@@ -44,6 +44,7 @@ import {
   parseRange,
   sizeInBytes
 } from '../utils/file-util';
+import { FileProcessingService } from './file-processing-service';
 import { fileVersionsConfig } from './file-versions-config';
 import { liveRecordFilter } from '../utils/model-util';
 import { File } from '../types/generated';
@@ -61,6 +62,7 @@ import {
 } from '@appweaver/core/internal';
 
 import { peekStream, resolveContentType } from './utils/content-type-util';
+import { selectFileProcessor } from './utils/file-processor-util';
 
 const logger = createLogger('storage');
 
@@ -109,6 +111,8 @@ export class FileService {
   private readonly _imageProcessor = inject(ImageProcessor, false);
   /** @internal */
   private readonly _audioProcessor = inject(AudioProcessor, false);
+  /** @internal */
+  private readonly _processing = inject(FileProcessingService, false);
   /** @internal The last upload to each file field with a `maxCount`, by resource. */
   private readonly _limitedUploads = new Map<string, Promise<unknown>>();
   /**
@@ -258,7 +262,7 @@ export class FileService {
     resource: Resource,
     client: ResourceClient
   ): Promise<File[]> {
-    const current = await this.authorizeRead(fileName);
+    const current = await this.authorizeRead(fileName, undefined, false);
     this.assertOwnedBy(current, resource, client, 'read');
     const versioning = this.requireVersioning(current);
 
@@ -733,11 +737,33 @@ export class FileService {
   }
 
   /**
-   * Finds a file, or a version of it, checking that the current user may read it.
+   * Finds a file, or a version of it, checking that the current user may read it, and its content unless `content` is
+   * `false`: a file waiting for its processing in the background is not served as it was uploaded.
    *
    * @internal
    */
   private async authorizeRead(
+    fileName: string,
+    version?: number,
+    content: boolean = true
+  ): Promise<File> {
+    const file = await this.authorizeAccess(fileName, version);
+
+    if (content && file.processingStatus && file.processingStatus !== 'ready') {
+      throw new FileError(
+        ErrorCode.FileNotReady,
+        file.processingStatus === 'failed'
+          ? 'The processing of the file failed'
+          : 'The file is being processed',
+        { fileName, processingStatus: file.processingStatus }
+      );
+    }
+
+    return file;
+  }
+
+  /** @internal */
+  private async authorizeAccess(
     fileName: string,
     version?: number
   ): Promise<File> {
@@ -1000,23 +1026,20 @@ export class FileService {
       );
     }
 
-    let fileStream: Readable = data.stream;
-    if (this._imageProcessor?.supports(data.mimeType)) {
-      fileStream = this._imageProcessor.process(
-        data.stream,
-        data.mimeType,
-        fileConfig.image
-      );
-    } else if (
-      fileConfig.audio &&
-      this._audioProcessor?.supports(data.mimeType)
-    ) {
-      // Only for a field transcoding its audio, since encoding it again loses quality
-      fileStream = this._audioProcessor.process(
-        data.stream,
-        data.mimeType,
-        fileConfig.audio
-      );
+    const processor = selectFileProcessor(
+      data.mimeType,
+      fileConfig,
+      this._imageProcessor,
+      this._audioProcessor
+    );
+    // In the background the file is stored as uploaded, for a job to process
+    const deferred =
+      processor?.mode === 'background' &&
+      (this._processing?.canDefer() ?? false);
+    const fileStream =
+      processor && !deferred ? processor.process(data.stream) : data.stream;
+    if (deferred) {
+      createFile.processingStatus = 'pending';
     }
 
     // Tee the stream so the checksum and the stored size are calculated over the
@@ -1126,6 +1149,11 @@ export class FileService {
       file.url = buildFileUrl(file);
 
       logger.debug({ file }, 'File saved');
+
+      if (deferred) {
+        // Once the row of the file is committed, so the job finds it
+        afterCommit(() => this._processing!.enqueue(file));
+      }
 
       return file;
     } catch (e) {

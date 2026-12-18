@@ -47,3 +47,13 @@ export const WatchlistEntryStatus = {
 } as const
 
 export type WatchlistEntryStatus = (typeof WatchlistEntryStatus)[keyof typeof WatchlistEntryStatus]
+
+
+export const FileProcessingStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  ready: 'ready',
+  failed: 'failed'
+} as const
+
+export type FileProcessingStatus = (typeof FileProcessingStatus)[keyof typeof FileProcessingStatus]

@@ -2176,6 +2176,9 @@ export const FileScalarFieldEnum = {
   version: 'version',
   lineageId: 'lineageId',
   supersededAt: 'supersededAt',
+  processingStatus: 'processingStatus',
+  processingError: 'processingError',
+  processingAttempts: 'processingAttempts',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -2314,6 +2317,13 @@ export type EnumTwoFactorMethodTypeFieldRefInput<$PrismaModel> = FieldRefInputTy
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
+    
+
+
+/**
+ * Reference to a field of type 'FileProcessingStatus'
+ */
+export type EnumFileProcessingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FileProcessingStatus'>
     
 
 /**

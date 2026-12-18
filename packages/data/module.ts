@@ -26,6 +26,7 @@ import {
 } from './security/auth-config';
 import { spatialConfig } from './spatial/spatial-config';
 import { audioConfig } from './storage/audio-config';
+import { fileProcessingConfig } from './storage/file-processing-config';
 import { fileVersionsConfig } from './storage/file-versions-config';
 import { imageConfig } from './storage/image-config';
 import { databaseSeriesConfig } from './timeseries/database-series-config';
@@ -40,6 +41,7 @@ export default defineModule({
     exportConfig,
     imageConfig,
     audioConfig,
+    fileProcessingConfig,
     fileVersionsConfig,
     passwordConfig,
     apiKeyConfig,
@@ -94,6 +96,10 @@ export default defineModule({
     }
   ],
   services: [
+    {
+      load: () => import('./storage/file-processing-service'),
+      requires: [Database, Storage]
+    },
     {
       load: () => import('./storage/file-service'),
       requires: [Database, Storage]

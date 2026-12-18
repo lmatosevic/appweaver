@@ -275,6 +275,60 @@ cannot be run, so set `AUDIO_PROVIDER=none` in an environment without FFmpeg, i.
 - Without a processor (`AUDIO_PROVIDER=none`, or no `@appweaver/ffmpeg`), the audio is stored as it is uploaded, and
   the application warns at startup naming the file fields whose `audio` options are not applied.
 
+### Background processing
+
+By default a file is processed in its upload, whose response waits for it. With `processing: 'background'` the upload
+stores the file as it is uploaded and answers at once, and a job of the `fileProcessing` queue processes it afterwards.
+It needs a queue (`QUEUE_PROVIDER`, the in-memory one or `@appweaver/bullmq`): without one the files are processed in
+their upload, with a warning.
+
+```ts
+const config = {
+  files: {
+    // This field only
+    cover: {
+      mimeType: 'image/*',
+      image: { maxWidth: 1600, processing: 'background' }
+    },
+    voiceNote: {
+      mimeType: 'audio/*',
+      audio: { bitrate: '64k', processing: 'background' }
+    }
+  }
+};
+```
+
+`IMAGE_PROCESSING=background` and `AUDIO_PROCESSING=background` set it for every field without its own `processing`.
+
+The `File` of the field tells where its processing is:
+
+| Field              | Description                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `processingStatus` | `pending` (stored, waiting for its job), `processing`, `ready`, `failed`, or `null` for a file not processed in the background. |
+| `processingError`  | The error of the last attempt, kept on a `failed` file.                                                                         |
+
+- **Upload**: the response holds the file with `processingStatus: 'pending'` and the size and checksum of the upload.
+  The type, the `maxSize` and the upload check of the field are still applied in the request, the options of `image` and
+  `audio` (a `maxDuration`, a file that is not an image) only by the job.
+- **Processing**: the job replaces the content under the same name, so the URL of the file and its MIME type stay the
+  same, sets its `sizeBytes` and `checksum` to those of the processed content and its status to `ready`. It emits the
+  `update` resource event of `File` (`events.onResourceEvent('File', 'update', ...)`, and the realtime channels of the
+  model) and invalidates the cache of the owning resource.
+- **Serving**: a file that is `pending`, `processing` or `failed` is not served, as it is not resized, transcoded or
+  stripped of its metadata yet: `GET /files/...`, `FileService.stream` and `download` fail with `FILE_NOT_READY` (409,
+  `details.processingStatus`). A client shows a placeholder until the file is `ready`.
+- **Failures**: a file that is not of its type (`FILE_PROCESSING_FAILED`) is marked `failed` at once, any other failure
+  is tried again `STORAGE_PROCESSING_ATTEMPTS` times, with a growing wait. A `failed` file keeps its uploaded content
+  in storage until it is deleted or uploaded again, and `inject(FileProcessingService).retry(file.id)` sends it to the
+  queue again.
+- **Recovery**: the `fileProcessing` [maintenance job](./modules.md#maintenance-jobs) sends the files left `pending`
+  or `processing` for longer than `STORAGE_PROCESSING_STALE_AFTER` to the queue again every 5 minutes, i.e. after a
+  restart lost the jobs of the in-memory queue. A file whose attempts all ended without an outcome is marked `failed`.
+- **Workers**: every instance processes the files, `STORAGE_PROCESSING_CONCURRENCY` at once. With
+  `STORAGE_PROCESSING_WORKER=false` an instance only sends them, for a worker instance sharing its queue
+  (`@appweaver/bullmq`), database and storage to process: an API instance then needs neither FFmpeg nor the CPU of the
+  processing. The processed content is kept in a temporary file (`STORAGE_PROCESSING_TEMP_DIR`) while it is stored.
+
 ### Injecting FileService
 
 ```ts

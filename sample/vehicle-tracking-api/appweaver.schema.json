@@ -110,6 +110,22 @@
             }
           }
         },
+        "audio": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "default": "auto"
+            },
+            "processing": {
+              "enum": [
+                "inline",
+                "background"
+              ],
+              "default": "inline"
+            }
+          }
+        },
         "audit": {
           "type": "object",
           "properties": {
@@ -723,6 +739,13 @@
             "provider": {
               "type": "string",
               "default": "auto"
+            },
+            "processing": {
+              "enum": [
+                "inline",
+                "background"
+              ],
+              "default": "inline"
             }
           }
         },
@@ -2376,6 +2399,43 @@
             "provider": {
               "type": "string",
               "default": "auto"
+            },
+            "processing": {
+              "type": "object",
+              "properties": {
+                "worker": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "concurrency": {
+                  "type": "integer",
+                  "default": 2,
+                  "minimum": 1
+                },
+                "attempts": {
+                  "type": "integer",
+                  "default": 3,
+                  "minimum": 1
+                },
+                "staleAfter": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "15m"
+                },
+                "tempDir": {
+                  "type": "string"
+                }
+              }
             },
             "versions": {
               "type": "object",

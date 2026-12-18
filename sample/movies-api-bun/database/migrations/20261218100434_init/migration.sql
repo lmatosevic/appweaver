@@ -192,6 +192,9 @@ CREATE TABLE "File" (
     "version" INTEGER NOT NULL DEFAULT 1,
     "lineageId" TEXT,
     "supersededAt" DATETIME,
+    "processingStatus" TEXT,
+    "processingError" TEXT,
+    "processingAttempts" INTEGER NOT NULL DEFAULT 0,
     "updatedAt" DATETIME NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdById" INTEGER,
@@ -352,6 +355,9 @@ CREATE INDEX "File_resourceName_resourceId_resourceField_idx" ON "File"("resourc
 
 -- CreateIndex
 CREATE INDEX "File_lineageId_idx" ON "File"("lineageId");
+
+-- CreateIndex
+CREATE INDEX "File_processingStatus_updatedAt_idx" ON "File"("processingStatus", "updatedAt");
 
 -- CreateIndex
 CREATE INDEX "File_createdById_idx" ON "File"("createdById");

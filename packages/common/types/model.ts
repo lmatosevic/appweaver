@@ -259,6 +259,13 @@ export type RelationField = {
 
 export type ImageFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
 
+/**
+ * When the uploads of a file field are processed: `'inline'` in the upload, which answers with the processed file, or
+ * `'background'` by a job of the queue, the upload answering at once with the file as uploaded and its
+ * `processingStatus`.
+ */
+export type FileProcessingMode = 'inline' | 'background';
+
 export type ImageConfig = {
   /** Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF. */
   quality?: number;
@@ -274,6 +281,8 @@ export type ImageConfig = {
    * `'inside'` (default) preserves an aspect ratio within the given dimensions.
    * Other options: `'contain'`, `'cover'`, `'fill'`, `'outside'`. */
   fit?: ImageFit;
+  /** When the images are processed, `'inline'` or `'background'`. Default: the `image.processing` config. */
+  processing?: FileProcessingMode;
 };
 
 export type AudioConfig = {
@@ -290,6 +299,8 @@ export type AudioConfig = {
   maxDuration?: number | string;
   /** Keeps the tags of the upload (title, artist, album), removed by default. A cover image is always removed. */
   keepMetadata?: boolean;
+  /** When the audio is transcoded, `'inline'` or `'background'`. Default: the `audio.processing` config. */
+  processing?: FileProcessingMode;
 };
 
 export type FileField<T = any> = {

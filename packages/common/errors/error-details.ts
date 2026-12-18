@@ -139,6 +139,9 @@ export interface ErrorDetailsMap {
     maxDurationMs?: number;
   };
   [ErrorCode.FileProcessorError]: { processor: string };
+  [ErrorCode.FileNotReady]: FileDetails & {
+    processingStatus: 'pending' | 'processing' | 'failed';
+  };
 
   [ErrorCode.ExportFailed]: ModelDetails;
 

@@ -234,6 +234,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `FILE_REPLACE_TARGET_INVALID`               | 400    | Invalid file to replace                         |
 | `FILE_PROCESSING_FAILED`                    | 422    | File processing failed                          |
 | `FILE_PROCESSOR_ERROR`                      | 500    | File processor error                            |
+| `FILE_NOT_READY`                            | 409    | File not ready                                  |
 | `EXPORT_FAILED`                             | 500    | Export failed                                   |
 | `QUEUE_CLOSED`                              | 503    | Queue closed                                    |
 | `QUEUE_UNAVAILABLE`                         | 503    | Queue unavailable                               |

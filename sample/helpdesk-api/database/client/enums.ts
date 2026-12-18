@@ -56,3 +56,13 @@ export const TwoFactorMethodType = {
 } as const
 
 export type TwoFactorMethodType = (typeof TwoFactorMethodType)[keyof typeof TwoFactorMethodType]
+
+
+export const FileProcessingStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  ready: 'ready',
+  failed: 'failed'
+} as const
+
+export type FileProcessingStatus = (typeof FileProcessingStatus)[keyof typeof FileProcessingStatus]

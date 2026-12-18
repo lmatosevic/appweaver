@@ -346,20 +346,23 @@ model Seeder {
 }
 
 model File {
-  id            Int       @id @default(autoincrement())
-  name          String    @unique @db.NVarChar(1023)
-  originalName  String    @db.NVarChar(255)
-  mimeType      String    @db.NVarChar(127)
-  sizeBytes     Int
-  checksum      String    @db.NVarChar(127)
-  title         String?   @db.NVarChar(511)
-  description   String?   @db.NVarChar(Max)
-  resourceField String?   @db.NVarChar(255)
-  resourceName  String?   @db.NVarChar(255)
-  resourceId    String?   @db.NVarChar(36)
-  version       Int       @default(1)
-  lineageId     String?   @db.NVarChar(36)
-  supersededAt  DateTime?
+  id                 Int       @id @default(autoincrement())
+  name               String    @unique @db.NVarChar(1023)
+  originalName       String    @db.NVarChar(255)
+  mimeType           String    @db.NVarChar(127)
+  sizeBytes          Int
+  checksum           String    @db.NVarChar(127)
+  title              String?   @db.NVarChar(511)
+  description        String?   @db.NVarChar(Max)
+  resourceField      String?   @db.NVarChar(255)
+  resourceName       String?   @db.NVarChar(255)
+  resourceId         String?   @db.NVarChar(36)
+  version            Int       @default(1)
+  lineageId          String?   @db.NVarChar(36)
+  supersededAt       DateTime?
+  processingStatus   String?   @db.NVarChar(10)
+  processingError    String?   @db.NVarChar(1023)
+  processingAttempts Int       @default(0)
 
   /// Related models with file columns
   fileEmployeeDocuments   EmployeeDocument[] @relation("EmployeeDocumentFileFile")
@@ -377,6 +380,7 @@ model File {
 
   @@index([resourceName, resourceId, resourceField])
   @@index([lineageId])
+  @@index([processingStatus, updatedAt])
   @@index([createdById])
   @@index([deletedById])
 }

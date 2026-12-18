@@ -1382,6 +1382,9 @@ export type File = {
   version: number;
   lineageId?: string | null;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
+  processingAttempts: number;
   url: string;
   updatedAt: Date;
   createdAt: Date;
@@ -1401,6 +1404,8 @@ export type FileSingle = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
   url: string;
   updatedAt: Date;
   createdAt: Date;
@@ -1418,6 +1423,8 @@ export type FileMultiple = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
   url: string;
   updatedAt: Date;
   createdAt: Date;
@@ -1434,6 +1441,8 @@ export type FileCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileUpdate = {
@@ -1446,6 +1455,8 @@ export type FileUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileReplace = {
@@ -1458,6 +1469,8 @@ export type FileReplace = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileRelationCreate = {
@@ -1470,6 +1483,8 @@ export type FileRelationCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileRelationUpdate = {
@@ -1483,6 +1498,8 @@ export type FileRelationUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileQuery = QueryFilter<File>;

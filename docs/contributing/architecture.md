@@ -215,7 +215,7 @@ loads the resources of the application, then the `resources` of the modules.
 | `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                     |
 | `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                            |
 | `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                           |
-| `storage/`    | `FileService`, the File model and the image config                                                                                                                                           |
+| `storage/`    | `FileService`, the File model, the image and audio config, and `FileProcessingService`, processing the files of the `processing: 'background'` fields from the `fileProcessing` queue |
 | `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                          |
 | `export/`     | `ExportService` (CSV)                                                                                                                                                                        |
 | `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                               |

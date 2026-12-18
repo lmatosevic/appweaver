@@ -62,6 +62,7 @@ export function createFileAccessSchema(isPublic: boolean): RouteSchema {
         ...(versions
           ? [ErrorCode.FileVersioningDisabled, ErrorCode.FileVersionNotFound]
           : []),
+        ErrorCode.FileNotReady,
         ErrorCode.FileStorageError
       )
     },

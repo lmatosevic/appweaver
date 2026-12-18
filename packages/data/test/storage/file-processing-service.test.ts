@@ -1,0 +1,722 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import {
+  AudioProcessor,
+  configOverrides,
+  ConfigurationError,
+  createLogger,
+  Database,
+  DatabaseError,
+  ErrorCode,
+  Events,
+  FileError,
+  ImageProcessor,
+  Queue,
+  RESOURCE_MODEL_TYPE,
+  RESOURCE_TYPE,
+  Storage
+} from '@appweaver/common';
+import { CacheService, define } from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
+import { prismaError, resetContext } from '@appweaver/testing';
+import {
+  FILE_PROCESSING_QUEUE,
+  FileProcessingService
+} from '../../storage/file-processing-service';
+
+const logger = createLogger('storage');
+
+type Row = Record<string, any>;
+
+/** Matches a row against the equality, `in` and `lt` filters the service uses. */
+function matches(row: Row, where: Row = {}): boolean {
+  return Object.entries(where).every(([key, value]) => {
+    if (value && typeof value === 'object' && !(value instanceof Date)) {
+      if ('in' in value) {
+        return value.in.includes(row[key]);
+      }
+      return 'gt' in value ? row[key] > value.gt : row[key] < value.lt;
+    }
+    return row[key] === value;
+  });
+}
+
+describe('file-processing-service', () => {
+  let rows: Row[];
+  let stored: Map<string, Buffer>;
+  let files: Record<string, jest.Mock>;
+  let storage: Record<string, jest.Mock>;
+  let queue: { sendJob: jest.Mock; addWorker: jest.Mock };
+  let queues: { get: jest.Mock };
+  let cache: { invalidateCache: jest.Mock };
+  let events: { emitResourceEvent: jest.Mock };
+  let image: { supports: jest.Mock; process: jest.Mock };
+  let tempDir: string;
+  let warn: jest.SpyInstance;
+  let service: FileProcessingService;
+
+  const setFiles = (fileFields: Record<string, any>) =>
+    context.resource.models.set('User', {
+      name: 'User',
+      config: { name: 'User', files: fileFields },
+      [RESOURCE_TYPE]: RESOURCE_MODEL_TYPE
+    } as any);
+
+  const addFile = (values: Row = {}): Row => {
+    const row = {
+      id: rows.length + 1,
+      name: `avatar-${rows.length + 1}.png`,
+      mimeType: 'image/png',
+      sizeBytes: 8,
+      checksum: 'uploaded',
+      resourceName: 'User',
+      resourceField: 'avatar',
+      resourceId: '1',
+      processingStatus: 'pending',
+      processingError: null,
+      processingAttempts: 0,
+      updatedAt: new Date(),
+      ...values
+    };
+    rows.push(row);
+    stored.set(row.name, Buffer.from('uploaded'));
+    return row;
+  };
+
+  /** A processor output failing with an error once it is read. */
+  const failing = (error: Error) =>
+    new Readable({
+      read() {
+        this.destroy(error);
+      }
+    });
+
+  beforeEach(() => {
+    resetContext();
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'file-processing-test-'));
+    configOverrides.STORAGE_PROCESSING_TEMP_DIR = tempDir;
+
+    rows = [];
+    stored = new Map();
+    setFiles({ avatar: { image: { processing: 'background', maxWidth: 64 } } });
+
+    files = {
+      findFirst: jest.fn(async ({ where }: any) => {
+        const row = rows.find((candidate) => matches(candidate, where));
+        return row ? { ...row } : null;
+      }),
+      findMany: jest.fn(async ({ where, take }: any) =>
+        rows
+          .filter((candidate) => matches(candidate, where))
+          .slice(0, take)
+          .map((row) => ({ id: row.id, name: row.name }))
+      ),
+      updateMany: jest.fn(async ({ where, data }: any) => {
+        const found = rows.filter((candidate) => matches(candidate, where));
+        for (const row of found) {
+          for (const [key, value] of Object.entries<any>(data)) {
+            row[key] = value?.increment ? row[key] + value.increment : value;
+          }
+          row.updatedAt = data.updatedAt ?? new Date();
+        }
+        return { count: found.length };
+      })
+    };
+    define({ client: () => ({ file: files }) }, Database as any);
+
+    storage = {
+      stream: jest.fn(async (name: string) => {
+        const content = stored.get(name);
+        return content
+          ? { stream: Readable.from([content]), size: content.length }
+          : null;
+      }),
+      store: jest.fn(async (name: string, stream: Readable) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of stream) {
+          chunks.push(chunk);
+        }
+        stored.set(name, Buffer.concat(chunks));
+        return name;
+      }),
+      delete: jest.fn(async (name: string) => stored.delete(name))
+    };
+    define(storage, Storage as any);
+
+    cache = { invalidateCache: jest.fn() };
+    define(cache, CacheService);
+
+    events = { emitResourceEvent: jest.fn() };
+    define(events, Events as any);
+
+    queue = { sendJob: jest.fn().mockResolvedValue({}), addWorker: jest.fn() };
+    queues = { get: jest.fn().mockReturnValue(queue) };
+    define(queues, Queue as any);
+
+    image = {
+      supports: jest.fn((mimeType: string) => mimeType.startsWith('image/')),
+      process: jest.fn(() => Readable.from([Buffer.from('processed image')]))
+    };
+    define(image, ImageProcessor);
+
+    warn = jest.spyOn(logger, 'warn').mockImplementation();
+    jest.spyOn(logger, 'error').mockImplementation();
+
+    service = new FileProcessingService();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    for (const key of Object.keys(configOverrides)) {
+      delete configOverrides[key];
+    }
+    const left = fs.readdirSync(tempDir);
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    if (left.length > 0) {
+      throw new Error(`Temporary files left behind: ${left.join(', ')}`);
+    }
+  });
+
+  afterAll(() => {
+    resetContext();
+  });
+
+  describe('onReady', () => {
+    test('processes the files of the queue when a file field is processed in the background', async () => {
+      const file = addFile();
+
+      service.onReady();
+      service.onReady();
+
+      expect(queues.get).toHaveBeenCalledWith(FILE_PROCESSING_QUEUE);
+      expect(queue.addWorker).toHaveBeenCalledTimes(1);
+      expect(queue.addWorker).toHaveBeenCalledWith(expect.any(Function), {
+        concurrency: 2
+      });
+
+      await queue.addWorker.mock.calls[0][0]({ data: { fileId: file.id } });
+      expect(file.processingStatus).toBe('ready');
+    });
+
+    test('adds no worker without a file field processed in the background', () => {
+      setFiles({ avatar: { image: { maxWidth: 64 } }, voice: { audio: {} } });
+
+      service.onReady();
+
+      expect(queue.addWorker).not.toHaveBeenCalled();
+    });
+
+    test('adds no worker in an instance leaving the files to another one', () => {
+      configOverrides.STORAGE_PROCESSING_WORKER = false;
+
+      service.onReady();
+
+      expect(queue.addWorker).not.toHaveBeenCalled();
+    });
+
+    test('warns once without a queue', () => {
+      resetContext();
+      setFiles({ avatar: { image: { processing: 'background' } } });
+      define({ client: () => ({ file: files }) }, Database as any);
+      define(storage, Storage as any);
+      define(cache, CacheService);
+      service = new FileProcessingService();
+
+      service.onReady();
+
+      expect(service.canDefer()).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('no queue provider');
+    });
+  });
+
+  describe('hasBackgroundFields', () => {
+    test('is true for a field processing its images or audio in the background', () => {
+      expect(service.hasBackgroundFields()).toBe(true);
+
+      setFiles({ voice: { audio: { processing: 'background' } } });
+      expect(service.hasBackgroundFields()).toBe(true);
+    });
+
+    test('is false when every field is processed in its upload', () => {
+      setFiles({ avatar: { image: { processing: 'inline' } }, document: {} });
+      context.resource.models.set('Post', {
+        name: 'Post',
+        config: { name: 'Post' }
+      } as any);
+
+      expect(service.hasBackgroundFields()).toBe(false);
+    });
+
+    test.each(['IMAGE_PROCESSING', 'AUDIO_PROCESSING'])(
+      'is true with %s set to background',
+      (key) => {
+        setFiles({});
+        configOverrides[key] = 'background';
+
+        expect(service.hasBackgroundFields()).toBe(true);
+      }
+    );
+  });
+
+  describe('canDefer', () => {
+    test('is true with a queue', () => {
+      expect(service.canDefer()).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('enqueue', () => {
+    test('sends the file to the queue with its attempts', async () => {
+      configOverrides.STORAGE_PROCESSING_ATTEMPTS = 5;
+
+      await expect(service.enqueue({ id: 7, name: 'a.png' })).resolves.toBe(
+        true
+      );
+
+      expect(queue.sendJob).toHaveBeenCalledWith({ fileId: 7 }, 'process', {
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 5000 }
+      });
+    });
+
+    test('resolves to false when the queue rejects the file', async () => {
+      queue.sendJob.mockRejectedValue(new Error('Queue closed'));
+
+      await expect(service.enqueue({ id: 7, name: 'a.png' })).resolves.toBe(
+        false
+      );
+    });
+  });
+
+  describe('process', () => {
+    test('replaces the content of the file with the processed one', async () => {
+      const file = addFile();
+
+      await service.process(file.id);
+
+      expect(image.process).toHaveBeenCalledWith(
+        expect.anything(),
+        'image/png',
+        { processing: 'background', maxWidth: 64 }
+      );
+      expect(stored.get(file.name)!.toString()).toBe('processed image');
+      expect(storage.store).toHaveBeenCalledWith(file.name, expect.anything(), {
+        contentType: 'image/png',
+        size: 15
+      });
+      expect(file).toMatchObject({
+        processingStatus: 'ready',
+        processingError: null,
+        processingAttempts: 1,
+        sizeBytes: 15
+      });
+      expect(file.checksum).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    test('tells the listeners and the cache of the resource', async () => {
+      const file = addFile();
+
+      await service.process(file.id);
+
+      expect(events.emitResourceEvent).toHaveBeenCalledWith('File', 'update', {
+        current: expect.objectContaining({
+          id: file.id,
+          processingStatus: 'ready',
+          sizeBytes: 15,
+          url: expect.stringContaining(file.name)
+        }),
+        previous: expect.objectContaining({
+          processingStatus: 'processing',
+          sizeBytes: 8
+        })
+      });
+      expect(
+        events.emitResourceEvent.mock.calls[0][2].current
+      ).not.toHaveProperty('processingAttempts');
+      expect(cache.invalidateCache).toHaveBeenCalledWith('User', 'uploadFiles');
+    });
+
+    test('transcodes the audio of a field with an audio config', async () => {
+      const audio = {
+        supports: jest.fn().mockReturnValue(true),
+        process: jest.fn(() => Readable.from([Buffer.from('transcoded')]))
+      };
+      define(audio, AudioProcessor);
+      service = new FileProcessingService();
+      setFiles({ voice: { audio: { bitrate: '64k' } } });
+      const file = addFile({
+        name: 'voice.mp3',
+        mimeType: 'audio/mpeg',
+        resourceField: 'voice'
+      });
+
+      await service.process(file.id);
+
+      expect(audio.process).toHaveBeenCalledWith(
+        expect.anything(),
+        'audio/mpeg',
+        { bitrate: '64k' }
+      );
+      expect(stored.get('voice.mp3')!.toString()).toBe('transcoded');
+      expect(file.processingStatus).toBe('ready');
+    });
+
+    test.each([
+      ['a file that is not pending', { processingStatus: 'ready' }],
+      [
+        'a file another instance is processing',
+        { processingStatus: 'processing' }
+      ],
+      ['a file processed in its upload', { processingStatus: null }]
+    ])('leaves %s as it is', async (_name, values) => {
+      const file = addFile(values);
+
+      await service.process(file.id);
+
+      expect(image.process).not.toHaveBeenCalled();
+      expect(file.processingStatus).toBe(values.processingStatus);
+      expect(file.processingAttempts).toBe(0);
+    });
+
+    test('leaves a deleted file', async () => {
+      await service.process(404);
+
+      expect(storage.stream).not.toHaveBeenCalled();
+    });
+
+    test.each<[string, Row]>([
+      ['a type without a processor', { mimeType: 'application/pdf' }],
+      ['a field that is gone', { resourceField: 'removed' }],
+      ['a file without a resource', { resourceName: null, resourceField: null }]
+    ])('keeps %s as uploaded', async (_name, values) => {
+      const file = addFile(values);
+
+      await service.process(file.id);
+
+      expect(storage.store).not.toHaveBeenCalled();
+      expect(storage.delete).not.toHaveBeenCalled();
+      expect(file).toMatchObject({
+        processingStatus: 'ready',
+        sizeBytes: 8,
+        checksum: 'uploaded'
+      });
+      expect(cache.invalidateCache).toHaveBeenCalledTimes(
+        values.resourceName === null ? 0 : 1
+      );
+    });
+
+    test.each([
+      [
+        'a file that is not of its type',
+        new FileError(ErrorCode.FileProcessingFailed, 'Not an image', {
+          mimeType: 'image/png',
+          reason: 'content'
+        })
+      ],
+      [
+        'a processor that cannot run',
+        new ConfigurationError(ErrorCode.ConfigurationInvalid, 'No FFmpeg')
+      ]
+    ])('fails %s at once', async (_name, error) => {
+      image.process.mockImplementation(() => failing(error));
+      const file = addFile();
+
+      await expect(service.process(file.id)).resolves.toBeUndefined();
+
+      expect(file).toMatchObject({
+        processingStatus: 'failed',
+        processingError: error.message,
+        processingAttempts: 1
+      });
+      expect(stored.get(file.name)!.toString()).toBe('uploaded');
+      expect(events.emitResourceEvent).toHaveBeenCalledWith(
+        'File',
+        'update',
+        expect.objectContaining({
+          current: expect.objectContaining({ processingStatus: 'failed' })
+        })
+      );
+    });
+
+    test('leaves the file pending for another attempt on any other failure', async () => {
+      image.process.mockImplementation(() => failing(new Error('Killed')));
+      const file = addFile();
+
+      await expect(service.process(file.id)).rejects.toThrow('Killed');
+
+      expect(file).toMatchObject({
+        processingStatus: 'pending',
+        processingError: 'Killed',
+        processingAttempts: 1
+      });
+      expect(events.emitResourceEvent).not.toHaveBeenCalled();
+    });
+
+    test('fails the file on its last attempt', async () => {
+      image.process.mockImplementation(() => failing(new Error('Killed')));
+      const file = addFile({ processingAttempts: 2 });
+
+      await expect(service.process(file.id)).resolves.toBeUndefined();
+
+      expect(file).toMatchObject({
+        processingStatus: 'failed',
+        processingError: 'Killed',
+        processingAttempts: 3
+      });
+    });
+
+    test('fails a file whose attempts all ended without an outcome', async () => {
+      const file = addFile({ processingAttempts: 3 });
+
+      await service.process(file.id);
+
+      expect(image.process).not.toHaveBeenCalled();
+      expect(file).toMatchObject({
+        processingStatus: 'failed',
+        processingError: 'The processing of the file did not complete'
+      });
+    });
+
+    test('keeps the error of the file within its length', async () => {
+      // Any value may be thrown, not only an error
+      storage.stream.mockRejectedValue('x'.repeat(2000));
+      const file = addFile({ processingAttempts: 2 });
+
+      await service.process(file.id);
+
+      expect(file.processingError).toHaveLength(1023);
+    });
+
+    test('tries again when the content cannot be read from storage', async () => {
+      const file = addFile();
+      stored.delete(file.name);
+
+      await expect(service.process(file.id)).rejects.toMatchObject({
+        code: ErrorCode.FileStorageError
+      });
+
+      expect(file.processingStatus).toBe('pending');
+    });
+
+    test('tries again when the processed content cannot be stored', async () => {
+      storage.store.mockImplementation(async (_name: string, stream: any) => {
+        stream.destroy();
+        return null;
+      });
+      const file = addFile();
+
+      await expect(service.process(file.id)).rejects.toMatchObject({
+        code: ErrorCode.FileStorageError
+      });
+
+      expect(file.processingStatus).toBe('pending');
+      expect(stored.get(file.name)!.toString()).toBe('uploaded');
+    });
+
+    test('does not write back a file deleted while it was processed', async () => {
+      const file = addFile();
+      image.process.mockImplementation(() => {
+        rows = [];
+        stored.delete(file.name);
+        return Readable.from([Buffer.from('processed image')]);
+      });
+
+      await service.process(file.id);
+
+      expect(storage.store).not.toHaveBeenCalled();
+      expect(storage.delete).not.toHaveBeenCalled();
+      expect(events.emitResourceEvent).not.toHaveBeenCalled();
+    });
+
+    test('removes the content of a file deleted while it was stored', async () => {
+      const file = addFile();
+      const store = storage.store.getMockImplementation()!;
+      storage.store.mockImplementation(async (name: string, stream: any) => {
+        rows = [];
+        return store(name, stream);
+      });
+
+      await service.process(file.id);
+
+      expect(storage.delete).toHaveBeenCalledWith(file.name);
+      expect(stored.has(file.name)).toBe(false);
+    });
+
+    test('keeps the content of a file taken over while it was stored', async () => {
+      const file = addFile();
+      const store = storage.store.getMockImplementation()!;
+      storage.store.mockImplementation(async (name: string, stream: any) => {
+        file.processingStatus = 'pending';
+        return store(name, stream);
+      });
+
+      await service.process(file.id);
+
+      expect(storage.delete).not.toHaveBeenCalled();
+      expect(file.processingStatus).toBe('pending');
+    });
+
+    test('keeps a long processing from looking stale', async () => {
+      configOverrides.STORAGE_PROCESSING_STALE_AFTER = 1000;
+      const file = addFile({ updatedAt: new Date(0) });
+      let beats = 0;
+      image.process.mockImplementation(() =>
+        Readable.from(
+          (async function* () {
+            const claimedAt = file.updatedAt.getTime();
+            while (file.updatedAt.getTime() === claimedAt) {
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            beats++;
+            yield Buffer.from('processed image');
+          })()
+        )
+      );
+
+      await service.process(file.id);
+
+      expect(beats).toBe(1);
+      expect(file.processingStatus).toBe('ready');
+    });
+
+    test('goes on when the file being processed cannot be updated', async () => {
+      configOverrides.STORAGE_PROCESSING_STALE_AFTER = 1000;
+      const file = addFile();
+      const updateMany = files.updateMany.getMockImplementation()!;
+      image.process.mockImplementation(() =>
+        Readable.from(
+          (async function* () {
+            files.updateMany.mockRejectedValueOnce(new Error('Database down'));
+            while (!warn.mock.calls.length) {
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            files.updateMany.mockImplementation(updateMany);
+            yield Buffer.from('processed image');
+          })()
+        )
+      );
+
+      await service.process(file.id);
+
+      expect(warn.mock.calls[0][1]).toBe(
+        'Cannot update the file being processed'
+      );
+      expect(file.processingStatus).toBe('ready');
+    });
+
+    test('wraps the errors of the database', async () => {
+      files.updateMany.mockRejectedValue(prismaError());
+
+      await expect(service.process(1)).rejects.toBeInstanceOf(DatabaseError);
+    });
+  });
+
+  describe('recover', () => {
+    const now = new Date('2026-01-18T12:00:00.000Z');
+    const stale = new Date('2026-01-18T11:40:00.000Z');
+    const fresh = new Date('2026-01-18T11:50:00.000Z');
+
+    test('sends the files left pending or processing to the queue again', async () => {
+      const pending = addFile({ updatedAt: stale });
+      const processing = addFile({
+        processingStatus: 'processing',
+        updatedAt: stale
+      });
+      addFile({ updatedAt: fresh });
+      addFile({ processingStatus: 'processing', updatedAt: fresh });
+      addFile({ processingStatus: 'ready', updatedAt: stale });
+      addFile({ processingStatus: 'failed', updatedAt: stale });
+      addFile({ processingStatus: null, updatedAt: stale });
+
+      await expect(service.recover(now)).resolves.toBe(2);
+
+      expect(queue.sendJob.mock.calls.map(([data]) => data)).toEqual([
+        { fileId: pending.id },
+        { fileId: processing.id }
+      ]);
+      expect(processing.processingStatus).toBe('pending');
+      // Not read again by the next run
+      await expect(service.recover(now)).resolves.toBe(0);
+    });
+
+    test('reads the files in batches', async () => {
+      for (let index = 0; index < 5; index++) {
+        addFile({ updatedAt: stale });
+      }
+
+      await expect(service.recover(now, 2)).resolves.toBe(5);
+
+      expect(files.findMany).toHaveBeenCalledTimes(3);
+    });
+
+    test('does not count a file another instance took, or the queue rejected', async () => {
+      const taken = addFile({ updatedAt: stale });
+      addFile({ updatedAt: stale });
+      files.findMany.mockImplementationOnce(async () => {
+        const found = rows.map((row) => ({ id: row.id, name: row.name }));
+        taken.updatedAt = now;
+        return found;
+      });
+      queue.sendJob.mockRejectedValue(new Error('Queue closed'));
+
+      await expect(service.recover(now)).resolves.toBe(0);
+
+      expect(queue.sendJob).toHaveBeenCalledTimes(1);
+    });
+
+    test('counts back from the current time by default', async () => {
+      addFile({ updatedAt: new Date(Date.now() - 16 * 60_000) });
+      addFile({ updatedAt: new Date(Date.now() - 14 * 60_000) });
+
+      await expect(service.recover()).resolves.toBe(1);
+    });
+  });
+
+  describe('retry', () => {
+    test('sends a failed file to the queue again with all its attempts', async () => {
+      const file = addFile({
+        processingStatus: 'failed',
+        processingError: 'Killed',
+        processingAttempts: 3
+      });
+
+      await expect(service.retry(file.id)).resolves.toBe(true);
+
+      expect(file).toMatchObject({
+        processingStatus: 'pending',
+        processingError: null,
+        processingAttempts: 0
+      });
+      expect(queue.sendJob).toHaveBeenCalledWith(
+        { fileId: file.id },
+        'process',
+        expect.anything()
+      );
+    });
+
+    test('leaves a file that did not fail', async () => {
+      const file = addFile({ processingStatus: 'ready' });
+
+      await expect(service.retry(file.id)).resolves.toBe(false);
+      await expect(service.retry(404)).resolves.toBe(false);
+
+      expect(queue.sendJob).not.toHaveBeenCalled();
+    });
+
+    test('leaves a file another call sent first', async () => {
+      const file = addFile({ processingStatus: 'failed' });
+      files.findFirst.mockImplementationOnce(async () => {
+        const found = { ...file };
+        file.processingStatus = 'pending';
+        return found;
+      });
+
+      await expect(service.retry(file.id)).resolves.toBe(false);
+
+      expect(queue.sendJob).not.toHaveBeenCalled();
+    });
+  });
+});

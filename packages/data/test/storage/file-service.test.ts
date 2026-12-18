@@ -5,6 +5,7 @@ import {
   ConfigurationError,
   Database,
   ErrorCode,
+  ImageProcessor,
   RESOURCE_MODEL_TYPE,
   RESOURCE_TYPE,
   Storage
@@ -16,6 +17,7 @@ import {
   currentAuthUser,
   runAsSystem
 } from '@appweaver/core';
+import { FileProcessingService } from '../../storage/file-processing-service';
 import { FileService } from '../../storage/file-service';
 import { withoutPolicies } from '../../utils/policy-util';
 import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
@@ -425,6 +427,136 @@ describe('file-service', () => {
       });
     });
 
+    describe('background processing', () => {
+      let processor: { supports: jest.Mock; process: jest.Mock };
+      let processing: { canDefer: jest.Mock; enqueue: jest.Mock };
+
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const setImage = (image: Record<string, any>) =>
+        context.resource.models.set(
+          'User',
+          model({ avatar: { mimeType: 'image/*', image } }) as any
+        );
+      const stored = () => {
+        const chunks: Buffer[] = [];
+        storage.store.mockImplementation(async (name: string, stream: any) => {
+          for await (const chunk of stream) {
+            chunks.push(chunk);
+          }
+          return name;
+        });
+        return () => Buffer.concat(chunks);
+      };
+      const save = () =>
+        service.saveBuffer(
+          'avatar',
+          { name: 'avatar.png', mimeType: 'image/png', data: png },
+          resource,
+          client
+        );
+
+      beforeEach(() => {
+        setImage({ maxWidth: 64, processing: 'background' });
+
+        processor = {
+          supports: jest.fn().mockReturnValue(true),
+          process: jest.fn(() => Readable.from([Buffer.from('resized')]))
+        };
+        define(processor, ImageProcessor);
+        processing = {
+          canDefer: jest.fn().mockReturnValue(true),
+          enqueue: jest.fn().mockResolvedValue(true)
+        };
+        define(processing, FileProcessingService);
+        service = new FileService();
+      });
+
+      afterEach(() => {
+        for (const key of Object.keys(configOverrides)) {
+          delete configOverrides[key];
+        }
+      });
+
+      test('stores the file as uploaded and sends it to the queue', async () => {
+        const content = stored();
+
+        const file = await save();
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(content()).toEqual(png);
+        expect(file).toMatchObject({
+          processingStatus: 'pending',
+          sizeBytes: png.length
+        });
+        expect(processing.enqueue).toHaveBeenCalledWith(file);
+      });
+
+      test('processes the file in its upload without a queue', async () => {
+        processing.canDefer.mockReturnValue(false);
+        const content = stored();
+
+        const file = await save();
+
+        expect(content().toString()).toBe('resized');
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+
+      test('processes the file in its upload without the processing service', async () => {
+        resetContext();
+        setImage({ processing: 'background' });
+        define(storage, Storage as any);
+        define({ client: () => dbClient }, Database as any);
+        define({ invalidateCache: jest.fn() }, CacheService);
+        define(processor, ImageProcessor);
+        service = new FileService();
+        const content = stored();
+
+        const file = await save();
+
+        expect(content().toString()).toBe('resized');
+        expect(file.processingStatus).toBeUndefined();
+      });
+
+      test('follows the config for a field without its own mode', async () => {
+        setImage({ maxWidth: 64 });
+        configOverrides.IMAGE_PROCESSING = 'background';
+
+        await expect(save()).resolves.toMatchObject({
+          processingStatus: 'pending'
+        });
+      });
+
+      test('processes the file of an inline field in its upload, whatever the config', async () => {
+        setImage({ processing: 'inline' });
+        configOverrides.IMAGE_PROCESSING = 'background';
+        const content = stored();
+
+        const file = await save();
+
+        expect(content().toString()).toBe('resized');
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.canDefer).not.toHaveBeenCalled();
+      });
+
+      test('stores a file without a processor as uploaded, with no status', async () => {
+        processor.supports.mockReturnValue(false);
+
+        const file = await save();
+
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+
+      test('sends no file the database rejected', async () => {
+        client.update.mockRejectedValue(new Error('Database down'));
+
+        await expect(save()).rejects.toBeDefined();
+
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+    });
+
     describe('upload check', () => {
       const canCreate = jest.fn();
 
@@ -711,6 +843,51 @@ describe('file-service', () => {
         await expect(service.stream(file.name)).rejects.toMatchObject({
           code: ErrorCode.FileForbidden
         });
+      });
+    });
+
+    test.each(['pending', 'processing', 'failed'] as const)(
+      'does not serve a file whose processing is %s',
+      async (processingStatus) => {
+        dbClient.file.findFirst.mockResolvedValue({
+          ...file,
+          processingStatus
+        });
+
+        await expect(service.stream(file.name)).rejects.toMatchObject({
+          code: ErrorCode.FileNotReady,
+          details: { fileName: file.name, processingStatus }
+        });
+        await expect(service.download(file.name)).rejects.toMatchObject({
+          code: ErrorCode.FileNotReady
+        });
+        expect(storage.stream).not.toHaveBeenCalled();
+      }
+    );
+
+    test('serves a file once it is processed', async () => {
+      dbClient.file.findFirst.mockResolvedValue({
+        ...file,
+        processingStatus: 'ready'
+      });
+
+      await expect(service.stream(file.name)).resolves.toMatchObject({
+        mimeType: 'application/pdf'
+      });
+    });
+
+    test('checks the access before the processing of the file', async () => {
+      context.resource.policies.set('User', {
+        modelName: 'User',
+        files: { avatar: { accessType: 'private' } }
+      } as any);
+      dbClient.file.findFirst.mockResolvedValue({
+        ...file,
+        processingStatus: 'pending'
+      });
+
+      await expect(service.stream(file.name)).rejects.toMatchObject({
+        code: ErrorCode.FileForbidden
       });
     });
 
@@ -1428,6 +1605,19 @@ describe('file-service versions', () => {
       await expect(
         service.listVersions(first.name, other, users)
       ).rejects.toMatchObject({ code: ErrorCode.FileForbidden });
+    });
+
+    test('lists the versions of a file still being processed', async () => {
+      await save('avatar', 'first');
+      const second = await save('avatar', 'second');
+      byId(second.id)!.processingStatus = 'pending';
+
+      const versions = await service.listVersions(second.name, resource, users);
+
+      expect(versions.map((file) => file.version)).toEqual([2, 1]);
+      await expect(service.stream(second.name)).rejects.toMatchObject({
+        code: ErrorCode.FileNotReady
+      });
     });
 
     test('fails the lookup of the versions on a database error', async () => {

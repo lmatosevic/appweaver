@@ -255,6 +255,9 @@ export const FileScalarFieldEnum = {
   version: 'version',
   lineageId: 'lineageId',
   supersededAt: 'supersededAt',
+  processingStatus: 'processingStatus',
+  processingError: 'processingError',
+  processingAttempts: 'processingAttempts',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   deletedAt: 'deletedAt'

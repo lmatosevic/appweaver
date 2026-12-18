@@ -47,6 +47,16 @@ export const BlockchainEventStatus = {
 export type BlockchainEventStatus = (typeof BlockchainEventStatus)[keyof typeof BlockchainEventStatus]
 
 
+export const FileProcessingStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  ready: 'ready',
+  failed: 'failed'
+} as const
+
+export type FileProcessingStatus = (typeof FileProcessingStatus)[keyof typeof FileProcessingStatus]
+
+
 export const PaymentStatus = {
   pending: 'pending',
   requiresAction: 'requiresAction',

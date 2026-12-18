@@ -309,6 +309,7 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 500,
     title: 'File processor error'
   },
+  [ErrorCode.FileNotReady]: { status: 409, title: 'File not ready' },
 
   [ErrorCode.ExportFailed]: { status: 500, title: 'Export failed' },
 

@@ -131,6 +131,7 @@ export enum ErrorCode {
   FileReplaceTargetInvalid = 'FILE_REPLACE_TARGET_INVALID',
   FileProcessingFailed = 'FILE_PROCESSING_FAILED',
   FileProcessorError = 'FILE_PROCESSOR_ERROR',
+  FileNotReady = 'FILE_NOT_READY',
 
   // Export
   ExportFailed = 'EXPORT_FAILED',

@@ -24,6 +24,7 @@ export * from './security/helper';
 export * from './seeder';
 export * from './spatial/spatial-service';
 export * from './search/full-text-service';
+export * from './storage/file-processing-service';
 export * from './storage/file-service';
 export * from './timeseries';
 export * from './types/auth';

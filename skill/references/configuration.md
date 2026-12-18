@@ -788,17 +788,32 @@ fail until it is reachable again.
 | `STORAGE_VERSIONS_MAX_COUNT` | integer   | `10`    | The most versions of a file kept, the current one included, `0` for no limit.                                                                                                                                      |
 | `STORAGE_VERSIONS_MAX_AGE`   | duration? | -       | How long a version is kept once replaced, milliseconds or a duration string (`'30d'`), kept until `MAX_COUNT` drops it when unset.                                                                                 |
 
+### File processing (STORAGE_PROCESSING\_\*)
+
+The files of the fields processed in the background (`processing: 'background'` of their `image` or `audio`, or
+`IMAGE_PROCESSING` and `AUDIO_PROCESSING`), see [storage.md](./storage.md#background-processing).
+
+| Property                         | Type     | Default | Description                                                                                                                                                      |
+| -------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_PROCESSING_WORKER`      | boolean  | `true`  | Process the files of the `fileProcessing` queue in this instance, `false` for the instances leaving them to another one, i.e. the API instances beside a worker. |
+| `STORAGE_PROCESSING_CONCURRENCY` | integer  | `2`     | The most files this instance processes in the background at once.                                                                                                |
+| `STORAGE_PROCESSING_ATTEMPTS`    | integer  | `3`     | How many times the processing of a file is tried before it is marked `failed`. A file that is not of its type fails at once.                                     |
+| `STORAGE_PROCESSING_STALE_AFTER` | duration | `'15m'` | How long a file stays `pending` or `processing` before the `fileProcessing` maintenance job sends it to the queue again, i.e. after a restart lost its job.      |
+| `STORAGE_PROCESSING_TEMP_DIR`    | string?  | -       | Directory of the temporary files of the files being processed, the temporary directory of the system when unset.                                                 |
+
 ### Image processing (IMAGE\_\*)
 
-| Property         | Type   | Default  | Description                                                                                                                                                  |
-| ---------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `IMAGE_PROVIDER` | string | `'auto'` | Image processor of the uploads: `auto` (`sharp` with `@appweaver/sharp`, otherwise none, keeping the images as uploaded), `sharp`, `none`, or a module path. |
+| Property           | Type   | Default    | Description                                                                                                                                                                      |
+| ------------------ | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IMAGE_PROVIDER`   | string | `'auto'`   | Image processor of the uploads: `auto` (`sharp` with `@appweaver/sharp`, otherwise none, keeping the images as uploaded), `sharp`, `none`, or a module path.                     |
+| `IMAGE_PROCESSING` | enum   | `'inline'` | When the images are processed: `inline` in the upload, or `background` by a job of the queue, the upload answering at once. The `image.processing` of a file field overrides it. |
 
 ### Audio processing (AUDIO\_\*)
 
-| Property         | Type   | Default  | Description                                                                                                                                                    |
-| ---------------- | ------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AUDIO_PROVIDER` | string | `'auto'` | Audio processor of the uploads: `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none, keeping the audio as uploaded), `ffmpeg`, `none`, or a module path. |
+| Property           | Type   | Default    | Description                                                                                                                                                                     |
+| ------------------ | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUDIO_PROVIDER`   | string | `'auto'`   | Audio processor of the uploads: `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none, keeping the audio as uploaded), `ffmpeg`, `none`, or a module path.                  |
+| `AUDIO_PROCESSING` | enum   | `'inline'` | When the audio is transcoded: `inline` in the upload, or `background` by a job of the queue, the upload answering at once. The `audio.processing` of a file field overrides it. |
 
 ### FFmpeg (FFMPEG\_\*)
 
