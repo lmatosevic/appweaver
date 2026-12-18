@@ -32,6 +32,8 @@ export type PostAvgAggregateOutputType = {
   authorId: number | null
   categoryId: number | null
   coverImageId: number | null
+  narrationId: number | null
+  videoId: number | null
   createdById: number | null
   deletedById: number | null
 }
@@ -42,6 +44,8 @@ export type PostSumAggregateOutputType = {
   authorId: number | null
   categoryId: number | null
   coverImageId: number | null
+  narrationId: number | null
+  videoId: number | null
   createdById: number | null
   deletedById: number | null
 }
@@ -61,6 +65,8 @@ export type PostMinAggregateOutputType = {
   categoryId: number | null
   pinnedCommentId: string | null
   coverImageId: number | null
+  narrationId: number | null
+  videoId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: number | null
@@ -83,6 +89,8 @@ export type PostMaxAggregateOutputType = {
   categoryId: number | null
   pinnedCommentId: string | null
   coverImageId: number | null
+  narrationId: number | null
+  videoId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: number | null
@@ -106,6 +114,8 @@ export type PostCountAggregateOutputType = {
   categoryId: number
   pinnedCommentId: number
   coverImageId: number
+  narrationId: number
+  videoId: number
   updatedAt: number
   createdAt: number
   createdById: number
@@ -121,6 +131,8 @@ export type PostAvgAggregateInputType = {
   authorId?: true
   categoryId?: true
   coverImageId?: true
+  narrationId?: true
+  videoId?: true
   createdById?: true
   deletedById?: true
 }
@@ -131,6 +143,8 @@ export type PostSumAggregateInputType = {
   authorId?: true
   categoryId?: true
   coverImageId?: true
+  narrationId?: true
+  videoId?: true
   createdById?: true
   deletedById?: true
 }
@@ -150,6 +164,8 @@ export type PostMinAggregateInputType = {
   categoryId?: true
   pinnedCommentId?: true
   coverImageId?: true
+  narrationId?: true
+  videoId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -172,6 +188,8 @@ export type PostMaxAggregateInputType = {
   categoryId?: true
   pinnedCommentId?: true
   coverImageId?: true
+  narrationId?: true
+  videoId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -195,6 +213,8 @@ export type PostCountAggregateInputType = {
   categoryId?: true
   pinnedCommentId?: true
   coverImageId?: true
+  narrationId?: true
+  videoId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -305,6 +325,8 @@ export type PostGroupByOutputType = {
   categoryId: number | null
   pinnedCommentId: string | null
   coverImageId: number | null
+  narrationId: number | null
+  videoId: number | null
   updatedAt: Date
   createdAt: Date
   createdById: number | null
@@ -351,6 +373,8 @@ export type PostWhereInput = {
   categoryId?: Prisma.IntNullableFilter<"Post"> | number | null
   pinnedCommentId?: Prisma.StringNullableFilter<"Post"> | string | null
   coverImageId?: Prisma.IntNullableFilter<"Post"> | number | null
+  narrationId?: Prisma.IntNullableFilter<"Post"> | number | null
+  videoId?: Prisma.IntNullableFilter<"Post"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Post"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Post"> | Date | string
   createdById?: Prisma.IntNullableFilter<"Post"> | number | null
@@ -363,6 +387,8 @@ export type PostWhereInput = {
   pinnedComment?: Prisma.XOR<Prisma.CommentNullableScalarRelationFilter, Prisma.CommentWhereInput> | null
   coverImage?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   galleryImages?: Prisma.FileListRelationFilter
+  narration?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
+  video?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }
@@ -383,6 +409,8 @@ export type PostOrderByWithRelationInput = {
   categoryId?: Prisma.SortOrderInput | Prisma.SortOrder
   pinnedCommentId?: Prisma.SortOrderInput | Prisma.SortOrder
   coverImageId?: Prisma.SortOrderInput | Prisma.SortOrder
+  narrationId?: Prisma.SortOrderInput | Prisma.SortOrder
+  videoId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -395,6 +423,8 @@ export type PostOrderByWithRelationInput = {
   pinnedComment?: Prisma.CommentOrderByWithRelationInput
   coverImage?: Prisma.FileOrderByWithRelationInput
   galleryImages?: Prisma.FileOrderByRelationAggregateInput
+  narration?: Prisma.FileOrderByWithRelationInput
+  video?: Prisma.FileOrderByWithRelationInput
   createdBy?: Prisma.UserOrderByWithRelationInput
   deletedBy?: Prisma.UserOrderByWithRelationInput
 }
@@ -405,6 +435,8 @@ export type PostWhereUniqueInput = Prisma.AtLeast<{
   slug?: string
   pinnedCommentId?: string
   coverImageId?: number
+  narrationId?: number
+  videoId?: number
   AND?: Prisma.PostWhereInput | Prisma.PostWhereInput[]
   OR?: Prisma.PostWhereInput[]
   NOT?: Prisma.PostWhereInput | Prisma.PostWhereInput[]
@@ -430,9 +462,11 @@ export type PostWhereUniqueInput = Prisma.AtLeast<{
   pinnedComment?: Prisma.XOR<Prisma.CommentNullableScalarRelationFilter, Prisma.CommentWhereInput> | null
   coverImage?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   galleryImages?: Prisma.FileListRelationFilter
+  narration?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
+  video?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
-}, "id" | "uid" | "slug" | "pinnedCommentId" | "coverImageId">
+}, "id" | "uid" | "slug" | "pinnedCommentId" | "coverImageId" | "narrationId" | "videoId">
 
 export type PostOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -450,6 +484,8 @@ export type PostOrderByWithAggregationInput = {
   categoryId?: Prisma.SortOrderInput | Prisma.SortOrder
   pinnedCommentId?: Prisma.SortOrderInput | Prisma.SortOrder
   coverImageId?: Prisma.SortOrderInput | Prisma.SortOrder
+  narrationId?: Prisma.SortOrderInput | Prisma.SortOrder
+  videoId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -481,6 +517,8 @@ export type PostScalarWhereWithAggregatesInput = {
   categoryId?: Prisma.IntNullableWithAggregatesFilter<"Post"> | number | null
   pinnedCommentId?: Prisma.StringNullableWithAggregatesFilter<"Post"> | string | null
   coverImageId?: Prisma.IntNullableWithAggregatesFilter<"Post"> | number | null
+  narrationId?: Prisma.IntNullableWithAggregatesFilter<"Post"> | number | null
+  videoId?: Prisma.IntNullableWithAggregatesFilter<"Post"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Post"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Post"> | Date | string
   createdById?: Prisma.IntNullableWithAggregatesFilter<"Post"> | number | null
@@ -509,6 +547,8 @@ export type PostCreateInput = {
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -529,6 +569,8 @@ export type PostUncheckedCreateInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -560,6 +602,8 @@ export type PostUpdateInput = {
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -580,6 +624,8 @@ export type PostUncheckedUpdateInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -606,6 +652,8 @@ export type PostCreateManyInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -645,6 +693,8 @@ export type PostUncheckedUpdateManyInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -688,6 +738,8 @@ export type PostCountOrderByAggregateInput = {
   categoryId?: Prisma.SortOrder
   pinnedCommentId?: Prisma.SortOrder
   coverImageId?: Prisma.SortOrder
+  narrationId?: Prisma.SortOrder
+  videoId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -701,6 +753,8 @@ export type PostAvgOrderByAggregateInput = {
   authorId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   coverImageId?: Prisma.SortOrder
+  narrationId?: Prisma.SortOrder
+  videoId?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   deletedById?: Prisma.SortOrder
 }
@@ -720,6 +774,8 @@ export type PostMaxOrderByAggregateInput = {
   categoryId?: Prisma.SortOrder
   pinnedCommentId?: Prisma.SortOrder
   coverImageId?: Prisma.SortOrder
+  narrationId?: Prisma.SortOrder
+  videoId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -742,6 +798,8 @@ export type PostMinOrderByAggregateInput = {
   categoryId?: Prisma.SortOrder
   pinnedCommentId?: Prisma.SortOrder
   coverImageId?: Prisma.SortOrder
+  narrationId?: Prisma.SortOrder
+  videoId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -755,6 +813,8 @@ export type PostSumOrderByAggregateInput = {
   authorId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   coverImageId?: Prisma.SortOrder
+  narrationId?: Prisma.SortOrder
+  videoId?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   deletedById?: Prisma.SortOrder
 }
@@ -1028,6 +1088,20 @@ export type PostCreateNestedManyWithoutGalleryImagesInput = {
   connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
 }
 
+export type PostCreateNestedManyWithoutNarrationInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutNarrationInput, Prisma.PostUncheckedCreateWithoutNarrationInput> | Prisma.PostCreateWithoutNarrationInput[] | Prisma.PostUncheckedCreateWithoutNarrationInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutNarrationInput | Prisma.PostCreateOrConnectWithoutNarrationInput[]
+  createMany?: Prisma.PostCreateManyNarrationInputEnvelope
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+}
+
+export type PostCreateNestedManyWithoutVideoInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutVideoInput, Prisma.PostUncheckedCreateWithoutVideoInput> | Prisma.PostCreateWithoutVideoInput[] | Prisma.PostUncheckedCreateWithoutVideoInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutVideoInput | Prisma.PostCreateOrConnectWithoutVideoInput[]
+  createMany?: Prisma.PostCreateManyVideoInputEnvelope
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+}
+
 export type PostUncheckedCreateNestedManyWithoutCoverImageInput = {
   create?: Prisma.XOR<Prisma.PostCreateWithoutCoverImageInput, Prisma.PostUncheckedCreateWithoutCoverImageInput> | Prisma.PostCreateWithoutCoverImageInput[] | Prisma.PostUncheckedCreateWithoutCoverImageInput[]
   connectOrCreate?: Prisma.PostCreateOrConnectWithoutCoverImageInput | Prisma.PostCreateOrConnectWithoutCoverImageInput[]
@@ -1038,6 +1112,20 @@ export type PostUncheckedCreateNestedManyWithoutCoverImageInput = {
 export type PostUncheckedCreateNestedManyWithoutGalleryImagesInput = {
   create?: Prisma.XOR<Prisma.PostCreateWithoutGalleryImagesInput, Prisma.PostUncheckedCreateWithoutGalleryImagesInput> | Prisma.PostCreateWithoutGalleryImagesInput[] | Prisma.PostUncheckedCreateWithoutGalleryImagesInput[]
   connectOrCreate?: Prisma.PostCreateOrConnectWithoutGalleryImagesInput | Prisma.PostCreateOrConnectWithoutGalleryImagesInput[]
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+}
+
+export type PostUncheckedCreateNestedManyWithoutNarrationInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutNarrationInput, Prisma.PostUncheckedCreateWithoutNarrationInput> | Prisma.PostCreateWithoutNarrationInput[] | Prisma.PostUncheckedCreateWithoutNarrationInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutNarrationInput | Prisma.PostCreateOrConnectWithoutNarrationInput[]
+  createMany?: Prisma.PostCreateManyNarrationInputEnvelope
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+}
+
+export type PostUncheckedCreateNestedManyWithoutVideoInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutVideoInput, Prisma.PostUncheckedCreateWithoutVideoInput> | Prisma.PostCreateWithoutVideoInput[] | Prisma.PostUncheckedCreateWithoutVideoInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutVideoInput | Prisma.PostCreateOrConnectWithoutVideoInput[]
+  createMany?: Prisma.PostCreateManyVideoInputEnvelope
   connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
 }
 
@@ -1068,6 +1156,34 @@ export type PostUpdateManyWithoutGalleryImagesNestedInput = {
   deleteMany?: Prisma.PostScalarWhereInput | Prisma.PostScalarWhereInput[]
 }
 
+export type PostUpdateManyWithoutNarrationNestedInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutNarrationInput, Prisma.PostUncheckedCreateWithoutNarrationInput> | Prisma.PostCreateWithoutNarrationInput[] | Prisma.PostUncheckedCreateWithoutNarrationInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutNarrationInput | Prisma.PostCreateOrConnectWithoutNarrationInput[]
+  upsert?: Prisma.PostUpsertWithWhereUniqueWithoutNarrationInput | Prisma.PostUpsertWithWhereUniqueWithoutNarrationInput[]
+  createMany?: Prisma.PostCreateManyNarrationInputEnvelope
+  set?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  disconnect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  delete?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  update?: Prisma.PostUpdateWithWhereUniqueWithoutNarrationInput | Prisma.PostUpdateWithWhereUniqueWithoutNarrationInput[]
+  updateMany?: Prisma.PostUpdateManyWithWhereWithoutNarrationInput | Prisma.PostUpdateManyWithWhereWithoutNarrationInput[]
+  deleteMany?: Prisma.PostScalarWhereInput | Prisma.PostScalarWhereInput[]
+}
+
+export type PostUpdateManyWithoutVideoNestedInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutVideoInput, Prisma.PostUncheckedCreateWithoutVideoInput> | Prisma.PostCreateWithoutVideoInput[] | Prisma.PostUncheckedCreateWithoutVideoInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutVideoInput | Prisma.PostCreateOrConnectWithoutVideoInput[]
+  upsert?: Prisma.PostUpsertWithWhereUniqueWithoutVideoInput | Prisma.PostUpsertWithWhereUniqueWithoutVideoInput[]
+  createMany?: Prisma.PostCreateManyVideoInputEnvelope
+  set?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  disconnect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  delete?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  update?: Prisma.PostUpdateWithWhereUniqueWithoutVideoInput | Prisma.PostUpdateWithWhereUniqueWithoutVideoInput[]
+  updateMany?: Prisma.PostUpdateManyWithWhereWithoutVideoInput | Prisma.PostUpdateManyWithWhereWithoutVideoInput[]
+  deleteMany?: Prisma.PostScalarWhereInput | Prisma.PostScalarWhereInput[]
+}
+
 export type PostUncheckedUpdateManyWithoutCoverImageNestedInput = {
   create?: Prisma.XOR<Prisma.PostCreateWithoutCoverImageInput, Prisma.PostUncheckedCreateWithoutCoverImageInput> | Prisma.PostCreateWithoutCoverImageInput[] | Prisma.PostUncheckedCreateWithoutCoverImageInput[]
   connectOrCreate?: Prisma.PostCreateOrConnectWithoutCoverImageInput | Prisma.PostCreateOrConnectWithoutCoverImageInput[]
@@ -1095,6 +1211,34 @@ export type PostUncheckedUpdateManyWithoutGalleryImagesNestedInput = {
   deleteMany?: Prisma.PostScalarWhereInput | Prisma.PostScalarWhereInput[]
 }
 
+export type PostUncheckedUpdateManyWithoutNarrationNestedInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutNarrationInput, Prisma.PostUncheckedCreateWithoutNarrationInput> | Prisma.PostCreateWithoutNarrationInput[] | Prisma.PostUncheckedCreateWithoutNarrationInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutNarrationInput | Prisma.PostCreateOrConnectWithoutNarrationInput[]
+  upsert?: Prisma.PostUpsertWithWhereUniqueWithoutNarrationInput | Prisma.PostUpsertWithWhereUniqueWithoutNarrationInput[]
+  createMany?: Prisma.PostCreateManyNarrationInputEnvelope
+  set?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  disconnect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  delete?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  update?: Prisma.PostUpdateWithWhereUniqueWithoutNarrationInput | Prisma.PostUpdateWithWhereUniqueWithoutNarrationInput[]
+  updateMany?: Prisma.PostUpdateManyWithWhereWithoutNarrationInput | Prisma.PostUpdateManyWithWhereWithoutNarrationInput[]
+  deleteMany?: Prisma.PostScalarWhereInput | Prisma.PostScalarWhereInput[]
+}
+
+export type PostUncheckedUpdateManyWithoutVideoNestedInput = {
+  create?: Prisma.XOR<Prisma.PostCreateWithoutVideoInput, Prisma.PostUncheckedCreateWithoutVideoInput> | Prisma.PostCreateWithoutVideoInput[] | Prisma.PostUncheckedCreateWithoutVideoInput[]
+  connectOrCreate?: Prisma.PostCreateOrConnectWithoutVideoInput | Prisma.PostCreateOrConnectWithoutVideoInput[]
+  upsert?: Prisma.PostUpsertWithWhereUniqueWithoutVideoInput | Prisma.PostUpsertWithWhereUniqueWithoutVideoInput[]
+  createMany?: Prisma.PostCreateManyVideoInputEnvelope
+  set?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  disconnect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  delete?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  connect?: Prisma.PostWhereUniqueInput | Prisma.PostWhereUniqueInput[]
+  update?: Prisma.PostUpdateWithWhereUniqueWithoutVideoInput | Prisma.PostUpdateWithWhereUniqueWithoutVideoInput[]
+  updateMany?: Prisma.PostUpdateManyWithWhereWithoutVideoInput | Prisma.PostUpdateManyWithWhereWithoutVideoInput[]
+  deleteMany?: Prisma.PostScalarWhereInput | Prisma.PostScalarWhereInput[]
+}
+
 export type PostCreateWithoutCategoryInput = {
   uid?: string
   title: string
@@ -1115,6 +1259,8 @@ export type PostCreateWithoutCategoryInput = {
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -1134,6 +1280,8 @@ export type PostUncheckedCreateWithoutCategoryInput = {
   authorId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1188,6 +1336,8 @@ export type PostScalarWhereInput = {
   categoryId?: Prisma.IntNullableFilter<"Post"> | number | null
   pinnedCommentId?: Prisma.StringNullableFilter<"Post"> | string | null
   coverImageId?: Prisma.IntNullableFilter<"Post"> | number | null
+  narrationId?: Prisma.IntNullableFilter<"Post"> | number | null
+  videoId?: Prisma.IntNullableFilter<"Post"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Post"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Post"> | Date | string
   createdById?: Prisma.IntNullableFilter<"Post"> | number | null
@@ -1215,6 +1365,8 @@ export type PostCreateWithoutCommentsInput = {
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -1235,6 +1387,8 @@ export type PostUncheckedCreateWithoutCommentsInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1269,6 +1423,8 @@ export type PostCreateWithoutPinnedCommentInput = {
   comments?: Prisma.CommentCreateNestedManyWithoutPostInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -1288,6 +1444,8 @@ export type PostUncheckedCreateWithoutPinnedCommentInput = {
   authorId?: number | null
   categoryId?: number | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1334,6 +1492,8 @@ export type PostUpdateWithoutCommentsInput = {
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -1354,6 +1514,8 @@ export type PostUncheckedUpdateWithoutCommentsInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1394,6 +1556,8 @@ export type PostUpdateWithoutPinnedCommentInput = {
   comments?: Prisma.CommentUpdateManyWithoutPostNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -1413,6 +1577,8 @@ export type PostUncheckedUpdateWithoutPinnedCommentInput = {
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1443,6 +1609,8 @@ export type PostCreateWithoutTagsInput = {
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -1463,6 +1631,8 @@ export type PostUncheckedCreateWithoutTagsInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1513,6 +1683,8 @@ export type PostCreateWithoutAuthorInput = {
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -1532,6 +1704,8 @@ export type PostUncheckedCreateWithoutAuthorInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1572,6 +1746,8 @@ export type PostCreateWithoutCreatedByInput = {
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
 
@@ -1591,6 +1767,8 @@ export type PostUncheckedCreateWithoutCreatedByInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -1630,6 +1808,8 @@ export type PostCreateWithoutDeletedByInput = {
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
 }
 
@@ -1649,6 +1829,8 @@ export type PostUncheckedCreateWithoutDeletedByInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1735,6 +1917,8 @@ export type PostCreateWithoutCoverImageInput = {
   comments?: Prisma.CommentCreateNestedManyWithoutPostInput
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -1754,6 +1938,8 @@ export type PostUncheckedCreateWithoutCoverImageInput = {
   authorId?: number | null
   categoryId?: number | null
   pinnedCommentId?: string | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1793,6 +1979,8 @@ export type PostCreateWithoutGalleryImagesInput = {
   comments?: Prisma.CommentCreateNestedManyWithoutPostInput
   pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
   coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
 }
@@ -1813,6 +2001,8 @@ export type PostUncheckedCreateWithoutGalleryImagesInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1825,6 +2015,130 @@ export type PostUncheckedCreateWithoutGalleryImagesInput = {
 export type PostCreateOrConnectWithoutGalleryImagesInput = {
   where: Prisma.PostWhereUniqueInput
   create: Prisma.XOR<Prisma.PostCreateWithoutGalleryImagesInput, Prisma.PostUncheckedCreateWithoutGalleryImagesInput>
+}
+
+export type PostCreateWithoutNarrationInput = {
+  uid?: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: string | null
+  status?: $Enums.PostStatus | null
+  publishedAt?: Date | string | null
+  featured?: boolean
+  viewCount?: number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  author?: Prisma.UserCreateNestedOneWithoutPostsInput
+  category?: Prisma.CategoryCreateNestedOneWithoutPostsInput
+  tags?: Prisma.TagCreateNestedManyWithoutPostsInput
+  comments?: Prisma.CommentCreateNestedManyWithoutPostInput
+  pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
+  coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
+  galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  video?: Prisma.FileCreateNestedOneWithoutVideoPostsInput
+  createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
+  deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
+}
+
+export type PostUncheckedCreateWithoutNarrationInput = {
+  id?: number
+  uid?: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: string | null
+  status?: $Enums.PostStatus | null
+  publishedAt?: Date | string | null
+  featured?: boolean
+  viewCount?: number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: number | null
+  categoryId?: number | null
+  pinnedCommentId?: string | null
+  coverImageId?: number | null
+  videoId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  deletedAt?: Date | string | null
+  deletedById?: number | null
+  tags?: Prisma.TagUncheckedCreateNestedManyWithoutPostsInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutPostInput
+  galleryImages?: Prisma.FileUncheckedCreateNestedManyWithoutGalleryImagesPostsInput
+}
+
+export type PostCreateOrConnectWithoutNarrationInput = {
+  where: Prisma.PostWhereUniqueInput
+  create: Prisma.XOR<Prisma.PostCreateWithoutNarrationInput, Prisma.PostUncheckedCreateWithoutNarrationInput>
+}
+
+export type PostCreateManyNarrationInputEnvelope = {
+  data: Prisma.PostCreateManyNarrationInput | Prisma.PostCreateManyNarrationInput[]
+}
+
+export type PostCreateWithoutVideoInput = {
+  uid?: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: string | null
+  status?: $Enums.PostStatus | null
+  publishedAt?: Date | string | null
+  featured?: boolean
+  viewCount?: number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  author?: Prisma.UserCreateNestedOneWithoutPostsInput
+  category?: Prisma.CategoryCreateNestedOneWithoutPostsInput
+  tags?: Prisma.TagCreateNestedManyWithoutPostsInput
+  comments?: Prisma.CommentCreateNestedManyWithoutPostInput
+  pinnedComment?: Prisma.CommentCreateNestedOneWithoutPinnedInInput
+  coverImage?: Prisma.FileCreateNestedOneWithoutCoverImagePostsInput
+  galleryImages?: Prisma.FileCreateNestedManyWithoutGalleryImagesPostsInput
+  narration?: Prisma.FileCreateNestedOneWithoutNarrationPostsInput
+  createdBy?: Prisma.UserCreateNestedOneWithoutCreatedPostsInput
+  deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedPostsInput
+}
+
+export type PostUncheckedCreateWithoutVideoInput = {
+  id?: number
+  uid?: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: string | null
+  status?: $Enums.PostStatus | null
+  publishedAt?: Date | string | null
+  featured?: boolean
+  viewCount?: number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: number | null
+  categoryId?: number | null
+  pinnedCommentId?: string | null
+  coverImageId?: number | null
+  narrationId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  deletedAt?: Date | string | null
+  deletedById?: number | null
+  tags?: Prisma.TagUncheckedCreateNestedManyWithoutPostsInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutPostInput
+  galleryImages?: Prisma.FileUncheckedCreateNestedManyWithoutGalleryImagesPostsInput
+}
+
+export type PostCreateOrConnectWithoutVideoInput = {
+  where: Prisma.PostWhereUniqueInput
+  create: Prisma.XOR<Prisma.PostCreateWithoutVideoInput, Prisma.PostUncheckedCreateWithoutVideoInput>
+}
+
+export type PostCreateManyVideoInputEnvelope = {
+  data: Prisma.PostCreateManyVideoInput | Prisma.PostCreateManyVideoInput[]
 }
 
 export type PostUpsertWithWhereUniqueWithoutCoverImageInput = {
@@ -1859,6 +2173,38 @@ export type PostUpdateManyWithWhereWithoutGalleryImagesInput = {
   data: Prisma.XOR<Prisma.PostUpdateManyMutationInput, Prisma.PostUncheckedUpdateManyWithoutGalleryImagesInput>
 }
 
+export type PostUpsertWithWhereUniqueWithoutNarrationInput = {
+  where: Prisma.PostWhereUniqueInput
+  update: Prisma.XOR<Prisma.PostUpdateWithoutNarrationInput, Prisma.PostUncheckedUpdateWithoutNarrationInput>
+  create: Prisma.XOR<Prisma.PostCreateWithoutNarrationInput, Prisma.PostUncheckedCreateWithoutNarrationInput>
+}
+
+export type PostUpdateWithWhereUniqueWithoutNarrationInput = {
+  where: Prisma.PostWhereUniqueInput
+  data: Prisma.XOR<Prisma.PostUpdateWithoutNarrationInput, Prisma.PostUncheckedUpdateWithoutNarrationInput>
+}
+
+export type PostUpdateManyWithWhereWithoutNarrationInput = {
+  where: Prisma.PostScalarWhereInput
+  data: Prisma.XOR<Prisma.PostUpdateManyMutationInput, Prisma.PostUncheckedUpdateManyWithoutNarrationInput>
+}
+
+export type PostUpsertWithWhereUniqueWithoutVideoInput = {
+  where: Prisma.PostWhereUniqueInput
+  update: Prisma.XOR<Prisma.PostUpdateWithoutVideoInput, Prisma.PostUncheckedUpdateWithoutVideoInput>
+  create: Prisma.XOR<Prisma.PostCreateWithoutVideoInput, Prisma.PostUncheckedCreateWithoutVideoInput>
+}
+
+export type PostUpdateWithWhereUniqueWithoutVideoInput = {
+  where: Prisma.PostWhereUniqueInput
+  data: Prisma.XOR<Prisma.PostUpdateWithoutVideoInput, Prisma.PostUncheckedUpdateWithoutVideoInput>
+}
+
+export type PostUpdateManyWithWhereWithoutVideoInput = {
+  where: Prisma.PostScalarWhereInput
+  data: Prisma.XOR<Prisma.PostUpdateManyMutationInput, Prisma.PostUncheckedUpdateManyWithoutVideoInput>
+}
+
 export type PostCreateManyCategoryInput = {
   id?: number
   uid?: string
@@ -1874,6 +2220,8 @@ export type PostCreateManyCategoryInput = {
   authorId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -1901,6 +2249,8 @@ export type PostUpdateWithoutCategoryInput = {
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -1920,6 +2270,8 @@ export type PostUncheckedUpdateWithoutCategoryInput = {
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1945,6 +2297,8 @@ export type PostUncheckedUpdateManyWithoutCategoryInput = {
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1972,6 +2326,8 @@ export type PostUpdateWithoutTagsInput = {
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -1992,6 +2348,8 @@ export type PostUncheckedUpdateWithoutTagsInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2017,6 +2375,8 @@ export type PostUncheckedUpdateManyWithoutTagsInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2039,6 +2399,8 @@ export type PostCreateManyAuthorInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -2062,6 +2424,8 @@ export type PostCreateManyCreatedByInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -2084,6 +2448,8 @@ export type PostCreateManyDeletedByInput = {
   categoryId?: number | null
   pinnedCommentId?: string | null
   coverImageId?: number | null
+  narrationId?: number | null
+  videoId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -2110,6 +2476,8 @@ export type PostUpdateWithoutAuthorInput = {
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -2129,6 +2497,8 @@ export type PostUncheckedUpdateWithoutAuthorInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2154,6 +2524,8 @@ export type PostUncheckedUpdateManyWithoutAuthorInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2182,6 +2554,8 @@ export type PostUpdateWithoutCreatedByInput = {
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
 
@@ -2201,6 +2575,8 @@ export type PostUncheckedUpdateWithoutCreatedByInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2226,6 +2602,8 @@ export type PostUncheckedUpdateManyWithoutCreatedByInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2253,6 +2631,8 @@ export type PostUpdateWithoutDeletedByInput = {
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
 }
 
@@ -2272,6 +2652,8 @@ export type PostUncheckedUpdateWithoutDeletedByInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2297,6 +2679,8 @@ export type PostUncheckedUpdateManyWithoutDeletedByInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2318,6 +2702,56 @@ export type PostCreateManyCoverImageInput = {
   authorId?: number | null
   categoryId?: number | null
   pinnedCommentId?: string | null
+  narrationId?: number | null
+  videoId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  deletedAt?: Date | string | null
+  deletedById?: number | null
+}
+
+export type PostCreateManyNarrationInput = {
+  id?: number
+  uid?: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: string | null
+  status?: $Enums.PostStatus | null
+  publishedAt?: Date | string | null
+  featured?: boolean
+  viewCount?: number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: number | null
+  categoryId?: number | null
+  pinnedCommentId?: string | null
+  coverImageId?: number | null
+  videoId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  deletedAt?: Date | string | null
+  deletedById?: number | null
+}
+
+export type PostCreateManyVideoInput = {
+  id?: number
+  uid?: string
+  title: string
+  slug: string
+  excerpt?: string | null
+  content?: string | null
+  status?: $Enums.PostStatus | null
+  publishedAt?: Date | string | null
+  featured?: boolean
+  viewCount?: number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: number | null
+  categoryId?: number | null
+  pinnedCommentId?: string | null
+  coverImageId?: number | null
+  narrationId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: number | null
@@ -2345,6 +2779,8 @@ export type PostUpdateWithoutCoverImageInput = {
   comments?: Prisma.CommentUpdateManyWithoutPostNestedInput
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -2364,6 +2800,8 @@ export type PostUncheckedUpdateWithoutCoverImageInput = {
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2389,6 +2827,8 @@ export type PostUncheckedUpdateManyWithoutCoverImageInput = {
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2416,6 +2856,8 @@ export type PostUpdateWithoutGalleryImagesInput = {
   comments?: Prisma.CommentUpdateManyWithoutPostNestedInput
   pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
   coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
 }
@@ -2436,6 +2878,8 @@ export type PostUncheckedUpdateWithoutGalleryImagesInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2461,6 +2905,162 @@ export type PostUncheckedUpdateManyWithoutGalleryImagesInput = {
   categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+}
+
+export type PostUpdateWithoutNarrationInput = {
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  excerpt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  content?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.NullableEnumPostStatusFieldUpdateOperationsInput | $Enums.PostStatus | null
+  publishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  featured?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  viewCount?: Prisma.IntFieldUpdateOperationsInput | number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  author?: Prisma.UserUpdateOneWithoutPostsNestedInput
+  category?: Prisma.CategoryUpdateOneWithoutPostsNestedInput
+  tags?: Prisma.TagUpdateManyWithoutPostsNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutPostNestedInput
+  pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
+  coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
+  galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  video?: Prisma.FileUpdateOneWithoutVideoPostsNestedInput
+  createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
+  deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
+}
+
+export type PostUncheckedUpdateWithoutNarrationInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  excerpt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  content?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.NullableEnumPostStatusFieldUpdateOperationsInput | $Enums.PostStatus | null
+  publishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  featured?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  viewCount?: Prisma.IntFieldUpdateOperationsInput | number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  tags?: Prisma.TagUncheckedUpdateManyWithoutPostsNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutPostNestedInput
+  galleryImages?: Prisma.FileUncheckedUpdateManyWithoutGalleryImagesPostsNestedInput
+}
+
+export type PostUncheckedUpdateManyWithoutNarrationInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  excerpt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  content?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.NullableEnumPostStatusFieldUpdateOperationsInput | $Enums.PostStatus | null
+  publishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  featured?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  viewCount?: Prisma.IntFieldUpdateOperationsInput | number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  videoId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+}
+
+export type PostUpdateWithoutVideoInput = {
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  excerpt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  content?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.NullableEnumPostStatusFieldUpdateOperationsInput | $Enums.PostStatus | null
+  publishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  featured?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  viewCount?: Prisma.IntFieldUpdateOperationsInput | number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  author?: Prisma.UserUpdateOneWithoutPostsNestedInput
+  category?: Prisma.CategoryUpdateOneWithoutPostsNestedInput
+  tags?: Prisma.TagUpdateManyWithoutPostsNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutPostNestedInput
+  pinnedComment?: Prisma.CommentUpdateOneWithoutPinnedInNestedInput
+  coverImage?: Prisma.FileUpdateOneWithoutCoverImagePostsNestedInput
+  galleryImages?: Prisma.FileUpdateManyWithoutGalleryImagesPostsNestedInput
+  narration?: Prisma.FileUpdateOneWithoutNarrationPostsNestedInput
+  createdBy?: Prisma.UserUpdateOneWithoutCreatedPostsNestedInput
+  deletedBy?: Prisma.UserUpdateOneWithoutDeletedPostsNestedInput
+}
+
+export type PostUncheckedUpdateWithoutVideoInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  excerpt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  content?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.NullableEnumPostStatusFieldUpdateOperationsInput | $Enums.PostStatus | null
+  publishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  featured?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  viewCount?: Prisma.IntFieldUpdateOperationsInput | number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  tags?: Prisma.TagUncheckedUpdateManyWithoutPostsNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutPostNestedInput
+  galleryImages?: Prisma.FileUncheckedUpdateManyWithoutGalleryImagesPostsNestedInput
+}
+
+export type PostUncheckedUpdateManyWithoutVideoInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  uid?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  excerpt?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  content?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.NullableEnumPostStatusFieldUpdateOperationsInput | $Enums.PostStatus | null
+  publishedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  featured?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  viewCount?: Prisma.IntFieldUpdateOperationsInput | number
+  seo?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  categoryId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pinnedCommentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coverImageId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  narrationId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -2533,6 +3133,8 @@ export type PostSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   categoryId?: boolean
   pinnedCommentId?: boolean
   coverImageId?: boolean
+  narrationId?: boolean
+  videoId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -2545,6 +3147,8 @@ export type PostSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   pinnedComment?: boolean | Prisma.Post$pinnedCommentArgs<ExtArgs>
   coverImage?: boolean | Prisma.Post$coverImageArgs<ExtArgs>
   galleryImages?: boolean | Prisma.Post$galleryImagesArgs<ExtArgs>
+  narration?: boolean | Prisma.Post$narrationArgs<ExtArgs>
+  video?: boolean | Prisma.Post$videoArgs<ExtArgs>
   createdBy?: boolean | Prisma.Post$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Post$deletedByArgs<ExtArgs>
   _count?: boolean | Prisma.PostCountOutputTypeDefaultArgs<ExtArgs>
@@ -2566,6 +3170,8 @@ export type PostSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   categoryId?: boolean
   pinnedCommentId?: boolean
   coverImageId?: boolean
+  narrationId?: boolean
+  videoId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -2575,6 +3181,8 @@ export type PostSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   category?: boolean | Prisma.Post$categoryArgs<ExtArgs>
   pinnedComment?: boolean | Prisma.Post$pinnedCommentArgs<ExtArgs>
   coverImage?: boolean | Prisma.Post$coverImageArgs<ExtArgs>
+  narration?: boolean | Prisma.Post$narrationArgs<ExtArgs>
+  video?: boolean | Prisma.Post$videoArgs<ExtArgs>
   createdBy?: boolean | Prisma.Post$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Post$deletedByArgs<ExtArgs>
 }, ExtArgs["result"]["post"]>
@@ -2595,6 +3203,8 @@ export type PostSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   categoryId?: boolean
   pinnedCommentId?: boolean
   coverImageId?: boolean
+  narrationId?: boolean
+  videoId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -2604,6 +3214,8 @@ export type PostSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   category?: boolean | Prisma.Post$categoryArgs<ExtArgs>
   pinnedComment?: boolean | Prisma.Post$pinnedCommentArgs<ExtArgs>
   coverImage?: boolean | Prisma.Post$coverImageArgs<ExtArgs>
+  narration?: boolean | Prisma.Post$narrationArgs<ExtArgs>
+  video?: boolean | Prisma.Post$videoArgs<ExtArgs>
   createdBy?: boolean | Prisma.Post$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Post$deletedByArgs<ExtArgs>
 }, ExtArgs["result"]["post"]>
@@ -2624,6 +3236,8 @@ export type PostSelectScalar = {
   categoryId?: boolean
   pinnedCommentId?: boolean
   coverImageId?: boolean
+  narrationId?: boolean
+  videoId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -2631,7 +3245,7 @@ export type PostSelectScalar = {
   deletedById?: boolean
 }
 
-export type PostOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "uid" | "title" | "slug" | "excerpt" | "content" | "status" | "publishedAt" | "featured" | "viewCount" | "seo" | "authorId" | "categoryId" | "pinnedCommentId" | "coverImageId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["post"]>
+export type PostOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "uid" | "title" | "slug" | "excerpt" | "content" | "status" | "publishedAt" | "featured" | "viewCount" | "seo" | "authorId" | "categoryId" | "pinnedCommentId" | "coverImageId" | "narrationId" | "videoId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["post"]>
 export type PostInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   author?: boolean | Prisma.Post$authorArgs<ExtArgs>
   category?: boolean | Prisma.Post$categoryArgs<ExtArgs>
@@ -2640,6 +3254,8 @@ export type PostInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   pinnedComment?: boolean | Prisma.Post$pinnedCommentArgs<ExtArgs>
   coverImage?: boolean | Prisma.Post$coverImageArgs<ExtArgs>
   galleryImages?: boolean | Prisma.Post$galleryImagesArgs<ExtArgs>
+  narration?: boolean | Prisma.Post$narrationArgs<ExtArgs>
+  video?: boolean | Prisma.Post$videoArgs<ExtArgs>
   createdBy?: boolean | Prisma.Post$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Post$deletedByArgs<ExtArgs>
   _count?: boolean | Prisma.PostCountOutputTypeDefaultArgs<ExtArgs>
@@ -2649,6 +3265,8 @@ export type PostIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   category?: boolean | Prisma.Post$categoryArgs<ExtArgs>
   pinnedComment?: boolean | Prisma.Post$pinnedCommentArgs<ExtArgs>
   coverImage?: boolean | Prisma.Post$coverImageArgs<ExtArgs>
+  narration?: boolean | Prisma.Post$narrationArgs<ExtArgs>
+  video?: boolean | Prisma.Post$videoArgs<ExtArgs>
   createdBy?: boolean | Prisma.Post$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Post$deletedByArgs<ExtArgs>
 }
@@ -2657,6 +3275,8 @@ export type PostIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   category?: boolean | Prisma.Post$categoryArgs<ExtArgs>
   pinnedComment?: boolean | Prisma.Post$pinnedCommentArgs<ExtArgs>
   coverImage?: boolean | Prisma.Post$coverImageArgs<ExtArgs>
+  narration?: boolean | Prisma.Post$narrationArgs<ExtArgs>
+  video?: boolean | Prisma.Post$videoArgs<ExtArgs>
   createdBy?: boolean | Prisma.Post$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Post$deletedByArgs<ExtArgs>
 }
@@ -2677,6 +3297,8 @@ export type $PostPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
      */
     coverImage: Prisma.$FilePayload<ExtArgs> | null
     galleryImages: Prisma.$FilePayload<ExtArgs>[]
+    narration: Prisma.$FilePayload<ExtArgs> | null
+    video: Prisma.$FilePayload<ExtArgs> | null
     createdBy: Prisma.$UserPayload<ExtArgs> | null
     deletedBy: Prisma.$UserPayload<ExtArgs> | null
   }
@@ -2696,6 +3318,8 @@ export type $PostPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     categoryId: number | null
     pinnedCommentId: string | null
     coverImageId: number | null
+    narrationId: number | null
+    videoId: number | null
     /**
      * Audit columns
      */
@@ -3105,6 +3729,8 @@ export interface Prisma__PostClient<T, Null = never, ExtArgs extends runtime.Typ
   pinnedComment<T extends Prisma.Post$pinnedCommentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Post$pinnedCommentArgs<ExtArgs>>): Prisma.Prisma__CommentClient<runtime.Types.Result.GetResult<Prisma.$CommentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   coverImage<T extends Prisma.Post$coverImageArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Post$coverImageArgs<ExtArgs>>): Prisma.Prisma__FileClient<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   galleryImages<T extends Prisma.Post$galleryImagesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Post$galleryImagesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  narration<T extends Prisma.Post$narrationArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Post$narrationArgs<ExtArgs>>): Prisma.Prisma__FileClient<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  video<T extends Prisma.Post$videoArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Post$videoArgs<ExtArgs>>): Prisma.Prisma__FileClient<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.Post$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Post$createdByArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deletedBy<T extends Prisma.Post$deletedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Post$deletedByArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
@@ -3151,6 +3777,8 @@ export interface PostFieldRefs {
   readonly categoryId: Prisma.FieldRef<"Post", 'Int'>
   readonly pinnedCommentId: Prisma.FieldRef<"Post", 'String'>
   readonly coverImageId: Prisma.FieldRef<"Post", 'Int'>
+  readonly narrationId: Prisma.FieldRef<"Post", 'Int'>
+  readonly videoId: Prisma.FieldRef<"Post", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"Post", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Post", 'DateTime'>
   readonly createdById: Prisma.FieldRef<"Post", 'Int'>
@@ -3700,6 +4328,44 @@ export type Post$galleryImagesArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   distinct?: Prisma.FileScalarFieldEnum | Prisma.FileScalarFieldEnum[]
+}
+
+/**
+ * Post.narration
+ */
+export type Post$narrationArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the File
+   */
+  select?: Prisma.FileSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the File
+   */
+  omit?: Prisma.FileOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FileInclude<ExtArgs> | null
+  where?: Prisma.FileWhereInput
+}
+
+/**
+ * Post.video
+ */
+export type Post$videoArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the File
+   */
+  select?: Prisma.FileSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the File
+   */
+  omit?: Prisma.FileOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FileInclude<ExtArgs> | null
+  where?: Prisma.FileWhereInput
 }
 
 /**

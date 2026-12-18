@@ -682,6 +682,57 @@
             }
           }
         },
+        "ffmpeg": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "default": "ffmpeg"
+            },
+            "probePath": {
+              "type": "string",
+              "default": "ffprobe"
+            },
+            "timeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
+              "default": "5m"
+            },
+            "videoTimeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
+              "default": "30m"
+            },
+            "concurrency": {
+              "type": "integer",
+              "default": 2,
+              "minimum": 1
+            },
+            "tempDir": {
+              "type": "string"
+            }
+          }
+        },
         "healthCheck": {
           "type": "object",
           "properties": {

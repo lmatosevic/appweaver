@@ -154,6 +154,8 @@ export const PostScalarFieldEnum = {
   categoryId: 'categoryId',
   pinnedCommentId: 'pinnedCommentId',
   coverImageId: 'coverImageId',
+  narrationId: 'narrationId',
+  videoId: 'videoId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',

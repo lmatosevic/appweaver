@@ -122,6 +122,10 @@ model Post {
   coverImage    File?  @relation("PostCoverImageFile", fields: [coverImageId], references: [id])
   coverImageId  Int?   @unique
   galleryImages File[] @relation("PostGalleryImagesFile")
+  narration     File?  @relation("PostNarrationFile", fields: [narrationId], references: [id])
+  narrationId   Int?   @unique
+  video         File?  @relation("PostVideoFile", fields: [videoId], references: [id])
+  videoId       Int?   @unique
 
   /// Audit columns
   updatedAt   DateTime  @updatedAt
@@ -461,6 +465,8 @@ model File {
   heroImagePages     Page[]    @relation("PageHeroImageFile")
   coverImagePosts    Post[]    @relation("PostCoverImageFile")
   galleryImagesPosts Post[]    @relation("PostGalleryImagesFile")
+  narrationPosts     Post[]    @relation("PostNarrationFile")
+  videoPosts         Post[]    @relation("PostVideoFile")
   avatarUsers        User[]    @relation("UserAvatarFile")
 
   /// Audit columns

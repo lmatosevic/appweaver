@@ -26,6 +26,9 @@ FROM node:24.22.1-alpine AS deploy
 # Run in the production environment unless the container sets NODE_ENV itself
 ENV NODE_ENV=prod
 
+# Install FFmpeg, which transcodes the uploaded audio and videos
+RUN apk add --no-cache ffmpeg
+
 # Create app directory
 WORKDIR /usr/app
 

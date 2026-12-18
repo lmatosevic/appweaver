@@ -71,6 +71,8 @@ CREATE TABLE "Post" (
     "categoryId" INTEGER,
     "pinnedCommentId" TEXT,
     "coverImageId" INTEGER,
+    "narrationId" INTEGER,
+    "videoId" INTEGER,
     "updatedAt" DATETIME NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdById" INTEGER,
@@ -80,6 +82,8 @@ CREATE TABLE "Post" (
     CONSTRAINT "Post_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "Post_pinnedCommentId_fkey" FOREIGN KEY ("pinnedCommentId") REFERENCES "Comment" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "Post_coverImageId_fkey" FOREIGN KEY ("coverImageId") REFERENCES "File" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "Post_narrationId_fkey" FOREIGN KEY ("narrationId") REFERENCES "File" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "Post_videoId_fkey" FOREIGN KEY ("videoId") REFERENCES "File" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "Post_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "Post_deletedById_fkey" FOREIGN KEY ("deletedById") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
@@ -401,6 +405,12 @@ CREATE UNIQUE INDEX "Post_pinnedCommentId_key" ON "Post"("pinnedCommentId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Post_coverImageId_key" ON "Post"("coverImageId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Post_narrationId_key" ON "Post"("narrationId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Post_videoId_key" ON "Post"("videoId");
 
 -- CreateIndex
 CREATE INDEX "Post_status_publishedAt_idx" ON "Post"("status", "publishedAt" DESC);

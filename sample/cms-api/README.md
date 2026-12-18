@@ -16,6 +16,9 @@ scheduled for publishing, static pages for the site menu, and comments open to g
 | Soft delete of posts and comments                                                     | `softDelete` on the post and comment models                                              |
 | File uploads: public cover, gallery and hero images, resized on upload                | post, page, and user models and policies                                                 |
 | File versions: a comment attachment keeps 10, a gallery image 3, the cover none       | `storage.versions` of `appweaver.json`, the post model                                   |
+| Audio transcoded on upload: a post narration as mono speech at an even loudness       | `narration` of [`resources/post/model.ts`](src/resources/post/model.ts)                  |
+| Video transcoded to a 720p MP4 by a job, the file `pending` until it is `ready`       | `video` of [`resources/post/model.ts`](src/resources/post/model.ts)                      |
+| Kept uploads: the recording served beside the narration, the cover and video private  | `keepOriginal` and `exposeOriginal` of the post model                                    |
 | Write restrictions assigning the signed-in author on create                           | [`resources/post/policy.ts`](src/resources/post/policy.ts)                               |
 | Read restrictions: the published posts to the public, their own drafts to the authors | [`resources/post/policy.ts`](src/resources/post/policy.ts)                               |
 | Service hooks: publish date on publishing, self-parent check                          | [`resources/post/service.ts`](src/resources/post/service.ts)                             |
@@ -38,7 +41,10 @@ scheduled for publishing, static pages for the site menu, and comments open to g
 
 ## Getting started
 
-Build the monorepo once from the repository root (`npm install && npm run build`), then in this directory:
+Install [FFmpeg](https://ffmpeg.org/download.html) (`apt install ffmpeg`, `brew install ffmpeg`), which transcodes the
+narration and the video of a post, or start without it with `AUDIO_PROVIDER=none` and `VIDEO_PROVIDER=none` in `.env`,
+storing them as they are uploaded. Build the monorepo once from the repository root (`npm install && npm run build`),
+then in this directory:
 
 ```bash
 cp .env.example .env      # NODE_ENV=dev, for the development configuration
@@ -81,6 +87,15 @@ curl -s localhost:5001/api/posts/<slug>/share -H "authorization: Bearer $TOKEN" 
 # Guests can comment, five times a minute
 curl -s localhost:5001/api/comments -H 'content-type: application/json' \
   -d '{"body":"Great read!","guestName":"Ana","post":1}' | jq '{id, status}'
+
+# The narration of a post is transcoded in its upload, and returns the recording it was made from
+curl -s localhost:5001/api/posts/1/files -H "authorization: Bearer $TOKEN" -F 'narration=@recording.mp3' \
+  | jq '.narration | {url, sizeBytes, originalUrl, originalMimeType, originalSizeBytes}'
+
+# Its video is stored at once and transcoded to a 720p MP4 by a job: "pending", then "ready"
+curl -s localhost:5001/api/posts/1/files -H "authorization: Bearer $TOKEN" -F 'video=@clip.mov' \
+  | jq '.video | {url, mimeType, processingStatus}'
+curl -s localhost:5001/api/posts/1 | jq '.video | {url, mimeType, sizeBytes, processingStatus}'
 ```
 
 ## Connect an AI agent (MCP)

@@ -420,6 +420,8 @@ export type FileWhereInput = {
   heroImagePages?: Prisma.PageListRelationFilter
   coverImagePosts?: Prisma.PostListRelationFilter
   galleryImagesPosts?: Prisma.PostListRelationFilter
+  narrationPosts?: Prisma.PostListRelationFilter
+  videoPosts?: Prisma.PostListRelationFilter
   avatarUsers?: Prisma.UserListRelationFilter
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
@@ -457,6 +459,8 @@ export type FileOrderByWithRelationInput = {
   heroImagePages?: Prisma.PageOrderByRelationAggregateInput
   coverImagePosts?: Prisma.PostOrderByRelationAggregateInput
   galleryImagesPosts?: Prisma.PostOrderByRelationAggregateInput
+  narrationPosts?: Prisma.PostOrderByRelationAggregateInput
+  videoPosts?: Prisma.PostOrderByRelationAggregateInput
   avatarUsers?: Prisma.UserOrderByRelationAggregateInput
   createdBy?: Prisma.UserOrderByWithRelationInput
   deletedBy?: Prisma.UserOrderByWithRelationInput
@@ -497,6 +501,8 @@ export type FileWhereUniqueInput = Prisma.AtLeast<{
   heroImagePages?: Prisma.PageListRelationFilter
   coverImagePosts?: Prisma.PostListRelationFilter
   galleryImagesPosts?: Prisma.PostListRelationFilter
+  narrationPosts?: Prisma.PostListRelationFilter
+  videoPosts?: Prisma.PostListRelationFilter
   avatarUsers?: Prisma.UserListRelationFilter
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
@@ -599,6 +605,8 @@ export type FileCreateInput = {
   heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
@@ -636,6 +644,8 @@ export type FileUncheckedCreateInput = {
   heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
 }
 
@@ -668,6 +678,8 @@ export type FileUpdateInput = {
   heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
@@ -705,6 +717,8 @@ export type FileUncheckedUpdateInput = {
   heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
 }
 
@@ -964,6 +978,18 @@ export type FileCreateNestedManyWithoutGalleryImagesPostsInput = {
   connect?: Prisma.FileWhereUniqueInput | Prisma.FileWhereUniqueInput[]
 }
 
+export type FileCreateNestedOneWithoutNarrationPostsInput = {
+  create?: Prisma.XOR<Prisma.FileCreateWithoutNarrationPostsInput, Prisma.FileUncheckedCreateWithoutNarrationPostsInput>
+  connectOrCreate?: Prisma.FileCreateOrConnectWithoutNarrationPostsInput
+  connect?: Prisma.FileWhereUniqueInput
+}
+
+export type FileCreateNestedOneWithoutVideoPostsInput = {
+  create?: Prisma.XOR<Prisma.FileCreateWithoutVideoPostsInput, Prisma.FileUncheckedCreateWithoutVideoPostsInput>
+  connectOrCreate?: Prisma.FileCreateOrConnectWithoutVideoPostsInput
+  connect?: Prisma.FileWhereUniqueInput
+}
+
 export type FileUncheckedCreateNestedManyWithoutGalleryImagesPostsInput = {
   create?: Prisma.XOR<Prisma.FileCreateWithoutGalleryImagesPostsInput, Prisma.FileUncheckedCreateWithoutGalleryImagesPostsInput> | Prisma.FileCreateWithoutGalleryImagesPostsInput[] | Prisma.FileUncheckedCreateWithoutGalleryImagesPostsInput[]
   connectOrCreate?: Prisma.FileCreateOrConnectWithoutGalleryImagesPostsInput | Prisma.FileCreateOrConnectWithoutGalleryImagesPostsInput[]
@@ -991,6 +1017,26 @@ export type FileUpdateManyWithoutGalleryImagesPostsNestedInput = {
   update?: Prisma.FileUpdateWithWhereUniqueWithoutGalleryImagesPostsInput | Prisma.FileUpdateWithWhereUniqueWithoutGalleryImagesPostsInput[]
   updateMany?: Prisma.FileUpdateManyWithWhereWithoutGalleryImagesPostsInput | Prisma.FileUpdateManyWithWhereWithoutGalleryImagesPostsInput[]
   deleteMany?: Prisma.FileScalarWhereInput | Prisma.FileScalarWhereInput[]
+}
+
+export type FileUpdateOneWithoutNarrationPostsNestedInput = {
+  create?: Prisma.XOR<Prisma.FileCreateWithoutNarrationPostsInput, Prisma.FileUncheckedCreateWithoutNarrationPostsInput>
+  connectOrCreate?: Prisma.FileCreateOrConnectWithoutNarrationPostsInput
+  upsert?: Prisma.FileUpsertWithoutNarrationPostsInput
+  disconnect?: Prisma.FileWhereInput | boolean
+  delete?: Prisma.FileWhereInput | boolean
+  connect?: Prisma.FileWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.FileUpdateToOneWithWhereWithoutNarrationPostsInput, Prisma.FileUpdateWithoutNarrationPostsInput>, Prisma.FileUncheckedUpdateWithoutNarrationPostsInput>
+}
+
+export type FileUpdateOneWithoutVideoPostsNestedInput = {
+  create?: Prisma.XOR<Prisma.FileCreateWithoutVideoPostsInput, Prisma.FileUncheckedCreateWithoutVideoPostsInput>
+  connectOrCreate?: Prisma.FileCreateOrConnectWithoutVideoPostsInput
+  upsert?: Prisma.FileUpsertWithoutVideoPostsInput
+  disconnect?: Prisma.FileWhereInput | boolean
+  delete?: Prisma.FileWhereInput | boolean
+  connect?: Prisma.FileWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.FileUpdateToOneWithWhereWithoutVideoPostsInput, Prisma.FileUpdateWithoutVideoPostsInput>, Prisma.FileUncheckedUpdateWithoutVideoPostsInput>
 }
 
 export type FileUncheckedUpdateManyWithoutGalleryImagesPostsNestedInput = {
@@ -1138,6 +1184,8 @@ export type FileCreateWithoutAttachmentCommentsInput = {
   heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
@@ -1174,6 +1222,8 @@ export type FileUncheckedCreateWithoutAttachmentCommentsInput = {
   heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
 }
 
@@ -1221,6 +1271,8 @@ export type FileUpdateWithoutAttachmentCommentsInput = {
   heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
@@ -1257,6 +1309,8 @@ export type FileUncheckedUpdateWithoutAttachmentCommentsInput = {
   heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
 }
 
@@ -1288,6 +1342,8 @@ export type FileCreateWithoutHeroImagePagesInput = {
   attachmentComments?: Prisma.CommentCreateNestedManyWithoutAttachmentInput
   coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
@@ -1324,6 +1380,8 @@ export type FileUncheckedCreateWithoutHeroImagePagesInput = {
   attachmentComments?: Prisma.CommentUncheckedCreateNestedManyWithoutAttachmentInput
   coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
 }
 
@@ -1371,6 +1429,8 @@ export type FileUpdateWithoutHeroImagePagesInput = {
   attachmentComments?: Prisma.CommentUpdateManyWithoutAttachmentNestedInput
   coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
@@ -1407,6 +1467,8 @@ export type FileUncheckedUpdateWithoutHeroImagePagesInput = {
   attachmentComments?: Prisma.CommentUncheckedUpdateManyWithoutAttachmentNestedInput
   coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
 }
 
@@ -1438,6 +1500,8 @@ export type FileCreateWithoutCoverImagePostsInput = {
   attachmentComments?: Prisma.CommentCreateNestedManyWithoutAttachmentInput
   heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
   galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
@@ -1474,6 +1538,8 @@ export type FileUncheckedCreateWithoutCoverImagePostsInput = {
   attachmentComments?: Prisma.CommentUncheckedCreateNestedManyWithoutAttachmentInput
   heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
   galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
 }
 
@@ -1510,6 +1576,8 @@ export type FileCreateWithoutGalleryImagesPostsInput = {
   attachmentComments?: Prisma.CommentCreateNestedManyWithoutAttachmentInput
   heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
@@ -1546,12 +1614,166 @@ export type FileUncheckedCreateWithoutGalleryImagesPostsInput = {
   attachmentComments?: Prisma.CommentUncheckedCreateNestedManyWithoutAttachmentInput
   heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
 }
 
 export type FileCreateOrConnectWithoutGalleryImagesPostsInput = {
   where: Prisma.FileWhereUniqueInput
   create: Prisma.XOR<Prisma.FileCreateWithoutGalleryImagesPostsInput, Prisma.FileUncheckedCreateWithoutGalleryImagesPostsInput>
+}
+
+export type FileCreateWithoutNarrationPostsInput = {
+  name: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  checksum: string
+  title?: string | null
+  description?: string | null
+  resourceField?: string | null
+  resourceName?: string | null
+  resourceId?: string | null
+  version?: number
+  lineageId?: string | null
+  supersededAt?: Date | string | null
+  processingStatus?: $Enums.FileProcessingStatus | null
+  processingError?: string | null
+  processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
+  originalFileMimeType?: string | null
+  originalFileSizeBytes?: number | null
+  originalFileChecksum?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  attachmentComments?: Prisma.CommentCreateNestedManyWithoutAttachmentInput
+  heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
+  coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
+  galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
+  avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
+  createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
+  deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
+}
+
+export type FileUncheckedCreateWithoutNarrationPostsInput = {
+  id?: number
+  name: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  checksum: string
+  title?: string | null
+  description?: string | null
+  resourceField?: string | null
+  resourceName?: string | null
+  resourceId?: string | null
+  version?: number
+  lineageId?: string | null
+  supersededAt?: Date | string | null
+  processingStatus?: $Enums.FileProcessingStatus | null
+  processingError?: string | null
+  processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
+  originalFileMimeType?: string | null
+  originalFileSizeBytes?: number | null
+  originalFileChecksum?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  deletedAt?: Date | string | null
+  deletedById?: number | null
+  attachmentComments?: Prisma.CommentUncheckedCreateNestedManyWithoutAttachmentInput
+  heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
+  coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
+  galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
+  avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
+}
+
+export type FileCreateOrConnectWithoutNarrationPostsInput = {
+  where: Prisma.FileWhereUniqueInput
+  create: Prisma.XOR<Prisma.FileCreateWithoutNarrationPostsInput, Prisma.FileUncheckedCreateWithoutNarrationPostsInput>
+}
+
+export type FileCreateWithoutVideoPostsInput = {
+  name: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  checksum: string
+  title?: string | null
+  description?: string | null
+  resourceField?: string | null
+  resourceName?: string | null
+  resourceId?: string | null
+  version?: number
+  lineageId?: string | null
+  supersededAt?: Date | string | null
+  processingStatus?: $Enums.FileProcessingStatus | null
+  processingError?: string | null
+  processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
+  originalFileMimeType?: string | null
+  originalFileSizeBytes?: number | null
+  originalFileChecksum?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  attachmentComments?: Prisma.CommentCreateNestedManyWithoutAttachmentInput
+  heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
+  coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
+  galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
+  createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
+  deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
+}
+
+export type FileUncheckedCreateWithoutVideoPostsInput = {
+  id?: number
+  name: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  checksum: string
+  title?: string | null
+  description?: string | null
+  resourceField?: string | null
+  resourceName?: string | null
+  resourceId?: string | null
+  version?: number
+  lineageId?: string | null
+  supersededAt?: Date | string | null
+  processingStatus?: $Enums.FileProcessingStatus | null
+  processingError?: string | null
+  processingAttempts?: number
+  originalFileName?: string | null
+  originalOf?: string | null
+  originalFileMimeType?: string | null
+  originalFileSizeBytes?: number | null
+  originalFileChecksum?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: number | null
+  deletedAt?: Date | string | null
+  deletedById?: number | null
+  attachmentComments?: Prisma.CommentUncheckedCreateNestedManyWithoutAttachmentInput
+  heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
+  coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
+  galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
+}
+
+export type FileCreateOrConnectWithoutVideoPostsInput = {
+  where: Prisma.FileWhereUniqueInput
+  create: Prisma.XOR<Prisma.FileCreateWithoutVideoPostsInput, Prisma.FileUncheckedCreateWithoutVideoPostsInput>
 }
 
 export type FileUpsertWithoutCoverImagePostsInput = {
@@ -1593,6 +1815,8 @@ export type FileUpdateWithoutCoverImagePostsInput = {
   attachmentComments?: Prisma.CommentUpdateManyWithoutAttachmentNestedInput
   heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
   galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
@@ -1629,6 +1853,8 @@ export type FileUncheckedUpdateWithoutCoverImagePostsInput = {
   attachmentComments?: Prisma.CommentUncheckedUpdateManyWithoutAttachmentNestedInput
   heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
   galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
 }
 
@@ -1681,6 +1907,170 @@ export type FileScalarWhereInput = {
   deletedById?: Prisma.IntNullableFilter<"File"> | number | null
 }
 
+export type FileUpsertWithoutNarrationPostsInput = {
+  update: Prisma.XOR<Prisma.FileUpdateWithoutNarrationPostsInput, Prisma.FileUncheckedUpdateWithoutNarrationPostsInput>
+  create: Prisma.XOR<Prisma.FileCreateWithoutNarrationPostsInput, Prisma.FileUncheckedCreateWithoutNarrationPostsInput>
+  where?: Prisma.FileWhereInput
+}
+
+export type FileUpdateToOneWithWhereWithoutNarrationPostsInput = {
+  where?: Prisma.FileWhereInput
+  data: Prisma.XOR<Prisma.FileUpdateWithoutNarrationPostsInput, Prisma.FileUncheckedUpdateWithoutNarrationPostsInput>
+}
+
+export type FileUpdateWithoutNarrationPostsInput = {
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.StringFieldUpdateOperationsInput | string
+  mimeType?: Prisma.StringFieldUpdateOperationsInput | string
+  sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
+  checksum?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceField?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  lineageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  supersededAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
+  processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileMimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  originalFileChecksum?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attachmentComments?: Prisma.CommentUpdateManyWithoutAttachmentNestedInput
+  heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
+  coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
+  galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
+  avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
+  createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
+  deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
+}
+
+export type FileUncheckedUpdateWithoutNarrationPostsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.StringFieldUpdateOperationsInput | string
+  mimeType?: Prisma.StringFieldUpdateOperationsInput | string
+  sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
+  checksum?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceField?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  lineageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  supersededAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
+  processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileMimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  originalFileChecksum?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  attachmentComments?: Prisma.CommentUncheckedUpdateManyWithoutAttachmentNestedInput
+  heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
+  coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
+  galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
+  avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
+}
+
+export type FileUpsertWithoutVideoPostsInput = {
+  update: Prisma.XOR<Prisma.FileUpdateWithoutVideoPostsInput, Prisma.FileUncheckedUpdateWithoutVideoPostsInput>
+  create: Prisma.XOR<Prisma.FileCreateWithoutVideoPostsInput, Prisma.FileUncheckedCreateWithoutVideoPostsInput>
+  where?: Prisma.FileWhereInput
+}
+
+export type FileUpdateToOneWithWhereWithoutVideoPostsInput = {
+  where?: Prisma.FileWhereInput
+  data: Prisma.XOR<Prisma.FileUpdateWithoutVideoPostsInput, Prisma.FileUncheckedUpdateWithoutVideoPostsInput>
+}
+
+export type FileUpdateWithoutVideoPostsInput = {
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.StringFieldUpdateOperationsInput | string
+  mimeType?: Prisma.StringFieldUpdateOperationsInput | string
+  sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
+  checksum?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceField?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  lineageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  supersededAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
+  processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileMimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  originalFileChecksum?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  attachmentComments?: Prisma.CommentUpdateManyWithoutAttachmentNestedInput
+  heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
+  coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
+  galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
+  createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
+  deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
+}
+
+export type FileUncheckedUpdateWithoutVideoPostsInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  originalName?: Prisma.StringFieldUpdateOperationsInput | string
+  mimeType?: Prisma.StringFieldUpdateOperationsInput | string
+  sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
+  checksum?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceField?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  resourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  lineageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  supersededAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  processingStatus?: Prisma.NullableEnumFileProcessingStatusFieldUpdateOperationsInput | $Enums.FileProcessingStatus | null
+  processingError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  processingAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  originalFileName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalOf?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileMimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  originalFileSizeBytes?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  originalFileChecksum?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  attachmentComments?: Prisma.CommentUncheckedUpdateManyWithoutAttachmentNestedInput
+  heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
+  coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
+  galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
+}
+
 export type FileCreateWithoutAvatarUsersInput = {
   name: string
   originalName: string
@@ -1710,6 +2100,8 @@ export type FileCreateWithoutAvatarUsersInput = {
   heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
 }
@@ -1746,6 +2138,8 @@ export type FileUncheckedCreateWithoutAvatarUsersInput = {
   heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
 }
 
 export type FileCreateOrConnectWithoutAvatarUsersInput = {
@@ -1782,6 +2176,8 @@ export type FileCreateWithoutCreatedByInput = {
   heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
   deletedBy?: Prisma.UserCreateNestedOneWithoutDeletedFilesInput
 }
@@ -1817,6 +2213,8 @@ export type FileUncheckedCreateWithoutCreatedByInput = {
   heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
 }
 
@@ -1858,6 +2256,8 @@ export type FileCreateWithoutDeletedByInput = {
   heroImagePages?: Prisma.PageCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserCreateNestedManyWithoutAvatarInput
   createdBy?: Prisma.UserCreateNestedOneWithoutCreatedFilesInput
 }
@@ -1893,6 +2293,8 @@ export type FileUncheckedCreateWithoutDeletedByInput = {
   heroImagePages?: Prisma.PageUncheckedCreateNestedManyWithoutHeroImageInput
   coverImagePosts?: Prisma.PostUncheckedCreateNestedManyWithoutCoverImageInput
   galleryImagesPosts?: Prisma.PostUncheckedCreateNestedManyWithoutGalleryImagesInput
+  narrationPosts?: Prisma.PostUncheckedCreateNestedManyWithoutNarrationInput
+  videoPosts?: Prisma.PostUncheckedCreateNestedManyWithoutVideoInput
   avatarUsers?: Prisma.UserUncheckedCreateNestedManyWithoutAvatarInput
 }
 
@@ -1945,6 +2347,8 @@ export type FileUpdateWithoutAvatarUsersInput = {
   heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
 }
@@ -1981,6 +2385,8 @@ export type FileUncheckedUpdateWithoutAvatarUsersInput = {
   heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
 }
 
 export type FileUpsertWithWhereUniqueWithoutCreatedByInput = {
@@ -2043,6 +2449,8 @@ export type FileUpdateWithoutGalleryImagesPostsInput = {
   attachmentComments?: Prisma.CommentUpdateManyWithoutAttachmentNestedInput
   heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
@@ -2079,6 +2487,8 @@ export type FileUncheckedUpdateWithoutGalleryImagesPostsInput = {
   attachmentComments?: Prisma.CommentUncheckedUpdateManyWithoutAttachmentNestedInput
   heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
 }
 
@@ -2199,6 +2609,8 @@ export type FileUpdateWithoutCreatedByInput = {
   heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
   deletedBy?: Prisma.UserUpdateOneWithoutDeletedFilesNestedInput
 }
@@ -2234,6 +2646,8 @@ export type FileUncheckedUpdateWithoutCreatedByInput = {
   heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
 }
 
@@ -2295,6 +2709,8 @@ export type FileUpdateWithoutDeletedByInput = {
   heroImagePages?: Prisma.PageUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUpdateManyWithoutAvatarNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutCreatedFilesNestedInput
 }
@@ -2330,6 +2746,8 @@ export type FileUncheckedUpdateWithoutDeletedByInput = {
   heroImagePages?: Prisma.PageUncheckedUpdateManyWithoutHeroImageNestedInput
   coverImagePosts?: Prisma.PostUncheckedUpdateManyWithoutCoverImageNestedInput
   galleryImagesPosts?: Prisma.PostUncheckedUpdateManyWithoutGalleryImagesNestedInput
+  narrationPosts?: Prisma.PostUncheckedUpdateManyWithoutNarrationNestedInput
+  videoPosts?: Prisma.PostUncheckedUpdateManyWithoutVideoNestedInput
   avatarUsers?: Prisma.UserUncheckedUpdateManyWithoutAvatarNestedInput
 }
 
@@ -2372,6 +2790,8 @@ export type FileCountOutputType = {
   heroImagePages: number
   coverImagePosts: number
   galleryImagesPosts: number
+  narrationPosts: number
+  videoPosts: number
   avatarUsers: number
 }
 
@@ -2380,6 +2800,8 @@ export type FileCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   heroImagePages?: boolean | FileCountOutputTypeCountHeroImagePagesArgs
   coverImagePosts?: boolean | FileCountOutputTypeCountCoverImagePostsArgs
   galleryImagesPosts?: boolean | FileCountOutputTypeCountGalleryImagesPostsArgs
+  narrationPosts?: boolean | FileCountOutputTypeCountNarrationPostsArgs
+  videoPosts?: boolean | FileCountOutputTypeCountVideoPostsArgs
   avatarUsers?: boolean | FileCountOutputTypeCountAvatarUsersArgs
 }
 
@@ -2424,6 +2846,20 @@ export type FileCountOutputTypeCountGalleryImagesPostsArgs<ExtArgs extends runti
 /**
  * FileCountOutputType without action
  */
+export type FileCountOutputTypeCountNarrationPostsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PostWhereInput
+}
+
+/**
+ * FileCountOutputType without action
+ */
+export type FileCountOutputTypeCountVideoPostsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PostWhereInput
+}
+
+/**
+ * FileCountOutputType without action
+ */
 export type FileCountOutputTypeCountAvatarUsersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.UserWhereInput
 }
@@ -2461,6 +2897,8 @@ export type FileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   heroImagePages?: boolean | Prisma.File$heroImagePagesArgs<ExtArgs>
   coverImagePosts?: boolean | Prisma.File$coverImagePostsArgs<ExtArgs>
   galleryImagesPosts?: boolean | Prisma.File$galleryImagesPostsArgs<ExtArgs>
+  narrationPosts?: boolean | Prisma.File$narrationPostsArgs<ExtArgs>
+  videoPosts?: boolean | Prisma.File$videoPostsArgs<ExtArgs>
   avatarUsers?: boolean | Prisma.File$avatarUsersArgs<ExtArgs>
   createdBy?: boolean | Prisma.File$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.File$deletedByArgs<ExtArgs>
@@ -2567,6 +3005,8 @@ export type FileInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   heroImagePages?: boolean | Prisma.File$heroImagePagesArgs<ExtArgs>
   coverImagePosts?: boolean | Prisma.File$coverImagePostsArgs<ExtArgs>
   galleryImagesPosts?: boolean | Prisma.File$galleryImagesPostsArgs<ExtArgs>
+  narrationPosts?: boolean | Prisma.File$narrationPostsArgs<ExtArgs>
+  videoPosts?: boolean | Prisma.File$videoPostsArgs<ExtArgs>
   avatarUsers?: boolean | Prisma.File$avatarUsersArgs<ExtArgs>
   createdBy?: boolean | Prisma.File$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.File$deletedByArgs<ExtArgs>
@@ -2591,6 +3031,8 @@ export type $FilePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     heroImagePages: Prisma.$PagePayload<ExtArgs>[]
     coverImagePosts: Prisma.$PostPayload<ExtArgs>[]
     galleryImagesPosts: Prisma.$PostPayload<ExtArgs>[]
+    narrationPosts: Prisma.$PostPayload<ExtArgs>[]
+    videoPosts: Prisma.$PostPayload<ExtArgs>[]
     avatarUsers: Prisma.$UserPayload<ExtArgs>[]
     createdBy: Prisma.$UserPayload<ExtArgs> | null
     deletedBy: Prisma.$UserPayload<ExtArgs> | null
@@ -3024,6 +3466,8 @@ export interface Prisma__FileClient<T, Null = never, ExtArgs extends runtime.Typ
   heroImagePages<T extends Prisma.File$heroImagePagesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$heroImagePagesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   coverImagePosts<T extends Prisma.File$coverImagePostsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$coverImagePostsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PostPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   galleryImagesPosts<T extends Prisma.File$galleryImagesPostsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$galleryImagesPostsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PostPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  narrationPosts<T extends Prisma.File$narrationPostsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$narrationPostsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PostPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  videoPosts<T extends Prisma.File$videoPostsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$videoPostsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PostPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   avatarUsers<T extends Prisma.File$avatarUsersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$avatarUsersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdBy<T extends Prisma.File$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$createdByArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deletedBy<T extends Prisma.File$deletedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.File$deletedByArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
@@ -3557,6 +4001,54 @@ export type File$coverImagePostsArgs<ExtArgs extends runtime.Types.Extensions.In
  * File.galleryImagesPosts
  */
 export type File$galleryImagesPostsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Post
+   */
+  select?: Prisma.PostSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Post
+   */
+  omit?: Prisma.PostOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PostInclude<ExtArgs> | null
+  where?: Prisma.PostWhereInput
+  orderBy?: Prisma.PostOrderByWithRelationInput | Prisma.PostOrderByWithRelationInput[]
+  cursor?: Prisma.PostWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PostScalarFieldEnum | Prisma.PostScalarFieldEnum[]
+}
+
+/**
+ * File.narrationPosts
+ */
+export type File$narrationPostsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Post
+   */
+  select?: Prisma.PostSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Post
+   */
+  omit?: Prisma.PostOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PostInclude<ExtArgs> | null
+  where?: Prisma.PostWhereInput
+  orderBy?: Prisma.PostOrderByWithRelationInput | Prisma.PostOrderByWithRelationInput[]
+  cursor?: Prisma.PostWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PostScalarFieldEnum | Prisma.PostScalarFieldEnum[]
+}
+
+/**
+ * File.videoPosts
+ */
+export type File$videoPostsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
    * Select specific fields to fetch from the Post
    */

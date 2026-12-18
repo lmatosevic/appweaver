@@ -422,6 +422,8 @@ export type Post = {
   pinnedComment?: CommentSingle;
   coverImage?: FileSingle | null;
   galleryImages: Array<FileSingle>;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -468,6 +470,8 @@ export type PostSingle = {
   coverImage?: FileSingle | null;
   galleryImages?: Array<FileSingle>;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostMultiple = {
@@ -506,6 +510,8 @@ export type PostMultiple = {
   commentsCount?: number;
   coverImage?: FileSingle | null;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostCreate = {
@@ -1977,6 +1983,8 @@ export type PostPublicSingle = {
   coverImage?: FileSingle | null;
   galleryImages?: Array<FileSingle>;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostPublicMultiple = {
@@ -2011,6 +2019,8 @@ export type PostPublicMultiple = {
   commentsCount?: number;
   coverImage?: FileSingle | null;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostPublicCreate = {};
