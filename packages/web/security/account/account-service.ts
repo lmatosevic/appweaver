@@ -11,9 +11,9 @@ import {
   AccountError,
   AuthError
 } from '@appweaver/common';
-import { accountConfig } from '../security-config';
+import { accountConfig, authPagesConfig } from '../security-config';
 import { AuthService } from '../auth-service';
-import { hashPassword, validatePassword } from '@appweaver/data';
+import { hashPassword, isSameEmail, validatePassword } from '@appweaver/data';
 import { validateRedirectUrl } from '../access-util';
 import { inject, EmailService, SmsService } from '@appweaver/core';
 import { OneTimeTokenData, PhoneVerificationData } from '../../types/http-auth';
@@ -27,12 +27,15 @@ import {
 } from '../two-factor/utils/code-util';
 import { sendAccountEmail } from './utils/account-email';
 import { sendAccountSms } from './utils/account-sms';
+import { appOrigin, authPagePath } from '../pages/page-util';
+import { resetPasswordOffered } from '../pages/sign-in-flow';
 
 const logger = createLogger('security');
 
 type VerifyEmailData = {
   authUserId: ResourceId;
-  redirectToUrl: string;
+  /** Where the link of the email redirects to, the result page of `security.pages` without */
+  redirectToUrl?: string;
   /** The address the token was sent to, which it verifies only while it is still the one of the user */
   email?: string;
 };
@@ -40,6 +43,8 @@ type VerifyEmailData = {
 type ResetPasswordData = OneTimeTokenData & {
   /** The digest of the password hash the token was issued for, so a password changed since then spends it */
   passwordDigest?: string;
+  /** The address the token was sent to, which it resets the password of only while it is still the one of the user */
+  email?: string;
 };
 
 export enum VerificationType {
@@ -68,7 +73,8 @@ export class AccountService {
    * Sends an email verification link to the specified user's email address.
    *
    * @param {AuthUser} authUser - The user object for whom the email verification is to be sent.
-   * @param {string} redirectToUrl - The URL to which the user will be redirected after verifying their email address.
+   * @param {string} [redirectToUrl] - The URL to which the user will be redirected after verifying their email
+   * address. Without it, the link of the email shows the result page of `security.pages`.
    * @param {VerificationType} [verificationType=VerificationType.Auto] - The type of verification process to use.
    * Defaults to auto verification.
    * @param {string} [locale] - The locale of the email, rendered from the `emails/verify-email` templates. Defaults to
@@ -76,11 +82,12 @@ export class AccountService {
    * @return {Promise<string>} A promise that resolves to a confirmation message upon successful email delivery.
    * @throws {AccountError} `ACCOUNT_FEATURE_UNAVAILABLE` if email verification is not supported.
    * @throws {AccountError} `ACCOUNT_EMAIL_ALREADY_VERIFIED` if the user's email address is already verified.
-   * @throws {AuthError} `AUTH_INVALID_REDIRECT_URL` if the provided redirect URL is invalid.
+   * @throws {AuthError} `AUTH_INVALID_REDIRECT_URL` if the provided redirect URL is invalid, or missing without the
+   * pages of `security.pages` or for the manual verification.
    */
   public async sendEmailVerification(
     authUser: AuthUser,
-    redirectToUrl: string,
+    redirectToUrl?: string,
     verificationType: VerificationType = VerificationType.Auto,
     locale?: string
   ): Promise<string> {
@@ -99,10 +106,10 @@ export class AccountService {
       );
     }
 
-    const result = validateRedirectUrl(redirectToUrl);
-    if (!result.valid) {
-      throw new AuthError(ErrorCode.AuthInvalidRedirectUrl, result.message);
-    }
+    this.checkRedirectUrl(
+      redirectToUrl,
+      verificationType === VerificationType.Auto
+    );
 
     const token =
       await this._securityStore.generateOneTimeToken<VerifyEmailData>(
@@ -113,11 +120,10 @@ export class AccountService {
 
     const accountPath = accountConfig.ROUTE_PREFIX.replace(/\/$/, '');
 
-    const separator = redirectToUrl.includes('?') ? '&' : '?';
     const verifyLink =
-      verificationType === VerificationType.Auto
+      redirectToUrl === undefined || verificationType === VerificationType.Auto
         ? `${appConfig.HOSTNAME}${accountPath}/verify-email-redirect?token=${token}`
-        : `${redirectToUrl}${separator}token=${token}`;
+        : `${redirectToUrl}${redirectToUrl.includes('?') ? '&' : '?'}token=${token}`;
 
     await sendAccountEmail(
       this._emailService,
@@ -186,20 +192,25 @@ export class AccountService {
    * Verify the email address associated with a one-time token and generates a redirection URL.
    *
    * @param {string} token - The one-time token used to verify the email address.
-   * @return {Promise<{ status: 'ok' | 'error'; message: string; redirectUrl: string }>} An object containing the
-   * verification status, a message, and the constructed redirection URL.
+   * @return {Promise<{ status: 'ok' | 'error'; message: string; redirectUrl?: string }>} An object containing the
+   * verification status, a message, and the constructed redirection URL, missing for a verification sent without one,
+   * whose result is shown on a page of `security.pages`.
    */
-  public async verifyEmailAddressRedirect(
-    token: string
-  ): Promise<{ status: 'ok' | 'error'; message: string; redirectUrl: string }> {
+  public async verifyEmailAddressRedirect(token: string): Promise<{
+    status: 'ok' | 'error';
+    message: string;
+    redirectUrl?: string;
+  }> {
     const { authUserId, redirectToUrl, email } =
       await this._securityStore.useOneTimeToken<VerifyEmailData>(
         token,
         OneTimeTokenPurpose.EmailVerification
       );
 
-    const separator = redirectToUrl.includes('?') ? '&' : '?';
-    const redirectUrl = `${redirectToUrl}${separator}`;
+    const redirectUrl =
+      redirectToUrl === undefined
+        ? undefined
+        : `${redirectToUrl}${redirectToUrl.includes('?') ? '&' : '?'}`;
 
     const authUser = await this._authService.findById(authUserId);
     if (!authUser || !authUser.enabled) {
@@ -237,17 +248,19 @@ export class AccountService {
    * belong to an enabled user with a password.
    *
    * @param {string} email - The email address of the user requesting a password reset.
-   * @param {string} redirectToUrl - The URL to be appended with a token for the password reset link.
+   * @param {string} [redirectToUrl] - The URL to be appended with a token for the password reset link. Without it,
+   * the link leads to the password reset page of `security.pages`, in the locale of the email.
    * @param {string} [locale] - The locale of the email, rendered from the `emails/password-reset` templates. Defaults
    * to the `LOCALE_DEFAULT` config.
    * @return {Promise<string>} A promise that resolves to a confirmation message, also when no user with a password
    * matches the email address and nothing is sent.
    * @throws {AccountError} `ACCOUNT_FEATURE_UNAVAILABLE` if the email service is not configured.
-   * @throws {AuthError} `AUTH_INVALID_REDIRECT_URL` if the redirect URL is invalid.
+   * @throws {AuthError} `AUTH_INVALID_REDIRECT_URL` if the redirect URL is invalid, or missing without the pages of
+   * `security.pages`.
    */
   public async sendResetPassword(
     email: string,
-    redirectToUrl: string,
+    redirectToUrl?: string,
     locale?: string
   ): Promise<string> {
     const sentMessage = 'Password reset email sent';
@@ -260,10 +273,11 @@ export class AccountService {
       );
     }
 
-    const result = validateRedirectUrl(redirectToUrl);
-    if (!result.valid) {
-      throw new AuthError(ErrorCode.AuthInvalidRedirectUrl, result.message);
-    }
+    this.checkRedirectUrl(redirectToUrl, resetPasswordOffered());
+    // The page of the link is in the locale of its email
+    const resetUrl =
+      redirectToUrl ??
+      `${appOrigin()}${authPagePath('reset-password')}${locale ? `?locale=${encodeURIComponent(locale)}` : ''}`;
 
     const authUser = await this._authService.findByUsername(email);
     if (!authUser || !authUser.enabled || !authUser.passwordHash) {
@@ -281,13 +295,14 @@ export class AccountService {
         {
           authUserId: authUser.id,
           authSource: AuthSource.Password,
-          passwordDigest: makeHash(authUser.passwordHash)
+          passwordDigest: makeHash(authUser.passwordHash),
+          email: authUser.email
         },
         accountConfig.RESET_PASSWORD_TOKEN_TTL
       );
 
-    const separator = redirectToUrl.includes('?') ? '&' : '?';
-    const changePasswordLink = `${redirectToUrl}${separator}token=${token}`;
+    const separator = resetUrl.includes('?') ? '&' : '?';
+    const changePasswordLink = `${resetUrl}${separator}token=${token}`;
 
     await sendAccountEmail(
       this._emailService,
@@ -312,7 +327,8 @@ export class AccountService {
 
   /**
    * Resets the password for a user using a one-time token. The token is spent by any change of the password since it
-   * was sent, i.e. another reset link used or the password changed, so every outstanding link stops working.
+   * was sent, i.e. another reset link used or the password changed, so every outstanding link stops working, and by a
+   * change of the email address it was sent to.
    *
    * @param {string} token - The one-time token used for password reset.
    * @param {string} password - The new password to be set for the user.
@@ -329,7 +345,7 @@ export class AccountService {
       });
     }
 
-    const { authUserId, passwordDigest } =
+    const { authUserId, passwordDigest, email } =
       await this._securityStore.useOneTimeToken<ResetPasswordData>(
         token,
         OneTimeTokenPurpose.PasswordReset
@@ -347,6 +363,14 @@ export class AccountService {
       throw new AccountError(
         ErrorCode.AccountPasswordNotSet,
         'Auth user does not have already set password'
+      );
+    }
+
+    // The link proves the address it was sent to, never the one the user changed to since
+    if (!sentTo(authUser, email)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The email address changed since the reset was requested'
       );
     }
 
@@ -426,6 +450,7 @@ export class AccountService {
         {
           authUserId: authUser.id,
           phone,
+          currentPhone: authUser.phone ?? null,
           codeHash: makeHash(code),
           attempts: 0
         },
@@ -452,7 +477,8 @@ export class AccountService {
   /**
    * Verifies the code sent by {@link sendPhoneVerification}, setting the phone number as the verified one of the user.
    * A changed number removes the SMS 2FA method of the user, enabled again for the new number. A wrong code counts
-   * against the `security.account.twoFactor.maxAttempts` of the challenge.
+   * against the `security.account.twoFactor.maxAttempts` of the challenge, and a change of the phone number of the
+   * user since the code was sent revokes it.
    *
    * @param {AuthUser} authUser - The user verifying the phone number.
    * @param {string} challengeId - The id of the challenge.
@@ -471,8 +497,12 @@ export class AccountService {
       await this._securityStore.useOneTimeToken<PhoneVerificationData>(
         challengeId,
         OneTimeTokenPurpose.PhoneVerification,
-        codeChallengeValidator(authUser.id, (data) =>
-          matchesCodeHash(data.codeHash, code)
+        codeChallengeValidator(
+          authUser.id,
+          (data) => matchesCodeHash(data.codeHash, code),
+          (data) =>
+            data.currentPhone !== undefined &&
+            data.currentPhone !== (authUser.phone ?? null)
         )
       );
 
@@ -489,12 +519,34 @@ export class AccountService {
 
     return 'Phone number verified';
   }
+
+  /**
+   * Checks where the link of an account email leads to: an allowed URL, or without one a page of `security.pages`,
+   * when the application serves it.
+   *
+   * @internal
+   */
+  private checkRedirectUrl(redirectToUrl?: string, page: boolean = true): void {
+    if (redirectToUrl === undefined) {
+      if (!page || !authPagesConfig.ENABLED) {
+        throw new AuthError(
+          ErrorCode.AuthInvalidRedirectUrl,
+          'A redirect URL is required'
+        );
+      }
+      return;
+    }
+    const result = validateRedirectUrl(redirectToUrl);
+    if (!result.valid) {
+      throw new AuthError(ErrorCode.AuthInvalidRedirectUrl, result.message);
+    }
+  }
 }
 
 /**
- * Whether the address of a user is still the one an email verification token was sent to. A token issued without the
- * address, before it was recorded, verifies the current one.
+ * Whether the address of a user is still the one a token was sent to, letter case aside. A token issued without the
+ * address, before it was recorded, stands for the current one.
  */
 function sentTo(authUser: AuthUser, email?: string): boolean {
-  return email === undefined || email === authUser.email;
+  return email === undefined || isSameEmail(email, authUser.email);
 }

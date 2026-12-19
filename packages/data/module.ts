@@ -31,6 +31,7 @@ import { fileProcessingConfig } from './storage/file-processing-config';
 import { fileVersionsConfig } from './storage/file-versions-config';
 import { imageConfig } from './storage/image-config';
 import { videoConfig } from './storage/video-config';
+import { tenancyConfig } from './tenancy/tenancy-config';
 import { databaseSeriesConfig } from './timeseries/database-series-config';
 import { timescaleConfig } from './timeseries/timescale-config';
 
@@ -58,7 +59,8 @@ export default defineModule({
     auditReadConfig,
     auditWriteConfig,
     auditCustomConfig,
-    auditRoutesConfig
+    auditRoutesConfig,
+    tenancyConfig
   ],
   loggers: [
     'database',
@@ -66,7 +68,8 @@ export default defineModule({
     'storage',
     'timeseries',
     'spatial',
-    'audit'
+    'audit',
+    'security'
   ],
   contracts: [
     { contract: Database, provider: () => databaseConfig.PROVIDER },

@@ -192,6 +192,32 @@ describe('auth-routes', () => {
       );
     });
 
+    test('exchanges a one-time token with the password, the device and the code verifier', async () => {
+      const exchangeToken = jest.fn().mockResolvedValue(tokens);
+      define({ exchangeToken } as any, AuthService, 'override');
+      server = await createServer();
+
+      const response = await server.inject({
+        method: 'POST',
+        url: '/auth/exchange-token',
+        headers: { 'user-agent': 'Browser' },
+        payload: {
+          token: 'ott',
+          password: 'secret',
+          deviceToken: 'device',
+          codeVerifier: 'verifier'
+        }
+      });
+
+      expect(response.json()).toEqual(tokens);
+      expect(exchangeToken).toHaveBeenCalledWith(
+        'ott',
+        'secret',
+        { deviceToken: 'device', label: 'Browser' },
+        'verifier'
+      );
+    });
+
     test('fails the password routes while the rate limiter fails', async () => {
       server = await createServer();
       const limitOf = (url: string) =>

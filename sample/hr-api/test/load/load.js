@@ -1,4 +1,5 @@
-// The employees of the HR API on SQL Server, UUIDv7 IDs, read by the admin with the permissions of HR.
+// The employees of the HR API on SQL Server, UUIDv7 IDs, read by the admin with the permissions of HR. The rows join
+// Acme, the company (tenant) of the admin, who reads no employee of another one.
 
 // The load definition of the sample, run by `npm run samples:manage -- load` (docs/contributing/load-tests.md), given the
 // scenario helpers of the harness
@@ -11,14 +12,22 @@ module.exports = ({ resourceScenarios, collectIds }) => ({
 
   seed: {
     model: 'employee',
-    prepare: async ({ ids }) => ({ departments: await ids('department'), positions: await ids('position') }),
+    prepare: async ({ ids }) => {
+      const [tenantId] = await ids('tenant', { slug: 'acme' });
+      return {
+        tenantId,
+        departments: await ids('department', { tenantId }),
+        positions: await ids('position', { tenantId })
+      };
+    },
     row: ({ index, runId, refs, random }) => {
       const hireDate = random.date(3_650);
       return {
+        tenantId: refs.tenantId,
         employeeNumber: `L${runId}${index}`,
         firstName: random.word(),
         lastName: random.word(),
-        email: `load-${runId}-${index}@hr.example.com`,
+        email: `load-${runId}-${index}@acme.example.com`,
         employmentType: random.pick(['FullTime', 'FullTime', 'FullTime', 'PartTime', 'Contractor', 'Intern']),
         status: random.pick(['Active', 'Active', 'Active', 'Active', 'OnLeave', 'Terminated']),
         hireDate,

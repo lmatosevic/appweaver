@@ -1,6 +1,7 @@
-import { argon2Sync, randomBytes } from 'node:crypto';
+import { argon2Sync, createHash, randomBytes } from 'node:crypto';
 import { TrustedDeviceService } from '../../security/two-factor/trusted-device-service';
 import {
+  AUTH_IDENTIFIER_CHANGE,
   OneTimeTokenPurpose,
   AuthError,
   AuthScope,
@@ -24,11 +25,13 @@ import { context } from '@appweaver/core/internal';
 import {
   define,
   inject,
+  injectAll,
   CacheService,
   RequestScope,
   runInRequestScope
 } from '@appweaver/core';
 import {
+  AuthIdentifierChangeListener,
   FileService,
   checkPassword,
   hashPassword,
@@ -905,6 +908,16 @@ describe('auth-service', () => {
       expect(scope.userId).toBe(5);
     });
 
+    test('names the tenant of the signed-in user in the request scope', async () => {
+      const scope: RequestScope = { source: 'http' };
+
+      await runInRequestScope(scope, () =>
+        service.generateAuthTokens({ ...user({ id: 5 }), tenantId: 3 })
+      );
+
+      expect(scope).toMatchObject({ userId: 5, tenantId: 3 });
+    });
+
     test('throws when the server is not initialized', async () => {
       context.definitions.splice(
         context.definitions.findIndex((def) => def.name === 'HttpServer'),
@@ -918,6 +931,33 @@ describe('auth-service', () => {
   });
 
   describe('exchangeToken', () => {
+    test('rejects a token issued before the email address of the user changed', async () => {
+      securityStore.useOneTimeToken.mockResolvedValue({
+        authUserId: 1,
+        authSource: AuthSource.OAuth2Google,
+        email: 'previous@test.com'
+      });
+      authUserService.find.mockResolvedValue(user());
+
+      await expect(service.exchangeToken('ott-token')).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidToken
+      });
+      expect(signedTokens).toEqual([]);
+    });
+
+    test('exchanges a token issued for the address in another letter case', async () => {
+      securityStore.useOneTimeToken.mockResolvedValue({
+        authUserId: 1,
+        authSource: AuthSource.OAuth2Google,
+        email: 'User@Test.com'
+      });
+      authUserService.find.mockResolvedValue(user());
+
+      await service.exchangeToken('ott-token');
+
+      expect(signedTokens[0].payload).toMatchObject({ scope: AuthScope.Auth });
+    });
+
     test('issues a 2FA scoped token for an OAuth2 user with a 2FA method', async () => {
       securityStore.useOneTimeToken.mockResolvedValue({
         authUserId: 1,
@@ -954,6 +994,28 @@ describe('auth-service', () => {
         scope: AuthScope.Auth,
         source: AuthSource.OAuth2Google
       });
+    });
+
+    test('exchanges the token of a sign-in started with a PKCE challenge for its verifier only', async () => {
+      const verifier = 'v'.repeat(43);
+      securityStore.useOneTimeToken.mockResolvedValue({
+        authUserId: 1,
+        authSource: AuthSource.Password,
+        codeChallenge: createHash('sha256').update(verifier).digest('base64url')
+      });
+      authUserService.find.mockResolvedValue(user());
+
+      await expect(service.exchangeToken('ott-token')).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidToken
+      });
+      await expect(
+        service.exchangeToken('ott-token', undefined, {}, 'w'.repeat(43))
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(signedTokens).toHaveLength(0);
+
+      await service.exchangeToken('ott-token', undefined, {}, verifier);
+
+      expect(signedTokens[0].payload).toMatchObject({ scope: AuthScope.Auth });
     });
 
     test('exchanges a valid one time token for auth tokens', async () => {
@@ -1512,6 +1574,25 @@ describe('auth-service', () => {
       expect(cacheService.removeCachedValue.mock.calls.flat()).toEqual([
         'auth:1:inv',
         'auth:user@test.com:inv'
+      ]);
+    });
+
+    test('evicts a user whose email address or phone number changed', async () => {
+      const [{ listener }] = injectAll<{
+        listener: AuthIdentifierChangeListener;
+      }>(AUTH_IDENTIFIER_CHANGE);
+
+      await listener({
+        previous: user({ email: 'old@test.com' }),
+        authUser: user({ email: 'new@test.com' }),
+        email: true,
+        phone: false
+      });
+
+      expect(cacheService.removeCachedValue.mock.calls.flat()).toEqual([
+        'auth:1:inv',
+        'auth:old@test.com:inv',
+        'auth:new@test.com:inv'
       ]);
     });
   });

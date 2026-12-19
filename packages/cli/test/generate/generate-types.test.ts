@@ -18,6 +18,7 @@ jest.mock('prettier', () => ({
 import { generateTypes } from '../../generate/generate-types';
 import { createModel } from '@appweaver/data';
 import { linkModels, resetContext } from '@appweaver/testing';
+import { configOverrides } from '@appweaver/common';
 
 /** Creates a resource model with the typebox models used for type generation. */
 function model(name: string, readModel: any, config: any = {}): ResourceModel {
@@ -123,6 +124,39 @@ describe('generate-types', () => {
       );
       const single = types.slice(types.indexOf('export type PostPublicSingle'));
       expect(single.slice(0, single.indexOf('};'))).not.toContain('status');
+    });
+
+    test('adds the tenantId to the input types of a model belonging to a tenant', async () => {
+      const typeOf = (types: string, name: string): string => {
+        const type = types.slice(types.indexOf(`export type ${name} = {`));
+        return type.slice(0, type.indexOf('};'));
+      };
+      resetContext();
+      configOverrides.TENANCY_ENABLED = true;
+      createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });
+      const post = createModel({
+        name: 'Post',
+        tenant: true,
+        scalars: { title: { type: 'string' } },
+        views: { public: { read: { audit: false } } }
+      });
+      const tag = createModel({
+        name: 'Tag',
+        scalars: { name: { type: 'string' } }
+      });
+      linkModels();
+
+      const { types } = await generate({ Post: post, Tag: tag });
+      delete configOverrides.TENANCY_ENABLED;
+      resetContext();
+
+      for (const name of ['PostCreate', 'PostUpdate', 'PostReplace']) {
+        expect(typeOf(types, name)).toContain('tenantId?: number | null;');
+      }
+      expect(typeOf(types, 'PostPublicCreate')).toContain('tenantId?:');
+      // Not of a record created inside another one, nor of a model of no tenant
+      expect(typeOf(types, 'PostRelationCreate')).not.toContain('tenantId');
+      expect(typeOf(types, 'TagCreate')).not.toContain('tenantId');
     });
 
     test('maps the scalar types to TypeScript types', async () => {

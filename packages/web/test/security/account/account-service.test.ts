@@ -10,6 +10,7 @@ jest.mock('@appweaver/common', () => {
 import {
   OneTimeTokenPurpose,
   AuthSource,
+  configOverrides,
   ErrorCode,
   makeHash,
   SecurityStore,
@@ -125,6 +126,11 @@ describe('account-service', () => {
     unlinkConnectedAccounts = jest.fn().mockResolvedValue(0);
 
     service = createService();
+  });
+
+  afterEach(() => {
+    delete configOverrides.SECURITY_PAGES_ENABLED;
+    delete configOverrides.SECURITY_RECAPTCHA_ENABLED;
   });
 
   afterAll(() => {
@@ -254,6 +260,40 @@ describe('account-service', () => {
         )
       ).rejects.toMatchObject({ code: ErrorCode.AccountFeatureUnavailable });
     });
+
+    test('emails a link showing the result on a page without a redirect URL', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+
+      await service.sendEmailVerification(authUser());
+
+      expect(securityStore.generateOneTimeToken).toHaveBeenCalledWith(
+        OneTimeTokenPurpose.EmailVerification,
+        { authUserId: 1, redirectToUrl: undefined, email: 'user@test.com' },
+        accountConfig.VERIFY_EMAIL_TOKEN_TTL
+      );
+      expect(lastEmail().data.link).toMatch(
+        /\/auth\/account\/verify-email-redirect\?token=ott$/
+      );
+    });
+
+    test('requires a redirect URL without the pages, and for the manual verification', async () => {
+      await expect(
+        service.sendEmailVerification(authUser())
+      ).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidRedirectUrl,
+        message: 'A redirect URL is required'
+      });
+
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+      await expect(
+        service.sendEmailVerification(
+          authUser(),
+          undefined,
+          VerificationType.Manual
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidRedirectUrl });
+      expect(securityStore.generateOneTimeToken).not.toHaveBeenCalled();
+    });
   });
 
   describe('verifyEmailAddress', () => {
@@ -319,6 +359,14 @@ describe('account-service', () => {
         'E-mail address verified'
       );
     });
+
+    test('verifies the address the token was sent to in another letter case', async () => {
+      tokenData.email = 'User@Test.com';
+
+      await expect(service.verifyEmailAddress('ott')).resolves.toBe(
+        'E-mail address verified'
+      );
+    });
   });
 
   describe('verifyEmailAddressRedirect', () => {
@@ -339,6 +387,16 @@ describe('account-service', () => {
       const result = await service.verifyEmailAddressRedirect('ott');
 
       expect(result.redirectUrl).toBe('https://app.test/verified?lang=en&');
+    });
+
+    test('returns no redirect URL for a verification sent without one', async () => {
+      delete tokenData.redirectToUrl;
+
+      await expect(service.verifyEmailAddressRedirect('ott')).resolves.toEqual({
+        redirectUrl: undefined,
+        status: 'ok',
+        message: 'E-mail address verified'
+      });
     });
 
     test('reports a disabled user as an error', async () => {
@@ -388,7 +446,8 @@ describe('account-service', () => {
         {
           authUserId: 1,
           authSource: AuthSource.Password,
-          passwordDigest: makeHash('hash')
+          passwordDigest: makeHash('hash'),
+          email: 'user@test.com'
         },
         accountConfig.RESET_PASSWORD_TOKEN_TTL
       );
@@ -460,6 +519,56 @@ describe('account-service', () => {
           'https://app.test/reset'
         )
       ).rejects.toMatchObject({ code: ErrorCode.AccountFeatureUnavailable });
+    });
+
+    test('emails a link to the password reset page without a redirect URL', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+
+      await service.sendResetPassword('user@test.com');
+
+      expect(lastEmail().data.link).toMatch(
+        /^http:\/\/api\.test\/auth\/reset-password\?token=ott$/
+      );
+    });
+
+    test('links the password reset page in the locale of the email', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+
+      await service.sendResetPassword('user@test.com', undefined, 'de-AT');
+      expect(lastEmail().data.link).toBe(
+        'http://api.test/auth/reset-password?locale=de-AT&token=ott'
+      );
+
+      // A redirect URL of the client is left as given
+      await service.sendResetPassword(
+        'user@test.com',
+        'https://app.test/reset',
+        'de-AT'
+      );
+      expect(lastEmail().data.link).toBe('https://app.test/reset?token=ott');
+    });
+
+    test('requires a redirect URL while the pages cannot reset a password', async () => {
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+      // The form of the page cannot render the bot check without its site key
+      configOverrides.SECURITY_RECAPTCHA_ENABLED = true;
+
+      await expect(
+        service.sendResetPassword('user@test.com')
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidRedirectUrl });
+      await expect(
+        service.sendResetPassword('user@test.com', 'https://app.test/reset')
+      ).resolves.toBe('Password reset email sent');
+    });
+
+    test('requires a redirect URL without the pages', async () => {
+      await expect(
+        service.sendResetPassword('user@test.com')
+      ).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidRedirectUrl,
+        message: 'A redirect URL is required'
+      });
+      expect(securityStore.generateOneTimeToken).not.toHaveBeenCalled();
     });
   });
 
@@ -545,6 +654,25 @@ describe('account-service', () => {
         'Password reset successfully'
       );
     });
+
+    test('rejects a token sent to an address the user changed since', async () => {
+      tokenData = {
+        authUserId: 1,
+        authSource: AuthSource.Password,
+        passwordDigest: makeHash('hash'),
+        email: 'previous@test.com'
+      };
+
+      await expect(
+        service.resetPassword('ott', STRONG_PASSWORD)
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(authService.updateAuthUser).not.toHaveBeenCalled();
+
+      tokenData.email = 'user@test.com';
+      await expect(service.resetPassword('ott', STRONG_PASSWORD)).resolves.toBe(
+        'Password reset successfully'
+      );
+    });
   });
 
   describe('sendPhoneVerification', () => {
@@ -570,6 +698,7 @@ describe('account-service', () => {
         {
           authUserId: 1,
           phone: '+385911234567',
+          currentPhone: null,
           codeHash: makeHash(code),
           attempts: 0
         },
@@ -689,6 +818,43 @@ describe('account-service', () => {
       await expect(
         service.verifyPhone(authUser({ id: 2 }), 'challenge', '123456')
       ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+    });
+
+    test('rejects a code sent before the phone number of the user changed', async () => {
+      tokenData.currentPhone = '+385910000000';
+
+      await expect(
+        service.verifyPhone(
+          authUser({ phone: '+385919999999' }),
+          'challenge',
+          '123456'
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+      expect(authService.updateAuthUser).not.toHaveBeenCalled();
+
+      await expect(
+        service.verifyPhone(
+          authUser({ phone: '+385910000000' }),
+          'challenge',
+          '123456'
+        )
+      ).resolves.toBe('Phone number verified');
+    });
+
+    test('rejects a code sent to a user without a phone number who has one since', async () => {
+      tokenData.currentPhone = null;
+
+      await expect(
+        service.verifyPhone(
+          authUser({ phone: '+385919999999' }),
+          'challenge',
+          '123456'
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.AuthInvalidToken });
+
+      await expect(
+        service.verifyPhone(authUser(), 'challenge', '123456')
+      ).resolves.toBe('Phone number verified');
     });
   });
 });

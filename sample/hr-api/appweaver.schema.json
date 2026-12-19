@@ -572,6 +572,10 @@
               "type": "string",
               "default": "./database/seeders"
             },
+            "seedersStrictChecksums": {
+              "type": "boolean",
+              "default": false
+            },
             "clientOutputDirPath": {
               "type": "string",
               "default": "./database/client"
@@ -2000,6 +2004,29 @@
                 }
               }
             },
+            "pages": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "providers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                },
+                "passwordEnabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "contentSecurityPolicy": {
+                  "type": "string"
+                }
+              }
+            },
             "password": {
               "type": "object",
               "properties": {
@@ -2041,6 +2068,9 @@
                   "default": false
                 },
                 "secret": {
+                  "type": "string"
+                },
+                "siteKey": {
                   "type": "string"
                 },
                 "headerName": {
@@ -2085,6 +2115,9 @@
                   "default": false
                 },
                 "secret": {
+                  "type": "string"
+                },
+                "siteKey": {
                   "type": "string"
                 },
                 "headerName": {
@@ -2648,6 +2681,23 @@
                   "default": "/templates"
                 }
               }
+            }
+          }
+        },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "scopeByDefault": {
+              "type": "boolean",
+              "default": true
+            },
+            "headerName": {
+              "type": "string",
+              "default": "X-Tenant-Id"
             }
           }
         },

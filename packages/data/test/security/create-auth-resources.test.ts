@@ -1,7 +1,11 @@
 import { configOverrides, Database, Events } from '@appweaver/common';
 import { NodeEvents } from '@appweaver/core/drivers';
 import { CacheService, define } from '@appweaver/core';
-import { createAuthModel, createAuthService } from '@appweaver/data';
+import {
+  createAuthModel,
+  createAuthService,
+  createService
+} from '@appweaver/data';
 import {
   createDatabaseStub,
   DatabaseStub,
@@ -150,7 +154,7 @@ describe('createAuthService', () => {
 
   beforeEach(() => {
     resetContext();
-    db = createDatabaseStub(['User']);
+    db = createDatabaseStub(['User', 'TrustedDevice']);
     define(db.database, Database as any);
     define({ invalidateCache: jest.fn() }, CacheService);
     define(new NodeEvents(), Events as any);
@@ -158,7 +162,9 @@ describe('createAuthService', () => {
     linkModels();
     config = { modelName: 'User' };
     createAuthService(config);
+    createService({ modelName: 'TrustedDevice' as any });
     db.setResult('User', 'findUnique', { email: 'Alice@example.com' });
+    db.setResult('TrustedDevice', 'deleteMany', { count: 1 });
   });
 
   afterAll(() => {
@@ -173,8 +179,45 @@ describe('createAuthService', () => {
     expect(data.verifiedEmail).toBe(false);
     expect(db.lastQuery('findUnique').args).toEqual({
       where: { id: 1 },
-      select: { email: true }
+      select: { email: true, phone: true }
     });
+  });
+
+  test('dismisses what depended on a changed email after the update', async () => {
+    await config.afterUpdate(
+      { id: 1, email: 'mallory@example.com' },
+      { id: 1, email: 'alice@example.com' }
+    );
+
+    expect(db.lastQuery('deleteMany')).toMatchObject({
+      model: 'TrustedDevice',
+      args: { where: { userId: 1 } }
+    });
+  });
+
+  test('runs the configured update hooks after its own', async () => {
+    resetContext();
+    define(db.database, Database as any);
+    define({ invalidateCache: jest.fn() }, CacheService);
+    define(new NodeEvents(), Events as any);
+    createAuthModel({ name: 'User' });
+    linkModels();
+    const beforeUpdate = jest.fn();
+    const afterUpdate = jest.fn();
+    const hooked: any = { modelName: 'User', beforeUpdate, afterUpdate };
+    createAuthService(hooked);
+    const data: any = { email: 'mallory@example.com' };
+    const current = { id: 1, email: 'alice@example.com' };
+
+    await hooked.beforeUpdate(1, data);
+    await hooked.afterUpdate(current, current);
+
+    expect(beforeUpdate).toHaveBeenCalledWith(1, {
+      email: 'mallory@example.com',
+      verifiedEmail: false,
+      logoutAt: expect.any(Date)
+    });
+    expect(afterUpdate).toHaveBeenCalledWith(current, current);
   });
 
   test('keeps the verification of the same email, in any letter case', async () => {
@@ -185,9 +228,10 @@ describe('createAuthService', () => {
     expect(data.verifiedEmail).toBeUndefined();
   });
 
-  test('keeps the verification a write sets itself, and reads nothing without an email', async () => {
+  test('keeps the verification a write sets itself, and reads nothing without an email or a phone', async () => {
     const verified: any = { email: 'new@example.com', verifiedEmail: true };
     await config.beforeUpdate(1, verified);
+    db.queries.length = 0;
     await config.beforeUpdate(1, { name: 'Alice' });
 
     expect(verified.verifiedEmail).toBe(true);

@@ -54,6 +54,9 @@
       label + input + label { margin-top: 14px; }
       .divider { display: flex; align-items: center; gap: 12px; margin: 24px 0 16px; font-size: 13px; color: var(--muted); }
       .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+      .link { margin: 16px 0 0; font-size: 14px; text-align: center; }
+      .link a { color: var(--accent); }
+      .cf-turnstile { margin-top: 14px; }
       footer { margin-top: 20px; font-size: 13px; color: var(--muted); }
     </style>
   </head>
@@ -64,6 +67,6 @@
       {{#if error}}<p class="error" role="alert">{{error}}</p>{{/if}}
       {{> @partial-block}}
     </main>
-    <footer>{{t "mcp.footer" appName=@app.name}}</footer>
+    <footer>{{t "auth.footer" appName=@app.name}}</footer>
   </body>
 </html>

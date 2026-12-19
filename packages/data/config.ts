@@ -10,5 +10,6 @@ export * from './storage/file-processing-config';
 export * from './storage/file-versions-config';
 export * from './storage/image-config';
 export * from './storage/video-config';
+export * from './tenancy/tenancy-config';
 export * from './timeseries/database-series-config';
 export * from './timeseries/timescale-config';

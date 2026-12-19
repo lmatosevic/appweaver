@@ -3,7 +3,7 @@
   "config": {
     "app": {
       "name": "HR API",
-      "description": "Appweaver sample - Human Resources API with employees, leave requests and documents"
+      "description": "Appweaver sample - Human Resources API of several companies, with employees, leave requests and documents"
     },
     "server": {
       "host": "0.0.0.0",
@@ -11,6 +11,9 @@
     },
     "database": {
       "url": "sqlserver://${DB_HOST:-localhost}:${DB_PORT:-1433};database=${DB_NAME:-hr-api};user=${DB_USER:-sa};password=${DB_PASSWORD};trustServerCertificate=true"
+    },
+    "tenancy": {
+      "enabled": true
     },
     "memory": {
       "provider": "memory"
@@ -27,7 +30,7 @@
       "senderAddress": "hr@example.com"
     },
     "system": {
-      "adminInitialEmail": "admin@hr.example.com"
+      "adminInitialEmail": "admin@acme.example.com"
     }
   },
   "environments": {

@@ -26,6 +26,8 @@ import {
   hasPermissions,
   hasRoles,
   needsRehash,
+  isSameEmail,
+  onAuthIdentifierChange,
   resourceAuthService,
   validatePassword,
   FileService,
@@ -47,7 +49,7 @@ import {
   setRequestScope,
   CacheService
 } from '@appweaver/core';
-import { checkScopeAccess } from './access-util';
+import { checkScopeAccess, verifyCodeChallenge } from './access-util';
 import {
   effectiveTwoFactorMethods,
   twoFactorStatus
@@ -126,6 +128,11 @@ export class AuthService {
     );
     this._events.onResourceEvent<AuthUser>(modelName, 'delete', ({ current }) =>
       this.evictCachedUsers(current)
+    );
+    // Once more after the 2FA methods of a changed email address or phone number are removed, so the cache never
+    // keeps a user read in between with them
+    onAuthIdentifierChange(({ authUser, previous }) =>
+      this.evictCachedUsers(previous, authUser)
     );
   }
 
@@ -451,19 +458,23 @@ export class AuthService {
   /**
    * Exchanges an existing token for new authentication tokens. When the one-time token was issued for an OAuth2
    * sign-in that needs confirming, the account password must be supplied alongside it. The tokens of a user who has
-   * to pass 2FA have the `twoFactor` scope, unless the one-time token was issued by a passed 2FA challenge.
+   * to pass 2FA have the `twoFactor` scope, unless the one-time token was issued by a passed 2FA challenge. A token
+   * issued before the user changed their email address is rejected.
    *
    * @param {string} token - The token to be exchanged for new authentication tokens.
    * @param {string} [password] - The account password, required when the token was flagged for confirmation.
    * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
+   * @param {string} [codeVerifier] - The PKCE code verifier, required when the token was issued by a sign-in of the
+   * pages started with a `codeChallenge`.
    * @return {Promise<AuthTokens>} A promise that resolves to a set of new authentication tokens.
-   * @throws {AuthError} If the token is invalid, expired, associated with a non-existent or disabled user, or the
-   * required password confirmation is missing or wrong.
+   * @throws {AuthError} If the token is invalid, expired, associated with a non-existent or disabled user, the
+   * required password confirmation is missing or wrong, or the code verifier does not match its challenge.
    */
   public async exchangeToken(
     token: string,
     password?: string,
-    device: SignInDevice = {}
+    device: SignInDevice = {},
+    codeVerifier?: string
   ): Promise<AuthTokens> {
     const {
       authUserId,
@@ -473,17 +484,35 @@ export class AuthService {
       passwordRequired,
       emailVerified,
       twoFactorVerified,
-      rememberDevice
+      rememberDevice,
+      email,
+      codeChallenge
     } = await this._securityStore.useOneTimeToken<OneTimeTokenData>(
       token,
       OneTimeTokenPurpose.Authentication
     );
+
+    // Only the client that started the sign-in knows the verifier, so a token read from its redirect is of no use
+    if (codeChallenge && !verifyCodeChallenge(codeVerifier, codeChallenge)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The code verifier does not match the code challenge of the sign-in'
+      );
+    }
 
     const authUser = await this.findById(authUserId);
     if (!authUser || !authUser.enabled) {
       throw new AuthError(
         ErrorCode.AuthUserNotFound,
         'Auth user does not exist or is disabled'
+      );
+    }
+
+    // Issued for the address the user had, i.e. the one an OAuth2 provider account was matched by
+    if (email !== undefined && !isSameEmail(email, authUser.email)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The email address changed since the token was issued'
       );
     }
 
@@ -787,7 +816,7 @@ export class AuthService {
     logger.debug({ id: authUser.id }, 'Access tokens generated');
 
     // The request signing the user in is theirs in the audit log, though it was not authenticated
-    setRequestScope({ userId: authUser.id });
+    setRequestScope({ userId: authUser.id, tenantId: authUser.tenantId });
 
     const tokens = { accessToken, refreshToken, expiresIn, refreshExpiresIn };
 

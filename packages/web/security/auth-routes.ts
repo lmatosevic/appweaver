@@ -52,8 +52,8 @@ export function authRouteCaptcha(route: CaptchaAuthRoute): CaptchaConfig {
 
 /**
  * Registers the route exchanging a one-time token for the tokens of the `auth` scope, once, by whichever of the
- * features issuing its tokens registers it first: an enabled OAuth2 provider, or the two-factor authentication. Without
- * them no token could be exchanged, so the route is left out.
+ * features issuing its tokens registers it first: an enabled OAuth2 provider, the two-factor authentication, or the
+ * pages of `security.pages`. Without them no token could be exchanged, so the route is left out.
  *
  * @param {Server} server - The root server, the route registered under the `security.routePrefix`.
  */
@@ -77,12 +77,14 @@ export function registerExchangeTokenRoute(server: Server): void {
       }
     },
     async (request, reply) => {
-      const { token, password, deviceToken } = request.body;
+      const { token, password, deviceToken, codeVerifier } = request.body;
 
-      const authResponse = await authService.exchangeToken(token, password, {
-        deviceToken,
-        label: request.headers['user-agent']
-      });
+      const authResponse = await authService.exchangeToken(
+        token,
+        password,
+        { deviceToken, label: request.headers['user-agent'] },
+        codeVerifier
+      );
 
       return reply.send(authResponse);
     }

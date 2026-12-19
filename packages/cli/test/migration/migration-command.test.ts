@@ -7,6 +7,8 @@ const checkSqlDrops = jest.fn<
 const recordGeneratedColumns = jest.fn<Promise<number>, any[]>();
 const runSqlMigrations = jest.fn<Promise<number>, any[]>();
 const createSqlMigration = jest.fn<Promise<number>, any[]>();
+const verifyDeployment = jest.fn<Promise<number>, any[]>();
+const buildProject = jest.fn<Promise<number>, any[]>();
 
 jest.mock('../../migration/check-migration', () => ({
   checkMigration: jest.fn(),
@@ -20,6 +22,12 @@ jest.mock('../../migrate/sql-migrations', () => ({
 }));
 jest.mock('../../migration/sql-migration', () => ({
   createSqlMigration: (...args: any[]) => createSqlMigration(...args)
+}));
+jest.mock('../../build', () => ({
+  buildProject: (...args: any[]) => buildProject(...args)
+}));
+jest.mock('../../migration/verify-migration', () => ({
+  verifyDeployment: (...args: any[]) => verifyDeployment(...args)
 }));
 
 const configArgs = jest.fn<string[], []>(() => []);
@@ -63,6 +71,8 @@ describe('migrationCommand', () => {
     recordGeneratedColumns.mockReset().mockResolvedValue(0);
     runSqlMigrations.mockReset().mockResolvedValue(0);
     createSqlMigration.mockReset().mockResolvedValue(0);
+    verifyDeployment.mockReset().mockResolvedValue(0);
+    buildProject.mockReset().mockResolvedValue(0);
     setAiDangerousActionConsent.mockReset();
     jest.spyOn(process, 'exit').mockImplementation((() => undefined) as any);
   });
@@ -186,6 +196,58 @@ describe('migrationCommand', () => {
         expect.arrayContaining(['--create-only'])
       );
       expect(process.exit).toHaveBeenCalledWith(0);
+    });
+  });
+
+  describe('verify', () => {
+    test('verifies a fresh deployment with the seeders', async () => {
+      await run('verify');
+
+      expect(buildProject).not.toHaveBeenCalled();
+      expect(verifyDeployment).toHaveBeenCalledWith({
+        databaseUrl: undefined,
+        seed: true,
+        reset: undefined
+      });
+      expect(process.exit).toHaveBeenCalledWith(0);
+    });
+
+    test('builds the project first with --build-project', async () => {
+      await run('verify', '--build-project');
+      expect(buildProject).toHaveBeenCalledWith('tsconfig.build.json');
+      expect(verifyDeployment).toHaveBeenCalled();
+
+      await run('verify', '--build-project', '-p', 'tsconfig.json');
+      expect(buildProject).toHaveBeenLastCalledWith('tsconfig.json');
+    });
+
+    test('stops on a failing build', async () => {
+      buildProject.mockResolvedValue(2);
+
+      await run('verify', '--build-project');
+
+      expect(verifyDeployment).not.toHaveBeenCalled();
+      expect(process.exit).toHaveBeenCalledWith(2);
+    });
+
+    test('passes the scratch database and the options', async () => {
+      verifyDeployment.mockResolvedValue(1);
+      const databaseUrl = 'postgresql://ci:pw@localhost:5432/shop_verify';
+
+      await run(
+        'verify',
+        '--database-url',
+        databaseUrl,
+        '--no-seed',
+        '--reset'
+      );
+
+      expect(verifyDeployment).toHaveBeenCalledWith({
+        databaseUrl,
+        seed: false,
+        reset: true
+      });
+      expect(process.exit).toHaveBeenCalledWith(1);
     });
   });
 

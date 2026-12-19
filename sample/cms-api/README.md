@@ -35,7 +35,7 @@ scheduled for publishing, static pages for the site menu, and comments open to g
 | Translated default value stored by a service hook                                     | [`resources/category/service.ts`](src/resources/category/service.ts)                     |
 | Fastify plugin logging every request                                                  | [`plugins/request-logger.ts`](src/plugins/request-logger.ts)                             |
 | MCP server for AI agents, with the resource tools and a custom tool                   | [`features/publisher/publish-tool.ts`](src/features/publisher/publish-tool.ts)           |
-| MCP sign-in pages with a password form, styled and translated to German               | [`templates/mcp/`](templates/mcp), [`locales/de.json`](locales/de.json)                  |
+| Hosted sign-in, 2FA and password reset pages (also of MCP), translated to German      | [`templates/auth/`](templates/auth), [`locales/de.json`](locales/de.json)                |
 | Basic, API key, Google OAuth2, and reCAPTCHA security, all in a single config file    | [`appweaver.json`](appweaver.json)                                                       |
 | Audit log of the requests and the changes, read-only routes of the admins             | `audit` of [`appweaver.json`](appweaver.json), [`resources/audit-log/`](src/resources/audit-log/routes.ts) |
 
@@ -154,6 +154,14 @@ Without an API key, the agent signs its user in by itself (`mcp.oauth2` of [`app
 the server with `claude mcp add --transport http cms-api http://localhost:5001/mcp` alone, and the client opens the
 sign-in page, offering Google, Facebook, and the email and password of an account (`passwordEnabled`). The password
 sign-ins count against the same 12 per minute and IP address as `POST /auth/login`.
+
+The same pages sign in the users of a web client (`security.pages`): it sends the browser to
+`http://localhost:5001/auth/sign-in?redirectToUrl=<its URL>&codeChallenge=<PKCE challenge>` and exchanges the `token`
+it gets back at `POST /auth/exchange-token` with its `codeVerifier`. `&locale=de` shows the pages in German whatever
+the language of the browser. They are the templates of
+[`templates/auth/`](templates/auth), and [`test/e2e/auth-pages.test.ts`](test/e2e/auth-pages.test.ts) walks through
+the sign-in and the password reset. The password reset pages (`/auth/forgot-password`) need
+`SECURITY_RECAPTCHA_SITE_KEY`, since the sample enables reCAPTCHA.
 
 ## Tests
 

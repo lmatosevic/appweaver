@@ -21,11 +21,17 @@ export { resourceETag } from './resource/utils/version-util';
 export * from './resource/schemas';
 export * from './security/create-auth-resources';
 export * from './security/helper';
+export * from './security/identifier-change';
 export * from './seeder';
 export * from './spatial/spatial-service';
 export * from './search/full-text-service';
 export * from './storage/file-processing-service';
 export * from './storage/file-service';
+export {
+  hasAllTenantsAccess,
+  isTenantScoped,
+  tenantWhere
+} from './tenancy/tenant-scope';
 export * from './timeseries';
 export * from './types/auth';
 export * from './types/generated';

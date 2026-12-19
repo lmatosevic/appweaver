@@ -30,12 +30,14 @@ export type CompensationAvgAggregateOutputType = {
   id: number | null
   baseSalary: number | null
   bonusTargetPercent: number | null
+  tenantId: number | null
 }
 
 export type CompensationSumAggregateOutputType = {
   id: number | null
   baseSalary: number | null
   bonusTargetPercent: number | null
+  tenantId: number | null
 }
 
 export type CompensationMinAggregateOutputType = {
@@ -47,6 +49,7 @@ export type CompensationMinAggregateOutputType = {
   effectiveFrom: Date | null
   notes: string | null
   employeeId: string | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -63,6 +66,7 @@ export type CompensationMaxAggregateOutputType = {
   effectiveFrom: Date | null
   notes: string | null
   employeeId: string | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -79,6 +83,7 @@ export type CompensationCountAggregateOutputType = {
   effectiveFrom: number
   notes: number
   employeeId: number
+  tenantId: number
   updatedAt: number
   createdAt: number
   createdById: number
@@ -92,12 +97,14 @@ export type CompensationAvgAggregateInputType = {
   id?: true
   baseSalary?: true
   bonusTargetPercent?: true
+  tenantId?: true
 }
 
 export type CompensationSumAggregateInputType = {
   id?: true
   baseSalary?: true
   bonusTargetPercent?: true
+  tenantId?: true
 }
 
 export type CompensationMinAggregateInputType = {
@@ -109,6 +116,7 @@ export type CompensationMinAggregateInputType = {
   effectiveFrom?: true
   notes?: true
   employeeId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -125,6 +133,7 @@ export type CompensationMaxAggregateInputType = {
   effectiveFrom?: true
   notes?: true
   employeeId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -141,6 +150,7 @@ export type CompensationCountAggregateInputType = {
   effectiveFrom?: true
   notes?: true
   employeeId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -244,6 +254,7 @@ export type CompensationGroupByOutputType = {
   effectiveFrom: Date
   notes: string | null
   employeeId: string
+  tenantId: number | null
   updatedAt: Date
   createdAt: Date
   createdById: string | null
@@ -283,12 +294,14 @@ export type CompensationWhereInput = {
   effectiveFrom?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   notes?: Prisma.StringNullableFilter<"Compensation"> | string | null
   employeeId?: Prisma.StringFilter<"Compensation"> | string
+  tenantId?: Prisma.IntNullableFilter<"Compensation"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   createdById?: Prisma.StringNullableFilter<"Compensation"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Compensation"> | Date | string | null
   deletedById?: Prisma.StringNullableFilter<"Compensation"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }
@@ -302,12 +315,14 @@ export type CompensationOrderByWithRelationInput = {
   effectiveFrom?: Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedById?: Prisma.SortOrderInput | Prisma.SortOrder
   employee?: Prisma.EmployeeOrderByWithRelationInput
+  tenant?: Prisma.TenantOrderByWithRelationInput
   createdBy?: Prisma.EmployeeOrderByWithRelationInput
   deletedBy?: Prisma.EmployeeOrderByWithRelationInput
 }
@@ -324,12 +339,14 @@ export type CompensationWhereUniqueInput = Prisma.AtLeast<{
   effectiveFrom?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   notes?: Prisma.StringNullableFilter<"Compensation"> | string | null
   employeeId?: Prisma.StringFilter<"Compensation"> | string
+  tenantId?: Prisma.IntNullableFilter<"Compensation"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   createdById?: Prisma.StringNullableFilter<"Compensation"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Compensation"> | Date | string | null
   deletedById?: Prisma.StringNullableFilter<"Compensation"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }, "id">
@@ -343,6 +360,7 @@ export type CompensationOrderByWithAggregationInput = {
   effectiveFrom?: Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -367,6 +385,7 @@ export type CompensationScalarWhereWithAggregatesInput = {
   effectiveFrom?: Prisma.DateTimeWithAggregatesFilter<"Compensation"> | Date | string
   notes?: Prisma.StringNullableWithAggregatesFilter<"Compensation"> | string | null
   employeeId?: Prisma.StringWithAggregatesFilter<"Compensation"> | string
+  tenantId?: Prisma.IntNullableWithAggregatesFilter<"Compensation"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Compensation"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Compensation"> | Date | string
   createdById?: Prisma.StringNullableWithAggregatesFilter<"Compensation"> | string | null
@@ -385,6 +404,7 @@ export type CompensationCreateInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutCompensationsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutCompensationsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedCompensationsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedCompensationsInput
 }
@@ -398,6 +418,7 @@ export type CompensationUncheckedCreateInput = {
   effectiveFrom: Date | string
   notes?: string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -416,6 +437,7 @@ export type CompensationUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutCompensationsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutCompensationsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedCompensationsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedCompensationsNestedInput
 }
@@ -429,6 +451,7 @@ export type CompensationUncheckedUpdateInput = {
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -444,6 +467,7 @@ export type CompensationCreateManyInput = {
   effectiveFrom: Date | string
   notes?: string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -472,6 +496,7 @@ export type CompensationUncheckedUpdateManyInput = {
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -488,6 +513,7 @@ export type CompensationCountOrderByAggregateInput = {
   effectiveFrom?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -499,6 +525,7 @@ export type CompensationAvgOrderByAggregateInput = {
   id?: Prisma.SortOrder
   baseSalary?: Prisma.SortOrder
   bonusTargetPercent?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type CompensationMaxOrderByAggregateInput = {
@@ -510,6 +537,7 @@ export type CompensationMaxOrderByAggregateInput = {
   effectiveFrom?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -526,6 +554,7 @@ export type CompensationMinOrderByAggregateInput = {
   effectiveFrom?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -537,6 +566,7 @@ export type CompensationSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
   baseSalary?: Prisma.SortOrder
   bonusTargetPercent?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type CompensationListRelationFilter = {
@@ -575,6 +605,14 @@ export type NullableDateTimeFieldUpdateOperationsInput = {
 
 export type IntFieldUpdateOperationsInput = {
   set?: number
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
+}
+
+export type NullableIntFieldUpdateOperationsInput = {
+  set?: number | null
   increment?: number
   decrement?: number
   multiply?: number
@@ -707,6 +745,48 @@ export type CompensationUncheckedUpdateManyWithoutDeletedByNestedInput = {
   deleteMany?: Prisma.CompensationScalarWhereInput | Prisma.CompensationScalarWhereInput[]
 }
 
+export type CompensationCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.CompensationCreateWithoutTenantInput, Prisma.CompensationUncheckedCreateWithoutTenantInput> | Prisma.CompensationCreateWithoutTenantInput[] | Prisma.CompensationUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.CompensationCreateOrConnectWithoutTenantInput | Prisma.CompensationCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.CompensationCreateManyTenantInputEnvelope
+  connect?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+}
+
+export type CompensationUncheckedCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.CompensationCreateWithoutTenantInput, Prisma.CompensationUncheckedCreateWithoutTenantInput> | Prisma.CompensationCreateWithoutTenantInput[] | Prisma.CompensationUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.CompensationCreateOrConnectWithoutTenantInput | Prisma.CompensationCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.CompensationCreateManyTenantInputEnvelope
+  connect?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+}
+
+export type CompensationUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.CompensationCreateWithoutTenantInput, Prisma.CompensationUncheckedCreateWithoutTenantInput> | Prisma.CompensationCreateWithoutTenantInput[] | Prisma.CompensationUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.CompensationCreateOrConnectWithoutTenantInput | Prisma.CompensationCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.CompensationUpsertWithWhereUniqueWithoutTenantInput | Prisma.CompensationUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.CompensationCreateManyTenantInputEnvelope
+  set?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  disconnect?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  delete?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  connect?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  update?: Prisma.CompensationUpdateWithWhereUniqueWithoutTenantInput | Prisma.CompensationUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.CompensationUpdateManyWithWhereWithoutTenantInput | Prisma.CompensationUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.CompensationScalarWhereInput | Prisma.CompensationScalarWhereInput[]
+}
+
+export type CompensationUncheckedUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.CompensationCreateWithoutTenantInput, Prisma.CompensationUncheckedCreateWithoutTenantInput> | Prisma.CompensationCreateWithoutTenantInput[] | Prisma.CompensationUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.CompensationCreateOrConnectWithoutTenantInput | Prisma.CompensationCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.CompensationUpsertWithWhereUniqueWithoutTenantInput | Prisma.CompensationUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.CompensationCreateManyTenantInputEnvelope
+  set?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  disconnect?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  delete?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  connect?: Prisma.CompensationWhereUniqueInput | Prisma.CompensationWhereUniqueInput[]
+  update?: Prisma.CompensationUpdateWithWhereUniqueWithoutTenantInput | Prisma.CompensationUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.CompensationUpdateManyWithWhereWithoutTenantInput | Prisma.CompensationUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.CompensationScalarWhereInput | Prisma.CompensationScalarWhereInput[]
+}
+
 export type CompensationCreateWithoutEmployeeInput = {
   baseSalary: number
   currency?: string
@@ -717,6 +797,7 @@ export type CompensationCreateWithoutEmployeeInput = {
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
+  tenant?: Prisma.TenantCreateNestedOneWithoutCompensationsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedCompensationsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedCompensationsInput
 }
@@ -729,6 +810,7 @@ export type CompensationUncheckedCreateWithoutEmployeeInput = {
   reason?: string
   effectiveFrom: Date | string
   notes?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -756,6 +838,7 @@ export type CompensationCreateWithoutCreatedByInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutCompensationsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutCompensationsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedCompensationsInput
 }
 
@@ -768,6 +851,7 @@ export type CompensationUncheckedCreateWithoutCreatedByInput = {
   effectiveFrom: Date | string
   notes?: string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -794,6 +878,7 @@ export type CompensationCreateWithoutDeletedByInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutCompensationsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutCompensationsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedCompensationsInput
 }
 
@@ -806,6 +891,7 @@ export type CompensationUncheckedCreateWithoutDeletedByInput = {
   effectiveFrom: Date | string
   notes?: string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -849,6 +935,7 @@ export type CompensationScalarWhereInput = {
   effectiveFrom?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   notes?: Prisma.StringNullableFilter<"Compensation"> | string | null
   employeeId?: Prisma.StringFilter<"Compensation"> | string
+  tenantId?: Prisma.IntNullableFilter<"Compensation"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Compensation"> | Date | string
   createdById?: Prisma.StringNullableFilter<"Compensation"> | string | null
@@ -888,6 +975,62 @@ export type CompensationUpdateManyWithWhereWithoutDeletedByInput = {
   data: Prisma.XOR<Prisma.CompensationUpdateManyMutationInput, Prisma.CompensationUncheckedUpdateManyWithoutDeletedByInput>
 }
 
+export type CompensationCreateWithoutTenantInput = {
+  baseSalary: number
+  currency?: string
+  bonusTargetPercent?: number
+  reason?: string
+  effectiveFrom: Date | string
+  notes?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  employee: Prisma.EmployeeCreateNestedOneWithoutCompensationsInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedCompensationsInput
+  deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedCompensationsInput
+}
+
+export type CompensationUncheckedCreateWithoutTenantInput = {
+  id?: number
+  baseSalary: number
+  currency?: string
+  bonusTargetPercent?: number
+  reason?: string
+  effectiveFrom: Date | string
+  notes?: string | null
+  employeeId: string
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type CompensationCreateOrConnectWithoutTenantInput = {
+  where: Prisma.CompensationWhereUniqueInput
+  create: Prisma.XOR<Prisma.CompensationCreateWithoutTenantInput, Prisma.CompensationUncheckedCreateWithoutTenantInput>
+}
+
+export type CompensationCreateManyTenantInputEnvelope = {
+  data: Prisma.CompensationCreateManyTenantInput | Prisma.CompensationCreateManyTenantInput[]
+}
+
+export type CompensationUpsertWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.CompensationWhereUniqueInput
+  update: Prisma.XOR<Prisma.CompensationUpdateWithoutTenantInput, Prisma.CompensationUncheckedUpdateWithoutTenantInput>
+  create: Prisma.XOR<Prisma.CompensationCreateWithoutTenantInput, Prisma.CompensationUncheckedCreateWithoutTenantInput>
+}
+
+export type CompensationUpdateWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.CompensationWhereUniqueInput
+  data: Prisma.XOR<Prisma.CompensationUpdateWithoutTenantInput, Prisma.CompensationUncheckedUpdateWithoutTenantInput>
+}
+
+export type CompensationUpdateManyWithWhereWithoutTenantInput = {
+  where: Prisma.CompensationScalarWhereInput
+  data: Prisma.XOR<Prisma.CompensationUpdateManyMutationInput, Prisma.CompensationUncheckedUpdateManyWithoutTenantInput>
+}
+
 export type CompensationCreateManyEmployeeInput = {
   baseSalary: number
   currency?: string
@@ -895,6 +1038,7 @@ export type CompensationCreateManyEmployeeInput = {
   reason?: string
   effectiveFrom: Date | string
   notes?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -910,6 +1054,7 @@ export type CompensationCreateManyCreatedByInput = {
   effectiveFrom: Date | string
   notes?: string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -924,6 +1069,7 @@ export type CompensationCreateManyDeletedByInput = {
   effectiveFrom: Date | string
   notes?: string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -940,6 +1086,7 @@ export type CompensationUpdateWithoutEmployeeInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tenant?: Prisma.TenantUpdateOneWithoutCompensationsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedCompensationsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedCompensationsNestedInput
 }
@@ -952,6 +1099,7 @@ export type CompensationUncheckedUpdateWithoutEmployeeInput = {
   reason?: Prisma.StringFieldUpdateOperationsInput | string
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -967,6 +1115,7 @@ export type CompensationUncheckedUpdateManyWithoutEmployeeInput = {
   reason?: Prisma.StringFieldUpdateOperationsInput | string
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -985,6 +1134,7 @@ export type CompensationUpdateWithoutCreatedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutCompensationsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutCompensationsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedCompensationsNestedInput
 }
 
@@ -997,6 +1147,7 @@ export type CompensationUncheckedUpdateWithoutCreatedByInput = {
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1012,6 +1163,7 @@ export type CompensationUncheckedUpdateManyWithoutCreatedByInput = {
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1029,6 +1181,7 @@ export type CompensationUpdateWithoutDeletedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutCompensationsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutCompensationsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedCompensationsNestedInput
 }
 
@@ -1041,6 +1194,7 @@ export type CompensationUncheckedUpdateWithoutDeletedByInput = {
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1056,10 +1210,73 @@ export type CompensationUncheckedUpdateManyWithoutDeletedByInput = {
   effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type CompensationCreateManyTenantInput = {
+  baseSalary: number
+  currency?: string
+  bonusTargetPercent?: number
+  reason?: string
+  effectiveFrom: Date | string
+  notes?: string | null
+  employeeId: string
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type CompensationUpdateWithoutTenantInput = {
+  baseSalary?: Prisma.FloatFieldUpdateOperationsInput | number
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  bonusTargetPercent?: Prisma.FloatFieldUpdateOperationsInput | number
+  reason?: Prisma.StringFieldUpdateOperationsInput | string
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  employee?: Prisma.EmployeeUpdateOneRequiredWithoutCompensationsNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedCompensationsNestedInput
+  deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedCompensationsNestedInput
+}
+
+export type CompensationUncheckedUpdateWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  baseSalary?: Prisma.FloatFieldUpdateOperationsInput | number
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  bonusTargetPercent?: Prisma.FloatFieldUpdateOperationsInput | number
+  reason?: Prisma.StringFieldUpdateOperationsInput | string
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type CompensationUncheckedUpdateManyWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  baseSalary?: Prisma.FloatFieldUpdateOperationsInput | number
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  bonusTargetPercent?: Prisma.FloatFieldUpdateOperationsInput | number
+  reason?: Prisma.StringFieldUpdateOperationsInput | string
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -1073,12 +1290,14 @@ export type CompensationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   effectiveFrom?: boolean
   notes?: boolean
   employeeId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
   deletedAt?: boolean
   deletedById?: boolean
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  tenant?: boolean | Prisma.Compensation$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.Compensation$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Compensation$deletedByArgs<ExtArgs>
 }, ExtArgs["result"]["compensation"]>
@@ -1094,6 +1313,7 @@ export type CompensationSelectScalar = {
   effectiveFrom?: boolean
   notes?: boolean
   employeeId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -1101,9 +1321,10 @@ export type CompensationSelectScalar = {
   deletedById?: boolean
 }
 
-export type CompensationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseSalary" | "currency" | "bonusTargetPercent" | "reason" | "effectiveFrom" | "notes" | "employeeId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["compensation"]>
+export type CompensationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseSalary" | "currency" | "bonusTargetPercent" | "reason" | "effectiveFrom" | "notes" | "employeeId" | "tenantId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["compensation"]>
 export type CompensationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  tenant?: boolean | Prisma.Compensation$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.Compensation$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.Compensation$deletedByArgs<ExtArgs>
 }
@@ -1115,6 +1336,7 @@ export type $CompensationPayload<ExtArgs extends runtime.Types.Extensions.Intern
      * Related columns
      */
     employee: Prisma.$EmployeePayload<ExtArgs>
+    tenant: Prisma.$TenantPayload<ExtArgs> | null
     createdBy: Prisma.$EmployeePayload<ExtArgs> | null
     deletedBy: Prisma.$EmployeePayload<ExtArgs> | null
   }
@@ -1127,6 +1349,7 @@ export type $CompensationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     effectiveFrom: Date
     notes: string | null
     employeeId: string
+    tenantId: number | null
     /**
      * Audit columns
      */
@@ -1476,6 +1699,7 @@ readonly fields: CompensationFieldRefs;
 export interface Prisma__CompensationClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   employee<T extends Prisma.EmployeeDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDefaultArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  tenant<T extends Prisma.Compensation$tenantArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Compensation$tenantArgs<ExtArgs>>): Prisma.Prisma__TenantClient<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.Compensation$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Compensation$createdByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deletedBy<T extends Prisma.Compensation$deletedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Compensation$deletedByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
@@ -1515,6 +1739,7 @@ export interface CompensationFieldRefs {
   readonly effectiveFrom: Prisma.FieldRef<"Compensation", 'DateTime'>
   readonly notes: Prisma.FieldRef<"Compensation", 'String'>
   readonly employeeId: Prisma.FieldRef<"Compensation", 'String'>
+  readonly tenantId: Prisma.FieldRef<"Compensation", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"Compensation", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Compensation", 'DateTime'>
   readonly createdById: Prisma.FieldRef<"Compensation", 'String'>
@@ -1864,6 +2089,25 @@ export type CompensationDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.
    * Limit how many Compensations to delete.
    */
   limit?: number
+}
+
+/**
+ * Compensation.tenant
+ */
+export type Compensation$tenantArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
 }
 
 /**

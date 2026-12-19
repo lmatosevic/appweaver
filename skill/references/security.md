@@ -130,13 +130,13 @@ The auth routes are at `security.routePrefix` (`/auth`) and the account routes a
 | `POST` | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
 | `GET`  | `/auth/me`              | JWT                 | Get the current authenticated user's profile.                                                               |
 | `POST` | `/auth/change-password` | Any                 | Change password. Requires current password + new password. Invalidates all tokens. Rate limited: 12/window. |
-| `POST` | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT) for JWT access + refresh tokens. Rate limited: 12/window.                   |
+| `POST` | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT), with its `codeVerifier` when issued for one, for the JWTs. 12/window.      |
 
 The routes taking a password (`/auth/change-password`, `/auth/exchange-token`) have a secure rate limit: while its
 store fails (Redis down), they answer `503` `MEMORY_UNAVAILABLE` instead of letting the requests through, unless
 `rateLimit.secureSkipOnError`. The login is counted by `checkLoginRateLimit` of `@appweaver/web` instead, 12 sign-ins
 of an IP address per minute (`LOGIN_RATE_LIMIT`) in the `Memory` provider, shared by every route signing a user in with
-a password, the password form of the MCP clients included ([mcp.md](./mcp.md#password-sign-in)), so a second way in
+a password, the password form of the [authentication pages](#authentication-pages) included, so a second way in
 never doubles the guesses. It fails the same way while the store fails, and counts nothing without `rateLimit.enabled`
 or for an address of `rateLimit.allowList`. The address is the one of the connection unless `server.trustProxy` names
 the proxies in front of the server (their IPs or CIDR ranges, or a number of hops), whose `X-Forwarded-For` then gives
@@ -151,9 +151,9 @@ A route checking a password on every request, like the HTTP Basic authentication
 a client that knows the password is never limited: `assertLoginAllowed(request)` before checking the password, and
 `countFailedLogin(request)` once it failed.
 
-`/auth/exchange-token` exchanges the one-time tokens of the OAuth2 sign-in and of the 2FA verification, so it is
-registered only with an enabled OAuth2 provider or 2FA, by `registerExchangeTokenRoute` of `@appweaver/web` (once,
-whichever registers it first).
+`/auth/exchange-token` exchanges the one-time tokens of the OAuth2 sign-in, of the 2FA verification and of the
+[authentication pages](#authentication-pages), so it is registered only with an enabled OAuth2 provider, 2FA or
+`security.pages`, by `registerExchangeTokenRoute` of `@appweaver/web` (once, whichever registers it first).
 
 A failed login responds with the same `401` `AUTH_INVALID_CREDENTIALS` error whether the user does not exist, is
 disabled, or gave a wrong password, so the response does not reveal which accounts exist. HTTP Basic authentication
@@ -708,6 +708,204 @@ const source = currentAuthSource(); // AuthSource: 'password' | 'oauth2Google' |
 
 ---
 
+## Multitenancy
+
+Off by default. `tenancy.enabled` (`TENANCY_ENABLED=true`) turns on row-level multitenancy in one database: the
+framework adds the `Tenant` model and a nullable `tenantId` column (indexed, a foreign key) to every model belonging
+to a tenant, and `ResourceService` keeps every user inside the records of their own tenant. With the switch off none
+of it exists: no model, no column, no check, and the `tenant` option of a model is ignored.
+
+```json
+{ "tenancy": { "enabled": true } }
+```
+
+After switching it on, run `weaver generate` and `weaver migration new <name>`: the migration creates the `Tenant`
+table and the `tenantId` columns.
+
+### Which models belong to a tenant
+
+| Model                                          | Belongs to a tenant                                            |
+| ---------------------------------------------- | -------------------------------------------------------------- |
+| The auth model                                 | Yes, unless it sets `tenant: false`                            |
+| Another model of the application               | Yes, unless it sets `tenant: false` (`tenancy.scopeByDefault`) |
+| `AuditLog`, `AuditChange`                      | Yes                                                            |
+| Every other model of the framework or a module | No, unless it or an `extendModel` sets `tenant: true`          |
+
+```ts
+// Shared by every tenant: a lookup table
+export default createModel({
+  name: 'Country',
+  tenant: false,
+  scalars: { name: { type: 'string' } }
+});
+```
+
+With `tenancy.scopeByDefault` set to `false` (`TENANCY_SCOPE_BY_DEFAULT=false`) the default of the application models
+is reversed: only the auth model and the models setting `tenant: true` belong to a tenant, every other one is shared.
+It lets an existing project move its models to the tenants one by one, each with its own migration:
+
+```ts
+// tenancy.scopeByDefault: false
+export default createModel({
+  name: 'Invoice',
+  tenant: true,
+  scalars: { number: { type: 'string' } }
+});
+```
+
+A model of the framework left shared (`File`, `ApiKey`, ...) is still guarded by its own policy (the owner of the
+record), not by the tenant.
+
+### What is enforced
+
+The checks are part of `ResourceService`, applied with the policy of the model and not replaceable by one, on every
+call running under the policies (a request, `runAs`):
+
+- **Reads** (`find`, `query`, `aggregate`, export, relations, realtime events): only the records of the tenant of the
+  user. A record of another tenant answers `RESOURCE_NOT_FOUND`, and connecting one as a relation
+  `RESOURCE_INVALID_RELATION`.
+- **Creates**: the record takes the tenant of the user, the records created inside it too. A `tenantId` in the data is
+  ignored, and it is not part of the request body.
+- **Updates and deletes**: only the records of the tenant, and the tenant of a record cannot be changed.
+- **A user without a tenant** (`tenantId` `null`) and an anonymous request see no record of a tenant model and cannot
+  create one (`RESOURCE_FORBIDDEN`). Models with `tenant: false` are not affected.
+- **A user reading every tenant** ([`allTenantsAccess`](#users-of-every-tenant)) is the exception: no tenant restricts
+  their reads, updates and deletes.
+- **Calls skipping the policies** (seeders, jobs, `runAsSystem`, `withoutPolicies`) are not restricted: they read
+  every tenant and name the tenant of a record themselves. A create of them inside the request of a user still takes
+  the tenant of that user, unless it names another.
+
+The read models of a tenant model include `tenantId`, so the auth user carries it (`currentAuthUser()?.tenantId`,
+`currentTenantId()` of `@appweaver/core`) and `isTenantScoped('Post')` of `@appweaver/data` tells whether a model
+belongs to a tenant. The routes of a tenant model cannot use the `shared` cache scope (`CONFIGURATION_INVALID`), the
+`user` scope is fine. A custom route is not checked: one caching a response of its tenant in the `shared` scope names
+the tenant in its key (`cache: { scope: 'shared', key: () => `report:${currentTenantId()}` }`), and, with
+[`allTenantsAccess`](#users-of-every-tenant), keeps the response of every tenant apart
+(`hasAllTenantsAccess() ? 'all' : currentTenantId()`).
+
+### Naming the tenant
+
+Only a call skipping the policies sets the tenant, with `tenantId` (in the generated `Create`, `Update` and `Replace`
+types of a tenant model, never in the request body), `null` for none:
+
+```ts
+// A seeder, a job or a test
+const acme = await injectService('Tenant').create({ name: 'Acme' });
+await injectService('User').create({
+  email: 'admin@acme.com',
+  password,
+  tenantId: acme.id
+});
+
+// Signing up creates the tenant of the new user: the sign-up is an anonymous request, which creates no tenant itself
+export default createAuthService({
+  modelName: 'User',
+  registrationData: async (source, email, password) => {
+    const tenant = await withoutPolicies(() =>
+      injectService('Tenant').create({ name: email })
+    );
+    return { email, password, tenantId: tenant.id };
+  }
+});
+
+// Moving a record to another tenant
+await withoutPolicies(() =>
+  injectService('User').update(user.id, { tenantId: acme.id })
+);
+```
+
+A user moved to another tenant reads it from their next request on, with the tokens they have.
+
+Inviting a user into the tenant of the caller is a custom route that, after its own role check, creates the user
+with `withoutPolicies(() => users.create({ email, password }))`: the record takes the tenant of the caller.
+
+### Users of every tenant
+
+The operators and the support staff of the platform read every tenant with `allTenantsAccess` of `createAuthService`: the
+names of the roles granting it (any of them), or a function deciding for the user of each call. Nobody has it by
+default.
+
+```ts
+export default createAuthService({
+  modelName: 'User',
+  allTenantsAccess: ['SuperAdmin']
+});
+
+// Or a function, asked once per request (or `runAs`), inside it: only `true` grants the access
+export default createAuthService({
+  modelName: 'User',
+  allTenantsAccess: (user) =>
+    hasRole(user, 'Support') &&
+    user.email.endsWith('@mycompany.com') &&
+    currentAuthType() === AuthType.Jwt // not with an API key
+});
+```
+
+The function is synchronous, a promise grants nothing, and it reads the request with `currentAuthType()`,
+`currentAuthSource()`, `currentApiKey()` and `currentRequestScope()` (the `ip`) of `@appweaver/core`.
+`hasAllTenantsAccess()` of `@appweaver/data` tells the answer for the current call.
+
+| A user reading every tenant | Without the tenant header                                        | With `X-Tenant-Id: 5`       |
+| --------------------------- | ---------------------------------------------------------------- | --------------------------- |
+| Reads, exports, aggregates  | The records of every tenant                                      | The records of tenant 5     |
+| Creates                     | In their own tenant, `RESOURCE_FORBIDDEN` without one            | In tenant 5                 |
+| Updates and deletes         | Any record, which stays in its tenant                            | The records of tenant 5     |
+| Relations of a write        | Connected and created in the tenant of the written record        | In tenant 5                 |
+| `Tenant` records            | Every tenant, to choose one                                      | Tenant 5                    |
+| Audit entries               | Reads them all; their own belong to their own tenant, or to none | Reads and writes those of 5 |
+| Realtime events             | Of every tenant (a realtime connection acts in no tenant)        | -                           |
+
+**Acting in a tenant** — the `X-Tenant-Id` header (`tenancy.headerName`) of an authenticated request names the tenant
+the request acts in: from there on it is the request of a user of that tenant, so everything of [What is
+enforced](#what-is-enforced) applies, `currentTenantId()` returns it, and the records it creates and the audit entries
+it writes belong to it. Only a user reading every tenant names another tenant than their own, anyone else, an unknown
+tenant or a value that is no id being refused with `AUTH_FORBIDDEN` (403). A public route without authentication
+ignores the header. While acting in a tenant the user is none of its users, so a relation to their own user record is
+refused there, i.e. creating an API key (send no header for it). The response cache of a user keeps the responses of
+each tenant apart.
+
+```bash
+# Every company
+curl -H "Authorization: Bearer $TOKEN" /api/employees
+# As a user of company 5
+curl -H "Authorization: Bearer $TOKEN" -H "X-Tenant-Id: 5" /api/employees
+```
+
+No request moves a record to another tenant, a user reading every tenant included: that stays with the seeders and
+the application's own calls ([Naming the tenant](#naming-the-tenant)). In a job, `runAs(user, fn, { tenantId: 5 })`
+or `runInTenant(5, fn)` of `@appweaver/core` act in a tenant the same way.
+
+### The Tenant model
+
+`Tenant` has a `name`, a service (`injectService('Tenant')`) and a policy letting a user read only their own tenant
+and write none; it has no routes. Add fields with `extendModel('Tenant', { scalars: { plan: { type: 'string',
+required: false } } })`, routes with `createRoutes({ modelName: 'Tenant', ... })`, and loosen the policy by replacing
+it (`createPolicy({ modelName: 'Tenant', ... }, { override: true })`). A tenant with records cannot be deleted
+(`DATABASE_FOREIGN_KEY_VIOLATION`): delete or move its records first. The audit entries of a deleted tenant are kept
+without it.
+
+### Enabling it on an existing project
+
+The `tenantId` column is nullable, so the migration applies to tables with rows, and those rows belong to no tenant:
+no user sees them until a SQL migration or a script assigns them (`UPDATE "Post" SET "tenantId" = ...`), the users
+first. A user assigned by SQL while the application runs keeps reading as before until their cached auth user expires
+(`security.cacheTtl`, 5 minutes); `injectService('User').update(id, { tenantId })` applies at once.
+
+### Limits
+
+- One database and one schema: the isolation is the `tenantId` filter of `ResourceService`. The Prisma client
+  (`service.client`, `$queryRaw`) and custom SQL are not filtered: spread `tenantWhere('Post')` of `@appweaver/data`
+  into their `where`, the tenant of the current user, no record for a user without one, and no condition for a call
+  skipping the policies.
+- The unique constraints stay global (one email signs in to one tenant). For a value unique per tenant declare
+  `unique: [['tenantId', 'slug']]`.
+- The tenant comes from the signed-in user, who belongs to one tenant: no subdomain selects it, and the tenant header
+  only for a [user reading every tenant](#users-of-every-tenant).
+- The file and series routes find their record under the same restrictions, so the files and points of a record
+  follow its tenant. `FileService` and `TimeSeriesService` called directly check nothing, as before.
+
+---
+
 ## Two-factor authentication (2FA)
 
 When enabled, 2FA adds a second verification step to a sign-in, by a password or by OAuth2. A user enables any of
@@ -894,7 +1092,8 @@ devices trusted; every device of a user is forgotten when the password is change
 reset, a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. A password changed
 through the resource routes of the auth model leaves them: call `TrustedDeviceService.forgetAll` in the hook doing it. The
 device is identified by its token alone, never fingerprinted. A remembered device never skips the enrolment of a forced
-user, basic auth still refuses 2FA users, and the MCP sign-in page keeps asking for the code. The user lists and
+user, basic auth still refuses 2FA users, and the [authentication pages](#authentication-pages) keep asking for the
+code. The user lists and
 forgets their devices:
 
 ```
@@ -964,6 +1163,7 @@ Appweaver integrates Google reCAPTCHA v3 for bot protection on sensitive endpoin
       "recaptcha": {
         "enabled": true,
         "secret": "your-recaptcha-secret-key",
+        "siteKey": "your-recaptcha-site-key",
         "headerName": "x-recaptcha-token",
         "minScore": 0.4
       }
@@ -1049,7 +1249,8 @@ by side.
     "security": {
       "turnstile": {
         "enabled": true,
-        "secret": "your-turnstile-secret-key"
+        "secret": "your-turnstile-secret-key",
+        "siteKey": "your-turnstile-site-key"
       }
     }
   }
@@ -1067,7 +1268,8 @@ createRoutes({ modelName: 'Comment', create: { turnstile: true } });
 
 A rejected token fails with `TURNSTILE_INVALID` (Cloudflare `error-codes` in `details.errorCodes`), and a bad secret
 or unreachable API with `TURNSTILE_UNAVAILABLE`. The password reset routes also verify it while Turnstile is enabled,
-and the auth routes of its `authRoutes` (see [above](#auth-routes-with-a-bot-check)).
+and the auth routes of its `authRoutes` (see [above](#auth-routes-with-a-bot-check)). The `siteKey` of either check is
+needed only by the forms of the [authentication pages](#authentication-pages), which render its widget.
 
 ---
 
@@ -1091,7 +1293,12 @@ described in [mailer.md](./mailer.md#account-emails).
 - `manual` - Generates a link where the client must POST the token to the verified endpoint
 
 A token verifies only the address it was sent to: once the user changed their email, it fails with `401`
-`AUTH_INVALID_TOKEN` (`status=error` for the redirect), so a new verification is sent to the new address.
+`AUTH_INVALID_TOKEN` (`status=error` for the redirect), so a new verification is sent to the new address. See
+[Changing the email or the phone](#changing-the-email-or-the-phone) for everything such a change dismisses.
+
+With the [authentication pages](#authentication-pages) the `redirectToUrl` of an `auto` verification is optional:
+without it the link ends on a page of the application telling whether the address was verified. Otherwise, and for a
+`manual` verification, a request without it fails with `400` `AUTH_INVALID_REDIRECT_URL`.
 
 ### Password reset
 
@@ -1105,7 +1312,9 @@ The bot check is every enabled one of reCAPTCHA and Turnstile.
 **Reset flow:**
 
 1. User requests reset: `POST /auth/account/send-reset-password { email, redirectToUrl }`
-2. Server generates OTT, emails a link: `{redirectToUrl}?token={ott}`. The response is the same `200` when no enabled
+2. Server generates OTT, emails a link: `{redirectToUrl}?token={ott}`. While the
+   [authentication pages](#authentication-pages) serve the password reset, the `redirectToUrl` is optional, the link
+   then leading to their `/auth/reset-password` page, which does the next steps itself. The response is the same `200` when no enabled
    user with a password has that email, and nothing is sent, so the route does not reveal which addresses have an
    account. Only a redirect URL to a host that is not allowed is rejected (`400`).
 3. User clicks a link, enters a new password
@@ -1113,7 +1322,160 @@ The bot check is every enabled one of reCAPTCHA and Turnstile.
 5. Server validates password complexity, updates hash, sets `logoutAt` (invalidates all sessions)
 
 A reset link works only while the password is the one it was sent for: once the password changed, by another reset
-link or `change-password`, every link sent before fails with `401` `AUTH_INVALID_TOKEN`.
+link or `change-password`, every link sent before fails with `401` `AUTH_INVALID_TOKEN`. So does a link sent to an
+address the user changed since.
+
+---
+
+## Authentication pages
+
+Opt-in with `security.pages.enabled`: the application serves the pages signing its users in, so a web or mobile client
+redirects to them instead of building its own forms, like with a hosted identity provider. The same pages sign in the
+users of the MCP clients ([mcp.md](./mcp.md#oauth-sign-in-of-the-mcp-clients)), which need no `security.pages`.
+
+| Method        | Path                     | Description                                                                              |
+| ------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
+| `GET`         | `/auth/sign-in`          | The sign-in page. Takes `redirectToUrl`, and optionally `codeChallenge` and `locale`.    |
+| `POST`        | `/auth/sign-in`          | The forms: the email and password, the password of an account to link, the 2FA code.     |
+| `GET`         | `/auth/sign-in/callback` | Where an OAuth2 provider of the page sends the user back.                                |
+| `GET`, `POST` | `/auth/forgot-password`  | Asks for the email address and sends the reset link, answering the same for any address. |
+| `GET`, `POST` | `/auth/reset-password`   | Sets a new password with the `token` of the link, which the page keeps out of its HTML.  |
+
+```json
+{
+  "config": {
+    "security": {
+      "pages": {
+        "enabled": true
+      }
+    }
+  }
+}
+```
+
+**Sign-in flow:**
+
+1. The client redirects the browser to `/auth/sign-in?redirectToUrl=<its URL>&codeChallenge=<challenge>`, the
+   challenge being the base64url SHA-256 of a random `codeVerifier` it keeps (RFC 7636). The `redirectToUrl` is checked
+   like the one of the OAuth2 login ([Redirect URL validation](#redirect-url-validation)). `&locale=<locale>` shows
+   the pages in the language of the client rather than of the browser.
+2. The page offers a link per enabled OAuth2 provider (`security.pages.providers` picks them), signing in through
+   `/auth/login/<provider>` like the API, and the email and password form (`security.pages.passwordEnabled`), counted
+   with the logins of the API by `checkLoginRateLimit`. A user of a provider whose email is the one of an existing
+   account confirms its password, and a user with 2FA enters the code, sends a new one or switches the method.
+3. The browser is redirected to `{redirectToUrl}?token={ott}`, and the client exchanges the token with
+   `POST /auth/exchange-token { token, codeVerifier }` for the access and refresh tokens. A token issued for a
+   challenge is exchanged only with its verifier (`401` `AUTH_INVALID_TOKEN` otherwise), so a token read from the URL
+   is of no use to anyone else. A browser client always sends the challenge.
+
+```ts
+// The client: start the sign-in
+const codeVerifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+const codeChallenge = base64url(
+  await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier))
+);
+sessionStorage.setItem('codeVerifier', codeVerifier);
+location.href = `${api}/auth/sign-in?${new URLSearchParams({ redirectToUrl: `${location.origin}/signed-in`, codeChallenge })}`;
+
+// The client, on /signed-in: exchange the token
+const { accessToken, refreshToken } = await post(`${api}/auth/exchange-token`, {
+  token: new URLSearchParams(location.search).get('token'),
+  codeVerifier: sessionStorage.getItem('codeVerifier')
+});
+```
+
+The pages keep no session of their own: every sign-in ends with the tokens of the API, refreshed and revoked like
+the ones of `POST /auth/login`. A user forced to enrol 2FA gets the tokens of the `enroll` scope, and enrols with the
+client ([Forced 2FA](#forced-2fa)). A remembered device is not used on the pages, which always ask for the code.
+
+**What protects the pages:**
+
+- **Forms bound to the browser**: each form carries a single-use `state` (10 minutes, `security.oauth2.stateTtl`),
+  valid only with the `HttpOnly`, `SameSite=Lax` cookie of the browser the page was sent to (`__Host-auth-page` on an
+  HTTPS `app.hostname`), and a `POST` another site sends (`Sec-Fetch-Site: cross-site`) is refused. A used, expired or
+  foreign state shows the error page (`400`), and the return from an OAuth2 provider is bound to the same cookie, so
+  a sign-in started in one browser cannot be finished in another (login CSRF).
+- **Headers**: never cached (`Cache-Control: no-store`), never framed (`X-Frame-Options: DENY`,
+  `frame-ancestors 'none'`), `Referrer-Policy: no-referrer`, and a `Content-Security-Policy` allowing only the styles,
+  images and fonts of the application, and the scripts of its bot checks by a nonce.
+  `security.pages.contentSecurityPolicy` replaces it, `{nonce}` being the nonce.
+- **Bot checks**: a form of a route requiring reCAPTCHA or Turnstile (the login of their `authRoutes`, the password
+  reset) renders the widget with the `siteKey` of the check, and its token is verified like the header of the API. A
+  form whose check has no site key is left out with a warning: the password form, or the password reset pages.
+- **Rate limits**: `POST /auth/sign-in` and the reset forms have a secure rate limit, failing with `503` while its
+  store fails.
+- **No enumeration**: a wrong email or password shows the same error, and the reset page answers the same for any
+  address.
+- **Audit log**: the page routes are recorded like the auth routes (`auth.sign-in`, `auth.forgot-password`,
+  `auth.reset-password`), their `password`, `confirmPassword`, `code` and `token` values redacted.
+
+The password reset pages are served with `security.account.resetPasswordEnabled` and a mailer. The sign-in page links
+to them, a reset email sent without a `redirectToUrl` leads to them, and so does the link of a verification email
+sent without one, which ends on a page telling the result.
+
+### Customizing the pages
+
+Each page renders the `auth/<page>.html` template of the template engine when the application has one
+([templates.md](./templates.md#authentication-pages)), otherwise a plain HTML page, in the locale of
+`Accept-Language`. The texts are the `auth.*` translations, defined in English by the framework and overridden by
+`locales/<locale>.json`, the provider names included (`auth.signIn.providers.google`, a provider without one shown by
+its name). A project with the `web` and `templates` modules starts with the six templates and their
+`layouts/page.html` layout.
+
+The pages are localized like every template ([templates.md](./templates.md#localization)): the locale is the
+`locale` query of the page (`/auth/sign-in?redirectToUrl=...&locale=de`), otherwise the first language of
+`Accept-Language`, resolved along the fallbacks (`de-AT`, `de`, then `locale.default`). The templates read it as
+`@locale`, and a whole page can have a variant of its own (`auth/sign-in.de.html.hbs`). A client showing its own
+language picker passes `locale`: every page takes it (`/auth/forgot-password?locale=de` too), a value that is no locale
+tag is ignored, and the links and the `action` of the forms keep it, so every step of a sign-in stays in it. The emails
+the pages send, the 2FA code and the reset link, are in the same locale, and so is the page of the reset link.
+
+| Page              | Data                                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `sign-in`         | `message`, `providers` (`{ name, label, url }`), `error`, and with the password form `action`, `state`, `captcha`, `forgotPasswordUrl` |
+| `password`        | `action`, `state`, `error`                                                                                                             |
+| `two-factor`      | `action`, `state`, `error`, `hint`, `methods` (`{ value, label, selected }`)                                                           |
+| `forgot-password` | `action`, `state`, `captcha`, `error`                                                                                                  |
+| `reset-password`  | `action`, `state`, `captcha`, `error`                                                                                                  |
+| `message`         | `title`, `message` or `error`: an error, a sent reset link, a changed password, a verified email                                       |
+
+A form posts its `state` to its `action`, with `username` and `password` (the sign-in), `password` (an account to
+link), `code`, `method` and `action` of `verify` or `resend` (2FA), `email` (the forgotten password), or `password` and
+`confirmPassword` (the reset). `captcha` is the HTML of the bot checks, written inside the form unescaped (`{{{captcha}}}`); a
+script of a template itself needs a `security.pages.contentSecurityPolicy` allowing it.
+
+### Signing in with the pages from a module
+
+The pages are a flow registry: `registerSignInFlow` of `@appweaver/web` names what happens with a signed-in user, and
+`startSignIn` sends its sign-in page. The MCP authorization server is one flow, the redirect of `security.pages`
+another.
+
+```ts
+import {
+  registerSignInFlow,
+  registerSignInRoutes,
+  startSignIn
+} from '@appweaver/web';
+
+registerSignInFlow<{ device: string }>({
+  name: 'device',
+  password: true,
+  // The user signed in: `authUserId`, `authSource`, `scope`, `twoFactorVerified`
+  complete: (request, reply, data, result) =>
+    reply.redirect(`/devices/${data.device}/linked`),
+  deny: (request, reply, data, reason) =>
+    reply.redirect(`/devices/${data.device}/refused`)
+});
+registerSignInRoutes(server);
+server.get('/devices/:device/link', (request, reply) =>
+  startSignIn(request, reply, 'device', {
+    device: (request.params as { device: string }).device
+  })
+);
+```
+
+`sendAuthPage(reply, page, data, options)` sends a page with the headers above, i.e. a `message` page of a custom
+route, and `createPageClient` of `@appweaver/testing` drives the pages in a test, keeping their cookie.
 
 ---
 
@@ -1132,6 +1494,8 @@ time-limited.
 | `TwoFactorVerification` | `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL` (5min)  | 2FA challenges                                         |
 | `PhoneVerification`     | `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL` (10min)    | Phone verification codes                               |
 | `OAuth2State`           | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | CSRF protection in OAuth2 flow                         |
+| `SignInRequest`         | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | A sign-in of the pages waiting for its OAuth2 provider |
+| `AuthPageForm`          | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | The single-use state of a form of the pages            |
 | `WalletSignIn`          | `BLOCKCHAIN_AUTH_NONCE_TTL` (5min)                  | Nonces of the wallet sign-in (`@appweaver/blockchain`) |
 
 ### Storage
@@ -1172,13 +1536,51 @@ The security module automatically adds the following fields to the user model. `
 | `passwordHash`  | string? (hidden) | -       | Argon2id password hash (never exposed in API).                      |
 | `verifiedEmail` | boolean          | `false` | Whether the user's email is verified. Reset by an email change.     |
 | `phone`         | string?          | -       | The phone number (E.164), set by the phone verification or the app. |
-| `verifiedPhone` | boolean          | `false` | Whether the phone number is verified.                               |
+| `verifiedPhone` | boolean          | `false` | Whether the phone number is verified. Reset by a phone change.      |
 | `enabled`       | boolean          | `true`  | Whether the account is active.                                      |
 | `logoutAt`      | dateTime?        | -       | Timestamp used to invalidate tokens issued before this time.        |
 
-An update changing the `email` of a user (other than in letter case) through the service of `createAuthService` sets
-`verifiedEmail` to `false`, so the verification of one address never carries over to another one, unless the update
-sets `verifiedEmail` itself (the code of the application, the routes never accept it).
+### Changing the email or the phone
+
+An update changing the `email` (other than in letter case) or the `phone` of a user through the service of
+`createAuthService` (the resource routes, `AuthService.updateAuthUser`, the code of the application) dismisses what
+was proven for, sent to or linked by the previous one, so none of it carries over to the new one:
+
+| Dismissed                                 | `email` change                                                 | `phone` change                              |
+| ----------------------------------------- | -------------------------------------------------------------- | ------------------------------------------- |
+| Verification                              | `verifiedEmail` set to `false`                                 | `verifiedPhone` set to `false`              |
+| Sessions                                  | `logoutAt` set, every access and refresh token is rejected     | Kept                                        |
+| 2FA method                                | `Email` removed                                                | `Sms` removed                               |
+| Trusted devices                           | Forgotten                                                      | Forgotten                                   |
+| Recovery codes                            | Removed with the last 2FA method                               | Removed with the last 2FA method            |
+| OAuth2 provider accounts                  | Unlinked (the wallets are kept, an address never linked them)  | Kept                                        |
+| Verification links and codes              | The email verification links sent to the previous address      | The phone verification codes sent before it |
+| Password reset links                      | The ones sent to the previous address                          | Kept                                        |
+| 2FA challenges                            | The codes emailed to the previous address                      | The codes texted to the previous number     |
+| Exchange tokens (`/auth/exchange-token`)  | The ones issued before the change, i.e. by an OAuth2 callback  | Kept                                        |
+
+A dismissed link, code or token fails with `401` `AUTH_INVALID_TOKEN`. The verification and the logout are written
+with the change itself, unless the update sets `verifiedEmail`, `verifiedPhone` or `logoutAt` on its own (the code of
+the application, the routes never accept them, i.e. the phone verification storing a number it just verified). The
+rest is removed right after the update, by its `afterUpdate` hook, before a configured `afterUpdate` runs. The TOTP
+method, the API keys and the password are kept. A user who signs in only with an OAuth2 provider signs in again with a
+provider account of the new address, which links it.
+
+Only the updates of the service are covered: a write of `service.client`, a raw query or the database itself changes
+the address or the number alone.
+
+`onAuthIdentifierChange` of `@appweaver/data` registers a listener called after the removals, which the update waits
+for, i.e. to tell the previous address about the change:
+
+```ts
+import { onAuthIdentifierChange } from '@appweaver/data';
+
+onAuthIdentifierChange(async ({ authUser, previous, email, phone }) => {
+  if (email) {
+    await notifyEmailChanged(previous.email, authUser.email);
+  }
+});
+```
 
 A model declaring `email` overrides only its `hidden`, `redact` (its values kept out of the audit log), `example`,
 `minLength`, `maxLength` and `pattern` (i.e. the addresses of a company domain), so it stays a required unique address in the email format, the one the sign-in, the
@@ -1271,6 +1673,9 @@ tokens across all devices. The `change-password` endpoint returns new tokens so 
 | `POST /auth/refresh`                              | 12 per window     |
 | `POST /auth/change-password`                      | 12 per window     |
 | `POST /auth/exchange-token`                       | 12 per window     |
+| `POST /auth/sign-in`                              | 12 per window     |
+| `POST /auth/forgot-password`                      | 10 per 15 minutes |
+| `POST /auth/reset-password`                       | 12 per window     |
 | `POST /auth/wallet/challenge`                     | 30 per window     |
 | `POST /auth/wallet/login`                         | 12 per window     |
 | `POST /auth/wallet/link/challenge`                | 30 per window     |

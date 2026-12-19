@@ -246,6 +246,70 @@ describe('audit-service', () => {
       ]);
     });
 
+    test('writes the tenant of the user on the entry and its changes with the tenancy on', async () => {
+      configOverrides.TENANCY_ENABLED = true;
+      createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });
+      createModel({ name: 'AuditLog', tenant: true });
+      createModel({ name: 'AuditChange', tenant: true });
+      linkModels();
+      const record = (title: string) =>
+        service.recordChange('Post', 'create', undefined, { id: 1, title });
+
+      runAs({ ...user, tenantId: 3 }, () => record('First'));
+      // Without a tenant, the entry belongs to none
+      runAs(user, () => record('Second'));
+      await service.flush();
+
+      const [first, second] = written('AuditLog');
+      expect(first.tenantId).toBe(3);
+      expect(second).not.toHaveProperty('tenantId');
+      const [firstChange, secondChange] = written('AuditChange');
+      expect(firstChange).toMatchObject({ auditLogId: first.id, tenantId: 3 });
+      expect(secondChange).not.toHaveProperty('tenantId');
+    });
+
+    test('writes the tenant of the user a call signs in, or the one the entry names', async () => {
+      configOverrides.TENANCY_ENABLED = true;
+      createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });
+      createModel({ name: 'AuditLog', tenant: true });
+      createModel({ name: 'AuditChange', tenant: true });
+      linkModels();
+
+      // A sign-in: no user is authenticated, the scope names the one signed in
+      runInRequestScope({ source: 'http', userId: 7, tenantId: 3 }, () =>
+        service.record({ category: 'auth', action: 'auth.login' })
+      );
+      // The tenant of the authenticated user comes first
+      runInRequestScope({ source: 'http', tenantId: 3 }, () =>
+        runAs({ ...user, tenantId: 4 }, () =>
+          service.record({ category: 'custom', action: 'report.sent' })
+        )
+      );
+      // An entry of a job names its tenant itself
+      service.record({ category: 'custom', action: 'import', tenantId: 5 });
+      await service.flush();
+
+      expect(written('AuditLog').map(({ tenantId }) => tenantId)).toEqual([
+        3, 4, 5
+      ]);
+    });
+
+    test('writes the tenant on the entry alone when its changes belong to none', async () => {
+      configOverrides.TENANCY_ENABLED = true;
+      createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });
+      createModel({ name: 'AuditLog', tenant: true });
+      createModel({ name: 'AuditChange', tenant: false });
+      linkModels();
+
+      runAs({ ...user, tenantId: 3 }, () =>
+        service.recordChange('Post', 'create', undefined, { id: 1, title: 'A' })
+      );
+      await service.flush();
+
+      expect(written('AuditLog')[0].tenantId).toBe(3);
+      expect(written('AuditChange')[0]).not.toHaveProperty('tenantId');
+    });
+
     test('records a change with the entry of its request', async () => {
       service.open('request-1');
       runInRequestScope({ source: 'http', auditId: 'request-1' }, () => {

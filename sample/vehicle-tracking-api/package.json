@@ -17,6 +17,7 @@
     "lint": "weaver lint",
     "migrate": "weaver migrate",
     "seed": "weaver seed --build-project",
+    "verify": "weaver migration verify --build-project",
     "simulate": "weaver run simulate-trip"
   },
   "prettier": "@appweaver/tooling/prettier",

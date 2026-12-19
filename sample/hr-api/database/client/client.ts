@@ -104,3 +104,8 @@ export type Seeder = Prisma.SeederModel
  * 
  */
 export type File = Prisma.FileModel
+/**
+ * Model Tenant
+ * 
+ */
+export type Tenant = Prisma.TenantModel

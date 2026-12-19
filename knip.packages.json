@@ -16,7 +16,7 @@
         "{index,config,drivers,internal,module}.ts!",
         "types/*-extensions.ts!",
         "app/application.ts!",
-        "angular/index.ts!",
+        "{angular,react}/index.ts!",
         "scaffold/index.ts!",
         "{weaver,weaver-client,create}.ts!",
         "prisma.config.ts!"

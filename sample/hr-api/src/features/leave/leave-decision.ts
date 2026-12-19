@@ -5,6 +5,7 @@ import {
   ResourceError
 } from '@appweaver/common';
 import { injectService } from '@appweaver/core';
+import { tenantWhere } from '@appweaver/data';
 import db from '@db/client';
 import { LeaveRequestSingle } from '@/types';
 import { HrErrors } from '@/errors';
@@ -25,8 +26,10 @@ export async function decideLeaveRequest(
   note?: string
 ): Promise<LeaveRequestSingle> {
   const decided = await db.$transaction(async (tx) => {
+    // Found by its id with the Prisma client, which the tenant does not filter: a request of another company is
+    // not found
     const request = await tx.leaveRequest.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, ...tenantWhere('LeaveRequest') },
       include: { employee: true }
     });
     if (!request?.employee) {
@@ -122,7 +125,7 @@ export async function cancelLeaveRequest(
 ): Promise<LeaveRequestSingle> {
   await db.$transaction(async (tx) => {
     const request = await tx.leaveRequest.findFirst({
-      where: { id, deletedAt: null }
+      where: { id, deletedAt: null, ...tenantWhere('LeaveRequest') }
     });
     if (!request) {
       throw new ResourceError(

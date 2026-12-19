@@ -16,6 +16,7 @@
     "lint": "weaver lint",
     "migrate": "weaver migrate",
     "seed": "weaver seed",
+    "verify": "weaver migration verify",
     "openapi": "weaver openapi --output-path ./client/openapi.json",
     "client:generate": "weaver-client generate ./client/openapi.json --output-path ./client/generated/movies-client.ts --types-path ./client/generated/movies-client.types.ts --client-name MoviesClient",
     "client:example": "bun run ./client/example.ts",

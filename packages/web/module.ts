@@ -3,6 +3,7 @@ import { auditRequestConfig } from './audit/audit-config';
 import { healthCheckConfig } from './health/health-check-config';
 import {
   accountConfig,
+  authPagesConfig,
   basicAuthConfig,
   jwtConfig,
   oauth2Config,
@@ -46,6 +47,7 @@ export default defineModule({
     corsConfig,
     healthCheckConfig,
     securityConfig,
+    authPagesConfig,
     accountConfig,
     twoFactorConfig,
     totpConfig,

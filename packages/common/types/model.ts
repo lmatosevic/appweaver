@@ -690,6 +690,10 @@ export type ResourceModelConfig<
    * `purgeAfter`, the `softDeletePurge` maintenance job removes the records
    * deleted longer ago */
   softDelete?: boolean | SoftDeleteConfig;
+  /** Whether the records belong to a tenant, with `tenancy.enabled`: the model gets the `tenantId` column, set from the
+   * user creating a record, and every request reads and writes the records of the tenant of its user only. Default:
+   * `true` for a model of the application, `false` for one of a module. Ignored while the tenancy is off */
+  tenant?: boolean;
 };
 
 /** The soft delete of a model, its records removed for good once deleted for `purgeAfter`. */
@@ -700,7 +704,8 @@ export type SoftDeleteConfig = {
 };
 
 /** What `extendModel` adds to or changes on a model defined elsewhere, i.e. a framework or module model: new fields
- * (optional or with a default) and the options of existing ones, indexes, and the operation and export configs. */
+ * (optional or with a default) and the options of existing ones, indexes, the operation and export configs, and
+ * whether its records belong to a tenant. */
 export type ModelExtensionConfig = Pick<
   ResourceModelConfig,
   | 'scalars'
@@ -715,4 +720,5 @@ export type ModelExtensionConfig = Pick<
   | 'create'
   | 'update'
   | 'export'
+  | 'tenant'
 >;

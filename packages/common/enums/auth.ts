@@ -27,7 +27,11 @@ export enum OneTimeTokenPurpose {
   PhoneVerification = 'phoneVerification',
   EmailVerification = 'emailVerification',
   PasswordReset = 'passwordReset',
-  WalletSignIn = 'walletSignIn'
+  WalletSignIn = 'walletSignIn',
+  /** A sign-in of the pages waiting for its user to come back from an OAuth2 provider */
+  SignInRequest = 'signInRequest',
+  /** The single-use state of a form of the authentication pages */
+  AuthPageForm = 'authPageForm'
 }
 
 export enum TwoFactorMethodType {

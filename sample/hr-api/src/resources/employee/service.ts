@@ -1,5 +1,5 @@
 import { createAuthService } from '@appweaver/data';
-import { injectService } from '@appweaver/core';
+import { currentTenantId, injectService } from '@appweaver/core';
 import { EmployeeCreate, EmployeeUpdate } from '@/types';
 
 export default createAuthService({
@@ -11,7 +11,10 @@ export default createAuthService({
     }
   },
   beforeCreate: async (data: EmployeeCreate & { employeeNumber?: string }) => {
-    data.employeeNumber = await nextEmployeeNumber();
+    // The company the call names (a seeder, the company:create task), else the one of the user hiring
+    data.employeeNumber = await nextEmployeeNumber(
+      data.tenantId ?? currentTenantId()
+    );
   },
   // A terminated employee can no longer sign in
   beforeUpdate: (_, data: EmployeeUpdate & { terminatedAt?: Date | null }) => {
@@ -40,9 +43,12 @@ export default createAuthService({
   }
 });
 
-/** Numbers follow the highest one given out, deleted employees included. */
-async function nextEmployeeNumber(): Promise<string> {
+/** Numbers follow the highest one given out in the company, deleted employees included. */
+async function nextEmployeeNumber(
+  tenantId: string | number | null
+): Promise<string> {
   const last = await injectService('Employee').client.findFirst({
+    where: { tenantId },
     orderBy: { employeeNumber: 'desc' },
     select: { employeeNumber: true }
   });

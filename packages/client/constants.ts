@@ -3,7 +3,7 @@
 // (such as core and common) to reflect new route paths or methods.
 
 /** Supported frameworks for generating the client class. */
-export const FRAMEWORKS = ['fetch', 'angular'] as const;
+export const FRAMEWORKS = ['fetch', 'angular', 'react'] as const;
 
 /** Custom OpenAPI extension key used for extracting route prefixes and base paths to their resources. */
 export const CONFIG_FIELD = 'x-appweaver-config';
@@ -310,6 +310,22 @@ export const HEALTH_OPERATIONS = { check: 'get', ready: 'get' } as const;
 
 /** Expected type keys for the health module used for `HealthClient` response typing. */
 export const HEALTH_TYPES = ['checkResponse', 'readyResponse'] as const;
+
+/** The operations of the module clients reading data, which the React client makes queries of; every other operation
+ * is a mutation. No two module clients share the name of an operation only one of them reads with. */
+export const QUERY_OPERATIONS = [
+  'find',
+  'query',
+  'aggregate',
+  'fileVersions',
+  'querySeries',
+  'queryManySeries',
+  'me',
+  'listMethods',
+  'listDevices',
+  'check',
+  'ready'
+] as const;
 
 /** Maps file-serving operations to HTTP GET methods used for identifying public and protected file endpoints.
  * The operation names are matching the real API paths (without a prefix and in camelCase format) from the OpenAPI. */

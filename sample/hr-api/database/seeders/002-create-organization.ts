@@ -31,15 +31,19 @@ const weekEnd = (monday: Date) => {
 };
 
 /**
- * Four departments with their positions, a reporting line of eight employees
- * with salaries and leave balances, some leave requests in every state, and
- * two performance reviews.
+ * The organization of Acme: four departments with their positions, a reporting
+ * line of eight employees with salaries and leave balances, some leave requests
+ * in every state, and two performance reviews. The Prisma client writes what it
+ * is given, so every record names its company.
  */
 export async function createOrganization(): Promise<string> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
+  const { id: tenantId } = await db.tenant.findFirstOrThrow({
+    where: { slug: 'acme' }
+  });
 
   const department = async (name: string, code: string, costCenter: string) =>
-    db.department.create({ data: { name, code, costCenter } });
+    db.department.create({ data: { tenantId, name, code, costCenter } });
 
   const engineering = await department('Engineering', 'ENG', 'CC-1100');
   const people = await department('People', 'PPL', 'CC-1200');
@@ -55,7 +59,15 @@ export async function createOrganization(): Promise<string> {
     openings = 0
   ) =>
     db.position.create({
-      data: { departmentId, title, level, salaryMin, salaryMax, openings }
+      data: {
+        tenantId,
+        departmentId,
+        title,
+        level,
+        salaryMin,
+        salaryMax,
+        openings
+      }
     });
 
   const positions = {
@@ -127,10 +139,11 @@ export async function createOrganization(): Promise<string> {
     number++;
     const created = await db.employee.create({
       data: {
+        tenantId,
         employeeNumber: `EMP-${String(number).padStart(4, '0')}`,
         firstName: data.firstName,
         lastName: data.lastName,
-        email: `${data.firstName}.${data.lastName}@hr.example.com`
+        email: `${data.firstName}.${data.lastName}@acme.example.com`
           .toLowerCase()
           .normalize('NFD')
           .replace(/[̀-ͯ]/g, ''),
@@ -150,6 +163,7 @@ export async function createOrganization(): Promise<string> {
     // Paid at the middle of the band of the position
     await db.compensation.create({
       data: {
+        tenantId,
         employeeId: created.id,
         baseSalary: (data.position.salaryMin + data.position.salaryMax) / 2,
         reason: 'Hire',
@@ -159,6 +173,7 @@ export async function createOrganization(): Promise<string> {
 
     await db.leaveBalance.create({
       data: {
+        tenantId,
         employeeId: created.id,
         year,
         allowanceDays: allowanceFor(created.employmentType),
@@ -265,6 +280,7 @@ export async function createOrganization(): Promise<string> {
     const days = countWorkingDays(startDate, endDate);
     await db.leaveRequest.create({
       data: {
+        tenantId,
         employeeId,
         type,
         startDate,
@@ -320,6 +336,7 @@ export async function createOrganization(): Promise<string> {
 
   await db.performanceReview.create({
     data: {
+      tenantId,
       employeeId: emily.id,
       reviewerId: michael.id,
       period: `${year}-H1`,
@@ -336,6 +353,7 @@ export async function createOrganization(): Promise<string> {
   });
   await db.performanceReview.create({
     data: {
+      tenantId,
       employeeId: jacob.id,
       reviewerId: michael.id,
       period: `${year}-H1`,
@@ -345,5 +363,5 @@ export async function createOrganization(): Promise<string> {
     }
   });
 
-  return `Seeded 8 employees, their password is ${DEMO_PASSWORD}`;
+  return `Seeded 8 employees of Acme, their password is ${DEMO_PASSWORD}`;
 }

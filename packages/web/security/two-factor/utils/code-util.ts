@@ -45,20 +45,36 @@ export function matchesCodeHash(
  * Builds the validation of a one-time token holding a code challenge of a user, counting the wrong codes. A wrong
  * code fails with `ACCOUNT_TWO_FACTOR_CODE_INVALID` and the attempts left, the last allowed one revokes the challenge with
  * `ACCOUNT_TWO_FACTOR_TOO_MANY_ATTEMPTS`, and a challenge of another user fails with `AUTH_INVALID_TOKEN`, keeping it.
+ * A stale challenge, sent to an email address or a phone number the user changed since, is revoked with
+ * `AUTH_INVALID_TOKEN`, whatever the code.
  *
  * @param {ResourceId} authUserId - The user entering the code.
  * @param {Function} matches - Checks the entered code against the challenge.
+ * @param {Function} [stale] - Tells a challenge the user can no longer pass.
  * @return {Function} The validation of the token content.
  */
 export function codeChallengeValidator<T extends CodeChallengeData>(
   authUserId: ResourceId,
-  matches: (data: T) => boolean
+  matches: (data: T) => boolean,
+  stale?: (data: T) => boolean
 ): (data: T) => TokenValidationResult<T> {
   return (data) => {
     if (String(data.authUserId) !== String(authUserId)) {
       return {
         valid: false,
         message: 'Invalid or expired token provided',
+        error: new AuthError(
+          ErrorCode.AuthInvalidToken,
+          'Invalid or expired token provided'
+        )
+      };
+    }
+
+    if (stale?.(data)) {
+      return {
+        valid: false,
+        message: 'Invalid or expired token provided',
+        revoke: true,
         error: new AuthError(
           ErrorCode.AuthInvalidToken,
           'Invalid or expired token provided'

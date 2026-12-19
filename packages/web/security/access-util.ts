@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { appConfig, AuthScope, ValidationResult } from '@appweaver/common';
 import { accountConfig, securityConfig } from './security-config';
 
@@ -141,4 +142,28 @@ function normalizePath(url: string): string {
     .toLowerCase()
     .replace(/\/{2,}/g, '/');
   return path.length > 1 ? path.replace(/\/$/, '') : path;
+}
+
+/**
+ * Checks a PKCE code verifier against the `S256` challenge it was made for (RFC 7636).
+ *
+ * @param {unknown} verifier - The code verifier of the exchange.
+ * @param {string} challenge - The code challenge of the request.
+ * @return {boolean} Whether they match.
+ */
+export function verifyCodeChallenge(
+  verifier: unknown,
+  challenge: string
+): boolean {
+  if (
+    typeof verifier !== 'string' ||
+    !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)
+  ) {
+    return false;
+  }
+  const expected = Buffer.from(
+    createHash('sha256').update(verifier).digest('base64url')
+  );
+  const actual = Buffer.from(challenge);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

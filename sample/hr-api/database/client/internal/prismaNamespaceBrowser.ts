@@ -63,7 +63,8 @@ export const ModelName = {
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
-  File: 'File'
+  File: 'File',
+  Tenant: 'Tenant'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -92,6 +93,7 @@ export const CompensationScalarFieldEnum = {
   effectiveFrom: 'effectiveFrom',
   notes: 'notes',
   employeeId: 'employeeId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -109,6 +111,7 @@ export const DepartmentScalarFieldEnum = {
   description: 'description',
   costCenter: 'costCenter',
   headId: 'headId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById'
@@ -123,6 +126,7 @@ export const EmployeeDocumentScalarFieldEnum = {
   category: 'category',
   validUntil: 'validUntil',
   employeeId: 'employeeId',
+  tenantId: 'tenantId',
   fileId: 'fileId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
@@ -153,6 +157,7 @@ export const EmployeeScalarFieldEnum = {
   departmentId: 'departmentId',
   positionId: 'positionId',
   managerId: 'managerId',
+  tenantId: 'tenantId',
   avatarId: 'avatarId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
@@ -171,6 +176,7 @@ export const LeaveBalanceScalarFieldEnum = {
   carriedOverDays: 'carriedOverDays',
   usedDays: 'usedDays',
   employeeId: 'employeeId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -193,6 +199,7 @@ export const LeaveRequestScalarFieldEnum = {
   decisionNote: 'decisionNote',
   employeeId: 'employeeId',
   decidedById: 'decidedById',
+  tenantId: 'tenantId',
   attachmentId: 'attachmentId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
@@ -214,6 +221,7 @@ export const PerformanceReviewScalarFieldEnum = {
   status: 'status',
   employeeId: 'employeeId',
   reviewerId: 'reviewerId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -232,6 +240,7 @@ export const PositionScalarFieldEnum = {
   salaryMax: 'salaryMax',
   openings: 'openings',
   departmentId: 'departmentId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById'
@@ -317,6 +326,18 @@ export const FileScalarFieldEnum = {
 } as const
 
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
+
+
+export const TenantScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  slug: 'slug',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt',
+  createdById: 'createdById'
+} as const
+
+export type TenantScalarFieldEnum = (typeof TenantScalarFieldEnum)[keyof typeof TenantScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -1,6 +1,6 @@
 import { Prisma } from '../../prisma/client/client';
 import { RESOURCE_AUTH } from '@appweaver/common';
-import { runInTransaction } from '@appweaver/core/internal';
+import { currentTransaction, runInTransaction } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';
 import { createModel } from '../../factory/create-model';
 import { sqlServerExtension } from '../../database/sqlserver-extension';
@@ -345,6 +345,26 @@ describe('sqlserver-extension', () => {
       expect(database.transaction).toHaveBeenCalled();
       expect(deleteMany).toHaveBeenCalledWith({ where: {} });
       expect(query).not.toHaveBeenCalled();
+    });
+
+    test('starts the query of a delete inside its transaction', async () => {
+      // A Prisma query starts when it is awaited, not when it is called
+      let transaction: unknown;
+      (tx as any).user.delete = jest.fn(() => ({
+        then: (resolve: (value: unknown) => void) => {
+          transaction = currentTransaction();
+          resolve({ id: 1 });
+        }
+      }));
+      const context = { tx, commitCallbacks: new Map(), rollbackCallbacks: [] };
+      database.transaction.mockImplementation(
+        async (fn: (tx: any) => Promise<unknown>) =>
+          runInTransaction(context as any, () => fn(tx))
+      );
+
+      await run('User', 'delete', { where: { id: 1 } });
+
+      expect(transaction).toBe(context);
     });
 
     test('skips the referential actions when nothing is deleted', async () => {

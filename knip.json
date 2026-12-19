@@ -4,7 +4,7 @@
     "packages/*/{index,config,drivers,internal,module}.ts",
     "packages/*/types/*-extensions.ts",
     "packages/core/app/application.ts",
-    "packages/client/angular/index.ts",
+    "packages/client/{angular,react}/index.ts",
     "packages/create/scaffold/index.ts",
     "packages/cli/weaver.ts",
     "packages/client/weaver-client.ts",
