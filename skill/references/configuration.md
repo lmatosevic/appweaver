@@ -766,6 +766,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 | `DATABASE_SCHEMA_PATH`                  | string   | `'./database/schema.prisma'` | Path to Prisma schema file.                                                                                                        |
 | `DATABASE_MIGRATIONS_DIR_PATH`          | string   | `'./database/migrations'`    | Path to database migrations directory.                                                                                             |
 | `DATABASE_SEEDERS_DIR_PATH`             | string   | `'./database/seeders'`       | Path to database seeders directory.                                                                                                |
+| `DATABASE_SEEDERS_STRICT_CHECKSUMS`     | boolean  | `false`                      | Warn about a seeder changed after it ran, until `weaver seed --fix-warnings` records its new checksum, instead of recording it.    |
 | `DATABASE_SQL_DIR_PATH`                 | string   | `'./database/sql'`           | Path to the SQL migrations directory, applied by `weaver migrate` after the Prisma migrations.                                     |
 | `DATABASE_CLIENT_OUTPUT_DIR_PATH`       | string   | `'./database/client'`        | Path for generated Prisma client output.                                                                                           |
 | `DATABASE_TRANSACTION_MAX_WAIT`         | duration | `2000`                       | Max wait time for acquiring a transaction lock, milliseconds or a duration string.                                                 |
@@ -930,6 +931,17 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 | `AUDIT_CUSTOM_RETENTION`  | duration? | -           | How long the entries are kept, milliseconds or a duration string, `audit.retention` when unset.                                                                 |
 | `AUDIT_ROUTES_ENABLED`    | boolean   | `false`     | Serve the read-only routes of the audit log (`/audit-logs`, `/audit-changes`: `find`, `query`), with the service and the policy of the models.                  |
 | `AUDIT_ROUTES_ROLES`      | string[]  | `['Admin']` | The roles allowed to read them.                                                                                                                                 |
+
+### Tenancy (TENANCY\_\*)
+
+The records of the application belonging to tenants, of `@appweaver/data`, see
+[security.md](./security.md#multitenancy). Changing it changes the generated schema.
+
+| Property                   | Type    | Default         | Description                                                                                                                                                                                                              |
+| -------------------------- | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TENANCY_ENABLED`          | boolean | `false`         | Enable the tenancy: the `Tenant` model, the `tenantId` column of the models of the application (unless a model sets `tenant: false`), and the requests reading and writing the records of the tenant of their user only. |
+| `TENANCY_SCOPE_BY_DEFAULT` | boolean | `true`          | Whether a model of the application belongs to a tenant unless it sets `tenant: false`. With `false` only the auth model and the models setting `tenant: true` do.                                                        |
+| `TENANCY_HEADER_NAME`      | string  | `'X-Tenant-Id'` | The request header naming the tenant a user reading every tenant (`allTenantsAccess` of `createAuthService`) acts in.                                                                                                    |
 
 ### Job queue (QUEUE\_\*)
 

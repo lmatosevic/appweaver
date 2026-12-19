@@ -12,6 +12,7 @@ CREATE TABLE [dbo].[Compensation] (
     [effectiveFrom] DATETIME2 NOT NULL,
     [notes] NVARCHAR(1000),
     [employeeId] UNIQUEIDENTIFIER NOT NULL,
+    [tenantId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [Compensation_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
     [createdById] UNIQUEIDENTIFIER,
@@ -28,12 +29,13 @@ CREATE TABLE [dbo].[Department] (
     [description] NVARCHAR(1000),
     [costCenter] NVARCHAR(32),
     [headId] UNIQUEIDENTIFIER,
+    [tenantId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [Department_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
     [createdById] UNIQUEIDENTIFIER,
     CONSTRAINT [Department_pkey] PRIMARY KEY CLUSTERED ([id]),
-    CONSTRAINT [Department_name_key] UNIQUE NONCLUSTERED ([name]),
-    CONSTRAINT [Department_code_key] UNIQUE NONCLUSTERED ([code])
+    CONSTRAINT [Department_tenantId_name_key] UNIQUE NONCLUSTERED ([tenantId],[name]),
+    CONSTRAINT [Department_tenantId_code_key] UNIQUE NONCLUSTERED ([tenantId],[code])
 );
 
 -- CreateTable
@@ -43,6 +45,7 @@ CREATE TABLE [dbo].[EmployeeDocument] (
     [category] NVARCHAR(11) NOT NULL CONSTRAINT [EmployeeDocument_category_df] DEFAULT 'Other',
     [validUntil] DATETIME2,
     [employeeId] UNIQUEIDENTIFIER NOT NULL,
+    [tenantId] INT,
     [fileId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [EmployeeDocument_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
@@ -72,6 +75,7 @@ CREATE TABLE [dbo].[Employee] (
     [departmentId] INT,
     [positionId] INT,
     [managerId] UNIQUEIDENTIFIER,
+    [tenantId] INT,
     [avatarId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [Employee_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
@@ -79,8 +83,8 @@ CREATE TABLE [dbo].[Employee] (
     [deletedAt] DATETIME2,
     [deletedById] UNIQUEIDENTIFIER,
     CONSTRAINT [Employee_pkey] PRIMARY KEY CLUSTERED ([id]),
-    CONSTRAINT [Employee_employeeNumber_key] UNIQUE NONCLUSTERED ([employeeNumber]),
-    CONSTRAINT [Employee_email_key] UNIQUE NONCLUSTERED ([email])
+    CONSTRAINT [Employee_email_key] UNIQUE NONCLUSTERED ([email]),
+    CONSTRAINT [Employee_tenantId_employeeNumber_key] UNIQUE NONCLUSTERED ([tenantId],[employeeNumber])
 );
 
 -- CreateTable
@@ -91,6 +95,7 @@ CREATE TABLE [dbo].[LeaveBalance] (
     [carriedOverDays] INT NOT NULL CONSTRAINT [LeaveBalance_carriedOverDays_df] DEFAULT 0,
     [usedDays] INT NOT NULL CONSTRAINT [LeaveBalance_usedDays_df] DEFAULT 0,
     [employeeId] UNIQUEIDENTIFIER NOT NULL,
+    [tenantId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [LeaveBalance_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
     [createdById] UNIQUEIDENTIFIER,
@@ -113,6 +118,7 @@ CREATE TABLE [dbo].[LeaveRequest] (
     [decisionNote] NVARCHAR(1000),
     [employeeId] UNIQUEIDENTIFIER,
     [decidedById] UNIQUEIDENTIFIER,
+    [tenantId] INT,
     [attachmentId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [LeaveRequest_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
@@ -133,6 +139,7 @@ CREATE TABLE [dbo].[PerformanceReview] (
     [status] NVARCHAR(6) NOT NULL CONSTRAINT [PerformanceReview_status_df] DEFAULT 'Draft',
     [employeeId] UNIQUEIDENTIFIER NOT NULL,
     [reviewerId] UNIQUEIDENTIFIER,
+    [tenantId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [PerformanceReview_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
     [createdById] UNIQUEIDENTIFIER,
@@ -151,6 +158,7 @@ CREATE TABLE [dbo].[Position] (
     [salaryMax] FLOAT(53) NOT NULL,
     [openings] INT NOT NULL CONSTRAINT [Position_openings_df] DEFAULT 0,
     [departmentId] INT NOT NULL,
+    [tenantId] INT,
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [Position_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
     [createdById] UNIQUEIDENTIFIER,
@@ -230,6 +238,17 @@ CREATE TABLE [dbo].[File] (
 );
 
 -- CreateTable
+CREATE TABLE [dbo].[Tenant] (
+    [id] INT NOT NULL IDENTITY(1,1),
+    [name] NVARCHAR(255) NOT NULL,
+    [slug] NVARCHAR(63),
+    [updatedAt] DATETIME2 NOT NULL,
+    [createdAt] DATETIME2 NOT NULL CONSTRAINT [Tenant_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
+    [createdById] UNIQUEIDENTIFIER,
+    CONSTRAINT [Tenant_pkey] PRIMARY KEY CLUSTERED ([id])
+);
+
+-- CreateTable
 CREATE TABLE [dbo].[_EmployeeRolesRole] (
     [A] UNIQUEIDENTIFIER NOT NULL,
     [B] INT NOT NULL,
@@ -247,6 +266,9 @@ CREATE TABLE [dbo].[_RolePermissionsPermission] (
 CREATE NONCLUSTERED INDEX [Compensation_employeeId_effectiveFrom_idx] ON [dbo].[Compensation]([employeeId], [effectiveFrom] DESC);
 
 -- CreateIndex
+CREATE NONCLUSTERED INDEX [Compensation_tenantId_idx] ON [dbo].[Compensation]([tenantId]);
+
+-- CreateIndex
 CREATE NONCLUSTERED INDEX [Compensation_createdById_idx] ON [dbo].[Compensation]([createdById]);
 
 -- CreateIndex
@@ -260,6 +282,9 @@ CREATE UNIQUE NONCLUSTERED INDEX [Department_headId_key] ON [dbo].[Department]([
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [EmployeeDocument_employeeId_category_idx] ON [dbo].[EmployeeDocument]([employeeId], [category]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [EmployeeDocument_tenantId_idx] ON [dbo].[EmployeeDocument]([tenantId]);
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [EmployeeDocument_createdById_idx] ON [dbo].[EmployeeDocument]([createdById]);
@@ -295,6 +320,9 @@ CREATE NONCLUSTERED INDEX [Employee_deletedById_idx] ON [dbo].[Employee]([delete
 CREATE UNIQUE NONCLUSTERED INDEX [Employee_avatarId_key] ON [dbo].[Employee]([avatarId]) WHERE ([avatarId] IS NOT NULL);
 
 -- CreateIndex
+CREATE NONCLUSTERED INDEX [LeaveBalance_tenantId_idx] ON [dbo].[LeaveBalance]([tenantId]);
+
+-- CreateIndex
 CREATE NONCLUSTERED INDEX [LeaveBalance_createdById_idx] ON [dbo].[LeaveBalance]([createdById]);
 
 -- CreateIndex
@@ -310,6 +338,9 @@ CREATE NONCLUSTERED INDEX [LeaveRequest_employeeId_startDate_idx] ON [dbo].[Leav
 CREATE NONCLUSTERED INDEX [LeaveRequest_decidedById_idx] ON [dbo].[LeaveRequest]([decidedById]);
 
 -- CreateIndex
+CREATE NONCLUSTERED INDEX [LeaveRequest_tenantId_idx] ON [dbo].[LeaveRequest]([tenantId]);
+
+-- CreateIndex
 CREATE NONCLUSTERED INDEX [LeaveRequest_createdById_idx] ON [dbo].[LeaveRequest]([createdById]);
 
 -- CreateIndex
@@ -322,10 +353,16 @@ CREATE UNIQUE NONCLUSTERED INDEX [LeaveRequest_attachmentId_key] ON [dbo].[Leave
 CREATE NONCLUSTERED INDEX [PerformanceReview_reviewerId_idx] ON [dbo].[PerformanceReview]([reviewerId]);
 
 -- CreateIndex
+CREATE NONCLUSTERED INDEX [PerformanceReview_tenantId_idx] ON [dbo].[PerformanceReview]([tenantId]);
+
+-- CreateIndex
 CREATE NONCLUSTERED INDEX [PerformanceReview_createdById_idx] ON [dbo].[PerformanceReview]([createdById]);
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [PerformanceReview_deletedById_idx] ON [dbo].[PerformanceReview]([deletedById]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [Position_tenantId_idx] ON [dbo].[Position]([tenantId]);
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [Position_createdById_idx] ON [dbo].[Position]([createdById]);
@@ -352,6 +389,12 @@ CREATE NONCLUSTERED INDEX [File_createdById_idx] ON [dbo].[File]([createdById]);
 CREATE NONCLUSTERED INDEX [File_deletedById_idx] ON [dbo].[File]([deletedById]);
 
 -- CreateIndex
+CREATE NONCLUSTERED INDEX [Tenant_createdById_idx] ON [dbo].[Tenant]([createdById]);
+
+-- CreateIndex
+CREATE UNIQUE NONCLUSTERED INDEX [Tenant_slug_key] ON [dbo].[Tenant]([slug]) WHERE ([slug] IS NOT NULL);
+
+-- CreateIndex
 CREATE NONCLUSTERED INDEX [_EmployeeRolesRole_B_index] ON [dbo].[_EmployeeRolesRole]([B]);
 
 -- CreateIndex
@@ -359,6 +402,9 @@ CREATE NONCLUSTERED INDEX [_RolePermissionsPermission_B_index] ON [dbo].[_RolePe
 
 -- AddForeignKey
 ALTER TABLE [dbo].[Compensation] ADD CONSTRAINT [Compensation_employeeId_fkey] FOREIGN KEY ([employeeId]) REFERENCES [dbo].[Employee]([id]) ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[Compensation] ADD CONSTRAINT [Compensation_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[Compensation] ADD CONSTRAINT [Compensation_createdById_fkey] FOREIGN KEY ([createdById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
@@ -370,10 +416,16 @@ ALTER TABLE [dbo].[Compensation] ADD CONSTRAINT [Compensation_deletedById_fkey] 
 ALTER TABLE [dbo].[Department] ADD CONSTRAINT [Department_headId_fkey] FOREIGN KEY ([headId]) REFERENCES [dbo].[Employee]([id]) ON DELETE SET NULL ON UPDATE NO ACTION;
 
 -- AddForeignKey
+ALTER TABLE [dbo].[Department] ADD CONSTRAINT [Department_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
 ALTER TABLE [dbo].[Department] ADD CONSTRAINT [Department_createdById_fkey] FOREIGN KEY ([createdById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[EmployeeDocument] ADD CONSTRAINT [EmployeeDocument_employeeId_fkey] FOREIGN KEY ([employeeId]) REFERENCES [dbo].[Employee]([id]) ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[EmployeeDocument] ADD CONSTRAINT [EmployeeDocument_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[EmployeeDocument] ADD CONSTRAINT [EmployeeDocument_fileId_fkey] FOREIGN KEY ([fileId]) REFERENCES [dbo].[File]([id]) ON DELETE SET NULL ON UPDATE NO ACTION;
@@ -394,6 +446,9 @@ ALTER TABLE [dbo].[Employee] ADD CONSTRAINT [Employee_positionId_fkey] FOREIGN K
 ALTER TABLE [dbo].[Employee] ADD CONSTRAINT [Employee_managerId_fkey] FOREIGN KEY ([managerId]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
+ALTER TABLE [dbo].[Employee] ADD CONSTRAINT [Employee_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
 ALTER TABLE [dbo].[Employee] ADD CONSTRAINT [Employee_avatarId_fkey] FOREIGN KEY ([avatarId]) REFERENCES [dbo].[File]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
@@ -406,6 +461,9 @@ ALTER TABLE [dbo].[Employee] ADD CONSTRAINT [Employee_deletedById_fkey] FOREIGN 
 ALTER TABLE [dbo].[LeaveBalance] ADD CONSTRAINT [LeaveBalance_employeeId_fkey] FOREIGN KEY ([employeeId]) REFERENCES [dbo].[Employee]([id]) ON DELETE CASCADE ON UPDATE NO ACTION;
 
 -- AddForeignKey
+ALTER TABLE [dbo].[LeaveBalance] ADD CONSTRAINT [LeaveBalance_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
 ALTER TABLE [dbo].[LeaveBalance] ADD CONSTRAINT [LeaveBalance_createdById_fkey] FOREIGN KEY ([createdById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
@@ -416,6 +474,9 @@ ALTER TABLE [dbo].[LeaveRequest] ADD CONSTRAINT [LeaveRequest_employeeId_fkey] F
 
 -- AddForeignKey
 ALTER TABLE [dbo].[LeaveRequest] ADD CONSTRAINT [LeaveRequest_decidedById_fkey] FOREIGN KEY ([decidedById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[LeaveRequest] ADD CONSTRAINT [LeaveRequest_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[LeaveRequest] ADD CONSTRAINT [LeaveRequest_attachmentId_fkey] FOREIGN KEY ([attachmentId]) REFERENCES [dbo].[File]([id]) ON DELETE SET NULL ON UPDATE NO ACTION;
@@ -433,6 +494,9 @@ ALTER TABLE [dbo].[PerformanceReview] ADD CONSTRAINT [PerformanceReview_employee
 ALTER TABLE [dbo].[PerformanceReview] ADD CONSTRAINT [PerformanceReview_reviewerId_fkey] FOREIGN KEY ([reviewerId]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
+ALTER TABLE [dbo].[PerformanceReview] ADD CONSTRAINT [PerformanceReview_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
 ALTER TABLE [dbo].[PerformanceReview] ADD CONSTRAINT [PerformanceReview_createdById_fkey] FOREIGN KEY ([createdById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
@@ -440,6 +504,9 @@ ALTER TABLE [dbo].[PerformanceReview] ADD CONSTRAINT [PerformanceReview_deletedB
 
 -- AddForeignKey
 ALTER TABLE [dbo].[Position] ADD CONSTRAINT [Position_departmentId_fkey] FOREIGN KEY ([departmentId]) REFERENCES [dbo].[Department]([id]) ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[Position] ADD CONSTRAINT [Position_tenantId_fkey] FOREIGN KEY ([tenantId]) REFERENCES [dbo].[Tenant]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[Position] ADD CONSTRAINT [Position_createdById_fkey] FOREIGN KEY ([createdById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
@@ -455,6 +522,9 @@ ALTER TABLE [dbo].[File] ADD CONSTRAINT [File_createdById_fkey] FOREIGN KEY ([cr
 
 -- AddForeignKey
 ALTER TABLE [dbo].[File] ADD CONSTRAINT [File_deletedById_fkey] FOREIGN KEY ([deletedById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[Tenant] ADD CONSTRAINT [Tenant_createdById_fkey] FOREIGN KEY ([createdById]) REFERENCES [dbo].[Employee]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[_EmployeeRolesRole] ADD CONSTRAINT [_EmployeeRolesRole_A_fkey] FOREIGN KEY ([A]) REFERENCES [dbo].[Employee]([id]) ON DELETE CASCADE ON UPDATE CASCADE;

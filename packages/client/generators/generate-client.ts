@@ -94,7 +94,11 @@ export async function generateClient(
 
   const schemaRoutes = collectSchemaRoutes(schemaObject);
 
-  const clientMethods: { name: string; expression: string }[] = [];
+  const clientMethods: {
+    name: string;
+    expression: string;
+    query?: boolean;
+  }[] = [];
 
   // Utility function for generating generic types for client methods using
   // module type prefix and omitted types based on operations usage
@@ -255,7 +259,8 @@ export async function generateClient(
     const { method, path, operationName } = customRoute;
     clientMethods.push({
       name: operationName,
-      expression: `this.customRequest('${method}', '${path}')`
+      expression: `this.customRequest('${method}', '${path}')`,
+      query: method === 'get'
     });
   }
 
@@ -264,31 +269,38 @@ export async function generateClient(
   const usedMethodNames = new Set<string>(
     Object.getOwnPropertyNames(FetchClient.prototype)
   );
-  for (const { name, expression } of clientMethods) {
+  const customQueries: string[] = [];
+  for (const { name, expression, query } of clientMethods) {
     // Uppercase the method name if it conflicts with existing class properties
     const propName = usedMethodNames.has(name)
       ? name.charAt(0).toUpperCase() + name.slice(1)
       : name;
     clientMethodContent += `public ${propName} = ${expression};\n\n`;
     usedMethodNames.add(propName);
+    if (query) {
+      customQueries.push(propName);
+    }
   }
 
   // Generate framework-specific client code
-  return framework === 'angular'
-    ? generateAngularClient(
-        pathsTypeImport,
-        pathsTypeGeneric,
-        className,
-        clientMethodContent,
-        errorExports
-      )
-    : generateFetchClient(
-        pathsTypeImport,
-        pathsTypeGeneric,
-        className,
-        clientMethodContent,
-        errorExports
-      );
+  if (framework === 'angular') {
+    return generateAngularClient(
+      pathsTypeImport,
+      pathsTypeGeneric,
+      className,
+      clientMethodContent,
+      errorExports
+    );
+  }
+
+  return generateFetchClient(
+    pathsTypeImport,
+    pathsTypeGeneric,
+    className,
+    clientMethodContent,
+    errorExports,
+    framework === 'react' ? customQueries : undefined
+  );
 }
 
 /**
@@ -399,10 +411,12 @@ function generateFetchClient(
   pathsTypeGeneric: string,
   className: string,
   clientMethodContent: string,
-  errorExports: GeneratedErrorExports
+  errorExports: GeneratedErrorExports,
+  reactQueries?: string[]
 ): string {
-  return `import { ClientConfig, ClientError, FetchClient${errorExports.imports} } from '@appweaver/client';
-${pathsTypeImport}
+  const react = reactQueries ? generateReactBindings(reactQueries) : undefined;
+  return `import { type ClientConfig, ClientError, FetchClient${errorExports.imports} } from '@appweaver/client';
+${react ? `${react.imports}\n` : ''}${pathsTypeImport}
 export class ${className} extends FetchClient${pathsTypeGeneric} {
   ${clientMethodContent}
 }
@@ -410,9 +424,35 @@ export class ${className} extends FetchClient${pathsTypeGeneric} {
 export function createClient(config: ClientConfig): ${className} {
   return new ${className}(config);
 }
-
+${react ? `\n${react.content}` : ''}
 export { ClientError };
 ${errorExports.content}`;
+}
+
+/**
+ * Generates the React bindings of a fetch client: the provider of the client, and the hooks of its queries and
+ * mutations for TanStack Query.
+ *
+ * @param {string[]} customQueries - The custom routes read with a query, the `GET` ones.
+ * @return {{ imports: string; content: string }} The import of the client library, and the declarations to export.
+ */
+function generateReactBindings(customQueries: string[]): {
+  imports: string;
+  content: string;
+} {
+  const queries = customQueries.map((name) => `'${name}'`).join(', ');
+  return {
+    imports: `import { createReactClient } from '@appweaver/client/react';`,
+    content: `/** The custom routes read with a query, the \`GET\` ones; every other custom route is a mutation. */
+export const customQueries = [${queries}] as const;
+
+/**
+ * The React bindings of the client: its provider, the hook returning it, and the queries and the mutations of its
+ * operations for TanStack Query, from a hook and outside the components.
+ */
+export const { ClientProvider, useClient, useApi, createApi } = createReactClient(createClient, { queries: customQueries });
+`
+  };
 }
 
 function generateAngularClient(
@@ -422,7 +462,7 @@ function generateAngularClient(
   clientMethodContent: string,
   errorExports: GeneratedErrorExports
 ): string {
-  return `import { ClientConfig, ClientError${errorExports.imports} } from '@appweaver/client';
+  return `import { type ClientConfig, ClientError${errorExports.imports} } from '@appweaver/client';
 import { AngularClient } from '@appweaver/client/angular';
 import {
   HttpClient,
@@ -567,7 +607,7 @@ function generateErrorExports(
   ].join('\n');
 
   return {
-    imports: ', ClientRouteErrorCode, isClientError',
+    imports: ', type ClientRouteErrorCode, isClientError',
     content: `\n${apiError}\n\n${routeErrorCode}\n`
   };
 }

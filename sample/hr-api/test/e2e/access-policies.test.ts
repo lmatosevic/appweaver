@@ -49,6 +49,7 @@ describe('Access policies', () => {
     const compensations = injectService('Compensation');
     for (const person of [employee, other]) {
       await compensations.create({
+        tenantId: person.tenantId,
         employee: person.id,
         baseSalary: 50000,
         currency: 'EUR',

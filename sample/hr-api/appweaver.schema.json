@@ -556,6 +556,10 @@
               "type": "string",
               "default": "./database/seeders"
             },
+            "seedersStrictChecksums": {
+              "type": "boolean",
+              "default": false
+            },
             "clientOutputDirPath": {
               "type": "string",
               "default": "./database/client"
@@ -2617,6 +2621,19 @@
                   "default": "/templates"
                 }
               }
+            }
+          }
+        },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "scopeByDefault": {
+              "type": "boolean",
+              "default": true
             }
           }
         },

@@ -409,7 +409,8 @@ export const ModelName = {
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
-  File: 'File'
+  File: 'File',
+  Tenant: 'Tenant'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -425,7 +426,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "compensation" | "department" | "employeeDocument" | "employee" | "leaveBalance" | "leaveRequest" | "performanceReview" | "position" | "oneTimeToken" | "role" | "permission" | "seeder" | "file"
+    modelProps: "compensation" | "department" | "employeeDocument" | "employee" | "leaveBalance" | "leaveRequest" | "performanceReview" | "position" | "oneTimeToken" | "role" | "permission" | "seeder" | "file" | "tenant"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1287,6 +1288,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Tenant: {
+      payload: Prisma.$TenantPayload<ExtArgs>
+      fields: Prisma.TenantFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TenantFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TenantFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        findFirst: {
+          args: Prisma.TenantFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TenantFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        findMany: {
+          args: Prisma.TenantFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>[]
+        }
+        create: {
+          args: Prisma.TenantCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        createMany: {
+          args: Prisma.TenantCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.TenantDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        update: {
+          args: Prisma.TenantUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        deleteMany: {
+          args: Prisma.TenantDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TenantUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.TenantUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        aggregate: {
+          args: Prisma.TenantAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTenant>
+        }
+        groupBy: {
+          args: Prisma.TenantGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TenantCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1336,6 +1403,7 @@ export const CompensationScalarFieldEnum = {
   effectiveFrom: 'effectiveFrom',
   notes: 'notes',
   employeeId: 'employeeId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -1353,6 +1421,7 @@ export const DepartmentScalarFieldEnum = {
   description: 'description',
   costCenter: 'costCenter',
   headId: 'headId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById'
@@ -1367,6 +1436,7 @@ export const EmployeeDocumentScalarFieldEnum = {
   category: 'category',
   validUntil: 'validUntil',
   employeeId: 'employeeId',
+  tenantId: 'tenantId',
   fileId: 'fileId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
@@ -1397,6 +1467,7 @@ export const EmployeeScalarFieldEnum = {
   departmentId: 'departmentId',
   positionId: 'positionId',
   managerId: 'managerId',
+  tenantId: 'tenantId',
   avatarId: 'avatarId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
@@ -1415,6 +1486,7 @@ export const LeaveBalanceScalarFieldEnum = {
   carriedOverDays: 'carriedOverDays',
   usedDays: 'usedDays',
   employeeId: 'employeeId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -1437,6 +1509,7 @@ export const LeaveRequestScalarFieldEnum = {
   decisionNote: 'decisionNote',
   employeeId: 'employeeId',
   decidedById: 'decidedById',
+  tenantId: 'tenantId',
   attachmentId: 'attachmentId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
@@ -1458,6 +1531,7 @@ export const PerformanceReviewScalarFieldEnum = {
   status: 'status',
   employeeId: 'employeeId',
   reviewerId: 'reviewerId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -1476,6 +1550,7 @@ export const PositionScalarFieldEnum = {
   salaryMax: 'salaryMax',
   openings: 'openings',
   departmentId: 'departmentId',
+  tenantId: 'tenantId',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById'
@@ -1553,6 +1628,18 @@ export const FileScalarFieldEnum = {
 } as const
 
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
+
+
+export const TenantScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  slug: 'slug',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt',
+  createdById: 'createdById'
+} as const
+
+export type TenantScalarFieldEnum = (typeof TenantScalarFieldEnum)[keyof typeof TenantScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1775,6 +1862,7 @@ export type GlobalOmitConfig = {
   permission?: Prisma.PermissionOmit
   seeder?: Prisma.SeederOmit
   file?: Prisma.FileOmit
+  tenant?: Prisma.TenantOmit
 }
 
 /* Types for Logging */

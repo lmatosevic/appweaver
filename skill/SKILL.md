@@ -77,6 +77,10 @@ task): one JSON document on stdout, the logs and errors on stderr.
   (`createService`), `routes.ts` (`createRoutes`) and `policy.ts` (`createPolicy`), each a default export. Create all
   four unless asked otherwise, and run `weaver generate` after every change of a model, then
   `weaver migration new <name>`.
+- The seeders of `database/seeders/` run after every migration, on a new deployment too: when a model change breaks
+  a seeder, fix that seeder (changing one that already ran is expected), put the data of the change itself into the
+  `migration.sql`, add the data existing databases need too as a new seeder written with `upsert`, and check it with
+  `npm run verify` (`weaver migration verify`, [patterns.md](references/patterns.md#writing-a-seeder)).
 - Keep the defaults: don't set default values, `omit`/`pick`, `input`/`output`, file `mimeType` and `namePattern`, or
   index arrays without an explicit requirement.
 - Every route needs an authenticated user unless it sets `public: true`; a policy narrows the records per user. A
@@ -98,25 +102,25 @@ task): one JSON document on stdout, the logs and errors on stderr.
 
 ## References
 
-| Task                                                           | Reference                                                                                                       |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Every pattern with its code                                    | [patterns.md](references/patterns.md)                                                                           |
-| The daily commands; every CLI option                           | [workflow.md](references/workflow.md), [cli.md](references/cli.md)                                              |
-| Models, services, routes, policies, filters, extending a model | [resources.md](references/resources.md)                                                                         |
-| Config keys of every module, environments, providers           | [configuration.md](references/configuration.md)                                                                 |
-| Auth, roles, API keys, OAuth2, 2FA, captchas, sign-in pages    | [security.md](references/security.md)                                                                           |
-| Database, migrations, transactions, SQLite in production       | [database.md](references/database.md)                                                                           |
-| Modules, drivers and providers, local modules                  | [modules.md](references/modules.md)                                                                             |
-| Error codes and responses                                      | [errors.md](references/errors.md)                                                                               |
-| Dependency injection                                           | [dependency-injection.md](references/dependency-injection.md)                                                   |
-| Files and storage                                              | [storage.md](references/storage.md)                                                                             |
-| Events and hooks                                               | [events.md](references/events.md)                                                                               |
-| Cache, queue, scheduler                                        | [cache.md](references/cache.md), [queue.md](references/queue.md), [scheduler.md](references/scheduler.md)       |
-| Emails, text messages, templates and translations              | [mailer.md](references/mailer.md), [sms.md](references/sms.md), [templates.md](references/templates.md)         |
-| Realtime channels, resource events, actions and streams        | [realtime.md](references/realtime.md)                                                                           |
-| AI models and tools, the MCP server                            | [ai.md](references/ai.md), [mcp.md](references/mcp.md)                                                          |
-| Online payments, subscriptions, Stripe, payment webhooks       | [payments.md](references/payments.md)                                                                           |
-| Blockchain networks, wallets, smart contracts, wallet sign-in  | [blockchain.md](references/blockchain.md)                                                                       |
-| Time series, spatial fields, audit log                         | [timeseries.md](references/timeseries.md), [spatial.md](references/spatial.md), [audit.md](references/audit.md) |
-| Logging, OpenTelemetry                                         | [logging.md](references/logging.md), [telemetry.md](references/telemetry.md)                                    |
-| A typed HTTP client of the API                                 | [client.md](references/client.md)                                                                               |
+| Task                                                                 | Reference                                                                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Every pattern with its code                                          | [patterns.md](references/patterns.md)                                                                           |
+| The daily commands; every CLI option                                 | [workflow.md](references/workflow.md), [cli.md](references/cli.md)                                              |
+| Models, services, routes, policies, filters, extending a model       | [resources.md](references/resources.md)                                                                         |
+| Config keys of every module, environments, providers                 | [configuration.md](references/configuration.md)                                                                 |
+| Auth, roles, tenants, API keys, OAuth2, 2FA, captchas, sign-in pages | [security.md](references/security.md)                                                                           |
+| Database, migrations, transactions, SQLite in production             | [database.md](references/database.md)                                                                           |
+| Modules, drivers and providers, local modules                        | [modules.md](references/modules.md)                                                                             |
+| Error codes and responses                                            | [errors.md](references/errors.md)                                                                               |
+| Dependency injection                                                 | [dependency-injection.md](references/dependency-injection.md)                                                   |
+| Files and storage                                                    | [storage.md](references/storage.md)                                                                             |
+| Events and hooks                                                     | [events.md](references/events.md)                                                                               |
+| Cache, queue, scheduler                                              | [cache.md](references/cache.md), [queue.md](references/queue.md), [scheduler.md](references/scheduler.md)       |
+| Emails, text messages, templates and translations                    | [mailer.md](references/mailer.md), [sms.md](references/sms.md), [templates.md](references/templates.md)         |
+| Realtime channels, resource events, actions and streams              | [realtime.md](references/realtime.md)                                                                           |
+| AI models and tools, the MCP server                                  | [ai.md](references/ai.md), [mcp.md](references/mcp.md)                                                          |
+| Online payments, subscriptions, Stripe, payment webhooks             | [payments.md](references/payments.md)                                                                           |
+| Blockchain networks, wallets, smart contracts, wallet sign-in        | [blockchain.md](references/blockchain.md)                                                                       |
+| Time series, spatial fields, audit log                               | [timeseries.md](references/timeseries.md), [spatial.md](references/spatial.md), [audit.md](references/audit.md) |
+| Logging, OpenTelemetry                                               | [logging.md](references/logging.md), [telemetry.md](references/telemetry.md)                                    |
+| A typed HTTP client of the API, for fetch, Angular and React         | [client.md](references/client.md)                                                                               |

@@ -59,6 +59,11 @@ import {
 } from '../resource/model-schema';
 import { spatialFieldSchema } from '../spatial/spatial-schema';
 import { operationIncludes } from '../utils/model-util';
+import {
+  hasTenant,
+  TENANT_MODEL,
+  TENANT_RELATION
+} from '../tenancy/tenant-scope';
 
 const logger = createLogger('resource');
 
@@ -81,7 +86,7 @@ export function createModel<
   modelConfig: ResourceModelConfig<S, R, F, V, never, G>,
   options: ResourceDefinitionOptions = {}
 ): ResourceModel {
-  let config = normalizeRelations(modelConfig);
+  let config = normalizeRelations(withTenantRelation(modelConfig));
   validateModelConfig(config);
   const resourceModel = buildModelWithViews(config);
   resourceModel[RESOURCE_SOURCE] = callerSource(createModel);
@@ -100,7 +105,7 @@ export function createModel<
   resourceModel[RESOURCE_MODEL_EXTEND] = (
     merge: (base: ResourceModelConfig) => ResourceModelConfig
   ) => {
-    config = normalizeRelations(merge(config));
+    config = normalizeRelations(withTenantRelation(merge(config)));
     validateModelConfig(config);
     Object.assign(resourceModel, buildModelWithViews(config));
   };
@@ -141,7 +146,8 @@ function viewModelConfig(
       ...(config.audit ?? {})
     })
       .filter(([, included]) => included)
-      .map(([name]) => name)
+      .map(([name]) => name),
+    ...(hasTenant(config) ? ['tenantId'] : [])
   ];
   const fields = [
     'id',
@@ -254,6 +260,28 @@ function validateModelConfig(config: ResourceModelConfig): void {
   validateFileVersions(config);
   validateWriteOperations(config);
   validateSoftDelete(config);
+}
+
+/**
+ * Adds the relation to its tenant to a model whose records belong to one, unless the model declares a `tenant`
+ * relation of its own, and removes it from a model whose records belong to none anymore (an extension).
+ */
+function withTenantRelation(config: ResourceModelConfig): ResourceModelConfig {
+  const relations: RelationConfig = { ...config.relations };
+  const declared = relations.tenant;
+
+  if (hasTenant(config)) {
+    if (declared) {
+      return config;
+    }
+    relations.tenant = TENANT_RELATION;
+    return { ...config, relations };
+  }
+  if (declared !== TENANT_RELATION) {
+    return config;
+  }
+  delete relations.tenant;
+  return { ...config, relations };
 }
 
 /**
@@ -517,7 +545,11 @@ function buildModel(config: ResourceModelConfig): ResourceModel {
   const name = capitalize(config.name);
 
   const idSchema = buildIdSchema(config?.id);
-  const auditSchema = buildAuditSchema(config?.audit, hasSoftDelete(config));
+  const auditSchema = buildAuditSchema(
+    config?.audit,
+    hasSoftDelete(config),
+    hasTenant(config)
+  );
   const scalarsSchema = buildScalarsSchema(config?.scalars);
   const virtualSchema = buildScalarsSchema(config?.virtual);
   const filesSchema = buildFilesSchema(config?.files);
@@ -668,7 +700,8 @@ function authIdField(): IdField | undefined {
 
 function buildAuditSchema(
   audit: AuditFields = {},
-  softDelete: boolean = false
+  softDelete: boolean = false,
+  tenant: boolean = false
 ): TObject {
   const defaultAudit: AuditFields = {
     updatedAt: true,
@@ -685,7 +718,14 @@ function buildAuditSchema(
     }
   }
 
-  const auditSchema = Type.Pick(buildAuditFieldsSchema(authIdField()), fields);
+  const pickedSchema = Type.Pick(buildAuditFieldsSchema(authIdField()), fields);
+  // The tenant of a record is read with it, so the events of a record are matched to the tenant of a subscriber
+  const auditSchema = tenant
+    ? Type.Object({
+        ...pickedSchema.properties,
+        tenantId: Nullable(idValueSchema(referencedIdField(TENANT_MODEL)))
+      })
+    : pickedSchema;
   if (!softDelete) {
     return auditSchema;
   }

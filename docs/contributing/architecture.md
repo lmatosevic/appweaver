@@ -148,6 +148,7 @@ any other file. Besides `.` and `./package.json`:
 | `@appweaver/data/internal`   | `pruneUnusedModels` and `setupDatabase`, for `weaver generate` and `weaver migrate`        |
 | `@appweaver/create/scaffold` | The scaffolding engine of `weaver module`                                                  |
 | `@appweaver/client/angular`  | The Angular client (`AngularClient`), with its ESM and CommonJS builds                     |
+| `@appweaver/client/react`    | The React bindings (`createReactClient`, `createQueryApi`) for TanStack Query              |
 
 `@appweaver/core/app/application` is exported for the type augmentation of `Application` by `@appweaver/web` only. A
 new entry point is a file at the root of its package (`internal.ts`), added to its `exports`. The tests are not bound
@@ -209,21 +210,22 @@ useful to library users directly. Helpers internal to a single module go in that
 The database module (`@appweaver/data`), built on Prisma, with `@prisma/client` as a peer dependency. Its `setup`
 loads the resources of the application, then the `resources` of the modules.
 
-| Module        | Purpose                                                                                                                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                   |
-| `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                     |
-| `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                            |
-| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                           |
-| `storage/`    | `FileService`, the File model and the image config                                                                                                                                           |
-| `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                          |
-| `export/`     | `ExportService` (CSV)                                                                                                                                                                        |
-| `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                               |
-| `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |
-| `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)            |
-| `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                                 |
-| `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                   |
-| `prisma/`     | The generated Prisma schema, client and migration of the framework models                                                                                                                    |
+| Module        | Purpose                                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                                                      |
+| `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                                                        |
+| `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                                                               |
+| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                                                              |
+| `storage/`    | `FileService`, the File model and the image config                                                                                                                                                                              |
+| `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                                                             |
+| `export/`     | `ExportService` (CSV)                                                                                                                                                                                                           |
+| `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                                                                  |
+| `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config                                    |
+| `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)                                               |
+| `tenancy/`    | The multitenancy, off by default: the `tenancy` config, the `Tenant` model, service and policy (`resources/`), and `tenant-scope.ts`, the `tenant` relation of the scoped models and the restrictions `ResourceService` applies |
+| `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                                                                    |
+| `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                                                      |
+| `prisma/`     | The generated Prisma schema, client and migration of the framework models                                                                                                                                                       |
 
 **Data development scripts** (run from `packages/data`):
 

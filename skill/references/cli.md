@@ -29,7 +29,7 @@ weaver <command> [options]
 | `routes`         |       | Print the routes, events and tools of the models |
 | `generate`       | `g`   | Generate the types and the schemas               |
 | `migrate`        | -     | Apply the pending database migrations            |
-| `migration`      | -     | Create the migrations and reset the database     |
+| `migration`      | -     | Create, check and verify the migrations          |
 | `module`         | `mod` | Manage the modules of the project                |
 | `run`            | `r`   | Run a one-shot task, or list the tasks           |
 | `seed`           | `sd`  | Seed the database                                |
@@ -309,16 +309,17 @@ NODE_ENV=prod weaver migrate --dry-run
 weaver migration [options] [command]
 ```
 
-Create and check the database migrations, and reset the database. They are development commands, run against the
-local database.
+Create, check and verify the database migrations, and reset the database. They are development commands, run against
+the local database, or a scratch one for `verify`.
 
 **Subcommands:**
 
-| Command           | Description                                                  |
-| ----------------- | ------------------------------------------------------------ |
-| `new <name>`      | Create a new database migration and apply it                 |
-| `check [options]` | Check whether the models need a new migration, print its SQL |
-| `reset [options]` | Reset the database                                           |
+| Command            | Description                                                                  |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `new <name>`       | Create a new database migration and apply it                                 |
+| `check [options]`  | Check whether the models need a new migration, print its SQL                 |
+| `verify [options]` | Verify a fresh deployment: every migration and seeder on an empty database   |
+| `reset [options]`  | Reset the database                                                           |
 
 ### `weaver migration new`
 
@@ -369,6 +370,46 @@ weaver migration check
 - The schema comes from the models, so the check also catches a model changed without `weaver generate`, and then
   names `weaver generate` in the command to run.
 - In CI, run it after `weaver migrate` on the database of the job, to fail a change that lacks its migration.
+
+### `weaver migration verify`
+
+Verifies that the project still deploys from scratch: it applies to an empty scratch database what a first deployment
+runs, in its order, and fails when a step does. The seeders always run after every migration, with the Prisma client
+and the code of today, so a seeder written for an earlier schema breaks on a new deployment only, where neither the
+build (a new unique constraint, a row a later migration inserts) nor the tests (`weaver test setup` builds one
+migration from the models and runs no seeder) catch it.
+
+1. every Prisma migration of `database.migrationsDirPath` (`prisma migrate deploy`),
+2. the SQL migrations and the database setup, like `weaver migrate`,
+3. every seeder, like `weaver seed`.
+
+| Option                 | Description                                          | Default                    |
+| ---------------------- | ---------------------------------------------------- | -------------------------- |
+| `--build-project`      | Build the project before verifying                   | `false`                    |
+| `-p, --project <path>` | TypeScript project config file of `--build-project`  | `tsconfig.build.json`      |
+| `--database-url <url>` | URL of an empty scratch database                     | a temporary file on SQLite |
+| `--no-seed`            | Verify the migrations alone, without the seeders     | seeders run                |
+| `--reset`              | Reset the scratch database of `--database-url` first | `false`                    |
+
+```sh
+npm run verify                                                           # the script of a new project, SQLite: a temporary file
+npm run verify -- --database-url "$SCRATCH_DATABASE_URL"                 # an empty database of the job
+weaver migration verify --database-url "$SCRATCH_DATABASE_URL" --reset   # run it again locally, without building
+```
+
+- The database of the project is never used: a `--database-url` of the database of `database.url` or
+  `database.migrationUrl` is refused, whatever its user, password or options, like one of another database type. On
+  SQLite the scratch database is a file of the temporary directory of the system, removed afterwards. A database
+  server needs `--database-url`, a database Prisma creates when it does not exist yet, never dropped by the command.
+- Only the database is a scratch one: a seeder writing a file, queueing a job or sending an email does it with the
+  storage, the queue and the mail of the environment the command runs in, so run it in CI, or with seeders that only
+  write to the database.
+- The scratch database must have no migration applied, which fails the command before it changes anything. `--reset`
+  drops its data first instead (`prisma migrate reset`), so only pass it with a database made for this.
+- The seeders run from the build output with the providers of the project, like `weaver seed`: build first or pass
+  `--build-project` (the `verify` script of a new project does), and give the job the services they connect to.
+- It exits with `0` when every step ran, and with the code of the failing step otherwise. Run it in CI on every
+  change of a model, a migration or a seeder.
 
 ### `weaver migration reset`
 
@@ -612,16 +653,37 @@ Seed the database.
 | `-p, --project <path>` | TypeScript project config file of `--build-project`                     | `tsconfig.build.json`                     |
 | `--seeders-dir <dir>`  | Directory of the seeders                                                | from config (`DATABASE_SEEDERS_DIR_PATH`) |
 | `--continue-on-error`  | Continue running the seeders when one throws an error                   | `false`                                   |
-| `--fix-warnings`       | Fix the seeder warnings, like a wrong checksum or a deleted seeder file | `false`                                   |
+| `--fix-warnings`       | Fix the seeder warnings: a deleted file, a changed one when strict      | `false`                                   |
 | `--dry-run`            | Print the pending seeders and the warnings to fix without running them  | `false`                                   |
 
 The seeders of the enabled modules (their `seeders` directory) run first, each recorded under its module name
 (`billing/1-plans`), then the seeders of the application. A missing seeders directory is skipped with a warning, and
 its recorded seeders are not reported as deleted; the command fails only when no directory is accessible.
 
-With `--dry-run`, the pending seeders are listed but not run, and nothing is recorded: the warnings are still
-reported, and the `--fix-warnings` fixes printed instead of applied. On a database that is not migrated yet, every
-seeder is listed as pending.
+A seeder runs once, recorded in the `_seeders` table with the checksum of its file:
+
+- Changing a seeder that already ran is expected: the seeders always run after every migration, so they are kept in
+  line with the models. A changed seeder is not run again, its new checksum is recorded with a line of output, and
+  the change reaches the new deployments only. `DATABASE_SEEDERS_STRICT_CHECKSUMS=true` warns about it instead, on
+  every run until `--fix-warnings` records the checksum.
+- A change the existing databases need too (a new role, a new setting) goes into a new seeder, written so that it
+  also runs after the changed ones on a new deployment (`upsert`, `connectOrCreate`), see
+  [patterns.md](./patterns.md#writing-a-seeder).
+- A seeder is recorded under its file name, so a renamed one runs again as a new seeder, and the old name warns as a
+  seeder without a file: rename a seeder only before it ran anywhere, or one that is safe to run twice.
+- A recorded seeder whose file is gone warns, and `--fix-warnings` removes its record.
+- A run holds a lock of the database (an advisory lock on PostgreSQL, `GET_LOCK` on MySQL, `sp_getapplock` on SQL
+  Server), so two `weaver seed` started together, i.e. by two instances of a deployment, run a seeder once: the
+  second one waits, then finds it recorded. SQLite has no such lock: run one at a time.
+- The checksum is the one of the file the command runs, the build output on Node: a compiler option changing the
+  output (`target`, `removeComments`) changes it without a change of the source.
+
+With `--dry-run`, the pending seeders are listed but not run, and nothing is recorded: the changed seeders and the
+warnings are still reported, and the `--fix-warnings` fixes printed instead of applied. On a database that is not
+migrated yet, every seeder is listed as pending.
+
+`weaver migration verify` runs every migration and seeder on an empty scratch database, failing a seeder that no
+longer works on a fresh deployment ([above](#weaver-migration-verify)).
 
 ---
 

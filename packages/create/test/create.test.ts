@@ -751,6 +751,7 @@ describe('create', () => {
       expect(scripts.generate).toBe('weaver generate --config-schema');
       expect(scripts).not.toHaveProperty('migrate');
       expect(scripts).not.toHaveProperty('seed');
+      expect(scripts).not.toHaveProperty('verify');
       expect(
         readJson('my-app', 'test', 'e2e', 'jest.e2e-config.json')
       ).not.toHaveProperty('globalSetup');
@@ -854,6 +855,7 @@ describe('create', () => {
       expect(dependencies).not.toHaveProperty('@appweaver/web');
       expect(scripts.generate).toBe('weaver generate');
       expect(scripts.seed).toBe('weaver seed --build-project');
+      expect(scripts.verify).toBe('weaver migration verify --build-project');
       expect(
         readJson('my-app', 'test', 'e2e', 'jest.e2e-config.json')
       ).toMatchObject({

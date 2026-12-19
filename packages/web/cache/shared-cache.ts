@@ -6,12 +6,13 @@ import {
   ResourcePolicyConfig
 } from '@appweaver/common';
 import { injectModel, injectPolicy } from '@appweaver/core';
+import { isTenantScoped } from '@appweaver/data';
 
 /**
  * Checks that the responses of a read route of a model cannot depend on the user, so its cache may share one entry
  * between every user (`scope: 'shared'`): neither the policy of the model, the one of the view of the route, nor the
  * ones of the models (and their views) its responses include restricts the reads (`readRestrictions`) or checks the
- * access (`checkAccess`) of a user.
+ * access (`checkAccess`) of a user, and none of these models holds the records of a tenant.
  *
  * @param {string} modelName - The model of the route.
  * @param {string} routeName - The route, named in the error.
@@ -24,6 +25,13 @@ export function assertSharedCache(
   view?: string
 ): void {
   for (const policyName of readPolicies(capitalize(modelName), view)) {
+    if (isTenantScoped(policyName)) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The ${routeName} route of ${modelName} cannot cache its responses in the shared scope: the records of ` +
+          `${policyName} belong to a tenant, use the user scope`
+      );
+    }
     const policy: ResourcePolicyConfig | undefined = injectPolicy(
       policyName,
       false

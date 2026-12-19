@@ -5,11 +5,14 @@ import {
   Database,
   importModule,
   isFunction,
-  makeHash
+  makeHash,
+  resolveDatabaseType
 } from '@appweaver/common';
 import { Seeder as SeederRecord } from '../prisma/client/client';
 import { LifecycleManager } from '@appweaver/core/internal';
 import { isPrismaError, PrismaDatabase } from '../database';
+import { databaseConfig } from '../database/database-config';
+import { DatabaseLock, withDatabaseLock } from '../utils/lock-util';
 import { inject } from '@appweaver/core';
 
 /** The seeders directory of a module, whose seeders run before the ones of the application. */
@@ -23,6 +26,13 @@ export type ModuleSeeders = {
 /** A seeder file, with the name it is recorded under. */
 type SeederFile = { path: string; name: string };
 
+/** The lock two runs of the seeders take in turn. */
+const SEEDERS_LOCK: DatabaseLock = {
+  name: 'appweaver:seeders',
+  subject: 'the seeders',
+  command: 'weaver seed'
+};
+
 /**
  * Represents a seeder class that manages the application seeders processes.
  */
@@ -35,16 +45,22 @@ export class Seeder extends LifecycleManager {
     private readonly _continueOnError: boolean = false,
     private readonly _fixWarnings: boolean = false,
     private readonly _moduleSeeders: ModuleSeeders[] = [],
-    private readonly _dryRun: boolean = false
+    private readonly _dryRun: boolean = false,
+    private readonly _strictChecksums: boolean = false
   ) {
     super();
   }
 
   /**
    * Executes the seeders by discovering, validating, and running seeder files.
-   * Logs the seeding process, including warnings for checksum mismatches
-   * and files that do not exist but are present in the database table. A dry
+   * A seeder runs once: one changed afterwards only has its new checksum
+   * recorded, or is warned about with strict checksums. Files that do not
+   * exist but are present in the database table are warned about. A dry
    * run only logs the seeders it would execute and the warnings it would fix.
+   *
+   * A run holds a lock of the database (none on SQLite), so two runs started
+   * together, i.e. by two instances of a deployment, execute a seeder once,
+   * the second one waiting for the first.
    *
    * @return Resolves when all seeders have been processed. Logs relevant
    * information during execution.
@@ -72,6 +88,33 @@ export class Seeder extends LifecycleManager {
       return;
     }
 
+    // A dry run changes nothing, and may read a database not migrated yet
+    if (this._dryRun) {
+      return this.runSeeders(seederFiles, missing);
+    }
+    await withDatabaseLock(
+      this._db.client(),
+      resolveDatabaseType(databaseConfig.TYPE, databaseConfig.URL),
+      SEEDERS_LOCK,
+      () => this.runSeeders(seederFiles, missing)
+    );
+  }
+
+  /** Destroys the services the seeder started, i.e. the database connection. */
+  public async close(): Promise<void> {
+    await this.destroy();
+  }
+
+  /**
+   * Runs the pending seeders of the files against the recorded ones, read
+   * here so a run waiting for the lock sees what the one before it executed.
+   *
+   * @internal
+   */
+  private async runSeeders(
+    seederFiles: SeederFile[],
+    missing: string[]
+  ): Promise<void> {
     let calledSeedersCount: number = 0;
 
     const relativePath = this._dirPath
@@ -99,23 +142,7 @@ export class Seeder extends LifecycleManager {
       if (seeder) {
         const checksum = await this.seederHash(seederFile.path);
         if (checksum !== seeder.checksum) {
-          console.warn(
-            `Warning: seeder ${seederName} has different checksum: ${checksum}, expected checksum: ${seeder.checksum}`
-          );
-
-          if (this._fixWarnings && !this._dryRun) {
-            await this._db.client().seeder.update({
-              where: { id: seeder.id },
-              data: { checksum }
-            });
-          }
-          if (this._fixWarnings) {
-            console.log(
-              `Fix: seeder checksum ${this._dryRun ? 'would be ' : ''}updated`
-            );
-          }
-
-          console.log('');
+          await this.reportChanged(seeder, checksum);
         }
         continue;
       }
@@ -169,11 +196,6 @@ export class Seeder extends LifecycleManager {
     }
   }
 
-  /** Destroys the services the seeder started, i.e. the database connection. */
-  public async close(): Promise<void> {
-    await this.destroy();
-  }
-
   /** @internal */
   private async loadSeederFiles(
     dirPath: string,
@@ -196,6 +218,46 @@ export class Seeder extends LifecycleManager {
           name: moduleName ? `${moduleName}/${name}` : name
         };
       });
+  }
+
+  /**
+   * Reports a seeder changed after it ran, which is not run again: its new
+   * checksum is recorded, or with strict checksums only warned about until
+   * the warnings are fixed.
+   *
+   * @internal
+   */
+  private async reportChanged(
+    seeder: SeederRecord,
+    checksum: string
+  ): Promise<void> {
+    const record = !this._strictChecksums || this._fixWarnings;
+    if (record && !this._dryRun) {
+      await this._db.client().seeder.update({
+        where: { id: seeder.id },
+        data: { checksum }
+      });
+    }
+
+    if (!this._strictChecksums) {
+      console.log(
+        `Seeder ${seeder.seederName} changed after it ran, its new checksum ${
+          this._dryRun ? 'would be' : 'was'
+        } recorded`
+      );
+      console.log('');
+      return;
+    }
+
+    console.warn(
+      `Warning: seeder ${seeder.seederName} has different checksum: ${checksum}, expected checksum: ${seeder.checksum}`
+    );
+    if (this._fixWarnings) {
+      console.log(
+        `Fix: seeder checksum ${this._dryRun ? 'would be ' : ''}updated`
+      );
+    }
+    console.log('');
   }
 
   /** @internal */

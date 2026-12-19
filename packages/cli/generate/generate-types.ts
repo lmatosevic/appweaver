@@ -90,7 +90,11 @@ export async function generateTypes(
         ];
         for (const [index, [typeName, typeSchema]] of viewSchemas.entries()) {
           resourceModels[typeName] = transformGeoTypes(
-            transformUnsafeTypes(ownSchema(typeSchema)),
+            transformUnsafeTypes(
+              index >= 2
+                ? tenantInput(ownSchema(typeSchema), schema)
+                : ownSchema(typeSchema)
+            ),
             view.config.spatial,
             index >= 2,
             geoTypeNames
@@ -116,7 +120,11 @@ export async function generateTypes(
       // The first three are the models of the responses, the next five the
       // ones of the requests, which hold the spatial fields too
       for (const [index, [typeName, typeSchema]] of modelSchemas.entries()) {
-        const transformed = transformUnsafeTypes(ownSchema(typeSchema));
+        const transformed = transformUnsafeTypes(
+          index >= 3 && index <= 5
+            ? tenantInput(ownSchema(typeSchema), schema)
+            : ownSchema(typeSchema)
+        );
         resourceModels[typeName] =
           index < 8
             ? transformGeoTypes(
@@ -295,6 +303,17 @@ function registryDeclaration(
 function ownSchema(schema: TObject): SchemaNode {
   const node = schema as SchemaNode;
   return node.$ref && node.$defs?.[node.$ref] ? node.$defs[node.$ref] : node;
+}
+
+/**
+ * The create, update or replace type of a model belonging to a tenant, with the `tenantId` only a call skipping the
+ * policies may set, which the schema of the request body leaves out.
+ */
+function tenantInput(node: SchemaNode, model: ResourceModel): SchemaNode {
+  const tenantId = ownSchema(model.readModel).properties?.tenantId;
+  return model.config.tenant === true && tenantId
+    ? { ...node, properties: { ...node.properties, tenantId } }
+    : node;
 }
 
 /** The names the `$ref` of a schema and its nodes reference. */

@@ -23,6 +23,7 @@ import { basicAuth, hasBasicAuth } from './basic';
 import { apiKeyAuth, hasApiKey } from './api-key';
 import { hasBearerAuth, jwtAuth } from './jwt';
 import { currentAuthUser } from '@appweaver/core';
+import { actInHeaderTenant } from './acting-tenant';
 import * as oauth2Plugins from './oauth2';
 
 const PLUGIN_META = Symbol.for('plugin-meta');
@@ -140,10 +141,11 @@ export default fastifyPlugin((server: Server) => {
 
     // If a user has not been authenticated using any of the provided methods,
     // then throw 401 error
-    authHandlers.push(async () => {
+    authHandlers.push(async (req: FastifyRequest) => {
       if (!currentAuthUser()) {
         throw new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized');
       }
+      await actInHeaderTenant(req);
     });
 
     return auth(authHandlers, { relation: 'and' });

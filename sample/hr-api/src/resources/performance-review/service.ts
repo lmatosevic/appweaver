@@ -1,5 +1,5 @@
 import { ErrorCode, ResourceError } from '@appweaver/common';
-import { createService } from '@appweaver/data';
+import { createService, tenantWhere } from '@appweaver/data';
 import { currentAuthUser } from '@appweaver/core';
 import db from '@db/client';
 import { can, Permission } from '@/features/access/permissions';
@@ -16,7 +16,7 @@ export default createService({
     const employeeId =
       typeof data.employee === 'object' ? data.employee.id : data.employee;
     const employee = await db.employee.findFirst({
-      where: { id: employeeId, deletedAt: null },
+      where: { id: employeeId, deletedAt: null, ...tenantWhere('Employee') },
       select: { managerId: true }
     });
     if (employee?.managerId !== user.id) {

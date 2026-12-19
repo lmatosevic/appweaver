@@ -1,0 +1,26 @@
+# The advisories the Vulnerabilities workflow accepts, for every lockfile of the repository (`--config`).
+#
+# All of them are in the glob and minimatch copies of Jest 30 (jest-config, jest-runtime, @jest/reporters,
+# test-exclude), fixed only in glob 14 and minimatch 11, majors Jest does not accept yet. They need a pattern, an
+# `ignore` or a root path chosen by an attacker, while Jest globs only with the patterns of the project's own
+# config, on the machine running the tests. Remove an entry once Jest depends on the fixed major.
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+reason = "glob < 13.0.7 of test-exclude: an aborted walk keeps reading directories. Jest passes no abort signal."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+reason = "glob < 14.0.6 of Jest: an absolute `ignore` skipped under a root path with braces. Test tooling only."
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+reason = "glob < 14.0.6 of Jest: no brace expansion limit on the `ignore` patterns. They come from the Jest config."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+reason = "minimatch < 11.0.8 of Jest: `escape()` output not literal for some inputs. No untrusted input in the tests."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+reason = "minimatch < 11.0.1 of Jest: slow matching of a crafted pattern. The patterns come from the Jest config."

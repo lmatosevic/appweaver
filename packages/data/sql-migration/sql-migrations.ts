@@ -8,6 +8,7 @@ import {
   ErrorCode
 } from '@appweaver/common';
 import { splitSqlStatements } from './split-statements';
+import { DatabaseLock, withDatabaseLock } from '../utils/lock-util';
 
 const logger = createLogger('database');
 
@@ -23,31 +24,15 @@ const REPEATABLE_DIRS = [
 
 const DATABASE_TYPES = Object.values(DatabaseType) as string[];
 
-/** The transactions of the migrations, an index created on a large table, and of the lock, waiting for another run:
- * a day, under the 24.8 days a timer can wait. */
+/** The transactions of the migrations, an index created on a large table: a day, under the 24.8 days a timer can
+ * wait. */
 const MIGRATION_TRANSACTION = { maxWait: 60_000, timeout: 86_400_000 };
 
-/** The name of the lock two runs of the migrations take in turn. */
-const LOCK_NAME = 'appweaver:sql-migrations';
-
-/**
- * The statements taking the lock of the migrations in a transaction, waiting for the run holding it, released when it
- * ends, or by `release` on MySQL, whose `acquire` answers whether it got the lock. SQLite has none, a second run
- * waiting for the writes of the first one on the file.
- */
-const MIGRATION_LOCKS: Partial<
-  Record<DatabaseType, { acquire: string; release?: string }>
-> = {
-  [DatabaseType.PostgreSQL]: {
-    acquire: `SELECT pg_advisory_xact_lock(hashtext('${LOCK_NAME}'))`
-  },
-  [DatabaseType.MySQL]: {
-    acquire: `SELECT GET_LOCK('${LOCK_NAME}', 86400) AS locked`,
-    release: `SELECT RELEASE_LOCK('${LOCK_NAME}') AS released`
-  },
-  [DatabaseType.SQLServer]: {
-    acquire: `DECLARE @result int; EXEC @result = sp_getapplock @Resource = N'${LOCK_NAME}', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 86400000; IF @result < 0 THROW 50000, 'The lock of the SQL migrations was not granted', 1;`
-  }
+/** The lock two runs of the migrations take in turn. */
+const MIGRATION_LOCK: DatabaseLock = {
+  name: 'appweaver:sql-migrations',
+  subject: 'the SQL migrations',
+  command: 'weaver migrate'
 };
 
 /** The first line of a file run outside of a transaction, i.e. `CREATE INDEX CONCURRENTLY`. */
@@ -195,7 +180,7 @@ export async function applySqlMigrations(
   if (options.dryRun) {
     return applyPlan(client, files, type, options);
   }
-  return withMigrationLock(client, type, () =>
+  return withDatabaseLock(client, type, MIGRATION_LOCK, () =>
     applyPlan(client, files, type, options)
   );
 }
@@ -258,44 +243,6 @@ async function applyPlan(
     logger.info({ migration: file.name }, 'SQL migration applied');
   }
   return { applied: plan.pending, fixed: plan.changed };
-}
-
-/**
- * Runs a function holding the lock of the migrations, in a transaction of its own kept open until it ends, the
- * migrations running on the other connections of the client.
- */
-async function withMigrationLock<T>(
-  client: SqlMigrationClient,
-  type: DatabaseType,
-  fn: () => Promise<T>
-): Promise<T> {
-  const lock = MIGRATION_LOCKS[type];
-  if (!lock) {
-    return fn();
-  }
-  return client.$transaction(async (tx) => {
-    if (!lock.release) {
-      await tx.$executeRawUnsafe(lock.acquire);
-    } else {
-      // GET_LOCK answers 0 when it timed out
-      const [row] = (await tx.$queryRawUnsafe(lock.acquire)) as {
-        locked: unknown;
-      }[];
-      if (Number(row?.locked) !== 1) {
-        throw new ConfigurationError(
-          ErrorCode.ConfigurationInvalid,
-          'The lock of the SQL migrations was not granted, another weaver migrate holds it'
-        );
-      }
-    }
-    try {
-      return await fn();
-    } finally {
-      if (lock.release) {
-        await tx.$queryRawUnsafe(lock.release);
-      }
-    }
-  }, MIGRATION_TRANSACTION);
 }
 
 /** The objects the SQL migrations create, which Prisma does not know. */

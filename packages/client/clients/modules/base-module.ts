@@ -67,9 +67,21 @@ function dispositionFileName(header: string | null): string | undefined {
 export abstract class BaseModule {
   /** Whether the requests resolve to their {@link RawResponse} instead of their data, an error response included. */
   protected readonly rawResponses: boolean = false;
+  /** The signal aborting the requests of this view, unless their options carry a signal of their own. */
+  protected readonly abortSignal?: AbortSignal;
   private rawView?: object;
 
   protected constructor(private readonly _client: BaseClientInterface) {}
+
+  /**
+   * A view of this client, sharing its client, paths and methods, whose requests are aborted with the signal, unless
+   * their options carry a signal of their own. The React client aborts the request of a cancelled query with it.
+   *
+   * @internal
+   */
+  public withSignal(signal: AbortSignal): this {
+    return Object.create(this, { abortSignal: { value: signal } });
+  }
 
   /**
    * A view of this client, sharing its client, paths and methods, whose requests resolve to their
@@ -89,14 +101,15 @@ export abstract class BaseModule {
     path: string,
     ...params: InitParam<any>
   ): Promise<Resp> {
+    const signed = this.withAbortSignal(params);
     if (this.rawResponses) {
       return this._client.sendRequestRawPromise(
         method,
         path,
-        ...params
+        ...signed
       ) as Promise<any>;
     }
-    return this._client.sendRequestPromise(method, path, ...params);
+    return this._client.sendRequestPromise(method, path, ...signed);
   }
 
   /** Sends a request through the client, resolving to the data, the error, and the raw response. */
@@ -108,7 +121,7 @@ export abstract class BaseModule {
     return (await this._client.sendRequestRawPromise(
       method,
       path,
-      ...params
+      ...this.withAbortSignal(params)
     )) as any;
   }
 
@@ -167,5 +180,13 @@ export abstract class BaseModule {
     route?: { method: HttpMethod; path: string }
   ): void {
     throw ClientError.fromResponse(error, response, route);
+  }
+
+  /** Adds the signal of this view to the parameters of a request carrying none. */
+  private withAbortSignal(params: InitParam<any>): InitParam<any> {
+    if (!this.abortSignal || params[0]?.signal) {
+      return params;
+    }
+    return [{ ...params[0], signal: this.abortSignal }];
   }
 }

@@ -26,6 +26,7 @@ import {
 import { spatialConfig } from './spatial/spatial-config';
 import { fileVersionsConfig } from './storage/file-versions-config';
 import { imageConfig } from './storage/image-config';
+import { tenancyConfig } from './tenancy/tenancy-config';
 import { databaseSeriesConfig } from './timeseries/database-series-config';
 import { timescaleConfig } from './timeseries/timescale-config';
 
@@ -50,7 +51,8 @@ export default defineModule({
     auditReadConfig,
     auditWriteConfig,
     auditCustomConfig,
-    auditRoutesConfig
+    auditRoutesConfig,
+    tenancyConfig
   ],
   loggers: [
     'database',

@@ -1,6 +1,7 @@
 import { createModel } from '../../../factory/create-model';
 import { auditConfig } from '../../audit-config';
 import { keepsTable } from '../../../database/database-config';
+import { keptTenantRelation } from '../../../tenancy/tenant-scope';
 
 const shouldCreateModel = auditConfig.ENABLED || keepsTable('AuditLog');
 
@@ -8,6 +9,8 @@ const shouldCreateModel = auditConfig.ENABLED || keepsTable('AuditLog');
 export default shouldCreateModel
   ? createModel({
       name: 'AuditChange',
+      // The tenant of its entry, with the tenancy on
+      tenant: true,
       id: {
         type: 'string',
         generator: 'uuid(7)'
@@ -37,7 +40,8 @@ export default shouldCreateModel
           output: {
             type: 'always'
           }
-        }
+        },
+        ...keptTenantRelation()
       },
       index: [['model', 'resourceId', '-createdAt']]
     })

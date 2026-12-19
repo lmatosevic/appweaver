@@ -234,6 +234,23 @@ describe('cache-service', () => {
       expect(runAs(user, build)).toBe('route:42:/a:inv');
     });
 
+    test('keys a user by the tenant the call acts in and by the access to every tenant', () => {
+      const user = { id: 42, tenantId: 3 } as AuthUser;
+      const build = () =>
+        service.buildCacheKey({ baseKey: 'route', url: '/a', authUser: user });
+
+      expect(runAs(user, build, { tenantId: 5 })).toBe(
+        'route:42~tenant5:/a:inv'
+      );
+      expect(runAs(user, build, { tenantId: 3 })).toBe('route:42:/a:inv');
+      expect(runAs(user, build, { allTenantsAccess: true })).toBe(
+        'route:42~tenants:/a:inv'
+      );
+      expect(
+        runAs(user, build, { apiKey: { id: 7 }, allTenantsAccess: true })
+      ).toBe('route:42~key7~tenants:/a:inv');
+    });
+
     test('hashes the request body', () => {
       const body = { filter: { enabled: true } };
 

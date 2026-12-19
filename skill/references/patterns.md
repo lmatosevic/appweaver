@@ -1177,9 +1177,26 @@ see [dependency-injection.md](./dependency-injection.md#lifecycle-hooks).
 ## Writing a seeder
 
 A seeder is a TypeScript file that must export at least one asynchronous function responsible for executing database
-seeding logic. Seeder files follow the same conventions as migration files: they can only be executed once, and their
-execution status is recorded in the database table `_seeders`. Seeders are executed in alphabetical order; therefore,
-the recommended naming convention is to prefix the filename with an ordinal number (e.g., `001-create-admin-user.ts`).
+seeding logic. A seeder is executed once, its execution recorded in the database table `_seeders`. Seeders are
+executed in alphabetical order; therefore, the recommended naming convention is to prefix the filename with an ordinal
+number (e.g., `001-create-admin-user.ts`).
+
+Unlike a migration, a seeder is not tied to the schema it was written for: `weaver seed` runs after `weaver migrate`
+applied every migration, with the Prisma client and the code of today. So:
+
+- **Keep every seeder working with the current models.** A model change breaking a seeder that already ran is fixed
+  in that seeder, which is expected: its new checksum is recorded, and it is not run again
+  (`database.seedersStrictChecksums` warns instead). The existing databases get the change from the migration.
+- **Data tied to a migration goes into the migration**: a backfill, a transformation of existing rows, a row the next
+  migration relies on. Create it with `weaver migration new <name> --create-only` and add the `INSERT`/`UPDATE`
+  statements to its `migration.sql`, which runs at its place in the history on every database, new or existing.
+- **Write a seeder so that it can run on any state**: `upsert` and `connectOrCreate` instead of `create`, so a row a
+  migration or another seeder already created does not fail it.
+- **A change the existing databases need too goes into a new seeder**: a new role or setting is added by
+  `005-add-editor-role.ts`, which runs once on every database, after the changed seeders on a new one.
+- **Check a fresh deployment in CI** with `npm run verify` (`weaver migration verify`), which applies every migration
+  and seeder to an empty scratch database ([cli.md](./cli.md#weaver-migration-verify)).
+- **Do not rename a seeder that already ran**: it is recorded under its file name, so it would run again.
 
 During execution of seeder functions, the full application context is available, which means it is possible to inject
 any service or model previously defined in the main application logic or exported from other NPM packages.
@@ -1218,6 +1235,26 @@ export async function createAdminUser(): Promise<void> {
         ]
       }
     }
+  });
+}
+```
+
+A seeder added later is written so that it runs on any state, here after `001` whether it created the role or not:
+
+```ts
+// database/seeders/005-add-editor-role.ts
+
+import { db } from '@db/client';
+
+export async function addEditorRole(): Promise<void> {
+  const connectOrCreate = ['view', 'publish'].map((name) => ({
+    where: { name },
+    create: { name }
+  }));
+  await db.role.upsert({
+    where: { name: 'Editor' },
+    create: { name: 'Editor', permissions: { connectOrCreate } },
+    update: { permissions: { connectOrCreate } }
   });
 }
 ```

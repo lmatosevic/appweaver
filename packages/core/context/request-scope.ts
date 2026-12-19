@@ -14,6 +14,8 @@ export type RequestScope = {
   action?: string;
   /** The user the call signs in, recorded while no user is authenticated, i.e. by a login. */
   userId?: ResourceId;
+  /** The tenant of the user the call signs in, with the tenancy on. */
+  tenantId?: ResourceId | null;
   /** Leave the call out of the audit log, its changes included. */
   excluded?: boolean;
 };
