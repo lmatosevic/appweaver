@@ -246,6 +246,50 @@ first fails on pending migrations (`planMigrations`). A project without a migrat
 `--from-empty`. It exits with `0` (no migration needed), `1` (needed, the SQL is printed) or `2` (the check cannot
 run), like `diff`.
 
+#### `weaver migration verify`
+
+Verify a fresh deployment: every Prisma migration, the SQL migrations, the database setup and every seeder on an
+empty scratch database.
+
+```
+weaver migration verify [options]
+```
+
+| Option                 | Description                                          | Default                    |
+|------------------------|------------------------------------------------------|----------------------------|
+| `--build-project`      | Build the project before verifying                   | false                      |
+| `-p, --project <path>` | TypeScript project config file of `--build-project`  | `tsconfig.build.json`      |
+| `--database-url <url>` | URL of an empty scratch database                     | a temporary file on SQLite |
+| `--no-seed`            | Verify the migrations alone, without the seeders     | seeders run                |
+| `--reset`              | Reset the scratch database of `--database-url` first | false                      |
+
+`weaver seed` always runs after every migration, with the Prisma client and the code of today, and neither the tests
+(`weaver test setup` builds one `init_test` migration from the models and runs no seeder) nor an existing deployment
+(its seeders ran long ago) replay that path, so a seeder a later migration broke fails on a new deployment only.
+`verifyDeployment` (`migration/verify-migration.ts`) replays it in one process:
+
+- The scratch database is `--database-url`, or `file:<tmpdir>/weaver-verify-*/verify.db` on SQLite, removed
+  afterwards. A database server needs the URL, since the command drops none. A URL of the database of
+  `database.url` or `migrationUrl()` is refused, compared by server and name (`databaseIdentity`: another user,
+  password, option or address of `localhost` is the same database), like one of another database type.
+- Prisma runs with `.weaver-verify.prisma.config.ts`, written beside the config of the project, which it imports,
+  passed with `--config` and removed afterwards (like `withExternalTables`). It reads the URL from
+  `WEAVER_SCRATCH_DATABASE_URL`, so the credentials are never written to a file a stopped command would leave
+  behind: `DATABASE_URL` would not do, since the `.env.<environment>` file of the project overrides it, and the value
+  is in base64, since the config loader expands the `$` references of every variable.
+- Only the database is a scratch one: the seeders run with the other providers of the project (storage, queue,
+  mail), like `weaver seed`.
+- A given database must have no migration applied (`planMigrations` with the config: `up-to-date` or `managed`
+  fails), unless `--reset` runs `prisma migrate reset --force` instead of `prisma migrate deploy`, after
+  `setAiDangerousActionConsent`.
+- `runSqlMigrations`, `runDatabaseSetup` and `createSeeder` run with `DATABASE_URL` and `DATABASE_MIGRATION_URL`
+  overridden (`configOverrides`), restored afterwards.
+- The seeders run with `autoSeed: false` and `seed()`, so the seeder is closed when one fails.
+- `--build-project` (`-p, --project <path>`) builds the project first, like `weaver seed`; the `verify` script of a
+  scaffolded project (`scripts.verify` of the `data` module, and of every sample with a database) passes it on Node.
+
+It exits with the code of the failing step, `0` when every step ran.
+
 #### `weaver migration reset`
 
 Reset the database (drops all data and re-applies migrations). Allowed only in the `dev` and `test` environments
@@ -429,7 +473,7 @@ weaver seed [options]
 | `-p, --project <path>` | TypeScript project config file used by `--build-project`   | `tsconfig.build.json` |
 | `--seeders-dir <dir>`  | Seeders directory                                          | from config           |
 | `--continue-on-error`  | Continue on seeder errors                                  | false                 |
-| `--fix-warnings`       | Fix seeder warnings (wrong checksum, deleted seeder files) | false                 |
+| `--fix-warnings`       | Fix seeder warnings (deleted files, a changed one if strict) | false               |
 | `--dry-run`            | Print the pending seeders and the warnings to fix          | false                 |
 
 The seeders of the enabled modules run first, each recorded under its module name (`billing/1-plans`), then the
@@ -438,6 +482,17 @@ reported as deleted), and only no accessible directory at all stops the command.
 `createSeeder`), the `Seeder` lists the pending seeders without importing them, and reports the warnings and the fixes
 it would make without writing to the database. It reads the recorded seeders in one query, and on a dry run of a
 database not migrated yet (`P1003`, `P2021`) lists every seeder as pending.
+
+A seeder runs once, recorded in `_seeders` with the checksum of its file (the build output on Node). Since the
+seeders run after every migration, one that already ran is edited whenever the models change, so a changed checksum
+is not an anomaly: the `Seeder` records the new one with a line of output and does not run the seeder again. With
+`database.seedersStrictChecksums` (the `strictChecksums` of `createSeeder`) it warns instead, on every run until
+`--fix-warnings` records it. A seeder is recorded under its file name, so a renamed one is a new seeder.
+
+Unless it is a dry run, `seed()` runs the seeders in `withDatabaseLock` (`data/utils/lock-util.ts`, shared with the
+SQL migrations) with the `appweaver:seeders` lock, held by a transaction of its own while the seeders run on the
+other connections. The recorded seeders are read once the lock is held, so the second of two runs started together
+(two instances of a deployment) finds the seeders of the first one recorded and executes none. SQLite has no lock.
 
 ---
 

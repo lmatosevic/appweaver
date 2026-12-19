@@ -76,7 +76,11 @@ Seeders live in `database/seeders/` and are executed in filename order:
 
 ```bash
 weaver seed               # or: npm run seed
+npm run verify            # every migration and seeder on an empty scratch database (weaver migration verify)
 ```
+
+`npm run verify` needs no setup in the SQLite samples; the others take the URL of an empty database,
+`npm run verify -- --database-url <url>`. Run it after changing a model, a migration or a seeder of a sample.
 
 ### Testing
 
