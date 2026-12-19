@@ -1,3 +1,14 @@
+## [3.4.0](https://github.com/lmatosevic/appweaver/compare/v3.3.1...v3.4.0) (2026-12-19)
+
+### Features
+
+* add optional row-level multitenancy ([69e52cc](https://github.com/lmatosevic/appweaver/commit/69e52ccf090b4644ef4f41af640197f162e1ca9f))
+* **client:** add the React bindings of the client for TanStack Query ([c7db377](https://github.com/lmatosevic/appweaver/commit/c7db37735dd4e66705eb4c93da7f53fcafc3b6e3))
+* **data:** dismiss what depended on a changed email or phone of a user ([ecc8ffd](https://github.com/lmatosevic/appweaver/commit/ecc8ffd028c39ca4c4e11deff756b8a037ef639b))
+* expect seeders to change, lock their runs and add the fresh deployment check ([0b1a846](https://github.com/lmatosevic/appweaver/commit/0b1a84661729d977cdca9c16b4017cdddffdf64d))
+* hosted authentication pages shared by the application and the MCP sign-in ([4db0774](https://github.com/lmatosevic/appweaver/commit/4db0774ddc923d4c7952558e488003dd3ab2f28f))
+* transcode the uploaded audio and videos, in the background, keeping the originals ([3ab13fe](https://github.com/lmatosevic/appweaver/commit/3ab13fe293b7c4681b2f08a961bd4d2e257473e7))
+
 ## [3.3.1](https://github.com/lmatosevic/appweaver/compare/v3.3.0...v3.3.1) (2026-12-13)
 
 ### Bug Fixes
