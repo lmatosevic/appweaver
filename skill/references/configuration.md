@@ -919,6 +919,17 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 | `AUDIT_ROUTES_ENABLED`    | boolean   | `false`     | Serve the read-only routes of the audit log (`/audit-logs`, `/audit-changes`: `find`, `query`), with the service and the policy of the models.                  |
 | `AUDIT_ROUTES_ROLES`      | string[]  | `['Admin']` | The roles allowed to read them.                                                                                                                                 |
 
+### Tenancy (TENANCY\_\*)
+
+The records of the application belonging to tenants, of `@appweaver/data`, see
+[security.md](./security.md#multitenancy). Changing it changes the generated schema.
+
+| Property                   | Type    | Default         | Description                                                                                                                                                                                                              |
+| -------------------------- | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TENANCY_ENABLED`          | boolean | `false`         | Enable the tenancy: the `Tenant` model, the `tenantId` column of the models of the application (unless a model sets `tenant: false`), and the requests reading and writing the records of the tenant of their user only. |
+| `TENANCY_SCOPE_BY_DEFAULT` | boolean | `true`          | Whether a model of the application belongs to a tenant unless it sets `tenant: false`. With `false` only the auth model and the models setting `tenant: true` do.                                                        |
+| `TENANCY_HEADER_NAME`      | string  | `'X-Tenant-Id'` | The request header naming the tenant a user reading every tenant (`allTenantsAccess` of `createAuthService`) acts in.                                                                                                    |
+
 ### Job queue (QUEUE\_\*)
 
 | Property                     | Type      | Default   | Description                                                                                                                                                                              |

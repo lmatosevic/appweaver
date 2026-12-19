@@ -19,6 +19,10 @@ const roles: Record<string, string[]> = {
   Employee: []
 };
 
+/**
+ * The roles are shared by every company. The admin administers the first one, Acme: a company is a tenant, and an
+ * employee without one would see no record.
+ */
 export async function createRolesAndAdminUser(): Promise<void> {
   for (const [name, permissions] of Object.entries(roles)) {
     await db.role.create({
@@ -34,6 +38,10 @@ export async function createRolesAndAdminUser(): Promise<void> {
     });
   }
 
+  const acme = await db.tenant.create({
+    data: { name: 'Acme Corporation', slug: 'acme' }
+  });
+
   let password = systemConfig.ADMIN_INITIAL_PASSWORD;
 
   if (!password) {
@@ -43,6 +51,7 @@ export async function createRolesAndAdminUser(): Promise<void> {
 
   await db.employee.create({
     data: {
+      tenantId: acme.id,
       employeeNumber: 'EMP-0001',
       firstName: 'System',
       lastName: 'Admin',

@@ -29,12 +29,14 @@ export type AggregateLeaveRequest = {
 export type LeaveRequestAvgAggregateOutputType = {
   id: number | null
   days: number | null
+  tenantId: number | null
   attachmentId: number | null
 }
 
 export type LeaveRequestSumAggregateOutputType = {
   id: number | null
   days: number | null
+  tenantId: number | null
   attachmentId: number | null
 }
 
@@ -50,6 +52,7 @@ export type LeaveRequestMinAggregateOutputType = {
   decisionNote: string | null
   employeeId: string | null
   decidedById: string | null
+  tenantId: number | null
   attachmentId: number | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -70,6 +73,7 @@ export type LeaveRequestMaxAggregateOutputType = {
   decisionNote: string | null
   employeeId: string | null
   decidedById: string | null
+  tenantId: number | null
   attachmentId: number | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -90,6 +94,7 @@ export type LeaveRequestCountAggregateOutputType = {
   decisionNote: number
   employeeId: number
   decidedById: number
+  tenantId: number
   attachmentId: number
   updatedAt: number
   createdAt: number
@@ -103,12 +108,14 @@ export type LeaveRequestCountAggregateOutputType = {
 export type LeaveRequestAvgAggregateInputType = {
   id?: true
   days?: true
+  tenantId?: true
   attachmentId?: true
 }
 
 export type LeaveRequestSumAggregateInputType = {
   id?: true
   days?: true
+  tenantId?: true
   attachmentId?: true
 }
 
@@ -124,6 +131,7 @@ export type LeaveRequestMinAggregateInputType = {
   decisionNote?: true
   employeeId?: true
   decidedById?: true
+  tenantId?: true
   attachmentId?: true
   updatedAt?: true
   createdAt?: true
@@ -144,6 +152,7 @@ export type LeaveRequestMaxAggregateInputType = {
   decisionNote?: true
   employeeId?: true
   decidedById?: true
+  tenantId?: true
   attachmentId?: true
   updatedAt?: true
   createdAt?: true
@@ -164,6 +173,7 @@ export type LeaveRequestCountAggregateInputType = {
   decisionNote?: true
   employeeId?: true
   decidedById?: true
+  tenantId?: true
   attachmentId?: true
   updatedAt?: true
   createdAt?: true
@@ -271,6 +281,7 @@ export type LeaveRequestGroupByOutputType = {
   decisionNote: string | null
   employeeId: string | null
   decidedById: string | null
+  tenantId: number | null
   attachmentId: number | null
   updatedAt: Date
   createdAt: Date
@@ -314,6 +325,7 @@ export type LeaveRequestWhereInput = {
   decisionNote?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   employeeId?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   decidedById?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"LeaveRequest"> | number | null
   attachmentId?: Prisma.IntNullableFilter<"LeaveRequest"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"LeaveRequest"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"LeaveRequest"> | Date | string
@@ -322,6 +334,7 @@ export type LeaveRequestWhereInput = {
   deletedById?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   decidedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   attachment?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
@@ -339,6 +352,7 @@ export type LeaveRequestOrderByWithRelationInput = {
   decisionNote?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   decidedById?: Prisma.SortOrderInput | Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   attachmentId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -347,6 +361,7 @@ export type LeaveRequestOrderByWithRelationInput = {
   deletedById?: Prisma.SortOrderInput | Prisma.SortOrder
   employee?: Prisma.EmployeeOrderByWithRelationInput
   decidedBy?: Prisma.EmployeeOrderByWithRelationInput
+  tenant?: Prisma.TenantOrderByWithRelationInput
   attachment?: Prisma.FileOrderByWithRelationInput
   createdBy?: Prisma.EmployeeOrderByWithRelationInput
   deletedBy?: Prisma.EmployeeOrderByWithRelationInput
@@ -368,6 +383,7 @@ export type LeaveRequestWhereUniqueInput = Prisma.AtLeast<{
   decisionNote?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   employeeId?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   decidedById?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"LeaveRequest"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"LeaveRequest"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"LeaveRequest"> | Date | string
   createdById?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
@@ -375,6 +391,7 @@ export type LeaveRequestWhereUniqueInput = Prisma.AtLeast<{
   deletedById?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   decidedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   attachment?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
@@ -392,6 +409,7 @@ export type LeaveRequestOrderByWithAggregationInput = {
   decisionNote?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   decidedById?: Prisma.SortOrderInput | Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   attachmentId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -420,6 +438,7 @@ export type LeaveRequestScalarWhereWithAggregatesInput = {
   decisionNote?: Prisma.StringNullableWithAggregatesFilter<"LeaveRequest"> | string | null
   employeeId?: Prisma.StringNullableWithAggregatesFilter<"LeaveRequest"> | string | null
   decidedById?: Prisma.StringNullableWithAggregatesFilter<"LeaveRequest"> | string | null
+  tenantId?: Prisma.IntNullableWithAggregatesFilter<"LeaveRequest"> | number | null
   attachmentId?: Prisma.IntNullableWithAggregatesFilter<"LeaveRequest"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"LeaveRequest"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"LeaveRequest"> | Date | string
@@ -442,6 +461,7 @@ export type LeaveRequestCreateInput = {
   deletedAt?: Date | string | null
   employee?: Prisma.EmployeeCreateNestedOneWithoutLeaveRequestsInput
   decidedBy?: Prisma.EmployeeCreateNestedOneWithoutDecidedLeaveRequestsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveRequestsInput
   attachment?: Prisma.FileCreateNestedOneWithoutAttachmentLeaveRequestsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveRequestsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveRequestsInput
@@ -459,6 +479,7 @@ export type LeaveRequestUncheckedCreateInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -481,6 +502,7 @@ export type LeaveRequestUpdateInput = {
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneWithoutLeaveRequestsNestedInput
   decidedBy?: Prisma.EmployeeUpdateOneWithoutDecidedLeaveRequestsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveRequestsNestedInput
   attachment?: Prisma.FileUpdateOneWithoutAttachmentLeaveRequestsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveRequestsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveRequestsNestedInput
@@ -498,6 +520,7 @@ export type LeaveRequestUncheckedUpdateInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -517,6 +540,7 @@ export type LeaveRequestCreateManyInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -551,6 +575,7 @@ export type LeaveRequestUncheckedUpdateManyInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -581,6 +606,7 @@ export type LeaveRequestCountOrderByAggregateInput = {
   decisionNote?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   decidedById?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   attachmentId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -592,6 +618,7 @@ export type LeaveRequestCountOrderByAggregateInput = {
 export type LeaveRequestAvgOrderByAggregateInput = {
   id?: Prisma.SortOrder
   days?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   attachmentId?: Prisma.SortOrder
 }
 
@@ -607,6 +634,7 @@ export type LeaveRequestMaxOrderByAggregateInput = {
   decisionNote?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   decidedById?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   attachmentId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -627,6 +655,7 @@ export type LeaveRequestMinOrderByAggregateInput = {
   decisionNote?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   decidedById?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   attachmentId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -638,6 +667,7 @@ export type LeaveRequestMinOrderByAggregateInput = {
 export type LeaveRequestSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
   days?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   attachmentId?: Prisma.SortOrder
 }
 
@@ -851,6 +881,48 @@ export type LeaveRequestUncheckedUpdateManyWithoutAttachmentNestedInput = {
   deleteMany?: Prisma.LeaveRequestScalarWhereInput | Prisma.LeaveRequestScalarWhereInput[]
 }
 
+export type LeaveRequestCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.LeaveRequestCreateWithoutTenantInput, Prisma.LeaveRequestUncheckedCreateWithoutTenantInput> | Prisma.LeaveRequestCreateWithoutTenantInput[] | Prisma.LeaveRequestUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveRequestCreateOrConnectWithoutTenantInput | Prisma.LeaveRequestCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.LeaveRequestCreateManyTenantInputEnvelope
+  connect?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+}
+
+export type LeaveRequestUncheckedCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.LeaveRequestCreateWithoutTenantInput, Prisma.LeaveRequestUncheckedCreateWithoutTenantInput> | Prisma.LeaveRequestCreateWithoutTenantInput[] | Prisma.LeaveRequestUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveRequestCreateOrConnectWithoutTenantInput | Prisma.LeaveRequestCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.LeaveRequestCreateManyTenantInputEnvelope
+  connect?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+}
+
+export type LeaveRequestUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.LeaveRequestCreateWithoutTenantInput, Prisma.LeaveRequestUncheckedCreateWithoutTenantInput> | Prisma.LeaveRequestCreateWithoutTenantInput[] | Prisma.LeaveRequestUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveRequestCreateOrConnectWithoutTenantInput | Prisma.LeaveRequestCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.LeaveRequestUpsertWithWhereUniqueWithoutTenantInput | Prisma.LeaveRequestUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.LeaveRequestCreateManyTenantInputEnvelope
+  set?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  disconnect?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  delete?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  connect?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  update?: Prisma.LeaveRequestUpdateWithWhereUniqueWithoutTenantInput | Prisma.LeaveRequestUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.LeaveRequestUpdateManyWithWhereWithoutTenantInput | Prisma.LeaveRequestUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.LeaveRequestScalarWhereInput | Prisma.LeaveRequestScalarWhereInput[]
+}
+
+export type LeaveRequestUncheckedUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.LeaveRequestCreateWithoutTenantInput, Prisma.LeaveRequestUncheckedCreateWithoutTenantInput> | Prisma.LeaveRequestCreateWithoutTenantInput[] | Prisma.LeaveRequestUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveRequestCreateOrConnectWithoutTenantInput | Prisma.LeaveRequestCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.LeaveRequestUpsertWithWhereUniqueWithoutTenantInput | Prisma.LeaveRequestUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.LeaveRequestCreateManyTenantInputEnvelope
+  set?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  disconnect?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  delete?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  connect?: Prisma.LeaveRequestWhereUniqueInput | Prisma.LeaveRequestWhereUniqueInput[]
+  update?: Prisma.LeaveRequestUpdateWithWhereUniqueWithoutTenantInput | Prisma.LeaveRequestUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.LeaveRequestUpdateManyWithWhereWithoutTenantInput | Prisma.LeaveRequestUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.LeaveRequestScalarWhereInput | Prisma.LeaveRequestScalarWhereInput[]
+}
+
 export type LeaveRequestCreateWithoutEmployeeInput = {
   type?: string
   startDate: Date | string
@@ -864,6 +936,7 @@ export type LeaveRequestCreateWithoutEmployeeInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   decidedBy?: Prisma.EmployeeCreateNestedOneWithoutDecidedLeaveRequestsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveRequestsInput
   attachment?: Prisma.FileCreateNestedOneWithoutAttachmentLeaveRequestsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveRequestsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveRequestsInput
@@ -880,6 +953,7 @@ export type LeaveRequestUncheckedCreateWithoutEmployeeInput = {
   decidedAt?: Date | string | null
   decisionNote?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -910,6 +984,7 @@ export type LeaveRequestCreateWithoutDecidedByInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee?: Prisma.EmployeeCreateNestedOneWithoutLeaveRequestsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveRequestsInput
   attachment?: Prisma.FileCreateNestedOneWithoutAttachmentLeaveRequestsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveRequestsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveRequestsInput
@@ -926,6 +1001,7 @@ export type LeaveRequestUncheckedCreateWithoutDecidedByInput = {
   decidedAt?: Date | string | null
   decisionNote?: string | null
   employeeId?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -957,6 +1033,7 @@ export type LeaveRequestCreateWithoutCreatedByInput = {
   deletedAt?: Date | string | null
   employee?: Prisma.EmployeeCreateNestedOneWithoutLeaveRequestsInput
   decidedBy?: Prisma.EmployeeCreateNestedOneWithoutDecidedLeaveRequestsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveRequestsInput
   attachment?: Prisma.FileCreateNestedOneWithoutAttachmentLeaveRequestsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveRequestsInput
 }
@@ -973,6 +1050,7 @@ export type LeaveRequestUncheckedCreateWithoutCreatedByInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1003,6 +1081,7 @@ export type LeaveRequestCreateWithoutDeletedByInput = {
   deletedAt?: Date | string | null
   employee?: Prisma.EmployeeCreateNestedOneWithoutLeaveRequestsInput
   decidedBy?: Prisma.EmployeeCreateNestedOneWithoutDecidedLeaveRequestsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveRequestsInput
   attachment?: Prisma.FileCreateNestedOneWithoutAttachmentLeaveRequestsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveRequestsInput
 }
@@ -1019,6 +1098,7 @@ export type LeaveRequestUncheckedCreateWithoutDeletedByInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1066,6 +1146,7 @@ export type LeaveRequestScalarWhereInput = {
   decisionNote?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   employeeId?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
   decidedById?: Prisma.StringNullableFilter<"LeaveRequest"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"LeaveRequest"> | number | null
   attachmentId?: Prisma.IntNullableFilter<"LeaveRequest"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"LeaveRequest"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"LeaveRequest"> | Date | string
@@ -1136,6 +1217,7 @@ export type LeaveRequestCreateWithoutAttachmentInput = {
   deletedAt?: Date | string | null
   employee?: Prisma.EmployeeCreateNestedOneWithoutLeaveRequestsInput
   decidedBy?: Prisma.EmployeeCreateNestedOneWithoutDecidedLeaveRequestsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveRequestsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveRequestsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveRequestsInput
 }
@@ -1152,6 +1234,7 @@ export type LeaveRequestUncheckedCreateWithoutAttachmentInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1184,6 +1267,70 @@ export type LeaveRequestUpdateManyWithWhereWithoutAttachmentInput = {
   data: Prisma.XOR<Prisma.LeaveRequestUpdateManyMutationInput, Prisma.LeaveRequestUncheckedUpdateManyWithoutAttachmentInput>
 }
 
+export type LeaveRequestCreateWithoutTenantInput = {
+  type?: string
+  startDate: Date | string
+  endDate: Date | string
+  days: number
+  reason?: string | null
+  status?: string
+  decidedAt?: Date | string | null
+  decisionNote?: string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  employee?: Prisma.EmployeeCreateNestedOneWithoutLeaveRequestsInput
+  decidedBy?: Prisma.EmployeeCreateNestedOneWithoutDecidedLeaveRequestsInput
+  attachment?: Prisma.FileCreateNestedOneWithoutAttachmentLeaveRequestsInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveRequestsInput
+  deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveRequestsInput
+}
+
+export type LeaveRequestUncheckedCreateWithoutTenantInput = {
+  id?: number
+  type?: string
+  startDate: Date | string
+  endDate: Date | string
+  days: number
+  reason?: string | null
+  status?: string
+  decidedAt?: Date | string | null
+  decisionNote?: string | null
+  employeeId?: string | null
+  decidedById?: string | null
+  attachmentId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type LeaveRequestCreateOrConnectWithoutTenantInput = {
+  where: Prisma.LeaveRequestWhereUniqueInput
+  create: Prisma.XOR<Prisma.LeaveRequestCreateWithoutTenantInput, Prisma.LeaveRequestUncheckedCreateWithoutTenantInput>
+}
+
+export type LeaveRequestCreateManyTenantInputEnvelope = {
+  data: Prisma.LeaveRequestCreateManyTenantInput | Prisma.LeaveRequestCreateManyTenantInput[]
+}
+
+export type LeaveRequestUpsertWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.LeaveRequestWhereUniqueInput
+  update: Prisma.XOR<Prisma.LeaveRequestUpdateWithoutTenantInput, Prisma.LeaveRequestUncheckedUpdateWithoutTenantInput>
+  create: Prisma.XOR<Prisma.LeaveRequestCreateWithoutTenantInput, Prisma.LeaveRequestUncheckedCreateWithoutTenantInput>
+}
+
+export type LeaveRequestUpdateWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.LeaveRequestWhereUniqueInput
+  data: Prisma.XOR<Prisma.LeaveRequestUpdateWithoutTenantInput, Prisma.LeaveRequestUncheckedUpdateWithoutTenantInput>
+}
+
+export type LeaveRequestUpdateManyWithWhereWithoutTenantInput = {
+  where: Prisma.LeaveRequestScalarWhereInput
+  data: Prisma.XOR<Prisma.LeaveRequestUpdateManyMutationInput, Prisma.LeaveRequestUncheckedUpdateManyWithoutTenantInput>
+}
+
 export type LeaveRequestCreateManyEmployeeInput = {
   type?: string
   startDate: Date | string
@@ -1194,6 +1341,7 @@ export type LeaveRequestCreateManyEmployeeInput = {
   decidedAt?: Date | string | null
   decisionNote?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1212,6 +1360,7 @@ export type LeaveRequestCreateManyDecidedByInput = {
   decidedAt?: Date | string | null
   decisionNote?: string | null
   employeeId?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1231,6 +1380,7 @@ export type LeaveRequestCreateManyCreatedByInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1249,6 +1399,7 @@ export type LeaveRequestCreateManyDeletedByInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   attachmentId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1269,6 +1420,7 @@ export type LeaveRequestUpdateWithoutEmployeeInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   decidedBy?: Prisma.EmployeeUpdateOneWithoutDecidedLeaveRequestsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveRequestsNestedInput
   attachment?: Prisma.FileUpdateOneWithoutAttachmentLeaveRequestsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveRequestsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveRequestsNestedInput
@@ -1285,6 +1437,7 @@ export type LeaveRequestUncheckedUpdateWithoutEmployeeInput = {
   decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1304,6 +1457,7 @@ export type LeaveRequestUncheckedUpdateManyWithoutEmployeeInput = {
   decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1325,6 +1479,7 @@ export type LeaveRequestUpdateWithoutDecidedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneWithoutLeaveRequestsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveRequestsNestedInput
   attachment?: Prisma.FileUpdateOneWithoutAttachmentLeaveRequestsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveRequestsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveRequestsNestedInput
@@ -1341,6 +1496,7 @@ export type LeaveRequestUncheckedUpdateWithoutDecidedByInput = {
   decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1360,6 +1516,7 @@ export type LeaveRequestUncheckedUpdateManyWithoutDecidedByInput = {
   decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1382,6 +1539,7 @@ export type LeaveRequestUpdateWithoutCreatedByInput = {
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneWithoutLeaveRequestsNestedInput
   decidedBy?: Prisma.EmployeeUpdateOneWithoutDecidedLeaveRequestsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveRequestsNestedInput
   attachment?: Prisma.FileUpdateOneWithoutAttachmentLeaveRequestsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveRequestsNestedInput
 }
@@ -1398,6 +1556,7 @@ export type LeaveRequestUncheckedUpdateWithoutCreatedByInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1417,6 +1576,7 @@ export type LeaveRequestUncheckedUpdateManyWithoutCreatedByInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1438,6 +1598,7 @@ export type LeaveRequestUpdateWithoutDeletedByInput = {
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneWithoutLeaveRequestsNestedInput
   decidedBy?: Prisma.EmployeeUpdateOneWithoutDecidedLeaveRequestsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveRequestsNestedInput
   attachment?: Prisma.FileUpdateOneWithoutAttachmentLeaveRequestsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveRequestsNestedInput
 }
@@ -1454,6 +1615,7 @@ export type LeaveRequestUncheckedUpdateWithoutDeletedByInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1473,6 +1635,7 @@ export type LeaveRequestUncheckedUpdateManyWithoutDeletedByInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1491,6 +1654,7 @@ export type LeaveRequestCreateManyAttachmentInput = {
   decisionNote?: string | null
   employeeId?: string | null
   decidedById?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1512,6 +1676,7 @@ export type LeaveRequestUpdateWithoutAttachmentInput = {
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneWithoutLeaveRequestsNestedInput
   decidedBy?: Prisma.EmployeeUpdateOneWithoutDecidedLeaveRequestsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveRequestsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveRequestsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveRequestsNestedInput
 }
@@ -1528,6 +1693,7 @@ export type LeaveRequestUncheckedUpdateWithoutAttachmentInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1547,6 +1713,85 @@ export type LeaveRequestUncheckedUpdateManyWithoutAttachmentInput = {
   decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type LeaveRequestCreateManyTenantInput = {
+  type?: string
+  startDate: Date | string
+  endDate: Date | string
+  days: number
+  reason?: string | null
+  status?: string
+  decidedAt?: Date | string | null
+  decisionNote?: string | null
+  employeeId?: string | null
+  decidedById?: string | null
+  attachmentId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type LeaveRequestUpdateWithoutTenantInput = {
+  type?: Prisma.StringFieldUpdateOperationsInput | string
+  startDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  endDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  days?: Prisma.IntFieldUpdateOperationsInput | number
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  employee?: Prisma.EmployeeUpdateOneWithoutLeaveRequestsNestedInput
+  decidedBy?: Prisma.EmployeeUpdateOneWithoutDecidedLeaveRequestsNestedInput
+  attachment?: Prisma.FileUpdateOneWithoutAttachmentLeaveRequestsNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveRequestsNestedInput
+  deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveRequestsNestedInput
+}
+
+export type LeaveRequestUncheckedUpdateWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  type?: Prisma.StringFieldUpdateOperationsInput | string
+  startDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  endDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  days?: Prisma.IntFieldUpdateOperationsInput | number
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type LeaveRequestUncheckedUpdateManyWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  type?: Prisma.StringFieldUpdateOperationsInput | string
+  startDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  endDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  days?: Prisma.IntFieldUpdateOperationsInput | number
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  decisionNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  decidedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  attachmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1568,6 +1813,7 @@ export type LeaveRequestSelect<ExtArgs extends runtime.Types.Extensions.Internal
   decisionNote?: boolean
   employeeId?: boolean
   decidedById?: boolean
+  tenantId?: boolean
   attachmentId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -1576,6 +1822,7 @@ export type LeaveRequestSelect<ExtArgs extends runtime.Types.Extensions.Internal
   deletedById?: boolean
   employee?: boolean | Prisma.LeaveRequest$employeeArgs<ExtArgs>
   decidedBy?: boolean | Prisma.LeaveRequest$decidedByArgs<ExtArgs>
+  tenant?: boolean | Prisma.LeaveRequest$tenantArgs<ExtArgs>
   attachment?: boolean | Prisma.LeaveRequest$attachmentArgs<ExtArgs>
   createdBy?: boolean | Prisma.LeaveRequest$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.LeaveRequest$deletedByArgs<ExtArgs>
@@ -1595,6 +1842,7 @@ export type LeaveRequestSelectScalar = {
   decisionNote?: boolean
   employeeId?: boolean
   decidedById?: boolean
+  tenantId?: boolean
   attachmentId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -1603,10 +1851,11 @@ export type LeaveRequestSelectScalar = {
   deletedById?: boolean
 }
 
-export type LeaveRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "type" | "startDate" | "endDate" | "days" | "reason" | "status" | "decidedAt" | "decisionNote" | "employeeId" | "decidedById" | "attachmentId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["leaveRequest"]>
+export type LeaveRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "type" | "startDate" | "endDate" | "days" | "reason" | "status" | "decidedAt" | "decisionNote" | "employeeId" | "decidedById" | "tenantId" | "attachmentId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["leaveRequest"]>
 export type LeaveRequestInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.LeaveRequest$employeeArgs<ExtArgs>
   decidedBy?: boolean | Prisma.LeaveRequest$decidedByArgs<ExtArgs>
+  tenant?: boolean | Prisma.LeaveRequest$tenantArgs<ExtArgs>
   attachment?: boolean | Prisma.LeaveRequest$attachmentArgs<ExtArgs>
   createdBy?: boolean | Prisma.LeaveRequest$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.LeaveRequest$deletedByArgs<ExtArgs>
@@ -1620,6 +1869,7 @@ export type $LeaveRequestPayload<ExtArgs extends runtime.Types.Extensions.Intern
      */
     employee: Prisma.$EmployeePayload<ExtArgs> | null
     decidedBy: Prisma.$EmployeePayload<ExtArgs> | null
+    tenant: Prisma.$TenantPayload<ExtArgs> | null
     /**
      * File columns
      */
@@ -1639,6 +1889,7 @@ export type $LeaveRequestPayload<ExtArgs extends runtime.Types.Extensions.Intern
     decisionNote: string | null
     employeeId: string | null
     decidedById: string | null
+    tenantId: number | null
     attachmentId: number | null
     /**
      * Audit columns
@@ -1990,6 +2241,7 @@ export interface Prisma__LeaveRequestClient<T, Null = never, ExtArgs extends run
   readonly [Symbol.toStringTag]: "PrismaPromise"
   employee<T extends Prisma.LeaveRequest$employeeArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveRequest$employeeArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   decidedBy<T extends Prisma.LeaveRequest$decidedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveRequest$decidedByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  tenant<T extends Prisma.LeaveRequest$tenantArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveRequest$tenantArgs<ExtArgs>>): Prisma.Prisma__TenantClient<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   attachment<T extends Prisma.LeaveRequest$attachmentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveRequest$attachmentArgs<ExtArgs>>): Prisma.Prisma__FileClient<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.LeaveRequest$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveRequest$createdByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deletedBy<T extends Prisma.LeaveRequest$deletedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveRequest$deletedByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
@@ -2033,6 +2285,7 @@ export interface LeaveRequestFieldRefs {
   readonly decisionNote: Prisma.FieldRef<"LeaveRequest", 'String'>
   readonly employeeId: Prisma.FieldRef<"LeaveRequest", 'String'>
   readonly decidedById: Prisma.FieldRef<"LeaveRequest", 'String'>
+  readonly tenantId: Prisma.FieldRef<"LeaveRequest", 'Int'>
   readonly attachmentId: Prisma.FieldRef<"LeaveRequest", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"LeaveRequest", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"LeaveRequest", 'DateTime'>
@@ -2421,6 +2674,25 @@ export type LeaveRequest$decidedByArgs<ExtArgs extends runtime.Types.Extensions.
    */
   include?: Prisma.EmployeeInclude<ExtArgs> | null
   where?: Prisma.EmployeeWhereInput
+}
+
+/**
+ * LeaveRequest.tenant
+ */
+export type LeaveRequest$tenantArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
 }
 
 /**

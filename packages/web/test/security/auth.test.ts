@@ -96,8 +96,13 @@ jest.mock('../../security/oauth2', () => ({
   })
 }));
 
+jest.mock('../../security/acting-tenant', () => ({
+  actInHeaderTenant: jest.fn(async () => undefined)
+}));
+
 import * as common from '@appweaver/common';
 import { AuthType } from '@appweaver/common';
+import { actInHeaderTenant } from '../../security/acting-tenant';
 import * as oauth2 from '../../security/oauth2';
 import { registerExchangeTokenRoute } from '../../security/auth-routes';
 import auth from '../../security/auth';
@@ -194,6 +199,31 @@ describe('auth', () => {
 
       expect(response.statusCode).toBe(200);
       expect(response.json().user).toEqual({ id: 1, via: 'jwt' });
+    });
+
+    test('reads the tenant header of an authenticated request only', async () => {
+      await startServer();
+      (actInHeaderTenant as jest.Mock).mockClear();
+
+      await getMe();
+      expect(actInHeaderTenant).not.toHaveBeenCalled();
+
+      await getMe({ authorization: 'Bearer valid', 'x-tenant-id': '5' });
+      expect(actInHeaderTenant).toHaveBeenCalledTimes(1);
+      expect(
+        (actInHeaderTenant as jest.Mock).mock.calls[0][0].headers['x-tenant-id']
+      ).toBe('5');
+    });
+
+    test('rejects a request whose tenant header is refused', async () => {
+      await startServer();
+      (actInHeaderTenant as jest.Mock).mockRejectedValueOnce(
+        new common.AuthError(common.ErrorCode.AuthForbidden, 'Forbidden tenant')
+      );
+
+      const response = await getMe({ authorization: 'Bearer valid' });
+
+      expect(response.statusCode).toBe(403);
     });
 
     test('rejects an invalid JWT with the error of its handler', async () => {

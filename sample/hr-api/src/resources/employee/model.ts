@@ -10,9 +10,9 @@ export default createAuthModel({
   // own, for audits and manual restores
   softDelete: true,
   scalars: {
+    // Numbered per company (see `unique`)
     employeeNumber: {
       type: 'string',
-      unique: true,
       pattern: '^EMP-\\d{4,}$',
       example: 'EMP-0042'
     },
@@ -33,7 +33,7 @@ export default createAuthModel({
       unique: true,
       format: 'email',
       maxLength: 255,
-      example: 'emily.parker@hr.example.com'
+      example: 'emily.parker@acme.example.com'
     },
     employmentType: {
       type: 'enum',
@@ -265,7 +265,9 @@ export default createAuthModel({
   index: [
     ['deletedAt', '-createdAt', 'id'],
     ['lastName', 'firstName']
-  ]
+  ],
+  // Every company numbers its own employees, the email signing in stays unique for all
+  unique: [['tenantId', 'employeeNumber']]
 });
 
 function yearsSince(date: Date): number {

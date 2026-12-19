@@ -32,6 +32,7 @@ export type LeaveBalanceAvgAggregateOutputType = {
   allowanceDays: number | null
   carriedOverDays: number | null
   usedDays: number | null
+  tenantId: number | null
 }
 
 export type LeaveBalanceSumAggregateOutputType = {
@@ -40,6 +41,7 @@ export type LeaveBalanceSumAggregateOutputType = {
   allowanceDays: number | null
   carriedOverDays: number | null
   usedDays: number | null
+  tenantId: number | null
 }
 
 export type LeaveBalanceMinAggregateOutputType = {
@@ -49,6 +51,7 @@ export type LeaveBalanceMinAggregateOutputType = {
   carriedOverDays: number | null
   usedDays: number | null
   employeeId: string | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -63,6 +66,7 @@ export type LeaveBalanceMaxAggregateOutputType = {
   carriedOverDays: number | null
   usedDays: number | null
   employeeId: string | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -77,6 +81,7 @@ export type LeaveBalanceCountAggregateOutputType = {
   carriedOverDays: number
   usedDays: number
   employeeId: number
+  tenantId: number
   updatedAt: number
   createdAt: number
   createdById: number
@@ -92,6 +97,7 @@ export type LeaveBalanceAvgAggregateInputType = {
   allowanceDays?: true
   carriedOverDays?: true
   usedDays?: true
+  tenantId?: true
 }
 
 export type LeaveBalanceSumAggregateInputType = {
@@ -100,6 +106,7 @@ export type LeaveBalanceSumAggregateInputType = {
   allowanceDays?: true
   carriedOverDays?: true
   usedDays?: true
+  tenantId?: true
 }
 
 export type LeaveBalanceMinAggregateInputType = {
@@ -109,6 +116,7 @@ export type LeaveBalanceMinAggregateInputType = {
   carriedOverDays?: true
   usedDays?: true
   employeeId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -123,6 +131,7 @@ export type LeaveBalanceMaxAggregateInputType = {
   carriedOverDays?: true
   usedDays?: true
   employeeId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -137,6 +146,7 @@ export type LeaveBalanceCountAggregateInputType = {
   carriedOverDays?: true
   usedDays?: true
   employeeId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -238,6 +248,7 @@ export type LeaveBalanceGroupByOutputType = {
   carriedOverDays: number
   usedDays: number
   employeeId: string
+  tenantId: number | null
   updatedAt: Date
   createdAt: Date
   createdById: string | null
@@ -275,12 +286,14 @@ export type LeaveBalanceWhereInput = {
   carriedOverDays?: Prisma.IntFilter<"LeaveBalance"> | number
   usedDays?: Prisma.IntFilter<"LeaveBalance"> | number
   employeeId?: Prisma.StringFilter<"LeaveBalance"> | string
+  tenantId?: Prisma.IntNullableFilter<"LeaveBalance"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"LeaveBalance"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"LeaveBalance"> | Date | string
   createdById?: Prisma.StringNullableFilter<"LeaveBalance"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"LeaveBalance"> | Date | string | null
   deletedById?: Prisma.StringNullableFilter<"LeaveBalance"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }
@@ -292,12 +305,14 @@ export type LeaveBalanceOrderByWithRelationInput = {
   carriedOverDays?: Prisma.SortOrder
   usedDays?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedById?: Prisma.SortOrderInput | Prisma.SortOrder
   employee?: Prisma.EmployeeOrderByWithRelationInput
+  tenant?: Prisma.TenantOrderByWithRelationInput
   createdBy?: Prisma.EmployeeOrderByWithRelationInput
   deletedBy?: Prisma.EmployeeOrderByWithRelationInput
 }
@@ -313,12 +328,14 @@ export type LeaveBalanceWhereUniqueInput = Prisma.AtLeast<{
   carriedOverDays?: Prisma.IntFilter<"LeaveBalance"> | number
   usedDays?: Prisma.IntFilter<"LeaveBalance"> | number
   employeeId?: Prisma.StringFilter<"LeaveBalance"> | string
+  tenantId?: Prisma.IntNullableFilter<"LeaveBalance"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"LeaveBalance"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"LeaveBalance"> | Date | string
   createdById?: Prisma.StringNullableFilter<"LeaveBalance"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"LeaveBalance"> | Date | string | null
   deletedById?: Prisma.StringNullableFilter<"LeaveBalance"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }, "id" | "employeeId_year">
@@ -330,6 +347,7 @@ export type LeaveBalanceOrderByWithAggregationInput = {
   carriedOverDays?: Prisma.SortOrder
   usedDays?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -352,6 +370,7 @@ export type LeaveBalanceScalarWhereWithAggregatesInput = {
   carriedOverDays?: Prisma.IntWithAggregatesFilter<"LeaveBalance"> | number
   usedDays?: Prisma.IntWithAggregatesFilter<"LeaveBalance"> | number
   employeeId?: Prisma.StringWithAggregatesFilter<"LeaveBalance"> | string
+  tenantId?: Prisma.IntNullableWithAggregatesFilter<"LeaveBalance"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"LeaveBalance"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"LeaveBalance"> | Date | string
   createdById?: Prisma.StringNullableWithAggregatesFilter<"LeaveBalance"> | string | null
@@ -368,6 +387,7 @@ export type LeaveBalanceCreateInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutLeaveBalancesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveBalancesInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveBalancesInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveBalancesInput
 }
@@ -379,6 +399,7 @@ export type LeaveBalanceUncheckedCreateInput = {
   carriedOverDays?: number
   usedDays?: number
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -395,6 +416,7 @@ export type LeaveBalanceUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutLeaveBalancesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveBalancesNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveBalancesNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveBalancesNestedInput
 }
@@ -406,6 +428,7 @@ export type LeaveBalanceUncheckedUpdateInput = {
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -419,6 +442,7 @@ export type LeaveBalanceCreateManyInput = {
   carriedOverDays?: number
   usedDays?: number
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -443,6 +467,7 @@ export type LeaveBalanceUncheckedUpdateManyInput = {
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -472,6 +497,7 @@ export type LeaveBalanceCountOrderByAggregateInput = {
   carriedOverDays?: Prisma.SortOrder
   usedDays?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -485,6 +511,7 @@ export type LeaveBalanceAvgOrderByAggregateInput = {
   allowanceDays?: Prisma.SortOrder
   carriedOverDays?: Prisma.SortOrder
   usedDays?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type LeaveBalanceMaxOrderByAggregateInput = {
@@ -494,6 +521,7 @@ export type LeaveBalanceMaxOrderByAggregateInput = {
   carriedOverDays?: Prisma.SortOrder
   usedDays?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -508,6 +536,7 @@ export type LeaveBalanceMinOrderByAggregateInput = {
   carriedOverDays?: Prisma.SortOrder
   usedDays?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -521,6 +550,7 @@ export type LeaveBalanceSumOrderByAggregateInput = {
   allowanceDays?: Prisma.SortOrder
   carriedOverDays?: Prisma.SortOrder
   usedDays?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type LeaveBalanceCreateNestedManyWithoutEmployeeInput = {
@@ -649,6 +679,48 @@ export type LeaveBalanceUncheckedUpdateManyWithoutDeletedByNestedInput = {
   deleteMany?: Prisma.LeaveBalanceScalarWhereInput | Prisma.LeaveBalanceScalarWhereInput[]
 }
 
+export type LeaveBalanceCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.LeaveBalanceCreateWithoutTenantInput, Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput> | Prisma.LeaveBalanceCreateWithoutTenantInput[] | Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput | Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.LeaveBalanceCreateManyTenantInputEnvelope
+  connect?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+}
+
+export type LeaveBalanceUncheckedCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.LeaveBalanceCreateWithoutTenantInput, Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput> | Prisma.LeaveBalanceCreateWithoutTenantInput[] | Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput | Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.LeaveBalanceCreateManyTenantInputEnvelope
+  connect?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+}
+
+export type LeaveBalanceUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.LeaveBalanceCreateWithoutTenantInput, Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput> | Prisma.LeaveBalanceCreateWithoutTenantInput[] | Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput | Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.LeaveBalanceUpsertWithWhereUniqueWithoutTenantInput | Prisma.LeaveBalanceUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.LeaveBalanceCreateManyTenantInputEnvelope
+  set?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  disconnect?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  delete?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  connect?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  update?: Prisma.LeaveBalanceUpdateWithWhereUniqueWithoutTenantInput | Prisma.LeaveBalanceUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.LeaveBalanceUpdateManyWithWhereWithoutTenantInput | Prisma.LeaveBalanceUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.LeaveBalanceScalarWhereInput | Prisma.LeaveBalanceScalarWhereInput[]
+}
+
+export type LeaveBalanceUncheckedUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.LeaveBalanceCreateWithoutTenantInput, Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput> | Prisma.LeaveBalanceCreateWithoutTenantInput[] | Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput | Prisma.LeaveBalanceCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.LeaveBalanceUpsertWithWhereUniqueWithoutTenantInput | Prisma.LeaveBalanceUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.LeaveBalanceCreateManyTenantInputEnvelope
+  set?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  disconnect?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  delete?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  connect?: Prisma.LeaveBalanceWhereUniqueInput | Prisma.LeaveBalanceWhereUniqueInput[]
+  update?: Prisma.LeaveBalanceUpdateWithWhereUniqueWithoutTenantInput | Prisma.LeaveBalanceUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.LeaveBalanceUpdateManyWithWhereWithoutTenantInput | Prisma.LeaveBalanceUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.LeaveBalanceScalarWhereInput | Prisma.LeaveBalanceScalarWhereInput[]
+}
+
 export type LeaveBalanceCreateWithoutEmployeeInput = {
   year: number
   allowanceDays: number
@@ -657,6 +729,7 @@ export type LeaveBalanceCreateWithoutEmployeeInput = {
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveBalancesInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveBalancesInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveBalancesInput
 }
@@ -667,6 +740,7 @@ export type LeaveBalanceUncheckedCreateWithoutEmployeeInput = {
   allowanceDays: number
   carriedOverDays?: number
   usedDays?: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -692,6 +766,7 @@ export type LeaveBalanceCreateWithoutCreatedByInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutLeaveBalancesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveBalancesInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveBalancesInput
 }
 
@@ -702,6 +777,7 @@ export type LeaveBalanceUncheckedCreateWithoutCreatedByInput = {
   carriedOverDays?: number
   usedDays?: number
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -726,6 +802,7 @@ export type LeaveBalanceCreateWithoutDeletedByInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutLeaveBalancesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutLeaveBalancesInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveBalancesInput
 }
 
@@ -736,6 +813,7 @@ export type LeaveBalanceUncheckedCreateWithoutDeletedByInput = {
   carriedOverDays?: number
   usedDays?: number
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -777,6 +855,7 @@ export type LeaveBalanceScalarWhereInput = {
   carriedOverDays?: Prisma.IntFilter<"LeaveBalance"> | number
   usedDays?: Prisma.IntFilter<"LeaveBalance"> | number
   employeeId?: Prisma.StringFilter<"LeaveBalance"> | string
+  tenantId?: Prisma.IntNullableFilter<"LeaveBalance"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"LeaveBalance"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"LeaveBalance"> | Date | string
   createdById?: Prisma.StringNullableFilter<"LeaveBalance"> | string | null
@@ -816,11 +895,64 @@ export type LeaveBalanceUpdateManyWithWhereWithoutDeletedByInput = {
   data: Prisma.XOR<Prisma.LeaveBalanceUpdateManyMutationInput, Prisma.LeaveBalanceUncheckedUpdateManyWithoutDeletedByInput>
 }
 
+export type LeaveBalanceCreateWithoutTenantInput = {
+  year: number
+  allowanceDays: number
+  carriedOverDays?: number
+  usedDays?: number
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  employee: Prisma.EmployeeCreateNestedOneWithoutLeaveBalancesInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedLeaveBalancesInput
+  deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedLeaveBalancesInput
+}
+
+export type LeaveBalanceUncheckedCreateWithoutTenantInput = {
+  id?: number
+  year: number
+  allowanceDays: number
+  carriedOverDays?: number
+  usedDays?: number
+  employeeId: string
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type LeaveBalanceCreateOrConnectWithoutTenantInput = {
+  where: Prisma.LeaveBalanceWhereUniqueInput
+  create: Prisma.XOR<Prisma.LeaveBalanceCreateWithoutTenantInput, Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput>
+}
+
+export type LeaveBalanceCreateManyTenantInputEnvelope = {
+  data: Prisma.LeaveBalanceCreateManyTenantInput | Prisma.LeaveBalanceCreateManyTenantInput[]
+}
+
+export type LeaveBalanceUpsertWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.LeaveBalanceWhereUniqueInput
+  update: Prisma.XOR<Prisma.LeaveBalanceUpdateWithoutTenantInput, Prisma.LeaveBalanceUncheckedUpdateWithoutTenantInput>
+  create: Prisma.XOR<Prisma.LeaveBalanceCreateWithoutTenantInput, Prisma.LeaveBalanceUncheckedCreateWithoutTenantInput>
+}
+
+export type LeaveBalanceUpdateWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.LeaveBalanceWhereUniqueInput
+  data: Prisma.XOR<Prisma.LeaveBalanceUpdateWithoutTenantInput, Prisma.LeaveBalanceUncheckedUpdateWithoutTenantInput>
+}
+
+export type LeaveBalanceUpdateManyWithWhereWithoutTenantInput = {
+  where: Prisma.LeaveBalanceScalarWhereInput
+  data: Prisma.XOR<Prisma.LeaveBalanceUpdateManyMutationInput, Prisma.LeaveBalanceUncheckedUpdateManyWithoutTenantInput>
+}
+
 export type LeaveBalanceCreateManyEmployeeInput = {
   year: number
   allowanceDays: number
   carriedOverDays?: number
   usedDays?: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -834,6 +966,7 @@ export type LeaveBalanceCreateManyCreatedByInput = {
   carriedOverDays?: number
   usedDays?: number
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
@@ -846,6 +979,7 @@ export type LeaveBalanceCreateManyDeletedByInput = {
   carriedOverDays?: number
   usedDays?: number
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -860,6 +994,7 @@ export type LeaveBalanceUpdateWithoutEmployeeInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveBalancesNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveBalancesNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveBalancesNestedInput
 }
@@ -870,6 +1005,7 @@ export type LeaveBalanceUncheckedUpdateWithoutEmployeeInput = {
   allowanceDays?: Prisma.IntFieldUpdateOperationsInput | number
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -883,6 +1019,7 @@ export type LeaveBalanceUncheckedUpdateManyWithoutEmployeeInput = {
   allowanceDays?: Prisma.IntFieldUpdateOperationsInput | number
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -899,6 +1036,7 @@ export type LeaveBalanceUpdateWithoutCreatedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutLeaveBalancesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveBalancesNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveBalancesNestedInput
 }
 
@@ -909,6 +1047,7 @@ export type LeaveBalanceUncheckedUpdateWithoutCreatedByInput = {
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -922,6 +1061,7 @@ export type LeaveBalanceUncheckedUpdateManyWithoutCreatedByInput = {
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -937,6 +1077,7 @@ export type LeaveBalanceUpdateWithoutDeletedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutLeaveBalancesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutLeaveBalancesNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveBalancesNestedInput
 }
 
@@ -947,6 +1088,7 @@ export type LeaveBalanceUncheckedUpdateWithoutDeletedByInput = {
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -960,10 +1102,65 @@ export type LeaveBalanceUncheckedUpdateManyWithoutDeletedByInput = {
   carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
   usedDays?: Prisma.IntFieldUpdateOperationsInput | number
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type LeaveBalanceCreateManyTenantInput = {
+  year: number
+  allowanceDays: number
+  carriedOverDays?: number
+  usedDays?: number
+  employeeId: string
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type LeaveBalanceUpdateWithoutTenantInput = {
+  year?: Prisma.IntFieldUpdateOperationsInput | number
+  allowanceDays?: Prisma.IntFieldUpdateOperationsInput | number
+  carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
+  usedDays?: Prisma.IntFieldUpdateOperationsInput | number
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  employee?: Prisma.EmployeeUpdateOneRequiredWithoutLeaveBalancesNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedLeaveBalancesNestedInput
+  deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedLeaveBalancesNestedInput
+}
+
+export type LeaveBalanceUncheckedUpdateWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  year?: Prisma.IntFieldUpdateOperationsInput | number
+  allowanceDays?: Prisma.IntFieldUpdateOperationsInput | number
+  carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
+  usedDays?: Prisma.IntFieldUpdateOperationsInput | number
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type LeaveBalanceUncheckedUpdateManyWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  year?: Prisma.IntFieldUpdateOperationsInput | number
+  allowanceDays?: Prisma.IntFieldUpdateOperationsInput | number
+  carriedOverDays?: Prisma.IntFieldUpdateOperationsInput | number
+  usedDays?: Prisma.IntFieldUpdateOperationsInput | number
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -975,12 +1172,14 @@ export type LeaveBalanceSelect<ExtArgs extends runtime.Types.Extensions.Internal
   carriedOverDays?: boolean
   usedDays?: boolean
   employeeId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
   deletedAt?: boolean
   deletedById?: boolean
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  tenant?: boolean | Prisma.LeaveBalance$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.LeaveBalance$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.LeaveBalance$deletedByArgs<ExtArgs>
 }, ExtArgs["result"]["leaveBalance"]>
@@ -994,6 +1193,7 @@ export type LeaveBalanceSelectScalar = {
   carriedOverDays?: boolean
   usedDays?: boolean
   employeeId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
@@ -1001,9 +1201,10 @@ export type LeaveBalanceSelectScalar = {
   deletedById?: boolean
 }
 
-export type LeaveBalanceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "year" | "allowanceDays" | "carriedOverDays" | "usedDays" | "employeeId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["leaveBalance"]>
+export type LeaveBalanceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "year" | "allowanceDays" | "carriedOverDays" | "usedDays" | "employeeId" | "tenantId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["leaveBalance"]>
 export type LeaveBalanceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  tenant?: boolean | Prisma.LeaveBalance$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.LeaveBalance$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.LeaveBalance$deletedByArgs<ExtArgs>
 }
@@ -1015,6 +1216,7 @@ export type $LeaveBalancePayload<ExtArgs extends runtime.Types.Extensions.Intern
      * Related columns
      */
     employee: Prisma.$EmployeePayload<ExtArgs>
+    tenant: Prisma.$TenantPayload<ExtArgs> | null
     createdBy: Prisma.$EmployeePayload<ExtArgs> | null
     deletedBy: Prisma.$EmployeePayload<ExtArgs> | null
   }
@@ -1025,6 +1227,7 @@ export type $LeaveBalancePayload<ExtArgs extends runtime.Types.Extensions.Intern
     carriedOverDays: number
     usedDays: number
     employeeId: string
+    tenantId: number | null
     /**
      * Audit columns
      */
@@ -1374,6 +1577,7 @@ readonly fields: LeaveBalanceFieldRefs;
 export interface Prisma__LeaveBalanceClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   employee<T extends Prisma.EmployeeDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDefaultArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  tenant<T extends Prisma.LeaveBalance$tenantArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveBalance$tenantArgs<ExtArgs>>): Prisma.Prisma__TenantClient<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.LeaveBalance$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveBalance$createdByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deletedBy<T extends Prisma.LeaveBalance$deletedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LeaveBalance$deletedByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
@@ -1411,6 +1615,7 @@ export interface LeaveBalanceFieldRefs {
   readonly carriedOverDays: Prisma.FieldRef<"LeaveBalance", 'Int'>
   readonly usedDays: Prisma.FieldRef<"LeaveBalance", 'Int'>
   readonly employeeId: Prisma.FieldRef<"LeaveBalance", 'String'>
+  readonly tenantId: Prisma.FieldRef<"LeaveBalance", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"LeaveBalance", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"LeaveBalance", 'DateTime'>
   readonly createdById: Prisma.FieldRef<"LeaveBalance", 'String'>
@@ -1760,6 +1965,25 @@ export type LeaveBalanceDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.
    * Limit how many LeaveBalances to delete.
    */
   limit?: number
+}
+
+/**
+ * LeaveBalance.tenant
+ */
+export type LeaveBalance$tenantArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
 }
 
 /**

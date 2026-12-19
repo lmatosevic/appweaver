@@ -377,6 +377,11 @@
         "roles": ["Admin"]
       }
     },
+    "tenancy": {
+      "enabled": false,
+      "scopeByDefault": true,
+      "headerName": "X-Tenant-Id"
+    },
     "memory": {
       "maxSize": "100M",
       "provider": "auto",

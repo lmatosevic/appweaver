@@ -787,7 +787,7 @@ export class AuthService {
     logger.debug({ id: authUser.id }, 'Access tokens generated');
 
     // The request signing the user in is theirs in the audit log, though it was not authenticated
-    setRequestScope({ userId: authUser.id });
+    setRequestScope({ userId: authUser.id, tenantId: authUser.tenantId });
 
     const tokens = { accessToken, refreshToken, expiresIn, refreshExpiresIn };
 

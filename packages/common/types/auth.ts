@@ -17,6 +17,8 @@ export type AuthUser = {
   createdAt?: Date;
   updatedAt?: Date;
   createdById?: ResourceId | null;
+  /** The tenant of the user, with `tenancy.enabled`. A user without one reads and writes no record of a tenant. */
+  tenantId?: ResourceId | null;
   permissions?: Permission[];
 };
 

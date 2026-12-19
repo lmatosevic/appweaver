@@ -181,6 +181,12 @@ export async function loadModels(
     }
   }
 
+  // The models of the project belong to a tenant with the tenancy on, as when the application loads them
+  if (isModuleEnabled(modules, '@appweaver/data')) {
+    const { markTenantModels } = await import('@appweaver/data/internal');
+    markTenantModels(Object.values(models));
+  }
+
   // A model of the project replaces the model of a module with its name, as when the application loads them
   for (const moduleExport of moduleExports) {
     for (const model of exportedModels(moduleExport)) {
@@ -193,6 +199,12 @@ export async function loadModels(
       'No resource models exports found matching pattern:',
       modelPattern
     );
+  }
+
+  // The extensions of extendModel, as when the application loads the models
+  if (isModuleEnabled(modules, '@appweaver/data')) {
+    const { applyModelExtensions } = await import('@appweaver/data/internal');
+    applyModelExtensions(models);
   }
 
   // Leave out the models of the framework the application does not use

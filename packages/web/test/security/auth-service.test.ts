@@ -905,6 +905,16 @@ describe('auth-service', () => {
       expect(scope.userId).toBe(5);
     });
 
+    test('names the tenant of the signed-in user in the request scope', async () => {
+      const scope: RequestScope = { source: 'http' };
+
+      await runInRequestScope(scope, () =>
+        service.generateAuthTokens({ ...user({ id: 5 }), tenantId: 3 })
+      );
+
+      expect(scope).toMatchObject({ userId: 5, tenantId: 3 });
+    });
+
     test('throws when the server is not initialized', async () => {
       context.definitions.splice(
         context.definitions.findIndex((def) => def.name === 'HttpServer'),

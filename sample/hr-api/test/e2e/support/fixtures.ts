@@ -39,13 +39,27 @@ export async function createRoles(): Promise<void> {
   }
 }
 
+type Company = { id: number; name: string };
+
+let defaultCompany: Company | undefined;
+
+/** Opens a company, the tenant of the employees hired into it. */
+export async function openCompany(name: string): Promise<Company> {
+  return injectService('Tenant').create({
+    name,
+    slug: name.toLowerCase()
+  });
+}
+
 /**
  * Hires an employee through the service, as HR does, so the onboarding runs.
- * The email is derived from the first name, unique within a test file.
+ * The email is derived from the first name, unique within a test file. The
+ * employee joins the given company, or the one every test file opens first.
  */
 export async function hire(
   firstName: string,
   data: {
+    company?: Company;
     roles?: string[];
     manager?: string;
     hireDate?: string;
@@ -57,7 +71,12 @@ export async function hire(
     where: { name: { in: [...(data.roles ?? []), 'Employee'] } }
   });
 
+  const company =
+    data.company ?? (defaultCompany ??= await openCompany('Acme'));
+
+  // A test calls the service as the application itself, so it names the company
   return injectService('Employee').create({
+    tenantId: company.id,
     firstName,
     lastName: 'Tester',
     email: `${firstName.toLowerCase()}@test.example.com`,
@@ -108,11 +127,15 @@ export async function setBalance(
 ): Promise<void> {
   const db = inject<any>(Database).client();
   const year = date.getUTCFullYear();
+  const { tenantId } = await db.employee.findUniqueOrThrow({
+    where: { id: employeeId },
+    select: { tenantId: true }
+  });
 
   await db.leaveBalance.upsert({
     where: { employeeId_year: { employeeId, year } },
     update: { allowanceDays, usedDays, carriedOverDays: 0 },
-    create: { employeeId, year, allowanceDays, usedDays }
+    create: { tenantId, employeeId, year, allowanceDays, usedDays }
   });
 }
 

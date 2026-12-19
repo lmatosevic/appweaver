@@ -41,6 +41,8 @@ import {
   generatePrismaSchema,
   validateRelations
 } from '../../generate/generate-prisma-schema';
+import { createModel } from '@appweaver/data';
+import { resetContext } from '@appweaver/testing';
 
 /** Creates a minimal resource model as produced by `createModel`. */
 function model(
@@ -1721,6 +1723,49 @@ describe('generate-schema', () => {
       expect(runProcess).not.toHaveBeenCalled();
       expect(built).toContain('model Post {');
       expect(built).toBe((await generate(models)).schema);
+    });
+  });
+
+  describe('buildPrismaSchema of tenant models', () => {
+    afterEach(() => {
+      delete configOverrides.TENANCY_ENABLED;
+      resetContext();
+    });
+
+    test('gives a model belonging to a tenant its indexed foreign key, restricting the delete of the tenant', () => {
+      resetContext();
+      configOverrides.TENANCY_ENABLED = true;
+      databaseType = 'postgresql';
+      const models = {
+        Tenant: createModel({
+          name: 'Tenant',
+          scalars: { name: { type: 'string' } }
+        }),
+        Post: createModel({
+          name: 'Post',
+          tenant: true,
+          scalars: { title: { type: 'string' } }
+        }),
+        Country: createModel({
+          name: 'Country',
+          tenant: false,
+          scalars: { name: { type: 'string' } }
+        })
+      };
+
+      const built = buildPrismaSchema(models, schemaPath, clientPath);
+      const block = (name: string) =>
+        built.slice(built.indexOf(`model ${name} {`)).split('\n}')[0];
+
+      expect(block('Post')).toMatch(
+        /tenant\s+Tenant\? @relation\("PostTenantTenant", fields: \[tenantId\], references: \[id\], onDelete: Restrict\)/
+      );
+      expect(block('Post')).toMatch(/tenantId\s+Int\?/);
+      expect(block('Post')).toContain('@@index([tenantId])');
+      expect(block('Tenant')).toMatch(
+        /posts\s+Post\[\] @relation\("PostTenantTenant"\)/
+      );
+      expect(block('Country')).not.toContain('tenant');
     });
   });
 
