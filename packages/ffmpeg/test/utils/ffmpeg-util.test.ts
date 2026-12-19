@@ -1,3 +1,4 @@
+import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,9 @@ import {
 // Node stands for the binaries of FFmpeg, so the runs need none of them
 const node = process.execPath;
 const script = (code: string) => ['-e', code];
+// Windows has no signals: a process killed there ends with an exit code, like a failed run
+const describeWithSignals =
+  process.platform === 'win32' ? describe.skip : describe;
 
 describe('ffmpeg-util', () => {
   afterEach(() => {
@@ -91,12 +95,14 @@ describe('ffmpeg-util', () => {
       });
     });
 
-    test('fails for a run stopped by a signal', async () => {
-      await expect(
-        runBinary(node, script('process.kill(process.pid, "SIGKILL")'))
-      ).rejects.toMatchObject({
-        code: ErrorCode.FileProcessorError,
-        message: expect.stringContaining('failed')
+    describeWithSignals('on a system with signals', () => {
+      test('fails for a run stopped by a signal', async () => {
+        await expect(
+          runBinary(node, script('process.kill(process.pid, "SIGKILL")'))
+        ).rejects.toMatchObject({
+          code: ErrorCode.FileProcessorError,
+          message: expect.stringContaining('failed')
+        });
       });
     });
   });
@@ -182,12 +188,29 @@ describe('ffmpeg-util', () => {
   });
 
   describe('assertBinariesAvailable', () => {
+    let execFileSync: jest.SpiedFunction<typeof childProcess.execFileSync>;
+
+    beforeEach(() => {
+      // No binary runs with any argument on every system, so the runs are stubbed: every binary but the missing one
+      execFileSync = jest
+        .spyOn(childProcess, 'execFileSync')
+        .mockImplementation((binary) => {
+          if (binary === '/missing/binary') {
+            throw new Error(`spawnSync ${binary} ENOENT`);
+          }
+          return Buffer.alloc(0);
+        });
+      configOverrides.FFMPEG_PATH = 'ffmpeg';
+      configOverrides.FFMPEG_PROBE_PATH = 'ffprobe';
+    });
+
+    afterEach(() => {
+      execFileSync.mockRestore();
+    });
+
     test.each(['FFMPEG_PATH', 'FFMPEG_PROBE_PATH'])(
       'fails when the binary of %s cannot be run',
       (key) => {
-        // A binary that runs with any argument stands for the other one
-        configOverrides.FFMPEG_PATH = 'true';
-        configOverrides.FFMPEG_PROBE_PATH = 'true';
         configOverrides[key] = '/missing/binary';
 
         expect(() =>
@@ -206,12 +229,15 @@ describe('ffmpeg-util', () => {
     );
 
     test('passes when both binaries run', () => {
-      configOverrides.FFMPEG_PATH = 'true';
-      configOverrides.FFMPEG_PROBE_PATH = 'true';
-
       expect(() =>
         assertBinariesAvailable('audio', 'AUDIO_PROVIDER')
       ).not.toThrow();
+      expect(
+        execFileSync.mock.calls.map(([binary, args]) => [binary, args])
+      ).toEqual([
+        ['ffmpeg', ['-version']],
+        ['ffprobe', ['-version']]
+      ]);
     });
   });
 

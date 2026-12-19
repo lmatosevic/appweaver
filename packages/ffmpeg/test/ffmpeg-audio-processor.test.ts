@@ -296,16 +296,17 @@ describeWithFfmpeg('ffmpeg-audio-processor', () => {
       });
     });
 
-    test.each([
-      ['a file that is not audio', Buffer.from('not audio'), 'audio/wav'],
-      ['an empty file', Buffer.alloc(0), 'audio/mpeg'],
+    // Each content is made in its test: the table is read even when the tests are skipped for lack of FFmpeg
+    test.each<[string, () => Buffer, string]>([
+      ['a file that is not audio', () => Buffer.from('not audio'), 'audio/wav'],
+      ['an empty file', () => Buffer.alloc(0), 'audio/mpeg'],
       [
         'an audio of another format',
-        audio(['-c:a', 'pcm_s16le', '-f', 'wav']),
+        () => audio(['-c:a', 'pcm_s16le', '-f', 'wav']),
         'audio/mpeg'
       ]
     ])('fails for %s', async (_name, content, mimeType) => {
-      await expect(transcode(content, mimeType, {})).rejects.toMatchObject({
+      await expect(transcode(content(), mimeType, {})).rejects.toMatchObject({
         code: ErrorCode.FileProcessingFailed,
         details: { mimeType, reason: 'content' }
       });

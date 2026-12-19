@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import childProcess, { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -149,11 +149,19 @@ describe('ffmpeg-video-processor', () => {
 
   describe('constructor', () => {
     afterEach(() => {
+      jest.restoreAllMocks();
       delete configOverrides.FFMPEG_PROBE_PATH;
     });
 
     test('fails for a binary that cannot be run', () => {
       configOverrides.FFMPEG_PROBE_PATH = '/missing/ffprobe';
+      // The run of ffmpeg is stubbed, so the one of ffprobe is reached without FFmpeg installed
+      jest.spyOn(childProcess, 'execFileSync').mockImplementation((binary) => {
+        if (binary === '/missing/ffprobe') {
+          throw new Error(`spawnSync ${binary} ENOENT`);
+        }
+        return Buffer.alloc(0);
+      });
 
       expect(() => new FfmpegVideoProcessor()).toThrow(
         expect.objectContaining({
@@ -389,16 +397,21 @@ describeWithFfmpeg('ffmpeg-video-processor', () => {
       });
     });
 
-    test.each([
-      ['a file that is not a video', Buffer.from('not a video'), 'video/mp4'],
-      ['an empty file', Buffer.alloc(0), 'video/webm'],
+    // Each content is made in its test: the table is read even when the tests are skipped for lack of FFmpeg
+    test.each<[string, () => Buffer, string]>([
+      [
+        'a file that is not a video',
+        () => Buffer.from('not a video'),
+        'video/mp4'
+      ],
+      ['an empty file', () => Buffer.alloc(0), 'video/webm'],
       [
         'a video of another format',
-        video(['-c:v', 'mpeg4', '-f', 'avi'], { sound: false }),
+        () => video(['-c:v', 'mpeg4', '-f', 'avi'], { sound: false }),
         'video/webm'
       ]
     ])('fails for %s', async (_name, content, mimeType) => {
-      await expect(transcode(content, mimeType, {})).rejects.toMatchObject({
+      await expect(transcode(content(), mimeType, {})).rejects.toMatchObject({
         code: ErrorCode.FileProcessingFailed,
         details: { mimeType, reason: 'content' }
       });
