@@ -733,6 +733,9 @@
                 "scheduler": {
                   "$ref": "#/definitions/logLevel"
                 },
+                "security": {
+                  "$ref": "#/definitions/logLevel"
+                },
                 "sms": {
                   "$ref": "#/definitions/logLevel"
                 },
@@ -1477,6 +1480,23 @@
             "provider": {
               "type": "string",
               "default": "auto"
+            }
+          }
+        },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "scopeByDefault": {
+              "type": "boolean",
+              "default": true
+            },
+            "headerName": {
+              "type": "string",
+              "default": "X-Tenant-Id"
             }
           }
         },

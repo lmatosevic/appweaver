@@ -2661,6 +2661,23 @@
             }
           }
         },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "scopeByDefault": {
+              "type": "boolean",
+              "default": true
+            },
+            "headerName": {
+              "type": "string",
+              "default": "X-Tenant-Id"
+            }
+          }
+        },
         "timeseries": {
           "type": "object",
           "properties": {
