@@ -895,7 +895,19 @@ export type File = {
   version: number;
   lineageId?: string | null;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
+  processingAttempts: number;
+  originalFileName?: string | null;
+  originalOf?: string | null;
+  originalFileMimeType?: string | null;
+  originalFileSizeBytes?: number | null;
+  originalFileChecksum?: string | null;
   url: string;
+  originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -913,7 +925,13 @@ export type FileSingle = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
   url: string;
+  originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -930,7 +948,13 @@ export type FileMultiple = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
   url: string;
+  originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -946,6 +970,8 @@ export type FileCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileUpdate = {
@@ -958,6 +984,8 @@ export type FileUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileReplace = {
@@ -970,6 +998,8 @@ export type FileReplace = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileRelationCreate = {
@@ -982,6 +1012,8 @@ export type FileRelationCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileRelationUpdate = {
@@ -995,6 +1027,8 @@ export type FileRelationUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileQuery = QueryFilter<File>;

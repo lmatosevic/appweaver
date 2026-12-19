@@ -9,6 +9,7 @@ import { createDatabaseStub, resetContext } from '@appweaver/testing';
 import { AuditService } from '../../audit/audit-service';
 import { createModel } from '../../factory/create-model';
 import { defineDataMaintenanceJobs } from '../../maintenance/maintenance-jobs';
+import { FileProcessingService } from '../../storage/file-processing-service';
 import { FileService } from '../../storage/file-service';
 
 describe('maintenance-jobs', () => {
@@ -27,6 +28,7 @@ describe('maintenance-jobs', () => {
     test('registers the jobs of the data module', () => {
       expect(Object.keys(jobs)).toEqual([
         'auditRetention',
+        'fileProcessing',
         'fileVersionsPrune',
         'oneTimeTokens',
         'softDeletePurge',
@@ -55,6 +57,27 @@ describe('maintenance-jobs', () => {
       expect(jobs.fileVersionsPrune.applies!()).toBe(true);
       await expect(jobs.fileVersionsPrune.run(context)).resolves.toBe(1);
       expect(files.pruneExpiredVersions).toHaveBeenCalledWith(now, 2);
+    });
+
+    test('sends the files left unprocessed to the queue again', async () => {
+      const processing = {
+        hasBackgroundFields: jest.fn().mockReturnValue(true),
+        canDefer: jest.fn().mockReturnValue(true),
+        recover: jest.fn(async () => 3)
+      };
+      define(processing, FileProcessingService);
+
+      expect(jobs.fileProcessing.applies!()).toBe(true);
+      await expect(jobs.fileProcessing.run(context)).resolves.toBe(3);
+      expect(processing.recover).toHaveBeenCalledWith(now, 2);
+
+      processing.canDefer.mockReturnValue(false);
+      expect(jobs.fileProcessing.applies!()).toBe(false);
+
+      processing.hasBackgroundFields.mockReturnValue(false);
+      processing.canDefer.mockClear();
+      expect(jobs.fileProcessing.applies!()).toBe(false);
+      expect(processing.canDefer).not.toHaveBeenCalled();
     });
 
     test('deletes the expired points and tokens of the providers keeping them', async () => {

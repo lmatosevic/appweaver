@@ -11,6 +11,7 @@ import { defineMaintenanceJob, inject } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { AuditService } from '../audit/audit-service';
 import type { PrismaDatabase } from '../database/prisma-database';
+import { FileProcessingService } from '../storage/file-processing-service';
 import { FileService } from '../storage/file-service';
 
 type RetentionStore = {
@@ -23,7 +24,8 @@ type TokenStore = {
 
 /**
  * Registers the maintenance jobs of the data module: the retention deletes of the audit log and the time series, the
- * expired file versions and one-time tokens, and the purge of the soft deleted records past their `purgeAfter`.
+ * expired file versions and one-time tokens, the files whose background processing did not complete, and the purge of
+ * the soft deleted records past their `purgeAfter`.
  */
 export function defineDataMaintenanceJobs(): void {
   defineMaintenanceJob({
@@ -52,6 +54,21 @@ export function defineDataMaintenanceJobs(): void {
     applies: () => inject(FileService, false)?.hasExpiringVersions() ?? false,
     run: ({ now, batchSize }) =>
       inject(FileService).pruneExpiredVersions(now, batchSize)
+  });
+
+  defineMaintenanceJob({
+    name: 'fileProcessing',
+    description:
+      'Sends the files whose background processing did not complete to the queue again.',
+    schedule: '5m',
+    applies: () => {
+      const processing = inject(FileProcessingService, false);
+      return (
+        (processing?.hasBackgroundFields() && processing.canDefer()) ?? false
+      );
+    },
+    run: ({ now, batchSize }) =>
+      inject(FileProcessingService).recover(now, batchSize)
   });
 
   defineMaintenanceJob({

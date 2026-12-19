@@ -136,9 +136,11 @@ export default createModel({
       mimeType: 'image/(jpeg|png|webp)',
       namePattern: 'covers/{name}-{hash}.{extension}',
       maxSize: '5 MB',
+      // The upload is kept beside the resized image, never served, to resize it again later
       image: {
         quality: 80,
-        maxWidth: 1920
+        maxWidth: 1920,
+        keepOriginal: true
       },
       // A new cover image replaces the previous one without keeping it
       versions: false
@@ -154,6 +156,37 @@ export default createModel({
       maxCount: 10,
       // A gallery image replaced by a new one keeps its last two versions
       versions: { maxCount: 3 }
+    },
+    // The post read aloud, transcoded in the upload to mono speech at an even loudness. The recording is kept and
+    // served beside it: the file returns its URL, type, size and checksum
+    narration: {
+      mimeType: 'audio/*',
+      namePattern: 'narrations/{name}-{hash}.{extension}',
+      maxSize: '50 MB',
+      audio: {
+        bitrate: '64k',
+        channels: 1,
+        normalize: true,
+        maxDuration: '30m',
+        keepOriginal: true,
+        exposeOriginal: true
+      },
+      versions: false
+    },
+    // Stored as it is uploaded and transcoded to a 720p MP4 by a job: the file is `pending` until it is `ready`. The
+    // upload is kept, never served, to transcode it again later
+    video: {
+      mimeType: 'video/*',
+      namePattern: 'videos/{name}-{hash}.{extension}',
+      maxSize: '200 MB',
+      video: {
+        maxHeight: 720,
+        fps: 30,
+        bitrate: '2500k',
+        maxDuration: '10m',
+        keepOriginal: true
+      },
+      versions: false
     }
   },
   // The shape of the public site: the published posts without their SEO
@@ -203,6 +236,12 @@ export default createModel({
     galleryImages: {
       headerName: 'Gallery',
       mapValue: 'originalName'
+    },
+    narration: {
+      exclude: true
+    },
+    video: {
+      exclude: true
     },
     // One column, rather than one per field of the related user
     author: {

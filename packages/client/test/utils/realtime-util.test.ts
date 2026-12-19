@@ -36,6 +36,8 @@ describe('realtime-util', () => {
       [{ type: 'undefined' }, 'undefined'],
       [{ type: ['string', 'null'] }, 'string | null'],
       [{ type: 'string', nullable: true }, 'string | null'],
+      [{ enum: ['a', null], nullable: true }, '"a" | null'],
+      [{ enum: ['a', null] }, '"a" | null'],
       [{ type: 'array', items: { type: 'string' } }, 'string[]'],
       [
         {

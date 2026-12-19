@@ -27,6 +27,7 @@
     "@appweaver/core": "^3.3.1",
     "@appweaver/cron": "^3.3.1",
     "@appweaver/data": "^3.3.1",
+    "@appweaver/ffmpeg": "^3.3.1",
     "@appweaver/handlebars": "^3.3.1",
     "@appweaver/mcp": "^3.3.1",
     "@appweaver/nodemailer": "^3.3.1",

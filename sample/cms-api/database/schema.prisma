@@ -122,6 +122,10 @@ model Post {
   coverImage    File?  @relation("PostCoverImageFile", fields: [coverImageId], references: [id])
   coverImageId  Int?   @unique
   galleryImages File[] @relation("PostGalleryImagesFile")
+  narration     File?  @relation("PostNarrationFile", fields: [narrationId], references: [id])
+  narrationId   Int?   @unique
+  video         File?  @relation("PostVideoFile", fields: [videoId], references: [id])
+  videoId       Int?   @unique
 
   /// Audit columns
   updatedAt   DateTime  @updatedAt
@@ -433,26 +437,36 @@ model AuditChange {
 }
 
 model File {
-  id            Int       @id @default(autoincrement())
-  name          String    @unique
-  originalName  String
-  mimeType      String
-  sizeBytes     Int
-  checksum      String
-  title         String?
-  description   String?
-  resourceField String?
-  resourceName  String?
-  resourceId    String?
-  version       Int       @default(1)
-  lineageId     String?
-  supersededAt  DateTime?
+  id                    Int                   @id @default(autoincrement())
+  name                  String                @unique
+  originalName          String
+  mimeType              String
+  sizeBytes             Int
+  checksum              String
+  title                 String?
+  description           String?
+  resourceField         String?
+  resourceName          String?
+  resourceId            String?
+  version               Int                   @default(1)
+  lineageId             String?
+  supersededAt          DateTime?
+  processingStatus      FileProcessingStatus?
+  processingError       String?
+  processingAttempts    Int                   @default(0)
+  originalFileName      String?
+  originalOf            String?
+  originalFileMimeType  String?
+  originalFileSizeBytes Int?
+  originalFileChecksum  String?
 
   /// Related models with file columns
   attachmentComments Comment[] @relation("CommentAttachmentFile")
   heroImagePages     Page[]    @relation("PageHeroImageFile")
   coverImagePosts    Post[]    @relation("PostCoverImageFile")
   galleryImagesPosts Post[]    @relation("PostGalleryImagesFile")
+  narrationPosts     Post[]    @relation("PostNarrationFile")
+  videoPosts         Post[]    @relation("PostVideoFile")
   avatarUsers        User[]    @relation("UserAvatarFile")
 
   /// Audit columns
@@ -466,6 +480,7 @@ model File {
 
   @@index([resourceName, resourceId, resourceField])
   @@index([lineageId])
+  @@index([processingStatus, updatedAt])
   @@index([createdById])
   @@index([deletedById])
 }
@@ -492,4 +507,11 @@ enum TwoFactorMethodType {
   Email
   Sms
   Totp
+}
+
+enum FileProcessingStatus {
+  pending
+  processing
+  ready
+  failed
 }

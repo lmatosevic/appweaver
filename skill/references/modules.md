@@ -28,6 +28,7 @@ first-party module does.
 | `@appweaver/ethereum`      | Installed (requires `blockchain`) | The `ethereum` blockchain driver (`BlockchainDriver`), for Ethereum and every EVM chain, with `viem`                                                                                                                                                                                          |
 | `@appweaver/handlebars`    | Installed                         | The `handlebars` template engine                                                                                                                                                                                                                                                              |
 | `@appweaver/sharp`         | Installed                         | The `sharp` image processor                                                                                                                                                                                                                                                                   |
+| `@appweaver/ffmpeg`        | Installed                         | The `ffmpeg` audio and video processors (`AudioProcessor`, `VideoProcessor`), running the `ffmpeg` and `ffprobe` binaries of the machine, see [storage](./storage.md#audio-processing)                                                                                                        |
 
 Every first-party module but core is a package of its own, enabled like any [package module](#package-modules): by
 being a dependency of the application's `package.json`. A driver package carries the library it wraps as a dependency,
@@ -332,6 +333,10 @@ with `defineMaintenanceJob` of `@appweaver/core` by the framework or by a module
 | `oneTimeTokens`          | data     | The expired one-time tokens of the `database` security store                                     | `1h`     |
 | `softDeletePurge`        | data     | The records soft deleted longer ago than the `softDelete.purgeAfter` of their model              | `1d`     |
 | `paymentEventsRetention` | payments | The processed webhook events and the delivered events of the payments older than their retention | `1h`     |
+
+`@appweaver/data` also registers `fileProcessing` (`5m`), deleting nothing: it sends the files whose
+[background processing](./storage.md#background-processing) did not complete to the queue again, when a file field is
+processed in the background.
 
 `@appweaver/payments` also registers two jobs deleting nothing: `paymentsReconcile` (`5m`) reads the payments and
 subscriptions in a state that is not final from their gateways again, and `paymentsRedeliver` (`1m`) queues the

@@ -337,10 +337,32 @@
       "versions": {
         "enabled": false,
         "maxCount": 10
+      },
+      "processing": {
+        "worker": true,
+        "concurrency": 2,
+        "attempts": 3,
+        "staleAfter": "15m"
       }
     },
     "image": {
-      "provider": "auto"
+      "provider": "auto",
+      "processing": "inline"
+    },
+    "audio": {
+      "provider": "auto",
+      "processing": "inline"
+    },
+    "video": {
+      "provider": "auto",
+      "processing": "background"
+    },
+    "ffmpeg": {
+      "path": "ffmpeg",
+      "probePath": "ffprobe",
+      "timeout": "5m",
+      "videoTimeout": "30m",
+      "concurrency": 2
     },
     "maintenance": {
       "enabled": true,

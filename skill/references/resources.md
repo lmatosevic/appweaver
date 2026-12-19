@@ -776,6 +776,8 @@ const config = {
 | `onResourceDeleted`     | `'delete'` \| `'keep'` | When the owning resource is removed from the database, also by a cascade or an orphan removal. `'delete'` (default) removes files from storage, `'keep'` retains them without serving them. |
 | `onResourceSoftDeleted` | `'delete'` \| `'keep'` | When the owning resource is soft deleted (see `softDelete`). `'keep'` (default) retains files for a manual restore without serving them, `'delete'` removes them from storage.              |
 | `image`                 | ImageConfig            | Image compression and resize settings. Only applies to image MIME types (excluding GIF).                                                                                                    |
+| `audio`                 | AudioConfig            | Audio transcoding settings, applied with `@appweaver/ffmpeg`. Only applies to audio MIME types ([Audio transcoding](#audio-transcoding)).                                                   |
+| `video`                 | VideoConfig            | Video transcoding settings, applied with `@appweaver/ffmpeg`. Only applies to video MIME types ([Video transcoding](#video-transcoding)).                                                   |
 | `versions`              | false \| object        | Previous versions kept with `storage.versions.enabled`, `false` for none, `{ maxCount, maxAge }` overriding the config ([File versions](./storage.md#file-versions)).                       |
 
 The first bytes of an upload are checked against its declared type for a content a browser could run: an HTML page or
@@ -821,14 +823,17 @@ Configure automatic image compression and resizing by adding the `image` propert
 applies to supported image MIME types: `image/jpeg`, `image/png`, `image/webp`, `image/avif`, `image/tiff`. GIF files
 are passed through unchanged.
 
-| Property    | Type     | Description                                                                                                    |
-| ----------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `quality`   | number   | Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF.                                       |
-| `width`     | number   | Exact resize width in pixels.                                                                                  |
-| `height`    | number   | Exact resize height in pixels.                                                                                 |
-| `maxWidth`  | number   | Maximum width. Only downscales if the image exceeds this dimension.                                            |
-| `maxHeight` | number   | Maximum height. Only downscales if the image exceeds this dimension.                                           |
-| `fit`       | ImageFit | How the image fits the target dimensions: `'inside'` (default), `'contain'`, `'cover'`, `'fill'`, `'outside'`. |
+| Property         | Type                         | Description                                                                                                                                                                   |
+| ---------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality`        | number                       | Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF.                                                                                                      |
+| `width`          | number                       | Exact resize width in pixels.                                                                                                                                                 |
+| `height`         | number                       | Exact resize height in pixels.                                                                                                                                                |
+| `maxWidth`       | number                       | Maximum width. Only downscales if the image exceeds this dimension.                                                                                                           |
+| `maxHeight`      | number                       | Maximum height. Only downscales if the image exceeds this dimension.                                                                                                          |
+| `fit`            | ImageFit                     | How the image fits the target dimensions: `'inside'` (default), `'contain'`, `'cover'`, `'fill'`, `'outside'`.                                                                |
+| `processing`     | `'inline'` \| `'background'` | When the image is processed: in the upload, or by a job of the queue ([Background processing](./storage.md#background-processing)). Default: `IMAGE_PROCESSING`.              |
+| `keepOriginal`   | boolean                      | Keeps the upload as a file of its own beside the processed one ([Keeping the original](./storage.md#keeping-the-original)).                                                   |
+| `exposeOriginal` | boolean                      | Returns the kept upload on the file (`originalUrl`, `originalMimeType`, `originalSizeBytes`, `originalChecksum`) and serves it. Private by default, as it keeps its metadata. |
 
 `width`/`height` take precedence over `maxWidth`/`maxHeight`. When using `maxWidth`/`maxHeight`, images smaller than the
 specified dimensions are not enlarged.
@@ -857,6 +862,107 @@ const config = {
   }
 };
 ```
+
+#### Audio transcoding
+
+Add the `audio` property to a file field to transcode its audio uploads before they are stored, with the
+`@appweaver/ffmpeg` module (`npm install @appweaver/ffmpeg`, and FFmpeg on the machine, see
+[storage.md](./storage.md#audio-processing)). It applies to `audio/mpeg`, `audio/mp4` (M4A), `audio/aac`, `audio/ogg`,
+`audio/opus`, `audio/webm`, `audio/wav` and `audio/flac`. The audio is written in the format it is uploaded in, so the
+name and the MIME type of the file stay the same. A field without `audio` stores its audio as uploaded.
+
+| Property         | Type                         | Description                                                                                                                                                                   |
+| ---------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bitrate`        | number \| string             | Bitrate of a lossy format (MP3, AAC, Opus, Vorbis), bits per second or a string as `'64k'`. Ignored for WAV and FLAC.                                                         |
+| `channels`       | number                       | Number of channels, `1` for mono.                                                                                                                                             |
+| `sampleRate`     | number                       | Sample rate in Hz, i.e. `22050`.                                                                                                                                              |
+| `normalize`      | boolean                      | Normalizes the loudness to -16 LUFS (EBU R128), so quiet and loud recordings play at the same level.                                                                          |
+| `maxDuration`    | number \| string             | The longest audio accepted, milliseconds or a duration string (`'10m'`). A longer upload fails with `FILE_PROCESSING_FAILED`.                                                 |
+| `keepMetadata`   | boolean                      | Keeps the tags of the upload (title, artist, album), removed by default. A cover image is always removed.                                                                     |
+| `processing`     | `'inline'` \| `'background'` | When the audio is transcoded: in the upload, or by a job of the queue ([Background processing](./storage.md#background-processing)). Default: `AUDIO_PROCESSING`.             |
+| `keepOriginal`   | boolean                      | Keeps the upload as a file of its own beside the processed one ([Keeping the original](./storage.md#keeping-the-original)).                                                   |
+| `exposeOriginal` | boolean                      | Returns the kept upload on the file (`originalUrl`, `originalMimeType`, `originalSizeBytes`, `originalChecksum`) and serves it. Private by default, as it keeps its metadata. |
+
+`bitrate`, `channels` and `sampleRate` only lower those of an upload: a 64 kbps mono recording stays as it is under
+`{ bitrate: '128k', channels: 2 }`. With an empty `audio: {}` the audio is still encoded again at its own bitrate,
+without its tags and its cover image, and an M4A is written with its index first, so it plays before it is downloaded.
+
+```ts
+// Voice notes: small mono files of the same loudness, at most 10 minutes
+const config = {
+  files: {
+    voiceNote: {
+      mimeType: 'audio/(mpeg|mp4|ogg|webm|wav)',
+      maxSize: '20 MB',
+      audio: {
+        bitrate: '64k',
+        channels: 1,
+        normalize: true,
+        maxDuration: '10m'
+      }
+    }
+  }
+};
+```
+
+The upload is transcoded in its request, which answers once the file is stored: an audio takes a fraction of its
+duration, so keep `maxSize` and `maxDuration` at what a request may wait for, or set `processing: 'background'` for the
+request to answer at once and a job of the queue to transcode the file
+([Background processing](./storage.md#background-processing)).
+
+#### Video transcoding
+
+Add the `video` property to a file field to transcode its video uploads to one format every player takes, with the
+`@appweaver/ffmpeg` module (`npm install @appweaver/ffmpeg`, and FFmpeg on the machine, see
+[storage.md](./storage.md#video-processing)). It applies to `video/mp4`, `video/quicktime` (MOV), `video/x-m4v`,
+`video/3gpp`, `video/webm`, `video/x-matroska` (MKV), `video/x-msvideo` (AVI), `video/mpeg` and `video/mp2t`. Whatever
+is uploaded, the file is stored in the `format` of the config: its name gets the extension of the format and its
+`mimeType` is the one of the format, so a `clip.mov` is stored and served as `clip-1f.mp4`, `video/mp4`. A field without
+`video` stores its videos as uploaded.
+
+| Property         | Type                         | Description                                                                                                                                                                              |
+| ---------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`         | `'mp4'` \| `'webm'`          | The format every video is stored in: `mp4` (H.264 and AAC, played by every browser and phone) or `webm` (VP9 and Opus, smaller and slower to encode). Default: `mp4`.                    |
+| `maxWidth`       | number                       | Maximum width in pixels. Only scales down a wider video, keeping its aspect ratio.                                                                                                       |
+| `maxHeight`      | number                       | Maximum height in pixels. Only scales down a taller video, keeping its aspect ratio.                                                                                                     |
+| `fps`            | number                       | Maximum frame rate, i.e. `30`. Only lowers the rate of an upload.                                                                                                                        |
+| `bitrate`        | number \| string             | The highest bitrate of the picture, bits per second or a string as `'2500k'` or `'4m'`. The quality is constant below it.                                                                |
+| `audioBitrate`   | number \| string             | Bitrate of the sound, bits per second or a string. Default: `'128k'`.                                                                                                                    |
+| `muted`          | boolean                      | Removes the sound.                                                                                                                                                                       |
+| `maxDuration`    | number \| string             | The longest video accepted, milliseconds or a duration string (`'10m'`). A longer upload fails with `FILE_PROCESSING_FAILED`.                                                            |
+| `keepMetadata`   | boolean                      | Keeps the tags of the upload (title, creation time, location), removed by default.                                                                                                       |
+| `processing`     | `'inline'` \| `'background'` | When the video is transcoded: by a job of the queue, or in the upload ([Background processing](./storage.md#background-processing)). Default: `VIDEO_PROCESSING`, which is `background`. |
+| `keepOriginal`   | boolean                      | Keeps the upload as a file of its own beside the transcoded one ([Keeping the original](./storage.md#keeping-the-original)).                                                             |
+| `exposeOriginal` | boolean                      | Returns the kept upload on the file (`originalUrl`, `originalMimeType`, `originalSizeBytes`, `originalChecksum`) and serves it. Private by default, as it keeps its metadata.            |
+
+The video is turned the way it is shown (a portrait recording of a phone), written with 8 bit 4:2:0 pixels and stereo
+sound, with its index first, so it plays before it is downloaded. Only its first video and audio streams are kept,
+without subtitles and chapters. With an empty `video: {}` it is still transcoded to an MP4 at its own size.
+
+```ts
+// Clips of at most 5 minutes, stored as 720p MP4, the upload kept to transcode it again later
+const config = {
+  files: {
+    clip: {
+      mimeType: 'video/*',
+      maxSize: '500 MB',
+      video: {
+        maxWidth: 1280,
+        maxHeight: 720,
+        fps: 30,
+        bitrate: '2500k',
+        maxDuration: '5m',
+        keepOriginal: true
+      }
+    }
+  }
+};
+```
+
+A video takes about as long to transcode as it plays, so it is processed in the background by default: the upload
+answers at once with the file as uploaded and `processingStatus: 'pending'`, and the file is served once a job of the
+queue made it `ready` ([Background processing](./storage.md#background-processing)). Without a queue, or with
+`processing: 'inline'`, the upload request waits for the transcoding.
 
 ### Virtual fields
 

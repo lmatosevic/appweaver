@@ -29,6 +29,12 @@ export default createPolicy({
     },
     galleryImages: {
       accessType: 'public'
+    },
+    narration: {
+      accessType: 'public'
+    },
+    video: {
+      accessType: 'public'
     }
   }
 });

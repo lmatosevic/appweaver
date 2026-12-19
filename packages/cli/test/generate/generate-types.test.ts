@@ -265,6 +265,22 @@ describe('generate-types', () => {
       expect(types).toContain('string | null');
     });
 
+    test('writes the null of a nullable enum once', async () => {
+      const { types } = await generate({
+        Post: model(
+          'Post',
+          Type.Object({
+            status: Type.String({
+              enum: ['draft', 'published', null],
+              nullable: true
+            })
+          })
+        )
+      });
+
+      expect(types).toContain(`status?: ('draft' | 'published') | null;`);
+    });
+
     test('generates types for every resource', async () => {
       const { types } = await generate({
         Post: model('Post', Type.Object({ id: Type.Integer() })),

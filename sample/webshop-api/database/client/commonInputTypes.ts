@@ -426,6 +426,23 @@ export type EnumBlockchainEventStatusWithAggregatesFilter<$PrismaModel = never> 
   _max?: Prisma.NestedEnumBlockchainEventStatusFilter<$PrismaModel>
 }
 
+export type EnumFileProcessingStatusNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+}
+
+export type EnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
+}
+
 export type EnumPaymentStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.PaymentStatus | Prisma.EnumPaymentStatusFieldRefInput<$PrismaModel>
   in?: $Enums.PaymentStatus[] | Prisma.ListEnumPaymentStatusFieldRefInput<$PrismaModel>
@@ -949,6 +966,23 @@ export type NestedEnumBlockchainEventStatusWithAggregatesFilter<$PrismaModel = n
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumBlockchainEventStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumBlockchainEventStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumFileProcessingStatusNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+}
+
+export type NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.FileProcessingStatus[] | Prisma.ListEnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
 }
 
 export type NestedEnumPaymentStatusFilter<$PrismaModel = never> = {

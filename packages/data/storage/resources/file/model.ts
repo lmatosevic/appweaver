@@ -1,5 +1,5 @@
 import { createModel } from '../../../factory/create-model';
-import { buildFileUrl } from '../../../utils/file-util';
+import { buildFileUrl, buildOriginalFileInfo } from '../../../utils/file-util';
 import { File } from '../../../types/generated';
 
 export default createModel({
@@ -82,6 +82,57 @@ export default createModel({
     supersededAt: {
       type: 'dateTime',
       required: false
+    },
+    // The processing of a file stored as uploaded and processed in the
+    // background, unset for a file processed in its upload or not at all
+    processingStatus: {
+      type: 'enum',
+      values: ['pending', 'processing', 'ready', 'failed'],
+      required: false
+    },
+    processingError: {
+      type: 'string',
+      maxLength: 1023,
+      required: false
+    },
+    processingAttempts: {
+      type: 'int',
+      minimum: 0,
+      default: 0,
+      hidden: true
+    },
+    // The upload kept beside a processed file is a file of its own: the
+    // processed file refers to it by its name, and it refers back
+    originalFileName: {
+      type: 'string',
+      maxLength: 1023,
+      required: false,
+      hidden: true
+    },
+    originalOf: {
+      type: 'string',
+      maxLength: 1023,
+      required: false,
+      hidden: true
+    },
+    // What the processed file tells about its kept upload, without reading it
+    originalFileMimeType: {
+      type: 'string',
+      maxLength: 127,
+      required: false,
+      hidden: true
+    },
+    originalFileSizeBytes: {
+      type: 'int',
+      minimum: 0,
+      required: false,
+      hidden: true
+    },
+    originalFileChecksum: {
+      type: 'string',
+      maxLength: 127,
+      required: false,
+      hidden: true
     }
   },
   virtual: {
@@ -93,8 +144,56 @@ export default createModel({
       output: {
         value: (file: File) => buildFileUrl(file)
       }
+    },
+    // The kept upload of the file, for a file field exposing it
+    originalUrl: {
+      type: 'string',
+      required: false,
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileInfo(file).originalUrl
+      }
+    },
+    originalMimeType: {
+      type: 'string',
+      required: false,
+      example: 'image/png',
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileInfo(file).originalMimeType
+      }
+    },
+    originalSizeBytes: {
+      type: 'int',
+      required: false,
+      example: 4096,
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileInfo(file).originalSizeBytes
+      }
+    },
+    originalChecksum: {
+      type: 'string',
+      required: false,
+      input: {
+        type: 'none'
+      },
+      output: {
+        value: (file: File) => buildOriginalFileInfo(file).originalChecksum
+      }
     }
   },
   // Leads with the exact match columns, so the prefix also serves lookups
-  index: [['resourceName', 'resourceId', 'resourceField'], ['lineageId']]
+  index: [
+    ['resourceName', 'resourceId', 'resourceField'],
+    ['lineageId'],
+    // The files the recovery of the background processing looks for
+    ['processingStatus', 'updatedAt']
+  ]
 });

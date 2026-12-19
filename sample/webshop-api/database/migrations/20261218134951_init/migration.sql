@@ -11,6 +11,9 @@ CREATE TYPE "ProductStatus" AS ENUM ('Draft', 'Active', 'Archived');
 CREATE TYPE "BlockchainEventStatus" AS ENUM ('received', 'processed', 'failed');
 
 -- CreateEnum
+CREATE TYPE "FileProcessingStatus" AS ENUM ('pending', 'processing', 'ready', 'failed');
+
+-- CreateEnum
 CREATE TYPE "PaymentStatus" AS ENUM ('pending', 'requiresAction', 'processing', 'authorized', 'succeeded', 'failed', 'canceled');
 
 -- CreateEnum
@@ -337,6 +340,14 @@ CREATE TABLE "File" (
     "version" INTEGER NOT NULL DEFAULT 1,
     "lineageId" VARCHAR(36),
     "supersededAt" TIMESTAMP(3),
+    "processingStatus" "FileProcessingStatus",
+    "processingError" VARCHAR(1023),
+    "processingAttempts" INTEGER NOT NULL DEFAULT 0,
+    "originalFileName" VARCHAR(1023),
+    "originalOf" VARCHAR(1023),
+    "originalFileMimeType" VARCHAR(127),
+    "originalFileSizeBytes" INTEGER,
+    "originalFileChecksum" VARCHAR(127),
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdById" INTEGER,
@@ -682,6 +693,9 @@ CREATE INDEX "File_resourceName_resourceId_resourceField_idx" ON "File"("resourc
 
 -- CreateIndex
 CREATE INDEX "File_lineageId_idx" ON "File"("lineageId");
+
+-- CreateIndex
+CREATE INDEX "File_processingStatus_updatedAt_idx" ON "File"("processingStatus", "updatedAt");
 
 -- CreateIndex
 CREATE INDEX "File_createdById_idx" ON "File"("createdById");

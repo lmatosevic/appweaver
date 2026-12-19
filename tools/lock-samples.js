@@ -29,6 +29,7 @@ const lockedPackages = [
   'nodemailer',
   'handlebars',
   'sharp',
+  'ffmpeg',
   'skill',
   'twilio',
   'opentelemetry',

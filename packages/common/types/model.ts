@@ -259,6 +259,22 @@ export type RelationField = {
 
 export type ImageFit = 'contain' | 'cover' | 'fill' | 'inside' | 'outside';
 
+/**
+ * When the uploads of a file field are processed: `'inline'` in the upload, which answers with the processed file, or
+ * `'background'` by a job of the queue, the upload answering at once with the file as uploaded and its
+ * `processingStatus`.
+ */
+export type FileProcessingMode = 'inline' | 'background';
+
+/** What happens to the upload a file is processed from, the same for every media type. */
+export type FileOriginalConfig = {
+  /** Keeps the upload as a file of its own beside the processed one, i.e. to process it again later. */
+  keepOriginal?: boolean;
+  /** Serves the kept upload and returns it on the file: its `originalUrl`, `originalMimeType`, `originalSizeBytes`
+   * and `originalChecksum`. An upload is kept with all its metadata (EXIF, GPS, tags), so it is private by default. */
+  exposeOriginal?: boolean;
+};
+
 export type ImageConfig = {
   /** Compression quality (1-100). Applies to JPEG, PNG, WebP, AVIF, and TIFF. */
   quality?: number;
@@ -274,7 +290,52 @@ export type ImageConfig = {
    * `'inside'` (default) preserves an aspect ratio within the given dimensions.
    * Other options: `'contain'`, `'cover'`, `'fill'`, `'outside'`. */
   fit?: ImageFit;
-};
+  /** When the images are processed, `'inline'` or `'background'`. Default: the `image.processing` config. */
+  processing?: FileProcessingMode;
+} & FileOriginalConfig;
+
+export type AudioConfig = {
+  /** Bitrate of a lossy format (MP3, AAC, Opus, Vorbis), bits per second or a string with a unit (`'64k'`). Only
+   * lowers the bitrate of an upload. */
+  bitrate?: number | string;
+  /** Number of channels, `1` for mono. Only downmixes an upload with more channels. */
+  channels?: number;
+  /** Sample rate in Hz, i.e. `44100`. Only downsamples an upload of a higher rate. */
+  sampleRate?: number;
+  /** Normalizes the loudness to -16 LUFS (EBU R128). */
+  normalize?: boolean;
+  /** The longest audio accepted, milliseconds or a duration string (`'10m'`). A longer upload is rejected. */
+  maxDuration?: number | string;
+  /** Keeps the tags of the upload (title, artist, album), removed by default. A cover image is always removed. */
+  keepMetadata?: boolean;
+  /** When the audio is transcoded, `'inline'` or `'background'`. Default: the `audio.processing` config. */
+  processing?: FileProcessingMode;
+} & FileOriginalConfig;
+
+export type VideoConfig = {
+  /** The format every video is stored in: `'mp4'` (H.264 and AAC, played everywhere) or `'webm'` (VP9 and Opus).
+   * Default: `'mp4'`. */
+  format?: 'mp4' | 'webm';
+  /** Maximum width in pixels. Only scales down a wider video, keeping its aspect ratio. */
+  maxWidth?: number;
+  /** Maximum height in pixels. Only scales down a taller video, keeping its aspect ratio. */
+  maxHeight?: number;
+  /** Maximum frame rate, i.e. `30`. Only lowers the rate of an upload. */
+  fps?: number;
+  /** The highest bitrate of the picture, bits per second or a string with a unit (`'2500k'`, `'4m'`). The quality is
+   * constant below it. */
+  bitrate?: number | string;
+  /** Bitrate of the sound, bits per second or a string with a unit. Default: `'128k'`. */
+  audioBitrate?: number | string;
+  /** Removes the sound. */
+  muted?: boolean;
+  /** The longest video accepted, milliseconds or a duration string (`'10m'`). A longer upload is rejected. */
+  maxDuration?: number | string;
+  /** Keeps the tags of the upload (title, creation time, location), removed by default. */
+  keepMetadata?: boolean;
+  /** When the videos are transcoded, `'inline'` or `'background'`. Default: the `video.processing` config. */
+  processing?: FileProcessingMode;
+} & FileOriginalConfig;
 
 export type FileField<T = any> = {
   /** Allowed MIME type(s) or regex pattern */
@@ -297,6 +358,12 @@ export type FileField<T = any> = {
   /** Image compression and resizing configuration. Only applies to image files
    * (JPEG, PNG, WebP, AVIF, TIFF). GIF files are passed through unchanged. */
   image?: ImageConfig;
+  /** Audio transcoding configuration. Only applies to audio files (MP3, M4A, AAC, Ogg, Opus, WebM, WAV, FLAC), written
+   * in the format they are uploaded in. */
+  audio?: AudioConfig;
+  /** Video transcoding configuration. Only applies to video files (MP4, MOV, M4V, 3GP, WebM, MKV, AVI, MPEG), all
+   * stored in the one `format` of the config. */
+  video?: VideoConfig;
   /** The previous versions of the files kept with `storage.versions.enabled`: `false` keeps none for this field, an
    * object overrides the `maxCount` and `maxAge` of the config */
   versions?: false | FileVersionsConfig;

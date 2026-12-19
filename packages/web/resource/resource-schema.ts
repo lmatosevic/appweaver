@@ -499,6 +499,8 @@ export function createSchema(
           ErrorCode.FileUploadFailed,
           ErrorCode.FileVersioningDisabled,
           ErrorCode.FileReplaceTargetInvalid,
+          ErrorCode.FileProcessingFailed,
+          ErrorCode.FileProcessorError,
           ErrorCode.FileStorageError
         )
       },

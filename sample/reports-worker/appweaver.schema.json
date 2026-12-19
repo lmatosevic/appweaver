@@ -110,6 +110,22 @@
             }
           }
         },
+        "audio": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "default": "auto"
+            },
+            "processing": {
+              "enum": [
+                "inline",
+                "background"
+              ],
+              "default": "inline"
+            }
+          }
+        },
         "audit": {
           "type": "object",
           "properties": {
@@ -631,6 +647,13 @@
             "provider": {
               "type": "string",
               "default": "auto"
+            },
+            "processing": {
+              "enum": [
+                "inline",
+                "background"
+              ],
+              "default": "inline"
             }
           }
         },
@@ -708,6 +731,9 @@
                   "$ref": "#/definitions/logLevel"
                 },
                 "scheduler": {
+                  "$ref": "#/definitions/logLevel"
+                },
+                "security": {
                   "$ref": "#/definitions/logLevel"
                 },
                 "sms": {
@@ -1279,6 +1305,43 @@
               "type": "string",
               "default": "auto"
             },
+            "processing": {
+              "type": "object",
+              "properties": {
+                "worker": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "concurrency": {
+                  "type": "integer",
+                  "default": 2,
+                  "minimum": 1
+                },
+                "attempts": {
+                  "type": "integer",
+                  "default": 3,
+                  "minimum": 1
+                },
+                "staleAfter": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1000
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 1000,
+                  "default": "15m"
+                },
+                "tempDir": {
+                  "type": "string"
+                }
+              }
+            },
             "versions": {
               "type": "object",
               "properties": {
@@ -1417,6 +1480,23 @@
             "provider": {
               "type": "string",
               "default": "auto"
+            }
+          }
+        },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "scopeByDefault": {
+              "type": "boolean",
+              "default": true
+            },
+            "headerName": {
+              "type": "string",
+              "default": "X-Tenant-Id"
             }
           }
         },
@@ -1563,6 +1643,22 @@
                   "default": 60000
                 }
               }
+            }
+          }
+        },
+        "video": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "default": "auto"
+            },
+            "processing": {
+              "enum": [
+                "inline",
+                "background"
+              ],
+              "default": "background"
             }
           }
         }

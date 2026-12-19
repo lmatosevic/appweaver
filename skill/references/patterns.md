@@ -220,7 +220,7 @@ not installed or disabled.
 Every part of the framework is a module declared with `defineModule`: `@appweaver/core` (always), `@appweaver/data`
 (Prisma, the resources), `@appweaver/web` (the Fastify server, authentication, requires data) and one driver package
 per library or service (`@appweaver/redis`, `@appweaver/bullmq`, `@appweaver/cron`, `@appweaver/nodemailer`,
-`@appweaver/twilio`, `@appweaver/handlebars`, `@appweaver/sharp`). Every package but core is enabled by being a
+`@appweaver/twilio`, `@appweaver/handlebars`, `@appweaver/sharp`, `@appweaver/ffmpeg`). Every package but core is enabled by being a
 dependency of the application's `package.json`, and carries the library it wraps, so install `@appweaver/redis`, not
 `ioredis`. The
 `provider` key of each contract (`auto` by default) picks the driver of an enabled module, `none` turns the contract

@@ -3,7 +3,9 @@ import {
   config,
   ConfigurationError,
   ErrorCode,
+  FileError,
   FileField,
+  FileOriginalConfig,
   FilesConfig,
   findReservedStoragePath,
   generateToken,
@@ -14,7 +16,7 @@ import {
   replacePatternVariables,
   ResourceModel
 } from '@appweaver/common';
-import { storageConfig, injectPolicy } from '@appweaver/core';
+import { storageConfig, injectModel, injectPolicy } from '@appweaver/core';
 import { File } from '../types/generated';
 import { fileVersionsConfig } from '../storage/file-versions-config';
 
@@ -84,6 +86,139 @@ export function buildFileUrl(file: File): string {
   );
 
   return `${appConfig.HOSTNAME}${routePrefix}${pathPrefix}/${file.name}`;
+}
+
+/**
+ * Returns the processing config of a file field for a MIME type, i.e. its `image` for `image/png`.
+ *
+ * @param {FileField | undefined} fileConfig - The config of the file field.
+ * @param {string} mimeType - The MIME type of the file.
+ * @return {FileOriginalConfig | undefined} The config of the media type, or `undefined` when the field has none.
+ */
+export function fileMediaConfig(
+  fileConfig: FileField | undefined,
+  mimeType: string
+): FileOriginalConfig | undefined {
+  const media = mimeType.split('/')[0];
+  return media === 'image' || media === 'audio' || media === 'video'
+    ? fileConfig?.[media]
+    : undefined;
+}
+
+/**
+ * Gives a file name the extension of the type its content is stored in: `clips/intro.mov` becomes `clips/intro.mp4`.
+ *
+ * @param {string} fileName - The name of the file, with its directories.
+ * @param {string} extension - The extension, without the dot.
+ * @return {string} The name with the extension, added to a name without one.
+ */
+export function replaceFileExtension(
+  fileName: string,
+  extension: string
+): string {
+  const directory = fileName.slice(0, fileName.lastIndexOf('/') + 1);
+  const base = fileName.slice(directory.length);
+  const dot = base.lastIndexOf('.');
+  // A name starting with its only dot has no extension
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return `${directory}${stem}.${extension}`;
+}
+
+/**
+ * Names the upload kept beside a processed file after that file, with the extension it was uploaded with:
+ * `covers/cat-1f.png` keeps `covers/cat-1f.original.png`.
+ *
+ * @param {string} fileName - The name of the processed file.
+ * @param {string} uploadName - The name the file was uploaded with.
+ * @param {string} [token] - A token making the name unique.
+ * @return {string} The name of the kept upload.
+ */
+export function originalFileName(
+  fileName: string,
+  uploadName: string,
+  token?: string
+): string {
+  const directory = fileName.slice(0, fileName.lastIndexOf('/') + 1);
+  const base = fileName.slice(directory.length);
+  const stem = base.includes('.', 1)
+    ? base.slice(0, base.lastIndexOf('.'))
+    : base;
+  const extension = uploadName.includes('.', 1)
+    ? sanitizeFileSegment(uploadName.slice(uploadName.lastIndexOf('.') + 1))
+    : '';
+
+  return [
+    `${directory}${stem}`,
+    ...(token ? [token] : []),
+    'original',
+    ...(extension ? [extension] : [])
+  ].join('.');
+}
+
+/**
+ * Finds a name for the upload kept beside a processed file that no other file has.
+ *
+ * @param {string} fileName - The name of the processed file.
+ * @param {string} uploadName - The name the file was uploaded with.
+ * @param {Function} taken - Tells whether a name is taken in storage.
+ * @return {Promise<string>} The name of the kept upload.
+ * @throws {FileError} `FILE_STORAGE_ERROR` when no free name is found.
+ */
+export async function freeOriginalFileName(
+  fileName: string,
+  uploadName: string,
+  taken: (name: string) => Promise<boolean>
+): Promise<string> {
+  let name = originalFileName(fileName, uploadName);
+  for (let attempt = 0; await taken(name); attempt++) {
+    if (attempt === 10) {
+      throw new FileError(
+        ErrorCode.FileStorageError,
+        'Unable to generate unique file name'
+      );
+    }
+    name = originalFileName(fileName, uploadName, generateToken('bytes'));
+  }
+  return name;
+}
+
+/** What a file tells about its kept upload: its URL, type, size and checksum. */
+export type OriginalFileInfo = Pick<
+  File,
+  'originalUrl' | 'originalMimeType' | 'originalSizeBytes' | 'originalChecksum'
+>;
+
+/**
+ * Describes the upload kept beside a processed file (`keepOriginal`), read from the processed file itself. Every
+ * value is `null` unless the file field exposes its uploads (`exposeOriginal`), since an upload still has the metadata
+ * its processing removes.
+ *
+ * @param {File} file - The processed file.
+ * @return {OriginalFileInfo} The URL, the MIME type, the size and the checksum of the kept upload, or `null` values
+ * when none is kept or it is not exposed.
+ */
+export function buildOriginalFileInfo(file: File): OriginalFileInfo {
+  const fileConfig = injectModel(file.resourceName ?? '', false)?.config
+    .files?.[file.resourceField ?? ''];
+
+  if (
+    !file.originalFileName ||
+    !fileMediaConfig(fileConfig, file.mimeType)?.exposeOriginal
+  ) {
+    return {
+      originalUrl: null,
+      originalMimeType: null,
+      originalSizeBytes: null,
+      originalChecksum: null
+    };
+  }
+
+  return {
+    originalUrl: buildFileUrl({ ...file, name: file.originalFileName }),
+    originalMimeType: file.originalFileMimeType ?? null,
+    originalSizeBytes: file.originalFileSizeBytes ?? null,
+    originalChecksum: file.originalFileChecksum ?? null
+  };
 }
 
 /**

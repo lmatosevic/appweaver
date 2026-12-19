@@ -5,7 +5,8 @@ The samples of `sample/`, what each one shows and how to run them.
 ## `sample/cms-api`
 
 A reference CMS (Content Management System) API that demonstrates how to build a complete application with Appweaver. It
-includes user authentication, posts with file uploads, role-based authorization, scheduled jobs, custom routes, plugins,
+includes user authentication, posts with file uploads (images resized, a narration and a video transcoded by the
+FFmpeg of the machine, their uploads kept), role-based authorization, scheduled jobs, custom routes, plugins,
 the localized templates of its `templates/` and `locales/` directories (an HTML page, an XML export and an email), and
 the MCP server of `@appweaver/mcp` exposing the posts, comments, categories and tags to AI agents.
 
@@ -162,9 +163,10 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   build, so `npm run format`, `npm run format:check` and `npm run lint` need `npm run build` first. A sample keeps
   only the options of its own beside the preset (the database setup of its e2e config, a test timeout).
 - Each sample also declares every package it needs (`@appweaver/data`, `@appweaver/web` and the driver packages it
-  uses, `@appweaver/sharp` for the image transforms), locked in its own `package-lock.json` (`bun.lock` for the Bun
-  sample) to the published `@appweaver/*` release, so its Docker image builds with a clean install outside the
-  monorepo. The lockfiles are regenerated after every release, or on demand with `npm run samples:lock`.
+  uses, `@appweaver/sharp` for the image transforms, `@appweaver/ffmpeg` in `cms-api` for the audio and the videos),
+  locked in its own `package-lock.json` (`bun.lock` for the Bun sample) to the published `@appweaver/*` release, so
+  its Docker image builds with a clean install outside the monorepo. The lockfiles are regenerated after every
+  release, or on demand with `npm run samples:lock`.
 - `npm run samples:manage -- <operation> [params...] [samples...]` (`tools/manage-samples.js`) runs an operation in
   every sample it applies to, or in the named ones: `regenerate-db` replaces the migrations of each sample with a
   database with a single `init` migration and recreates its database (the Prisma schema is written again from the

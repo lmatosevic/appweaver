@@ -422,6 +422,8 @@ export type Post = {
   pinnedComment?: CommentSingle;
   coverImage?: FileSingle | null;
   galleryImages: Array<FileSingle>;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -468,6 +470,8 @@ export type PostSingle = {
   coverImage?: FileSingle | null;
   galleryImages?: Array<FileSingle>;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostMultiple = {
@@ -506,6 +510,8 @@ export type PostMultiple = {
   commentsCount?: number;
   coverImage?: FileSingle | null;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostCreate = {
@@ -1790,7 +1796,19 @@ export type File = {
   version: number;
   lineageId?: string | null;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
+  processingAttempts: number;
+  originalFileName?: string | null;
+  originalOf?: string | null;
+  originalFileMimeType?: string | null;
+  originalFileSizeBytes?: number | null;
+  originalFileChecksum?: string | null;
   url: string;
+  originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1809,7 +1827,13 @@ export type FileSingle = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
   url: string;
+  originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1826,7 +1850,13 @@ export type FileMultiple = {
   description?: string | null;
   version: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
   url: string;
+  originalUrl?: string | null;
+  originalMimeType?: string | null;
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   updatedAt: Date;
   createdAt: Date;
   createdById?: number | null;
@@ -1842,6 +1872,8 @@ export type FileCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileUpdate = {
@@ -1854,6 +1886,8 @@ export type FileUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileReplace = {
@@ -1866,6 +1900,8 @@ export type FileReplace = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileRelationCreate = {
@@ -1878,6 +1914,8 @@ export type FileRelationCreate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileRelationUpdate = {
@@ -1891,6 +1929,8 @@ export type FileRelationUpdate = {
   description?: string | null;
   version?: number;
   supersededAt?: Date | null;
+  processingStatus?: ('pending' | 'processing' | 'ready' | 'failed') | null;
+  processingError?: string | null;
 };
 
 export type FileQuery = QueryFilter<File>;
@@ -1943,6 +1983,8 @@ export type PostPublicSingle = {
   coverImage?: FileSingle | null;
   galleryImages?: Array<FileSingle>;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostPublicMultiple = {
@@ -1977,6 +2019,8 @@ export type PostPublicMultiple = {
   commentsCount?: number;
   coverImage?: FileSingle | null;
   galleryImagesCount?: number;
+  narration?: FileSingle | null;
+  video?: FileSingle | null;
 };
 
 export type PostPublicCreate = {};

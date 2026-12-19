@@ -74,6 +74,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      # The binaries the tests of @appweaver/ffmpeg transcode with
+      - name: Install FFmpeg
+        run: apt-get update && apt-get install -y --no-install-recommends ffmpeg
       - run: npm test
 
       - name: Upload the reports

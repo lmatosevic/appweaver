@@ -228,6 +228,14 @@ CREATE TABLE [dbo].[File] (
     [version] INT NOT NULL CONSTRAINT [File_version_df] DEFAULT 1,
     [lineageId] NVARCHAR(36),
     [supersededAt] DATETIME2,
+    [processingStatus] NVARCHAR(10),
+    [processingError] NVARCHAR(1023),
+    [processingAttempts] INT NOT NULL CONSTRAINT [File_processingAttempts_df] DEFAULT 0,
+    [originalFileName] NVARCHAR(1023),
+    [originalOf] NVARCHAR(1023),
+    [originalFileMimeType] NVARCHAR(127),
+    [originalFileSizeBytes] INT,
+    [originalFileChecksum] NVARCHAR(127),
     [updatedAt] DATETIME2 NOT NULL,
     [createdAt] DATETIME2 NOT NULL CONSTRAINT [File_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
     [createdById] UNIQUEIDENTIFIER,
@@ -381,6 +389,9 @@ CREATE NONCLUSTERED INDEX [File_resourceName_resourceId_resourceField_idx] ON [d
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [File_lineageId_idx] ON [dbo].[File]([lineageId]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [File_processingStatus_updatedAt_idx] ON [dbo].[File]([processingStatus], [updatedAt]);
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [File_createdById_idx] ON [dbo].[File]([createdById]);

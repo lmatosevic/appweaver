@@ -14,6 +14,7 @@ const packages = [
   'nodemailer',
   'handlebars',
   'sharp',
+  'ffmpeg',
   'skill',
   'twilio',
   'opentelemetry',

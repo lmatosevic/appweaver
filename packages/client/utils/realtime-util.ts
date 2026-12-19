@@ -122,7 +122,11 @@ export function schemaToType(schema: JsonSchema): string {
   if ('const' in schema) {
     type = JSON.stringify(schema.const);
   } else if (Array.isArray(schema.enum)) {
-    type = schema.enum.map((v: unknown) => JSON.stringify(v)).join(' | ');
+    // A nullable enum lists `null` among its values, written once below
+    type = schema.enum
+      .filter((v: unknown) => v !== null || schema.nullable !== true)
+      .map((v: unknown) => JSON.stringify(v))
+      .join(' | ');
   } else if (Array.isArray(schema.anyOf) || Array.isArray(schema.oneOf)) {
     type = (schema.anyOf ?? schema.oneOf).map(wrapped).join(' | ');
   } else if (Array.isArray(schema.allOf)) {

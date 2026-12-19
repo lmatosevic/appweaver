@@ -314,6 +314,23 @@ export type JsonWithAggregatesFilterBase<$PrismaModel = never> = {
   _max?: Prisma.NestedJsonFilter<$PrismaModel>
 }
 
+export type EnumFileProcessingStatusNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | null
+  notIn?: $Enums.FileProcessingStatus[] | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+}
+
+export type EnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | null
+  notIn?: $Enums.FileProcessingStatus[] | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
+}
+
 export type NestedIntFilter<$PrismaModel = never> = {
   equals?: number | Prisma.IntFieldRefInput<$PrismaModel>
   in?: number[]
@@ -585,6 +602,23 @@ export type NestedJsonFilterBase<$PrismaModel = never> = {
   array_starts_with?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | null
   array_ends_with?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | null
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
+}
+
+export type NestedEnumFileProcessingStatusNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | null
+  notIn?: $Enums.FileProcessingStatus[] | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+}
+
+export type NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.FileProcessingStatus | Prisma.EnumFileProcessingStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.FileProcessingStatus[] | null
+  notIn?: $Enums.FileProcessingStatus[] | null
+  not?: Prisma.NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaModel> | $Enums.FileProcessingStatus | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
 }
 
 

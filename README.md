@@ -330,6 +330,7 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/opentelemetry` | The OpenTelemetry SDK exporting the traces, metrics and logs over OTLP   |
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |
 | `@appweaver/sharp`         | The `sharp` image processor of the uploads                               |
+| `@appweaver/ffmpeg`        | The `ffmpeg` audio and video processors of the uploads                   |
 
 ### `@appweaver/testing`
 

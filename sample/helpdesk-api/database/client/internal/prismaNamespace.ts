@@ -1901,6 +1901,14 @@ export const FileScalarFieldEnum = {
   version: 'version',
   lineageId: 'lineageId',
   supersededAt: 'supersededAt',
+  processingStatus: 'processingStatus',
+  processingError: 'processingError',
+  processingAttempts: 'processingAttempts',
+  originalFileName: 'originalFileName',
+  originalOf: 'originalOf',
+  originalFileMimeType: 'originalFileMimeType',
+  originalFileSizeBytes: 'originalFileSizeBytes',
+  originalFileChecksum: 'originalFileChecksum',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -2099,7 +2107,12 @@ export const FileOrderByRelevanceFieldEnum = {
   resourceField: 'resourceField',
   resourceName: 'resourceName',
   resourceId: 'resourceId',
-  lineageId: 'lineageId'
+  lineageId: 'lineageId',
+  processingError: 'processingError',
+  originalFileName: 'originalFileName',
+  originalOf: 'originalOf',
+  originalFileMimeType: 'originalFileMimeType',
+  originalFileChecksum: 'originalFileChecksum'
 } as const
 
 export type FileOrderByRelevanceFieldEnum = (typeof FileOrderByRelevanceFieldEnum)[keyof typeof FileOrderByRelevanceFieldEnum]
@@ -2185,6 +2198,13 @@ export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$Prisma
  * Reference to a field of type 'TwoFactorMethodType'
  */
 export type EnumTwoFactorMethodTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TwoFactorMethodType'>
+    
+
+
+/**
+ * Reference to a field of type 'FileProcessingStatus'
+ */
+export type EnumFileProcessingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FileProcessingStatus'>
     
 
 

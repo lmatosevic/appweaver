@@ -25,3 +25,13 @@ export const EntryStatus = {
 } as const
 
 export type EntryStatus = (typeof EntryStatus)[keyof typeof EntryStatus]
+
+
+export const FileProcessingStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  ready: 'ready',
+  failed: 'failed'
+} as const
+
+export type FileProcessingStatus = (typeof FileProcessingStatus)[keyof typeof FileProcessingStatus]

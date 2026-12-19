@@ -1,12 +1,15 @@
 import { Readable } from 'node:stream';
 import {
+  AudioProcessor,
   configOverrides,
   ConfigurationError,
   Database,
   ErrorCode,
+  ImageProcessor,
   RESOURCE_MODEL_TYPE,
   RESOURCE_TYPE,
-  Storage
+  Storage,
+  VideoProcessor
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import {
@@ -15,6 +18,7 @@ import {
   currentAuthUser,
   runAsSystem
 } from '@appweaver/core';
+import { FileProcessingService } from '../../storage/file-processing-service';
 import { FileService } from '../../storage/file-service';
 import { withoutPolicies } from '../../utils/policy-util';
 import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
@@ -286,6 +290,461 @@ describe('file-service', () => {
 
       expect(storage.delete).toHaveBeenCalled();
       expect(client.update).not.toHaveBeenCalled();
+    });
+
+    describe('audio processing', () => {
+      let processor: { supports: jest.Mock; process: jest.Mock };
+
+      const audioConfig = { bitrate: '64k', channels: 1 };
+      const stored = async () => {
+        const chunks: Buffer[] = [];
+        storage.store.mockImplementation(async (name: string, stream: any) => {
+          for await (const chunk of stream) {
+            chunks.push(chunk);
+          }
+          return name;
+        });
+        return () => Buffer.concat(chunks).toString();
+      };
+      const save = (data = Buffer.from('ID3 uploaded audio'), size?: number) =>
+        service.saveBuffer(
+          'voice',
+          { name: 'voice.mp3', mimeType: 'audio/mpeg', data, size },
+          resource,
+          client
+        );
+
+      beforeEach(() => {
+        context.resource.models.set(
+          'User',
+          model({ voice: { mimeType: 'audio/*', audio: audioConfig } }) as any
+        );
+        client.update.mockImplementation(async ({ data }: any) => ({
+          voice: { id: 1, ...data.voice.create }
+        }));
+
+        processor = {
+          supports: jest.fn().mockReturnValue(true),
+          process: jest
+            .fn()
+            .mockImplementation(() =>
+              Readable.from([Buffer.from('transcoded')])
+            )
+        };
+        define(processor, AudioProcessor);
+        service = new FileService();
+      });
+
+      test('stores the audio transcoded by the config of its field', async () => {
+        const content = await stored();
+
+        const file = await save();
+
+        expect(processor.process).toHaveBeenCalledWith(
+          expect.anything(),
+          'audio/mpeg',
+          audioConfig
+        );
+        expect(content()).toBe('transcoded');
+        expect(file).toMatchObject({ mimeType: 'audio/mpeg', sizeBytes: 10 });
+      });
+
+      test('stores the audio of a field without an audio config as uploaded', async () => {
+        context.resource.models.set(
+          'User',
+          model({ voice: { mimeType: 'audio/*' } }) as any
+        );
+        const content = await stored();
+
+        await save();
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(content()).toBe('ID3 uploaded audio');
+      });
+
+      test('stores a type the processor does not transcode as uploaded', async () => {
+        processor.supports.mockReturnValue(false);
+        const content = await stored();
+
+        await save();
+
+        expect(processor.supports).toHaveBeenCalledWith('audio/mpeg');
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(content()).toBe('ID3 uploaded audio');
+      });
+
+      test('stores the audio as uploaded without a processor', async () => {
+        resetContext();
+        context.resource.models.set(
+          'User',
+          model({ voice: { mimeType: 'audio/*', audio: audioConfig } }) as any
+        );
+        define(storage, Storage as any);
+        define({ client: () => dbClient }, Database as any);
+        define({ invalidateCache: jest.fn() }, CacheService);
+        service = new FileService();
+        const content = await stored();
+
+        await save();
+
+        expect(content()).toBe('ID3 uploaded audio');
+      });
+
+      test('fails with the error of the processor', async () => {
+        const error = new Error('Not audio');
+        processor.process.mockImplementation(
+          () =>
+            new Readable({
+              read() {
+                this.destroy(error);
+              }
+            })
+        );
+
+        await expect(save()).rejects.toBe(error);
+        expect(client.update).not.toHaveBeenCalled();
+      });
+
+      test('reports an upload over the size limit the processor fails on as too large', async () => {
+        context.resource.models.set(
+          'User',
+          model({
+            voice: { mimeType: 'audio/*', maxSize: '10 B', audio: audioConfig }
+          }) as any
+        );
+        processor.process.mockImplementation(
+          () =>
+            new Readable({
+              read() {
+                this.destroy(new Error('Not audio'));
+              }
+            })
+        );
+
+        await expect(save(undefined, 100)).rejects.toMatchObject({
+          code: ErrorCode.FileTooLarge,
+          details: { maxSizeBytes: 10 }
+        });
+      });
+    });
+
+    describe('background processing', () => {
+      let processor: { supports: jest.Mock; process: jest.Mock };
+      let processing: { canDefer: jest.Mock; enqueue: jest.Mock };
+
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const setImage = (image: Record<string, any>) =>
+        context.resource.models.set(
+          'User',
+          model({ avatar: { mimeType: 'image/*', image } }) as any
+        );
+      const stored = () => {
+        const chunks: Buffer[] = [];
+        storage.store.mockImplementation(async (name: string, stream: any) => {
+          for await (const chunk of stream) {
+            chunks.push(chunk);
+          }
+          return name;
+        });
+        return () => Buffer.concat(chunks);
+      };
+      const save = () =>
+        service.saveBuffer(
+          'avatar',
+          { name: 'avatar.png', mimeType: 'image/png', data: png },
+          resource,
+          client
+        );
+
+      beforeEach(() => {
+        setImage({ maxWidth: 64, processing: 'background' });
+
+        processor = {
+          supports: jest.fn().mockReturnValue(true),
+          process: jest.fn(() => Readable.from([Buffer.from('resized')]))
+        };
+        define(processor, ImageProcessor);
+        processing = {
+          canDefer: jest.fn().mockReturnValue(true),
+          enqueue: jest.fn().mockResolvedValue(true)
+        };
+        define(processing, FileProcessingService);
+        service = new FileService();
+      });
+
+      afterEach(() => {
+        for (const key of Object.keys(configOverrides)) {
+          delete configOverrides[key];
+        }
+      });
+
+      test('stores the file as uploaded and sends it to the queue', async () => {
+        const content = stored();
+
+        const file = await save();
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(content()).toEqual(png);
+        expect(file).toMatchObject({
+          processingStatus: 'pending',
+          sizeBytes: png.length
+        });
+        expect(processing.enqueue).toHaveBeenCalledWith(file);
+      });
+
+      test('processes the file in its upload without a queue', async () => {
+        processing.canDefer.mockReturnValue(false);
+        const content = stored();
+
+        const file = await save();
+
+        expect(content().toString()).toBe('resized');
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+
+      test('processes the file in its upload without the processing service', async () => {
+        resetContext();
+        setImage({ processing: 'background' });
+        define(storage, Storage as any);
+        define({ client: () => dbClient }, Database as any);
+        define({ invalidateCache: jest.fn() }, CacheService);
+        define(processor, ImageProcessor);
+        service = new FileService();
+        const content = stored();
+
+        const file = await save();
+
+        expect(content().toString()).toBe('resized');
+        expect(file.processingStatus).toBeUndefined();
+      });
+
+      test('follows the config for a field without its own mode', async () => {
+        setImage({ maxWidth: 64 });
+        configOverrides.IMAGE_PROCESSING = 'background';
+
+        await expect(save()).resolves.toMatchObject({
+          processingStatus: 'pending'
+        });
+      });
+
+      test('processes the file of an inline field in its upload, whatever the config', async () => {
+        setImage({ processing: 'inline' });
+        configOverrides.IMAGE_PROCESSING = 'background';
+        const content = stored();
+
+        const file = await save();
+
+        expect(content().toString()).toBe('resized');
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.canDefer).not.toHaveBeenCalled();
+      });
+
+      test('stores a file without a processor as uploaded, with no status', async () => {
+        processor.supports.mockReturnValue(false);
+
+        const file = await save();
+
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+
+      test('sends no file the database rejected', async () => {
+        client.update.mockRejectedValue(new Error('Database down'));
+
+        await expect(save()).rejects.toBeDefined();
+
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('video processing', () => {
+      let processor: {
+        supports: jest.Mock;
+        output: jest.Mock;
+        process: jest.Mock;
+      };
+      let processing: { canDefer: jest.Mock; enqueue: jest.Mock };
+
+      const mov = Buffer.from('\0\0\0\x14ftypqt  uploaded video', 'latin1');
+      const setVideo = (video: Record<string, any>, field = {}) =>
+        context.resource.models.set(
+          'User',
+          model({ intro: { mimeType: 'video/*', video, ...field } }) as any
+        );
+      const stored = () => {
+        const contents: Record<string, string> = {};
+        storage.store.mockImplementation(async (name: string, stream: any) => {
+          const chunks: Buffer[] = [];
+          for await (const chunk of stream) {
+            chunks.push(chunk);
+          }
+          contents[name] = Buffer.concat(chunks).toString('latin1');
+          return name;
+        });
+        return contents;
+      };
+      const save = (name = 'Intro.MOV') =>
+        service.saveBuffer(
+          'intro',
+          { name, mimeType: 'video/quicktime', data: mov },
+          resource,
+          client
+        );
+
+      beforeEach(() => {
+        setVideo({ maxWidth: 1280, processing: 'inline' });
+        client.update.mockImplementation(async ({ data }: any) => ({
+          intro: { id: 1, ...data.intro.create }
+        }));
+
+        processor = {
+          supports: jest.fn().mockReturnValue(true),
+          output: jest
+            .fn()
+            .mockReturnValue({ mimeType: 'video/mp4', extension: 'mp4' }),
+          process: jest.fn(() => Readable.from([Buffer.from('transcoded')]))
+        };
+        define(processor, VideoProcessor);
+        processing = {
+          canDefer: jest.fn().mockReturnValue(true),
+          enqueue: jest.fn().mockResolvedValue(true)
+        };
+        define(processing, FileProcessingService);
+        service = new FileService();
+      });
+
+      test('stores the video transcoded, under the type and the extension of its output', async () => {
+        const contents = stored();
+
+        const file = await save();
+
+        expect(processor.output).toHaveBeenCalledWith('video/quicktime', {
+          maxWidth: 1280,
+          processing: 'inline'
+        });
+        expect(processor.process).toHaveBeenCalledWith(
+          expect.anything(),
+          'video/quicktime',
+          { maxWidth: 1280, processing: 'inline' }
+        );
+        expect(file).toMatchObject({
+          originalName: 'Intro.MOV',
+          mimeType: 'video/mp4',
+          sizeBytes: 10
+        });
+        expect(file.name).toMatch(/\.mp4$/);
+        expect(file.processingStatus).toBeUndefined();
+        expect(contents).toEqual({ [file.name]: 'transcoded' });
+        expect(storage.store).toHaveBeenCalledWith(
+          file.name,
+          expect.anything(),
+          { contentType: 'video/mp4' }
+        );
+      });
+
+      test('gives the name of a pattern the extension of its output', async () => {
+        setVideo(
+          { processing: 'inline' },
+          { namePattern: 'intros/{resourceId}.{extension}' }
+        );
+
+        await expect(save()).resolves.toMatchObject({ name: 'intros/1.mp4' });
+      });
+
+      test('stores a video waiting for its job as uploaded, already named after its output', async () => {
+        setVideo({ maxWidth: 1280 });
+        const contents = stored();
+
+        const file = await save();
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(file).toMatchObject({
+          mimeType: 'video/quicktime',
+          processingStatus: 'pending',
+          sizeBytes: mov.length
+        });
+        expect(file.name).toMatch(/\.mp4$/);
+        expect(contents).toEqual({ [file.name]: mov.toString('latin1') });
+        expect(storage.store).toHaveBeenCalledWith(
+          file.name,
+          expect.anything(),
+          { contentType: 'video/quicktime' }
+        );
+        expect(processing.enqueue).toHaveBeenCalledWith(file);
+      });
+
+      test('transcodes the video in its upload without a queue', async () => {
+        setVideo({ maxWidth: 1280 });
+        processing.canDefer.mockReturnValue(false);
+
+        const file = await save();
+
+        expect(file).toMatchObject({ mimeType: 'video/mp4' });
+        expect(file.processingStatus).toBeUndefined();
+        expect(processing.enqueue).not.toHaveBeenCalled();
+      });
+
+      test('keeps the upload of an inline field under its own type and extension', async () => {
+        setVideo({ processing: 'inline', keepOriginal: true });
+        dbClient.file.create = jest.fn().mockResolvedValue({});
+        const contents = stored();
+        storage.stream = jest.fn(async (name: string) => ({
+          stream: Readable.from([Buffer.from(contents[name], 'latin1')]),
+          size: contents[name].length
+        }));
+
+        const file = await save('intro.mov');
+
+        const original = file.name.replace(/\.mp4$/, '.original.mov');
+        expect(file).toMatchObject({
+          mimeType: 'video/mp4',
+          originalFileName: original
+        });
+        expect(contents).toEqual({
+          [original]: mov.toString('latin1'),
+          [file.name]: 'transcoded'
+        });
+        expect(storage.store).toHaveBeenCalledWith(
+          original,
+          expect.anything(),
+          { contentType: 'video/quicktime' }
+        );
+        expect(dbClient.file.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            name: original,
+            mimeType: 'video/quicktime',
+            originalOf: file.name
+          })
+        });
+      });
+
+      test('stores the video of a field without a video config as uploaded', async () => {
+        context.resource.models.set(
+          'User',
+          model({ intro: { mimeType: 'video/*' } }) as any
+        );
+
+        const file = await save('intro.mov');
+
+        expect(processor.process).not.toHaveBeenCalled();
+        expect(file).toMatchObject({ mimeType: 'video/quicktime' });
+        expect(file.name).toMatch(/\.mov$/);
+      });
+
+      test('rejects the upload for a video config its processor does not take', async () => {
+        processor.output.mockImplementation(() => {
+          throw new ConfigurationError(
+            ErrorCode.ConfigurationInvalid,
+            'Invalid format'
+          );
+        });
+
+        await expect(save()).rejects.toMatchObject({
+          code: ErrorCode.ConfigurationInvalid
+        });
+        expect(storage.store).not.toHaveBeenCalled();
+      });
     });
 
     describe('upload check', () => {
@@ -577,6 +1036,51 @@ describe('file-service', () => {
       });
     });
 
+    test.each(['pending', 'processing', 'failed'] as const)(
+      'does not serve a file whose processing is %s',
+      async (processingStatus) => {
+        dbClient.file.findFirst.mockResolvedValue({
+          ...file,
+          processingStatus
+        });
+
+        await expect(service.stream(file.name)).rejects.toMatchObject({
+          code: ErrorCode.FileNotReady,
+          details: { fileName: file.name, processingStatus }
+        });
+        await expect(service.download(file.name)).rejects.toMatchObject({
+          code: ErrorCode.FileNotReady
+        });
+        expect(storage.stream).not.toHaveBeenCalled();
+      }
+    );
+
+    test('serves a file once it is processed', async () => {
+      dbClient.file.findFirst.mockResolvedValue({
+        ...file,
+        processingStatus: 'ready'
+      });
+
+      await expect(service.stream(file.name)).resolves.toMatchObject({
+        mimeType: 'application/pdf'
+      });
+    });
+
+    test('checks the access before the processing of the file', async () => {
+      context.resource.policies.set('User', {
+        modelName: 'User',
+        files: { avatar: { accessType: 'private' } }
+      } as any);
+      dbClient.file.findFirst.mockResolvedValue({
+        ...file,
+        processingStatus: 'pending'
+      });
+
+      await expect(service.stream(file.name)).rejects.toMatchObject({
+        code: ErrorCode.FileForbidden
+      });
+    });
+
     test('responds to a retained file as to a missing one', async () => {
       dbClient.file.findFirst.mockResolvedValue(null);
 
@@ -599,7 +1103,8 @@ describe('file-service', () => {
         where: {
           resourceName: 'User',
           resourceId: { in: ['1', '2'] },
-          resourceField: { in: ['avatar'] }
+          resourceField: { in: ['avatar'] },
+          originalOf: null
         }
       });
       expect(storage.delete).toHaveBeenCalledWith('a.pdf');
@@ -623,7 +1128,8 @@ describe('file-service', () => {
         where: {
           resourceName: 'User',
           resourceId: { in: ['1'] },
-          resourceField: { in: ['document', 'badge'] }
+          resourceField: { in: ['document', 'badge'] },
+          originalOf: null
         }
       });
     });
@@ -708,6 +1214,11 @@ describe('file-service versions', () => {
     count: jest.fn(
       async ({ where }: Row) => rows.filter((row) => matches(row, where)).length
     ),
+    create: jest.fn(async ({ data }: Row) => {
+      const row = { id: nextId++, version: 1, supersededAt: null, ...data };
+      rows.push(row);
+      return row;
+    }),
     update: jest.fn(async ({ where, data }: Row) => {
       const row = rows.find((candidate) => matches(candidate, where))!;
       return Object.assign(row, data);
@@ -719,7 +1230,7 @@ describe('file-service versions', () => {
       }
       rows = rows.filter((candidate) => candidate !== row);
       // The foreign key of a single field is set to null, like the relation
-      for (const key of ['avatarId', 'documentId']) {
+      for (const key of ['avatarId', 'documentId', 'photoId']) {
         if (owner[key] === row.id) {
           owner[key] = null;
         }
@@ -733,6 +1244,7 @@ describe('file-service versions', () => {
     ...owner,
     avatar: byId(owner.avatarId),
     document: byId(owner.documentId),
+    photo: byId(owner.photoId),
     gallery: owner.gallery.map(byId)
   });
 
@@ -814,7 +1326,13 @@ describe('file-service versions', () => {
     rows = [];
     nextId = 1;
     stored = new Map();
-    owner = { id: 1, avatarId: null, documentId: null, gallery: [] };
+    owner = {
+      id: 1,
+      avatarId: null,
+      documentId: null,
+      photoId: null,
+      gallery: []
+    };
 
     setFiles({
       avatar: { mimeType: 'text/plain' },
@@ -1293,6 +1811,19 @@ describe('file-service versions', () => {
       ).rejects.toMatchObject({ code: ErrorCode.FileForbidden });
     });
 
+    test('lists the versions of a file still being processed', async () => {
+      await save('avatar', 'first');
+      const second = await save('avatar', 'second');
+      byId(second.id)!.processingStatus = 'pending';
+
+      const versions = await service.listVersions(second.name, resource, users);
+
+      expect(versions.map((file) => file.version)).toEqual([2, 1]);
+      await expect(service.stream(second.name)).rejects.toMatchObject({
+        code: ErrorCode.FileNotReady
+      });
+    });
+
     test('fails the lookup of the versions on a database error', async () => {
       await save('avatar', 'first');
       const second = await save('avatar', 'second');
@@ -1469,6 +2000,307 @@ describe('file-service versions', () => {
       await service.deleteFiles({ avatar: second.name }, resource, users);
 
       expect(rows).toHaveLength(1);
+    });
+  });
+
+  describe('kept uploads', () => {
+    let processor: { supports: jest.Mock; process: jest.Mock };
+
+    const image = (options: Row = {}) => ({
+      mimeType: 'image/png',
+      image: { keepOriginal: true, ...options }
+    });
+    const savePhoto = (content: string = 'uploaded', field: string = 'photo') =>
+      service.saveBuffer(
+        field,
+        { name: 'cat.png', mimeType: 'image/png', data: Buffer.from(content) },
+        resource,
+        users
+      );
+    const originalOf = (file: Row) =>
+      rows.find((row) => row.originalOf === file.name);
+
+    beforeEach(() => {
+      setFiles({
+        photo: image(),
+        gallery: { ...image(), array: true, maxCount: 2 }
+      });
+      context.resource.policies.set('User', {
+        modelName: 'User',
+        files: {
+          photo: { accessType: 'public' },
+          gallery: { accessType: 'public' }
+        }
+      } as any);
+
+      processor = {
+        supports: jest.fn((mimeType: string) => mimeType === 'image/png'),
+        process: jest.fn((stream: Readable) =>
+          Readable.from(
+            (async function* () {
+              let text = '';
+              for await (const chunk of stream) {
+                text += chunk;
+              }
+              yield Buffer.from(`processed ${text}`);
+            })()
+          )
+        )
+      };
+      define(processor, ImageProcessor);
+      service = new FileService();
+    });
+
+    test('keeps the upload as a file of its own beside the processed one', async () => {
+      const file = await savePhoto();
+      const original = originalOf(file)!;
+
+      expect(stored.get(file.name)).toBe('processed uploaded');
+      expect(stored.get(original.name)).toBe('uploaded');
+      expect(original.name).toBe(file.name.replace(/\.png$/, '.original.png'));
+      expect(original).toMatchObject({
+        originalName: 'cat.png',
+        mimeType: 'image/png',
+        sizeBytes: 8,
+        resourceName: 'User',
+        resourceField: 'photo',
+        resourceId: '1',
+        originalOf: file.name
+      });
+      expect(original.checksum).toMatch(/^[0-9a-f]{64}$/);
+      // What the file records about its upload, told only by a field exposing it
+      expect(file).toMatchObject({
+        originalFileName: original.name,
+        originalFileMimeType: 'image/png',
+        originalFileSizeBytes: 8,
+        originalFileChecksum: original.checksum,
+        sizeBytes: 18,
+        originalUrl: null,
+        originalMimeType: null,
+        originalSizeBytes: null,
+        originalChecksum: null
+      });
+      expect(owner.photoId).toBe(file.id);
+    });
+
+    test('names a kept upload apart from a file taking its name', async () => {
+      storage.exists.mockImplementation(async (name: string) =>
+        /cat-[^.]+\.original\.png$/.test(name)
+      );
+
+      const file = await savePhoto();
+
+      expect(file.originalFileName).toMatch(/\.[0-9a-f]+\.original\.png$/);
+    });
+
+    test('returns and serves the kept upload of a field exposing it', async () => {
+      setFiles({ photo: image({ exposeOriginal: true }) });
+
+      const file = await savePhoto();
+
+      expect(file.originalUrl).toMatch(
+        /\/files\/public\/cat-.+\.original\.png$/
+      );
+      expect(file).toMatchObject({
+        sizeBytes: 18,
+        originalMimeType: 'image/png',
+        originalSizeBytes: 8,
+        originalChecksum: originalOf(file)!.checksum
+      });
+      await expect(
+        service.stream(file.originalFileName!)
+      ).resolves.toMatchObject({ mimeType: 'image/png' });
+    });
+
+    test('serves the kept upload of a field not exposing it to the application only', async () => {
+      const file = await savePhoto();
+
+      await expect(
+        service.stream(file.originalFileName!)
+      ).rejects.toMatchObject({ code: ErrorCode.FileNotFound });
+      await expect(
+        runAsSystem(() => service.stream(file.originalFileName!))
+      ).resolves.toMatchObject({ mimeType: 'image/png' });
+      await expect(service.stream(file.name)).resolves.toBeDefined();
+    });
+
+    test('does not count the kept uploads as files of the field', async () => {
+      await savePhoto('one', 'gallery');
+      await savePhoto('two', 'gallery');
+
+      expect(rows).toHaveLength(4);
+      await expect(savePhoto('three', 'gallery')).rejects.toMatchObject({
+        code: ErrorCode.FileLimitExceeded
+      });
+    });
+
+    test('keeps the upload of every version of a file', async () => {
+      const first = await savePhoto('first');
+      const second = await savePhoto('second');
+
+      expect(second.version).toBe(2);
+      expect(stored.get(first.originalFileName!)).toBe('first');
+      expect(stored.get(second.originalFileName!)).toBe('second');
+
+      const versions = await service.listVersions(second.name, resource, users);
+      expect(versions.map((file) => file.version)).toEqual([2, 1]);
+
+      await service.deleteVersions(
+        { photo: { name: second.name, version: 1 } },
+        resource,
+        users
+      );
+      expect(stored.has(first.originalFileName!)).toBe(false);
+      expect(stored.has(second.originalFileName!)).toBe(true);
+
+      await service.deleteVersions(
+        { photo: { name: second.name, version: 'latest' } },
+        resource,
+        users
+      );
+      expect(rows).toEqual([]);
+      expect(stored.size).toBe(0);
+    });
+
+    test('deletes the kept upload with a replaced file of a field without versions', async () => {
+      setFiles({ photo: { ...image(), versions: false } });
+      const first = await savePhoto('first');
+
+      const second = await savePhoto('second');
+
+      expect(stored.has(first.name)).toBe(false);
+      expect(stored.has(first.originalFileName!)).toBe(false);
+      expect(rows.map((row) => row.name).sort()).toEqual(
+        [second.name, second.originalFileName].sort()
+      );
+    });
+
+    test('deletes the kept upload with its file', async () => {
+      const file = await savePhoto();
+
+      await service.deleteFile(file.name, 'photo', resource, users);
+
+      expect(rows).toEqual([]);
+      expect(stored.size).toBe(0);
+    });
+
+    test('reports a kept upload that cannot be deleted with its file', async () => {
+      const file = await savePhoto();
+      const remove = storage.delete.getMockImplementation();
+      storage.delete.mockImplementation(async (name: string) =>
+        name === file.originalFileName ? false : remove(name)
+      );
+
+      await expect(
+        service.deleteFile(file.name, 'photo', resource, users)
+      ).resolves.toMatchObject({ name: file.name });
+      expect(stored.has(file.originalFileName!)).toBe(true);
+    });
+
+    test('deletes the kept uploads with the files of a deleted resource', async () => {
+      const file = await savePhoto();
+
+      const deleted = await service.deleteResourcesFiles('User', [1]);
+
+      expect(deleted.map((row) => row.name)).toEqual([file.name]);
+      expect(rows).toEqual([]);
+      expect(stored.size).toBe(0);
+    });
+
+    test('never deletes or replaces a kept upload on its own', async () => {
+      const file = await savePhoto('one', 'gallery');
+      const name = file.originalFileName!;
+
+      await expect(
+        service.deleteFile(name, 'gallery', resource, users)
+      ).rejects.toMatchObject({ code: ErrorCode.FileNotFound });
+      await expect(
+        service.deleteVersions(
+          { gallery: { name, version: 'latest' } },
+          resource,
+          users
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.FileDeleteFailed });
+      await expect(
+        service.saveBuffer(
+          'gallery',
+          { name: 'cat.png', mimeType: 'image/png', data: Buffer.from('two') },
+          resource,
+          users,
+          name
+        )
+      ).rejects.toMatchObject({ code: ErrorCode.FileReplaceTargetInvalid });
+      expect(stored.get(name)).toBe('one');
+    });
+
+    test('keeps nothing of an upload its processor fails on', async () => {
+      processor.process.mockImplementation(
+        () =>
+          new Readable({
+            read() {
+              this.destroy(new Error('Not an image'));
+            }
+          })
+      );
+
+      await expect(savePhoto()).rejects.toThrow('Not an image');
+
+      expect(rows).toEqual([]);
+      expect(stored.size).toBe(0);
+    });
+
+    test('keeps nothing of an upload that cannot be read back from storage', async () => {
+      storage.stream.mockResolvedValue(null);
+
+      await expect(savePhoto()).rejects.toMatchObject({
+        code: ErrorCode.FileStorageError
+      });
+
+      expect(rows).toEqual([]);
+      expect(stored.size).toBe(0);
+    });
+
+    test.each([
+      [
+        'the kept upload',
+        () => files.create.mockRejectedValueOnce(new Error('Database down'))
+      ],
+      [
+        'the file',
+        () => users.update.mockRejectedValueOnce(new Error('Database down'))
+      ]
+    ])('keeps nothing when %s cannot be saved', async (_name, fail) => {
+      fail();
+
+      await expect(savePhoto()).rejects.toBeDefined();
+
+      expect(rows).toEqual([]);
+      expect(stored.size).toBe(0);
+    });
+
+    test('keeps nothing of an upload over the size limit', async () => {
+      setFiles({ photo: { ...image(), maxSize: '4 B' } });
+
+      await expect(savePhoto()).rejects.toMatchObject({
+        code: ErrorCode.FileTooLarge
+      });
+
+      expect(stored.size).toBe(0);
+    });
+
+    test('leaves the upload of a file processed in the background to its job', async () => {
+      setFiles({ photo: image({ processing: 'background' }) });
+      const enqueue = jest.fn().mockResolvedValue(true);
+      define({ canDefer: () => true, enqueue }, FileProcessingService);
+      service = new FileService();
+
+      const file = await savePhoto();
+
+      expect(rows).toHaveLength(1);
+      expect(stored.get(file.name)).toBe('uploaded');
+      expect(file).toMatchObject({ processingStatus: 'pending' });
+      expect(file.originalFileName).toBeUndefined();
+      expect(enqueue).toHaveBeenCalled();
     });
   });
 });

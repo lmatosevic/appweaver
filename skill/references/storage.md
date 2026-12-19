@@ -164,15 +164,17 @@ time are rejected with a `400` error.
 
 ## Configuration
 
-| Key                          | Type       | Default                       | Description                                                                                  |
-| ---------------------------- | ---------- | ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `STORAGE_PATH`               | `string`   | `'./storage'`                 | Root directory where files are stored                                                        |
-| `STORAGE_RESERVED_PATHS`     | `string[]` | `['__keys__']`                | Paths inside the storage root that files cannot use                                          |
-| `STORAGE_NAME_PATTERN`       | `string`   | `'{name}-{hash}.{extension}'` | Template for deriving the stored file name                                                   |
-| `STORAGE_CACHE_TTL`          | duration   | `86400000`                    | Cache TTL for storage responses, milliseconds or a duration string (24h)                     |
-| `STORAGE_FILES_ROUTE_PREFIX` | `string`   | `/files`                      | URL prefix for file access routes.                                                           |
-| `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path |
-| `IMAGE_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`sharp` with `@appweaver/sharp`, otherwise none), `sharp`, `none`, or a module path  |
+| Key                          | Type       | Default                       | Description                                                                                    |
+| ---------------------------- | ---------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `STORAGE_PATH`               | `string`   | `'./storage'`                 | Root directory where files are stored                                                          |
+| `STORAGE_RESERVED_PATHS`     | `string[]` | `['__keys__']`                | Paths inside the storage root that files cannot use                                            |
+| `STORAGE_NAME_PATTERN`       | `string`   | `'{name}-{hash}.{extension}'` | Template for deriving the stored file name                                                     |
+| `STORAGE_CACHE_TTL`          | duration   | `86400000`                    | Cache TTL for storage responses, milliseconds or a duration string (24h)                       |
+| `STORAGE_FILES_ROUTE_PREFIX` | `string`   | `/files`                      | URL prefix for file access routes.                                                             |
+| `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path   |
+| `IMAGE_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`sharp` with `@appweaver/sharp`, otherwise none), `sharp`, `none`, or a module path    |
+| `AUDIO_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none), `ffmpeg`, `none`, or a module path |
+| `VIDEO_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none), `ffmpeg`, `none`, or a module path |
 
 **`appweaver.json` example:**
 
@@ -242,6 +244,167 @@ the package is installed. It processes the JPEG, PNG, WebP, AVIF and TIFF upload
 strips their metadata (EXIF, GPS), and writes them in the format of their MIME type (the first frame of an animated
 WebP), so a file that is not an image of a supported format fails the upload. Without a processor (`IMAGE_PROVIDER=none`, or no `@appweaver/sharp`), the images are stored
 as they are uploaded, and the application warns at startup naming the file fields whose `image` options are not applied.
+
+### Audio processing
+
+The `audio` options of a file field (bitrate, channels, sample rate, loudness, the longest duration, see
+[resources.md](./resources.md#audio-transcoding)) are applied by the `AudioProcessor` contract of `@appweaver/common`,
+`supports(mimeType)` and `process(stream, mimeType, config?)`. Its `ffmpeg` driver (`FfmpegAudioProcessor` of
+`@appweaver/ffmpeg`) is selected when the package is installed:
+
+```bash
+npm install @appweaver/ffmpeg
+```
+
+The package carries no binary: it runs the `ffmpeg` and `ffprobe` of the machine (`apt-get install -y ffmpeg` in a
+Debian or Ubuntu image, `apk add ffmpeg` in Alpine, `brew install ffmpeg` on macOS), found in the `PATH` or at
+`FFMPEG_PATH` and `FFMPEG_PROBE_PATH`. The application fails to start with `CONFIGURATION_INVALID` when one of them
+cannot be run, so set `AUDIO_PROVIDER=none` in an environment without FFmpeg, i.e. `environments.test`.
+
+- Only the uploads of a field with `audio` are transcoded, and only the MP3, M4A, AAC, Ogg (Vorbis and Opus), WebM, WAV
+  and FLAC ones. An image processor, unlike it, processes every image it supports.
+- The audio is written in the format of its MIME type, its first audio stream only, without its tags (unless
+  `keepMetadata`) and its cover image. A recording of a browser (`MediaRecorder`, a WebM without a duration) gets its
+  duration, so it can be seeked.
+- The upload is kept in a temporary file (`FFMPEG_TEMP_DIR`) while it is transcoded, removed whether it is stored or
+  fails. At most `FFMPEG_CONCURRENCY` uploads are transcoded at once, the others waiting, and a run longer than
+  `FFMPEG_TIMEOUT` is stopped.
+- An upload that is not audio of its type, or longer than its `maxDuration`, fails with `FILE_PROCESSING_FAILED` (its
+  `details.reason` is `content` or `duration`), and a run of FFmpeg that fails or times out with
+  `FILE_PROCESSOR_ERROR`. An upload over the `maxSize` of its field still fails with `FILE_TOO_LARGE`. The upload
+  route reports them in the `errors` of its `FILE_UPLOAD_FAILED`, as every error of a file.
+- Without a processor (`AUDIO_PROVIDER=none`, or no `@appweaver/ffmpeg`), the audio is stored as it is uploaded, and
+  the application warns at startup naming the file fields whose `audio` options are not applied.
+
+### Video processing
+
+The `video` options of a file field (format, size, frame rate, bitrate, the longest duration, see
+[resources.md](./resources.md#video-transcoding)) are applied by the `VideoProcessor` contract of `@appweaver/common`:
+`supports(mimeType)`, `output(mimeType, config?)` telling the MIME type and the extension a video is stored with, and
+`process(stream, mimeType, config?)`. Its `ffmpeg` driver (`FfmpegVideoProcessor` of `@appweaver/ffmpeg`) comes with
+the same package and binaries as the audio one, selected by `VIDEO_PROVIDER` (`none` in an environment without FFmpeg).
+
+- Only the uploads of a field with `video` are transcoded: MP4, MOV, M4V, 3GP, WebM, MKV, AVI and MPEG.
+- Every video is stored in the one `format` of the field, `mp4` (H.264 and AAC) by default or `webm` (VP9 and Opus).
+  The stored name gets the extension of the format and the `mimeType` of the file is the one of the format, while
+  `originalName` stays the uploaded name. The FFmpeg of the machine needs the encoders of the format (`libx264` and
+  `aac`, or `libvpx-vp9` and `libopus`), which the packages of Debian, Ubuntu, Alpine and Homebrew have.
+- The video is turned the way it is shown, scaled down to `maxWidth` and `maxHeight` with even numbers, written with
+  8 bit 4:2:0 pixels (an HDR video is not tone mapped), stereo sound and its index first, without its tags (unless
+  `keepMetadata`), subtitles and chapters.
+- **In the background by default** (`VIDEO_PROCESSING=background`), since a video takes about as long to transcode as
+  it plays: see [Background processing](#background-processing). A pending file already has its final name and URL,
+  and keeps the `mimeType` of its upload until it is `ready`.
+- A run longer than `FFMPEG_VIDEO_TIMEOUT` (30 minutes) is stopped, and at most `FFMPEG_CONCURRENCY` videos are
+  transcoded at once in an instance. A video uses every core of the machine while it is transcoded, so run the
+  processing in a worker instance (`STORAGE_PROCESSING_WORKER=false` on the API ones) for more than occasional uploads.
+- An upload that is not a video of its type, or longer than its `maxDuration`, fails with `FILE_PROCESSING_FAILED`
+  (`details.reason` `content` or `duration`), a run of FFmpeg that fails or times out with `FILE_PROCESSOR_ERROR`: in
+  the upload for an inline field, on the `processingError` of the `failed` file in the background.
+- Only one file is stored for a video: no poster image, and no other sizes or adaptive streaming (HLS, DASH).
+- Without a processor (`VIDEO_PROVIDER=none`, or no `@appweaver/ffmpeg`), the videos are stored as they are uploaded,
+  and the application warns at startup naming the file fields whose `video` options are not applied.
+
+### Background processing
+
+By default a file is processed in its upload, whose response waits for it. With `processing: 'background'` the upload
+stores the file as it is uploaded and answers at once, and a job of the `fileProcessing` queue processes it afterwards.
+It needs a queue (`QUEUE_PROVIDER`, the in-memory one or `@appweaver/bullmq`): without one the files are processed in
+their upload, with a warning.
+
+```ts
+const config = {
+  files: {
+    // This field only
+    cover: {
+      mimeType: 'image/*',
+      image: { maxWidth: 1600, processing: 'background' }
+    },
+    voiceNote: {
+      mimeType: 'audio/*',
+      audio: { bitrate: '64k', processing: 'background' }
+    }
+  }
+};
+```
+
+`IMAGE_PROCESSING=background` and `AUDIO_PROCESSING=background` set it for every field without its own `processing`.
+The videos are processed in the background by default (`VIDEO_PROCESSING`), `processing: 'inline'` on the `video` of a
+field transcoding them in the upload.
+
+The `File` of the field tells where its processing is:
+
+| Field                                                       | Description                                                                                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `processingStatus`                                          | `pending` (stored, waiting for its job), `processing`, `ready`, `failed`, or `null` for a file not processed in the background.                                          |
+| `originalUrl`                                               | The URL of the kept upload, for a field with `keepOriginal` and `exposeOriginal` ([Keeping the original](#keeping-the-original)), otherwise `null`.                      |
+| `originalMimeType`, `originalSizeBytes`, `originalChecksum` | The MIME type, the size and the SHA-256 checksum of the kept upload, beside the `mimeType`, `sizeBytes` and `checksum` of the processed file. `null` like `originalUrl`. |
+| `processingError`                                           | The error of the last attempt, kept on a `failed` file.                                                                                                                  |
+
+- **Upload**: the response holds the file with `processingStatus: 'pending'` and the size and checksum of the upload.
+  The type, the `maxSize` and the upload check of the field are still applied in the request, the options of `image`,
+  `audio` and `video` (a `maxDuration`, a file that is not an image) only by the job.
+- **Processing**: the job replaces the content under the same name, so the URL of the file stays the same, sets its
+  `sizeBytes` and `checksum` to those of the processed content, its `mimeType` to the one of its `format` for a video,
+  and its status to `ready`. It emits the
+  `update` resource event of `File` (`events.onResourceEvent('File', 'update', ...)`, and the realtime channels of the
+  model) and invalidates the cache of the owning resource.
+- **Serving**: a file that is `pending`, `processing` or `failed` is not served, as it is not resized, transcoded or
+  stripped of its metadata yet: `GET /files/...`, `FileService.stream` and `download` fail with `FILE_NOT_READY` (409,
+  `details.processingStatus`). A client shows a placeholder until the file is `ready`.
+- **Failures**: a file that is not of its type (`FILE_PROCESSING_FAILED`) is marked `failed` at once, any other failure
+  is tried again `STORAGE_PROCESSING_ATTEMPTS` times, with a growing wait. A `failed` file keeps its uploaded content
+  in storage until it is deleted or uploaded again, and `inject(FileProcessingService).retry(file.id)` sends it to the
+  queue again.
+- **Recovery**: the `fileProcessing` [maintenance job](./modules.md#maintenance-jobs) sends the files left `pending`
+  or `processing` for longer than `STORAGE_PROCESSING_STALE_AFTER` to the queue again every 5 minutes, i.e. after a
+  restart lost the jobs of the in-memory queue. A file whose attempts all ended without an outcome is marked `failed`.
+- **Workers**: every instance processes the files, `STORAGE_PROCESSING_CONCURRENCY` at once. With
+  `STORAGE_PROCESSING_WORKER=false` an instance only sends them, for a worker instance sharing its queue
+  (`@appweaver/bullmq`), database and storage to process: an API instance then needs neither FFmpeg nor the CPU of the
+  processing. The processed content is kept in a temporary file (`STORAGE_PROCESSING_TEMP_DIR`) while it is stored.
+
+### Keeping the original
+
+A processed file replaces its upload. With `keepOriginal: true` on the `image`, `audio` or `video` of a file field, the
+upload is kept as a `File` of its own beside the processed one, to process it again later or for reference:
+
+```ts
+const config = {
+  files: {
+    // Kept, never served
+    cover: {
+      mimeType: 'image/*',
+      image: { maxWidth: 1600, keepOriginal: true }
+    },
+    // Kept, returned as `originalUrl` and served
+    photo: {
+      mimeType: 'image/*',
+      image: { maxWidth: 1600, keepOriginal: true, exposeOriginal: true }
+    }
+  }
+};
+```
+
+- **Storage**: the upload is stored under the name of its file with `.original` before the extension it was uploaded
+  with (`covers/cat-1f.png` keeps `covers/cat-1f.original.png`, `clips/intro-1f.mp4` its `clips/intro-1f.original.mov`),
+  with its own type, size and checksum. Processed in the
+  upload, it is stored first and the file processed from it. In the background, the job keeps it before it replaces
+  the content of the file, and every later attempt reads the kept upload.
+- **Private by default**: a kept upload still has what its processing removes (EXIF and GPS data, tags, a cover
+  image). Its URL answers `FILE_NOT_FOUND` and the file has `originalUrl: null`, while the application reads it with
+  `FileService.stream(name)` in `runAsSystem`. With `exposeOriginal: true` the file returns its `originalUrl`, with the
+  `originalMimeType`, `originalSizeBytes` and `originalChecksum` of the upload (a `clip.mov` of 80 MB behind a
+  `video/mp4` of 12 MB), and the
+  URL is served under the same access rules as the file (`accessType`, `canAccess`).
+- **Lifetime**: a kept upload is deleted with its file (`delete-files`, a replaced file, a pruned version, the deleted
+  resource), is not counted in `maxCount`, is not listed as a version, and cannot be deleted or replaced on its own.
+  Every version of a file keeps its own upload.
+- **Processing again**: `inject(FileProcessingService).reprocess(file.id)` sends a file with a kept upload to the
+  queue again, i.e. after the `image`, `audio` or `video` options of its field changed. The file is `pending`, so not served,
+  until the job replaced its content. It needs a queue, and returns `false` for a file without a kept upload.
+- A field without a processor for a file (no `@appweaver/sharp`, a PDF in the field) keeps nothing: the stored file is
+  the upload.
 
 ### Injecting FileService
 

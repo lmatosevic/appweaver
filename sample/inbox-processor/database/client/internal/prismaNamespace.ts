@@ -1078,6 +1078,14 @@ export const FileScalarFieldEnum = {
   version: 'version',
   lineageId: 'lineageId',
   supersededAt: 'supersededAt',
+  processingStatus: 'processingStatus',
+  processingError: 'processingError',
+  processingAttempts: 'processingAttempts',
+  originalFileName: 'originalFileName',
+  originalOf: 'originalOf',
+  originalFileMimeType: 'originalFileMimeType',
+  originalFileSizeBytes: 'originalFileSizeBytes',
+  originalFileChecksum: 'originalFileChecksum',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt',
   createdById: 'createdById',
@@ -1195,6 +1203,13 @@ export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+/**
+ * Reference to a field of type 'FileProcessingStatus'
+ */
+export type EnumFileProcessingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FileProcessingStatus'>
     
 
 

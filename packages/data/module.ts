@@ -1,10 +1,12 @@
 import {
+  AudioProcessor,
   Database,
   defineModule,
   ImageProcessor,
   SecurityStore,
   Storage,
-  TimeSeries
+  TimeSeries,
+  VideoProcessor
 } from '@appweaver/common';
 import {
   auditAuthConfig,
@@ -24,8 +26,11 @@ import {
   systemConfig
 } from './security/auth-config';
 import { spatialConfig } from './spatial/spatial-config';
+import { audioConfig } from './storage/audio-config';
+import { fileProcessingConfig } from './storage/file-processing-config';
 import { fileVersionsConfig } from './storage/file-versions-config';
 import { imageConfig } from './storage/image-config';
+import { videoConfig } from './storage/video-config';
 import { tenancyConfig } from './tenancy/tenancy-config';
 import { databaseSeriesConfig } from './timeseries/database-series-config';
 import { timescaleConfig } from './timeseries/timescale-config';
@@ -38,6 +43,9 @@ export default defineModule({
     resourceConfig,
     exportConfig,
     imageConfig,
+    audioConfig,
+    videoConfig,
+    fileProcessingConfig,
     fileVersionsConfig,
     passwordConfig,
     apiKeyConfig,
@@ -65,7 +73,9 @@ export default defineModule({
   ],
   contracts: [
     { contract: Database, provider: () => databaseConfig.PROVIDER },
-    { contract: ImageProcessor, provider: () => imageConfig.PROVIDER }
+    { contract: ImageProcessor, provider: () => imageConfig.PROVIDER },
+    { contract: AudioProcessor, provider: () => audioConfig.PROVIDER },
+    { contract: VideoProcessor, provider: () => videoConfig.PROVIDER }
   ],
   providers: [
     {
@@ -93,6 +103,10 @@ export default defineModule({
     }
   ],
   services: [
+    {
+      load: () => import('./storage/file-processing-service'),
+      requires: [Database, Storage]
+    },
     {
       load: () => import('./storage/file-service'),
       requires: [Database, Storage]
