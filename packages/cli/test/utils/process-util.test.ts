@@ -44,6 +44,19 @@ describe('process-util', () => {
   });
 
   describe('runProcess', () => {
+    /** Waits for a process to be gone, answering whether it is. */
+    const waitForExit = async (pid: number) => {
+      for (let i = 0; i < 250; i++) {
+        try {
+          process.kill(pid, 0);
+        } catch {
+          return true;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return false;
+    };
+
     test('resolves with the exit code of a successful command', async () => {
       await expect(
         runProcess('node', ['-e', '"process.exit(0)"'], { quiet: true })
@@ -114,26 +127,47 @@ describe('process-util', () => {
     }, 30000);
 
     test('kills the command itself rather than only its shell on abort', async () => {
-      const marker = path.join(
-        fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-process-')),
-        'still-running'
-      );
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-process-'));
+      const pidFile = path.join(dir, 'pid');
       const controller = new AbortController();
+      let pid: number | undefined;
 
+      // The command tells its PID, then runs far longer than the test waits for it to be gone. Nothing is timed
+      // against the kill, which takes long on a busy machine
       const promise = runProcess(
         'node',
         [
           '-e',
-          `"setTimeout(() => require('fs').writeFileSync(process.argv[1], ''), 600)"`,
-          marker
+          `"require('fs').writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 20000)"`,
+          pidFile
         ],
         { quiet: true, signal: controller.signal }
       );
-      setTimeout(() => controller.abort(), 200);
-      await promise;
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      try {
+        for (let i = 0; i < 500 && !pid; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          pid =
+            (fs.existsSync(pidFile) &&
+              Number(fs.readFileSync(pidFile, 'utf8'))) ||
+            undefined;
+        }
+        expect(pid).toBeDefined();
 
-      expect(fs.existsSync(marker)).toBe(false);
+        controller.abort();
+        await promise;
+
+        expect(await waitForExit(pid!)).toBe(true);
+      } finally {
+        controller.abort();
+        if (pid) {
+          try {
+            process.kill(pid);
+          } catch {
+            // killed by the abort
+          }
+        }
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     }, 30000);
 
     describe('when the abort races the exit of the process', () => {
@@ -156,17 +190,6 @@ describe('process-util', () => {
               'Failed to kill processes'
             )
           );
-
-      const waitForExit = async (pid: number) => {
-        for (let i = 0; i < 100; i++) {
-          try {
-            process.kill(pid, 0);
-          } catch {
-            return;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 20));
-        }
-      };
 
       test('stays quiet when the process is already gone', async () => {
         // As on Windows, where Ctrl+C also stops the child itself
