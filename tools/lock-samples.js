@@ -16,7 +16,7 @@ const { packagesDir, distDir } = require('./constants');
 //   node tools/lock-samples.js
 //   node tools/lock-samples.js 1.7.0 --commit
 
-const samplesDir = 'sample';
+const samplesDir = 'samples';
 const registryUrl = 'https://registry.npmjs.org/';
 const lockedPackages = [
   'core',

@@ -317,7 +317,7 @@ return route. An expired page cancels its payment.
 `cancelPayment` of a payment whose page is still open closes the page at the gateway first (`expireCheckout` of the
 driver), so it cannot be paid afterwards. A page paid in the meantime is applied instead, and the call fails with
 `PAYMENT_INVALID_STATE`: `payment.succeeded` then decides what happens with the money, i.e. a refund for an order
-cancelled meanwhile. The `sample/webshop-api` application of the repository pays its orders this way
+cancelled meanwhile. The `samples/webshop-api` application of the repository pays its orders this way
 (`src/features/payments/order-payments.ts`).
 
 ### Manual capture

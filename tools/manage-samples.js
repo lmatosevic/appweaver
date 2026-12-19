@@ -22,7 +22,7 @@ const { hasLoadDefinition } = require('./load/lib/samples');
 // their own, and the arguments before it are the samples. The operations with
 // `options` take them as options of their command instead, optional.
 
-const samplesDir = 'sample';
+const samplesDir = 'samples';
 
 const operations = {
   'regenerate-db': {

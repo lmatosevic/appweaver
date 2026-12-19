@@ -14,7 +14,7 @@ const { spawnSync } = require('child_process');
 //   node tools/lint.js packages/web/**/*.ts   only the given files, in one run
 
 const packagesDir = 'packages';
-const samplesDir = 'sample';
+const samplesDir = 'samples';
 
 // The heap limit of every run, since the default of Node depends on the
 // memory of the machine and the program of the packages nearly fills the

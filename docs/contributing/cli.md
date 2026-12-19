@@ -129,7 +129,7 @@ weaver generate [options]
 | `--verbose`                   | Verbose output                                     | false                     |
 
 The flags select the outputs; with none it generates all three, the types and the Prisma schema only when
-`@appweaver/data` is enabled, so a core application (`sample/loan-calculator`) gets its config schema from `weaver
+`@appweaver/data` is enabled, so a core application (`samples/loan-calculator`) gets its config schema from `weaver
 generate` or `weaver generate --config-schema`, which never loads `@appweaver/data`. The config schema
 (`appweaver.schema.json`, like `weaver config schema`) holds the config sections the enabled modules list. The generated
 types register every model in the `ResourceRegistry` of `@appweaver/common`, so the factories and `injectService` infer

@@ -222,7 +222,7 @@ POST /api/audit-changes/query
 ```
 
 Only the `AuditService` writes the tables and only the retention deletes the entries, so keep the write routes
-excluded. `sample/cms-api` exposes both models this way.
+excluded. `samples/cms-api` exposes both models this way.
 
 ## Retention
 

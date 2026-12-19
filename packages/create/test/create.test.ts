@@ -48,7 +48,7 @@ describe('scaffoldDependencies', () => {
       ...rootPkg.dependencies,
       ...rootPkg.devDependencies
     };
-    const manifests = ['packages', 'sample'].flatMap((dir) =>
+    const manifests = ['packages', 'samples'].flatMap((dir) =>
       fs
         .readdirSync(path.join(repoRoot, dir))
         .map((name) => path.join(dir, name, 'package.json'))

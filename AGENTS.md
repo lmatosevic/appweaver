@@ -83,7 +83,7 @@ describe('Feature Verification', () => {
   - **Linting**: The project uses **ESLint**. Run `npm run lint` to check for issues and `npm run lint -- --fix` to
     automatically fix what's possible. It runs `tools/lint.js`, which lints the packages and every sample in an
     ESLint process of its own, with a 4 GB heap: typescript-eslint keeps the program of every project it opens, so a
-    single `eslint "{packages,sample}/**/*.ts"` needs over 3 GB and runs out of memory under the default heap of
+    single `eslint "{packages,samples}/**/*.ts"` needs over 3 GB and runs out of memory under the default heap of
     Node. Files given to it are linted in one run, `npm run lint -- packages/web/server/*.ts`.
   - **Circular dependencies**: Run `npm run check:circular` to check the package sources for import cycles with
     madge (`.madgerc`). It skips the type-only and dynamic imports, which never run at load time, so it fails only on
@@ -118,7 +118,7 @@ describe('Feature Verification', () => {
 - **Dependency Management**: Packages are linked locally in `node_modules/@appweaver` after the build. Ensure you run
   `npm run build` after making changes to shared packages if they are used by other packages or the sample application.
 - **Dependency versions**: a version bumped in the root `package.json` is bumped in the same commit in
-  `packages/*/package.json`, `sample/*/package.json` and `scaffoldDependencies` (not the peer ranges), then
+  `packages/*/package.json`, `samples/*/package.json` and `scaffoldDependencies` (not the peer ranges), then
   `npm install` and `npm run samples:lock`, so the published packages, the samples and the scaffolded projects run
   what the monorepo is tested with. A test of `packages/create` checks it.
 
@@ -185,7 +185,7 @@ read the part of a package before changing it. The rules below apply to every ch
 
 ## 5. Samples, load tests and releases
 
-- **Samples** (`sample/*`): what each one showcases, its database and its workflow are in
+- **Samples** (`samples/*`): what each one showcases, its database and its workflow are in
   [docs/contributing/samples.md](./docs/contributing/samples.md). Their e2e configs keep `"maxWorkers": 1`, and each
   e2e file registers `afterAll(resetTestData, 10_000)` after the hook stopping the application. `npm run
 samples:manage -- <operation> [samples...]` runs an operation in every sample (`run generate`, `regenerate-db`,

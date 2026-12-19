@@ -312,7 +312,7 @@ ALTER ROLE db_datareader ADD MEMBER [myapp];
 ALTER ROLE db_datawriter ADD MEMBER [myapp];
 ```
 
-See `sample/vehicle-tracking-api` and its `database/postgres-init.sh`.
+See `samples/vehicle-tracking-api` and its `database/postgres-init.sh`.
 SQLite has no users, so it needs neither URL.
 
 ---
