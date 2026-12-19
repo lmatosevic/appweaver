@@ -84,8 +84,14 @@ export class FileProcessingService implements OnReady {
   /** @internal */
   private _warned = false;
 
-  /** Starts processing the files of the queue, when a file field is processed in the background. */
+  /**
+   * Starts processing the files of the queue, when a file field is processed in the background.
+   *
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` if a processor this instance transcodes with cannot run.
+   */
   public onReady(): void {
+    this.assertProcessorsAvailable();
+
     if (
       this._worker ||
       !fileProcessingConfig.WORKER ||
@@ -317,6 +323,34 @@ export class FileProcessingService implements OnReady {
       })
     );
     return !!file && this.resend(file);
+  }
+
+  /**
+   * Checks the audio and the video processors this instance transcodes with, i.e. the binaries of FFmpeg: in the
+   * upload of a field processed inline, and in the jobs of the background ones unless another instance runs them
+   * (`storage.processing.worker`). An instance only sending its files to the queue needs no binary.
+   *
+   * @internal
+   */
+  private assertProcessorsAvailable(): void {
+    // Without a queue the background fields are processed in their upload
+    const runsJobs = fileProcessingConfig.WORKER || !this.queue();
+    const fields = [...context.resource.models.values()].flatMap((model) =>
+      Object.values(model.config.files ?? {})
+    );
+    const transcodes = (media: 'audio' | 'video', processing: string) =>
+      fields.some(
+        (field) =>
+          field[media] &&
+          (runsJobs || (field[media].processing ?? processing) === 'inline')
+      );
+
+    if (transcodes('audio', audioConfig.PROCESSING)) {
+      this._audioProcessor?.assertAvailable?.();
+    }
+    if (transcodes('video', videoConfig.PROCESSING)) {
+      this._videoProcessor?.assertAvailable?.();
+    }
   }
 
   /**

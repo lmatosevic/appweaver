@@ -249,8 +249,9 @@ as they are uploaded, and the application warns at startup naming the file field
 
 The `audio` options of a file field (bitrate, channels, sample rate, loudness, the longest duration, see
 [resources.md](./resources.md#audio-transcoding)) are applied by the `AudioProcessor` contract of `@appweaver/common`,
-`supports(mimeType)` and `process(stream, mimeType, config?)`. Its `ffmpeg` driver (`FfmpegAudioProcessor` of
-`@appweaver/ffmpeg`) is selected when the package is installed:
+`supports(mimeType)`, `process(stream, mimeType, config?)` and an optional `assertAvailable()` checking at startup
+that it can run. Its `ffmpeg` driver (`FfmpegAudioProcessor` of `@appweaver/ffmpeg`) is selected when the package is
+installed:
 
 ```bash
 npm install @appweaver/ffmpeg
@@ -258,8 +259,10 @@ npm install @appweaver/ffmpeg
 
 The package carries no binary: it runs the `ffmpeg` and `ffprobe` of the machine (`apt-get install -y ffmpeg` in a
 Debian or Ubuntu image, `apk add ffmpeg` in Alpine, `brew install ffmpeg` on macOS), found in the `PATH` or at
-`FFMPEG_PATH` and `FFMPEG_PROBE_PATH`. The application fails to start with `CONFIGURATION_INVALID` when one of them
-cannot be run, so set `AUDIO_PROVIDER=none` in an environment without FFmpeg, i.e. `environments.test`.
+`FFMPEG_PATH` and `FFMPEG_PROBE_PATH`. An application with an `audio` or a `video` file field fails to start with
+`CONFIGURATION_INVALID` when one of them cannot be run, so set `AUDIO_PROVIDER=none` in an environment without FFmpeg,
+i.e. `environments.test`. Only an instance leaving every such field to a worker instance starts without the binaries
+([Background processing](#background-processing)).
 
 - Only the uploads of a field with `audio` are transcoded, and only the MP3, M4A, AAC, Ogg (Vorbis and Opus), WebM, WAV
   and FLAC ones. An image processor, unlike it, processes every image it supports.
@@ -280,8 +283,8 @@ cannot be run, so set `AUDIO_PROVIDER=none` in an environment without FFmpeg, i.
 
 The `video` options of a file field (format, size, frame rate, bitrate, the longest duration, see
 [resources.md](./resources.md#video-transcoding)) are applied by the `VideoProcessor` contract of `@appweaver/common`:
-`supports(mimeType)`, `output(mimeType, config?)` telling the MIME type and the extension a video is stored with, and
-`process(stream, mimeType, config?)`. Its `ffmpeg` driver (`FfmpegVideoProcessor` of `@appweaver/ffmpeg`) comes with
+`supports(mimeType)`, `output(mimeType, config?)` telling the MIME type and the extension a video is stored with,
+`process(stream, mimeType, config?)` and the optional `assertAvailable()`. Its `ffmpeg` driver (`FfmpegVideoProcessor` of `@appweaver/ffmpeg`) comes with
 the same package and binaries as the audio one, selected by `VIDEO_PROVIDER` (`none` in an environment without FFmpeg).
 
 - Only the uploads of a field with `video` are transcoded: MP4, MOV, M4V, 3GP, WebM, MKV, AVI and MPEG.
@@ -362,7 +365,10 @@ The `File` of the field tells where its processing is:
 - **Workers**: every instance processes the files, `STORAGE_PROCESSING_CONCURRENCY` at once. With
   `STORAGE_PROCESSING_WORKER=false` an instance only sends them, for a worker instance sharing its queue
   (`@appweaver/bullmq`), database and storage to process: an API instance then needs neither FFmpeg nor the CPU of the
-  processing. The processed content is kept in a temporary file (`STORAGE_PROCESSING_TEMP_DIR`) while it is stored.
+  processing. It keeps `@appweaver/ffmpeg` and its providers, which tell it the uploads to send, but checks the
+  binaries at its start only for an `audio` or a `video` field it transcodes itself: one processed `inline` (the audio
+  by default, so set `AUDIO_PROCESSING=background`), or any of them without a queue. The processed content is kept in
+  a temporary file (`STORAGE_PROCESSING_TEMP_DIR`) while it is stored.
 
 ### Keeping the original
 

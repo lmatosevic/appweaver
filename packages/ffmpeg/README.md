@@ -36,6 +36,10 @@ apk add ffmpeg              # Alpine
 brew install ffmpeg         # macOS
 ```
 
+An instance transcoding the audio or the videos of a file field fails to start without them. One leaving them all to
+a worker instance (`storage.processing.worker: false`, every such field processed in the background) needs the
+package only, not the binaries.
+
 It transcodes the uploaded audio (MP3, M4A, AAC, Ogg, Opus, WebM, WAV, FLAC) by the `audio` config of their file
 field, in the format they are uploaded in. Without it, the audio is stored as uploaded.
 

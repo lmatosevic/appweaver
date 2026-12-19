@@ -33,8 +33,7 @@ export class FfmpegAudioProcessor extends AudioProcessor {
   /**
    * @throws {ConfigurationError} `CONFIGURATION_INVALID` if `ffmpeg` or `ffprobe` cannot be run.
    */
-  constructor() {
-    super();
+  public assertAvailable(): void {
     assertBinariesAvailable('audio', 'AUDIO_PROVIDER');
   }
 

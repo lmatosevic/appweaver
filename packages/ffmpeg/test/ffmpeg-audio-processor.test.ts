@@ -115,15 +115,18 @@ describe('ffmpeg-audio-processor', () => {
     expect(available || !process.env.CI).toBe(true);
   });
 
-  describe('constructor', () => {
+  describe('assertAvailable', () => {
     afterEach(() => {
       delete configOverrides.FFMPEG_PATH;
     });
 
-    test('fails for a binary that cannot be run', () => {
+    test('fails for a binary that cannot be run, which an instance not transcoding does without', () => {
       configOverrides.FFMPEG_PATH = '/missing/ffmpeg';
 
-      expect(() => new FfmpegAudioProcessor()).toThrow(
+      const processor = new FfmpegAudioProcessor();
+
+      expect(processor.supports('audio/mpeg')).toBe(true);
+      expect(() => processor.assertAvailable()).toThrow(
         expect.objectContaining({
           code: ErrorCode.ConfigurationInvalid,
           message: expect.stringContaining('FFMPEG_PATH')

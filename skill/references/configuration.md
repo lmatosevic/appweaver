@@ -840,7 +840,8 @@ or `IMAGE_PROCESSING`, `AUDIO_PROCESSING` and `VIDEO_PROCESSING`), see [storage.
 ### FFmpeg (FFMPEG\_\*)
 
 The keys of `@appweaver/ffmpeg`, which runs the `ffmpeg` and `ffprobe` binaries installed on the machine or in the
-container image (`apt-get install ffmpeg`). The application fails to start when one of them cannot be run.
+container image (`apt-get install ffmpeg`). An instance transcoding the audio or the videos of a file field fails to
+start when one of them cannot be run, never one leaving them all to a worker instance (`STORAGE_PROCESSING_WORKER`).
 
 | Property               | Type     | Default     | Description                                                                                                        |
 | ---------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------------------ |

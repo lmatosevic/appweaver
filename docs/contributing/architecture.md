@@ -301,7 +301,9 @@ when it has one, its `config.ts` section. The library a driver wraps is a depend
 installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` calls the REST API of Twilio with `fetch`, without
 the Twilio SDK. `@appweaver/ffmpeg` has no dependency either: it runs the `ffmpeg` and `ffprobe` binaries of the
 machine with `execFile` (`utils/ffmpeg-util.ts`), an upload in a temporary file (`transcodeUpload`), a few at once
-(`Limiter`), and fails the startup when a binary cannot be run. Its two processors share those helpers, the arguments
+(`Limiter`). The `assertAvailable` of its processors fails the startup when a binary cannot be run: `FileProcessingService`
+calls it when it is ready, only in an instance transcoding a file field with the processor, so an API instance sending
+its files to a worker needs no binary. Its two processors share those helpers, the arguments
 of each built by `utils/audio-util.ts` and `utils/video-util.ts`, which force the demuxer of the MIME type so the
 format of an upload is never guessed from its content. The video one stores every upload in one format, so
 `VideoProcessor.output` tells `FileService` the MIME type and the extension before the file is named. Its tests of the transcoding run the binaries, so they are skipped on a

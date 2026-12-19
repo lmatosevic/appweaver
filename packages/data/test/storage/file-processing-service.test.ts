@@ -250,6 +250,108 @@ describe('file-processing-service', () => {
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toContain('no queue provider');
     });
+
+    describe('the processors of the instance', () => {
+      let audio: { supports: jest.Mock; assertAvailable: jest.Mock };
+      let video: { supports: jest.Mock; assertAvailable: jest.Mock };
+
+      const start = (fileFields: Record<string, any>) => {
+        setFiles(fileFields);
+        define(audio, AudioProcessor);
+        define(video, VideoProcessor);
+        service = new FileProcessingService();
+        service.onReady();
+      };
+
+      beforeEach(() => {
+        audio = { supports: jest.fn(), assertAvailable: jest.fn() };
+        video = { supports: jest.fn(), assertAvailable: jest.fn() };
+      });
+
+      test('are checked by a worker for every field they transcode', () => {
+        start({ voice: { audio: {} }, intro: { video: {} } });
+
+        expect(audio.assertAvailable).toHaveBeenCalledTimes(1);
+        expect(video.assertAvailable).toHaveBeenCalledTimes(1);
+      });
+
+      test('are not checked without a field of theirs', () => {
+        start({
+          avatar: { image: { processing: 'background' } },
+          document: {}
+        });
+
+        expect(audio.assertAvailable).not.toHaveBeenCalled();
+        expect(video.assertAvailable).not.toHaveBeenCalled();
+      });
+
+      test('are not checked by an instance sending every file of theirs to the queue', () => {
+        configOverrides.STORAGE_PROCESSING_WORKER = false;
+
+        start({
+          voice: { audio: { processing: 'background' } },
+          intro: { video: {} }
+        });
+
+        expect(audio.assertAvailable).not.toHaveBeenCalled();
+        expect(video.assertAvailable).not.toHaveBeenCalled();
+      });
+
+      test('are checked by an instance transcoding a field in its upload', () => {
+        configOverrides.STORAGE_PROCESSING_WORKER = false;
+
+        // The audio is processed inline by default
+        start({
+          voice: { audio: {} },
+          intro: { video: { processing: 'inline' } }
+        });
+
+        expect(audio.assertAvailable).toHaveBeenCalledTimes(1);
+        expect(video.assertAvailable).toHaveBeenCalledTimes(1);
+      });
+
+      test('are checked by the default of their media type', () => {
+        configOverrides.STORAGE_PROCESSING_WORKER = false;
+        configOverrides.AUDIO_PROCESSING = 'background';
+        configOverrides.VIDEO_PROCESSING = 'inline';
+
+        start({ voice: { audio: {} }, intro: { video: {} } });
+
+        expect(audio.assertAvailable).not.toHaveBeenCalled();
+        expect(video.assertAvailable).toHaveBeenCalledTimes(1);
+      });
+
+      test('are checked without a queue, the files being processed in their upload', () => {
+        configOverrides.STORAGE_PROCESSING_WORKER = false;
+        queues.get.mockReturnValue(undefined);
+
+        start({ intro: { video: {} } });
+
+        expect(video.assertAvailable).toHaveBeenCalledTimes(1);
+      });
+
+      test('fail the start when they cannot run', () => {
+        video.assertAvailable.mockImplementation(() => {
+          throw new ConfigurationError(
+            ErrorCode.ConfigurationInvalid,
+            'The FFmpeg video processor cannot run'
+          );
+        });
+
+        expect(() => start({ intro: { video: {} } })).toThrow(
+          expect.objectContaining({ code: ErrorCode.ConfigurationInvalid })
+        );
+        expect(queue.addWorker).not.toHaveBeenCalled();
+      });
+
+      test('need no check of their own', () => {
+        setFiles({ voice: { audio: {} }, intro: { video: {} } });
+        define({ supports: jest.fn() }, AudioProcessor);
+        service = new FileProcessingService();
+
+        expect(() => service.onReady()).not.toThrow();
+      });
+    });
   });
 
   describe('hasBackgroundFields', () => {

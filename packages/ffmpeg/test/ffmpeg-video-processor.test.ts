@@ -147,13 +147,13 @@ describe('ffmpeg-video-processor', () => {
     expect(available || !process.env.CI).toBe(true);
   });
 
-  describe('constructor', () => {
+  describe('assertAvailable', () => {
     afterEach(() => {
       jest.restoreAllMocks();
       delete configOverrides.FFMPEG_PROBE_PATH;
     });
 
-    test('fails for a binary that cannot be run', () => {
+    test('fails for a binary that cannot be run, which an instance not transcoding does without', () => {
       configOverrides.FFMPEG_PROBE_PATH = '/missing/ffprobe';
       // The run of ffmpeg is stubbed, so the one of ffprobe is reached without FFmpeg installed
       jest.spyOn(childProcess, 'execFileSync').mockImplementation((binary) => {
@@ -163,7 +163,14 @@ describe('ffmpeg-video-processor', () => {
         return Buffer.alloc(0);
       });
 
-      expect(() => new FfmpegVideoProcessor()).toThrow(
+      const processor = new FfmpegVideoProcessor();
+
+      expect(processor.supports('video/quicktime')).toBe(true);
+      expect(processor.output('video/quicktime')).toEqual({
+        mimeType: 'video/mp4',
+        extension: 'mp4'
+      });
+      expect(() => processor.assertAvailable()).toThrow(
         expect.objectContaining({
           code: ErrorCode.ConfigurationInvalid,
           message: expect.stringMatching(

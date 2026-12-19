@@ -29,4 +29,13 @@ export abstract class AudioProcessor {
     mimeType: string,
     config?: AudioConfig
   ): Readable;
+
+  /**
+   * Checks that the processor can transcode in this instance, i.e. that its binaries run. Called at the start of an
+   * instance transcoding the audio of a file field, never of one leaving it all to a worker instance, which only calls
+   * {@link supports}.
+   *
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` if the processor cannot run.
+   */
+  assertAvailable?(): void;
 }

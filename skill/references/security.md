@@ -1402,8 +1402,9 @@ client ([Forced 2FA](#forced-2fa)). A remembered device is not used on the pages
 - **Bot checks**: a form of a route requiring reCAPTCHA or Turnstile (the login of their `authRoutes`, the password
   reset) renders the widget with the `siteKey` of the check, and its token is verified like the header of the API. A
   form whose check has no site key is left out with a warning: the password form, or the password reset pages.
-- **Rate limits**: `POST /auth/sign-in` and the reset forms have a secure rate limit, failing with `503` while its
-  store fails.
+- **Rate limits**: `POST /auth/sign-in` and `POST /auth/forgot-password` have a secure rate limit, failing with `503`
+  while its store fails. `POST /auth/reset-password` has a plain one, as the API route it stands for: it takes the
+  single-use token of the link, which cannot be guessed.
 - **No enumeration**: a wrong email or password shows the same error, and the reset page answers the same for any
   address.
 - **Audit log**: the page routes are recorded like the auth routes (`auth.sign-in`, `auth.forgot-password`,
