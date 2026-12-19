@@ -8,6 +8,7 @@ import {
 import { inject } from '@appweaver/core';
 import { validateRedirectUrl } from '../access-util';
 import { AccountService } from '../account/account-service';
+import { AuthService } from '../auth-service';
 import {
   authPagesConfig,
   oauth2Config,
@@ -64,7 +65,9 @@ export function authPageRoutes(server: Server): void {
     providers: authPagesConfig.PROVIDERS,
     password: authPagesConfig.PASSWORD_ENABLED,
     complete: async (_, reply, data, result) => {
-      // Exchanged for the tokens of the scope of the user, a user who passed 2FA not challenged again
+      const authUser = await inject(AuthService).findById(result.authUserId);
+      // Exchanged for the tokens of the scope of the user, a user who passed 2FA not challenged again, unless their
+      // email address changed since
       const token = await inject(
         SecurityStore
       ).generateOneTimeToken<OneTimeTokenData>(
@@ -72,6 +75,7 @@ export function authPageRoutes(server: Server): void {
         {
           authUserId: result.authUserId,
           authSource: result.authSource,
+          ...(authUser ? { email: authUser.email } : {}),
           ...(result.twoFactorVerified ? { twoFactorVerified: true } : {}),
           ...(data.codeChallenge ? { codeChallenge: data.codeChallenge } : {})
         },
