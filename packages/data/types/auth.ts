@@ -43,3 +43,11 @@ export type CheckOAuth2UserFn = (
   userInfo: UserInfo,
   authUser: AuthUser | null
 ) => void | string | Error | Promise<void | string | Error>;
+
+/**
+ * The users reading the records of every tenant, with `tenancy.enabled`: the names of the roles granting it, any of
+ * them, or a function deciding for the user of each call, only `true` granting it.
+ */
+export type AllTenantsAccess<T = AuthUser> =
+  | string[]
+  | ((authUser: T) => boolean);

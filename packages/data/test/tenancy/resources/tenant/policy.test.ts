@@ -16,10 +16,24 @@ describe('tenant policy', () => {
     resetContext();
   });
 
+  /** The read restrictions of the call of a user, with the modules the policy was loaded with. */
+  const restrictionsOf = async (
+    policy: any,
+    authUser: object | null,
+    context: object = {}
+  ) => {
+    const { runAs } = await import('@appweaver/core');
+    return runAs(
+      authUser as any,
+      () => policy.readRestrictions(authUser, {}, 'query'),
+      context
+    );
+  };
+
   test('lets a user read the tenant it belongs to', async () => {
     const policy = await loadPolicy(true);
 
-    expect(policy.readRestrictions(user, 1, 'find')).toEqual({ id: 3 });
+    expect(await restrictionsOf(policy, user)).toEqual({ id: 3 });
     expect(policy.checkAccess(user, { id: 3 }, 'find')).toBe(true);
     expect(policy.checkAccess(user, {}, 'query')).toBe(true);
   });
@@ -27,12 +41,27 @@ describe('tenant policy', () => {
   test('shows no tenant without a user or to a user without one', async () => {
     const policy = await loadPolicy(true);
 
-    expect(policy.readRestrictions(null, 1, 'find')).toEqual({
+    expect(await restrictionsOf(policy, null)).toEqual({ id: { in: [] } });
+    expect(await restrictionsOf(policy, { ...user, tenantId: null })).toEqual({
       id: { in: [] }
     });
-    expect(
-      policy.readRestrictions({ ...user, tenantId: null }, {}, 'query')
-    ).toEqual({ id: { in: [] } });
+  });
+
+  test('lets a user reading every tenant read them all, or the one it acts in', async () => {
+    const policy = await loadPolicy(true);
+    const { createModel } = await import('../../../../factory/create-model');
+    const { createAuthService } =
+      await import('../../../../security/create-auth-resources');
+    createModel({ name: 'User' });
+    createAuthService({
+      modelName: 'User',
+      allTenantsAccess: () => true
+    } as any);
+
+    expect(await restrictionsOf(policy, user)).toEqual({});
+    expect(await restrictionsOf(policy, user, { tenantId: 5 })).toEqual({
+      id: 5
+    });
   });
 
   test('leaves the writes to the calls of the application', async () => {

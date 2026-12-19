@@ -8,5 +8,8 @@ export const tenancyConfig = defineConfig('tenancy', {
   ENABLED: Type.Boolean({ default: false }),
   /** Whether a model of the application belongs to a tenant unless it sets `tenant: false`. With `false` only the
    * auth model and the models setting `tenant: true` do. Default: `true`. */
-  SCOPE_BY_DEFAULT: Type.Boolean({ default: true })
+  SCOPE_BY_DEFAULT: Type.Boolean({ default: true }),
+  /** The request header naming the tenant a user reading every tenant (`allTenantsAccess` of `createAuthService`) acts in.
+   * Default: `'X-Tenant-Id'`. */
+  HEADER_NAME: Type.String({ default: 'X-Tenant-Id' })
 });

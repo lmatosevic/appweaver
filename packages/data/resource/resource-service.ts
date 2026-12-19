@@ -92,6 +92,7 @@ import { isTruncatedTextSearch } from '../search/full-text-service';
 import { callModel, currentView, runInView, viewPolicy } from './view-scope';
 import {
   hasTenantAccess,
+  inRecordTenant,
   isTenantScoped,
   tenantRelationAction,
   tenantRestriction,
@@ -1462,25 +1463,28 @@ export abstract class ResourceService<
       return;
     }
     const delegates = (modelKey: string) => delegateOf(client, modelKey);
-    await assertAccessibleRelationTargets(
-      delegates,
-      this._client.name,
-      relationActions,
-      relatedRestrictions,
-      current
-    );
-    await applyRelatedChangePolicies(
-      delegates,
-      this._client.name,
-      relationActions,
-      relatedChangePolicy,
-      current
-    );
-    await applyRelatedCreatePolicies(
-      this._client.name,
-      relationActions,
-      relatedCreateData
-    );
+    // A user reading every tenant writes the relations of a record as a user of its tenant
+    await inRecordTenant(this._client.name, current, async () => {
+      await assertAccessibleRelationTargets(
+        delegates,
+        this._client.name,
+        relationActions,
+        relatedRestrictions,
+        current
+      );
+      await applyRelatedChangePolicies(
+        delegates,
+        this._client.name,
+        relationActions,
+        relatedChangePolicy,
+        current
+      );
+      await applyRelatedCreatePolicies(
+        this._client.name,
+        relationActions,
+        relatedCreateData
+      );
+    });
   }
 
   /** @internal Finds a resource under the restrictions and the access check of an action. */
@@ -1695,7 +1699,7 @@ export abstract class ResourceService<
     const view = viewPolicy(this._client.name)?.checkAccess;
     if (
       arePoliciesSkipped() ||
-      (hasTenantAccess(this._client.name) &&
+      (hasTenantAccess(this._client.name, action) &&
         (await this.checkAccess(action, resource)) &&
         (!view || (await view(currentAuthUser() ?? null, resource, action))))
     ) {

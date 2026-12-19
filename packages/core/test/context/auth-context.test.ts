@@ -1,5 +1,6 @@
 import { AuthSource, AuthType, AuthUser } from '@appweaver/common';
 import {
+  allTenantsAccess,
   arePoliciesSkipped,
   currentApiKey,
   currentAuthSource,
@@ -10,6 +11,7 @@ import {
   runAs,
   runAsSystem,
   runInAuthContext,
+  runInTenant,
   setAuthContext,
   withoutPolicies
 } from '../../context/auth-context';
@@ -37,6 +39,90 @@ describe('auth-context', () => {
       expect(currentTenantId()).toBeNull();
       runAs(null, () => expect(currentTenantId()).toBeNull());
       runAs(user, () => expect(currentTenantId()).toBeNull());
+    });
+
+    test('returns the tenant the call acts in before the tenant of its user', () => {
+      runAs({ ...user, tenantId: 3 }, () => {
+        setAuthContext({ tenantId: 5 });
+        expect(currentTenantId()).toBe(5);
+      });
+      runAs(user, () => expect(currentTenantId()).toBe(7), { tenantId: 7 });
+    });
+  });
+
+  describe('allTenantsAccess', () => {
+    test('asks once per call and keeps the answer', () => {
+      const check = jest.fn(() => true);
+
+      runAs(user, () => {
+        expect(allTenantsAccess()).toBe(false);
+        expect(allTenantsAccess(check)).toBe(true);
+        expect(allTenantsAccess(check)).toBe(true);
+        expect(allTenantsAccess()).toBe(true);
+      });
+
+      expect(check).toHaveBeenCalledTimes(1);
+      expect(check).toHaveBeenCalledWith(user);
+    });
+
+    test('grants the access for true only', () => {
+      for (const answer of [
+        false,
+        undefined,
+        1,
+        'yes',
+        Promise.resolve(true)
+      ]) {
+        runAs(user, () => {
+          expect(allTenantsAccess(() => answer)).toBe(false);
+        });
+      }
+    });
+
+    test('is false without a user and outside of an auth context', () => {
+      const check = jest.fn(() => true);
+
+      expect(allTenantsAccess(check)).toBe(false);
+      runAs(null, () => expect(allTenantsAccess(check)).toBe(false));
+      expect(check).not.toHaveBeenCalled();
+    });
+
+    test('is false while the call acts in a tenant', () => {
+      runAs(user, () => {
+        expect(allTenantsAccess(() => true)).toBe(true);
+        setAuthContext({ tenantId: 5 });
+        expect(allTenantsAccess(() => true)).toBe(false);
+      });
+    });
+
+    test('asks again for another user of the call', () => {
+      runInAuthContext(() => {
+        setAuthContext({ authUser: user });
+        expect(allTenantsAccess(() => false)).toBe(false);
+        setAuthContext({ authUser: { ...user, id: 2 } });
+        expect(allTenantsAccess(() => true)).toBe(true);
+      });
+    });
+  });
+
+  describe('runInTenant', () => {
+    test('runs the function as a user of the tenant', () => {
+      runAs({ ...user, tenantId: 3 }, () => {
+        expect(allTenantsAccess(() => true)).toBe(true);
+
+        runInTenant(5, () => {
+          expect(currentTenantId()).toBe(5);
+          expect(currentAuthUser()?.id).toBe(1);
+          expect(allTenantsAccess(() => true)).toBe(false);
+        });
+
+        expect(currentTenantId()).toBe(3);
+        expect(allTenantsAccess()).toBe(true);
+      });
+    });
+
+    test('runs the function as it is outside of an auth context', () => {
+      expect(runInTenant(5, () => currentTenantId())).toBeNull();
     });
   });
 

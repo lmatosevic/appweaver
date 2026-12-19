@@ -769,6 +769,8 @@ call running under the policies (a request, `runAs`):
 - **Updates and deletes**: only the records of the tenant, and the tenant of a record cannot be changed.
 - **A user without a tenant** (`tenantId` `null`) and an anonymous request see no record of a tenant model and cannot
   create one (`RESOURCE_FORBIDDEN`). Models with `tenant: false` are not affected.
+- **A user reading every tenant** ([`allTenantsAccess`](#users-of-every-tenant)) is the exception: no tenant restricts
+  their reads, updates and deletes.
 - **Calls skipping the policies** (seeders, jobs, `runAsSystem`, `withoutPolicies`) are not restricted: they read
   every tenant and name the tenant of a record themselves. A create of them inside the request of a user still takes
   the tenant of that user, unless it names another.
@@ -777,7 +779,9 @@ The read models of a tenant model include `tenantId`, so the auth user carries i
 `currentTenantId()` of `@appweaver/core`) and `isTenantScoped('Post')` of `@appweaver/data` tells whether a model
 belongs to a tenant. The routes of a tenant model cannot use the `shared` cache scope (`CONFIGURATION_INVALID`), the
 `user` scope is fine. A custom route is not checked: one caching a response of its tenant in the `shared` scope names
-the tenant in its key (`cache: { scope: 'shared', key: () => `report:${currentTenantId()}` }`).
+the tenant in its key (`cache: { scope: 'shared', key: () => `report:${currentTenantId()}` }`), and, with
+[`allTenantsAccess`](#users-of-every-tenant), keeps the response of every tenant apart
+(`hasAllTenantsAccess() ? 'all' : currentTenantId()`).
 
 ### Naming the tenant
 
@@ -815,6 +819,62 @@ A user moved to another tenant reads it from their next request on, with the tok
 Inviting a user into the tenant of the caller is a custom route that, after its own role check, creates the user
 with `withoutPolicies(() => users.create({ email, password }))`: the record takes the tenant of the caller.
 
+### Users of every tenant
+
+The operators and the support staff of the platform read every tenant with `allTenantsAccess` of `createAuthService`: the
+names of the roles granting it (any of them), or a function deciding for the user of each call. Nobody has it by
+default.
+
+```ts
+export default createAuthService({
+  modelName: 'User',
+  allTenantsAccess: ['SuperAdmin']
+});
+
+// Or a function, asked once per request (or `runAs`), inside it: only `true` grants the access
+export default createAuthService({
+  modelName: 'User',
+  allTenantsAccess: (user) =>
+    hasRole(user, 'Support') &&
+    user.email.endsWith('@mycompany.com') &&
+    currentAuthType() === AuthType.Jwt // not with an API key
+});
+```
+
+The function is synchronous, a promise grants nothing, and it reads the request with `currentAuthType()`,
+`currentAuthSource()`, `currentApiKey()` and `currentRequestScope()` (the `ip`) of `@appweaver/core`.
+`hasAllTenantsAccess()` of `@appweaver/data` tells the answer for the current call.
+
+| A user reading every tenant | Without the tenant header                                        | With `X-Tenant-Id: 5`       |
+| --------------------------- | ---------------------------------------------------------------- | --------------------------- |
+| Reads, exports, aggregates  | The records of every tenant                                      | The records of tenant 5     |
+| Creates                     | In their own tenant, `RESOURCE_FORBIDDEN` without one            | In tenant 5                 |
+| Updates and deletes         | Any record, which stays in its tenant                            | The records of tenant 5     |
+| Relations of a write        | Connected and created in the tenant of the written record        | In tenant 5                 |
+| `Tenant` records            | Every tenant, to choose one                                      | Tenant 5                    |
+| Audit entries               | Reads them all; their own belong to their own tenant, or to none | Reads and writes those of 5 |
+| Realtime events             | Of every tenant (a realtime connection acts in no tenant)        | -                           |
+
+**Acting in a tenant** — the `X-Tenant-Id` header (`tenancy.headerName`) of an authenticated request names the tenant
+the request acts in: from there on it is the request of a user of that tenant, so everything of [What is
+enforced](#what-is-enforced) applies, `currentTenantId()` returns it, and the records it creates and the audit entries
+it writes belong to it. Only a user reading every tenant names another tenant than their own, anyone else, an unknown
+tenant or a value that is no id being refused with `AUTH_FORBIDDEN` (403). A public route without authentication
+ignores the header. While acting in a tenant the user is none of its users, so a relation to their own user record is
+refused there, i.e. creating an API key (send no header for it). The response cache of a user keeps the responses of
+each tenant apart.
+
+```bash
+# Every company
+curl -H "Authorization: Bearer $TOKEN" /api/employees
+# As a user of company 5
+curl -H "Authorization: Bearer $TOKEN" -H "X-Tenant-Id: 5" /api/employees
+```
+
+No request moves a record to another tenant, a user reading every tenant included: that stays with the seeders and
+the application's own calls ([Naming the tenant](#naming-the-tenant)). In a job, `runAs(user, fn, { tenantId: 5 })`
+or `runInTenant(5, fn)` of `@appweaver/core` act in a tenant the same way.
+
 ### The Tenant model
 
 `Tenant` has a `name`, a service (`injectService('Tenant')`) and a policy letting a user read only their own tenant
@@ -839,7 +899,8 @@ first. A user assigned by SQL while the application runs keeps reading as before
   skipping the policies.
 - The unique constraints stay global (one email signs in to one tenant). For a value unique per tenant declare
   `unique: [['tenantId', 'slug']]`.
-- The tenant comes only from the signed-in user: no subdomain or header selects it, and a user belongs to one tenant.
+- The tenant comes from the signed-in user, who belongs to one tenant: no subdomain selects it, and the tenant header
+  only for a [user reading every tenant](#users-of-every-tenant).
 - The file and series routes find their record under the same restrictions, so the files and points of a record
   follow its tenant. `FileService` and `TimeSeriesService` called directly check nothing, as before.
 

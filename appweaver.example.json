@@ -378,7 +378,8 @@
     },
     "tenancy": {
       "enabled": false,
-      "scopeByDefault": true
+      "scopeByDefault": true,
+      "headerName": "X-Tenant-Id"
     },
     "memory": {
       "maxSize": "100M",
