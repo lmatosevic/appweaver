@@ -89,6 +89,10 @@ jest.mock('../../security/two-factor', () => ({
   twoFactorRoutes: async () => undefined
 }));
 
+jest.mock('../../security/pages/auth-page-routes', () => ({
+  authPageRoutes: jest.fn()
+}));
+
 jest.mock('../../security/oauth2', () => ({
   extractTestUserInfo: jest.fn(),
   testOAuth2: jest.requireActual('fastify-plugin')(async (server: any) => {
@@ -105,6 +109,7 @@ import { AuthType } from '@appweaver/common';
 import { actInHeaderTenant } from '../../security/acting-tenant';
 import * as oauth2 from '../../security/oauth2';
 import { registerExchangeTokenRoute } from '../../security/auth-routes';
+import { authPageRoutes } from '../../security/pages/auth-page-routes';
 import auth from '../../security/auth';
 import { Server } from '../../types/server';
 import { addMeRoute, createTestServer } from '../fixtures/server-fixture';
@@ -172,6 +177,20 @@ describe('auth', () => {
       configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED = true;
       await startServer();
       expect(registerExchangeTokenRoute).toHaveBeenCalledTimes(1);
+    });
+
+    test('registers the pages and the token exchange only with the pages enabled', async () => {
+      (registerExchangeTokenRoute as jest.Mock).mockClear();
+      await startServer();
+      expect(authPageRoutes).not.toHaveBeenCalled();
+      await server.close();
+
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+      await startServer();
+      expect(registerExchangeTokenRoute).toHaveBeenCalledTimes(1);
+      // In a scope of their own, never the root server
+      expect(authPageRoutes).toHaveBeenCalledTimes(1);
+      expect((authPageRoutes as jest.Mock).mock.calls[0][0]).not.toBe(server);
     });
 
     test('registers the OAuth2 plugins but not the other exports', async () => {

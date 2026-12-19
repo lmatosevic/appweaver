@@ -287,6 +287,13 @@ the resource routes of the application (`RESOURCE_ROUTES_PATTERN`), then the `we
 | `audit/`      | The audit log of the requests (`registerAuditHooks`, `auditRequestScope`) and its `audit` keys, the application exposing the audit models with routes of its own                              |
 | `types/`      | The `Server` and `Router` types, the Fastify extensions and the HTTP auth types                                                                                                               |
 
+The authentication pages (`security/pages/`) are a flow registry: `sign-in-flow.ts` holds the steps every sign-in
+shares (the providers, the password form, the password of an account to link, 2FA), and a flow names only how a
+sign-in ends, `auth-page-routes.ts` with a redirect and a one-time token (`security.pages`), `@appweaver/mcp` with an
+authorization code. `auth-pages.ts` renders a page (`auth/<page>.html` or plain HTML) with its headers, and
+`page-security.ts` binds the forms to the browser. A new page is added to `AuthPage`, to the plain HTML, to the
+scaffolded templates of `web+templates` and to the `auth` translations of `@appweaver/core`.
+
 ## Driver packages
 
 `packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp}` each hold one driver, its `module.ts` manifest and,
@@ -421,6 +428,10 @@ only for the users its access allows, and a destructive one (`update`, `delete`,
 `mcp.destructiveEnabled`. The schemas are published as plain JSON Schema (`utils/schema-util.ts`, the model references
 inlined). A new protocol method goes into `handleMcpMessage`, and `createMcpClient` of `@appweaver/testing` calls the
 server in the tests.
+
+The OAuth 2.1 authorization server of the MCP clients (`web/oauth-routes.ts`, `mcp.oauth2`) holds the protocol only:
+the discovery documents, the client registration, `/authorize` and `/token`. Its users sign in on the authentication
+pages of `@appweaver/web`, where it registers the `mcp` flow (`registerSignInFlow`) issuing the authorization code.
 
 ## `packages/payments`
 
@@ -712,7 +723,7 @@ project, so both apply the same templates. `@appweaver/cli` depends on `@appweav
 | `scaffold/compose-util.ts`          | Adds and removes the Redis service of `docker-compose.yml` with the `yaml` document API                                                                  |
 | `templates/base/`                   | The minimal core application every module is added to                                                                                                    |
 | `templates/modules/<name>/`         | The files of a module, deleted when it is removed                                                                                                        |
-| `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `mcp+templates` hold the account templates and the MCP sign-in pages) |
+| `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `web+templates` hold the account templates and the hosted auth pages) |
 | `templates/translations/en.json`    | The English texts of the scaffolded templates, merged into `locales/en.json` with the mailer                                                             |
 | `templates/module-package/`         | The files of every module package (`common/`), and those of each contract (`storage/`, `mailer/`, `sms/`, `none/`)                                       |
 

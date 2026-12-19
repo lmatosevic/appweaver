@@ -4,6 +4,7 @@ import fastifyAuth from '@fastify/auth';
 import { AuthType, ErrorCode, AuthError } from '@appweaver/common';
 import {
   accountConfig,
+  authPagesConfig,
   basicAuthConfig,
   recaptchaConfig,
   securityConfig,
@@ -15,6 +16,7 @@ import { Server } from '../types/server';
 import { authRoutes, registerExchangeTokenRoute } from './auth-routes';
 import { accountRoutes } from './account';
 import { twoFactorRoutes } from './two-factor';
+import { authPageRoutes } from './pages/auth-page-routes';
 import { recaptcha } from './recaptcha';
 import { turnstile } from './turnstile';
 import { basicAuth, hasBasicAuth } from './basic';
@@ -77,6 +79,13 @@ export default fastifyPlugin((server: Server) => {
     server.register(twoFactorRoutes, {
       prefix: `${accountConfig.ROUTE_PREFIX.replace(/\/$/, '')}/two-factor`
     });
+  }
+
+  if (authPagesConfig.ENABLED) {
+    // The sign-in page redirects with a one-time token, exchanged for the tokens
+    registerExchangeTokenRoute(server);
+    // In a scope of their own, parsing the bodies of their forms
+    server.register(async (scope: Server) => authPageRoutes(scope));
   }
 
   server.decorate('authenticate', (authTypes?: AuthType[]) => {

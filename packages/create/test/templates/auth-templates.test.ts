@@ -20,7 +20,7 @@ const templatesDir = path.join(
   '..',
   'templates',
   'modules',
-  'mcp+templates',
+  'web+templates',
   'templates'
 );
 const translationFile = path.join(
@@ -37,20 +37,27 @@ const pages: [string, object, string[]][] = [
   [
     'sign-in',
     {
-      client: 'Agent',
-      host: 'localhost:3333',
+      message: 'Agent of localhost:3333 asks to act as you.',
       providers: [
         { name: 'google', label: 'Google', url: '/auth/login/google?a=1&b=2' }
-      ]
+      ],
+      action: '/auth/sign-in',
+      state: 's0',
+      captcha: '<div class="cf-turnstile"></div>',
+      forgotPasswordUrl: '/auth/forgot-password'
     },
     [
-      'Agent of localhost:3333 asks to act as you.',
-      'class="button provider-google" href="/auth/login/google?a&#x3D;1&amp;b&#x3D;2">Continue with Google</a>'
+      '<p>Agent of localhost:3333 asks to act as you.</p>',
+      'class="button provider-google" href="/auth/login/google?a&#x3D;1&amp;b&#x3D;2">Continue with Google</a>',
+      '<p class="or">or</p>',
+      'name="state" value="s0"',
+      '<div class="cf-turnstile"></div>',
+      '<a href="/auth/forgot-password">Forgot your password?</a>'
     ]
   ],
   [
     'password',
-    { action: '/oauth/sign-in', state: 's1', error: 'Wrong' },
+    { action: '/auth/sign-in', state: 's1', error: 'Wrong' },
     [
       'Confirm your password',
       'Enter its password to link this sign-in to it.',
@@ -61,7 +68,7 @@ const pages: [string, object, string[]][] = [
   [
     'two-factor',
     {
-      action: '/oauth/sign-in',
+      action: '/auth/sign-in',
       state: 's2',
       hint: 'Enter the code we sent to u***@test.com.',
       methods: [
@@ -77,20 +84,53 @@ const pages: [string, object, string[]][] = [
       'Send a new code'
     ]
   ],
-  ['error', { message: 'Expired' }, ['Sign-in failed', '<p>Expired</p>']]
+  [
+    'forgot-password',
+    {
+      action: '/auth/forgot-password',
+      state: 's3',
+      captcha: '<input type="hidden" name="g-recaptcha-response">'
+    },
+    [
+      'Reset your password',
+      'name="state" value="s3"',
+      'name="email"',
+      '<input type="hidden" name="g-recaptcha-response">'
+    ]
+  ],
+  [
+    'reset-password',
+    { action: '/auth/reset-password', state: 's4', error: 'Too weak' },
+    [
+      'Choose a new password',
+      'name="state" value="s4"',
+      'name="confirmPassword"',
+      'role="alert">Too weak<'
+    ]
+  ],
+  [
+    'message',
+    { title: 'Sign-in failed', error: 'Expired' },
+    ['<title>Sign-in failed</title>', 'role="alert">Expired<']
+  ],
+  [
+    'message',
+    { title: 'Email verification', message: 'Verified' },
+    ['<h1>Email verification</h1>', '<p>Verified</p>']
+  ]
 ];
 
-describe('mcp templates', () => {
+describe('auth templates', () => {
   let localesDir: string;
 
   const render = (
     engine: HandlebarsTemplateEngine,
     page: string,
     data: object
-  ) => engine.render(`mcp/${page}.html`, data);
+  ) => engine.render(`auth/${page}.html`, data);
 
   beforeEach(() => {
-    localesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-mcp-'));
+    localesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-auth-'));
     Object.assign(configOverrides, {
       TEMPLATE_PATH: templatesDir,
       TEMPLATE_CACHE: true,
@@ -127,7 +167,7 @@ describe('mcp templates', () => {
       .readdirSync(inlinedDir, { recursive: true })
       .map((file) => path.join(inlinedDir, String(file)))
       .filter((filePath) => filePath.endsWith('.hbs'));
-    expect(templateFiles).toHaveLength(5);
+    expect(templateFiles).toHaveLength(7);
     for (const filePath of templateFiles) {
       const inlined = inlineTranslations(
         fs.readFileSync(filePath, 'utf8'),

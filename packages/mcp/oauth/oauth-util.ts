@@ -130,30 +130,6 @@ export async function readClientId(
   return { redirectUris: r, issuedAt: t, name: n };
 }
 
-/**
- * Checks a PKCE code verifier against the `S256` challenge of the authorization request (RFC 7636).
- *
- * @param {string} verifier - The code verifier of the token request.
- * @param {string} challenge - The code challenge of the authorization request.
- * @return {boolean} Whether they match.
- */
-export function verifyCodeChallenge(
-  verifier: unknown,
-  challenge: string
-): boolean {
-  if (
-    typeof verifier !== 'string' ||
-    !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)
-  ) {
-    return false;
-  }
-  const expected = Buffer.from(
-    createHash('sha256').update(verifier).digest('base64url')
-  );
-  const actual = Buffer.from(challenge);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
-
 async function sign(payload: string): Promise<string> {
   return createHmac('sha256', await signingKey())
     .update(payload)

@@ -1,0 +1,20 @@
+{{#> layouts/form.html title=(t "auth.signIn.title")}}
+  {{#if message}}<p>{{message}}</p>{{/if}}
+  {{#each providers}}
+    <a class="button outline provider-{{name}}" href="{{url}}">{{t "auth.signIn.continue" provider=label}}</a>
+  {{/each}}
+  {{#if action}}
+    {{#if providers.length}}<div class="divider">{{t "auth.signIn.or"}}</div>{{/if}}
+    <form method="post" action="{{action}}">
+      <input type="hidden" name="state" value="{{state}}" />
+      <label for="username">{{t "auth.signIn.username"}}</label>
+      <input id="username" type="email" name="username" autocomplete="username" required />
+      <label for="password">{{t "auth.signIn.password"}}</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required />
+      {{! The bot checks of the login, when it requires them }}
+      {{{captcha}}}
+      <button>{{t "auth.signIn.submit"}}</button>
+    </form>
+    {{#if forgotPasswordUrl}}<p class="link"><a href="{{forgotPasswordUrl}}">{{t "auth.signIn.forgotPassword"}}</a></p>{{/if}}
+  {{/if}}
+{{/layouts/form.html}}

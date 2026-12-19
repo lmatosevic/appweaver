@@ -29,6 +29,21 @@ export const securityConfig = defineConfig('security', {
   ALLOWED_REDIRECT_HOSTS: Type.Optional(Type.Array(Type.String()))
 });
 
+export const authPagesConfig = defineConfig('security.pages', {
+  /** Serve the pages signing the users in: the sign-in with a password or an OAuth2 provider, the 2FA code, the
+   * password reset and the result of the email verification, each the `auth/<page>.html` template when the
+   * application has one. Default: `false`. */
+  ENABLED: Type.Boolean({ default: false }),
+  /** The OAuth2 providers offered on the sign-in page, by name (`google`, `github`, ...). Default: every enabled
+   * one. */
+  PROVIDERS: Type.Array(Type.String(), { default: [] }),
+  /** Offer the email and password form on the sign-in page, counted with the logins of the API. Default: `true`. */
+  PASSWORD_ENABLED: Type.Boolean({ default: true }),
+  /** The `Content-Security-Policy` header of the pages, `{nonce}` replaced with the nonce of the scripts of the bot
+   * checks. Default: only the styles, images and fonts of the application, and the scripts of the bot checks. */
+  CONTENT_SECURITY_POLICY: Type.Optional(Type.String())
+});
+
 export const accountConfig = defineConfig('security.account', {
   /** Base path for account management routes. Default: `'/auth/account'`. */
   ROUTE_PREFIX: Type.String({ default: '/auth/account' }),
@@ -134,6 +149,9 @@ export const recaptchaConfig = defineConfig('security.recaptcha', {
   ENABLED: Type.Boolean({ default: false }),
   /** Google reCAPTCHA secret key. */
   SECRET: Type.Optional(Type.String()),
+  /** Google reCAPTCHA v3 site key, which the forms of the authentication pages (`security.pages`) get their tokens
+   * with. */
+  SITE_KEY: Type.Optional(Type.String()),
   /** Request the header name for the reCAPTCHA token. Default: `'x-recaptcha-token'`. */
   HEADER_NAME: Type.String({ default: 'x-recaptcha-token' }),
   /** Minimum reCAPTCHA v3 score threshold (0–1). Default: `0.4`. */
@@ -152,6 +170,9 @@ export const turnstileConfig = defineConfig('security.turnstile', {
   ENABLED: Type.Boolean({ default: false }),
   /** Cloudflare Turnstile secret key. */
   SECRET: Type.Optional(Type.String()),
+  /** Cloudflare Turnstile site key, which the forms of the authentication pages (`security.pages`) show the widget
+   * with. */
+  SITE_KEY: Type.Optional(Type.String()),
   /** Request header name for the Turnstile token. Default: `'x-turnstile-token'`. */
   HEADER_NAME: Type.String({ default: 'x-turnstile-token' }),
   /** The authentication routes requiring a Turnstile token (`login`, `refresh`, `changePassword`), each for the

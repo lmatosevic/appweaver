@@ -11,6 +11,21 @@ export { authRouteCaptcha } from './security/auth-routes';
 export * from './security/auth-schema';
 export * from './security/auth-service';
 export * from './security/login-rate-limit';
+export {
+  AuthPage,
+  AuthPageData,
+  AuthPageOptions,
+  requestLocale,
+  sendAuthPage
+} from './security/pages/auth-pages';
+export {
+  registerSignInFlow,
+  registerSignInRoutes,
+  SignInFlow,
+  signInMethods,
+  SignInResult,
+  startSignIn
+} from './security/pages/sign-in-flow';
 export * from './security/two-factor/two-factor-service';
 export * from './security/oauth2/create-oauth2-plugin';
 export * from './security/oauth2/oauth2-service';

@@ -130,13 +130,13 @@ The auth routes are at `security.routePrefix` (`/auth`) and the account routes a
 | `POST` | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
 | `GET`  | `/auth/me`              | JWT                 | Get the current authenticated user's profile.                                                               |
 | `POST` | `/auth/change-password` | Any                 | Change password. Requires current password + new password. Invalidates all tokens. Rate limited: 12/window. |
-| `POST` | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT) for JWT access + refresh tokens. Rate limited: 12/window.                   |
+| `POST` | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT), with its `codeVerifier` when issued for one, for the JWTs. 12/window.      |
 
 The routes taking a password (`/auth/change-password`, `/auth/exchange-token`) have a secure rate limit: while its
 store fails (Redis down), they answer `503` `MEMORY_UNAVAILABLE` instead of letting the requests through, unless
 `rateLimit.secureSkipOnError`. The login is counted by `checkLoginRateLimit` of `@appweaver/web` instead, 12 sign-ins
 of an IP address per minute (`LOGIN_RATE_LIMIT`) in the `Memory` provider, shared by every route signing a user in with
-a password, the password form of the MCP clients included ([mcp.md](./mcp.md#password-sign-in)), so a second way in
+a password, the password form of the [authentication pages](#authentication-pages) included, so a second way in
 never doubles the guesses. It fails the same way while the store fails, and counts nothing without `rateLimit.enabled`
 or for an address of `rateLimit.allowList`. The address is the one of the connection unless `server.trustProxy` names
 the proxies in front of the server (their IPs or CIDR ranges, or a number of hops), whose `X-Forwarded-For` then gives
@@ -151,9 +151,9 @@ A route checking a password on every request, like the HTTP Basic authentication
 a client that knows the password is never limited: `assertLoginAllowed(request)` before checking the password, and
 `countFailedLogin(request)` once it failed.
 
-`/auth/exchange-token` exchanges the one-time tokens of the OAuth2 sign-in and of the 2FA verification, so it is
-registered only with an enabled OAuth2 provider or 2FA, by `registerExchangeTokenRoute` of `@appweaver/web` (once,
-whichever registers it first).
+`/auth/exchange-token` exchanges the one-time tokens of the OAuth2 sign-in, of the 2FA verification and of the
+[authentication pages](#authentication-pages), so it is registered only with an enabled OAuth2 provider, 2FA or
+`security.pages`, by `registerExchangeTokenRoute` of `@appweaver/web` (once, whichever registers it first).
 
 A failed login responds with the same `401` `AUTH_INVALID_CREDENTIALS` error whether the user does not exist, is
 disabled, or gave a wrong password, so the response does not reveal which accounts exist. HTTP Basic authentication
@@ -1092,7 +1092,8 @@ devices trusted; every device of a user is forgotten when the password is change
 reset, a 2FA method is enabled or disabled, the 2FA of the user is reset, or the user is disabled. A password changed
 through the resource routes of the auth model leaves them: call `TrustedDeviceService.forgetAll` in the hook doing it. The
 device is identified by its token alone, never fingerprinted. A remembered device never skips the enrolment of a forced
-user, basic auth still refuses 2FA users, and the MCP sign-in page keeps asking for the code. The user lists and
+user, basic auth still refuses 2FA users, and the [authentication pages](#authentication-pages) keep asking for the
+code. The user lists and
 forgets their devices:
 
 ```
@@ -1162,6 +1163,7 @@ Appweaver integrates Google reCAPTCHA v3 for bot protection on sensitive endpoin
       "recaptcha": {
         "enabled": true,
         "secret": "your-recaptcha-secret-key",
+        "siteKey": "your-recaptcha-site-key",
         "headerName": "x-recaptcha-token",
         "minScore": 0.4
       }
@@ -1247,7 +1249,8 @@ by side.
     "security": {
       "turnstile": {
         "enabled": true,
-        "secret": "your-turnstile-secret-key"
+        "secret": "your-turnstile-secret-key",
+        "siteKey": "your-turnstile-site-key"
       }
     }
   }
@@ -1265,7 +1268,8 @@ createRoutes({ modelName: 'Comment', create: { turnstile: true } });
 
 A rejected token fails with `TURNSTILE_INVALID` (Cloudflare `error-codes` in `details.errorCodes`), and a bad secret
 or unreachable API with `TURNSTILE_UNAVAILABLE`. The password reset routes also verify it while Turnstile is enabled,
-and the auth routes of its `authRoutes` (see [above](#auth-routes-with-a-bot-check)).
+and the auth routes of its `authRoutes` (see [above](#auth-routes-with-a-bot-check)). The `siteKey` of either check is
+needed only by the forms of the [authentication pages](#authentication-pages), which render its widget.
 
 ---
 
@@ -1291,6 +1295,10 @@ described in [mailer.md](./mailer.md#account-emails).
 A token verifies only the address it was sent to: once the user changed their email, it fails with `401`
 `AUTH_INVALID_TOKEN` (`status=error` for the redirect), so a new verification is sent to the new address.
 
+With the [authentication pages](#authentication-pages) the `redirectToUrl` of an `auto` verification is optional:
+without it the link ends on a page of the application telling whether the address was verified. Otherwise, and for a
+`manual` verification, a request without it fails with `400` `AUTH_INVALID_REDIRECT_URL`.
+
 ### Password reset
 
 | Method | Path                                | Auth   | Bot check | Description                                                                           |
@@ -1303,7 +1311,9 @@ The bot check is every enabled one of reCAPTCHA and Turnstile.
 **Reset flow:**
 
 1. User requests reset: `POST /auth/account/send-reset-password { email, redirectToUrl }`
-2. Server generates OTT, emails a link: `{redirectToUrl}?token={ott}`. The response is the same `200` when no enabled
+2. Server generates OTT, emails a link: `{redirectToUrl}?token={ott}`. While the
+   [authentication pages](#authentication-pages) serve the password reset, the `redirectToUrl` is optional, the link
+   then leading to their `/auth/reset-password` page, which does the next steps itself. The response is the same `200` when no enabled
    user with a password has that email, and nothing is sent, so the route does not reveal which addresses have an
    account. Only a redirect URL to a host that is not allowed is rejected (`400`).
 3. User clicks a link, enters a new password
@@ -1312,6 +1322,158 @@ The bot check is every enabled one of reCAPTCHA and Turnstile.
 
 A reset link works only while the password is the one it was sent for: once the password changed, by another reset
 link or `change-password`, every link sent before fails with `401` `AUTH_INVALID_TOKEN`.
+
+---
+
+## Authentication pages
+
+Opt-in with `security.pages.enabled`: the application serves the pages signing its users in, so a web or mobile client
+redirects to them instead of building its own forms, like with a hosted identity provider. The same pages sign in the
+users of the MCP clients ([mcp.md](./mcp.md#oauth-sign-in-of-the-mcp-clients)), which need no `security.pages`.
+
+| Method        | Path                     | Description                                                                              |
+| ------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
+| `GET`         | `/auth/sign-in`          | The sign-in page. Takes `redirectToUrl`, and optionally `codeChallenge` and `locale`.    |
+| `POST`        | `/auth/sign-in`          | The forms: the email and password, the password of an account to link, the 2FA code.     |
+| `GET`         | `/auth/sign-in/callback` | Where an OAuth2 provider of the page sends the user back.                                |
+| `GET`, `POST` | `/auth/forgot-password`  | Asks for the email address and sends the reset link, answering the same for any address. |
+| `GET`, `POST` | `/auth/reset-password`   | Sets a new password with the `token` of the link, which the page keeps out of its HTML.  |
+
+```json
+{
+  "config": {
+    "security": {
+      "pages": {
+        "enabled": true
+      }
+    }
+  }
+}
+```
+
+**Sign-in flow:**
+
+1. The client redirects the browser to `/auth/sign-in?redirectToUrl=<its URL>&codeChallenge=<challenge>`, the
+   challenge being the base64url SHA-256 of a random `codeVerifier` it keeps (RFC 7636). The `redirectToUrl` is checked
+   like the one of the OAuth2 login ([Redirect URL validation](#redirect-url-validation)). `&locale=<locale>` shows
+   the pages in the language of the client rather than of the browser.
+2. The page offers a link per enabled OAuth2 provider (`security.pages.providers` picks them), signing in through
+   `/auth/login/<provider>` like the API, and the email and password form (`security.pages.passwordEnabled`), counted
+   with the logins of the API by `checkLoginRateLimit`. A user of a provider whose email is the one of an existing
+   account confirms its password, and a user with 2FA enters the code, sends a new one or switches the method.
+3. The browser is redirected to `{redirectToUrl}?token={ott}`, and the client exchanges the token with
+   `POST /auth/exchange-token { token, codeVerifier }` for the access and refresh tokens. A token issued for a
+   challenge is exchanged only with its verifier (`401` `AUTH_INVALID_TOKEN` otherwise), so a token read from the URL
+   is of no use to anyone else. A browser client always sends the challenge.
+
+```ts
+// The client: start the sign-in
+const codeVerifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+const codeChallenge = base64url(
+  await crypto.subtle.digest('SHA-256', new TextEncoder().encode(codeVerifier))
+);
+sessionStorage.setItem('codeVerifier', codeVerifier);
+location.href = `${api}/auth/sign-in?${new URLSearchParams({ redirectToUrl: `${location.origin}/signed-in`, codeChallenge })}`;
+
+// The client, on /signed-in: exchange the token
+const { accessToken, refreshToken } = await post(`${api}/auth/exchange-token`, {
+  token: new URLSearchParams(location.search).get('token'),
+  codeVerifier: sessionStorage.getItem('codeVerifier')
+});
+```
+
+The pages keep no session of their own: every sign-in ends with the tokens of the API, refreshed and revoked like
+the ones of `POST /auth/login`. A user forced to enrol 2FA gets the tokens of the `enroll` scope, and enrols with the
+client ([Forced 2FA](#forced-2fa)). A remembered device is not used on the pages, which always ask for the code.
+
+**What protects the pages:**
+
+- **Forms bound to the browser**: each form carries a single-use `state` (10 minutes, `security.oauth2.stateTtl`),
+  valid only with the `HttpOnly`, `SameSite=Lax` cookie of the browser the page was sent to (`__Host-auth-page` on an
+  HTTPS `app.hostname`), and a `POST` another site sends (`Sec-Fetch-Site: cross-site`) is refused. A used, expired or
+  foreign state shows the error page (`400`), and the return from an OAuth2 provider is bound to the same cookie, so
+  a sign-in started in one browser cannot be finished in another (login CSRF).
+- **Headers**: never cached (`Cache-Control: no-store`), never framed (`X-Frame-Options: DENY`,
+  `frame-ancestors 'none'`), `Referrer-Policy: no-referrer`, and a `Content-Security-Policy` allowing only the styles,
+  images and fonts of the application, and the scripts of its bot checks by a nonce.
+  `security.pages.contentSecurityPolicy` replaces it, `{nonce}` being the nonce.
+- **Bot checks**: a form of a route requiring reCAPTCHA or Turnstile (the login of their `authRoutes`, the password
+  reset) renders the widget with the `siteKey` of the check, and its token is verified like the header of the API. A
+  form whose check has no site key is left out with a warning: the password form, or the password reset pages.
+- **Rate limits**: `POST /auth/sign-in` and the reset forms have a secure rate limit, failing with `503` while its
+  store fails.
+- **No enumeration**: a wrong email or password shows the same error, and the reset page answers the same for any
+  address.
+- **Audit log**: the page routes are recorded like the auth routes (`auth.sign-in`, `auth.forgot-password`,
+  `auth.reset-password`), their `password`, `confirmPassword`, `code` and `token` values redacted.
+
+The password reset pages are served with `security.account.resetPasswordEnabled` and a mailer. The sign-in page links
+to them, a reset email sent without a `redirectToUrl` leads to them, and so does the link of a verification email
+sent without one, which ends on a page telling the result.
+
+### Customizing the pages
+
+Each page renders the `auth/<page>.html` template of the template engine when the application has one
+([templates.md](./templates.md#authentication-pages)), otherwise a plain HTML page, in the locale of
+`Accept-Language`. The texts are the `auth.*` translations, defined in English by the framework and overridden by
+`locales/<locale>.json`, the provider names included (`auth.signIn.providers.google`, a provider without one shown by
+its name). A project with the `web` and `templates` modules starts with the six templates and their
+`layouts/page.html` layout.
+
+The pages are localized like every template ([templates.md](./templates.md#localization)): the locale is the
+`locale` query of the page (`/auth/sign-in?redirectToUrl=...&locale=de`), otherwise the first language of
+`Accept-Language`, resolved along the fallbacks (`de-AT`, `de`, then `locale.default`). The templates read it as
+`@locale`, and a whole page can have a variant of its own (`auth/sign-in.de.html.hbs`). A client showing its own
+language picker passes `locale`: every page takes it (`/auth/forgot-password?locale=de` too), a value that is no locale
+tag is ignored, and the links and the `action` of the forms keep it, so every step of a sign-in stays in it. The emails
+the pages send, the 2FA code and the reset link, are in the same locale, and so is the page of the reset link.
+
+| Page              | Data                                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `sign-in`         | `message`, `providers` (`{ name, label, url }`), `error`, and with the password form `action`, `state`, `captcha`, `forgotPasswordUrl` |
+| `password`        | `action`, `state`, `error`                                                                                                             |
+| `two-factor`      | `action`, `state`, `error`, `hint`, `methods` (`{ value, label, selected }`)                                                           |
+| `forgot-password` | `action`, `state`, `captcha`, `error`                                                                                                  |
+| `reset-password`  | `action`, `state`, `captcha`, `error`                                                                                                  |
+| `message`         | `title`, `message` or `error`: an error, a sent reset link, a changed password, a verified email                                       |
+
+A form posts its `state` to its `action`, with `username` and `password` (the sign-in), `password` (an account to
+link), `code`, `method` and `action` of `verify` or `resend` (2FA), `email` (the forgotten password), or `password` and
+`confirmPassword` (the reset). `captcha` is the HTML of the bot checks, written inside the form unescaped (`{{{captcha}}}`); a
+script of a template itself needs a `security.pages.contentSecurityPolicy` allowing it.
+
+### Signing in with the pages from a module
+
+The pages are a flow registry: `registerSignInFlow` of `@appweaver/web` names what happens with a signed-in user, and
+`startSignIn` sends its sign-in page. The MCP authorization server is one flow, the redirect of `security.pages`
+another.
+
+```ts
+import {
+  registerSignInFlow,
+  registerSignInRoutes,
+  startSignIn
+} from '@appweaver/web';
+
+registerSignInFlow<{ device: string }>({
+  name: 'device',
+  password: true,
+  // The user signed in: `authUserId`, `authSource`, `scope`, `twoFactorVerified`
+  complete: (request, reply, data, result) =>
+    reply.redirect(`/devices/${data.device}/linked`),
+  deny: (request, reply, data, reason) =>
+    reply.redirect(`/devices/${data.device}/refused`)
+});
+registerSignInRoutes(server);
+server.get('/devices/:device/link', (request, reply) =>
+  startSignIn(request, reply, 'device', {
+    device: (request.params as { device: string }).device
+  })
+);
+```
+
+`sendAuthPage(reply, page, data, options)` sends a page with the headers above, i.e. a `message` page of a custom
+route, and `createPageClient` of `@appweaver/testing` drives the pages in a test, keeping their cookie.
 
 ---
 
@@ -1330,6 +1492,8 @@ time-limited.
 | `TwoFactorVerification` | `SECURITY_ACCOUNT_TWO_FACTOR_CHALLENGE_TTL` (5min)  | 2FA challenges                                         |
 | `PhoneVerification`     | `SECURITY_ACCOUNT_VERIFY_PHONE_CODE_TTL` (10min)    | Phone verification codes                               |
 | `OAuth2State`           | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | CSRF protection in OAuth2 flow                         |
+| `SignInRequest`         | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | A sign-in of the pages waiting for its OAuth2 provider |
+| `AuthPageForm`          | `SECURITY_OAUTH2_STATE_TTL` (10min)                 | The single-use state of a form of the pages            |
 | `WalletSignIn`          | `BLOCKCHAIN_AUTH_NONCE_TTL` (5min)                  | Nonces of the wallet sign-in (`@appweaver/blockchain`) |
 
 ### Storage
@@ -1469,6 +1633,9 @@ tokens across all devices. The `change-password` endpoint returns new tokens so 
 | `POST /auth/refresh`                              | 12 per window     |
 | `POST /auth/change-password`                      | 12 per window     |
 | `POST /auth/exchange-token`                       | 12 per window     |
+| `POST /auth/sign-in`                              | 12 per window     |
+| `POST /auth/forgot-password`                      | 10 per 15 minutes |
+| `POST /auth/reset-password`                       | 12 per window     |
 | `POST /auth/wallet/challenge`                     | 30 per window     |
 | `POST /auth/wallet/login`                         | 12 per window     |
 | `POST /auth/wallet/link/challenge`                | 30 per window     |

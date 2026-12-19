@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { AuthScope, configOverrides } from '@appweaver/common';
 import {
   checkScopeAccess,
-  validateRedirectUrl
+  validateRedirectUrl,
+  verifyCodeChallenge
 } from '../../security/access-util';
 
 describe('access-util', () => {
@@ -157,6 +159,21 @@ describe('access-util', () => {
       expect(checkScopeAccess('/api/posts', 'unknown' as AuthScope)).toBe(
         false
       );
+    });
+  });
+
+  describe('verifyCodeChallenge', () => {
+    test('checks the S256 challenge of a verifier', () => {
+      const verifier = 'a'.repeat(43);
+      const challenge = createHash('sha256')
+        .update(verifier)
+        .digest('base64url');
+
+      expect(verifyCodeChallenge(verifier, challenge)).toBe(true);
+      expect(verifyCodeChallenge('b'.repeat(43), challenge)).toBe(false);
+      expect(verifyCodeChallenge('short', challenge)).toBe(false);
+      expect(verifyCodeChallenge(undefined, challenge)).toBe(false);
+      expect(verifyCodeChallenge(verifier, 'x')).toBe(false);
     });
   });
 });
