@@ -28,11 +28,13 @@ export type AggregateEmployeeDocument = {
 
 export type EmployeeDocumentAvgAggregateOutputType = {
   id: number | null
+  tenantId: number | null
   fileId: number | null
 }
 
 export type EmployeeDocumentSumAggregateOutputType = {
   id: number | null
+  tenantId: number | null
   fileId: number | null
 }
 
@@ -42,6 +44,7 @@ export type EmployeeDocumentMinAggregateOutputType = {
   category: string | null
   validUntil: Date | null
   employeeId: string | null
+  tenantId: number | null
   fileId: number | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -56,6 +59,7 @@ export type EmployeeDocumentMaxAggregateOutputType = {
   category: string | null
   validUntil: Date | null
   employeeId: string | null
+  tenantId: number | null
   fileId: number | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -70,6 +74,7 @@ export type EmployeeDocumentCountAggregateOutputType = {
   category: number
   validUntil: number
   employeeId: number
+  tenantId: number
   fileId: number
   updatedAt: number
   createdAt: number
@@ -82,11 +87,13 @@ export type EmployeeDocumentCountAggregateOutputType = {
 
 export type EmployeeDocumentAvgAggregateInputType = {
   id?: true
+  tenantId?: true
   fileId?: true
 }
 
 export type EmployeeDocumentSumAggregateInputType = {
   id?: true
+  tenantId?: true
   fileId?: true
 }
 
@@ -96,6 +103,7 @@ export type EmployeeDocumentMinAggregateInputType = {
   category?: true
   validUntil?: true
   employeeId?: true
+  tenantId?: true
   fileId?: true
   updatedAt?: true
   createdAt?: true
@@ -110,6 +118,7 @@ export type EmployeeDocumentMaxAggregateInputType = {
   category?: true
   validUntil?: true
   employeeId?: true
+  tenantId?: true
   fileId?: true
   updatedAt?: true
   createdAt?: true
@@ -124,6 +133,7 @@ export type EmployeeDocumentCountAggregateInputType = {
   category?: true
   validUntil?: true
   employeeId?: true
+  tenantId?: true
   fileId?: true
   updatedAt?: true
   createdAt?: true
@@ -225,6 +235,7 @@ export type EmployeeDocumentGroupByOutputType = {
   category: string
   validUntil: Date | null
   employeeId: string
+  tenantId: number | null
   fileId: number | null
   updatedAt: Date
   createdAt: Date
@@ -262,6 +273,7 @@ export type EmployeeDocumentWhereInput = {
   category?: Prisma.StringFilter<"EmployeeDocument"> | string
   validUntil?: Prisma.DateTimeNullableFilter<"EmployeeDocument"> | Date | string | null
   employeeId?: Prisma.StringFilter<"EmployeeDocument"> | string
+  tenantId?: Prisma.IntNullableFilter<"EmployeeDocument"> | number | null
   fileId?: Prisma.IntNullableFilter<"EmployeeDocument"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"EmployeeDocument"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"EmployeeDocument"> | Date | string
@@ -269,6 +281,7 @@ export type EmployeeDocumentWhereInput = {
   deletedAt?: Prisma.DateTimeNullableFilter<"EmployeeDocument"> | Date | string | null
   deletedById?: Prisma.StringNullableFilter<"EmployeeDocument"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   file?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
@@ -280,6 +293,7 @@ export type EmployeeDocumentOrderByWithRelationInput = {
   category?: Prisma.SortOrder
   validUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   fileId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -287,6 +301,7 @@ export type EmployeeDocumentOrderByWithRelationInput = {
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedById?: Prisma.SortOrderInput | Prisma.SortOrder
   employee?: Prisma.EmployeeOrderByWithRelationInput
+  tenant?: Prisma.TenantOrderByWithRelationInput
   file?: Prisma.FileOrderByWithRelationInput
   createdBy?: Prisma.EmployeeOrderByWithRelationInput
   deletedBy?: Prisma.EmployeeOrderByWithRelationInput
@@ -302,12 +317,14 @@ export type EmployeeDocumentWhereUniqueInput = Prisma.AtLeast<{
   category?: Prisma.StringFilter<"EmployeeDocument"> | string
   validUntil?: Prisma.DateTimeNullableFilter<"EmployeeDocument"> | Date | string | null
   employeeId?: Prisma.StringFilter<"EmployeeDocument"> | string
+  tenantId?: Prisma.IntNullableFilter<"EmployeeDocument"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"EmployeeDocument"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"EmployeeDocument"> | Date | string
   createdById?: Prisma.StringNullableFilter<"EmployeeDocument"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"EmployeeDocument"> | Date | string | null
   deletedById?: Prisma.StringNullableFilter<"EmployeeDocument"> | string | null
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   file?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
@@ -319,6 +336,7 @@ export type EmployeeDocumentOrderByWithAggregationInput = {
   category?: Prisma.SortOrder
   validUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   fileId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -341,6 +359,7 @@ export type EmployeeDocumentScalarWhereWithAggregatesInput = {
   category?: Prisma.StringWithAggregatesFilter<"EmployeeDocument"> | string
   validUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"EmployeeDocument"> | Date | string | null
   employeeId?: Prisma.StringWithAggregatesFilter<"EmployeeDocument"> | string
+  tenantId?: Prisma.IntNullableWithAggregatesFilter<"EmployeeDocument"> | number | null
   fileId?: Prisma.IntNullableWithAggregatesFilter<"EmployeeDocument"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"EmployeeDocument"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"EmployeeDocument"> | Date | string
@@ -357,6 +376,7 @@ export type EmployeeDocumentCreateInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutDocumentsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeeDocumentsInput
   file?: Prisma.FileCreateNestedOneWithoutFileEmployeeDocumentsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedEmployeeDocumentsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedEmployeeDocumentsInput
@@ -368,6 +388,7 @@ export type EmployeeDocumentUncheckedCreateInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -384,6 +405,7 @@ export type EmployeeDocumentUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutDocumentsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeeDocumentsNestedInput
   file?: Prisma.FileUpdateOneWithoutFileEmployeeDocumentsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedEmployeeDocumentsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedEmployeeDocumentsNestedInput
@@ -395,6 +417,7 @@ export type EmployeeDocumentUncheckedUpdateInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -408,6 +431,7 @@ export type EmployeeDocumentCreateManyInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -431,6 +455,7 @@ export type EmployeeDocumentUncheckedUpdateManyInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -445,6 +470,7 @@ export type EmployeeDocumentCountOrderByAggregateInput = {
   category?: Prisma.SortOrder
   validUntil?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   fileId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -455,6 +481,7 @@ export type EmployeeDocumentCountOrderByAggregateInput = {
 
 export type EmployeeDocumentAvgOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   fileId?: Prisma.SortOrder
 }
 
@@ -464,6 +491,7 @@ export type EmployeeDocumentMaxOrderByAggregateInput = {
   category?: Prisma.SortOrder
   validUntil?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   fileId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -478,6 +506,7 @@ export type EmployeeDocumentMinOrderByAggregateInput = {
   category?: Prisma.SortOrder
   validUntil?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   fileId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -488,6 +517,7 @@ export type EmployeeDocumentMinOrderByAggregateInput = {
 
 export type EmployeeDocumentSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   fileId?: Prisma.SortOrder
 }
 
@@ -499,14 +529,6 @@ export type EmployeeDocumentListRelationFilter = {
 
 export type EmployeeDocumentOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
-}
-
-export type NullableIntFieldUpdateOperationsInput = {
-  set?: number | null
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
 }
 
 export type EmployeeDocumentCreateNestedManyWithoutEmployeeInput = {
@@ -677,6 +699,48 @@ export type EmployeeDocumentUncheckedUpdateManyWithoutFileNestedInput = {
   deleteMany?: Prisma.EmployeeDocumentScalarWhereInput | Prisma.EmployeeDocumentScalarWhereInput[]
 }
 
+export type EmployeeDocumentCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.EmployeeDocumentCreateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput> | Prisma.EmployeeDocumentCreateWithoutTenantInput[] | Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput | Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.EmployeeDocumentCreateManyTenantInputEnvelope
+  connect?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+}
+
+export type EmployeeDocumentUncheckedCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.EmployeeDocumentCreateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput> | Prisma.EmployeeDocumentCreateWithoutTenantInput[] | Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput | Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.EmployeeDocumentCreateManyTenantInputEnvelope
+  connect?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+}
+
+export type EmployeeDocumentUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeDocumentCreateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput> | Prisma.EmployeeDocumentCreateWithoutTenantInput[] | Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput | Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.EmployeeDocumentUpsertWithWhereUniqueWithoutTenantInput | Prisma.EmployeeDocumentUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.EmployeeDocumentCreateManyTenantInputEnvelope
+  set?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  disconnect?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  delete?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  connect?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  update?: Prisma.EmployeeDocumentUpdateWithWhereUniqueWithoutTenantInput | Prisma.EmployeeDocumentUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.EmployeeDocumentUpdateManyWithWhereWithoutTenantInput | Prisma.EmployeeDocumentUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.EmployeeDocumentScalarWhereInput | Prisma.EmployeeDocumentScalarWhereInput[]
+}
+
+export type EmployeeDocumentUncheckedUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeDocumentCreateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput> | Prisma.EmployeeDocumentCreateWithoutTenantInput[] | Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput | Prisma.EmployeeDocumentCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.EmployeeDocumentUpsertWithWhereUniqueWithoutTenantInput | Prisma.EmployeeDocumentUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.EmployeeDocumentCreateManyTenantInputEnvelope
+  set?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  disconnect?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  delete?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  connect?: Prisma.EmployeeDocumentWhereUniqueInput | Prisma.EmployeeDocumentWhereUniqueInput[]
+  update?: Prisma.EmployeeDocumentUpdateWithWhereUniqueWithoutTenantInput | Prisma.EmployeeDocumentUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.EmployeeDocumentUpdateManyWithWhereWithoutTenantInput | Prisma.EmployeeDocumentUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.EmployeeDocumentScalarWhereInput | Prisma.EmployeeDocumentScalarWhereInput[]
+}
+
 export type EmployeeDocumentCreateWithoutEmployeeInput = {
   title: string
   category?: string
@@ -684,6 +748,7 @@ export type EmployeeDocumentCreateWithoutEmployeeInput = {
   updatedAt?: Date | string
   createdAt?: Date | string
   deletedAt?: Date | string | null
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeeDocumentsInput
   file?: Prisma.FileCreateNestedOneWithoutFileEmployeeDocumentsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedEmployeeDocumentsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedEmployeeDocumentsInput
@@ -694,6 +759,7 @@ export type EmployeeDocumentUncheckedCreateWithoutEmployeeInput = {
   title: string
   category?: string
   validUntil?: Date | string | null
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -719,6 +785,7 @@ export type EmployeeDocumentCreateWithoutCreatedByInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutDocumentsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeeDocumentsInput
   file?: Prisma.FileCreateNestedOneWithoutFileEmployeeDocumentsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedEmployeeDocumentsInput
 }
@@ -729,6 +796,7 @@ export type EmployeeDocumentUncheckedCreateWithoutCreatedByInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -753,6 +821,7 @@ export type EmployeeDocumentCreateWithoutDeletedByInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutDocumentsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeeDocumentsInput
   file?: Prisma.FileCreateNestedOneWithoutFileEmployeeDocumentsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedEmployeeDocumentsInput
 }
@@ -763,6 +832,7 @@ export type EmployeeDocumentUncheckedCreateWithoutDeletedByInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -804,6 +874,7 @@ export type EmployeeDocumentScalarWhereInput = {
   category?: Prisma.StringFilter<"EmployeeDocument"> | string
   validUntil?: Prisma.DateTimeNullableFilter<"EmployeeDocument"> | Date | string | null
   employeeId?: Prisma.StringFilter<"EmployeeDocument"> | string
+  tenantId?: Prisma.IntNullableFilter<"EmployeeDocument"> | number | null
   fileId?: Prisma.IntNullableFilter<"EmployeeDocument"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"EmployeeDocument"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"EmployeeDocument"> | Date | string
@@ -852,6 +923,7 @@ export type EmployeeDocumentCreateWithoutFileInput = {
   createdAt?: Date | string
   deletedAt?: Date | string | null
   employee: Prisma.EmployeeCreateNestedOneWithoutDocumentsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeeDocumentsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedEmployeeDocumentsInput
   deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedEmployeeDocumentsInput
 }
@@ -862,6 +934,7 @@ export type EmployeeDocumentUncheckedCreateWithoutFileInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -894,10 +967,63 @@ export type EmployeeDocumentUpdateManyWithWhereWithoutFileInput = {
   data: Prisma.XOR<Prisma.EmployeeDocumentUpdateManyMutationInput, Prisma.EmployeeDocumentUncheckedUpdateManyWithoutFileInput>
 }
 
+export type EmployeeDocumentCreateWithoutTenantInput = {
+  title: string
+  category?: string
+  validUntil?: Date | string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  employee: Prisma.EmployeeCreateNestedOneWithoutDocumentsInput
+  file?: Prisma.FileCreateNestedOneWithoutFileEmployeeDocumentsInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedEmployeeDocumentsInput
+  deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedEmployeeDocumentsInput
+}
+
+export type EmployeeDocumentUncheckedCreateWithoutTenantInput = {
+  id?: number
+  title: string
+  category?: string
+  validUntil?: Date | string | null
+  employeeId: string
+  fileId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type EmployeeDocumentCreateOrConnectWithoutTenantInput = {
+  where: Prisma.EmployeeDocumentWhereUniqueInput
+  create: Prisma.XOR<Prisma.EmployeeDocumentCreateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput>
+}
+
+export type EmployeeDocumentCreateManyTenantInputEnvelope = {
+  data: Prisma.EmployeeDocumentCreateManyTenantInput | Prisma.EmployeeDocumentCreateManyTenantInput[]
+}
+
+export type EmployeeDocumentUpsertWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.EmployeeDocumentWhereUniqueInput
+  update: Prisma.XOR<Prisma.EmployeeDocumentUpdateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedUpdateWithoutTenantInput>
+  create: Prisma.XOR<Prisma.EmployeeDocumentCreateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedCreateWithoutTenantInput>
+}
+
+export type EmployeeDocumentUpdateWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.EmployeeDocumentWhereUniqueInput
+  data: Prisma.XOR<Prisma.EmployeeDocumentUpdateWithoutTenantInput, Prisma.EmployeeDocumentUncheckedUpdateWithoutTenantInput>
+}
+
+export type EmployeeDocumentUpdateManyWithWhereWithoutTenantInput = {
+  where: Prisma.EmployeeDocumentScalarWhereInput
+  data: Prisma.XOR<Prisma.EmployeeDocumentUpdateManyMutationInput, Prisma.EmployeeDocumentUncheckedUpdateManyWithoutTenantInput>
+}
+
 export type EmployeeDocumentCreateManyEmployeeInput = {
   title: string
   category?: string
   validUntil?: Date | string | null
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -911,6 +1037,7 @@ export type EmployeeDocumentCreateManyCreatedByInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -923,6 +1050,7 @@ export type EmployeeDocumentCreateManyDeletedByInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   fileId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -937,6 +1065,7 @@ export type EmployeeDocumentUpdateWithoutEmployeeInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeeDocumentsNestedInput
   file?: Prisma.FileUpdateOneWithoutFileEmployeeDocumentsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedEmployeeDocumentsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedEmployeeDocumentsNestedInput
@@ -947,6 +1076,7 @@ export type EmployeeDocumentUncheckedUpdateWithoutEmployeeInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -960,6 +1090,7 @@ export type EmployeeDocumentUncheckedUpdateManyWithoutEmployeeInput = {
   title?: Prisma.StringFieldUpdateOperationsInput | string
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -976,6 +1107,7 @@ export type EmployeeDocumentUpdateWithoutCreatedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutDocumentsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeeDocumentsNestedInput
   file?: Prisma.FileUpdateOneWithoutFileEmployeeDocumentsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedEmployeeDocumentsNestedInput
 }
@@ -986,6 +1118,7 @@ export type EmployeeDocumentUncheckedUpdateWithoutCreatedByInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -999,6 +1132,7 @@ export type EmployeeDocumentUncheckedUpdateManyWithoutCreatedByInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1014,6 +1148,7 @@ export type EmployeeDocumentUpdateWithoutDeletedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutDocumentsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeeDocumentsNestedInput
   file?: Prisma.FileUpdateOneWithoutFileEmployeeDocumentsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedEmployeeDocumentsNestedInput
 }
@@ -1024,6 +1159,7 @@ export type EmployeeDocumentUncheckedUpdateWithoutDeletedByInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1037,6 +1173,7 @@ export type EmployeeDocumentUncheckedUpdateManyWithoutDeletedByInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1049,6 +1186,7 @@ export type EmployeeDocumentCreateManyFileInput = {
   category?: string
   validUntil?: Date | string | null
   employeeId: string
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -1064,6 +1202,7 @@ export type EmployeeDocumentUpdateWithoutFileInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutDocumentsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeeDocumentsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedEmployeeDocumentsNestedInput
   deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedEmployeeDocumentsNestedInput
 }
@@ -1074,6 +1213,7 @@ export type EmployeeDocumentUncheckedUpdateWithoutFileInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1087,6 +1227,61 @@ export type EmployeeDocumentUncheckedUpdateManyWithoutFileInput = {
   category?: Prisma.StringFieldUpdateOperationsInput | string
   validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type EmployeeDocumentCreateManyTenantInput = {
+  title: string
+  category?: string
+  validUntil?: Date | string | null
+  employeeId: string
+  fileId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type EmployeeDocumentUpdateWithoutTenantInput = {
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  category?: Prisma.StringFieldUpdateOperationsInput | string
+  validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  employee?: Prisma.EmployeeUpdateOneRequiredWithoutDocumentsNestedInput
+  file?: Prisma.FileUpdateOneWithoutFileEmployeeDocumentsNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedEmployeeDocumentsNestedInput
+  deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedEmployeeDocumentsNestedInput
+}
+
+export type EmployeeDocumentUncheckedUpdateWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  category?: Prisma.StringFieldUpdateOperationsInput | string
+  validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type EmployeeDocumentUncheckedUpdateManyWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  category?: Prisma.StringFieldUpdateOperationsInput | string
+  validUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  fileId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1102,6 +1297,7 @@ export type EmployeeDocumentSelect<ExtArgs extends runtime.Types.Extensions.Inte
   category?: boolean
   validUntil?: boolean
   employeeId?: boolean
+  tenantId?: boolean
   fileId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -1109,6 +1305,7 @@ export type EmployeeDocumentSelect<ExtArgs extends runtime.Types.Extensions.Inte
   deletedAt?: boolean
   deletedById?: boolean
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  tenant?: boolean | Prisma.EmployeeDocument$tenantArgs<ExtArgs>
   file?: boolean | Prisma.EmployeeDocument$fileArgs<ExtArgs>
   createdBy?: boolean | Prisma.EmployeeDocument$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.EmployeeDocument$deletedByArgs<ExtArgs>
@@ -1122,6 +1319,7 @@ export type EmployeeDocumentSelectScalar = {
   category?: boolean
   validUntil?: boolean
   employeeId?: boolean
+  tenantId?: boolean
   fileId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -1130,9 +1328,10 @@ export type EmployeeDocumentSelectScalar = {
   deletedById?: boolean
 }
 
-export type EmployeeDocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "category" | "validUntil" | "employeeId" | "fileId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["employeeDocument"]>
+export type EmployeeDocumentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "category" | "validUntil" | "employeeId" | "tenantId" | "fileId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["employeeDocument"]>
 export type EmployeeDocumentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  tenant?: boolean | Prisma.EmployeeDocument$tenantArgs<ExtArgs>
   file?: boolean | Prisma.EmployeeDocument$fileArgs<ExtArgs>
   createdBy?: boolean | Prisma.EmployeeDocument$createdByArgs<ExtArgs>
   deletedBy?: boolean | Prisma.EmployeeDocument$deletedByArgs<ExtArgs>
@@ -1145,6 +1344,7 @@ export type $EmployeeDocumentPayload<ExtArgs extends runtime.Types.Extensions.In
      * Related columns
      */
     employee: Prisma.$EmployeePayload<ExtArgs>
+    tenant: Prisma.$TenantPayload<ExtArgs> | null
     /**
      * File columns
      */
@@ -1158,6 +1358,7 @@ export type $EmployeeDocumentPayload<ExtArgs extends runtime.Types.Extensions.In
     category: string
     validUntil: Date | null
     employeeId: string
+    tenantId: number | null
     fileId: number | null
     /**
      * Audit columns
@@ -1508,6 +1709,7 @@ readonly fields: EmployeeDocumentFieldRefs;
 export interface Prisma__EmployeeDocumentClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   employee<T extends Prisma.EmployeeDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDefaultArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  tenant<T extends Prisma.EmployeeDocument$tenantArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDocument$tenantArgs<ExtArgs>>): Prisma.Prisma__TenantClient<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   file<T extends Prisma.EmployeeDocument$fileArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDocument$fileArgs<ExtArgs>>): Prisma.Prisma__FileClient<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.EmployeeDocument$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDocument$createdByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deletedBy<T extends Prisma.EmployeeDocument$deletedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDocument$deletedByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
@@ -1545,6 +1747,7 @@ export interface EmployeeDocumentFieldRefs {
   readonly category: Prisma.FieldRef<"EmployeeDocument", 'String'>
   readonly validUntil: Prisma.FieldRef<"EmployeeDocument", 'DateTime'>
   readonly employeeId: Prisma.FieldRef<"EmployeeDocument", 'String'>
+  readonly tenantId: Prisma.FieldRef<"EmployeeDocument", 'Int'>
   readonly fileId: Prisma.FieldRef<"EmployeeDocument", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"EmployeeDocument", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"EmployeeDocument", 'DateTime'>
@@ -1895,6 +2098,25 @@ export type EmployeeDocumentDeleteManyArgs<ExtArgs extends runtime.Types.Extensi
    * Limit how many EmployeeDocuments to delete.
    */
   limit?: number
+}
+
+/**
+ * EmployeeDocument.tenant
+ */
+export type EmployeeDocument$tenantArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
 }
 
 /**

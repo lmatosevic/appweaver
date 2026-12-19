@@ -47,6 +47,8 @@ export type AuditEntry = {
   userId?: string | number | null;
   authType?: string | null;
   apiKeyId?: string | number | null;
+  /** With the tenancy on, the tenant of the entry: by default the one of the user of the call, or of the user it signs in. */
+  tenantId?: string | number | null;
   ip?: string;
   userAgent?: string;
   requestId?: string;

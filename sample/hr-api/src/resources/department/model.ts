@@ -5,14 +5,12 @@ export default createModel({
   scalars: {
     name: {
       type: 'string',
-      unique: true,
       minLength: 2,
       maxLength: 100,
       example: 'Engineering'
     },
     code: {
       type: 'string',
-      unique: true,
       pattern: '^[A-Z]{2,6}$',
       example: 'ENG'
     },
@@ -65,5 +63,10 @@ export default createModel({
         type: 'single'
       }
     }
-  }
+  },
+  // Unique within a company: two companies may both have an Engineering
+  unique: [
+    ['tenantId', 'name'],
+    ['tenantId', 'code']
+  ]
 });

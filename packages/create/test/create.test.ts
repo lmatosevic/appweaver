@@ -751,6 +751,7 @@ describe('create', () => {
       expect(scripts.generate).toBe('weaver generate --config-schema');
       expect(scripts).not.toHaveProperty('migrate');
       expect(scripts).not.toHaveProperty('seed');
+      expect(scripts).not.toHaveProperty('verify');
       expect(
         readJson('my-app', 'test', 'e2e', 'jest.e2e-config.json')
       ).not.toHaveProperty('globalSetup');
@@ -854,6 +855,7 @@ describe('create', () => {
       expect(dependencies).not.toHaveProperty('@appweaver/web');
       expect(scripts.generate).toBe('weaver generate');
       expect(scripts.seed).toBe('weaver seed --build-project');
+      expect(scripts.verify).toBe('weaver migration verify --build-project');
       expect(
         readJson('my-app', 'test', 'e2e', 'jest.e2e-config.json')
       ).toMatchObject({
@@ -1149,8 +1151,34 @@ describe('create', () => {
         true
       );
       expect(readJson('my-app', 'locales', 'en.json')).toEqual({
+        auth: defaultTranslations.auth,
         emails: defaultTranslations.emails
       });
+    });
+
+    test('writes the authentication pages with the templates', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'templates'
+      );
+
+      expect(
+        fs.readdirSync(path.join(tempDir, 'my-app', 'templates', 'auth'))
+      ).toEqual([
+        'forgot-password.html.hbs',
+        'message.html.hbs',
+        'password.html.hbs',
+        'reset-password.html.hbs',
+        'sign-in.html.hbs',
+        'two-factor.html.hbs'
+      ]);
+      expect(read('my-app', 'templates', 'auth', 'sign-in.html.hbs')).toContain(
+        'Forgot your password?'
+      );
     });
 
     test('writes no email templates without the mailer', async () => {
@@ -1164,14 +1192,16 @@ describe('create', () => {
       );
 
       expect(fs.readdirSync(path.join(tempDir, 'my-app', 'templates'))).toEqual(
-        ['.gitkeep']
+        ['auth', 'layouts']
       );
     });
 
     test('writes no email translations without the mailer', async () => {
       await run('MyApp', '--no-install', '--agent', 'none', '--add', 'locales');
 
-      expect(readJson('my-app', 'locales', 'en.json')).toEqual({});
+      expect(readJson('my-app', 'locales', 'en.json')).toEqual({
+        auth: defaultTranslations.auth
+      });
     });
 
     test('writes the English texts into the templates without the locales', async () => {

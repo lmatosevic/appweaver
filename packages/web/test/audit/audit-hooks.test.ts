@@ -31,6 +31,8 @@ describe('audit-hooks', () => {
   let server: Server;
 
   const user = { id: 42, email: 'user@test.com', roles: [] };
+  /** The user of the write requests. */
+  let requestUser: typeof user & { tenantId?: number };
 
   /** A server recording its requests the way `createServer` does. */
   const createServer = async (): Promise<Server> => {
@@ -58,7 +60,7 @@ describe('audit-hooks', () => {
         } as any
       },
       async (request) => {
-        setAuthContext({ authUser: user, authType: AuthType.Jwt });
+        setAuthContext({ authUser: requestUser, authType: AuthType.Jwt });
         inject(AuditService).recordChange(
           'Post',
           'update',
@@ -94,6 +96,11 @@ describe('audit-hooks', () => {
     server.post('/auth/token', async () => {
       // As a successful sign-in does
       setRequestScope({ userId: 7 });
+      return {};
+    });
+    server.post('/auth/tenant-token', async () => {
+      // As the sign-in of a user of a tenant does
+      setRequestScope({ userId: 7, tenantId: 3 });
       return {};
     });
     server.post('/api/reports/:id', async (request) => request.body);
@@ -132,6 +139,7 @@ describe('audit-hooks', () => {
 
   beforeEach(() => {
     resetContext();
+    requestUser = user;
     configOverrides.AUDIT_ENABLED = true;
     db = createDatabaseStub(['AuditLog', 'AuditChange', 'Post']);
     define(db.database, Database as any);
@@ -251,6 +259,68 @@ describe('audit-hooks', () => {
       action: 'auth.token',
       userId: '7'
     });
+  });
+
+  describe('with the tenancy on', () => {
+    beforeEach(() => {
+      configOverrides.TENANCY_ENABLED = true;
+      createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });
+      createModel({ name: 'AuditLog', tenant: true });
+      createModel({ name: 'AuditChange', tenant: true });
+      linkModels();
+    });
+
+    test('records the tenant of the user of a request, on its changes too', async () => {
+      requestUser = { ...user, tenantId: 3 };
+      await createServer();
+
+      await server.inject({
+        method: 'PATCH',
+        url: '/api/posts/1',
+        payload: { title: 'Second' }
+      });
+
+      expect((await written('AuditLog'))[0]).toMatchObject({
+        userId: '42',
+        tenantId: 3
+      });
+      expect((await written('AuditChange'))[0]).toMatchObject({ tenantId: 3 });
+    });
+
+    test('records the tenant of the user a sign-in names', async () => {
+      await createServer();
+
+      await server.inject({ method: 'POST', url: '/auth/tenant-token' });
+
+      expect((await written('AuditLog'))[0]).toMatchObject({
+        action: 'auth.tenant-token',
+        userId: '7',
+        tenantId: 3
+      });
+    });
+
+    test('records no tenant of an anonymous request, or of a sign-in of a user without one', async () => {
+      await createServer();
+
+      await server.inject({ method: 'POST', url: '/auth/login' });
+      await server.inject({ method: 'POST', url: '/auth/token' });
+
+      const logs = await written('AuditLog');
+      expect(logs).toHaveLength(2);
+      expect(logs[0]).not.toHaveProperty('tenantId');
+      expect(logs[1]).toMatchObject({ userId: '7' });
+      expect(logs[1]).not.toHaveProperty('tenantId');
+    });
+  });
+
+  test('keeps the tenant of a sign-in out of the entry with the tenancy off', async () => {
+    await createServer();
+
+    await server.inject({ method: 'POST', url: '/auth/tenant-token' });
+
+    const [log] = await written('AuditLog');
+    expect(log).toMatchObject({ userId: '7' });
+    expect(log).not.toHaveProperty('tenantId');
   });
 
   test('records the redacted bodies with audit.requestBody', async () => {

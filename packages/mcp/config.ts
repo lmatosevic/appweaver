@@ -60,7 +60,7 @@ export const mcpOAuth2Config = defineConfig('mcp.oauth2', {
    * Default: `true`. */
   FORMS_ENABLED: Type.Boolean({ default: true }),
   /** Offer a form signing the users in with their email and password on the sign-in page, counted with the logins of
-   * the API (`checkLoginRateLimit` of web). Needs `formsEnabled`, and is left out while the login requires a bot check
-   * (`authRoutes` of `security.recaptcha` or `security.turnstile`). Default: `false`. */
+   * the API (`checkLoginRateLimit` of web). Needs `formsEnabled`, and the site key of each bot check the login
+   * requires (`authRoutes` of `security.recaptcha` or `security.turnstile`). Default: `false`. */
   PASSWORD_ENABLED: Type.Boolean({ default: false })
 });

@@ -47,6 +47,7 @@ weaver migrate                      # apply the pending migrations, then set up 
 weaver migrate --dry-run            # print the pending migrations and their SQL, without applying them
 weaver seed --build-project         # build the project, then run the seeders
 weaver seed --dry-run               # print the pending seeders, without running them
+weaver migration verify             # apply every migration and seeder to an empty scratch database
 weaver openapi --format yaml        # export the OpenAPI specification
 weaver run reports:daily 2026-10    # run a task of src/tasks/ by its name with the application, then exit
 weaver run                          # list the tasks of the application and the modules

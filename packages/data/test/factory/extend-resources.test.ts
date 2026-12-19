@@ -8,7 +8,8 @@ import { createService } from '../../factory/create-service';
 import {
   extendModel,
   extendPolicy,
-  extendService
+  extendService,
+  mergeModelConfig
 } from '../../factory/extend-resources';
 import { loadResources } from '../../resource/resource-loader';
 
@@ -119,6 +120,18 @@ describe('extend-resources', () => {
         'tag',
         'tags'
       ]);
+    });
+
+    test('says whether the records of a model belong to a tenant', () => {
+      const base = { name: 'Key', scalars: { key: { type: 'string' } } } as any;
+
+      expect(mergeModelConfig(base, { tenant: true }).tenant).toBe(true);
+      expect(
+        mergeModelConfig({ ...base, tenant: true }, { tenant: false }).tenant
+      ).toBe(false);
+      expect(
+        mergeModelConfig({ ...base, tenant: true }, { index: ['key'] }).tenant
+      ).toBe(true);
     });
 
     test('warns about an extension of a model the application does not have', async () => {

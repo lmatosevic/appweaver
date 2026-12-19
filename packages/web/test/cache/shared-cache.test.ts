@@ -1,9 +1,11 @@
 import {
+  configOverrides,
   ErrorCode,
+  RESOURCE_MODEL_EXTEND,
   RESOURCE_POLICY_TYPE,
   RESOURCE_TYPE
 } from '@appweaver/common';
-import { define } from '@appweaver/core';
+import { define, injectModel } from '@appweaver/core';
 import { createModel } from '@appweaver/data';
 import { linkModels, resetContext } from '@appweaver/testing';
 import { assertSharedCache } from '../../cache/shared-cache';
@@ -43,6 +45,10 @@ describe('shared-cache', () => {
       }
     } as never);
     linkModels();
+  });
+
+  afterEach(() => {
+    delete configOverrides.TENANCY_ENABLED;
   });
 
   afterAll(() => {
@@ -121,5 +127,31 @@ describe('shared-cache', () => {
         /the policy of AuthorPublic reads the user/
       );
     });
+
+    test.each(['Post', 'Author', 'Comment'])(
+      'refuses the records of a tenant, of %s, with the tenancy on',
+      (model) => {
+        configOverrides.TENANCY_ENABLED = true;
+        createModel({ name: 'Tenant', scalars: { name: { type: 'string' } } });
+        injectModel(model)[RESOURCE_MODEL_EXTEND]!((base) => ({
+          ...base,
+          tenant: true
+        }));
+        linkModels();
+
+        expect(() => assertSharedCache('Post', 'query')).toThrow(
+          expect.objectContaining({
+            code: ErrorCode.ConfigurationInvalid,
+            message: expect.stringContaining(
+              `the records of ${model} belong to a tenant`
+            )
+          })
+        );
+
+        // The mark of a model means nothing while the tenancy is off
+        configOverrides.TENANCY_ENABLED = false;
+        expect(() => assertSharedCache('Post', 'query')).not.toThrow();
+      }
+    );
   });
 });

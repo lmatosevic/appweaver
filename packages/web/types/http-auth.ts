@@ -56,6 +56,8 @@ export type OneTimeTokenData = {
   rememberDevice?: boolean;
   /** The email address of the user the token was issued for, which a change of spends the token. */
   email?: string;
+  /** The PKCE challenge of a sign-in of the pages, whose exchange must come with its code verifier. */
+  codeChallenge?: string;
 };
 
 /** The data of a one-time token challenging a user for a code, counting the wrong ones. */

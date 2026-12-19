@@ -337,16 +337,26 @@ const integrations: ModuleIntegration[] = [
       }
     }
   },
-  // The sign-in pages of the MCP clients
+  // The pages of the authentication: the sign-in, the 2FA and the password reset
   {
-    modules: ['mcp', 'templates'],
+    modules: ['web', 'templates'],
     enable: (scaffold) => scaffold.files.remove('templates/.gitkeep'),
     disable: (scaffold, name) => {
-      if (name === 'mcp') {
-        restoreTemplatesPlaceholder(scaffold, 'mcp+templates');
+      if (name === 'web') {
+        restoreTemplatesPlaceholder(scaffold, 'web+templates');
       }
     }
   },
+  {
+    modules: ['web', 'locales'],
+    enable: (scaffold) => addSourceTranslations(scaffold, 'auth'),
+    disable: (scaffold, name) => {
+      if (name === 'web') {
+        removeSourceTranslations(scaffold, 'auth');
+      }
+    }
+  },
+  // What the sign-in page tells about the MCP client asking for the access
   {
     modules: ['mcp', 'locales'],
     enable: (scaffold) => addSourceTranslations(scaffold, 'mcp'),

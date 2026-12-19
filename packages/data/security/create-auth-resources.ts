@@ -28,6 +28,7 @@ import {
 import { createModel } from '../factory/create-model';
 import { createService } from '../factory/create-service';
 import {
+  AllTenantsAccess,
   CheckOAuth2UserFn,
   RegistrationDataFn,
   RegistrationFilesFn
@@ -254,10 +255,11 @@ export function createAuthModel<
 
 /**
  * Creates the resource service of an authenticatable user, hashing the password on create and update, along with the
- * callbacks preparing the data and files of a registered user. An update changing the email address or the phone
- * number marks it as not verified and dismisses what depended on the previous one: the `Email` or `Sms` 2FA method,
- * the trusted devices and, for an email address, the sessions and the linked OAuth2 provider accounts. Once the types are generated, the model, create, and
- * update types are inferred from the model name.
+ * callbacks preparing the data and files of a registered user, and `allTenantsAccess`, the users reading every tenant with
+ * the tenancy on. An update changing the email address or the phone number marks it as not verified and dismisses what
+ * depended on the previous one: the `Email` or `Sms` 2FA method, the trusted devices and, for an email address, the
+ * sessions and the linked OAuth2 provider accounts. Once the types are generated, the model, create, and update types
+ * are inferred from the model name.
  *
  * @param {ResourceServiceConfig} config - The service configuration with the model name, hooks, and registration
  * callbacks.
@@ -274,6 +276,7 @@ export function createAuthService<
     registrationData?: RegistrationDataFn<C>;
     registrationFiles?: RegistrationFilesFn;
     checkOAuth2User?: CheckOAuth2UserFn;
+    allTenantsAccess?: AllTenantsAccess<T>;
   }
 ): Ctor<IResourceService<T, T, C, U>> & ResourceMarks {
   // Capture original functions to invoke after new auth logic

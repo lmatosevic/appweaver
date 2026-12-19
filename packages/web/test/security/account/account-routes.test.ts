@@ -1,5 +1,11 @@
 import Fastify from 'fastify';
-import { define, EmailService, SmsService } from '@appweaver/core';
+import { AuthError, configOverrides, ErrorCode } from '@appweaver/common';
+import {
+  define,
+  EmailService,
+  LocaleService,
+  SmsService
+} from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { errorHandler } from '../../../errors/error-handler';
 import { accountRoutes } from '../../../security/account';
@@ -12,6 +18,9 @@ describe('account-routes', () => {
   let server: Server;
   let actions: Record<string, unknown>[];
   let sendPhoneVerification: jest.Mock;
+  let sendResetPassword: jest.Mock;
+  let sendEmailVerification: jest.Mock;
+  let verifyEmailAddressRedirect: jest.Mock;
 
   /** Creates the server of the account routes, with the services sending their messages unless left out. */
   const createServer = async (
@@ -34,9 +43,19 @@ describe('account-routes', () => {
     sendPhoneVerification = jest
       .fn()
       .mockResolvedValue({ challengeId: 'challenge', expiresIn: 600000 });
+    sendResetPassword = jest.fn().mockResolvedValue('Sent');
+    sendEmailVerification = jest.fn().mockResolvedValue('Sent');
+    verifyEmailAddressRedirect = jest.fn().mockResolvedValue({
+      redirectUrl: 'https://example.com/verified?',
+      status: 'ok',
+      message: 'Verified'
+    });
+    define(new LocaleService(), LocaleService, 'override');
     define(
       {
-        sendResetPassword: jest.fn().mockResolvedValue('Sent'),
+        sendResetPassword,
+        sendEmailVerification,
+        verifyEmailAddressRedirect,
         resetPassword: jest.fn().mockResolvedValue('Reset'),
         sendPhoneVerification,
         verifyPhone: jest.fn().mockResolvedValue('Phone number verified')
@@ -72,6 +91,7 @@ describe('account-routes', () => {
 
   afterEach(async () => {
     await server.close();
+    delete configOverrides.SECURITY_PAGES_ENABLED;
   });
 
   describe('accountRoutes', () => {
@@ -162,6 +182,90 @@ describe('account-routes', () => {
         { recaptcha: 'send-reset-password' },
         { turnstile: 'send-reset-password' }
       ]);
+    });
+
+    test('sends the account emails without a redirect URL, for the pages', async () => {
+      const reset = await server.inject({
+        method: 'POST',
+        url: '/send-reset-password',
+        payload: { email: 'user@example.com' }
+      });
+      const verify = await server.inject({
+        method: 'POST',
+        url: '/send-verify-email',
+        payload: {}
+      });
+
+      expect(reset.statusCode).toBe(200);
+      expect(sendResetPassword).toHaveBeenCalledWith(
+        'user@example.com',
+        undefined
+      );
+      expect(verify.statusCode).toBe(200);
+      expect(sendEmailVerification).toHaveBeenCalledWith(
+        { id: 1 },
+        undefined,
+        undefined
+      );
+    });
+
+    test('redirects the link of a verification email with its result', async () => {
+      const response = await server.inject({
+        url: '/verify-email-redirect?token=ott'
+      });
+
+      expect(response.statusCode).toBe(302);
+      expect(response.headers.location).toBe(
+        'https://example.com/verified?status=ok&message=Verified'
+      );
+    });
+
+    test('shows the result of a verification sent without a redirect URL on a page', async () => {
+      verifyEmailAddressRedirect.mockResolvedValueOnce({
+        status: 'ok',
+        message: 'Verified'
+      });
+      const verified = await server.inject({
+        url: '/verify-email-redirect?token=ott'
+      });
+      expect(verified.statusCode).toBe(200);
+      expect(verified.headers['content-type']).toContain('text/html');
+      expect(verified.body).toContain('Your email address is verified.');
+
+      verifyEmailAddressRedirect.mockResolvedValueOnce({
+        status: 'error',
+        message: 'Already verified'
+      });
+      const failed = await server.inject({
+        url: '/verify-email-redirect?token=ott'
+      });
+      expect(failed.statusCode).toBe(400);
+      expect(failed.body).toContain('The link expired, was already used');
+    });
+
+    test('tells of an invalid link on a page only when the application serves the pages', async () => {
+      verifyEmailAddressRedirect.mockRejectedValue(
+        new AuthError(ErrorCode.AuthInvalidToken, 'Invalid token')
+      );
+
+      const problem = await server.inject({
+        url: '/verify-email-redirect?token=ott'
+      });
+      expect(problem.statusCode).toBe(401);
+      expect(problem.json().code).toBe(ErrorCode.AuthInvalidToken);
+
+      configOverrides.SECURITY_PAGES_ENABLED = true;
+      const page = await server.inject({
+        url: '/verify-email-redirect?token=ott'
+      });
+      expect(page.statusCode).toBe(400);
+      expect(page.body).toContain('The link expired, was already used');
+
+      verifyEmailAddressRedirect.mockRejectedValue(new Error('down'));
+      const broken = await server.inject({
+        url: '/verify-email-redirect?token=ott'
+      });
+      expect(broken.statusCode).toBe(500);
     });
 
     test('verifies the bot checks of the reset password action', async () => {

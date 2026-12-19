@@ -48,8 +48,8 @@ Tests are located in `packages/*/test` and use **Jest** with **SWC** for fast ex
   the sources of its package, so the tests need no build and the tests of every package share one instance of each
   module. A new package is added to both of its patterns
 - **Test helpers**: `resetContext`, `linkModels`, `createDatabaseStub`, `prismaError`, `sourceLoggerNames`,
-  `cliConventionViolations`, `recordTelemetry` and `runTestsAsAnonymous` of `@appweaver/testing` (`packages/testing`),
-  shared by the tests of every package. The policies apply only in a request or `runAs`, so a test of a policy runs
+  `cliConventionViolations`, `recordTelemetry`, `createPageClient` and `runTestsAsAnonymous` of `@appweaver/testing`
+  (`packages/testing`), shared by the tests of every package. The policies apply only in a request or `runAs`, so a test of a policy runs
   its file with `runTestsAsAnonymous()`
 - **Package installs**: a test never installs packages in the repository. `jest.setup.js` fails a spawned
   `npm|bun|yarn|pnpm install|add|...` whose directory is inside it, so a command installing packages is mocked, or given
@@ -108,9 +108,11 @@ describe('Feature Verification', () => {
   `npm run check:circular` and `npm run check:unused`, then `npm test`. The `Release` workflow calls it first and
   publishes only once it passes. The `Vulnerabilities` workflow
   (`.github/workflows/vulnerabilities.yml`) runs osv-scanner over the lockfiles of the monorepo and the samples every
-  Monday and by hand, never on a pull request. The test job uploads the coverage to Codecov (the `CODECOV_TOKEN` secret),
-  which the coverage badge of the READMEs reads and which reports the coverage diff of every pull request in its
-  informational status checks, never failing, and without a comment (`codecov.yml`).
+  Monday and by hand, never on a pull request. It fails on any advisory not listed in `osv-scanner.toml`, which holds
+  only the ones no upgrade fixes and the code cannot reach, each with its reason. The test job uploads the coverage
+  to Codecov (the `CODECOV_TOKEN` secret), which the coverage badge of the READMEs reads and which reports the
+  coverage diff of every pull request in its informational status checks, never failing, and without a comment
+  (`codecov.yml`).
 - **Branch names**: a new branch is named after the work it holds, in kebab-case (`fix/realtime-input-errors`), never
   a random or generated name.
 - **Dependency Management**: Packages are linked locally in `node_modules/@appweaver` after the build. Ensure you run

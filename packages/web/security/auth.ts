@@ -4,6 +4,7 @@ import fastifyAuth from '@fastify/auth';
 import { AuthType, ErrorCode, AuthError } from '@appweaver/common';
 import {
   accountConfig,
+  authPagesConfig,
   basicAuthConfig,
   recaptchaConfig,
   securityConfig,
@@ -15,12 +16,14 @@ import { Server } from '../types/server';
 import { authRoutes, registerExchangeTokenRoute } from './auth-routes';
 import { accountRoutes } from './account';
 import { twoFactorRoutes } from './two-factor';
+import { authPageRoutes } from './pages/auth-page-routes';
 import { recaptcha } from './recaptcha';
 import { turnstile } from './turnstile';
 import { basicAuth, hasBasicAuth } from './basic';
 import { apiKeyAuth, hasApiKey } from './api-key';
 import { hasBearerAuth, jwtAuth } from './jwt';
 import { currentAuthUser } from '@appweaver/core';
+import { actInHeaderTenant } from './acting-tenant';
 import * as oauth2Plugins from './oauth2';
 
 const PLUGIN_META = Symbol.for('plugin-meta');
@@ -78,6 +81,13 @@ export default fastifyPlugin((server: Server) => {
     });
   }
 
+  if (authPagesConfig.ENABLED) {
+    // The sign-in page redirects with a one-time token, exchanged for the tokens
+    registerExchangeTokenRoute(server);
+    // In a scope of their own, parsing the bodies of their forms
+    server.register(async (scope: Server) => authPageRoutes(scope));
+  }
+
   server.decorate('authenticate', (authTypes?: AuthType[]) => {
     const { auth, authenticateJWT, authenticateApiKey, basicAuth } = server;
 
@@ -131,10 +141,11 @@ export default fastifyPlugin((server: Server) => {
 
     // If a user has not been authenticated using any of the provided methods,
     // then throw 401 error
-    authHandlers.push(async () => {
+    authHandlers.push(async (req: FastifyRequest) => {
       if (!currentAuthUser()) {
         throw new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized');
       }
+      await actInHeaderTenant(req);
     });
 
     return auth(authHandlers, { relation: 'and' });

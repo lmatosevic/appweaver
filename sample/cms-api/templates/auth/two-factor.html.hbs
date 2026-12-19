@@ -1,0 +1,18 @@
+{{#> layouts/form.html title=(t "auth.twoFactor.title")}}
+  <p>{{hint}}</p>
+  <form method="post" action="{{action}}">
+    <input type="hidden" name="state" value="{{state}}" />
+    <label for="code">{{t "auth.twoFactor.label"}}</label>
+    <input id="code" name="code" inputmode="text" autocomplete="one-time-code" autofocus />
+    {{! The verify button first, the one submitting with Enter }}
+    <button name="action" value="verify">{{t "auth.twoFactor.submit"}}</button>
+    <div class="divider">{{t "auth.twoFactor.other"}}</div>
+    <label for="method">{{t "auth.twoFactor.method"}}</label>
+    <select id="method" name="method">
+      {{#each methods}}
+        <option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>
+      {{/each}}
+    </select>
+    <button class="secondary" name="action" value="resend">{{t "auth.twoFactor.resend"}}</button>
+  </form>
+{{/layouts/form.html}}

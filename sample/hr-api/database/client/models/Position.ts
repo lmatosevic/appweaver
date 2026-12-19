@@ -32,6 +32,7 @@ export type PositionAvgAggregateOutputType = {
   salaryMax: number | null
   openings: number | null
   departmentId: number | null
+  tenantId: number | null
 }
 
 export type PositionSumAggregateOutputType = {
@@ -40,6 +41,7 @@ export type PositionSumAggregateOutputType = {
   salaryMax: number | null
   openings: number | null
   departmentId: number | null
+  tenantId: number | null
 }
 
 export type PositionMinAggregateOutputType = {
@@ -50,6 +52,7 @@ export type PositionMinAggregateOutputType = {
   salaryMax: number | null
   openings: number | null
   departmentId: number | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -63,6 +66,7 @@ export type PositionMaxAggregateOutputType = {
   salaryMax: number | null
   openings: number | null
   departmentId: number | null
+  tenantId: number | null
   updatedAt: Date | null
   createdAt: Date | null
   createdById: string | null
@@ -76,6 +80,7 @@ export type PositionCountAggregateOutputType = {
   salaryMax: number
   openings: number
   departmentId: number
+  tenantId: number
   updatedAt: number
   createdAt: number
   createdById: number
@@ -89,6 +94,7 @@ export type PositionAvgAggregateInputType = {
   salaryMax?: true
   openings?: true
   departmentId?: true
+  tenantId?: true
 }
 
 export type PositionSumAggregateInputType = {
@@ -97,6 +103,7 @@ export type PositionSumAggregateInputType = {
   salaryMax?: true
   openings?: true
   departmentId?: true
+  tenantId?: true
 }
 
 export type PositionMinAggregateInputType = {
@@ -107,6 +114,7 @@ export type PositionMinAggregateInputType = {
   salaryMax?: true
   openings?: true
   departmentId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -120,6 +128,7 @@ export type PositionMaxAggregateInputType = {
   salaryMax?: true
   openings?: true
   departmentId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -133,6 +142,7 @@ export type PositionCountAggregateInputType = {
   salaryMax?: true
   openings?: true
   departmentId?: true
+  tenantId?: true
   updatedAt?: true
   createdAt?: true
   createdById?: true
@@ -233,6 +243,7 @@ export type PositionGroupByOutputType = {
   salaryMax: number
   openings: number
   departmentId: number
+  tenantId: number | null
   updatedAt: Date
   createdAt: Date
   createdById: string | null
@@ -269,11 +280,13 @@ export type PositionWhereInput = {
   salaryMax?: Prisma.FloatFilter<"Position"> | number
   openings?: Prisma.IntFilter<"Position"> | number
   departmentId?: Prisma.IntFilter<"Position"> | number
+  tenantId?: Prisma.IntNullableFilter<"Position"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Position"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Position"> | Date | string
   createdById?: Prisma.StringNullableFilter<"Position"> | string | null
   department?: Prisma.XOR<Prisma.DepartmentScalarRelationFilter, Prisma.DepartmentWhereInput>
   employees?: Prisma.EmployeeListRelationFilter
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }
 
@@ -285,11 +298,13 @@ export type PositionOrderByWithRelationInput = {
   salaryMax?: Prisma.SortOrder
   openings?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
   department?: Prisma.DepartmentOrderByWithRelationInput
   employees?: Prisma.EmployeeOrderByRelationAggregateInput
+  tenant?: Prisma.TenantOrderByWithRelationInput
   createdBy?: Prisma.EmployeeOrderByWithRelationInput
 }
 
@@ -305,11 +320,13 @@ export type PositionWhereUniqueInput = Prisma.AtLeast<{
   salaryMax?: Prisma.FloatFilter<"Position"> | number
   openings?: Prisma.IntFilter<"Position"> | number
   departmentId?: Prisma.IntFilter<"Position"> | number
+  tenantId?: Prisma.IntNullableFilter<"Position"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Position"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Position"> | Date | string
   createdById?: Prisma.StringNullableFilter<"Position"> | string | null
   department?: Prisma.XOR<Prisma.DepartmentScalarRelationFilter, Prisma.DepartmentWhereInput>
   employees?: Prisma.EmployeeListRelationFilter
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }, "id" | "departmentId_title_level">
 
@@ -321,6 +338,7 @@ export type PositionOrderByWithAggregationInput = {
   salaryMax?: Prisma.SortOrder
   openings?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -342,6 +360,7 @@ export type PositionScalarWhereWithAggregatesInput = {
   salaryMax?: Prisma.FloatWithAggregatesFilter<"Position"> | number
   openings?: Prisma.IntWithAggregatesFilter<"Position"> | number
   departmentId?: Prisma.IntWithAggregatesFilter<"Position"> | number
+  tenantId?: Prisma.IntNullableWithAggregatesFilter<"Position"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Position"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Position"> | Date | string
   createdById?: Prisma.StringNullableWithAggregatesFilter<"Position"> | string | null
@@ -357,6 +376,7 @@ export type PositionCreateInput = {
   createdAt?: Date | string
   department: Prisma.DepartmentCreateNestedOneWithoutPositionsInput
   employees?: Prisma.EmployeeCreateNestedManyWithoutPositionInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPositionsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPositionsInput
 }
 
@@ -368,6 +388,7 @@ export type PositionUncheckedCreateInput = {
   salaryMax: number
   openings?: number
   departmentId: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -384,6 +405,7 @@ export type PositionUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   department?: Prisma.DepartmentUpdateOneRequiredWithoutPositionsNestedInput
   employees?: Prisma.EmployeeUpdateManyWithoutPositionNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPositionsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPositionsNestedInput
 }
 
@@ -395,6 +417,7 @@ export type PositionUncheckedUpdateInput = {
   salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
   openings?: Prisma.IntFieldUpdateOperationsInput | number
   departmentId?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -408,6 +431,7 @@ export type PositionCreateManyInput = {
   salaryMax: number
   openings?: number
   departmentId: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -431,6 +455,7 @@ export type PositionUncheckedUpdateManyInput = {
   salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
   openings?: Prisma.IntFieldUpdateOperationsInput | number
   departmentId?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -465,6 +490,7 @@ export type PositionCountOrderByAggregateInput = {
   salaryMax?: Prisma.SortOrder
   openings?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -476,6 +502,7 @@ export type PositionAvgOrderByAggregateInput = {
   salaryMax?: Prisma.SortOrder
   openings?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type PositionMaxOrderByAggregateInput = {
@@ -486,6 +513,7 @@ export type PositionMaxOrderByAggregateInput = {
   salaryMax?: Prisma.SortOrder
   openings?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -499,6 +527,7 @@ export type PositionMinOrderByAggregateInput = {
   salaryMax?: Prisma.SortOrder
   openings?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
@@ -510,6 +539,7 @@ export type PositionSumOrderByAggregateInput = {
   salaryMax?: Prisma.SortOrder
   openings?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
 }
 
 export type PositionCreateNestedManyWithoutDepartmentInput = {
@@ -612,6 +642,48 @@ export type PositionUncheckedUpdateManyWithoutCreatedByNestedInput = {
   deleteMany?: Prisma.PositionScalarWhereInput | Prisma.PositionScalarWhereInput[]
 }
 
+export type PositionCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.PositionCreateWithoutTenantInput, Prisma.PositionUncheckedCreateWithoutTenantInput> | Prisma.PositionCreateWithoutTenantInput[] | Prisma.PositionUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PositionCreateOrConnectWithoutTenantInput | Prisma.PositionCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.PositionCreateManyTenantInputEnvelope
+  connect?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+}
+
+export type PositionUncheckedCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.PositionCreateWithoutTenantInput, Prisma.PositionUncheckedCreateWithoutTenantInput> | Prisma.PositionCreateWithoutTenantInput[] | Prisma.PositionUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PositionCreateOrConnectWithoutTenantInput | Prisma.PositionCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.PositionCreateManyTenantInputEnvelope
+  connect?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+}
+
+export type PositionUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.PositionCreateWithoutTenantInput, Prisma.PositionUncheckedCreateWithoutTenantInput> | Prisma.PositionCreateWithoutTenantInput[] | Prisma.PositionUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PositionCreateOrConnectWithoutTenantInput | Prisma.PositionCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.PositionUpsertWithWhereUniqueWithoutTenantInput | Prisma.PositionUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.PositionCreateManyTenantInputEnvelope
+  set?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  disconnect?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  delete?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  connect?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  update?: Prisma.PositionUpdateWithWhereUniqueWithoutTenantInput | Prisma.PositionUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.PositionUpdateManyWithWhereWithoutTenantInput | Prisma.PositionUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.PositionScalarWhereInput | Prisma.PositionScalarWhereInput[]
+}
+
+export type PositionUncheckedUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.PositionCreateWithoutTenantInput, Prisma.PositionUncheckedCreateWithoutTenantInput> | Prisma.PositionCreateWithoutTenantInput[] | Prisma.PositionUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.PositionCreateOrConnectWithoutTenantInput | Prisma.PositionCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.PositionUpsertWithWhereUniqueWithoutTenantInput | Prisma.PositionUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.PositionCreateManyTenantInputEnvelope
+  set?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  disconnect?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  delete?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  connect?: Prisma.PositionWhereUniqueInput | Prisma.PositionWhereUniqueInput[]
+  update?: Prisma.PositionUpdateWithWhereUniqueWithoutTenantInput | Prisma.PositionUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.PositionUpdateManyWithWhereWithoutTenantInput | Prisma.PositionUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.PositionScalarWhereInput | Prisma.PositionScalarWhereInput[]
+}
+
 export type PositionCreateWithoutDepartmentInput = {
   title: string
   level?: string
@@ -621,6 +693,7 @@ export type PositionCreateWithoutDepartmentInput = {
   updatedAt?: Date | string
   createdAt?: Date | string
   employees?: Prisma.EmployeeCreateNestedManyWithoutPositionInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPositionsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPositionsInput
 }
 
@@ -631,6 +704,7 @@ export type PositionUncheckedCreateWithoutDepartmentInput = {
   salaryMin: number
   salaryMax: number
   openings?: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -673,6 +747,7 @@ export type PositionScalarWhereInput = {
   salaryMax?: Prisma.FloatFilter<"Position"> | number
   openings?: Prisma.IntFilter<"Position"> | number
   departmentId?: Prisma.IntFilter<"Position"> | number
+  tenantId?: Prisma.IntNullableFilter<"Position"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Position"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Position"> | Date | string
   createdById?: Prisma.StringNullableFilter<"Position"> | string | null
@@ -687,6 +762,7 @@ export type PositionCreateWithoutEmployeesInput = {
   updatedAt?: Date | string
   createdAt?: Date | string
   department: Prisma.DepartmentCreateNestedOneWithoutPositionsInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPositionsInput
   createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPositionsInput
 }
 
@@ -698,6 +774,7 @@ export type PositionUncheckedCreateWithoutEmployeesInput = {
   salaryMax: number
   openings?: number
   departmentId: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -718,6 +795,7 @@ export type PositionCreateWithoutCreatedByInput = {
   createdAt?: Date | string
   department: Prisma.DepartmentCreateNestedOneWithoutPositionsInput
   employees?: Prisma.EmployeeCreateNestedManyWithoutPositionInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutPositionsInput
 }
 
 export type PositionUncheckedCreateWithoutCreatedByInput = {
@@ -728,6 +806,7 @@ export type PositionUncheckedCreateWithoutCreatedByInput = {
   salaryMax: number
   openings?: number
   departmentId: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutPositionInput
@@ -762,6 +841,7 @@ export type PositionUpdateWithoutEmployeesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   department?: Prisma.DepartmentUpdateOneRequiredWithoutPositionsNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPositionsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPositionsNestedInput
 }
 
@@ -773,6 +853,7 @@ export type PositionUncheckedUpdateWithoutEmployeesInput = {
   salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
   openings?: Prisma.IntFieldUpdateOperationsInput | number
   departmentId?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -794,12 +875,65 @@ export type PositionUpdateManyWithWhereWithoutCreatedByInput = {
   data: Prisma.XOR<Prisma.PositionUpdateManyMutationInput, Prisma.PositionUncheckedUpdateManyWithoutCreatedByInput>
 }
 
+export type PositionCreateWithoutTenantInput = {
+  title: string
+  level?: string
+  salaryMin: number
+  salaryMax: number
+  openings?: number
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  department: Prisma.DepartmentCreateNestedOneWithoutPositionsInput
+  employees?: Prisma.EmployeeCreateNestedManyWithoutPositionInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedPositionsInput
+}
+
+export type PositionUncheckedCreateWithoutTenantInput = {
+  id?: number
+  title: string
+  level?: string
+  salaryMin: number
+  salaryMax: number
+  openings?: number
+  departmentId: number
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutPositionInput
+}
+
+export type PositionCreateOrConnectWithoutTenantInput = {
+  where: Prisma.PositionWhereUniqueInput
+  create: Prisma.XOR<Prisma.PositionCreateWithoutTenantInput, Prisma.PositionUncheckedCreateWithoutTenantInput>
+}
+
+export type PositionCreateManyTenantInputEnvelope = {
+  data: Prisma.PositionCreateManyTenantInput | Prisma.PositionCreateManyTenantInput[]
+}
+
+export type PositionUpsertWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.PositionWhereUniqueInput
+  update: Prisma.XOR<Prisma.PositionUpdateWithoutTenantInput, Prisma.PositionUncheckedUpdateWithoutTenantInput>
+  create: Prisma.XOR<Prisma.PositionCreateWithoutTenantInput, Prisma.PositionUncheckedCreateWithoutTenantInput>
+}
+
+export type PositionUpdateWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.PositionWhereUniqueInput
+  data: Prisma.XOR<Prisma.PositionUpdateWithoutTenantInput, Prisma.PositionUncheckedUpdateWithoutTenantInput>
+}
+
+export type PositionUpdateManyWithWhereWithoutTenantInput = {
+  where: Prisma.PositionScalarWhereInput
+  data: Prisma.XOR<Prisma.PositionUpdateManyMutationInput, Prisma.PositionUncheckedUpdateManyWithoutTenantInput>
+}
+
 export type PositionCreateManyDepartmentInput = {
   title: string
   level?: string
   salaryMin: number
   salaryMax: number
   openings?: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -814,6 +948,7 @@ export type PositionUpdateWithoutDepartmentInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUpdateManyWithoutPositionNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPositionsNestedInput
   createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPositionsNestedInput
 }
 
@@ -824,6 +959,7 @@ export type PositionUncheckedUpdateWithoutDepartmentInput = {
   salaryMin?: Prisma.FloatFieldUpdateOperationsInput | number
   salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
   openings?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -837,6 +973,7 @@ export type PositionUncheckedUpdateManyWithoutDepartmentInput = {
   salaryMin?: Prisma.FloatFieldUpdateOperationsInput | number
   salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
   openings?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -849,6 +986,7 @@ export type PositionCreateManyCreatedByInput = {
   salaryMax: number
   openings?: number
   departmentId: number
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
 }
@@ -863,6 +1001,7 @@ export type PositionUpdateWithoutCreatedByInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   department?: Prisma.DepartmentUpdateOneRequiredWithoutPositionsNestedInput
   employees?: Prisma.EmployeeUpdateManyWithoutPositionNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutPositionsNestedInput
 }
 
 export type PositionUncheckedUpdateWithoutCreatedByInput = {
@@ -873,6 +1012,7 @@ export type PositionUncheckedUpdateWithoutCreatedByInput = {
   salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
   openings?: Prisma.IntFieldUpdateOperationsInput | number
   departmentId?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employees?: Prisma.EmployeeUncheckedUpdateManyWithoutPositionNestedInput
@@ -886,8 +1026,61 @@ export type PositionUncheckedUpdateManyWithoutCreatedByInput = {
   salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
   openings?: Prisma.IntFieldUpdateOperationsInput | number
   departmentId?: Prisma.IntFieldUpdateOperationsInput | number
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type PositionCreateManyTenantInput = {
+  title: string
+  level?: string
+  salaryMin: number
+  salaryMax: number
+  openings?: number
+  departmentId: number
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+}
+
+export type PositionUpdateWithoutTenantInput = {
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  level?: Prisma.StringFieldUpdateOperationsInput | string
+  salaryMin?: Prisma.FloatFieldUpdateOperationsInput | number
+  salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
+  openings?: Prisma.IntFieldUpdateOperationsInput | number
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  department?: Prisma.DepartmentUpdateOneRequiredWithoutPositionsNestedInput
+  employees?: Prisma.EmployeeUpdateManyWithoutPositionNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedPositionsNestedInput
+}
+
+export type PositionUncheckedUpdateWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  level?: Prisma.StringFieldUpdateOperationsInput | string
+  salaryMin?: Prisma.FloatFieldUpdateOperationsInput | number
+  salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
+  openings?: Prisma.IntFieldUpdateOperationsInput | number
+  departmentId?: Prisma.IntFieldUpdateOperationsInput | number
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employees?: Prisma.EmployeeUncheckedUpdateManyWithoutPositionNestedInput
+}
+
+export type PositionUncheckedUpdateManyWithoutTenantInput = {
+  id?: Prisma.IntFieldUpdateOperationsInput | number
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  level?: Prisma.StringFieldUpdateOperationsInput | string
+  salaryMin?: Prisma.FloatFieldUpdateOperationsInput | number
+  salaryMax?: Prisma.FloatFieldUpdateOperationsInput | number
+  openings?: Prisma.IntFieldUpdateOperationsInput | number
+  departmentId?: Prisma.IntFieldUpdateOperationsInput | number
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -929,11 +1122,13 @@ export type PositionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   salaryMax?: boolean
   openings?: boolean
   departmentId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   employees?: boolean | Prisma.Position$employeesArgs<ExtArgs>
+  tenant?: boolean | Prisma.Position$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.Position$createdByArgs<ExtArgs>
   _count?: boolean | Prisma.PositionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["position"]>
@@ -948,15 +1143,17 @@ export type PositionSelectScalar = {
   salaryMax?: boolean
   openings?: boolean
   departmentId?: boolean
+  tenantId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
   createdById?: boolean
 }
 
-export type PositionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "level" | "salaryMin" | "salaryMax" | "openings" | "departmentId" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["position"]>
+export type PositionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "level" | "salaryMin" | "salaryMax" | "openings" | "departmentId" | "tenantId" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["position"]>
 export type PositionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   employees?: boolean | Prisma.Position$employeesArgs<ExtArgs>
+  tenant?: boolean | Prisma.Position$tenantArgs<ExtArgs>
   createdBy?: boolean | Prisma.Position$createdByArgs<ExtArgs>
   _count?: boolean | Prisma.PositionCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -969,6 +1166,7 @@ export type $PositionPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
      */
     department: Prisma.$DepartmentPayload<ExtArgs>
     employees: Prisma.$EmployeePayload<ExtArgs>[]
+    tenant: Prisma.$TenantPayload<ExtArgs> | null
     createdBy: Prisma.$EmployeePayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -979,6 +1177,7 @@ export type $PositionPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     salaryMax: number
     openings: number
     departmentId: number
+    tenantId: number | null
     /**
      * Audit columns
      */
@@ -1327,6 +1526,7 @@ export interface Prisma__PositionClient<T, Null = never, ExtArgs extends runtime
   readonly [Symbol.toStringTag]: "PrismaPromise"
   department<T extends Prisma.DepartmentDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.DepartmentDefaultArgs<ExtArgs>>): Prisma.Prisma__DepartmentClient<runtime.Types.Result.GetResult<Prisma.$DepartmentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   employees<T extends Prisma.Position$employeesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Position$employeesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  tenant<T extends Prisma.Position$tenantArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Position$tenantArgs<ExtArgs>>): Prisma.Prisma__TenantClient<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdBy<T extends Prisma.Position$createdByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Position$createdByArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1364,6 +1564,7 @@ export interface PositionFieldRefs {
   readonly salaryMax: Prisma.FieldRef<"Position", 'Float'>
   readonly openings: Prisma.FieldRef<"Position", 'Int'>
   readonly departmentId: Prisma.FieldRef<"Position", 'Int'>
+  readonly tenantId: Prisma.FieldRef<"Position", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"Position", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Position", 'DateTime'>
   readonly createdById: Prisma.FieldRef<"Position", 'String'>
@@ -1735,6 +1936,25 @@ export type Position$employeesArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   distinct?: Prisma.EmployeeScalarFieldEnum | Prisma.EmployeeScalarFieldEnum[]
+}
+
+/**
+ * Position.tenant
+ */
+export type Position$tenantArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
 }
 
 /**

@@ -31,9 +31,7 @@ export async function withExternalTables<T>(
   command: string,
   run: (configArgs: string[]) => Promise<T>
 ): Promise<T> {
-  const config = CONFIG_FILES.map((name) => path.resolve(name)).find((file) =>
-    fs.existsSync(file)
-  );
+  const config = projectPrismaConfig();
   const tables = config ? await fullTextTables(command) : [];
   if (!config || tables.length === 0) {
     return run([]);
@@ -46,6 +44,17 @@ export async function withExternalTables<T>(
   } finally {
     await fsp.rm(wrapper, { force: true });
   }
+}
+
+/**
+ * Finds the Prisma config file of the project in the working directory.
+ *
+ * @return {string | undefined} Its absolute path, or `undefined` without one.
+ */
+export function projectPrismaConfig(): string | undefined {
+  return CONFIG_FILES.map((name) => path.resolve(name)).find((file) =>
+    fs.existsSync(file)
+  );
 }
 
 /**

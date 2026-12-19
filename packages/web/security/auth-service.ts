@@ -49,7 +49,7 @@ import {
   setRequestScope,
   CacheService
 } from '@appweaver/core';
-import { checkScopeAccess } from './access-util';
+import { checkScopeAccess, verifyCodeChallenge } from './access-util';
 import {
   effectiveTwoFactorMethods,
   twoFactorStatus
@@ -464,14 +464,17 @@ export class AuthService {
    * @param {string} token - The token to be exchanged for new authentication tokens.
    * @param {string} [password] - The account password, required when the token was flagged for confirmation.
    * @param {SignInDevice} [device] - The token of a trusted device, skipping 2FA on it, and its label.
+   * @param {string} [codeVerifier] - The PKCE code verifier, required when the token was issued by a sign-in of the
+   * pages started with a `codeChallenge`.
    * @return {Promise<AuthTokens>} A promise that resolves to a set of new authentication tokens.
-   * @throws {AuthError} If the token is invalid, expired, associated with a non-existent or disabled user, or the
-   * required password confirmation is missing or wrong.
+   * @throws {AuthError} If the token is invalid, expired, associated with a non-existent or disabled user, the
+   * required password confirmation is missing or wrong, or the code verifier does not match its challenge.
    */
   public async exchangeToken(
     token: string,
     password?: string,
-    device: SignInDevice = {}
+    device: SignInDevice = {},
+    codeVerifier?: string
   ): Promise<AuthTokens> {
     const {
       authUserId,
@@ -482,11 +485,20 @@ export class AuthService {
       emailVerified,
       twoFactorVerified,
       rememberDevice,
-      email
+      email,
+      codeChallenge
     } = await this._securityStore.useOneTimeToken<OneTimeTokenData>(
       token,
       OneTimeTokenPurpose.Authentication
     );
+
+    // Only the client that started the sign-in knows the verifier, so a token read from its redirect is of no use
+    if (codeChallenge && !verifyCodeChallenge(codeVerifier, codeChallenge)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The code verifier does not match the code challenge of the sign-in'
+      );
+    }
 
     const authUser = await this.findById(authUserId);
     if (!authUser || !authUser.enabled) {
@@ -804,7 +816,7 @@ export class AuthService {
     logger.debug({ id: authUser.id }, 'Access tokens generated');
 
     // The request signing the user in is theirs in the audit log, though it was not authenticated
-    setRequestScope({ userId: authUser.id });
+    setRequestScope({ userId: authUser.id, tenantId: authUser.tenantId });
 
     const tokens = { accessToken, refreshToken, expiresIn, refreshExpiresIn };
 

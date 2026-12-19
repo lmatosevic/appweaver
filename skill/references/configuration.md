@@ -540,6 +540,17 @@ ready. The listener stays off beside the server of `@appweaver/web`, which answe
 | `SECURITY_PASSWORD_NUMERIC`    | boolean | `true`  | Require at least one digit.                                                                       |
 | `SECURITY_PASSWORD_SPECIAL`    | boolean | `true`  | Require at least one special character.                                                           |
 
+#### Authentication pages
+
+The hosted pages of [security.md](security.md#authentication-pages): the sign-in, the 2FA code and the password reset.
+
+| Property                                 | Type     | Default                                                                | Description                                                                                                    |
+| ---------------------------------------- | -------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `SECURITY_PAGES_ENABLED`                 | boolean  | `false`                                                                | Serve the pages signing the users in (`/auth/sign-in`), resetting a password and showing a verified email.     |
+| `SECURITY_PAGES_PROVIDERS`               | string[] | `[]`                                                                   | The OAuth2 providers offered on the sign-in page (`google`, ...), every enabled one by default.                |
+| `SECURITY_PAGES_PASSWORD_ENABLED`        | boolean  | `true`                                                                 | Offer the email and password form on the sign-in page, counted with the logins of the API.                     |
+| `SECURITY_PAGES_CONTENT_SECURITY_POLICY` | string?  | styles, images and fonts of the application, scripts of the bot checks | The `Content-Security-Policy` header of the pages, `{nonce}` replaced with the nonce of the bot check scripts. |
+
 #### Account management
 
 | Property                                                   | Type      | Default                    | Description                                                                                                   |
@@ -584,24 +595,26 @@ See [security](./security.md#two-factor-authentication-2fa).
 
 #### reCAPTCHA
 
-| Property                         | Type    | Default                                             | Description                                                              |
-| -------------------------------- | ------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
-| `SECURITY_RECAPTCHA_ENABLED`     | boolean | `false`                                             | Enable Google reCAPTCHA verification.                                    |
-| `SECURITY_RECAPTCHA_SECRET`      | string? | -                                                   | Google reCAPTCHA secret key.                                             |
-| `SECURITY_RECAPTCHA_HEADER_NAME` | string  | `'x-recaptcha-token'`                               | Request header name for the reCAPTCHA token.                             |
-| `SECURITY_RECAPTCHA_MIN_SCORE`   | number  | `0.4`                                               | Minimum reCAPTCHA v3 score threshold (0-1).                              |
-| `SECURITY_RECAPTCHA_AUTH_ROUTES` | enum[]  | `[]`                                                | The auth routes requiring a token: `login`, `refresh`, `changePassword`. |
-| `SECURITY_RECAPTCHA_VERIFY_URL`  | string  | `'https://www.google.com/recaptcha/api/siteverify'` | Google reCAPTCHA verification endpoint URL.                              |
+| Property                         | Type    | Default                                             | Description                                                                             |
+| -------------------------------- | ------- | --------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `SECURITY_RECAPTCHA_ENABLED`     | boolean | `false`                                             | Enable Google reCAPTCHA verification.                                                   |
+| `SECURITY_RECAPTCHA_SECRET`      | string? | -                                                   | Google reCAPTCHA secret key.                                                            |
+| `SECURITY_RECAPTCHA_SITE_KEY`    | string? | -                                                   | The public site key, which the forms of the authentication pages get their tokens with. |
+| `SECURITY_RECAPTCHA_HEADER_NAME` | string  | `'x-recaptcha-token'`                               | Request header name for the reCAPTCHA token.                                            |
+| `SECURITY_RECAPTCHA_MIN_SCORE`   | number  | `0.4`                                               | Minimum reCAPTCHA v3 score threshold (0-1).                                             |
+| `SECURITY_RECAPTCHA_AUTH_ROUTES` | enum[]  | `[]`                                                | The auth routes requiring a token: `login`, `refresh`, `changePassword`.                |
+| `SECURITY_RECAPTCHA_VERIFY_URL`  | string  | `'https://www.google.com/recaptcha/api/siteverify'` | Google reCAPTCHA verification endpoint URL.                                             |
 
 #### Cloudflare Turnstile
 
-| Property                         | Type    | Default                                                       | Description                                                              |
-| -------------------------------- | ------- | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `SECURITY_TURNSTILE_ENABLED`     | boolean | `false`                                                       | Enable Cloudflare Turnstile verification.                                |
-| `SECURITY_TURNSTILE_SECRET`      | string? | -                                                             | Cloudflare Turnstile secret key.                                         |
-| `SECURITY_TURNSTILE_HEADER_NAME` | string  | `'x-turnstile-token'`                                         | Request header name for the Turnstile token.                             |
-| `SECURITY_TURNSTILE_AUTH_ROUTES` | enum[]  | `[]`                                                          | The auth routes requiring a token: `login`, `refresh`, `changePassword`. |
-| `SECURITY_TURNSTILE_VERIFY_URL`  | string  | `'https://challenges.cloudflare.com/turnstile/v0/siteverify'` | Turnstile verification endpoint URL.                                     |
+| Property                         | Type    | Default                                                       | Description                                                                              |
+| -------------------------------- | ------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `SECURITY_TURNSTILE_ENABLED`     | boolean | `false`                                                       | Enable Cloudflare Turnstile verification.                                                |
+| `SECURITY_TURNSTILE_SECRET`      | string? | -                                                             | Cloudflare Turnstile secret key.                                                         |
+| `SECURITY_TURNSTILE_SITE_KEY`    | string? | -                                                             | The public site key, which the forms of the authentication pages render the widget with. |
+| `SECURITY_TURNSTILE_HEADER_NAME` | string  | `'x-turnstile-token'`                                         | Request header name for the Turnstile token.                                             |
+| `SECURITY_TURNSTILE_AUTH_ROUTES` | enum[]  | `[]`                                                          | The auth routes requiring a token: `login`, `refresh`, `changePassword`.                 |
+| `SECURITY_TURNSTILE_VERIFY_URL`  | string  | `'https://challenges.cloudflare.com/turnstile/v0/siteverify'` | Turnstile verification endpoint URL.                                                     |
 
 #### HTTP Basic authentication
 
@@ -753,6 +766,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 | `DATABASE_SCHEMA_PATH`                  | string   | `'./database/schema.prisma'` | Path to Prisma schema file.                                                                                                        |
 | `DATABASE_MIGRATIONS_DIR_PATH`          | string   | `'./database/migrations'`    | Path to database migrations directory.                                                                                             |
 | `DATABASE_SEEDERS_DIR_PATH`             | string   | `'./database/seeders'`       | Path to database seeders directory.                                                                                                |
+| `DATABASE_SEEDERS_STRICT_CHECKSUMS`     | boolean  | `false`                      | Warn about a seeder changed after it ran, until `weaver seed --fix-warnings` records its new checksum, instead of recording it.    |
 | `DATABASE_SQL_DIR_PATH`                 | string   | `'./database/sql'`           | Path to the SQL migrations directory, applied by `weaver migrate` after the Prisma migrations.                                     |
 | `DATABASE_CLIENT_OUTPUT_DIR_PATH`       | string   | `'./database/client'`        | Path for generated Prisma client output.                                                                                           |
 | `DATABASE_TRANSACTION_MAX_WAIT`         | duration | `2000`                       | Max wait time for acquiring a transaction lock, milliseconds or a duration string.                                                 |
@@ -918,6 +932,17 @@ The requests and the changes of the records, in the `AuditLog` and `AuditChange`
 | `AUDIT_ROUTES_ENABLED`    | boolean   | `false`     | Serve the read-only routes of the audit log (`/audit-logs`, `/audit-changes`: `find`, `query`), with the service and the policy of the models.                  |
 | `AUDIT_ROUTES_ROLES`      | string[]  | `['Admin']` | The roles allowed to read them.                                                                                                                                 |
 
+### Tenancy (TENANCY\_\*)
+
+The records of the application belonging to tenants, of `@appweaver/data`, see
+[security.md](./security.md#multitenancy). Changing it changes the generated schema.
+
+| Property                   | Type    | Default         | Description                                                                                                                                                                                                              |
+| -------------------------- | ------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TENANCY_ENABLED`          | boolean | `false`         | Enable the tenancy: the `Tenant` model, the `tenantId` column of the models of the application (unless a model sets `tenant: false`), and the requests reading and writing the records of the tenant of their user only. |
+| `TENANCY_SCOPE_BY_DEFAULT` | boolean | `true`          | Whether a model of the application belongs to a tenant unless it sets `tenant: false`. With `false` only the auth model and the models setting `tenant: true` do.                                                        |
+| `TENANCY_HEADER_NAME`      | string  | `'X-Tenant-Id'` | The request header naming the tenant a user reading every tenant (`allTenantsAccess` of `createAuthService`) acts in.                                                                                                    |
+
 ### Job queue (QUEUE\_\*)
 
 | Property                     | Type      | Default   | Description                                                                                                                                                                              |
@@ -995,29 +1020,29 @@ The realtime connections of `@appweaver/realtime` ([realtime.md](./realtime.md))
 
 The MCP server of `@appweaver/mcp` ([mcp.md](./mcp.md)).
 
-| Property                      | Type     | Default             | Description                                                                                                                                         |
-| ----------------------------- | -------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MCP_ENABLED`                 | boolean  | `true`              | Enable the MCP endpoint.                                                                                                                            |
-| `MCP_ROUTE_PREFIX`            | string   | `'/mcp'`            | Path of the MCP endpoint, at the root (`'/api/mcp'` under the API).                                                                                 |
-| `MCP_AUTH`                    | string[] | `['jwt', 'apiKey']` | The authentication strategies of the endpoint.                                                                                                      |
-| `MCP_ANONYMOUS_ENABLED`       | boolean  | `false`             | Allow the anonymous clients, which see only the `public` tools.                                                                                     |
-| `MCP_DESTRUCTIVE_ENABLED`     | boolean  | `false`             | Expose the destructive tools: the `update` and `delete` resource actions and the `destructive` tools.                                               |
-| `MCP_SERVER_NAME`             | string?  | `app.name`          | The name of the server shown to the agents.                                                                                                         |
-| `MCP_INSTRUCTIONS`            | string?  | -                   | Instructions for the agents, i.e. what the application is for.                                                                                      |
-| `MCP_MAX_LIMIT`               | integer  | `50`                | The maximum records a query tool returns, unless its resource sets `maxLimit`.                                                                      |
-| `MCP_MAX_RESULT_SIZE`         | size     | `'256KB'`           | The maximum size of the result of a tool, bytes or a size string.                                                                                   |
-| `MCP_ALLOWED_ORIGINS`         | string[] | `[]`                | Browser origins allowed to call the endpoint (`*` for any); requests without `Origin` always pass.                                                  |
-| `MCP_LOG_CALLS`               | boolean  | `true`              | Log every tool call at the info level.                                                                                                              |
-| `MCP_CACHE_ENABLED`           | boolean  | `false`             | Cache the results of the read-only tools (the read resource actions, the tools setting `cache`).                                                    |
-| `MCP_CACHE_TTL`               | duration | `5000`              | Time-to-live of a cached result, milliseconds or a duration string, unless the tool sets its own.                                                   |
-| `MCP_RATE_LIMIT_ENABLED`      | boolean  | `false`             | Limit the tool calls of each authenticated user, counted in the `Memory` provider.                                                                  |
-| `MCP_RATE_LIMIT_MAX`          | integer  | `60`                | Maximum tool calls of a user per window.                                                                                                            |
-| `MCP_RATE_LIMIT_WINDOW`       | duration | `60000`             | The window, milliseconds or a duration string.                                                                                                      |
-| `MCP_OAUTH2_ENABLED`          | boolean  | `false`             | Make the application the OAuth 2.1 authorization server of the MCP clients (discovery, DCR, PKCE).                                                  |
-| `MCP_OAUTH2_ROUTE_PREFIX`     | string   | `'/oauth'`          | Path of the authorization, token and registration endpoints.                                                                                        |
-| `MCP_OAUTH2_PROVIDERS`        | string[] | `[]`                | The `security.oauth2` providers offered to sign in (`google`, `github`, ...), every enabled one by default.                                         |
-| `MCP_OAUTH2_FORMS_ENABLED`    | boolean  | `true`              | Ask for the password of an account to link and the 2FA code, otherwise refuse these users.                                                          |
-| `MCP_OAUTH2_PASSWORD_ENABLED` | boolean  | `false`             | Offer the email and password form on the sign-in page, counted with the API logins; needs the forms, left out while the login requires a bot check. |
+| Property                      | Type     | Default             | Description                                                                                                                                           |
+| ----------------------------- | -------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MCP_ENABLED`                 | boolean  | `true`              | Enable the MCP endpoint.                                                                                                                              |
+| `MCP_ROUTE_PREFIX`            | string   | `'/mcp'`            | Path of the MCP endpoint, at the root (`'/api/mcp'` under the API).                                                                                   |
+| `MCP_AUTH`                    | string[] | `['jwt', 'apiKey']` | The authentication strategies of the endpoint.                                                                                                        |
+| `MCP_ANONYMOUS_ENABLED`       | boolean  | `false`             | Allow the anonymous clients, which see only the `public` tools.                                                                                       |
+| `MCP_DESTRUCTIVE_ENABLED`     | boolean  | `false`             | Expose the destructive tools: the `update` and `delete` resource actions and the `destructive` tools.                                                 |
+| `MCP_SERVER_NAME`             | string?  | `app.name`          | The name of the server shown to the agents.                                                                                                           |
+| `MCP_INSTRUCTIONS`            | string?  | -                   | Instructions for the agents, i.e. what the application is for.                                                                                        |
+| `MCP_MAX_LIMIT`               | integer  | `50`                | The maximum records a query tool returns, unless its resource sets `maxLimit`.                                                                        |
+| `MCP_MAX_RESULT_SIZE`         | size     | `'256KB'`           | The maximum size of the result of a tool, bytes or a size string.                                                                                     |
+| `MCP_ALLOWED_ORIGINS`         | string[] | `[]`                | Browser origins allowed to call the endpoint (`*` for any); requests without `Origin` always pass.                                                    |
+| `MCP_LOG_CALLS`               | boolean  | `true`              | Log every tool call at the info level.                                                                                                                |
+| `MCP_CACHE_ENABLED`           | boolean  | `false`             | Cache the results of the read-only tools (the read resource actions, the tools setting `cache`).                                                      |
+| `MCP_CACHE_TTL`               | duration | `5000`              | Time-to-live of a cached result, milliseconds or a duration string, unless the tool sets its own.                                                     |
+| `MCP_RATE_LIMIT_ENABLED`      | boolean  | `false`             | Limit the tool calls of each authenticated user, counted in the `Memory` provider.                                                                    |
+| `MCP_RATE_LIMIT_MAX`          | integer  | `60`                | Maximum tool calls of a user per window.                                                                                                              |
+| `MCP_RATE_LIMIT_WINDOW`       | duration | `60000`             | The window, milliseconds or a duration string.                                                                                                        |
+| `MCP_OAUTH2_ENABLED`          | boolean  | `false`             | Make the application the OAuth 2.1 authorization server of the MCP clients (discovery, DCR, PKCE).                                                    |
+| `MCP_OAUTH2_ROUTE_PREFIX`     | string   | `'/oauth'`          | Path of the authorization, token and registration endpoints.                                                                                          |
+| `MCP_OAUTH2_PROVIDERS`        | string[] | `[]`                | The `security.oauth2` providers offered to sign in (`google`, `github`, ...), every enabled one by default.                                           |
+| `MCP_OAUTH2_FORMS_ENABLED`    | boolean  | `true`              | Ask for the password of an account to link and the 2FA code, otherwise refuse these users.                                                            |
+| `MCP_OAUTH2_PASSWORD_ENABLED` | boolean  | `false`             | Offer the email and password form on the sign-in page, counted with the API logins; needs the forms, and the site key of each bot check of the login. |
 
 ### AI (AI\_\*)
 

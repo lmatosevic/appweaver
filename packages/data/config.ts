@@ -7,5 +7,6 @@ export * from './security/auth-config';
 export * from './spatial/spatial-config';
 export * from './storage/file-versions-config';
 export * from './storage/image-config';
+export * from './tenancy/tenancy-config';
 export * from './timeseries/database-series-config';
 export * from './timeseries/timescale-config';

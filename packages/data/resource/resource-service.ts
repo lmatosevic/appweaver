@@ -90,6 +90,14 @@ import {
 import { assertVersion } from './utils/version-util';
 import { isTruncatedTextSearch } from '../search/full-text-service';
 import { callModel, currentView, runInView, viewPolicy } from './view-scope';
+import {
+  hasTenantAccess,
+  inRecordTenant,
+  isTenantScoped,
+  tenantRelationAction,
+  tenantRestriction,
+  tenantWriteData
+} from '../tenancy/tenant-scope';
 import { readModelOf } from './schemas/view-util';
 import {
   aggregateDialect,
@@ -981,7 +989,10 @@ export abstract class ResourceService<
   public async checkEventAccess(
     event: ResourceEvent<ReadOne>
   ): Promise<boolean> {
-    if (arePoliciesSkipped() || (await this.eventAccess(event))) {
+    if (
+      arePoliciesSkipped() ||
+      ((await this.tenantEventAccess(event)) && (await this.eventAccess(event)))
+    ) {
       return true;
     }
     logger.debug(
@@ -1008,9 +1019,11 @@ export abstract class ResourceService<
    * @return {Promise<boolean>} True if the user may read the state.
    */
   public async checkPreviousAccess(previous: ReadOne): Promise<boolean> {
+    const event = { action: 'update' as const, current: previous };
     return (
       arePoliciesSkipped() ||
-      this.eventAccess({ action: 'update', current: previous }, false)
+      ((await this.tenantEventAccess(event, false)) &&
+        this.eventAccess(event, false))
     );
   }
 
@@ -1087,9 +1100,7 @@ export abstract class ResourceService<
             assertVersion(this._client.name, id, current, options.ifMatch);
           }
 
-          const setRelations = mapRelationActions(
-            this._client.name,
-            'update',
+          const setRelations = this.updateRelationActions(
             sanitizedData,
             current
           );
@@ -1371,7 +1382,7 @@ export abstract class ResourceService<
         { model: this._client.name, action: 'create' }
       );
     }
-    return createData;
+    return tenantRelationAction(this._client.name, createData);
   }
 
   /**
@@ -1391,10 +1402,13 @@ export abstract class ResourceService<
     view?: string
   ): Promise<Record<string, any>> {
     return runInView(this._client.name, view, async () =>
-      removeUndefined({
-        ...data,
-        ...(await this.applyWriteRestrictions('update', { id, ...data }))
-      })
+      tenantRelationAction(
+        this._client.name,
+        removeUndefined({
+          ...data,
+          ...(await this.applyWriteRestrictions('update', { id, ...data }))
+        })
+      )
     );
   }
 
@@ -1449,25 +1463,28 @@ export abstract class ResourceService<
       return;
     }
     const delegates = (modelKey: string) => delegateOf(client, modelKey);
-    await assertAccessibleRelationTargets(
-      delegates,
-      this._client.name,
-      relationActions,
-      relatedRestrictions,
-      current
-    );
-    await applyRelatedChangePolicies(
-      delegates,
-      this._client.name,
-      relationActions,
-      relatedChangePolicy,
-      current
-    );
-    await applyRelatedCreatePolicies(
-      this._client.name,
-      relationActions,
-      relatedCreateData
-    );
+    // A user reading every tenant writes the relations of a record as a user of its tenant
+    await inRecordTenant(this._client.name, current, async () => {
+      await assertAccessibleRelationTargets(
+        delegates,
+        this._client.name,
+        relationActions,
+        relatedRestrictions,
+        current
+      );
+      await applyRelatedChangePolicies(
+        delegates,
+        this._client.name,
+        relationActions,
+        relatedChangePolicy,
+        current
+      );
+      await applyRelatedCreatePolicies(
+        this._client.name,
+        relationActions,
+        relatedCreateData
+      );
+    });
   }
 
   /** @internal Finds a resource under the restrictions and the access check of an action. */
@@ -1556,8 +1573,39 @@ export abstract class ResourceService<
   }
 
   /**
+   * Checks whether the resource of an event belongs to the tenant of the
+   * current user, for a model whose records belong to a tenant, matched like
+   * the read restrictions of {@link ResourceService.eventAccess}.
+   *
+   * @internal
+   */
+  private async tenantEventAccess(
+    event: ResourceEvent<ReadOne>,
+    stored: boolean = true
+  ): Promise<boolean> {
+    const restriction = tenantRestriction(this._client.name);
+    if (!restriction) {
+      return true;
+    }
+    const resource = event.current as Resource;
+    const matched = matchesWhere(resource, restriction);
+
+    if (matched !== undefined) {
+      return matched;
+    }
+    if (event.action === 'delete' || !stored) {
+      return false;
+    }
+    const count = await this._client.count({
+      where: { AND: [{ id: resource.id }, restriction] }
+    });
+    return count > 0;
+  }
+
+  /**
    * Returns the read restrictions of {@link ResourceService.readRestrictions},
-   * or none when the call runs with internal access (see `withoutPolicies`).
+   * the tenant of the user included, or none when the call runs with internal
+   * access (see `withoutPolicies`).
    *
    * @internal
    */
@@ -1574,12 +1622,15 @@ export abstract class ResourceService<
     const viewRestrictions = view
       ? await view(currentAuthUser() ?? null, data, action)
       : undefined;
-    if (!viewRestrictions || Object.keys(viewRestrictions).length === 0) {
-      return restrictions;
-    }
-    return Object.keys(restrictions ?? {}).length === 0
-      ? viewRestrictions
-      : { AND: [restrictions, viewRestrictions] };
+    // As does the tenant of the user, whatever the policies allow
+    const conditions = [
+      restrictions,
+      viewRestrictions,
+      tenantRestriction(this._client.name)
+    ].filter((where) => where && Object.keys(where).length > 0);
+    return conditions.length > 1
+      ? { AND: conditions }
+      : (conditions[0] ?? restrictions);
   }
 
   /**
@@ -1592,16 +1643,46 @@ export abstract class ResourceService<
     action: 'create' | 'update',
     data: any
   ): Promise<Partial<Create & Update>> {
+    // The tenant of the record wins over every restriction, and is set for the calls with internal access too
+    const tenant = tenantWriteData(this._client.name, action, data) as Partial<
+      Create & Update
+    >;
     if (arePoliciesSkipped()) {
-      return {};
+      return tenant;
     }
     const view = viewPolicy(this._client.name)?.writeRestrictions;
     // The restrictions of the model win, so a view narrows what is written and never lifts one of them
     return {
       ...((view && (await view(currentAuthUser() ?? null, data, action))) ??
         {}),
-      ...(await this.writeRestrictions(action, data))
+      ...(await this.writeRestrictions(action, data)),
+      ...tenant
     };
+  }
+
+  /**
+   * Maps the relation actions of an update, the tenant included: its relation
+   * is never read with the record, so `mapRelationActions` maps no action for
+   * it.
+   *
+   * @internal
+   */
+  private updateRelationActions(
+    data: Record<string, any>,
+    current: Record<string, any>
+  ): RelationActions {
+    const actions = mapRelationActions(
+      this._client.name,
+      'update',
+      data,
+      current
+    );
+    return actions.tenant === undefined && isTenantScoped(this._client.name)
+      ? tenantRelationAction(this._client.name, {
+          ...actions,
+          tenant: data.tenant
+        })
+      : actions;
   }
 
   /**
@@ -1618,7 +1699,8 @@ export abstract class ResourceService<
     const view = viewPolicy(this._client.name)?.checkAccess;
     if (
       arePoliciesSkipped() ||
-      ((await this.checkAccess(action, resource)) &&
+      (hasTenantAccess(this._client.name, action) &&
+        (await this.checkAccess(action, resource)) &&
         (!view || (await view(currentAuthUser() ?? null, resource, action))))
     ) {
       return true;

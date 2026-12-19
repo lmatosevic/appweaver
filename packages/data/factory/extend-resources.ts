@@ -265,6 +265,10 @@ export function mergeModelConfig(
     merged.export = { ...base.export, ...extension.export };
   }
 
+  if (extension.tenant !== undefined) {
+    merged.tenant = extension.tenant;
+  }
+
   return merged as ResourceModelConfig;
 }
 

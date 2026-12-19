@@ -16,7 +16,8 @@
     "format": "weaver format",
     "lint": "weaver lint",
     "migrate": "weaver migrate",
-    "seed": "weaver seed --build-project"
+    "seed": "weaver seed --build-project",
+    "verify": "weaver migration verify --build-project"
   },
   "prettier": "@appweaver/tooling/prettier",
   "dependencies": {

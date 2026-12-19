@@ -148,6 +148,7 @@ any other file. Besides `.` and `./package.json`:
 | `@appweaver/data/internal`   | `pruneUnusedModels` and `setupDatabase`, for `weaver generate` and `weaver migrate`        |
 | `@appweaver/create/scaffold` | The scaffolding engine of `weaver module`                                                  |
 | `@appweaver/client/angular`  | The Angular client (`AngularClient`), with its ESM and CommonJS builds                     |
+| `@appweaver/client/react`    | The React bindings (`createReactClient`, `createQueryApi`) for TanStack Query              |
 
 `@appweaver/core/app/application` is exported for the type augmentation of `Application` by `@appweaver/web` only. A
 new entry point is a file at the root of its package (`internal.ts`), added to its `exports`. The tests are not bound
@@ -209,21 +210,22 @@ useful to library users directly. Helpers internal to a single module go in that
 The database module (`@appweaver/data`), built on Prisma, with `@prisma/client` as a peer dependency. Its `setup`
 loads the resources of the application, then the `resources` of the modules.
 
-| Module        | Purpose                                                                                                                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                   |
-| `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                     |
-| `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                            |
-| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                           |
-| `storage/`    | `FileService`, the File model and the image config                                                                                                                                           |
-| `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                          |
-| `export/`     | `ExportService` (CSV)                                                                                                                                                                        |
-| `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                               |
-| `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config |
-| `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)            |
-| `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                                 |
-| `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                   |
-| `prisma/`     | The generated Prisma schema, client and migration of the framework models                                                                                                                    |
+| Module        | Purpose                                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                                                      |
+| `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                                                        |
+| `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                                                               |
+| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                                                              |
+| `storage/`    | `FileService`, the File model and the image config                                                                                                                                                                              |
+| `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                                                             |
+| `export/`     | `ExportService` (CSV)                                                                                                                                                                                                           |
+| `timeseries/` | The `database` and `timescale` drivers of `TimeSeries` (the `<Model>Series` tables, SQL per database, the retention deletes, the hypertables) and their config                                                                  |
+| `spatial/`    | The spatial fields: `SpatialService` (the spatial filters), the `postgis` and `database` engines, the Prisma extension writing the geometries and their bounding boxes, the `spatial` config                                    |
+| `audit/`      | The audit log: its config sections, `AuditService` (the buffered writes, the diffs of the records, the retention deletes), the `AuditLog` and `AuditChange` models (`resources/`)                                               |
+| `tenancy/`    | The multitenancy, off by default: the `tenancy` config, the `Tenant` model, service and policy (`resources/`), and `tenant-scope.ts`, the `tenant` relation of the scoped models and the restrictions `ResourceService` applies |
+| `types/`      | The auth and storage types, and the generated types of the framework models (`generated.ts`)                                                                                                                                    |
+| `utils/`      | Helpers shared by the modules or meant for library users: export, file, model, policy, record and virtual field utilities, the write data mapping of the Prisma extensions                                                      |
+| `prisma/`     | The generated Prisma schema, client and migration of the framework models                                                                                                                                                       |
 
 **Data development scripts** (run from `packages/data`):
 
@@ -284,6 +286,13 @@ the resource routes of the application (`RESOURCE_ROUTES_PATTERN`), then the `we
 | `telemetry/`  | The OpenTelemetry server spans and metrics of the requests (`registerHttpTelemetry`, `requestSpan`) and their `telemetry.http` config                                                         |
 | `audit/`      | The audit log of the requests (`registerAuditHooks`, `auditRequestScope`) and its `audit` keys, the application exposing the audit models with routes of its own                              |
 | `types/`      | The `Server` and `Router` types, the Fastify extensions and the HTTP auth types                                                                                                               |
+
+The authentication pages (`security/pages/`) are a flow registry: `sign-in-flow.ts` holds the steps every sign-in
+shares (the providers, the password form, the password of an account to link, 2FA), and a flow names only how a
+sign-in ends, `auth-page-routes.ts` with a redirect and a one-time token (`security.pages`), `@appweaver/mcp` with an
+authorization code. `auth-pages.ts` renders a page (`auth/<page>.html` or plain HTML) with its headers, and
+`page-security.ts` binds the forms to the browser. A new page is added to `AuthPage`, to the plain HTML, to the
+scaffolded templates of `web+templates` and to the `auth` translations of `@appweaver/core`.
 
 ## Driver packages
 
@@ -419,6 +428,10 @@ only for the users its access allows, and a destructive one (`update`, `delete`,
 `mcp.destructiveEnabled`. The schemas are published as plain JSON Schema (`utils/schema-util.ts`, the model references
 inlined). A new protocol method goes into `handleMcpMessage`, and `createMcpClient` of `@appweaver/testing` calls the
 server in the tests.
+
+The OAuth 2.1 authorization server of the MCP clients (`web/oauth-routes.ts`, `mcp.oauth2`) holds the protocol only:
+the discovery documents, the client registration, `/authorize` and `/token`. Its users sign in on the authentication
+pages of `@appweaver/web`, where it registers the `mcp` flow (`registerSignInFlow`) issuing the authorization code.
 
 ## `packages/payments`
 
@@ -710,7 +723,7 @@ project, so both apply the same templates. `@appweaver/cli` depends on `@appweav
 | `scaffold/compose-util.ts`          | Adds and removes the Redis service of `docker-compose.yml` with the `yaml` document API                                                                  |
 | `templates/base/`                   | The minimal core application every module is added to                                                                                                    |
 | `templates/modules/<name>/`         | The files of a module, deleted when it is removed                                                                                                        |
-| `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `mcp+templates` hold the account templates and the MCP sign-in pages) |
+| `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `web+templates` hold the account templates and the hosted auth pages) |
 | `templates/translations/en.json`    | The English texts of the scaffolded templates, merged into `locales/en.json` with the mailer                                                             |
 | `templates/module-package/`         | The files of every module package (`common/`), and those of each contract (`storage/`, `mailer/`, `sms/`, `none/`)                                       |
 

@@ -61,8 +61,9 @@ export function sqlServerExtension(database: ExtendedDatabase): any {
             schema.deleteActions.has(model)
           ) {
             if (!currentTransaction()) {
-              return database.transaction((tx) =>
-                tx[uncapitalize(model)][operation](args)
+              // Awaited inside, a Prisma query starting only once it is awaited
+              return database.transaction(
+                async (tx) => await tx[uncapitalize(model)][operation](args)
               );
             }
             const client = database.client();

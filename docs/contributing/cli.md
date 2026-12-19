@@ -246,6 +246,50 @@ first fails on pending migrations (`planMigrations`). A project without a migrat
 `--from-empty`. It exits with `0` (no migration needed), `1` (needed, the SQL is printed) or `2` (the check cannot
 run), like `diff`.
 
+#### `weaver migration verify`
+
+Verify a fresh deployment: every Prisma migration, the SQL migrations, the database setup and every seeder on an
+empty scratch database.
+
+```
+weaver migration verify [options]
+```
+
+| Option                 | Description                                          | Default                    |
+|------------------------|------------------------------------------------------|----------------------------|
+| `--build-project`      | Build the project before verifying                   | false                      |
+| `-p, --project <path>` | TypeScript project config file of `--build-project`  | `tsconfig.build.json`      |
+| `--database-url <url>` | URL of an empty scratch database                     | a temporary file on SQLite |
+| `--no-seed`            | Verify the migrations alone, without the seeders     | seeders run                |
+| `--reset`              | Reset the scratch database of `--database-url` first | false                      |
+
+`weaver seed` always runs after every migration, with the Prisma client and the code of today, and neither the tests
+(`weaver test setup` builds one `init_test` migration from the models and runs no seeder) nor an existing deployment
+(its seeders ran long ago) replay that path, so a seeder a later migration broke fails on a new deployment only.
+`verifyDeployment` (`migration/verify-migration.ts`) replays it in one process:
+
+- The scratch database is `--database-url`, or `file:<tmpdir>/weaver-verify-*/verify.db` on SQLite, removed
+  afterwards. A database server needs the URL, since the command drops none. A URL of the database of
+  `database.url` or `migrationUrl()` is refused, compared by server and name (`databaseIdentity`: another user,
+  password, option or address of `localhost` is the same database), like one of another database type.
+- Prisma runs with `.weaver-verify.prisma.config.ts`, written beside the config of the project, which it imports,
+  passed with `--config` and removed afterwards (like `withExternalTables`). It reads the URL from
+  `WEAVER_SCRATCH_DATABASE_URL`, so the credentials are never written to a file a stopped command would leave
+  behind: `DATABASE_URL` would not do, since the `.env.<environment>` file of the project overrides it, and the value
+  is in base64, since the config loader expands the `$` references of every variable.
+- Only the database is a scratch one: the seeders run with the other providers of the project (storage, queue,
+  mail), like `weaver seed`.
+- A given database must have no migration applied (`planMigrations` with the config: `up-to-date` or `managed`
+  fails), unless `--reset` runs `prisma migrate reset --force` instead of `prisma migrate deploy`, after
+  `setAiDangerousActionConsent`.
+- `runSqlMigrations`, `runDatabaseSetup` and `createSeeder` run with `DATABASE_URL` and `DATABASE_MIGRATION_URL`
+  overridden (`configOverrides`), restored afterwards.
+- The seeders run with `autoSeed: false` and `seed()`, so the seeder is closed when one fails.
+- `--build-project` (`-p, --project <path>`) builds the project first, like `weaver seed`; the `verify` script of a
+  scaffolded project (`scripts.verify` of the `data` module, and of every sample with a database) passes it on Node.
+
+It exits with the code of the failing step, `0` when every step ran.
+
 #### `weaver migration reset`
 
 Reset the database (drops all data and re-applies migrations). Allowed only in the `dev` and `test` environments
@@ -429,7 +473,7 @@ weaver seed [options]
 | `-p, --project <path>` | TypeScript project config file used by `--build-project`   | `tsconfig.build.json` |
 | `--seeders-dir <dir>`  | Seeders directory                                          | from config           |
 | `--continue-on-error`  | Continue on seeder errors                                  | false                 |
-| `--fix-warnings`       | Fix seeder warnings (wrong checksum, deleted seeder files) | false                 |
+| `--fix-warnings`       | Fix seeder warnings (deleted files, a changed one if strict) | false               |
 | `--dry-run`            | Print the pending seeders and the warnings to fix          | false                 |
 
 The seeders of the enabled modules run first, each recorded under its module name (`billing/1-plans`), then the
@@ -438,6 +482,17 @@ reported as deleted), and only no accessible directory at all stops the command.
 `createSeeder`), the `Seeder` lists the pending seeders without importing them, and reports the warnings and the fixes
 it would make without writing to the database. It reads the recorded seeders in one query, and on a dry run of a
 database not migrated yet (`P1003`, `P2021`) lists every seeder as pending.
+
+A seeder runs once, recorded in `_seeders` with the checksum of its file (the build output on Node). Since the
+seeders run after every migration, one that already ran is edited whenever the models change, so a changed checksum
+is not an anomaly: the `Seeder` records the new one with a line of output and does not run the seeder again. With
+`database.seedersStrictChecksums` (the `strictChecksums` of `createSeeder`) it warns instead, on every run until
+`--fix-warnings` records it. A seeder is recorded under its file name, so a renamed one is a new seeder.
+
+Unless it is a dry run, `seed()` runs the seeders in `withDatabaseLock` (`data/utils/lock-util.ts`, shared with the
+SQL migrations) with the `appweaver:seeders` lock, held by a transaction of its own while the seeders run on the
+other connections. The recorded seeders are read once the lock is held, so the second of two runs started together
+(two instances of a deployment) finds the seeders of the first one recorded and executes none. SQLite has no lock.
 
 ---
 
@@ -619,7 +674,7 @@ weaver-client generate <schema-path> [options]
 | `-o, --output-path <path>` | Output path of the client and its types, written into one file                               | `./generated/client.ts`   |
 | `--types-path <path>`      | Output path of the types, written into a file of their own the client imports                | same as `--output-path`   |
 | `--client-name <name>`     | Custom name for the generated client class                                                   | derived from schema title |
-| `--framework <framework>`  | Framework for the generated client class (`fetch` or `angular`)                              | `fetch`                   |
+| `--framework <framework>`  | Framework for the generated client class (`fetch`, `angular` or `react`)                     | `fetch`                   |
 | `--no-types`               | Generate an untyped client class, without the TypeScript types                               | typed                     |
 | `--no-comments`            | Generate the types without the descriptions and the constraints of the schema as doc comments | with comments             |
 
@@ -698,5 +753,40 @@ operation reading the raw response itself (`export`, the downloads of `FilesClie
 `rawResponses` to resolve it. `RawModuleClient<Client, Interface>` types the view by the operations of the interface of
 the client, never by its keys, which would hold `raw` itself. `AngularClient` wraps the view as it wraps the client, so
 its operations return observables.
+
+The `react` framework generates the fetch client, and the bindings `createReactClient` of `@appweaver/client/react`
+(`clients/react-client.ts`) creates for it: `ClientProvider`, `useClient`, `useApi` and `createApi`. `createQueryApi`
+maps every own property of a client: a module client (a `BaseModule` with a `raw`, so not the realtime client) into
+its operations, read from the prototypes of its class, and a function (a custom route) into one operation. An operation
+named in `QUERY_OPERATIONS` of `constants.ts` is a query, as is a custom route the generator lists in `customQueries`
+(the `GET` ones); every other one is a mutation. A new reading operation of a module client is added to
+`QUERY_OPERATIONS`. The types (`QueryApi`, `ModuleApi`) map the same operations, so an operation a client omits is
+omitted there too.
+
+- **Keys**: the `keyPrefix`, the name of the property, the name of the operation, then the arguments of the call without
+  the trailing `undefined` ones. An infinite query has `'infinite'` before its arguments, since its cache holds pages.
+- **Cancellation**: the request options are not at the same position in every operation (`querySeries(id, query?,
+  options?)`), so the query calls the operation on `BaseModule.withSignal(signal)`, a view of the module client
+  (`Object.create`, as `raw`) whose requests carry the signal unless their options have one. A custom route takes its
+  options first, which the signal is added to.
+- **Invalidation**: the `onSuccess` of `mutationOptions` awaits the `onSuccess` it was given, which may store what the
+  queries are fetched again with (the token of a login), then invalidates the path key of the module client through
+  the `client` of the mutation context (TanStack Query 5.89, the minimum of the peer range), not awaited. The
+  operations changing who is signed in (`login`, `exchangeToken`, `verify`) invalidate the key prefix instead, every
+  query of the client, and `logout` resets it, since an invalidated query keeps the data of the user signed out when
+  it fails to be fetched again. The downloads (`export`, `public`, `protected`) and the custom routes invalidate
+  nothing.
+- **Module clients** are recognized by their shape (`raw` and `withSignal`), not by `instanceof BaseModule`, and the
+  walk of the prototypes ends at the one owning `withSignal`: a client created by another copy of the library (its
+  CommonJS build beside the ESM one) extends another `BaseModule`.
+- **File versions**: `fileVersions` and `deleteFileVersions` take the type of their records as a type argument, whose
+  default the type of the method alone loses, so `ModuleOperation` types them by the files of the upload or the delete
+  of files of the resource.
+- **Dependencies**: `react` and `@tanstack/react-query` are optional peers, imported by `clients/react-client.ts` only,
+  which the main entry never exports. The context is created by the first component using it, not by
+  `createReactClient`, so a server component can import the generated bindings for `createApi`. The provider and the
+  hooks fail with what to do there (`assertClientComponent`), the React of a server component having no `useState`.
+- **Generated imports**: the types the generated client imports (`ClientConfig`, `ClientRouteErrorCode`) are marked
+  `type`, which the `verbatimModuleSyntax` of the Vite templates requires.
 
 ---

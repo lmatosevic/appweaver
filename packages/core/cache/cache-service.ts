@@ -15,7 +15,12 @@ import { cacheConfig } from './cache-config';
 import { context } from '../context';
 import { inject, injectModel } from '../context';
 import { afterCommit, currentTransaction } from '../context';
-import { currentApiKey, currentAuthUser } from '../context/auth-context';
+import {
+  allTenantsAccess,
+  currentApiKey,
+  currentAuthUser,
+  currentTenantId
+} from '../context/auth-context';
 
 const logger = createLogger('cache');
 
@@ -290,13 +295,22 @@ export class CacheService {
   }
 }
 
-/** The part of a key of a user: its id, with the API key of the current call, whose scope may narrow its roles. */
+/**
+ * The part of a key of a user: its id, with what makes the current call of that user read other records: its API key,
+ * whose scope may narrow its roles, the tenant it acts in, or its access to every tenant.
+ */
 function userCacheKey(user: AuthUser): string {
-  const apiKey =
-    currentAuthUser()?.id === user.id
-      ? currentApiKey<{ id?: ResourceId }>()
-      : undefined;
-  return apiKey?.id !== undefined && apiKey.id !== null
-    ? `${user.id}~key${apiKey.id}`
-    : String(user.id);
+  if (currentAuthUser()?.id !== user.id) {
+    return String(user.id);
+  }
+  const apiKey = currentApiKey<{ id?: ResourceId }>();
+  const tenantId = currentTenantId();
+  return [
+    String(user.id),
+    apiKey?.id !== undefined && apiKey?.id !== null ? `key${apiKey.id}` : '',
+    tenantId !== (user.tenantId ?? null) ? `tenant${tenantId}` : '',
+    allTenantsAccess() ? 'tenants' : ''
+  ]
+    .filter(Boolean)
+    .join('~');
 }

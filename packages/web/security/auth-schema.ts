@@ -113,6 +113,13 @@ export const ExchangeTokenRequest = Type.Object(
           'The token of a device the user passed 2FA on and asked to trust, skipping 2FA on it (rememberDevice)',
         example: 'q9X2b7Zr0k4M1nS8wT3vY6aC5dE0fG2hJ4kL7mN9pQ1'
       })
+    ),
+    codeVerifier: Type.Optional(
+      Type.String({
+        description:
+          'The PKCE code verifier, required when the sign-in page was opened with its `codeChallenge`',
+        example: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
+      })
     )
   },
   { $id: 'ExchangeTokenRequest' }

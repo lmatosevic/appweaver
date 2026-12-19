@@ -359,6 +359,7 @@ weaver migration check            # check whether the models need a new migratio
 weaver migration new <name>       # create a new database migration
 weaver migrate                    # apply pending migrations (--dry-run prints them and their SQL)
 weaver seed                       # seed the database (--dry-run lists the pending seeders)
+weaver migration verify           # check a fresh deployment: every migration and seeder on an empty database
 weaver openapi                    # export OpenAPI spec to openapi.json
 weaver run reports:daily          # run a one-shot task of src/tasks/ by its name (weaver run lists them)
 weaver module add redis docker    # add modules to the project (list, add, remove)
@@ -401,6 +402,15 @@ const avatarData = await avatarFile.base64();
 
 // Delete the user
 await client.user.delete(user.id);
+```
+
+`--framework angular` generates the client for Angular's `HttpClient`, returning observables, and `--framework react`
+adds the provider, the hooks and the typed query and mutation options of the client for TanStack Query:
+
+```tsx
+const api = useApi();
+const user = useQuery(api.user.find.queryOptions(id));
+const create = useMutation(api.user.create.mutationOptions());
 ```
 
 ### `@appweaver/create` (`create-appweaver`)

@@ -7,7 +7,7 @@ jest.mock('@appweaver/common', () => ({
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Database, importModule } from '@appweaver/common';
+import { configOverrides, Database, importModule } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { Seeder } from '../../seeder/seeder';
 import { prismaError, resetContext } from '@appweaver/testing';
@@ -42,7 +42,9 @@ describe('seeder', () => {
       create: jest.fn(async ({ data }) => {
         records.push({ id: records.length + 1, ...data });
       }),
-      update: jest.fn(),
+      update: jest.fn(async ({ where, data }) => {
+        Object.assign(records.find((r) => r.id === where.id) ?? {}, data);
+      }),
       delete: jest.fn()
     };
     define({ client: () => ({ seeder: table }) }, Database);
@@ -103,19 +105,192 @@ describe('seeder', () => {
       expect(logged(log)).toContain('No pending seeders to execute');
     });
 
-    test('warns about a changed seeder, and fixes its checksum when asked', async () => {
+    test('records the new checksum of a changed seeder, without running it again', async () => {
+      const users = jest.fn();
+      const file = seederFile('1-users.ts', { users });
+      await new Seeder(dir).seed();
+      const { checksum } = records[0];
+      fs.writeFileSync(file, '// changed');
+
+      await new Seeder(dir).seed();
+
+      expect(users).toHaveBeenCalledTimes(1);
+      expect(warn).not.toHaveBeenCalled();
+      expect(table.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { checksum: expect.not.stringMatching(checksum) }
+      });
+      expect(logged(log)).toContain(
+        'Seeder 1-users changed after it ran, its new checksum was recorded'
+      );
+      expect(logged(log)).toContain('No pending seeders to execute');
+
+      // Reported once, the new checksum being the recorded one
+      log.mockClear();
+      await new Seeder(dir).seed();
+      expect(logged(log)).not.toContain('changed after it ran');
+    });
+
+    test('reports the checksum it would record on a dry run', async () => {
+      seederFile('1-users.ts', { users: jest.fn() });
+      records.push({ id: 1, seederName: '1-users', checksum: 'old' });
+
+      await new Seeder(dir, false, false, [], true).seed();
+
+      expect(logged(log)).toContain('its new checksum would be recorded');
+      expect(table.update).not.toHaveBeenCalled();
+    });
+
+    test('warns about a changed seeder with strict checksums, and fixes its checksum when asked', async () => {
       const file = seederFile('1-users.ts', { users: jest.fn() });
       await new Seeder(dir).seed();
       fs.writeFileSync(file, '// changed');
 
-      await new Seeder(dir).seed();
+      await new Seeder(dir, false, false, [], false, true).seed();
       expect(logged(warn)).toContain('has different checksum');
+      expect(logged(log)).not.toContain('Fix:');
       expect(table.update).not.toHaveBeenCalled();
 
-      await new Seeder(dir, false, true).seed();
+      await new Seeder(dir, false, true, [], false, true).seed();
+      expect(logged(log)).toContain('Fix: seeder checksum updated');
       expect(table.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { checksum: expect.any(String) }
+      });
+    });
+
+    describe('on a database server', () => {
+      let statements: string[];
+      let transactions: unknown[];
+
+      /** A client whose transaction records its statements, the lock being one of them. */
+      const lockingClient = (locked: unknown = 1) => {
+        const tx = {
+          $executeRawUnsafe: jest.fn(async (sql: string) => {
+            statements.push(sql);
+          }),
+          $queryRawUnsafe: jest.fn(async (sql: string) => {
+            statements.push(sql);
+            return [{ locked }];
+          })
+        };
+        return {
+          seeder: table,
+          $transaction: jest.fn(
+            async (fn: (client: typeof tx) => unknown, options: unknown) => {
+              transactions.push(options);
+              return fn(tx);
+            }
+          )
+        };
+      };
+
+      beforeEach(() => {
+        statements = [];
+        transactions = [];
+      });
+
+      afterEach(() => {
+        delete configOverrides.DATABASE_URL;
+      });
+
+      test('runs the seeders holding the lock of the database', async () => {
+        configOverrides.DATABASE_URL = 'postgresql://app:pw@localhost/shop';
+        const client = lockingClient();
+        define({ client: () => client }, Database, 'override');
+        const users = jest.fn(async () => {
+          // Taken before the recorded seeders are read
+          expect(statements).toEqual([
+            "SELECT pg_advisory_xact_lock(hashtext('appweaver:seeders'))"
+          ]);
+          expect(table.findMany).toHaveBeenCalledTimes(1);
+        });
+        seederFile('1-users.ts', { users });
+
+        await new Seeder(dir).seed();
+
+        expect(users).toHaveBeenCalledTimes(1);
+        expect(records.map((r) => r.seederName)).toEqual(['1-users']);
+        expect(transactions).toEqual([
+          { maxWait: 60_000, timeout: 86_400_000 }
+        ]);
+      });
+
+      test('skips what the run holding the lock before it executed', async () => {
+        configOverrides.DATABASE_URL = 'postgresql://app:pw@localhost/shop';
+        const client = lockingClient();
+        // The other run records the seeder while this one waits for the lock
+        client.$transaction.mockImplementationOnce(async (fn, options) => {
+          records.push({ id: 1, seederName: '1-users', checksum: 'other' });
+          transactions.push(options);
+          return fn({
+            $executeRawUnsafe: jest.fn(),
+            $queryRawUnsafe: jest.fn()
+          });
+        });
+        define({ client: () => client }, Database, 'override');
+        const users = jest.fn();
+        seederFile('1-users.ts', { users });
+
+        await new Seeder(dir).seed();
+
+        expect(users).not.toHaveBeenCalled();
+        expect(table.create).not.toHaveBeenCalled();
+      });
+
+      test('releases the lock of MySQL, after a failing seeder too', async () => {
+        configOverrides.DATABASE_URL = 'mysql://app:pw@localhost/shop';
+        define({ client: () => lockingClient() }, Database, 'override');
+        seederFile('1-users.ts', {
+          users: async () => {
+            throw new Error('boom');
+          }
+        });
+
+        await expect(new Seeder(dir).seed()).rejects.toThrow('boom');
+
+        expect(statements).toEqual([
+          "SELECT GET_LOCK('appweaver:seeders', 86400) AS locked",
+          "SELECT RELEASE_LOCK('appweaver:seeders') AS released"
+        ]);
+      });
+
+      test('fails when the lock is not granted', async () => {
+        configOverrides.DATABASE_URL = 'mysql://app:pw@localhost/shop';
+        define({ client: () => lockingClient(0) }, Database, 'override');
+        const users = jest.fn();
+        seederFile('1-users.ts', { users });
+
+        await expect(new Seeder(dir).seed()).rejects.toThrow(
+          'The lock of the seeders was not granted, another weaver seed holds it'
+        );
+        expect(users).not.toHaveBeenCalled();
+      });
+
+      test('takes the lock of SQL Server in its transaction', async () => {
+        configOverrides.DATABASE_URL = 'sqlserver://localhost;database=shop';
+        define({ client: () => lockingClient() }, Database, 'override');
+        seederFile('1-users.ts', { users: jest.fn() });
+
+        await new Seeder(dir).seed();
+
+        expect(statements).toEqual([
+          expect.stringContaining(
+            "sp_getapplock @Resource = N'appweaver:seeders'"
+          )
+        ]);
+      });
+
+      test('takes no lock on a dry run', async () => {
+        configOverrides.DATABASE_URL = 'postgresql://app:pw@localhost/shop';
+        const client = lockingClient();
+        define({ client: () => client }, Database, 'override');
+        seederFile('1-users.ts', { users: jest.fn() });
+
+        await new Seeder(dir, false, false, [], true).seed();
+
+        expect(client.$transaction).not.toHaveBeenCalled();
+        expect(logged(log)).toContain('Would seed 1-users');
       });
     });
 
@@ -183,7 +358,7 @@ describe('seeder', () => {
         { id: 7, seederName: 'removed', checksum: 'x' }
       );
 
-      await new Seeder(dir, false, true, [], true).seed();
+      await new Seeder(dir, false, true, [], true, true).seed();
 
       expect(logged(warn)).toContain('has different checksum');
       expect(logged(warn)).toContain('seeder removed does not exist');

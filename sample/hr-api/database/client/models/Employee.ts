@@ -29,12 +29,14 @@ export type AggregateEmployee = {
 export type EmployeeAvgAggregateOutputType = {
   departmentId: number | null
   positionId: number | null
+  tenantId: number | null
   avatarId: number | null
 }
 
 export type EmployeeSumAggregateOutputType = {
   departmentId: number | null
   positionId: number | null
+  tenantId: number | null
   avatarId: number | null
 }
 
@@ -57,6 +59,7 @@ export type EmployeeMinAggregateOutputType = {
   departmentId: number | null
   positionId: number | null
   managerId: string | null
+  tenantId: number | null
   avatarId: number | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -84,6 +87,7 @@ export type EmployeeMaxAggregateOutputType = {
   departmentId: number | null
   positionId: number | null
   managerId: string | null
+  tenantId: number | null
   avatarId: number | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -111,6 +115,7 @@ export type EmployeeCountAggregateOutputType = {
   departmentId: number
   positionId: number
   managerId: number
+  tenantId: number
   avatarId: number
   updatedAt: number
   createdAt: number
@@ -124,12 +129,14 @@ export type EmployeeCountAggregateOutputType = {
 export type EmployeeAvgAggregateInputType = {
   departmentId?: true
   positionId?: true
+  tenantId?: true
   avatarId?: true
 }
 
 export type EmployeeSumAggregateInputType = {
   departmentId?: true
   positionId?: true
+  tenantId?: true
   avatarId?: true
 }
 
@@ -152,6 +159,7 @@ export type EmployeeMinAggregateInputType = {
   departmentId?: true
   positionId?: true
   managerId?: true
+  tenantId?: true
   avatarId?: true
   updatedAt?: true
   createdAt?: true
@@ -179,6 +187,7 @@ export type EmployeeMaxAggregateInputType = {
   departmentId?: true
   positionId?: true
   managerId?: true
+  tenantId?: true
   avatarId?: true
   updatedAt?: true
   createdAt?: true
@@ -206,6 +215,7 @@ export type EmployeeCountAggregateInputType = {
   departmentId?: true
   positionId?: true
   managerId?: true
+  tenantId?: true
   avatarId?: true
   updatedAt?: true
   createdAt?: true
@@ -320,6 +330,7 @@ export type EmployeeGroupByOutputType = {
   departmentId: number | null
   positionId: number | null
   managerId: string | null
+  tenantId: number | null
   avatarId: number | null
   updatedAt: Date
   createdAt: Date
@@ -370,6 +381,7 @@ export type EmployeeWhereInput = {
   departmentId?: Prisma.IntNullableFilter<"Employee"> | number | null
   positionId?: Prisma.IntNullableFilter<"Employee"> | number | null
   managerId?: Prisma.StringNullableFilter<"Employee"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"Employee"> | number | null
   avatarId?: Prisma.IntNullableFilter<"Employee"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
@@ -389,6 +401,7 @@ export type EmployeeWhereInput = {
   reviews?: Prisma.PerformanceReviewListRelationFilter
   writtenReviews?: Prisma.PerformanceReviewListRelationFilter
   roles?: Prisma.RoleListRelationFilter
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   avatar?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdCompensations?: Prisma.CompensationListRelationFilter
   createdDepartments?: Prisma.DepartmentListRelationFilter
@@ -401,6 +414,7 @@ export type EmployeeWhereInput = {
   createdRoles?: Prisma.RoleListRelationFilter
   createdPermissions?: Prisma.PermissionListRelationFilter
   createdFiles?: Prisma.FileListRelationFilter
+  createdTenants?: Prisma.TenantListRelationFilter
   deletedCompensations?: Prisma.CompensationListRelationFilter
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentListRelationFilter
   deletedEmployees?: Prisma.EmployeeListRelationFilter
@@ -431,6 +445,7 @@ export type EmployeeOrderByWithRelationInput = {
   departmentId?: Prisma.SortOrderInput | Prisma.SortOrder
   positionId?: Prisma.SortOrderInput | Prisma.SortOrder
   managerId?: Prisma.SortOrderInput | Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   avatarId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -450,6 +465,7 @@ export type EmployeeOrderByWithRelationInput = {
   reviews?: Prisma.PerformanceReviewOrderByRelationAggregateInput
   writtenReviews?: Prisma.PerformanceReviewOrderByRelationAggregateInput
   roles?: Prisma.RoleOrderByRelationAggregateInput
+  tenant?: Prisma.TenantOrderByWithRelationInput
   avatar?: Prisma.FileOrderByWithRelationInput
   createdCompensations?: Prisma.CompensationOrderByRelationAggregateInput
   createdDepartments?: Prisma.DepartmentOrderByRelationAggregateInput
@@ -462,6 +478,7 @@ export type EmployeeOrderByWithRelationInput = {
   createdRoles?: Prisma.RoleOrderByRelationAggregateInput
   createdPermissions?: Prisma.PermissionOrderByRelationAggregateInput
   createdFiles?: Prisma.FileOrderByRelationAggregateInput
+  createdTenants?: Prisma.TenantOrderByRelationAggregateInput
   deletedCompensations?: Prisma.CompensationOrderByRelationAggregateInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentOrderByRelationAggregateInput
   deletedEmployees?: Prisma.EmployeeOrderByRelationAggregateInput
@@ -475,12 +492,13 @@ export type EmployeeOrderByWithRelationInput = {
 
 export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  employeeNumber?: string
   email?: string
   avatarId?: number
+  tenantId_employeeNumber?: Prisma.EmployeeTenantIdEmployeeNumberCompoundUniqueInput
   AND?: Prisma.EmployeeWhereInput | Prisma.EmployeeWhereInput[]
   OR?: Prisma.EmployeeWhereInput[]
   NOT?: Prisma.EmployeeWhereInput | Prisma.EmployeeWhereInput[]
+  employeeNumber?: Prisma.StringFilter<"Employee"> | string
   firstName?: Prisma.StringFilter<"Employee"> | string
   lastName?: Prisma.StringFilter<"Employee"> | string
   employmentType?: Prisma.StringFilter<"Employee"> | string
@@ -496,6 +514,7 @@ export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
   departmentId?: Prisma.IntNullableFilter<"Employee"> | number | null
   positionId?: Prisma.IntNullableFilter<"Employee"> | number | null
   managerId?: Prisma.StringNullableFilter<"Employee"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"Employee"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
   createdById?: Prisma.StringNullableFilter<"Employee"> | string | null
@@ -514,6 +533,7 @@ export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
   reviews?: Prisma.PerformanceReviewListRelationFilter
   writtenReviews?: Prisma.PerformanceReviewListRelationFilter
   roles?: Prisma.RoleListRelationFilter
+  tenant?: Prisma.XOR<Prisma.TenantNullableScalarRelationFilter, Prisma.TenantWhereInput> | null
   avatar?: Prisma.XOR<Prisma.FileNullableScalarRelationFilter, Prisma.FileWhereInput> | null
   createdCompensations?: Prisma.CompensationListRelationFilter
   createdDepartments?: Prisma.DepartmentListRelationFilter
@@ -526,6 +546,7 @@ export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
   createdRoles?: Prisma.RoleListRelationFilter
   createdPermissions?: Prisma.PermissionListRelationFilter
   createdFiles?: Prisma.FileListRelationFilter
+  createdTenants?: Prisma.TenantListRelationFilter
   deletedCompensations?: Prisma.CompensationListRelationFilter
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentListRelationFilter
   deletedEmployees?: Prisma.EmployeeListRelationFilter
@@ -535,7 +556,7 @@ export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
   deletedFiles?: Prisma.FileListRelationFilter
   createdBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
   deletedBy?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
-}, "id" | "employeeNumber" | "email" | "avatarId">
+}, "id" | "email" | "tenantId_employeeNumber" | "avatarId">
 
 export type EmployeeOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -556,6 +577,7 @@ export type EmployeeOrderByWithAggregationInput = {
   departmentId?: Prisma.SortOrderInput | Prisma.SortOrder
   positionId?: Prisma.SortOrderInput | Prisma.SortOrder
   managerId?: Prisma.SortOrderInput | Prisma.SortOrder
+  tenantId?: Prisma.SortOrderInput | Prisma.SortOrder
   avatarId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -591,6 +613,7 @@ export type EmployeeScalarWhereWithAggregatesInput = {
   departmentId?: Prisma.IntNullableWithAggregatesFilter<"Employee"> | number | null
   positionId?: Prisma.IntNullableWithAggregatesFilter<"Employee"> | number | null
   managerId?: Prisma.StringNullableWithAggregatesFilter<"Employee"> | string | null
+  tenantId?: Prisma.IntNullableWithAggregatesFilter<"Employee"> | number | null
   avatarId?: Prisma.IntNullableWithAggregatesFilter<"Employee"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Employee"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Employee"> | Date | string
@@ -631,6 +654,7 @@ export type EmployeeCreateInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -643,6 +667,7 @@ export type EmployeeCreateInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -673,6 +698,7 @@ export type EmployeeUncheckedCreateInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -700,6 +726,7 @@ export type EmployeeUncheckedCreateInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -741,6 +768,7 @@ export type EmployeeUpdateInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -753,6 +781,7 @@ export type EmployeeUpdateInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -783,6 +812,7 @@ export type EmployeeUncheckedUpdateInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -810,6 +840,7 @@ export type EmployeeUncheckedUpdateInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -838,6 +869,7 @@ export type EmployeeCreateManyInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -886,6 +918,7 @@ export type EmployeeUncheckedUpdateManyInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -914,6 +947,11 @@ export type EmployeeOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type EmployeeTenantIdEmployeeNumberCompoundUniqueInput = {
+  tenantId: number
+  employeeNumber: string
+}
+
 export type EmployeeCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   employeeNumber?: Prisma.SortOrder
@@ -933,6 +971,7 @@ export type EmployeeCountOrderByAggregateInput = {
   departmentId?: Prisma.SortOrder
   positionId?: Prisma.SortOrder
   managerId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   avatarId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -944,6 +983,7 @@ export type EmployeeCountOrderByAggregateInput = {
 export type EmployeeAvgOrderByAggregateInput = {
   departmentId?: Prisma.SortOrder
   positionId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   avatarId?: Prisma.SortOrder
 }
 
@@ -966,6 +1006,7 @@ export type EmployeeMaxOrderByAggregateInput = {
   departmentId?: Prisma.SortOrder
   positionId?: Prisma.SortOrder
   managerId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   avatarId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -993,6 +1034,7 @@ export type EmployeeMinOrderByAggregateInput = {
   departmentId?: Prisma.SortOrder
   positionId?: Prisma.SortOrder
   managerId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   avatarId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -1004,6 +1046,7 @@ export type EmployeeMinOrderByAggregateInput = {
 export type EmployeeSumOrderByAggregateInput = {
   departmentId?: Prisma.SortOrder
   positionId?: Prisma.SortOrder
+  tenantId?: Prisma.SortOrder
   avatarId?: Prisma.SortOrder
 }
 
@@ -1725,6 +1768,64 @@ export type EmployeeUncheckedUpdateManyWithoutAvatarNestedInput = {
   deleteMany?: Prisma.EmployeeScalarWhereInput | Prisma.EmployeeScalarWhereInput[]
 }
 
+export type EmployeeCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutTenantInput, Prisma.EmployeeUncheckedCreateWithoutTenantInput> | Prisma.EmployeeCreateWithoutTenantInput[] | Prisma.EmployeeUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutTenantInput | Prisma.EmployeeCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.EmployeeCreateManyTenantInputEnvelope
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+}
+
+export type EmployeeCreateNestedOneWithoutCreatedTenantsInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutCreatedTenantsInput, Prisma.EmployeeUncheckedCreateWithoutCreatedTenantsInput>
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutCreatedTenantsInput
+  connect?: Prisma.EmployeeWhereUniqueInput
+}
+
+export type EmployeeUncheckedCreateNestedManyWithoutTenantInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutTenantInput, Prisma.EmployeeUncheckedCreateWithoutTenantInput> | Prisma.EmployeeCreateWithoutTenantInput[] | Prisma.EmployeeUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutTenantInput | Prisma.EmployeeCreateOrConnectWithoutTenantInput[]
+  createMany?: Prisma.EmployeeCreateManyTenantInputEnvelope
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+}
+
+export type EmployeeUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutTenantInput, Prisma.EmployeeUncheckedCreateWithoutTenantInput> | Prisma.EmployeeCreateWithoutTenantInput[] | Prisma.EmployeeUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutTenantInput | Prisma.EmployeeCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.EmployeeUpsertWithWhereUniqueWithoutTenantInput | Prisma.EmployeeUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.EmployeeCreateManyTenantInputEnvelope
+  set?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  disconnect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  delete?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  update?: Prisma.EmployeeUpdateWithWhereUniqueWithoutTenantInput | Prisma.EmployeeUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.EmployeeUpdateManyWithWhereWithoutTenantInput | Prisma.EmployeeUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.EmployeeScalarWhereInput | Prisma.EmployeeScalarWhereInput[]
+}
+
+export type EmployeeUpdateOneWithoutCreatedTenantsNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutCreatedTenantsInput, Prisma.EmployeeUncheckedCreateWithoutCreatedTenantsInput>
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutCreatedTenantsInput
+  upsert?: Prisma.EmployeeUpsertWithoutCreatedTenantsInput
+  disconnect?: Prisma.EmployeeWhereInput | boolean
+  delete?: Prisma.EmployeeWhereInput | boolean
+  connect?: Prisma.EmployeeWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.EmployeeUpdateToOneWithWhereWithoutCreatedTenantsInput, Prisma.EmployeeUpdateWithoutCreatedTenantsInput>, Prisma.EmployeeUncheckedUpdateWithoutCreatedTenantsInput>
+}
+
+export type EmployeeUncheckedUpdateManyWithoutTenantNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutTenantInput, Prisma.EmployeeUncheckedCreateWithoutTenantInput> | Prisma.EmployeeCreateWithoutTenantInput[] | Prisma.EmployeeUncheckedCreateWithoutTenantInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutTenantInput | Prisma.EmployeeCreateOrConnectWithoutTenantInput[]
+  upsert?: Prisma.EmployeeUpsertWithWhereUniqueWithoutTenantInput | Prisma.EmployeeUpsertWithWhereUniqueWithoutTenantInput[]
+  createMany?: Prisma.EmployeeCreateManyTenantInputEnvelope
+  set?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  disconnect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  delete?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  update?: Prisma.EmployeeUpdateWithWhereUniqueWithoutTenantInput | Prisma.EmployeeUpdateWithWhereUniqueWithoutTenantInput[]
+  updateMany?: Prisma.EmployeeUpdateManyWithWhereWithoutTenantInput | Prisma.EmployeeUpdateManyWithWhereWithoutTenantInput[]
+  deleteMany?: Prisma.EmployeeScalarWhereInput | Prisma.EmployeeScalarWhereInput[]
+}
+
 export type EmployeeCreateWithoutCompensationsInput = {
   id?: string
   employeeNumber: string
@@ -1756,6 +1857,7 @@ export type EmployeeCreateWithoutCompensationsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -1768,6 +1870,7 @@ export type EmployeeCreateWithoutCompensationsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -1798,6 +1901,7 @@ export type EmployeeUncheckedCreateWithoutCompensationsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1824,6 +1928,7 @@ export type EmployeeUncheckedCreateWithoutCompensationsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -1870,6 +1975,7 @@ export type EmployeeCreateWithoutCreatedCompensationsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
   createdEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutCreatedByInput
@@ -1881,6 +1987,7 @@ export type EmployeeCreateWithoutCreatedCompensationsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -1911,6 +2018,7 @@ export type EmployeeUncheckedCreateWithoutCreatedCompensationsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -1937,6 +2045,7 @@ export type EmployeeUncheckedCreateWithoutCreatedCompensationsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -1983,6 +2092,7 @@ export type EmployeeCreateWithoutDeletedCompensationsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -1995,6 +2105,7 @@ export type EmployeeCreateWithoutDeletedCompensationsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
   deletedLeaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutDeletedByInput
@@ -2024,6 +2135,7 @@ export type EmployeeUncheckedCreateWithoutDeletedCompensationsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -2051,6 +2163,7 @@ export type EmployeeUncheckedCreateWithoutDeletedCompensationsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutDeletedByInput
@@ -2106,6 +2219,7 @@ export type EmployeeUpdateWithoutCompensationsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -2118,6 +2232,7 @@ export type EmployeeUpdateWithoutCompensationsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -2148,6 +2263,7 @@ export type EmployeeUncheckedUpdateWithoutCompensationsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2174,6 +2290,7 @@ export type EmployeeUncheckedUpdateWithoutCompensationsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -2226,6 +2343,7 @@ export type EmployeeUpdateWithoutCreatedCompensationsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
   createdEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutCreatedByNestedInput
@@ -2237,6 +2355,7 @@ export type EmployeeUpdateWithoutCreatedCompensationsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -2267,6 +2386,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedCompensationsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2293,6 +2413,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedCompensationsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -2345,6 +2466,7 @@ export type EmployeeUpdateWithoutDeletedCompensationsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -2357,6 +2479,7 @@ export type EmployeeUpdateWithoutDeletedCompensationsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutDeletedByNestedInput
@@ -2386,6 +2509,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedCompensationsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2413,6 +2537,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedCompensationsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -2452,6 +2577,7 @@ export type EmployeeCreateWithoutHeadOfInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -2464,6 +2590,7 @@ export type EmployeeCreateWithoutHeadOfInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -2494,6 +2621,7 @@ export type EmployeeUncheckedCreateWithoutHeadOfInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -2520,6 +2648,7 @@ export type EmployeeUncheckedCreateWithoutHeadOfInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -2565,6 +2694,7 @@ export type EmployeeCreateWithoutDepartmentInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -2577,6 +2707,7 @@ export type EmployeeCreateWithoutDepartmentInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -2606,6 +2737,7 @@ export type EmployeeUncheckedCreateWithoutDepartmentInput = {
   logoutAt?: Date | string | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -2633,6 +2765,7 @@ export type EmployeeUncheckedCreateWithoutDepartmentInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -2683,6 +2816,7 @@ export type EmployeeCreateWithoutCreatedDepartmentsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutCreatedByInput
@@ -2694,6 +2828,7 @@ export type EmployeeCreateWithoutCreatedDepartmentsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -2724,6 +2859,7 @@ export type EmployeeUncheckedCreateWithoutCreatedDepartmentsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -2750,6 +2886,7 @@ export type EmployeeUncheckedCreateWithoutCreatedDepartmentsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -2806,6 +2943,7 @@ export type EmployeeUpdateWithoutHeadOfInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -2818,6 +2956,7 @@ export type EmployeeUpdateWithoutHeadOfInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -2848,6 +2987,7 @@ export type EmployeeUncheckedUpdateWithoutHeadOfInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2874,6 +3014,7 @@ export type EmployeeUncheckedUpdateWithoutHeadOfInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -2921,6 +3062,7 @@ export type EmployeeScalarWhereInput = {
   departmentId?: Prisma.IntNullableFilter<"Employee"> | number | null
   positionId?: Prisma.IntNullableFilter<"Employee"> | number | null
   managerId?: Prisma.StringNullableFilter<"Employee"> | string | null
+  tenantId?: Prisma.IntNullableFilter<"Employee"> | number | null
   avatarId?: Prisma.IntNullableFilter<"Employee"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
@@ -2972,6 +3114,7 @@ export type EmployeeUpdateWithoutCreatedDepartmentsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutCreatedByNestedInput
@@ -2983,6 +3126,7 @@ export type EmployeeUpdateWithoutCreatedDepartmentsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -3013,6 +3157,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedDepartmentsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3039,6 +3184,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedDepartmentsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -3079,6 +3225,7 @@ export type EmployeeCreateWithoutDocumentsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -3091,6 +3238,7 @@ export type EmployeeCreateWithoutDocumentsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -3121,6 +3269,7 @@ export type EmployeeUncheckedCreateWithoutDocumentsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -3147,6 +3296,7 @@ export type EmployeeUncheckedCreateWithoutDocumentsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -3193,6 +3343,7 @@ export type EmployeeCreateWithoutCreatedEmployeeDocumentsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -3204,6 +3355,7 @@ export type EmployeeCreateWithoutCreatedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -3234,6 +3386,7 @@ export type EmployeeUncheckedCreateWithoutCreatedEmployeeDocumentsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -3260,6 +3413,7 @@ export type EmployeeUncheckedCreateWithoutCreatedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -3306,6 +3460,7 @@ export type EmployeeCreateWithoutDeletedEmployeeDocumentsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -3318,6 +3473,7 @@ export type EmployeeCreateWithoutDeletedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
   deletedLeaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutDeletedByInput
@@ -3347,6 +3503,7 @@ export type EmployeeUncheckedCreateWithoutDeletedEmployeeDocumentsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -3374,6 +3531,7 @@ export type EmployeeUncheckedCreateWithoutDeletedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutDeletedByInput
@@ -3429,6 +3587,7 @@ export type EmployeeUpdateWithoutDocumentsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -3441,6 +3600,7 @@ export type EmployeeUpdateWithoutDocumentsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -3471,6 +3631,7 @@ export type EmployeeUncheckedUpdateWithoutDocumentsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3497,6 +3658,7 @@ export type EmployeeUncheckedUpdateWithoutDocumentsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -3549,6 +3711,7 @@ export type EmployeeUpdateWithoutCreatedEmployeeDocumentsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -3560,6 +3723,7 @@ export type EmployeeUpdateWithoutCreatedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -3590,6 +3754,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedEmployeeDocumentsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3616,6 +3781,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -3668,6 +3834,7 @@ export type EmployeeUpdateWithoutDeletedEmployeeDocumentsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -3680,6 +3847,7 @@ export type EmployeeUpdateWithoutDeletedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutDeletedByNestedInput
@@ -3709,6 +3877,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedEmployeeDocumentsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3736,6 +3905,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedEmployeeDocumentsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -3775,6 +3945,7 @@ export type EmployeeCreateWithoutReportsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -3787,6 +3958,7 @@ export type EmployeeCreateWithoutReportsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -3817,6 +3989,7 @@ export type EmployeeUncheckedCreateWithoutReportsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -3843,6 +4016,7 @@ export type EmployeeUncheckedCreateWithoutReportsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -3888,6 +4062,7 @@ export type EmployeeCreateWithoutManagerInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -3900,6 +4075,7 @@ export type EmployeeCreateWithoutManagerInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -3929,6 +4105,7 @@ export type EmployeeUncheckedCreateWithoutManagerInput = {
   logoutAt?: Date | string | null
   departmentId?: number | null
   positionId?: number | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -3956,6 +4133,7 @@ export type EmployeeUncheckedCreateWithoutManagerInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -4006,6 +4184,7 @@ export type EmployeeCreateWithoutCreatedByInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -4018,6 +4197,7 @@ export type EmployeeCreateWithoutCreatedByInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -4047,6 +4227,7 @@ export type EmployeeUncheckedCreateWithoutCreatedByInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -4073,6 +4254,7 @@ export type EmployeeUncheckedCreateWithoutCreatedByInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -4123,6 +4305,7 @@ export type EmployeeCreateWithoutDeletedByInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -4135,6 +4318,7 @@ export type EmployeeCreateWithoutDeletedByInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -4164,6 +4348,7 @@ export type EmployeeUncheckedCreateWithoutDeletedByInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -4190,6 +4375,7 @@ export type EmployeeUncheckedCreateWithoutDeletedByInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -4240,6 +4426,7 @@ export type EmployeeCreateWithoutCreatedEmployeesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -4251,6 +4438,7 @@ export type EmployeeCreateWithoutCreatedEmployeesInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -4281,6 +4469,7 @@ export type EmployeeUncheckedCreateWithoutCreatedEmployeesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -4307,6 +4496,7 @@ export type EmployeeUncheckedCreateWithoutCreatedEmployeesInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -4353,6 +4543,7 @@ export type EmployeeCreateWithoutDeletedEmployeesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -4365,6 +4556,7 @@ export type EmployeeCreateWithoutDeletedEmployeesInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedLeaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutDeletedByInput
@@ -4394,6 +4586,7 @@ export type EmployeeUncheckedCreateWithoutDeletedEmployeesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -4421,6 +4614,7 @@ export type EmployeeUncheckedCreateWithoutDeletedEmployeesInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutDeletedByInput
@@ -4476,6 +4670,7 @@ export type EmployeeUpdateWithoutReportsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -4488,6 +4683,7 @@ export type EmployeeUpdateWithoutReportsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -4518,6 +4714,7 @@ export type EmployeeUncheckedUpdateWithoutReportsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4544,6 +4741,7 @@ export type EmployeeUncheckedUpdateWithoutReportsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -4644,6 +4842,7 @@ export type EmployeeUpdateWithoutCreatedEmployeesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -4655,6 +4854,7 @@ export type EmployeeUpdateWithoutCreatedEmployeesInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -4685,6 +4885,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedEmployeesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4711,6 +4912,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedEmployeesInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -4763,6 +4965,7 @@ export type EmployeeUpdateWithoutDeletedEmployeesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -4775,6 +4978,7 @@ export type EmployeeUpdateWithoutDeletedEmployeesInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutDeletedByNestedInput
@@ -4804,6 +5008,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedEmployeesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4831,6 +5036,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedEmployeesInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -4870,6 +5076,7 @@ export type EmployeeCreateWithoutLeaveBalancesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -4882,6 +5089,7 @@ export type EmployeeCreateWithoutLeaveBalancesInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -4912,6 +5120,7 @@ export type EmployeeUncheckedCreateWithoutLeaveBalancesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -4938,6 +5147,7 @@ export type EmployeeUncheckedCreateWithoutLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -4984,6 +5194,7 @@ export type EmployeeCreateWithoutCreatedLeaveBalancesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -4995,6 +5206,7 @@ export type EmployeeCreateWithoutCreatedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -5025,6 +5237,7 @@ export type EmployeeUncheckedCreateWithoutCreatedLeaveBalancesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -5051,6 +5264,7 @@ export type EmployeeUncheckedCreateWithoutCreatedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -5097,6 +5311,7 @@ export type EmployeeCreateWithoutDeletedLeaveBalancesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -5109,6 +5324,7 @@ export type EmployeeCreateWithoutDeletedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -5138,6 +5354,7 @@ export type EmployeeUncheckedCreateWithoutDeletedLeaveBalancesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -5165,6 +5382,7 @@ export type EmployeeUncheckedCreateWithoutDeletedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -5220,6 +5438,7 @@ export type EmployeeUpdateWithoutLeaveBalancesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -5232,6 +5451,7 @@ export type EmployeeUpdateWithoutLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -5262,6 +5482,7 @@ export type EmployeeUncheckedUpdateWithoutLeaveBalancesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -5288,6 +5509,7 @@ export type EmployeeUncheckedUpdateWithoutLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -5340,6 +5562,7 @@ export type EmployeeUpdateWithoutCreatedLeaveBalancesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -5351,6 +5574,7 @@ export type EmployeeUpdateWithoutCreatedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -5381,6 +5605,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedLeaveBalancesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -5407,6 +5632,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -5459,6 +5685,7 @@ export type EmployeeUpdateWithoutDeletedLeaveBalancesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -5471,6 +5698,7 @@ export type EmployeeUpdateWithoutDeletedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -5500,6 +5728,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedLeaveBalancesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -5527,6 +5756,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedLeaveBalancesInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -5566,6 +5796,7 @@ export type EmployeeCreateWithoutLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -5578,6 +5809,7 @@ export type EmployeeCreateWithoutLeaveRequestsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -5608,6 +5840,7 @@ export type EmployeeUncheckedCreateWithoutLeaveRequestsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -5634,6 +5867,7 @@ export type EmployeeUncheckedCreateWithoutLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -5679,6 +5913,7 @@ export type EmployeeCreateWithoutDecidedLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -5691,6 +5926,7 @@ export type EmployeeCreateWithoutDecidedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -5721,6 +5957,7 @@ export type EmployeeUncheckedCreateWithoutDecidedLeaveRequestsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -5747,6 +5984,7 @@ export type EmployeeUncheckedCreateWithoutDecidedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -5793,6 +6031,7 @@ export type EmployeeCreateWithoutCreatedLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -5804,6 +6043,7 @@ export type EmployeeCreateWithoutCreatedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -5834,6 +6074,7 @@ export type EmployeeUncheckedCreateWithoutCreatedLeaveRequestsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -5860,6 +6101,7 @@ export type EmployeeUncheckedCreateWithoutCreatedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -5906,6 +6148,7 @@ export type EmployeeCreateWithoutDeletedLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -5918,6 +6161,7 @@ export type EmployeeCreateWithoutDeletedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -5947,6 +6191,7 @@ export type EmployeeUncheckedCreateWithoutDeletedLeaveRequestsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -5974,6 +6219,7 @@ export type EmployeeUncheckedCreateWithoutDeletedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -6029,6 +6275,7 @@ export type EmployeeUpdateWithoutLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -6041,6 +6288,7 @@ export type EmployeeUpdateWithoutLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -6071,6 +6319,7 @@ export type EmployeeUncheckedUpdateWithoutLeaveRequestsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -6097,6 +6346,7 @@ export type EmployeeUncheckedUpdateWithoutLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -6148,6 +6398,7 @@ export type EmployeeUpdateWithoutDecidedLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -6160,6 +6411,7 @@ export type EmployeeUpdateWithoutDecidedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -6190,6 +6442,7 @@ export type EmployeeUncheckedUpdateWithoutDecidedLeaveRequestsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -6216,6 +6469,7 @@ export type EmployeeUncheckedUpdateWithoutDecidedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -6268,6 +6522,7 @@ export type EmployeeUpdateWithoutCreatedLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -6279,6 +6534,7 @@ export type EmployeeUpdateWithoutCreatedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -6309,6 +6565,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedLeaveRequestsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -6335,6 +6592,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -6387,6 +6645,7 @@ export type EmployeeUpdateWithoutDeletedLeaveRequestsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -6399,6 +6658,7 @@ export type EmployeeUpdateWithoutDeletedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -6428,6 +6688,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedLeaveRequestsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -6455,6 +6716,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedLeaveRequestsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -6494,6 +6756,7 @@ export type EmployeeCreateWithoutReviewsInput = {
   compensations?: Prisma.CompensationCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -6506,6 +6769,7 @@ export type EmployeeCreateWithoutReviewsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -6536,6 +6800,7 @@ export type EmployeeUncheckedCreateWithoutReviewsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -6562,6 +6827,7 @@ export type EmployeeUncheckedCreateWithoutReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -6607,6 +6873,7 @@ export type EmployeeCreateWithoutWrittenReviewsInput = {
   compensations?: Prisma.CompensationCreateNestedManyWithoutEmployeeInput
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -6619,6 +6886,7 @@ export type EmployeeCreateWithoutWrittenReviewsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -6649,6 +6917,7 @@ export type EmployeeUncheckedCreateWithoutWrittenReviewsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -6675,6 +6944,7 @@ export type EmployeeUncheckedCreateWithoutWrittenReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -6721,6 +6991,7 @@ export type EmployeeCreateWithoutCreatedPerformanceReviewsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -6732,6 +7003,7 @@ export type EmployeeCreateWithoutCreatedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -6762,6 +7034,7 @@ export type EmployeeUncheckedCreateWithoutCreatedPerformanceReviewsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -6788,6 +7061,7 @@ export type EmployeeUncheckedCreateWithoutCreatedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -6834,6 +7108,7 @@ export type EmployeeCreateWithoutDeletedPerformanceReviewsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -6846,6 +7121,7 @@ export type EmployeeCreateWithoutDeletedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -6875,6 +7151,7 @@ export type EmployeeUncheckedCreateWithoutDeletedPerformanceReviewsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -6902,6 +7179,7 @@ export type EmployeeUncheckedCreateWithoutDeletedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -6957,6 +7235,7 @@ export type EmployeeUpdateWithoutReviewsInput = {
   compensations?: Prisma.CompensationUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -6969,6 +7248,7 @@ export type EmployeeUpdateWithoutReviewsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -6999,6 +7279,7 @@ export type EmployeeUncheckedUpdateWithoutReviewsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -7025,6 +7306,7 @@ export type EmployeeUncheckedUpdateWithoutReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -7076,6 +7358,7 @@ export type EmployeeUpdateWithoutWrittenReviewsInput = {
   compensations?: Prisma.CompensationUpdateManyWithoutEmployeeNestedInput
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -7088,6 +7371,7 @@ export type EmployeeUpdateWithoutWrittenReviewsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -7118,6 +7402,7 @@ export type EmployeeUncheckedUpdateWithoutWrittenReviewsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -7144,6 +7429,7 @@ export type EmployeeUncheckedUpdateWithoutWrittenReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -7196,6 +7482,7 @@ export type EmployeeUpdateWithoutCreatedPerformanceReviewsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -7207,6 +7494,7 @@ export type EmployeeUpdateWithoutCreatedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -7237,6 +7525,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedPerformanceReviewsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -7263,6 +7552,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -7315,6 +7605,7 @@ export type EmployeeUpdateWithoutDeletedPerformanceReviewsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -7327,6 +7618,7 @@ export type EmployeeUpdateWithoutDeletedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -7356,6 +7648,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedPerformanceReviewsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -7383,6 +7676,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedPerformanceReviewsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -7422,6 +7716,7 @@ export type EmployeeCreateWithoutPositionInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -7434,6 +7729,7 @@ export type EmployeeCreateWithoutPositionInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -7463,6 +7759,7 @@ export type EmployeeUncheckedCreateWithoutPositionInput = {
   logoutAt?: Date | string | null
   departmentId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -7490,6 +7787,7 @@ export type EmployeeUncheckedCreateWithoutPositionInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -7540,6 +7838,7 @@ export type EmployeeCreateWithoutCreatedPositionsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -7551,6 +7850,7 @@ export type EmployeeCreateWithoutCreatedPositionsInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -7581,6 +7881,7 @@ export type EmployeeUncheckedCreateWithoutCreatedPositionsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -7607,6 +7908,7 @@ export type EmployeeUncheckedCreateWithoutCreatedPositionsInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -7680,6 +7982,7 @@ export type EmployeeUpdateWithoutCreatedPositionsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -7691,6 +7994,7 @@ export type EmployeeUpdateWithoutCreatedPositionsInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -7721,6 +8025,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedPositionsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -7747,6 +8052,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedPositionsInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -7787,6 +8093,7 @@ export type EmployeeCreateWithoutRolesInput = {
   compensations?: Prisma.CompensationCreateNestedManyWithoutEmployeeInput
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -7799,6 +8106,7 @@ export type EmployeeCreateWithoutRolesInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -7829,6 +8137,7 @@ export type EmployeeUncheckedCreateWithoutRolesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -7855,6 +8164,7 @@ export type EmployeeUncheckedCreateWithoutRolesInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -7901,6 +8211,7 @@ export type EmployeeCreateWithoutCreatedRolesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -7912,6 +8223,7 @@ export type EmployeeCreateWithoutCreatedRolesInput = {
   createdPositions?: Prisma.PositionCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -7942,6 +8254,7 @@ export type EmployeeUncheckedCreateWithoutCreatedRolesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -7968,6 +8281,7 @@ export type EmployeeUncheckedCreateWithoutCreatedRolesInput = {
   createdPositions?: Prisma.PositionUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -8041,6 +8355,7 @@ export type EmployeeUpdateWithoutCreatedRolesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -8052,6 +8367,7 @@ export type EmployeeUpdateWithoutCreatedRolesInput = {
   createdPositions?: Prisma.PositionUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -8082,6 +8398,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedRolesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -8108,6 +8425,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedRolesInput = {
   createdPositions?: Prisma.PositionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -8149,6 +8467,7 @@ export type EmployeeCreateWithoutCreatedPermissionsInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -8160,6 +8479,7 @@ export type EmployeeCreateWithoutCreatedPermissionsInput = {
   createdPositions?: Prisma.PositionCreateNestedManyWithoutCreatedByInput
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -8190,6 +8510,7 @@ export type EmployeeUncheckedCreateWithoutCreatedPermissionsInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -8216,6 +8537,7 @@ export type EmployeeUncheckedCreateWithoutCreatedPermissionsInput = {
   createdPositions?: Prisma.PositionUncheckedCreateNestedManyWithoutCreatedByInput
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -8273,6 +8595,7 @@ export type EmployeeUpdateWithoutCreatedPermissionsInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -8284,6 +8607,7 @@ export type EmployeeUpdateWithoutCreatedPermissionsInput = {
   createdPositions?: Prisma.PositionUpdateManyWithoutCreatedByNestedInput
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -8314,6 +8638,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedPermissionsInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -8340,6 +8665,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedPermissionsInput = {
   createdPositions?: Prisma.PositionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -8381,6 +8707,7 @@ export type EmployeeCreateWithoutAvatarInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
   createdEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutCreatedByInput
@@ -8392,6 +8719,7 @@ export type EmployeeCreateWithoutAvatarInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -8422,6 +8750,7 @@ export type EmployeeUncheckedCreateWithoutAvatarInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -8448,6 +8777,7 @@ export type EmployeeUncheckedCreateWithoutAvatarInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -8498,6 +8828,7 @@ export type EmployeeCreateWithoutCreatedFilesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -8509,6 +8840,7 @@ export type EmployeeCreateWithoutCreatedFilesInput = {
   createdPositions?: Prisma.PositionCreateNestedManyWithoutCreatedByInput
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -8539,6 +8871,7 @@ export type EmployeeUncheckedCreateWithoutCreatedFilesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -8565,6 +8898,7 @@ export type EmployeeUncheckedCreateWithoutCreatedFilesInput = {
   createdPositions?: Prisma.PositionUncheckedCreateNestedManyWithoutCreatedByInput
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -8611,6 +8945,7 @@ export type EmployeeCreateWithoutDeletedFilesInput = {
   reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
   writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
   roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
   avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
   createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
   createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
@@ -8623,6 +8958,7 @@ export type EmployeeCreateWithoutDeletedFilesInput = {
   createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
@@ -8652,6 +8988,7 @@ export type EmployeeUncheckedCreateWithoutDeletedFilesInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -8679,6 +9016,7 @@ export type EmployeeUncheckedCreateWithoutDeletedFilesInput = {
   createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
   createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
   createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
   deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
   deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
@@ -8751,6 +9089,7 @@ export type EmployeeUpdateWithoutCreatedFilesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -8762,6 +9101,7 @@ export type EmployeeUpdateWithoutCreatedFilesInput = {
   createdPositions?: Prisma.PositionUpdateManyWithoutCreatedByNestedInput
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -8792,6 +9132,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedFilesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -8818,6 +9159,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedFilesInput = {
   createdPositions?: Prisma.PositionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -8870,6 +9212,7 @@ export type EmployeeUpdateWithoutDeletedFilesInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -8882,6 +9225,7 @@ export type EmployeeUpdateWithoutDeletedFilesInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -8911,6 +9255,384 @@ export type EmployeeUncheckedUpdateWithoutDeletedFilesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reports?: Prisma.EmployeeUncheckedUpdateManyWithoutManagerNestedInput
+  headOf?: Prisma.DepartmentUncheckedUpdateOneWithoutHeadNestedInput
+  leaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutEmployeeNestedInput
+  leaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutEmployeeNestedInput
+  decidedLeaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutDecidedByNestedInput
+  documents?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutEmployeeNestedInput
+  compensations?: Prisma.CompensationUncheckedUpdateManyWithoutEmployeeNestedInput
+  reviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutEmployeeNestedInput
+  writtenReviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutReviewerNestedInput
+  roles?: Prisma.RoleUncheckedUpdateManyWithoutEmployeesNestedInput
+  createdCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdDepartments?: Prisma.DepartmentUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdLeaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPositions?: Prisma.PositionUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
+  deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutDeletedByNestedInput
+}
+
+export type EmployeeCreateWithoutTenantInput = {
+  id?: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  email: string
+  employmentType?: string
+  status?: string
+  hireDate: Date | string
+  terminatedAt?: Date | string | null
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  department?: Prisma.DepartmentCreateNestedOneWithoutEmployeesInput
+  position?: Prisma.PositionCreateNestedOneWithoutEmployeesInput
+  manager?: Prisma.EmployeeCreateNestedOneWithoutReportsInput
+  reports?: Prisma.EmployeeCreateNestedManyWithoutManagerInput
+  headOf?: Prisma.DepartmentCreateNestedOneWithoutHeadInput
+  leaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutEmployeeInput
+  leaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutEmployeeInput
+  decidedLeaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutDecidedByInput
+  documents?: Prisma.EmployeeDocumentCreateNestedManyWithoutEmployeeInput
+  compensations?: Prisma.CompensationCreateNestedManyWithoutEmployeeInput
+  reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
+  writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
+  roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
+  createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
+  createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutCreatedByInput
+  createdEmployees?: Prisma.EmployeeCreateNestedManyWithoutCreatedByInput
+  createdLeaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutCreatedByInput
+  createdLeaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutCreatedByInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutCreatedByInput
+  createdPositions?: Prisma.PositionCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantCreateNestedManyWithoutCreatedByInput
+  deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
+  deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutDeletedByInput
+  deletedLeaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutDeletedByInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutDeletedByInput
+  deletedFiles?: Prisma.FileCreateNestedManyWithoutDeletedByInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedEmployeesInput
+  deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedEmployeesInput
+}
+
+export type EmployeeUncheckedCreateWithoutTenantInput = {
+  id?: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  email: string
+  employmentType?: string
+  status?: string
+  hireDate: Date | string
+  terminatedAt?: Date | string | null
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  departmentId?: number | null
+  positionId?: number | null
+  managerId?: string | null
+  avatarId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+  reports?: Prisma.EmployeeUncheckedCreateNestedManyWithoutManagerInput
+  headOf?: Prisma.DepartmentUncheckedCreateNestedOneWithoutHeadInput
+  leaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutEmployeeInput
+  leaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutEmployeeInput
+  decidedLeaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutDecidedByInput
+  documents?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutEmployeeInput
+  compensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutEmployeeInput
+  reviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutEmployeeInput
+  writtenReviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutReviewerInput
+  roles?: Prisma.RoleUncheckedCreateNestedManyWithoutEmployeesInput
+  createdCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutCreatedByInput
+  createdDepartments?: Prisma.DepartmentUncheckedCreateNestedManyWithoutCreatedByInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutCreatedByInput
+  createdEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutCreatedByInput
+  createdLeaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutCreatedByInput
+  createdLeaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPositions?: Prisma.PositionUncheckedCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  createdTenants?: Prisma.TenantUncheckedCreateNestedManyWithoutCreatedByInput
+  deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedLeaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedFiles?: Prisma.FileUncheckedCreateNestedManyWithoutDeletedByInput
+}
+
+export type EmployeeCreateOrConnectWithoutTenantInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutTenantInput, Prisma.EmployeeUncheckedCreateWithoutTenantInput>
+}
+
+export type EmployeeCreateManyTenantInputEnvelope = {
+  data: Prisma.EmployeeCreateManyTenantInput | Prisma.EmployeeCreateManyTenantInput[]
+}
+
+export type EmployeeCreateWithoutCreatedTenantsInput = {
+  id?: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  email: string
+  employmentType?: string
+  status?: string
+  hireDate: Date | string
+  terminatedAt?: Date | string | null
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  deletedAt?: Date | string | null
+  department?: Prisma.DepartmentCreateNestedOneWithoutEmployeesInput
+  position?: Prisma.PositionCreateNestedOneWithoutEmployeesInput
+  manager?: Prisma.EmployeeCreateNestedOneWithoutReportsInput
+  reports?: Prisma.EmployeeCreateNestedManyWithoutManagerInput
+  headOf?: Prisma.DepartmentCreateNestedOneWithoutHeadInput
+  leaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutEmployeeInput
+  leaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutEmployeeInput
+  decidedLeaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutDecidedByInput
+  documents?: Prisma.EmployeeDocumentCreateNestedManyWithoutEmployeeInput
+  compensations?: Prisma.CompensationCreateNestedManyWithoutEmployeeInput
+  reviews?: Prisma.PerformanceReviewCreateNestedManyWithoutEmployeeInput
+  writtenReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutReviewerInput
+  roles?: Prisma.RoleCreateNestedManyWithoutEmployeesInput
+  tenant?: Prisma.TenantCreateNestedOneWithoutEmployeesInput
+  avatar?: Prisma.FileCreateNestedOneWithoutAvatarEmployeesInput
+  createdCompensations?: Prisma.CompensationCreateNestedManyWithoutCreatedByInput
+  createdDepartments?: Prisma.DepartmentCreateNestedManyWithoutCreatedByInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutCreatedByInput
+  createdEmployees?: Prisma.EmployeeCreateNestedManyWithoutCreatedByInput
+  createdLeaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutCreatedByInput
+  createdLeaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutCreatedByInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutCreatedByInput
+  createdPositions?: Prisma.PositionCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileCreateNestedManyWithoutCreatedByInput
+  deletedCompensations?: Prisma.CompensationCreateNestedManyWithoutDeletedByInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentCreateNestedManyWithoutDeletedByInput
+  deletedEmployees?: Prisma.EmployeeCreateNestedManyWithoutDeletedByInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceCreateNestedManyWithoutDeletedByInput
+  deletedLeaveRequests?: Prisma.LeaveRequestCreateNestedManyWithoutDeletedByInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewCreateNestedManyWithoutDeletedByInput
+  deletedFiles?: Prisma.FileCreateNestedManyWithoutDeletedByInput
+  createdBy?: Prisma.EmployeeCreateNestedOneWithoutCreatedEmployeesInput
+  deletedBy?: Prisma.EmployeeCreateNestedOneWithoutDeletedEmployeesInput
+}
+
+export type EmployeeUncheckedCreateWithoutCreatedTenantsInput = {
+  id?: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  email: string
+  employmentType?: string
+  status?: string
+  hireDate: Date | string
+  terminatedAt?: Date | string | null
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  departmentId?: number | null
+  positionId?: number | null
+  managerId?: string | null
+  tenantId?: number | null
+  avatarId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+  reports?: Prisma.EmployeeUncheckedCreateNestedManyWithoutManagerInput
+  headOf?: Prisma.DepartmentUncheckedCreateNestedOneWithoutHeadInput
+  leaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutEmployeeInput
+  leaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutEmployeeInput
+  decidedLeaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutDecidedByInput
+  documents?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutEmployeeInput
+  compensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutEmployeeInput
+  reviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutEmployeeInput
+  writtenReviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutReviewerInput
+  roles?: Prisma.RoleUncheckedCreateNestedManyWithoutEmployeesInput
+  createdCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutCreatedByInput
+  createdDepartments?: Prisma.DepartmentUncheckedCreateNestedManyWithoutCreatedByInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutCreatedByInput
+  createdEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutCreatedByInput
+  createdLeaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutCreatedByInput
+  createdLeaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPositions?: Prisma.PositionUncheckedCreateNestedManyWithoutCreatedByInput
+  createdRoles?: Prisma.RoleUncheckedCreateNestedManyWithoutCreatedByInput
+  createdPermissions?: Prisma.PermissionUncheckedCreateNestedManyWithoutCreatedByInput
+  createdFiles?: Prisma.FileUncheckedCreateNestedManyWithoutCreatedByInput
+  deletedCompensations?: Prisma.CompensationUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedEmployees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedLeaveRequests?: Prisma.LeaveRequestUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewUncheckedCreateNestedManyWithoutDeletedByInput
+  deletedFiles?: Prisma.FileUncheckedCreateNestedManyWithoutDeletedByInput
+}
+
+export type EmployeeCreateOrConnectWithoutCreatedTenantsInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutCreatedTenantsInput, Prisma.EmployeeUncheckedCreateWithoutCreatedTenantsInput>
+}
+
+export type EmployeeUpsertWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  update: Prisma.XOR<Prisma.EmployeeUpdateWithoutTenantInput, Prisma.EmployeeUncheckedUpdateWithoutTenantInput>
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutTenantInput, Prisma.EmployeeUncheckedCreateWithoutTenantInput>
+}
+
+export type EmployeeUpdateWithWhereUniqueWithoutTenantInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  data: Prisma.XOR<Prisma.EmployeeUpdateWithoutTenantInput, Prisma.EmployeeUncheckedUpdateWithoutTenantInput>
+}
+
+export type EmployeeUpdateManyWithWhereWithoutTenantInput = {
+  where: Prisma.EmployeeScalarWhereInput
+  data: Prisma.XOR<Prisma.EmployeeUpdateManyMutationInput, Prisma.EmployeeUncheckedUpdateManyWithoutTenantInput>
+}
+
+export type EmployeeUpsertWithoutCreatedTenantsInput = {
+  update: Prisma.XOR<Prisma.EmployeeUpdateWithoutCreatedTenantsInput, Prisma.EmployeeUncheckedUpdateWithoutCreatedTenantsInput>
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutCreatedTenantsInput, Prisma.EmployeeUncheckedCreateWithoutCreatedTenantsInput>
+  where?: Prisma.EmployeeWhereInput
+}
+
+export type EmployeeUpdateToOneWithWhereWithoutCreatedTenantsInput = {
+  where?: Prisma.EmployeeWhereInput
+  data: Prisma.XOR<Prisma.EmployeeUpdateWithoutCreatedTenantsInput, Prisma.EmployeeUncheckedUpdateWithoutCreatedTenantsInput>
+}
+
+export type EmployeeUpdateWithoutCreatedTenantsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  employmentType?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  hireDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  terminatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  department?: Prisma.DepartmentUpdateOneWithoutEmployeesNestedInput
+  position?: Prisma.PositionUpdateOneWithoutEmployeesNestedInput
+  manager?: Prisma.EmployeeUpdateOneWithoutReportsNestedInput
+  reports?: Prisma.EmployeeUpdateManyWithoutManagerNestedInput
+  headOf?: Prisma.DepartmentUpdateOneWithoutHeadNestedInput
+  leaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutEmployeeNestedInput
+  leaveRequests?: Prisma.LeaveRequestUpdateManyWithoutEmployeeNestedInput
+  decidedLeaveRequests?: Prisma.LeaveRequestUpdateManyWithoutDecidedByNestedInput
+  documents?: Prisma.EmployeeDocumentUpdateManyWithoutEmployeeNestedInput
+  compensations?: Prisma.CompensationUpdateManyWithoutEmployeeNestedInput
+  reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
+  writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
+  roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
+  avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
+  createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
+  createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutCreatedByNestedInput
+  createdEmployees?: Prisma.EmployeeUpdateManyWithoutCreatedByNestedInput
+  createdLeaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutCreatedByNestedInput
+  createdLeaveRequests?: Prisma.LeaveRequestUpdateManyWithoutCreatedByNestedInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewUpdateManyWithoutCreatedByNestedInput
+  createdPositions?: Prisma.PositionUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
+  deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveRequests?: Prisma.LeaveRequestUpdateManyWithoutDeletedByNestedInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewUpdateManyWithoutDeletedByNestedInput
+  deletedFiles?: Prisma.FileUpdateManyWithoutDeletedByNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedEmployeesNestedInput
+  deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedEmployeesNestedInput
+}
+
+export type EmployeeUncheckedUpdateWithoutCreatedTenantsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  employmentType?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  hireDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  terminatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -8944,6 +9666,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedFilesInput = {
   deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedLeaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedPerformanceReviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedFiles?: Prisma.FileUncheckedUpdateManyWithoutDeletedByNestedInput
 }
 
 export type EmployeeCreateManyDepartmentInput = {
@@ -8964,6 +9687,7 @@ export type EmployeeCreateManyDepartmentInput = {
   logoutAt?: Date | string | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -9003,6 +9727,7 @@ export type EmployeeUpdateWithoutDepartmentInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -9015,6 +9740,7 @@ export type EmployeeUpdateWithoutDepartmentInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -9044,6 +9770,7 @@ export type EmployeeUncheckedUpdateWithoutDepartmentInput = {
   logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9071,6 +9798,7 @@ export type EmployeeUncheckedUpdateWithoutDepartmentInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -9098,6 +9826,7 @@ export type EmployeeUncheckedUpdateManyWithoutDepartmentInput = {
   logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9124,6 +9853,7 @@ export type EmployeeCreateManyManagerInput = {
   logoutAt?: Date | string | null
   departmentId?: number | null
   positionId?: number | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -9151,6 +9881,7 @@ export type EmployeeCreateManyCreatedByInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -9177,6 +9908,7 @@ export type EmployeeCreateManyDeletedByInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -9215,6 +9947,7 @@ export type EmployeeUpdateWithoutManagerInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -9227,6 +9960,7 @@ export type EmployeeUpdateWithoutManagerInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -9256,6 +9990,7 @@ export type EmployeeUncheckedUpdateWithoutManagerInput = {
   logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9283,6 +10018,7 @@ export type EmployeeUncheckedUpdateWithoutManagerInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -9310,6 +10046,7 @@ export type EmployeeUncheckedUpdateManyWithoutManagerInput = {
   logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9350,6 +10087,7 @@ export type EmployeeUpdateWithoutCreatedByInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -9362,6 +10100,7 @@ export type EmployeeUpdateWithoutCreatedByInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -9391,6 +10130,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedByInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9417,6 +10157,7 @@ export type EmployeeUncheckedUpdateWithoutCreatedByInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -9445,6 +10186,7 @@ export type EmployeeUncheckedUpdateManyWithoutCreatedByInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9484,6 +10226,7 @@ export type EmployeeUpdateWithoutDeletedByInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -9496,6 +10239,7 @@ export type EmployeeUpdateWithoutDeletedByInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -9525,6 +10269,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedByInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9551,6 +10296,7 @@ export type EmployeeUncheckedUpdateWithoutDeletedByInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -9579,6 +10325,7 @@ export type EmployeeUncheckedUpdateManyWithoutDeletedByInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9604,6 +10351,7 @@ export type EmployeeCreateManyPositionInput = {
   logoutAt?: Date | string | null
   departmentId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   avatarId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -9643,6 +10391,7 @@ export type EmployeeUpdateWithoutPositionInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -9655,6 +10404,7 @@ export type EmployeeUpdateWithoutPositionInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -9684,6 +10434,7 @@ export type EmployeeUncheckedUpdateWithoutPositionInput = {
   logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9711,6 +10462,7 @@ export type EmployeeUncheckedUpdateWithoutPositionInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -9738,6 +10490,7 @@ export type EmployeeUncheckedUpdateManyWithoutPositionInput = {
   logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9777,6 +10530,7 @@ export type EmployeeUpdateWithoutRolesInput = {
   compensations?: Prisma.CompensationUpdateManyWithoutEmployeeNestedInput
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
@@ -9789,6 +10543,7 @@ export type EmployeeUpdateWithoutRolesInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -9819,6 +10574,7 @@ export type EmployeeUncheckedUpdateWithoutRolesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9845,6 +10601,7 @@ export type EmployeeUncheckedUpdateWithoutRolesInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -9873,6 +10630,7 @@ export type EmployeeUncheckedUpdateManyWithoutRolesInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -9900,6 +10658,7 @@ export type EmployeeCreateManyAvatarInput = {
   departmentId?: number | null
   positionId?: number | null
   managerId?: string | null
+  tenantId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
   createdById?: string | null
@@ -9939,6 +10698,7 @@ export type EmployeeUpdateWithoutAvatarInput = {
   reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
   writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
   roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  tenant?: Prisma.TenantUpdateOneWithoutEmployeesNestedInput
   createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
   createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
   createdEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutCreatedByNestedInput
@@ -9950,6 +10710,7 @@ export type EmployeeUpdateWithoutAvatarInput = {
   createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
@@ -9980,6 +10741,7 @@ export type EmployeeUncheckedUpdateWithoutAvatarInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10006,6 +10768,7 @@ export type EmployeeUncheckedUpdateWithoutAvatarInput = {
   createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
   createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
   createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
   deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
   deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
@@ -10034,6 +10797,173 @@ export type EmployeeUncheckedUpdateManyWithoutAvatarInput = {
   departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tenantId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type EmployeeCreateManyTenantInput = {
+  id?: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  email: string
+  employmentType?: string
+  status?: string
+  hireDate: Date | string
+  terminatedAt?: Date | string | null
+  passwordHash?: string | null
+  verifiedEmail?: boolean
+  phone?: string | null
+  verifiedPhone?: boolean
+  enabled?: boolean
+  logoutAt?: Date | string | null
+  departmentId?: number | null
+  positionId?: number | null
+  managerId?: string | null
+  avatarId?: number | null
+  updatedAt?: Date | string
+  createdAt?: Date | string
+  createdById?: string | null
+  deletedAt?: Date | string | null
+  deletedById?: string | null
+}
+
+export type EmployeeUpdateWithoutTenantInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  employmentType?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  hireDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  terminatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  department?: Prisma.DepartmentUpdateOneWithoutEmployeesNestedInput
+  position?: Prisma.PositionUpdateOneWithoutEmployeesNestedInput
+  manager?: Prisma.EmployeeUpdateOneWithoutReportsNestedInput
+  reports?: Prisma.EmployeeUpdateManyWithoutManagerNestedInput
+  headOf?: Prisma.DepartmentUpdateOneWithoutHeadNestedInput
+  leaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutEmployeeNestedInput
+  leaveRequests?: Prisma.LeaveRequestUpdateManyWithoutEmployeeNestedInput
+  decidedLeaveRequests?: Prisma.LeaveRequestUpdateManyWithoutDecidedByNestedInput
+  documents?: Prisma.EmployeeDocumentUpdateManyWithoutEmployeeNestedInput
+  compensations?: Prisma.CompensationUpdateManyWithoutEmployeeNestedInput
+  reviews?: Prisma.PerformanceReviewUpdateManyWithoutEmployeeNestedInput
+  writtenReviews?: Prisma.PerformanceReviewUpdateManyWithoutReviewerNestedInput
+  roles?: Prisma.RoleUpdateManyWithoutEmployeesNestedInput
+  avatar?: Prisma.FileUpdateOneWithoutAvatarEmployeesNestedInput
+  createdCompensations?: Prisma.CompensationUpdateManyWithoutCreatedByNestedInput
+  createdDepartments?: Prisma.DepartmentUpdateManyWithoutCreatedByNestedInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutCreatedByNestedInput
+  createdEmployees?: Prisma.EmployeeUpdateManyWithoutCreatedByNestedInput
+  createdLeaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutCreatedByNestedInput
+  createdLeaveRequests?: Prisma.LeaveRequestUpdateManyWithoutCreatedByNestedInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewUpdateManyWithoutCreatedByNestedInput
+  createdPositions?: Prisma.PositionUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUpdateManyWithoutCreatedByNestedInput
+  deletedCompensations?: Prisma.CompensationUpdateManyWithoutDeletedByNestedInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentUpdateManyWithoutDeletedByNestedInput
+  deletedEmployees?: Prisma.EmployeeUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveRequests?: Prisma.LeaveRequestUpdateManyWithoutDeletedByNestedInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewUpdateManyWithoutDeletedByNestedInput
+  deletedFiles?: Prisma.FileUpdateManyWithoutDeletedByNestedInput
+  createdBy?: Prisma.EmployeeUpdateOneWithoutCreatedEmployeesNestedInput
+  deletedBy?: Prisma.EmployeeUpdateOneWithoutDeletedEmployeesNestedInput
+}
+
+export type EmployeeUncheckedUpdateWithoutTenantInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  employmentType?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  hireDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  terminatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reports?: Prisma.EmployeeUncheckedUpdateManyWithoutManagerNestedInput
+  headOf?: Prisma.DepartmentUncheckedUpdateOneWithoutHeadNestedInput
+  leaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutEmployeeNestedInput
+  leaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutEmployeeNestedInput
+  decidedLeaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutDecidedByNestedInput
+  documents?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutEmployeeNestedInput
+  compensations?: Prisma.CompensationUncheckedUpdateManyWithoutEmployeeNestedInput
+  reviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutEmployeeNestedInput
+  writtenReviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutReviewerNestedInput
+  roles?: Prisma.RoleUncheckedUpdateManyWithoutEmployeesNestedInput
+  createdCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdDepartments?: Prisma.DepartmentUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdLeaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPerformanceReviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPositions?: Prisma.PositionUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdRoles?: Prisma.RoleUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdPermissions?: Prisma.PermissionUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdFiles?: Prisma.FileUncheckedUpdateManyWithoutCreatedByNestedInput
+  createdTenants?: Prisma.TenantUncheckedUpdateManyWithoutCreatedByNestedInput
+  deletedCompensations?: Prisma.CompensationUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedEmployeeDocuments?: Prisma.EmployeeDocumentUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedEmployees?: Prisma.EmployeeUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveBalances?: Prisma.LeaveBalanceUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedLeaveRequests?: Prisma.LeaveRequestUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedPerformanceReviews?: Prisma.PerformanceReviewUncheckedUpdateManyWithoutDeletedByNestedInput
+  deletedFiles?: Prisma.FileUncheckedUpdateManyWithoutDeletedByNestedInput
+}
+
+export type EmployeeUncheckedUpdateManyWithoutTenantInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  employmentType?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  hireDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  terminatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedEmail?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  verifiedPhone?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  logoutAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  departmentId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  positionId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  managerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatarId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10067,6 +10997,7 @@ export type EmployeeCountOutputType = {
   createdRoles: number
   createdPermissions: number
   createdFiles: number
+  createdTenants: number
   deletedCompensations: number
   deletedEmployeeDocuments: number
   deletedEmployees: number
@@ -10097,6 +11028,7 @@ export type EmployeeCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensio
   createdRoles?: boolean | EmployeeCountOutputTypeCountCreatedRolesArgs
   createdPermissions?: boolean | EmployeeCountOutputTypeCountCreatedPermissionsArgs
   createdFiles?: boolean | EmployeeCountOutputTypeCountCreatedFilesArgs
+  createdTenants?: boolean | EmployeeCountOutputTypeCountCreatedTenantsArgs
   deletedCompensations?: boolean | EmployeeCountOutputTypeCountDeletedCompensationsArgs
   deletedEmployeeDocuments?: boolean | EmployeeCountOutputTypeCountDeletedEmployeeDocumentsArgs
   deletedEmployees?: boolean | EmployeeCountOutputTypeCountDeletedEmployeesArgs
@@ -10259,6 +11191,13 @@ export type EmployeeCountOutputTypeCountCreatedFilesArgs<ExtArgs extends runtime
 /**
  * EmployeeCountOutputType without action
  */
+export type EmployeeCountOutputTypeCountCreatedTenantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.TenantWhereInput
+}
+
+/**
+ * EmployeeCountOutputType without action
+ */
 export type EmployeeCountOutputTypeCountDeletedCompensationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.CompensationWhereInput
 }
@@ -10325,6 +11264,7 @@ export type EmployeeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   departmentId?: boolean
   positionId?: boolean
   managerId?: boolean
+  tenantId?: boolean
   avatarId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -10344,6 +11284,7 @@ export type EmployeeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   reviews?: boolean | Prisma.Employee$reviewsArgs<ExtArgs>
   writtenReviews?: boolean | Prisma.Employee$writtenReviewsArgs<ExtArgs>
   roles?: boolean | Prisma.Employee$rolesArgs<ExtArgs>
+  tenant?: boolean | Prisma.Employee$tenantArgs<ExtArgs>
   avatar?: boolean | Prisma.Employee$avatarArgs<ExtArgs>
   createdCompensations?: boolean | Prisma.Employee$createdCompensationsArgs<ExtArgs>
   createdDepartments?: boolean | Prisma.Employee$createdDepartmentsArgs<ExtArgs>
@@ -10356,6 +11297,7 @@ export type EmployeeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   createdRoles?: boolean | Prisma.Employee$createdRolesArgs<ExtArgs>
   createdPermissions?: boolean | Prisma.Employee$createdPermissionsArgs<ExtArgs>
   createdFiles?: boolean | Prisma.Employee$createdFilesArgs<ExtArgs>
+  createdTenants?: boolean | Prisma.Employee$createdTenantsArgs<ExtArgs>
   deletedCompensations?: boolean | Prisma.Employee$deletedCompensationsArgs<ExtArgs>
   deletedEmployeeDocuments?: boolean | Prisma.Employee$deletedEmployeeDocumentsArgs<ExtArgs>
   deletedEmployees?: boolean | Prisma.Employee$deletedEmployeesArgs<ExtArgs>
@@ -10389,6 +11331,7 @@ export type EmployeeSelectScalar = {
   departmentId?: boolean
   positionId?: boolean
   managerId?: boolean
+  tenantId?: boolean
   avatarId?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -10397,7 +11340,7 @@ export type EmployeeSelectScalar = {
   deletedById?: boolean
 }
 
-export type EmployeeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "employeeNumber" | "firstName" | "lastName" | "email" | "employmentType" | "status" | "hireDate" | "terminatedAt" | "passwordHash" | "verifiedEmail" | "phone" | "verifiedPhone" | "enabled" | "logoutAt" | "departmentId" | "positionId" | "managerId" | "avatarId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["employee"]>
+export type EmployeeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "employeeNumber" | "firstName" | "lastName" | "email" | "employmentType" | "status" | "hireDate" | "terminatedAt" | "passwordHash" | "verifiedEmail" | "phone" | "verifiedPhone" | "enabled" | "logoutAt" | "departmentId" | "positionId" | "managerId" | "tenantId" | "avatarId" | "updatedAt" | "createdAt" | "createdById" | "deletedAt" | "deletedById", ExtArgs["result"]["employee"]>
 export type EmployeeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   department?: boolean | Prisma.Employee$departmentArgs<ExtArgs>
   position?: boolean | Prisma.Employee$positionArgs<ExtArgs>
@@ -10412,6 +11355,7 @@ export type EmployeeInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
   reviews?: boolean | Prisma.Employee$reviewsArgs<ExtArgs>
   writtenReviews?: boolean | Prisma.Employee$writtenReviewsArgs<ExtArgs>
   roles?: boolean | Prisma.Employee$rolesArgs<ExtArgs>
+  tenant?: boolean | Prisma.Employee$tenantArgs<ExtArgs>
   avatar?: boolean | Prisma.Employee$avatarArgs<ExtArgs>
   createdCompensations?: boolean | Prisma.Employee$createdCompensationsArgs<ExtArgs>
   createdDepartments?: boolean | Prisma.Employee$createdDepartmentsArgs<ExtArgs>
@@ -10424,6 +11368,7 @@ export type EmployeeInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
   createdRoles?: boolean | Prisma.Employee$createdRolesArgs<ExtArgs>
   createdPermissions?: boolean | Prisma.Employee$createdPermissionsArgs<ExtArgs>
   createdFiles?: boolean | Prisma.Employee$createdFilesArgs<ExtArgs>
+  createdTenants?: boolean | Prisma.Employee$createdTenantsArgs<ExtArgs>
   deletedCompensations?: boolean | Prisma.Employee$deletedCompensationsArgs<ExtArgs>
   deletedEmployeeDocuments?: boolean | Prisma.Employee$deletedEmployeeDocumentsArgs<ExtArgs>
   deletedEmployees?: boolean | Prisma.Employee$deletedEmployeesArgs<ExtArgs>
@@ -10455,6 +11400,7 @@ export type $EmployeePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     reviews: Prisma.$PerformanceReviewPayload<ExtArgs>[]
     writtenReviews: Prisma.$PerformanceReviewPayload<ExtArgs>[]
     roles: Prisma.$RolePayload<ExtArgs>[]
+    tenant: Prisma.$TenantPayload<ExtArgs> | null
     /**
      * File columns
      */
@@ -10473,6 +11419,7 @@ export type $EmployeePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     createdRoles: Prisma.$RolePayload<ExtArgs>[]
     createdPermissions: Prisma.$PermissionPayload<ExtArgs>[]
     createdFiles: Prisma.$FilePayload<ExtArgs>[]
+    createdTenants: Prisma.$TenantPayload<ExtArgs>[]
     /**
      * Soft deleted models referenced with deletedById column
      */
@@ -10505,6 +11452,7 @@ export type $EmployeePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     departmentId: number | null
     positionId: number | null
     managerId: string | null
+    tenantId: number | null
     avatarId: number | null
     /**
      * Audit columns
@@ -10867,6 +11815,7 @@ export interface Prisma__EmployeeClient<T, Null = never, ExtArgs extends runtime
   reviews<T extends Prisma.Employee$reviewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$reviewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PerformanceReviewPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   writtenReviews<T extends Prisma.Employee$writtenReviewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$writtenReviewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PerformanceReviewPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   roles<T extends Prisma.Employee$rolesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$rolesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RolePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  tenant<T extends Prisma.Employee$tenantArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$tenantArgs<ExtArgs>>): Prisma.Prisma__TenantClient<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   avatar<T extends Prisma.Employee$avatarArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$avatarArgs<ExtArgs>>): Prisma.Prisma__FileClient<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   createdCompensations<T extends Prisma.Employee$createdCompensationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$createdCompensationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CompensationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdDepartments<T extends Prisma.Employee$createdDepartmentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$createdDepartmentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DepartmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -10879,6 +11828,7 @@ export interface Prisma__EmployeeClient<T, Null = never, ExtArgs extends runtime
   createdRoles<T extends Prisma.Employee$createdRolesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$createdRolesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RolePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdPermissions<T extends Prisma.Employee$createdPermissionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$createdPermissionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PermissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   createdFiles<T extends Prisma.Employee$createdFilesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$createdFilesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  createdTenants<T extends Prisma.Employee$createdTenantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$createdTenantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TenantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   deletedCompensations<T extends Prisma.Employee$deletedCompensationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$deletedCompensationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CompensationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   deletedEmployeeDocuments<T extends Prisma.Employee$deletedEmployeeDocumentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$deletedEmployeeDocumentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EmployeeDocumentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   deletedEmployees<T extends Prisma.Employee$deletedEmployeesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$deletedEmployeesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -10935,6 +11885,7 @@ export interface EmployeeFieldRefs {
   readonly departmentId: Prisma.FieldRef<"Employee", 'Int'>
   readonly positionId: Prisma.FieldRef<"Employee", 'Int'>
   readonly managerId: Prisma.FieldRef<"Employee", 'String'>
+  readonly tenantId: Prisma.FieldRef<"Employee", 'Int'>
   readonly avatarId: Prisma.FieldRef<"Employee", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"Employee", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Employee", 'DateTime'>
@@ -11580,6 +12531,25 @@ export type Employee$rolesArgs<ExtArgs extends runtime.Types.Extensions.Internal
 }
 
 /**
+ * Employee.tenant
+ */
+export type Employee$tenantArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
+}
+
+/**
  * Employee.avatar
  */
 export type Employee$avatarArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -11860,6 +12830,30 @@ export type Employee$createdFilesArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   distinct?: Prisma.FileScalarFieldEnum | Prisma.FileScalarFieldEnum[]
+}
+
+/**
+ * Employee.createdTenants
+ */
+export type Employee$createdTenantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Tenant
+   */
+  select?: Prisma.TenantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Tenant
+   */
+  omit?: Prisma.TenantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TenantInclude<ExtArgs> | null
+  where?: Prisma.TenantWhereInput
+  orderBy?: Prisma.TenantOrderByWithRelationInput | Prisma.TenantOrderByWithRelationInput[]
+  cursor?: Prisma.TenantWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.TenantScalarFieldEnum | Prisma.TenantScalarFieldEnum[]
 }
 
 /**

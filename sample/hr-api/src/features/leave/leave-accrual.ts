@@ -27,7 +27,9 @@ export function allowanceFor(
 
 /**
  * Opens the balance of the year for every employee still missing one, moving
- * the unused days of the previous year over up to the carry-over limit.
+ * the unused days of the previous year over up to the carry-over limit. Run by
+ * a job for the employees of every company, so each balance is given the
+ * company of its employee.
  */
 export async function openLeaveYear(year: number): Promise<number> {
   const employees = await db.employee.findMany({
@@ -52,6 +54,7 @@ export async function openLeaveYear(year: number): Promise<number> {
       data: {
         year,
         employeeId: employee.id,
+        tenantId: employee.tenantId,
         allowanceDays: allowanceFor(employee.employmentType),
         carriedOverDays: Math.min(Math.max(unused, 0), MAX_CARRY_OVER_DAYS)
       }
@@ -67,6 +70,7 @@ export async function openLeaveYear(year: number): Promise<number> {
  */
 export async function openNewHireBalance(employee: {
   id: string;
+  tenantId?: number | null;
   hireDate: Date;
   employmentType: Employee['employmentType'];
 }): Promise<void> {
@@ -86,6 +90,7 @@ export async function openNewHireBalance(employee: {
     update: {},
     create: {
       employeeId: employee.id,
+      tenantId: employee.tenantId,
       year: hireDate.getUTCFullYear(),
       allowanceDays: proratedAllowance(allowance, hireDate)
     }

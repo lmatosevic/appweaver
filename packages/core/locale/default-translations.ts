@@ -35,17 +35,17 @@ export const defaultTranslations: Translations = {
         'If it was not you, change your password and generate new recovery codes.'
     }
   },
-  mcp: {
+  auth: {
     signIn: {
       title: 'Sign in',
-      client: 'An MCP client',
-      message: '{client} of {host} asks to act as you.',
       continue: 'Continue with {provider}',
       or: 'or',
       username: 'Email',
       password: 'Password',
       submit: 'Sign in',
+      forgotPassword: 'Forgot your password?',
       invalid: 'The email or the password is not valid.',
+      failed: 'The sign-in failed. Try again.',
       rateLimited: 'Too many sign-in attempts. Try again in a minute.',
       unavailable: 'The sign-in is unavailable at the moment. Try again later.',
       providers: {
@@ -77,6 +77,7 @@ export const defaultTranslations: Translations = {
       method: 'Verify with',
       resend: 'Send a new code',
       invalid: 'The code is not valid, try again.',
+      unavailable: 'This method is not available to you, choose another one.',
       methods: {
         Email: 'Email',
         Sms: 'Text message',
@@ -84,11 +85,47 @@ export const defaultTranslations: Translations = {
         Recovery: 'Recovery code'
       }
     },
+    forgotPassword: {
+      title: 'Reset your password',
+      message:
+        'Enter your email address and we will send you a link to choose a new password.',
+      label: 'Email',
+      submit: 'Send the link',
+      sent: 'If an account with this email address exists, we sent it a link to choose a new password.'
+    },
+    resetPassword: {
+      title: 'Choose a new password',
+      label: 'New password',
+      confirm: 'Repeat the new password',
+      submit: 'Change the password',
+      mismatch: 'The passwords do not match.',
+      weak: 'The password is not strong enough: {reason}',
+      expired: 'The link expired or was already used. Ask for a new one.',
+      done: 'Your password was changed. You can sign in with it now.'
+    },
+    verifyEmail: {
+      title: 'Email verification',
+      verified: 'Your email address is verified.',
+      failed:
+        'The link expired, was already used, or the address is already verified.'
+    },
+    captcha: {
+      failed: 'We could not verify that you are not a robot. Try again.'
+    },
     error: {
-      title: 'Sign-in failed',
-      invalid: 'The client is unknown, or its redirect URI is not registered.',
-      expired:
-        'The sign-in expired or was already completed. Start again from your client.'
+      title: 'Something went wrong',
+      invalid: 'The link of the sign-in is not valid.',
+      expired: 'The page expired or was already used. Start again.',
+      unavailable: 'This is unavailable at the moment. Try again later.'
+    }
+  },
+  mcp: {
+    signIn: {
+      client: 'An MCP client',
+      message: '{client} of {host} asks to act as you.'
+    },
+    error: {
+      invalid: 'The client is unknown, or its redirect URI is not registered.'
     }
   },
   sms: {

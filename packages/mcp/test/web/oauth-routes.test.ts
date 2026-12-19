@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import fastifyJwt from '@fastify/jwt';
 import {
-  AccountError,
   AuthError,
   AuthScope,
   AuthSource,
@@ -14,17 +13,23 @@ import {
 } from '@appweaver/common';
 import { define, LocaleService } from '@appweaver/core';
 import { InMemory, MemorySecurityStore } from '@appweaver/core/drivers';
-import { resetContext } from '@appweaver/testing';
+import {
+  createPageClient,
+  PageTestClient,
+  resetContext
+} from '@appweaver/testing';
 import { AuthService, Server, TwoFactorService } from '@appweaver/web';
 import { startMcpApp, user } from '../fixtures/mcp-app';
 
 const logger = createLogger('mcp');
+const webLogger = createLogger('security');
 const verifier = 'v'.repeat(64);
 const challenge = createHash('sha256').update(verifier).digest('base64url');
 const redirectUri = 'http://localhost:3333/callback';
 
 describe('oauth-routes', () => {
   let server: Server;
+  let browser: PageTestClient;
   let authService: Record<string, jest.Mock>;
   let twoFactorService: Record<string, jest.Mock>;
 
@@ -39,6 +44,7 @@ describe('oauth-routes', () => {
       }
     });
     server = app.server;
+    browser = createPageClient((request) => server.inject(request));
     return app;
   };
 
@@ -52,10 +58,7 @@ describe('oauth-routes', () => {
     ).json().client_id as string;
 
   const authorize = (params: Record<string, string>) =>
-    server.inject({
-      method: 'GET',
-      url: `/oauth/authorize?${new URLSearchParams(params)}`
-    });
+    browser.get(`/oauth/authorize?${new URLSearchParams(params)}`);
 
   const authorizeParams = (clientId: string) => ({
     response_type: 'code',
@@ -67,47 +70,26 @@ describe('oauth-routes', () => {
     resource: 'http://api.test/mcp'
   });
 
-  /** The first sign-in link of the consent page of an authorization request. */
-  const loginUrl = async (clientId: string) => {
+  /** Goes back from the provider to the callback of the sign-in, with the query the provider adds. */
+  const callbackOf = async (clientId: string, query = '') => {
     const page = (await authorize(authorizeParams(clientId))).body;
     const href = /href="([^"]+)"/.exec(page)![1].replaceAll('&amp;', '&');
-    return new URL(href, 'http://api.test');
+    const callback = new URL(
+      new URL(href, 'http://api.test').searchParams.get('redirectToUrl')!
+    );
+    return browser.get(
+      `${callback.pathname}${callback.search}&token=ott${query}`
+    );
   };
 
   /** Runs the flow up to the redirect back to the client, returning its URL. */
   const signIn = async (clientId: string) => {
-    const login = await loginUrl(clientId);
-    const callback = new URL(login.searchParams.get('redirectToUrl')!);
     authService.exchangeToken.mockResolvedValue({
       accessToken: sign(AuthScope.Auth)
     });
-    const response = await server.inject({
-      method: 'GET',
-      url: `${callback.pathname}${callback.search}&token=ott`
-    });
+    const response = await callbackOf(clientId);
     return new URL(response.headers.location as string);
   };
-
-  /** Goes back from the provider to the callback, with the query the provider adds. */
-  const callbackOf = async (clientId: string, query = '') => {
-    const login = await loginUrl(clientId);
-    const callback = new URL(login.searchParams.get('redirectToUrl')!);
-    return server.inject({
-      url: `${callback.pathname}${callback.search}&token=ott${query}`
-    });
-  };
-
-  /** The single-use state of the form of a page. */
-  const stateOf = (page: string) =>
-    /name="state" value="([^"]+)"/.exec(page)![1];
-
-  const postStep = (state: string, fields: Record<string, string>) =>
-    server.inject({
-      method: 'POST',
-      url: '/oauth/sign-in',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      payload: new URLSearchParams({ state, ...fields }).toString()
-    });
 
   const location = (response: { headers: Record<string, unknown> }) =>
     new URL(response.headers.location as string).searchParams;
@@ -157,6 +139,7 @@ describe('oauth-routes', () => {
     define(new LocaleService(), LocaleService);
     jest.spyOn(logger, 'info').mockImplementation();
     jest.spyOn(logger, 'warn').mockImplementation();
+    jest.spyOn(webLogger, 'warn').mockImplementation();
     jest.spyOn(logger, 'error').mockImplementation();
   });
 
@@ -489,8 +472,19 @@ describe('oauth-routes', () => {
       await expect(error({ resource: 'https://other.test/mcp' })).resolves.toBe(
         'invalid_target'
       );
+    });
+
+    test('tells the client when no provider nor the password signs its users in', async () => {
       configOverrides.MCP_OAUTH2_PROVIDERS = ['github'];
-      await expect(error({})).resolves.toBe('temporarily_unavailable');
+      await start();
+      const clientId = await register();
+
+      const response = await authorize(authorizeParams(clientId));
+
+      expect(location(response).get('error')).toBe('temporarily_unavailable');
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('No OAuth2 provider')
+      );
     });
 
     test('asks the user to sign in for the named client with a provider', async () => {
@@ -508,16 +502,32 @@ describe('oauth-routes', () => {
       expect(response.body).toContain('Continue with GitHub</a>');
     });
 
-    test('names a provider without a translation by its name', async () => {
-      await start([AuthSource.OAuth2Google]);
-      const clientId = await register();
-      jest
-        .spyOn(LocaleService.prototype, 'hasTranslation')
-        .mockReturnValue(false);
+    test('names a client that gave no name', async () => {
+      await start();
+      const clientId = (
+        await server.inject({
+          method: 'POST',
+          url: '/oauth/register',
+          payload: { redirect_uris: [redirectUri] }
+        })
+      ).json().client_id as string;
 
       const response = await authorize(authorizeParams(clientId));
 
-      expect(response.body).toContain('Continue with google</a>');
+      expect(response.body).toContain(
+        'An MCP client of localhost:3333 asks to act as you'
+      );
+    });
+
+    test('offers only the providers of the config', async () => {
+      configOverrides.MCP_OAUTH2_PROVIDERS = ['github'];
+      await start([AuthSource.OAuth2Google, AuthSource.OAuth2Github]);
+      const clientId = await register();
+
+      const response = await authorize(authorizeParams(clientId));
+
+      expect(response.body).toContain('Continue with GitHub</a>');
+      expect(response.body).not.toContain('Continue with Google</a>');
     });
 
     test('redirects a failed sign-in to the client', async () => {
@@ -534,70 +544,25 @@ describe('oauth-routes', () => {
         error_description: 'Disabled',
         state: 'xyz'
       });
-      authService.exchangeToken.mockRejectedValueOnce(new Error('down'));
-      expect(
-        location(await callbackOf(clientId)).get('error_description')
-      ).toBe('The sign-in failed');
     });
 
-    test('rejects an unknown or used authorization request and form state', async () => {
-      await start();
-
-      for (const response of [
-        await server.inject({ url: '/oauth/callback?request=unknown' }),
-        await postStep('unknown', { password: 'secret' })
-      ]) {
-        expect(response.statusCode).toBe(400);
-        expect(response.body).toContain('Sign-in failed');
-        expect(response.body).toContain('Start again from your client.');
-      }
-    });
-
-    test('asks for the password of an account to link, never framed nor cached', async () => {
+    test('sends a user who has to enrol a 2FA method back to the client', async () => {
       await start();
       const clientId = await register();
-
-      const page = await callbackOf(clientId, '&passwordRequired=true');
-      expect(page.statusCode).toBe(200);
-      expect(page.headers).toMatchObject({
-        'cache-control': 'no-store',
-        'x-frame-options': 'DENY',
-        'content-security-policy': "frame-ancestors 'none'"
-      });
-      expect(page.body).toContain('Confirm your password');
-      expect(authService.exchangeToken).not.toHaveBeenCalled();
-
       authService.exchangeToken.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.Auth)
+        accessToken: sign(AuthScope.Enroll)
       });
-      const state = stateOf(page.body);
-      const back = await postStep(state, { password: 'secret' });
 
-      expect(authService.exchangeToken).toHaveBeenCalledWith('ott', 'secret');
-      expect(location(back).get('code')).toBeTruthy();
-      // The state of a form is used once
-      expect((await postStep(state, { password: 'secret' })).statusCode).toBe(
-        400
-      );
-    });
-
-    test('sends a wrong password back to the client, to start again', async () => {
-      await start();
-      const clientId = await register();
-      const page = await callbackOf(clientId, '&passwordRequired=true');
-      authService.exchangeToken.mockRejectedValueOnce(
-        new AuthError(ErrorCode.AuthInvalidCredentials, 'Wrong password')
-      );
-
-      const back = await postStep(stateOf(page.body), { password: 'wrong' });
-
-      expect(Object.fromEntries(location(back))).toMatchObject({
+      expect(
+        Object.fromEntries(location(await callbackOf(clientId)))
+      ).toMatchObject({
         error: 'access_denied',
-        error_description: 'Wrong password'
+        error_description:
+          'The user must enable a two-factor authentication method first'
       });
     });
 
-    test('asks for the 2FA code of a user who must pass it, then issues the code', async () => {
+    test('issues the code of a user who passed the 2FA of the sign-in', async () => {
       await start();
       const clientId = await register();
       authService.exchangeToken.mockResolvedValueOnce({
@@ -605,146 +570,31 @@ describe('oauth-routes', () => {
       });
 
       const page = await callbackOf(clientId);
-      expect(page.body).toContain('Enter the code we sent to u***@test.com.');
-      expect(page.body).toContain(
-        '<option value="Email" selected>Email</option>'
-      );
-      expect(page.body).toContain(
-        '<option value="Recovery">Recovery code</option>'
-      );
-      expect(twoFactorService.sendChallenge).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 1 }),
-        {
-          method: undefined,
-          authSource: AuthSource.OAuth2Google,
-          locale: undefined
-        }
-      );
-
-      twoFactorService.verifyChallenge.mockRejectedValueOnce(
-        new AccountError(
-          ErrorCode.AccountTwoFactorCodeInvalid,
-          'Invalid code',
-          {
-            attemptsLeft: 4
-          }
-        )
-      );
-      const retry = await postStep(stateOf(page.body), {
-        action: 'verify',
-        code: '000000'
-      });
-      expect(retry.body).toContain('The code is not valid, try again.');
-
+      expect(page.body).toContain('Two-factor authentication');
       authService.exchangeToken.mockResolvedValueOnce({
         accessToken: sign(AuthScope.Auth)
       });
-      const back = await postStep(stateOf(retry.body), {
-        action: 'verify',
-        code: '123456'
-      });
-      expect(twoFactorService.verifyChallenge).toHaveBeenLastCalledWith(
+      const back = await browser.submit(page, { code: '123456' });
+
+      expect(twoFactorService.verifyChallenge).toHaveBeenCalledWith(
         expect.objectContaining({ id: 1 }),
         'challenge-Email',
         '123456'
       );
-      expect(authService.exchangeToken).toHaveBeenLastCalledWith(
-        'two-factor-token'
-      );
       expect(location(back).get('code')).toBeTruthy();
-    });
-
-    test('asks for the 2FA code after the password', async () => {
-      await start();
-      const clientId = await register();
-      const page = await callbackOf(clientId, '&passwordRequired=true');
-      authService.exchangeToken.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFactor)
-      });
-
-      const next = await postStep(stateOf(page.body), { password: 'secret' });
-
-      expect(next.body).toContain('Two-factor authentication');
-    });
-
-    test('sends a new code or switches the 2FA method', async () => {
-      await start();
-      const clientId = await register();
-      authService.exchangeToken.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFactor)
-      });
-      const page = await callbackOf(clientId);
-
-      const app = await postStep(stateOf(page.body), {
-        action: 'resend',
-        method: 'Totp'
-      });
-      expect(app.body).toContain('Enter the code of your authenticator app.');
-      const recovery = await postStep(stateOf(app.body), {
-        action: 'resend',
-        method: 'Recovery'
-      });
-      expect(recovery.body).toContain('Enter one of your recovery codes.');
-
-      twoFactorService.sendChallenge.mockRejectedValueOnce(
-        new AccountError(
-          ErrorCode.AccountTwoFactorMethodNotEnabled,
-          'Not enabled',
-          {
-            enabledMethods: ['Email']
-          }
-        )
-      );
-      const refused = await postStep(stateOf(recovery.body), {
-        action: 'resend',
-        method: 'Sms'
-      });
-      expect(refused.body).toContain('Not enabled');
-      expect(refused.body).toContain(
-        '<option value="Recovery" selected>Recovery code</option>'
-      );
-    });
-
-    test('sends the client back after too many wrong codes, or for a disabled user', async () => {
-      await start();
-      const clientId = await register();
-      authService.exchangeToken.mockResolvedValue({
-        accessToken: sign(AuthScope.TwoFactor)
-      });
-
-      twoFactorService.verifyChallenge.mockRejectedValueOnce(
-        new AccountError(
-          ErrorCode.AccountTwoFactorTooManyAttempts,
-          'Too many',
-          {
-            maxAttempts: 5
-          }
-        )
-      );
-      const page = await callbackOf(clientId);
-      const tooMany = await postStep(stateOf(page.body), { code: '1' });
-      expect(location(tooMany).get('error_description')).toBe('Too many');
-
-      const other = await callbackOf(clientId);
-      authService.findById.mockResolvedValueOnce({ ...user, enabled: false });
-      const disabled = await postStep(stateOf(other.body), { code: '1' });
-      expect(location(disabled).get('error_description')).toBe(
-        'The user does not exist or is disabled'
-      );
     });
 
     test('refuses the users the forms would ask, without the forms', async () => {
       configOverrides.MCP_OAUTH2_FORMS_ENABLED = false;
+      configOverrides.MCP_OAUTH2_PASSWORD_ENABLED = true;
       await start();
       const clientId = await register();
 
-      authService.exchangeToken.mockRejectedValueOnce(
-        new AuthError(ErrorCode.AuthPasswordRequired, 'Password required')
-      );
-      const password = await callbackOf(clientId, '&passwordRequired=true');
-      expect(authService.exchangeToken).toHaveBeenCalledWith('ott');
-      expect(location(password).get('error_description')).toBe(
-        'Password required'
+      const page = await authorize(authorizeParams(clientId));
+      expect(page.body).not.toContain('name="password"');
+      expect(webLogger.warn).toHaveBeenCalledWith(
+        { flow: 'mcp' },
+        expect.stringContaining('The password form of the sign-in is left out')
       );
 
       authService.exchangeToken.mockResolvedValueOnce({
@@ -756,22 +606,6 @@ describe('oauth-routes', () => {
         error_description: 'The user must pass the two-factor authentication'
       });
       expect(twoFactorService.sendChallenge).not.toHaveBeenCalled();
-      expect((await postStep('any', { code: '1' })).statusCode).toBe(404);
-    });
-
-    test('fails the sign-in forms while the rate limiter fails', async () => {
-      const routes: { url: string; config?: any }[] = [];
-      const app = await startMcpApp(undefined, (instance) => {
-        instance.register(fastifyJwt, { secret: 'jwt-secret' });
-        instance.addHook('onRoute', (route) => {
-          routes.push(route);
-        });
-      });
-      server = app.server;
-
-      expect(
-        routes.find((route) => route.url === '/oauth/sign-in')!.config.rateLimit
-      ).toEqual({ max: 12, secure: true });
     });
 
     test('signs a user in with the password form beside the providers', async () => {
@@ -781,14 +615,12 @@ describe('oauth-routes', () => {
 
       const page = await authorize(authorizeParams(clientId));
       expect(page.body).toContain('Continue with Google</a>');
-      expect(page.body).toContain('<p>or</p>');
       expect(page.body).toContain('name="username" autocomplete="username"');
 
       authService.login.mockResolvedValueOnce({
         accessToken: sign(AuthScope.Auth)
       });
-      const state = stateOf(page.body);
-      const back = await postStep(state, {
+      const back = await browser.submit(page, {
         username: 'user@test.com',
         password: 'secret'
       });
@@ -797,65 +629,6 @@ describe('oauth-routes', () => {
       expect(Object.fromEntries(location(back))).toMatchObject({
         state: 'xyz',
         code: expect.any(String)
-      });
-      // The state of a form is used once
-      expect((await postStep(state, { password: 'secret' })).statusCode).toBe(
-        400
-      );
-    });
-
-    test('shows the password form again on a wrong password, up to the limit of the logins', async () => {
-      const now = Date.now();
-      jest.spyOn(Date, 'now').mockReturnValue(now - (now % 60000) + 30000);
-      configOverrides.MCP_OAUTH2_PASSWORD_ENABLED = true;
-      await start();
-      const clientId = await register();
-      authService.login.mockRejectedValue(
-        new AuthError(ErrorCode.AuthInvalidCredentials, 'Invalid')
-      );
-
-      let page = await authorize(authorizeParams(clientId));
-      for (let i = 0; i < 12; i++) {
-        page = await postStep(stateOf(page.body), {
-          username: 'user@test.com',
-          password: 'wrong'
-        });
-        expect(page.statusCode).toBe(401);
-        expect(page.body).toContain('The email or the password is not valid.');
-        expect(page.body).toContain('Agent of localhost:3333 asks to act');
-      }
-      const limited = await postStep(stateOf(page.body), {
-        username: 'user@test.com',
-        password: 'wrong'
-      });
-
-      expect(limited.statusCode).toBe(429);
-      expect(limited.headers['retry-after']).toBe('30');
-      expect(limited.body).toContain('Too many sign-in attempts.');
-      expect(authService.login).toHaveBeenCalledTimes(12);
-    });
-
-    test('asks for the 2FA code after a password sign-in, or sends a refused user back', async () => {
-      configOverrides.MCP_OAUTH2_PASSWORD_ENABLED = true;
-      await start();
-      const clientId = await register();
-      const credentials = { username: 'user@test.com', password: 'secret' };
-
-      authService.login.mockResolvedValueOnce({
-        accessToken: sign(AuthScope.TwoFactor)
-      });
-      const page = await authorize(authorizeParams(clientId));
-      const next = await postStep(stateOf(page.body), credentials);
-      expect(next.body).toContain('Two-factor authentication');
-
-      authService.login.mockRejectedValueOnce(
-        new AuthError(ErrorCode.AuthPasswordDisabled, 'No password')
-      );
-      const other = await authorize(authorizeParams(clientId));
-      const back = await postStep(stateOf(other.body), credentials);
-      expect(Object.fromEntries(location(back))).toMatchObject({
-        error: 'access_denied',
-        error_description: 'No password'
       });
     });
 
@@ -868,33 +641,32 @@ describe('oauth-routes', () => {
 
       expect(page.statusCode).toBe(200);
       expect(page.body).not.toContain('Continue with');
-      expect(page.body).not.toContain('<p>or</p>');
       expect(page.body).toContain('name="password"');
     });
 
-    test('leaves the password form out while the login requires a bot check', async () => {
-      configOverrides.MCP_OAUTH2_PASSWORD_ENABLED = true;
-      configOverrides.SECURITY_TURNSTILE_ENABLED = true;
-      configOverrides.SECURITY_TURNSTILE_AUTH_ROUTES = ['login'];
-      await start();
-      const clientId = await register();
+    test('leaves the forms of the sign-in to the pages of the application, when it serves them', async () => {
+      const routes: string[] = [];
+      const app = await startMcpApp(undefined, (instance) => {
+        instance.register(fastifyJwt, { secret: 'jwt-secret' });
+        instance.post('/auth/sign-in', async () => 'pages');
+        instance.addHook('onRoute', (route) => {
+          routes.push(`${String(route.method)} ${route.url}`);
+        });
+      });
+      server = app.server;
 
-      const page = await authorize(authorizeParams(clientId));
-
-      expect(page.body).toContain('Continue with Google</a>');
-      expect(page.body).not.toContain('name="password"');
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('password sign-in')
-      );
+      expect(routes).toContain('GET /oauth/authorize');
+      expect(routes).not.toContain('POST /auth/sign-in');
+      expect(routes).not.toContain('GET /auth/sign-in/callback');
     });
 
-    test('renders the template of a page when the application has one', async () => {
+    test('renders the template of the sign-in page when the application has one', async () => {
       const render = jest.fn(
-        async (_: string, data: any) => `custom ${data.client}`
+        async (_: string, data: any) => `custom ${data.message}`
       );
       define(
         {
-          hasTemplate: async (name: string) => name === 'mcp/sign-in.html',
+          hasTemplate: async (name: string) => name === 'auth/sign-in.html',
           render
         },
         TemplateEngine
@@ -902,16 +674,17 @@ describe('oauth-routes', () => {
       await start();
       const clientId = await register();
 
-      const response = await server.inject({
-        url: `/oauth/authorize?${new URLSearchParams(authorizeParams(clientId))}`,
-        headers: { 'accept-language': 'de-AT,de;q=0.9' }
-      });
+      const response = await browser.get(
+        `/oauth/authorize?${new URLSearchParams(authorizeParams(clientId))}`,
+        { 'accept-language': 'de-AT,de;q=0.9' }
+      );
 
-      expect(response.body).toBe('custom Agent');
+      expect(response.body).toBe(
+        'custom Agent of localhost:3333 asks to act as you.'
+      );
       expect(render).toHaveBeenCalledWith(
-        'mcp/sign-in.html',
+        'auth/sign-in.html',
         expect.objectContaining({
-          host: 'localhost:3333',
           providers: [
             expect.objectContaining({ name: 'google', label: 'Google' })
           ]

@@ -205,6 +205,11 @@ weaver migrate                                                # Prisma migration
   one migration at a time.
 - A versioned file changed after it was applied fails `weaver migrate`: add a new file instead, or record the new
   checksum with `weaver migrate --fix-checksums`.
+- They run after every Prisma migration, on a new database too, so a file relies on the tables as they are today,
+  not as they were when it was written; the data of a schema change goes into the `migration.sql` of its Prisma
+  migration (`weaver migration new <name> --create-only`). `weaver migration verify` applies the Prisma migrations,
+  these files and the seeders to an empty scratch database, checking that a fresh deployment still works
+  ([cli.md](./cli.md#weaver-migration-verify)).
 - `weaver test setup`, `weaver test reset` and `weaver migration reset` apply them after the reset, so the tests run
   with them. They connect with the Prisma client of the build, so build before migrating, like the database setup.
   `weaver migration reset` skips them while the project has no Prisma migration, since the Prisma migrations create

@@ -29,15 +29,17 @@ const DEBUG_ENTRIES = new RegExp(
  * `prisma migrate status`. A database that does not exist yet has every migration of the directory pending.
  *
  * @param {string} migrationsDir - The migrations directory.
+ * @param {string[]} [configArgs=[]] - The arguments selecting another Prisma config, i.e. of a scratch database.
  * @return {Promise<MigrationPlan>} The pending migrations, or the error of the status, i.e. a failed migration.
  */
 export async function planMigrations(
-  migrationsDir: string
+  migrationsDir: string,
+  configArgs: string[] = []
 ): Promise<MigrationPlan> {
   // The debug log holds the diagnosis of the schema engine
   const { code, stdout, stderr } = await runProcessOutput(
     'prisma',
-    ['migrate', 'status'],
+    ['migrate', 'status', ...configArgs],
     { DEBUG: DEBUG_NAMESPACE, DEBUG_COLORS: 'false' }
   );
 
