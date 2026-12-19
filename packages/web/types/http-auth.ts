@@ -54,6 +54,8 @@ export type OneTimeTokenData = {
   twoFactorVerified?: boolean;
   /** Set by a passed 2FA challenge asking to trust the device, so its exchange issues a device token. */
   rememberDevice?: boolean;
+  /** The email address of the user the token was issued for, which a change of spends the token. */
+  email?: string;
   /** The PKCE challenge of a sign-in of the pages, whose exchange must come with its code verifier. */
   codeChallenge?: string;
 };
@@ -73,10 +75,14 @@ export type TwoFactorChallengeData = CodeChallengeData & {
   purpose: string;
   /** The source the user signed in with, kept by the tokens exchanged after the challenge. */
   authSource: AuthSource;
+  /** The email address or the phone number the code was sent to, which a change of spends the challenge. */
+  destination?: string;
 };
 
 export type PhoneVerificationData = CodeChallengeData & {
   phone: string;
+  /** The phone number of the user when the code was sent, which a change of spends the challenge. */
+  currentPhone?: string | null;
 };
 
 export type OAuth2StateData = {

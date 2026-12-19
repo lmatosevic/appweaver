@@ -26,6 +26,8 @@ import {
   hasPermissions,
   hasRoles,
   needsRehash,
+  isSameEmail,
+  onAuthIdentifierChange,
   resourceAuthService,
   validatePassword,
   FileService,
@@ -126,6 +128,11 @@ export class AuthService {
     );
     this._events.onResourceEvent<AuthUser>(modelName, 'delete', ({ current }) =>
       this.evictCachedUsers(current)
+    );
+    // Once more after the 2FA methods of a changed email address or phone number are removed, so the cache never
+    // keeps a user read in between with them
+    onAuthIdentifierChange(({ authUser, previous }) =>
+      this.evictCachedUsers(previous, authUser)
     );
   }
 
@@ -451,7 +458,8 @@ export class AuthService {
   /**
    * Exchanges an existing token for new authentication tokens. When the one-time token was issued for an OAuth2
    * sign-in that needs confirming, the account password must be supplied alongside it. The tokens of a user who has
-   * to pass 2FA have the `twoFactor` scope, unless the one-time token was issued by a passed 2FA challenge.
+   * to pass 2FA have the `twoFactor` scope, unless the one-time token was issued by a passed 2FA challenge. A token
+   * issued before the user changed their email address is rejected.
    *
    * @param {string} token - The token to be exchanged for new authentication tokens.
    * @param {string} [password] - The account password, required when the token was flagged for confirmation.
@@ -477,6 +485,7 @@ export class AuthService {
       emailVerified,
       twoFactorVerified,
       rememberDevice,
+      email,
       codeChallenge
     } = await this._securityStore.useOneTimeToken<OneTimeTokenData>(
       token,
@@ -496,6 +505,14 @@ export class AuthService {
       throw new AuthError(
         ErrorCode.AuthUserNotFound,
         'Auth user does not exist or is disabled'
+      );
+    }
+
+    // Issued for the address the user had, i.e. the one an OAuth2 provider account was matched by
+    if (email !== undefined && !isSameEmail(email, authUser.email)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The email address changed since the token was issued'
       );
     }
 

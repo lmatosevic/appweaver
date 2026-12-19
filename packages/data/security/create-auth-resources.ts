@@ -21,7 +21,10 @@ import {
   updatePasswordHash,
   usesConnectedAccounts
 } from './helper';
-import { injectService } from '@appweaver/core';
+import {
+  dismissChangedIdentifiers,
+  resetChangedIdentifiers
+} from './identifier-change';
 import { createModel } from '../factory/create-model';
 import { createService } from '../factory/create-service';
 import {
@@ -253,7 +256,10 @@ export function createAuthModel<
 /**
  * Creates the resource service of an authenticatable user, hashing the password on create and update, along with the
  * callbacks preparing the data and files of a registered user, and `allTenantsAccess`, the users reading every tenant with
- * the tenancy on. Once the types are generated, the model, create, and update types are inferred from the model name.
+ * the tenancy on. An update changing the email address or the phone number marks it as not verified and dismisses what
+ * depended on the previous one: the `Email` or `Sms` 2FA method, the trusted devices and, for an email address, the
+ * sessions and the linked OAuth2 provider accounts. Once the types are generated, the model, create, and update types
+ * are inferred from the model name.
  *
  * @param {ResourceServiceConfig} config - The service configuration with the model name, hooks, and registration
  * callbacks.
@@ -276,6 +282,7 @@ export function createAuthService<
   // Capture original functions to invoke after new auth logic
   const beforeCreate = config.beforeCreate;
   const beforeUpdate = config.beforeUpdate;
+  const afterUpdate = config.afterUpdate;
 
   config.beforeCreate = async (data: C): Promise<void> => {
     await updatePasswordHash(data as AuthUser, passwordOf(data));
@@ -284,8 +291,17 @@ export function createAuthService<
 
   config.beforeUpdate = async (id: ResourceId, data: U): Promise<void> => {
     await updatePasswordHash(data as AuthUser, passwordOf(data), true);
-    await resetEmailVerification(config.modelName, id, data as AuthUser);
+    await resetChangedIdentifiers(config.modelName, id, data as AuthUser);
     await beforeUpdate?.(id, data);
+  };
+
+  config.afterUpdate = async (current: T, previous: T): Promise<void> => {
+    await dismissChangedIdentifiers(
+      config.modelName,
+      current as AuthUser,
+      previous as AuthUser
+    );
+    await afterUpdate?.(current, previous);
   };
 
   if (!config.registrationData) {
@@ -302,30 +318,6 @@ export function createAuthService<
   service[RESOURCE_AUTH] = true;
 
   return service;
-}
-
-/**
- * Marks a changed email as not verified, so a user cannot carry the verification of an address over to another one,
- * unless the write sets the verification itself. Letter case is no change.
- */
-async function resetEmailVerification(
-  modelName: string,
-  id: ResourceId,
-  data: Partial<AuthUser>
-): Promise<void> {
-  if (typeof data.email !== 'string' || data.verifiedEmail !== undefined) {
-    return;
-  }
-  const current = await injectService(modelName).client.findUnique({
-    where: { id },
-    select: { email: true }
-  });
-  if (
-    typeof current?.email === 'string' &&
-    current.email.toLowerCase() !== data.email.toLowerCase()
-  ) {
-    data.verifiedEmail = false;
-  }
 }
 
 /** The plain password of the written data of an auth model, which the hook hashes. */

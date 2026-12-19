@@ -60,7 +60,8 @@ export default defineModule({
     'storage',
     'timeseries',
     'spatial',
-    'audit'
+    'audit',
+    'security'
   ],
   contracts: [
     { contract: Database, provider: () => databaseConfig.PROVIDER },

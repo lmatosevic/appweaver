@@ -116,6 +116,31 @@ describe('auth-page-routes', () => {
         )
       ).resolves.toEqual({
         authUserId: 1,
+        authSource: AuthSource.OAuth2Google,
+        email: 'user@test.com'
+      });
+    });
+
+    test('issues a token without an email address for a user removed since the sign-in', async () => {
+      await start();
+      services.authService.login.mockResolvedValue({
+        accessToken: sign(AuthScope.Auth)
+      });
+      services.authService.findById.mockResolvedValue(null);
+
+      const back = await browser.submit(
+        await browser.get(signInUrl),
+        credentials
+      );
+
+      const location = new URL(back.headers.location as string);
+      await expect(
+        inject(SecurityStore).useOneTimeToken(
+          location.searchParams.get('token')!,
+          OneTimeTokenPurpose.Authentication
+        )
+      ).resolves.toEqual({
+        authUserId: 1,
         authSource: AuthSource.OAuth2Google
       });
     });
@@ -146,6 +171,7 @@ describe('auth-page-routes', () => {
       ).resolves.toEqual({
         authUserId: 1,
         authSource: AuthSource.OAuth2Google,
+        email: 'user@test.com',
         twoFactorVerified: true,
         codeChallenge: challenge
       });
