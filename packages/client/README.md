@@ -24,6 +24,8 @@
   payments, health, and files routes.
 - **Runtime** – the `FetchClient` base class (and `AngularClient` from `@appweaver/client/angular`) with JWT Bearer,
   API key, and HTTP Basic authentication, refresh tokens, timeouts, and middleware.
+- **React** – with `--framework react`, the provider, the hooks and the typed query and mutation options of the client
+  for TanStack Query, from `@appweaver/client/react`.
 
 ## Installation
 

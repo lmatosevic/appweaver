@@ -148,6 +148,7 @@ any other file. Besides `.` and `./package.json`:
 | `@appweaver/data/internal`   | `pruneUnusedModels` and `setupDatabase`, for `weaver generate` and `weaver migrate`        |
 | `@appweaver/create/scaffold` | The scaffolding engine of `weaver module`                                                  |
 | `@appweaver/client/angular`  | The Angular client (`AngularClient`), with its ESM and CommonJS builds                     |
+| `@appweaver/client/react`    | The React bindings (`createReactClient`, `createQueryApi`) for TanStack Query              |
 
 `@appweaver/core/app/application` is exported for the type augmentation of `Application` by `@appweaver/web` only. A
 new entry point is a file at the root of its package (`internal.ts`), added to its `exports`. The tests are not bound
