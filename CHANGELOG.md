@@ -1,3 +1,9 @@
+## [3.4.1](https://github.com/lmatosevic/appweaver/compare/v3.4.0...v3.4.1) (2026-12-19)
+
+### Bug Fixes
+
+* **ffmpeg:** check the binaries only in the instances transcoding ([1b05d7a](https://github.com/lmatosevic/appweaver/commit/1b05d7ac288fccc77ed0d4c1d4f39729f5def63f))
+
 ## [3.4.0](https://github.com/lmatosevic/appweaver/compare/v3.3.1...v3.4.0) (2026-12-19)
 
 ### Features

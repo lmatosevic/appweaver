@@ -1,6 +1,6 @@
 {
   "name": "@appweaver/openai",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "description": "Appweaver - the backend framework for AI-first development (@openai)",
   "author": "Luka Matosevic",
   "license": "MIT",
