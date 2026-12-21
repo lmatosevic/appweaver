@@ -1,3 +1,15 @@
+## [3.5.0](https://github.com/lmatosevic/appweaver/compare/v3.4.1...v3.5.0) (2026-12-21)
+
+### Features
+
+* use a database another application manages ([138bd8c](https://github.com/lmatosevic/appweaver/commit/138bd8cff3c4ec812d9f99de2d3483ecc0b597a6))
+
+### Bug Fixes
+
+* **bullmq:** move the queue driver to BullMQ 6 ([0f7efb5](https://github.com/lmatosevic/appweaver/commit/0f7efb571d910b57086abe321b39023654344447))
+* **docs:** standardize the documentation for each package ([608890f](https://github.com/lmatosevic/appweaver/commit/608890f2161b4d65311298aeb3e8a24967a099da))
+* **ffmpeg:** settle a stopped run once its process ended, so its temporary files are removed on Windows ([49e42fe](https://github.com/lmatosevic/appweaver/commit/49e42fe1e6ae83f51e67a7785c41f226e7a0950b))
+
 ## [3.4.1](https://github.com/lmatosevic/appweaver/compare/v3.4.0...v3.4.1) (2026-12-19)
 
 ### Bug Fixes
