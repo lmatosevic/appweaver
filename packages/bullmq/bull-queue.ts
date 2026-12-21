@@ -1,7 +1,12 @@
-import { Job, JobProgress, Queue, Worker, WorkerListener } from 'bullmq';
-import { EventEmitter } from 'node:events';
+import {
+  Job,
+  JobProgress,
+  JobsOptions,
+  Queue,
+  Worker,
+  WorkerListener
+} from 'bullmq';
 import { Redis as RedisClient, RedisOptions } from 'ioredis';
-import { JobsOptions } from 'bullmq/dist/esm/types';
 import {
   ErrorCode,
   HealthCheckResult,
@@ -140,7 +145,7 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     }
     this._connection = connection;
     this._queue = new Queue(name, {
-      connection: this._connection as any, // Needed because of different ioredis types
+      connection: this._connection,
       skipVersionCheck: true,
       defaultJobOptions: {
         removeOnComplete: {
@@ -236,7 +241,7 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     const worker = new Worker<Data, Response>(this.name, traced, {
       ...options.providerOptions,
       ...(options.concurrency ? { concurrency: options.concurrency } : {}),
-      connection: this._connection as any, // Needed because of different ioredis types
+      connection: this._connection,
       name: `${this.name}_${uuidv4()}`
     });
 
@@ -390,7 +395,6 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
       });
 
     await attempt(() => this._queue.close());
-    this.ignoreLateErrors(this._queue);
 
     for (const worker of this._workers) {
       // Running jobs cannot finish while Redis is down, nor while the worker
@@ -398,7 +402,6 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
       await attempt(async () =>
         worker.close(!connected || !(await this.isBlockingReady(worker)))
       );
-      this.ignoreLateErrors(worker);
     }
 
     // BullMQ does not close a connection it was given
@@ -428,12 +431,8 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
    * @internal
    */
   private async isBlockingReady(worker: Worker): Promise<boolean> {
-    const connection = (
-      worker as unknown as {
-        blockingConnection?: { client: Promise<RedisClient> };
-      }
-    ).blockingConnection;
-    if (!connection) {
+    const blockingClient = worker.getBackend().blockingClient;
+    if (!blockingClient) {
       return true;
     }
     let timer: NodeJS.Timeout | undefined;
@@ -442,7 +441,7 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     });
     try {
       const client = await Promise.race([
-        connection.client.catch(() => undefined),
+        blockingClient.catch(() => undefined),
         timedOut
       ]);
       if (client === 'timeout') {
@@ -518,8 +517,7 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
   private async existingJob(
     added: Job<Data, Response>
   ): Promise<Job<Data, Response>> {
-    const client = await this._queue.client;
-    const timestamp = await client.hget(
+    const timestamp = await this._connection.hget(
       this._queue.toKey(added.id!),
       'timestamp'
     );
@@ -594,23 +592,6 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     worker.on('stalled', (jobId) =>
       logger.warn({ queue: this.name, jobId }, 'Job stalled')
     );
-  }
-
-  /**
-   * BullMQ removes the listeners of its connections on close, but one still
-   * connecting fails afterward and emits an unhandled error that crashes the
-   * process.
-   *
-   * @internal
-   */
-  private ignoreLateErrors(target: Queue | Worker): void {
-    const internal = target as unknown as Record<
-      string,
-      EventEmitter | undefined
-    >;
-    for (const key of ['connection', 'blockingConnection']) {
-      internal[key]?.on('error', () => undefined);
-    }
   }
 }
 

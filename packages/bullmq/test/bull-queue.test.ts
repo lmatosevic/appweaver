@@ -16,9 +16,6 @@ jest.mock('bullmq', () => {
       jobs.map((job) => ({ ...job, id: job.opts.jobId, timestamp: 2000 }))
     );
     close = jest.fn(async () => {});
-    client = Promise.resolve({
-      hget: jest.fn(async (key: string) => this.stored.get(key) ?? null)
-    });
     toKey = (id: string) => `bull:${this.name}:${id}`;
 
     constructor(
@@ -33,7 +30,10 @@ jest.mock('bullmq', () => {
   class Worker extends EventEmitter {
     static instances: Worker[] = [];
     id: string;
+    // The client of the blocking connection, behind the backend of the worker
+    blockingClient?: Promise<unknown>;
     close = jest.fn(async () => {});
+    getBackend = () => ({ blockingClient: this.blockingClient });
 
     constructor(
       public name: string,
@@ -74,10 +74,21 @@ class FakeConnection extends EventEmitter {
   status = 'ready';
   quit = jest.fn(async () => 'OK');
   disconnect = jest.fn();
+  hget = jest.fn(
+    async (key: string): Promise<string | null> =>
+      queues()
+        .map((queue) => queue.stored.get(key))
+        .find((timestamp) => timestamp !== undefined) ?? null
+  );
 }
 
-const queues = () => (Queue as any).instances as any[];
-const workers = () => (Worker as any).instances as any[];
+function queues(): any[] {
+  return (Queue as any).instances;
+}
+
+function workers(): any[] {
+  return (Worker as any).instances;
+}
 
 describe('bull-queue', () => {
   let connection: FakeConnection;
@@ -131,9 +142,7 @@ describe('bull-queue', () => {
     test('waits for the running jobs of a worker whose connections are up', async () => {
       const processor = queue.get('emails');
       processor.addWorker(async () => true);
-      workers()[0].blockingConnection = Object.assign(new EventEmitter(), {
-        client: Promise.resolve({ status: 'ready' })
-      });
+      workers()[0].blockingClient = Promise.resolve({ status: 'ready' });
 
       await queue.closeAll();
 
@@ -146,8 +155,8 @@ describe('bull-queue', () => {
     test('forces a worker to close while its blocking connection reconnects', async () => {
       const processor = queue.get('emails');
       processor.addWorker(async () => true);
-      workers()[0].blockingConnection = Object.assign(new EventEmitter(), {
-        client: Promise.resolve({ status: 'reconnecting' })
+      workers()[0].blockingClient = Promise.resolve({
+        status: 'reconnecting'
       });
 
       await queue.closeAll();
@@ -161,9 +170,7 @@ describe('bull-queue', () => {
       try {
         const processor = queue.get('emails');
         processor.addWorker(async () => true);
-        workers()[0].blockingConnection = Object.assign(new EventEmitter(), {
-          client: new Promise(() => undefined)
-        });
+        workers()[0].blockingClient = new Promise(() => undefined);
 
         const closed = queue.closeAll();
         await jest.advanceTimersByTimeAsync(1_000);
@@ -320,6 +327,11 @@ describe('bull-queue', () => {
         data: { existing: true },
         timestamp: 1000
       });
+      // Read with the connection of the processor, BullMQ 6 keeps its client behind the backend
+      expect(connection.hget).toHaveBeenCalledWith(
+        'bull:emails:r-1',
+        'timestamp'
+      );
     });
 
     test('returns the added job when the queue lost the existing one', async () => {
