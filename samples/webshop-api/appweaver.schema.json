@@ -1037,6 +1037,23 @@
               "type": "string",
               "default": ""
             },
+            "managed": {
+              "type": "boolean",
+              "default": true
+            },
+            "schemaSource": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "models"
+                },
+                {
+                  "type": "string",
+                  "const": "database"
+                }
+              ],
+              "default": "models"
+            },
             "keepTables": {
               "type": "array",
               "items": {
@@ -1088,6 +1105,10 @@
             "clientOutputDirPath": {
               "type": "string",
               "default": "./database/client"
+            },
+            "clientModule": {
+              "type": "string",
+              "default": ""
             },
             "transactionMaxWait": {
               "anyOf": [
