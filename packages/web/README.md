@@ -18,16 +18,18 @@
 ## Description
 
 `@appweaver/web` is the HTTP module of [Appweaver](https://github.com/lmatosevic/appweaver), built on
-[Fastify](https://fastify.dev):
+[Fastify](https://fastify.dev). It turns the models of `@appweaver/data` into a REST API and serves the custom routes
+of the application:
 
-- **Server** – the `HttpServer` lifecycle service, Swagger, `registerRoute`, `registerPlugin` and `registerModel`.
-- **Resource routes** – `createRoutes` with the CRUD (`PATCH` updating the given fields, `PUT` replacing the
-  resource), bulk, query, aggregate, export, file and time series routes of a model, and their response cache.
-- **Security** – JWT, API key, HTTP Basic and OAuth2 authentication, 2FA by email, SMS or an authenticator app (TOTP),
-  email and phone verification, password reset, reCAPTCHA and Cloudflare Turnstile.
-- **Errors** – RFC 9457 problem details for every framework and application error code.
+- **Server**: the `HttpServer` lifecycle service, Swagger, `registerRoute`, `registerPlugin` and `registerModel`
+- **Resource routes**: `createRoutes` with the CRUD (`PATCH` updating the given fields, `PUT` replacing the
+  resource), bulk, query, aggregate, export, file and time series routes of a model, and their response cache
+- **Security**: JWT, API key, HTTP Basic and OAuth2 authentication, 2FA by email, SMS or an authenticator app (TOTP),
+  email and phone verification, password reset, reCAPTCHA and Cloudflare Turnstile
+- **Errors**: RFC 9457 problem details for every framework and application error code
 
-An application without a server leaves it out with `app.modulesDisabled: ["@appweaver/web"]`, or does not install it.
+It is a module enabled by installing it, and requires `@appweaver/data`. An application without a server does not
+install it, or leaves it out with `app.modulesDisabled: ["@appweaver/web"]`.
 
 ## Installation
 
@@ -35,18 +37,56 @@ An application without a server leaves it out with `app.modulesDisabled: ["@appw
 npm install @appweaver/web @appweaver/data
 ```
 
+A project created with `@appweaver/create` has it by default (`weaver module add web` otherwise), with the server
+config, the `User` auth resource and its admin seeder.
+
+## Usage
+
+The routes of a model, each with its access and cache:
+
 ```ts
 // src/resources/post/routes.ts
 import { createRoutes } from '@appweaver/web';
 
 export default createRoutes({
   modelName: 'Post',
-  query: { public: true }
+  actions: ['find', 'query', 'create', 'update', 'replace'], // no delete route
+  find: { roles: ['Admin', 'User'] },
+  query: { public: true, cache: { ttl: 5000 } },
+  create: { permissions: ['post:create'] }
 });
 ```
 
+A custom route is a Fastify route, its schemas written with TypeBox:
+
+```ts
+// src/features/index.ts, loaded when the application starts
+import { registerRoute, Router } from '@appweaver/web';
+import { Type } from 'typebox';
+
+registerRoute(
+  async function (router: Router) {
+    router.get('/status', {
+      schema: {
+        summary: 'The status of the service',
+        response: { 200: Type.Object({ message: Type.String() }) }
+      },
+      handler: async () => ({ message: 'Hello, world!' })
+    });
+  },
+  { public: true, cache: { ttl: 15000 } }
+);
+```
+
+The server listens on `server.host` and `server.port` (`SERVER_PORT`), and serves the OpenAPI document of every
+route, which `weaver openapi` exports and [`@appweaver/client`](https://www.npmjs.com/package/@appweaver/client)
+generates a typed client from.
+
 ## Documentation
 
+- [Resources reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/resources.md) – the models, the services, the routes and the policies
+- [Security reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/security.md) – the authentication, the account routes, 2FA and the bot checks
+- [Errors reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/errors.md) – the error codes and their problem details
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 

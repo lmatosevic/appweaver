@@ -40,17 +40,21 @@ npm install @appweaver/payments @appweaver/stripe
 
 or `weaver module add payments` in a project created with `@appweaver/create`.
 
+## Configuration
+
 A Stripe account is a gateway of the `payments.gateways` config whose driver is `stripe`, the default driver of a
 gateway named `stripe`:
 
 ```json
 {
-  "payments": {
-    "gateways": {
-      "stripe": {
-        "secretKey": "sk_live_...",
-        "publicKey": "pk_live_...",
-        "webhookSecret": "whsec_..."
+  "config": {
+    "payments": {
+      "gateways": {
+        "stripe": {
+          "secretKey": "sk_live_...",
+          "publicKey": "pk_live_...",
+          "webhookSecret": "whsec_..."
+        }
       }
     }
   }
@@ -74,6 +78,9 @@ The payments are taken with `PaymentsService` and `SubscriptionsService` of `@ap
 a payment with Stripe.js, the `clientSecret` and the `publicKey` of its `nextAction`:
 
 ```ts
+import { inject } from '@appweaver/core';
+import { PaymentsService } from '@appweaver/payments';
+
 const { payment, nextAction } = await inject(PaymentsService).createPayment({
   amount: 1999,
   currency: 'EUR',
@@ -97,6 +104,7 @@ const balance = await gateway.client.balance.retrieve();
 
 ## Documentation
 
+- [Payments reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/payments.md) – the gateways, the payments, the subscriptions, the webhooks, the events and the emails in full
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 

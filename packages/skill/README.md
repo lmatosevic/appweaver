@@ -17,14 +17,42 @@
 
 ## Description
 
-The AI agent skill of [Appweaver](https://github.com/lmatosevic/appweaver): `SKILL.md`, the framework guidelines
-(`GUIDELINES.md`) and the references of every module, released with the framework.
+`@appweaver/skill` is the AI agent skill of [Appweaver](https://github.com/lmatosevic/appweaver): the documentation a
+coding agent (Claude Code, Codex, Cursor, Copilot, ...) reads to work on an Appweaver project. It holds `SKILL.md`,
+the framework guidelines (`GUIDELINES.md`) and the reference of every module, and is released with the framework, so
+the skill of a project always matches its installed framework version.
 
-A project created with `npm create @appweaver` has it as a dev dependency. `weaver skill sync` copies it into the
-`skills/appweaver/` of the agent directories of the project (`.claude`, `.agents`, `.github`, ...), and `weaver upgrade`
-runs it after upgrading the packages, so the skill always matches the installed framework version.
+## Installation
 
-```bash
+```sh
 npm install --save-dev @appweaver/skill
 npx weaver skill sync
 ```
+
+A project created with `npm create @appweaver` already has it as a dev dependency, its files copied for the agent of
+`--agent`.
+
+## Usage
+
+`weaver skill sync` copies the skill into the `skills/appweaver/` of every agent directory the project has (`.claude`,
+`.agents`, `.github`, `.junie`, `.kiro`, `.pi`, `.opencode`), replacing the files of the previous version, and
+`weaver upgrade` runs it after upgrading the packages:
+
+```sh
+npx weaver skill sync             # copy the skill files of the installed version
+npx weaver skill sync --dry-run   # print the directories that would be written
+npx weaver upgrade                # upgrade the @appweaver/* packages, then sync the skill
+```
+
+The `AGENTS.md` or `CLAUDE.md` at the root of the project is a stub of the project's own, referencing the
+`GUIDELINES.md` of the skill. It holds the instructions of the project and is never overwritten.
+
+## Documentation
+
+- [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the skill itself, the index of its references
+- [CLI reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/cli.md) – `weaver skill sync` and `weaver upgrade`
+- [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
+
+## License
+
+Appweaver is [MIT licensed](LICENSE).
