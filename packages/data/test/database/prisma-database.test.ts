@@ -95,6 +95,19 @@ describe('prisma-database', () => {
       expect(next.post.create).toHaveBeenCalled();
     });
 
+    test('fails the start on a client that cannot be loaded', async () => {
+      const invalid = new common.ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        'Cannot load the Prisma client'
+      );
+      (createClient as jest.Mock).mockImplementation(() => {
+        throw invalid;
+      });
+
+      await expect(db.onInit()).rejects.toBe(invalid);
+      expect(error).not.toHaveBeenCalled();
+    });
+
     test('logs a failed connect and a failed disconnect', async () => {
       root.$connect.mockRejectedValue(new Error('ECONNREFUSED'));
       root.$disconnect.mockRejectedValue(new Error('not connected'));

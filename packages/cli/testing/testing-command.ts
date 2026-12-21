@@ -78,6 +78,20 @@ export function testingCommand(program: Command): void {
 
       const storagePath = storageConfig.PATH;
 
+      // The tables of another system are not created from the models
+      if (databaseConfig.SCHEMA_SOURCE === 'database') {
+        assertPathInside(
+          tempDir,
+          storagePath,
+          `Storage path must be inside temp directory: ${tempDir}`
+        );
+        await rimrafPath(tempDir, quiet);
+        await fsp.mkdir(storagePath, { recursive: true });
+        console.log('\nStorage initialized');
+        console.log(introspectedTestDatabase('set up'));
+        return;
+      }
+
       const schemaPath =
         command.getOptionValue('prismaSchemaPath') ??
         databaseConfig.SCHEMA_PATH;
@@ -213,21 +227,28 @@ export function testingCommand(program: Command): void {
         !command.getOptionValue('storage');
 
       if (command.getOptionValue('database') || resetAll) {
-        setAiDangerousActionConsent();
-        const migrateStatus = await runProcess(
-          'prisma',
-          ['migrate', 'reset', '-f'],
-          { quiet }
-        );
-        if (migrateStatus !== 0) {
-          console.error('Failed to migrate database');
-          process.exit(migrateStatus);
+        const { databaseConfig } = await importPackage<
+          typeof import('@appweaver/data/config')
+        >('@appweaver/data/config', 'test reset');
+        if (databaseConfig.SCHEMA_SOURCE === 'database') {
+          console.log(introspectedTestDatabase('reset'));
+        } else {
+          setAiDangerousActionConsent();
+          const migrateStatus = await runProcess(
+            'prisma',
+            ['migrate', 'reset', '-f'],
+            { quiet }
+          );
+          if (migrateStatus !== 0) {
+            console.error('Failed to migrate database');
+            process.exit(migrateStatus);
+          }
+          const sqlStatus = await runSqlMigrations({ command: 'test reset' });
+          if (sqlStatus !== 0) {
+            process.exit(sqlStatus);
+          }
+          console.log('Database reset');
         }
-        const sqlStatus = await runSqlMigrations({ command: 'test reset' });
-        if (sqlStatus !== 0) {
-          process.exit(sqlStatus);
-        }
-        console.log('Database reset');
       }
 
       if (command.getOptionValue('storage') || resetAll) {
@@ -262,4 +283,12 @@ export function testingCommand(program: Command): void {
         console.log(`Removed temporary directory ${tempDir}`);
       }
     });
+}
+
+/** Why the test database of a schema read from the database of another system is left as it is. */
+function introspectedTestDatabase(action: 'set up' | 'reset'): string {
+  return (
+    `The test database is not ${action}, its schema is the one of another system (database.schemaSource is ` +
+    '\'database\'): create its tables yourself, i.e. with "prisma db push" on a scratch database.'
+  );
 }

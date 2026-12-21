@@ -12,8 +12,11 @@ import {
   SpatialMatch,
   uncapitalize
 } from '@appweaver/common';
-import { databaseConfig } from '../database/database-config';
-import { isPrivilegeError } from '../database/database-error';
+import { databaseConfig, isDatabaseManaged } from '../database/database-config';
+import {
+  isPrivilegeError,
+  unmanagedSetupError
+} from '../database/database-error';
 import { PrismaDatabase } from '../database/prisma-database';
 import { postgresSchema } from '../utils/schema-util';
 import { spatialConfig } from './spatial-config';
@@ -146,7 +149,8 @@ export class PostgisSpatialEngine extends SpatialEngine {
    * set them up once. A start with every trigger in place changes nothing.
    *
    * @throws {ConfigurationError} `CONFIGURATION_INVALID` when the PostGIS extension is not installed, or a trigger is
-   * out of date and the user of the connection lacks the privileges to replace it.
+   * out of date and the user of the connection lacks the privileges to replace it, or the application does not
+   * manage its database (`database.managed`), which then only checks the triggers.
    */
   public async setup(models: SpatialModel[]): Promise<void> {
     if (models.length === 0) {
@@ -193,6 +197,12 @@ export class PostgisSpatialEngine extends SpatialEngine {
             );
             if (sources.get(model.table) === trigger.source) {
               continue;
+            }
+            // The application managing the database creates it
+            if (!isDatabaseManaged()) {
+              throw unmanagedSetupError(
+                `The spatial geometry trigger of ${model.name} is not up to date`
+              );
             }
             for (const statement of trigger.statements) {
               await tx.$executeRawUnsafe(statement);

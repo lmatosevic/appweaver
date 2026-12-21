@@ -19,6 +19,12 @@ only. Tests override any key with `configOverrides` of `@appweaver/common`, by i
 read entry by entry (`LOG_LEVELS_DATABASE`), and a record of objects property by property
 (`AI_ENDPOINTS_OPENROUTER_API_KEY`, the longest property name ending the flattened name, `splitRecordEntry`).
 
+A raw value is read from the environment, then the JSON files, then the `configDefaults` of the enabled modules
+(`setConfigDefaults`, called by `discoverModules` with the defaults merged in the load order), then the default of the
+schema. A section is parsed on its first read and cached, so setting the module defaults bumps a version that makes
+every section parse again on its next read: a key read before the modules are discovered (`app.modules*`, anything
+`prisma.config.ts` reads) never sees them.
+
 A module lists its sections in the `config` of its manifest, which registers them when the module is discovered, so
 `weaver generate` writes the JSON Schema of `appweaver.json` (`appweaver.schema.json`, the `$schema` of the samples and
 the scaffolded projects) from the enabled modules, and the application validates them when it starts. A new section of
@@ -209,6 +215,16 @@ useful to library users directly. Helpers internal to a single module go in that
 
 The database module (`@appweaver/data`), built on Prisma, with `@prisma/client` as a peer dependency. Its `setup`
 loads the resources of the application, then the `resources` of the modules.
+
+An application may use a database it does not manage (`isDatabaseManaged()` of `database-config.ts`:
+`database.managed` off, or `database.schemaSource: 'database'`, the schema of another system read with
+`prisma db pull`). The parts creating database objects at a start then only check them and throw
+`unmanagedSetupError` (`database-error.ts`) when one is missing or out of date: `FullTextService.setup`,
+`PostgisSpatialEngine.setup` and `TimescaleTimeSeries.register` (the extension and the hypertables only, the chunk
+interval and the policies being of the managing application). A new part running DDL at a start follows the same
+rule. `database.clientModule` makes `createClient` load `PrismaClient` from a module resolved from the project
+instead of the generated client directory, and `PrismaDatabase.onInit` rethrows a configuration error instead of
+logging it as an unreachable database.
 
 | Module        | Purpose                                                                                                                                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

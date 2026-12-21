@@ -3,10 +3,12 @@ import { Command } from 'commander';
 import {
   assertEnvs,
   importPackage,
+  managesDatabase,
   runProcess,
   setAiDangerousActionConsent
 } from '../utils';
 import { buildProject } from '../build';
+import { checkDrift } from './check-drift';
 import { checkMigration, checkSqlDrops } from './check-migration';
 import { withExternalTables } from './external-tables';
 import { recordGeneratedColumns } from './generated-columns-migration';
@@ -45,6 +47,9 @@ export function migrationCommand(program: Command): void {
       'Create the migration without applying it, so its SQL can be edited first.'
     )
     .action(async (name: string, _, command: Command) => {
+      if (!(await managesDatabase('migration new'))) {
+        return process.exit(1);
+      }
       if (command.getOptionValue('sql')) {
         return process.exit(
           await createSqlMigration(name, command.getOptionValue('database'))
@@ -80,7 +85,8 @@ export function migrationCommand(program: Command): void {
   migration
     .command('check')
     .description(
-      'Check whether the models need a new migration, printing its SQL.'
+      'Check whether the models need a new migration, printing its SQL, or whether a database another application ' +
+        'manages still matches the models.'
     )
     .option(
       '--model-pattern <pattern>',
@@ -91,11 +97,18 @@ export function migrationCommand(program: Command): void {
       'Keep the framework models the project does not use (auth data model, File, Seeder).'
     )
     .action(async (_, command: Command) => {
+      const { isDatabaseManaged } = await importPackage<
+        typeof import('@appweaver/data/config')
+      >('@appweaver/data/config', 'migration check');
+      const options = {
+        modelPattern: command.getOptionValue('modelPattern'),
+        prune: command.getOptionValue('prune')
+      };
+      // A database another application manages gets no migration here, only a comparison with the models
       process.exit(
-        await checkMigration({
-          modelPattern: command.getOptionValue('modelPattern'),
-          prune: command.getOptionValue('prune')
-        })
+        isDatabaseManaged()
+          ? await checkMigration(options)
+          : await checkDrift(options)
       );
     });
 
@@ -120,6 +133,9 @@ export function migrationCommand(program: Command): void {
       'Reset the scratch database of --database-url first, dropping its data.'
     )
     .action(async (_, command: Command) => {
+      if (!(await managesDatabase('migration verify'))) {
+        return process.exit(1);
+      }
       if (command.getOptionValue('buildProject')) {
         const built = await buildProject(command.getOptionValue('project'));
         if (built !== 0) {
@@ -146,6 +162,9 @@ export function migrationCommand(program: Command): void {
       'Reset outside the dev and test environments, without a prompt.'
     )
     .action(async (_, command: Command) => {
+      if (!(await managesDatabase('migration reset'))) {
+        return process.exit(1);
+      }
       const force = command.getOptionValue('force');
       const yes = command.getOptionValue('yes');
 

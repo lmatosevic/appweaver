@@ -99,7 +99,8 @@ STORAGE_PROVIDER     default   "auto"
 ```
 
 The source is `override` (`configOverrides` of a test), `env` (the environment and the `.env` files), `json` (the
-`appweaver*.json` files) or `default` (the schema default), the one `configSource(key)` of `@appweaver/common` returns.
+`appweaver*.json` files), `module` (the `configDefaults` of an enabled module) or `default` (the schema default), the
+one `configSource(key)` of `@appweaver/common` returns.
 A value is hidden when its key ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or
 its schema has the `secret: true` option, and so is the property of a record entry (an AI endpoint's `apiKey`). In the
 other values (and the strings of an array), the password of a URL (`postgresql://app:********@db/shop`), a URL parameter
@@ -140,7 +141,8 @@ check fails, so an agent or a CI step runs it first:
 | `skill`          | a file of the skill (`SKILL.md`, `GUIDELINES.md`, `references/`) differs from `@appweaver/skill`      |
 
 `--no-database` skips both migration checks, which connect to the database. `--json` prints the checks as
-`[{ name, status, message, hint }]`.
+`[{ name, status, message, hint }]`. On a database another application manages (`database.managed: false` or
+`database.schemaSource: 'database'`) the migration checks are replaced by a passing note.
 
 ---
 
@@ -261,6 +263,16 @@ The registry belongs to the application: in a module package (`appweaver.module`
 generate` never writes it, and in an application it leaves out, with a warning, the models of a module package whose
 declaration files register them already, so no model is registered twice.
 
+On a database another application manages ([database.md](./database.md#a-database-another-application-manages)):
+
+- `database.managed: false` writes the schema and the client, but no SQL migration of the generated columns and
+  expression indexes, which belong to the managing application.
+- `database.schemaSource: 'database'` reads the Prisma schema from the database (`prisma db pull`, into the schema
+  file already there, or a new one) instead of building it from the models, then generates the client. The types are
+  still generated from the models, if any.
+- `database.clientModule` writes the schema and validates it (`prisma validate`), generating no client: the one of
+  the module is used.
+
 The config schema is `appweaver.schema.json`, the JSON Schema the `$schema` of `appweaver.json` points to, built from
 the config sections the enabled modules list in their manifests, so rerun it after adding a module. `weaver generate
 --config-schema` writes it without loading `@appweaver/data`, so it works in an application without a database too.
@@ -287,6 +299,10 @@ reads and writes the data. The setup loads the models of the build (`./dist/src`
 | `--no-setup`      | Skip the setup of the hypertables and the geometry triggers             | set up  |
 | `--fix-checksums` | Record the new checksum of a SQL migration changed after it was applied | `false` |
 | `--dry-run`       | Print the pending migrations and their SQL without applying them        | `false` |
+
+It is refused with exit code 1 on a database another application manages (`database.managed: false` or
+`database.schemaSource: 'database'`), like `weaver migration new|verify|reset` and `weaver seed`: run it in the
+application managing the database.
 
 After the Prisma migrations it applies the SQL migrations of `database.sqlDirPath` and of the modules
 ([database.md](./database.md#sql-migrations)), then sets up the database.
@@ -317,7 +333,7 @@ the local database, or a scratch one for `verify`.
 | Command            | Description                                                                  |
 | ------------------ | ---------------------------------------------------------------------------- |
 | `new <name>`       | Create a new database migration and apply it                                 |
-| `check [options]`  | Check whether the models need a new migration, print its SQL                 |
+| `check [options]`  | Check whether the models need a new migration, print its SQL, or whether a database another application manages still matches |
 | `verify [options]` | Verify a fresh deployment: every migration and seeder on an empty database   |
 | `reset [options]`  | Reset the database                                                           |
 
@@ -370,6 +386,25 @@ weaver migration check
 - The schema comes from the models, so the check also catches a model changed without `weaver generate`, and then
   names `weaver generate` in the command to run.
 - In CI, run it after `weaver migrate` on the database of the job, to fail a change that lacks its migration.
+
+On a database another application manages, the command creates no migration: it compares the database with the
+application instead, read-only, with the same options and exit codes (`0` matches, `1` differs, `2` cannot run):
+
+```sh
+weaver migration check   # database.managed: false
+# The database matches the models of the application.
+# It also holds tables the application has no model of: public.invoices, public.payments.
+
+weaver migration check   # database.schemaSource: 'database'
+# The database changed since its Prisma schema was read, the schema differs from it by:
+# ...
+# Read the schema again with: weaver generate
+```
+
+- With `database.managed: false` the tables of the models must match the database, while the tables and enums the
+  application has no model of are left out. The pending migrations are not checked, the migrations directory being
+  the one of the managing application.
+- With `database.schemaSource: 'database'` the schema file is compared with the database it was read from.
 
 ### `weaver migration verify`
 
@@ -656,6 +691,9 @@ Seed the database.
 | `--fix-warnings`       | Fix the seeder warnings: a deleted file, a changed one when strict      | `false`                                   |
 | `--dry-run`            | Print the pending seeders and the warnings to fix without running them  | `false`                                   |
 
+It is refused with exit code 1 on a database another application manages (`database.managed: false` or
+`database.schemaSource: 'database'`), which that application seeds.
+
 The seeders of the enabled modules (their `seeders` directory) run first, each recorded under its module name
 (`billing/1-plans`), then the seeders of the application. A missing seeders directory is skipped with a warning, and
 its recorded seeders are not reported as deleted; the command fails only when no directory is accessible.
@@ -759,6 +797,11 @@ touch the development database or uploads. The models are loaded before the temp
 file failing to load exits with code 1 and an undefined relation with code 2, like `weaver generate`, leaving the test
 data of the last setup in place. It resets the test database (`prisma migrate reset --force`) before the
 initial migration, since a PostgreSQL or MySQL test database keeps the tables and migrations of the last run.
+
+`database.managed: false` does not change it: the test database is the application's own, created from its models.
+With `database.schemaSource: 'database'` the tables do not come from the models, so `weaver test setup` only prepares
+the storage directory and `weaver test reset` only clears it: create the tables of the test database yourself
+([database.md](./database.md#the-database-of-another-system)).
 
 ### `weaver test reset`
 

@@ -5,6 +5,7 @@ import {
   HealthCheckResult,
   IsolationLevel,
   createLogger,
+  isAppweaverError,
   resolveDatabaseType,
   telemetryEnabled,
   TransactionOptions,
@@ -64,6 +65,10 @@ export class PrismaDatabase extends Database {
       await this.clientInstance().$queryRaw`SELECT 1`;
       logger.info(`Connected to the ${dbType} database`);
     } catch (error) {
+      // A client that cannot be loaded never connects, unlike an unreachable database
+      if (isAppweaverError(error) && error.module === 'configuration') {
+        throw error;
+      }
       logger.error(
         error,
         `Cannot connect to the ${dbType} database${url ? ` at ${url}` : ''}`

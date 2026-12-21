@@ -76,7 +76,8 @@ describe('doctor-command', () => {
       'RESOURCE_MODEL_PATTERN',
       'RESOURCE_GENERATED_TYPES_PATH',
       'DATABASE_SCHEMA_PATH',
-      'DATABASE_MIGRATIONS_DIR_PATH'
+      'DATABASE_MIGRATIONS_DIR_PATH',
+      'DATABASE_MANAGED'
     ]) {
       delete configOverrides[key];
     }
@@ -192,6 +193,26 @@ describe('doctor-command', () => {
       const skipped = await runDoctor(dir, false);
       expect(statuses(skipped).migrations).toBeUndefined();
       expect(statuses(skipped)['sql-migrations']).toBeUndefined();
+    });
+
+    test('checks no migration of a database another application manages', async () => {
+      mockEnabled.push({ name: '@appweaver/data' });
+      configOverrides.DATABASE_MANAGED = false;
+
+      const results = await runDoctor(dir, true);
+
+      expect(results.find((result) => result.name === 'migrations')).toEqual({
+        name: 'migrations',
+        status: 'pass',
+        message:
+          'The database is managed by another application (database.managed is false)'
+      });
+      expect(statuses(results)['sql-migrations']).toBeUndefined();
+      expect(mockPlanMigrations).not.toHaveBeenCalled();
+      expect(mockPendingSqlMigrations).not.toHaveBeenCalled();
+
+      const skipped = await runDoctor(dir, false);
+      expect(statuses(skipped).migrations).toBeUndefined();
     });
 
     test('fails when the application fails to load', async () => {

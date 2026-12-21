@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { Command } from 'commander';
 import { configOverrides } from '@appweaver/common';
-import { importPackage, runProcess } from '../utils';
+import { importPackage, managesDatabase, runProcess } from '../utils';
 import { planMigrations, readMigrations } from './plan-migrations';
 import { runSqlMigrations } from './sql-migrations';
 
@@ -30,6 +30,9 @@ export function migrateCommand(program: Command): void {
       'Print the pending migrations and their SQL without applying them.'
     )
     .action(async (_, command: Command) => {
+      if (!(await managesDatabase('migrate'))) {
+        return process.exit(1);
+      }
       const fixChecksums = !!command.getOptionValue('fixChecksums');
       if (command.getOptionValue('dryRun')) {
         const code = await printMigrationPlan();

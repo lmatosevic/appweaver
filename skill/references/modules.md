@@ -111,6 +111,7 @@ export default defineModule({ name: 'appweaver-newsletter' /* ... */ });
 | `framework` | `string`                                 | The supported Appweaver version range, i.e. `^2.0.0`, checked at startup                                                                             |
 | `requires`  | `string[]`                               | The modules that must be enabled with it (`@appweaver/bullmq` requires `@appweaver/redis`)                                                           |
 | `config`    | `object[]`                               | Its config sections, defined with `defineConfig`, validated at start and listed in `appweaver.schema.json` (a driver's validated only when selected) |
+| `configDefaults` | `object`                            | Defaults of config keys of any section, shaped like the `config` of `appweaver.json` (see below)                                                    |
 | `loggers`   | `string[]`                               | The names of the loggers it creates with `createLogger`, suggested as the keys of `log.levels` in `appweaver.schema.json`                            |
 | `contracts` | `{ contract, provider: () => string }[]` | The contracts it declares, with the function reading the provider key, i.e. `() => searchConfig.PROVIDER`                                            |
 | `providers` | `{ contract, name, load, auto? }[]`      | Its contract implementations. `load` imports the class lazily (`() => import('./gcs-storage')`), `auto` is `true`, `'fallback'` or `false`           |
@@ -120,6 +121,7 @@ export default defineModule({ name: 'appweaver-newsletter' /* ... */ });
 | `main`      | `() => import(...)`                      | Code run at startup: scheduled jobs, queue workers, event listeners                                                                                  |
 | `web`       | `() => import(...)`                      | Its resource routes, custom routes (`registerRoute`) and plugins (`registerPlugin`), loaded by the `setup` of `@appweaver/web`                       |
 | `seeders`   | `string`                                 | The absolute path of its seeders directory, run by `weaver seed` before the seeders of the application                                               |
+| `sql`       | `string`                                 | The absolute path of its SQL migrations directory, applied by `weaver migrate` ([database.md](./database.md#sql-migrations))                         |
 | `tasks`     | `string`                                 | The absolute path of its tasks directory (`createTask` files), listed and run by `weaver run`, overridden by a task of the application               |
 | `locales`   | `string`                                 | The absolute path of its translations, overridden by the ones of the application                                                                     |
 | `templates` | `string`                                 | The absolute path of its templates, overridden by the ones of the application                                                                        |
@@ -161,6 +163,34 @@ imports it to list it), and the sections of `config` are parsed when the applica
 the start instead of the first read of its key. A module ships its commands as tasks (`createTask`) in its `tasks`
 directory, run by `weaver run`. Prefix their names with the module (`billing:sync`), so they never take the name of an
 application task, which would replace them.
+
+`configDefaults` gives the application the config a module needs to work, in place of the defaults of the schemas:
+
+```ts
+export default defineModule({
+  name: '@acme/domain',
+  resources: () => import('./resources'),
+  configDefaults: {
+    tenancy: { enabled: true },
+    resource: { defaultLimit: 50 },
+    log: { levels: { domain: 'debug' } }
+  }
+});
+```
+
+- The order is: the environment, the `appweaver*.json` files, the `configDefaults` of the modules, the schema
+  defaults. An application overrides a module default like any key, and `weaver config print` names its source
+  `module`.
+- A module overrides the keys of the modules before it in the load order (the modules it `requires` come first); the
+  sections are merged key by key, a list replaces the one before it.
+- The keys may belong to any section, of the framework or of another module, and a value is validated by the schema
+  of its key when the section is read, so a wrong one fails the start like one of `appweaver.json`.
+- They apply once the modules are discovered, so not to the keys discovery itself reads (`app.modules`,
+  `app.modulesPattern`, `app.modulesDisabled`), nor to `prisma.config.ts` and the commands refusing an unmanaged
+  database, which read the config without loading the modules: keep the `database` connection, paths and `managed`
+  key in the application.
+- Its use is the config several applications must share, i.e. the keys changing the tables of shared models
+  ([database.md](./database.md#several-applications-on-one-database)).
 
 A module model relates to the application only through a reference resolved when the app loads, i.e. the auth model.
 

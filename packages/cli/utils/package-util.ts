@@ -26,3 +26,24 @@ export async function importPackage<T = any>(
     throw error;
   }
 }
+
+/**
+ * Checks that the application manages its database, printing why a command changing its structure or its seeded data
+ * is refused otherwise: `database.managed` is off, or the schema is the one of another system.
+ *
+ * @param {string} command - The refused command, i.e. `migrate`.
+ * @return {Promise<boolean>} `true` when the application manages its database, so the command may run.
+ */
+export async function managesDatabase(command: string): Promise<boolean> {
+  const { isDatabaseManaged, unmanagedDatabaseReason } = await importPackage<
+    typeof import('@appweaver/data/config')
+  >('@appweaver/data/config', command);
+  if (isDatabaseManaged()) {
+    return true;
+  }
+  console.error(
+    `weaver ${command} is refused, the application does not manage its database (${unmanagedDatabaseReason()}): ` +
+      'run it in the application managing the database.'
+  );
+  return false;
+}

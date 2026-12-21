@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { importPackage } from '../utils';
+import { importPackage, managesDatabase } from '../utils';
 import { buildProject } from '../build';
 
 /**
@@ -35,6 +35,9 @@ export function seedCommand(program: Command): void {
       'Print the pending seeders and the warnings to fix without running them.'
     )
     .action(async (_, command: Command) => {
+      if (!(await managesDatabase('seed'))) {
+        return process.exit(1);
+      }
       const seedersPath = command.getOptionValue('seedersDir');
       const projectFile = command.getOptionValue('project');
       const continueOnError = command.getOptionValue('continueOnError');

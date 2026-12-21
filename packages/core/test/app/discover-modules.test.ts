@@ -8,11 +8,13 @@ import {
   defineModule,
   ErrorCode,
   createLogger,
-  Memory
+  Memory,
+  setConfigDefaults
 } from '@appweaver/common';
 import {
   checkModuleConfig,
   discoverModules,
+  moduleConfigDefaults,
   moduleDirectories
 } from '../../app/discover-modules';
 import { context } from '../../context/context';
@@ -34,12 +36,33 @@ describe('discover-modules', () => {
   });
 
   afterEach(() => {
+    setConfigDefaults({});
     for (const key of Object.keys(configOverrides)) {
       delete configOverrides[key];
     }
   });
 
   describe('discoverModules', () => {
+    test('gives the config defaults of the enabled modules, a later module first', async () => {
+      const acme = defineConfig('acme', {
+        BUCKET: Type.String({ default: 'none' }),
+        REGION: Type.String({ default: 'none' }),
+        PREFIX: Type.String({ default: 'none' })
+      });
+      expect(acme.BUCKET).toBe('none');
+
+      await discoverNames();
+      expect({ ...acme }).toEqual({
+        BUCKET: 'from-billing',
+        REGION: 'eu',
+        PREFIX: 'none'
+      });
+
+      configOverrides.APP_MODULES_DISABLED = ['billing'];
+      await discoverNames();
+      expect(acme.BUCKET).toBe('from-gcs');
+    });
+
     test('finds the first-party, package, local and explicit modules', async () => {
       configOverrides.APP_MODULES = ['shared/module.js'];
 
@@ -192,6 +215,45 @@ describe('discover-modules', () => {
       await expect(discoverNames()).rejects.toMatchObject({
         code: ErrorCode.ModuleIncompatible,
         details: { name: 'future', framework: '>=99.0.0' }
+      });
+    });
+  });
+
+  describe('moduleConfigDefaults', () => {
+    const enabled = (configDefaults?: Record<string, unknown>) => ({
+      module: defineModule({ name: 'first', configDefaults }),
+      source: 'local' as const
+    });
+
+    test('merges the sections key by key, replacing the lists', () => {
+      expect(
+        moduleConfigDefaults([
+          enabled({
+            tenancy: { enabled: true, header: 'x-tenant' },
+            log: { levels: { database: 'trace' } },
+            app: { names: ['a'] }
+          }),
+          enabled(),
+          enabled({
+            tenancy: { header: 'x-org' },
+            log: { levels: { web: 'error' } },
+            app: { names: ['b'] }
+          })
+        ])
+      ).toEqual({
+        tenancy: { enabled: true, header: 'x-org' },
+        log: { levels: { database: 'trace', web: 'error' } },
+        app: { names: ['b'] }
+      });
+    });
+
+    test('leaves the defaults of the modules as they are', () => {
+      const first = enabled({ tenancy: { enabled: true } });
+
+      moduleConfigDefaults([first, enabled({ tenancy: { enabled: false } })]);
+
+      expect(first.module.configDefaults).toEqual({
+        tenancy: { enabled: true }
       });
     });
   });

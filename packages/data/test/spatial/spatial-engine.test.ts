@@ -208,6 +208,29 @@ describe('spatial-engine', () => {
       );
     });
 
+    test('only checks the triggers of a database another application manages', async () => {
+      configOverrides.DATABASE_TYPE = DatabaseType.PostgreSQL;
+      configOverrides.DATABASE_MANAGED = false;
+      const trigger = geometryTrigger('Store', ['location', 'area']);
+
+      const current = database(undefined, [
+        { table: 'Store', source: trigger.source }
+      ]);
+      await new PostgisSpatialEngine(current.db).setup([model]);
+      expect(current.tx.$executeRawUnsafe).toHaveBeenCalledTimes(1);
+
+      const missing = database();
+      await expect(
+        new PostgisSpatialEngine(missing.db).setup([model])
+      ).rejects.toMatchObject({
+        code: ErrorCode.ConfigurationInvalid,
+        message: expect.stringContaining(
+          'The spatial geometry trigger of Store is not up to date, and the application does not manage its database'
+        )
+      });
+      expect(missing.tx.$executeRawUnsafe).toHaveBeenCalledTimes(1);
+    });
+
     test('sets nothing up without a model, and fails without PostGIS', async () => {
       const { db, client } = database([]);
       await new PostgisSpatialEngine(db).setup([]);

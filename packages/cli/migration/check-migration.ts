@@ -33,6 +33,17 @@ type ModelsDiff = { models: Record<string, ResourceModel> } & (
   | { status: 'up-to-date' | 'needed'; sql: string; outdated: boolean }
 );
 
+/** The Prisma schema built from the models of the project, without writing it. */
+export type ModelsSchema = {
+  models: Record<string, ResourceModel>;
+  /** The inconsistent relations of the models, which have no schema. */
+  errors: string[];
+  /** Whether the schema file of the project differs from it, so `weaver generate` would change it. */
+  outdated: boolean;
+  /** The content of the schema, `undefined` with inconsistent relations. */
+  schema?: string;
+};
+
 /** The result of {@link checkSqlDrops}, with the models it loaded, which a process loads once. */
 export type SqlDropsCheck = {
   /** `0`, `1` when the migration would drop a column or an index of a SQL migration, or `2` when a model file fails
@@ -141,33 +152,30 @@ async function reportSqlDrops(sql: string): Promise<boolean> {
   return false;
 }
 
-/** The SQL the models need, from the Prisma schema built from them and the database. */
-async function diffModels(
-  options: CheckMigrationOptions,
-  quiet = false
-): Promise<ModelsDiff> {
-  let models: Record<string, ResourceModel> = {};
-  const error = (message: string) => {
-    if (!quiet) {
-      console.error(message);
-    }
-    return { status: 'failed', models } as const;
-  };
+/**
+ * Builds the Prisma schema of the models of the project, without writing it, and tells whether the schema file is out
+ * of date with it.
+ *
+ * @param {CheckMigrationOptions} [options={}] - The model pattern and the pruning of the models.
+ * @return {Promise<ModelsSchema>} The schema, or the relation errors of the models.
+ * @throws {ModelLoadError} When a model file fails to load.
+ */
+export async function buildModelsSchema(
+  options: CheckMigrationOptions = {}
+): Promise<ModelsSchema> {
   const { databaseConfig, resourceConfig, spatialProvider } =
     await importPackage<typeof import('@appweaver/data/config')>(
       '@appweaver/data/config',
       'migration check'
     );
 
-  const loaded = await loadModels(
+  const { models, modules } = await loadModels(
     options.modelPattern ?? resourceConfig.MODEL_PATTERN,
     options.prune
   );
-  const { modules } = loaded;
-  models = loaded.models;
-  const relationErrors = validateRelations(models);
-  if (relationErrors.length > 0) {
-    return error(relationErrors.join('\n'));
+  const errors = validateRelations(models);
+  if (errors.length > 0) {
+    return { models, errors, outdated: false };
   }
 
   const schema = buildPrismaSchema(
@@ -182,6 +190,27 @@ async function diffModels(
     .readFile(path.resolve(databaseConfig.SCHEMA_PATH), 'utf8')
     .catch(() => '');
   const outdated = generated.replace(/\r\n/g, '\n') !== schema;
+  return { models, errors, outdated, schema };
+}
+
+/** The SQL the models need, from the Prisma schema built from them and the database. */
+async function diffModels(
+  options: CheckMigrationOptions,
+  quiet = false
+): Promise<ModelsDiff> {
+  const { models, errors, outdated, schema } = await buildModelsSchema(options);
+  const error = (message: string) => {
+    if (!quiet) {
+      console.error(message);
+    }
+    return { status: 'failed', models } as const;
+  };
+  if (schema === undefined) {
+    return error(errors.join('\n'));
+  }
+  const { databaseConfig } = await importPackage<
+    typeof import('@appweaver/data/config')
+  >('@appweaver/data/config', 'migration check');
 
   const plan = await planMigrations(
     path.resolve(databaseConfig.MIGRATIONS_DIR_PATH)
@@ -224,7 +253,7 @@ async function diffModels(
  * @param {string[]} [configArgs=[]] - The arguments selecting the Prisma config, i.e. the one of the external tables.
  * @return The exit code of `prisma migrate diff --exit-code` (`0` without a difference, `2` with one) and its output.
  */
-async function diffSchema(
+export async function diffSchema(
   from: string,
   schema: string,
   configArgs: string[] = []

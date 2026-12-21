@@ -1,5 +1,6 @@
 import {
   AppweaverError,
+  ConfigurationError,
   DatabaseError,
   ErrorCode,
   ErrorDetails,
@@ -10,6 +11,7 @@ import {
   config
 } from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
+import { unmanagedDatabaseReason } from './database-config';
 
 type DatabaseErrorCode = ModuleErrorCode<'DATABASE'>;
 
@@ -215,6 +217,21 @@ export function isPrivilegeError(error: unknown): boolean {
     }
   }
   return false;
+}
+
+/**
+ * The error of a part of the database the application finds missing or out of date while it does not manage the
+ * database, so it never creates it: the application managing the database sets it up with `weaver migrate`.
+ *
+ * @param {string} problem - What is wrong, i.e. `The full-text index of Post is not up to date`.
+ * @return {ConfigurationError} The `CONFIGURATION_INVALID` error.
+ */
+export function unmanagedSetupError(problem: string): ConfigurationError {
+  return new ConfigurationError(
+    ErrorCode.ConfigurationInvalid,
+    `${problem}, and the application does not manage its database (${unmanagedDatabaseReason()}): run ` +
+      '`weaver migrate` in the application managing it'
+  );
 }
 
 /**

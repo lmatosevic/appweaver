@@ -68,6 +68,14 @@ export type ModuleManifest = {
    */
   config?: object[];
   /**
+   * Defaults of config keys of any section, shaped like the `config` of `appweaver.json`, i.e.
+   * `{ tenancy: { enabled: true } }`. They take the place of the defaults of the schemas, the JSON files and the
+   * environment of the application overriding them, and a module overrides the ones of the modules before it. A module
+   * sharing the models of one database with several applications gives them the keys changing its tables this way. A
+   * value read before the modules are discovered, i.e. `app.modules`, keeps the default of its schema.
+   */
+  configDefaults?: Record<string, unknown>;
+  /**
    * The names of the loggers it creates with `createLogger`, i.e. `['database']`, suggested as the keys of `log.levels`
    * by the JSON Schema of `weaver generate`.
    */

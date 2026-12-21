@@ -18,6 +18,18 @@ export const databaseConfig = defineConfig('database', {
   /** Database connection URL/DSN of the migrations (`prisma.config.ts`) and of the database setup of `weaver migrate`,
    * i.e. a user owning the tables, or a direct connection beside the pooled one of `URL`. Default: `''` (the `URL`). */
   MIGRATION_URL: Type.String({ default: '' }),
+  /** Whether the application manages the structure of the database: its migrations, its seeders, and the full-text
+   * indexes, geometry triggers and hypertables of the models. `false` for an application using the database another
+   * application manages: `weaver migrate`, `weaver migration new|verify|reset` and `weaver seed` are refused, and a
+   * start only checks what the managing application sets up. Default: `true`. */
+  MANAGED: Type.Boolean({ default: true }),
+  /** Where `weaver generate` takes the Prisma schema from: `models` builds it from the resource models, `database`
+   * reads it from the database of another system (`prisma db pull`), which the application then never manages.
+   * Default: `'models'`. */
+  SCHEMA_SOURCE: Type.Union(
+    [Type.Literal('models'), Type.Literal('database')],
+    { default: 'models' }
+  ),
   /** The framework models whose tables are kept while their feature is off, so a migration does not drop them:
    * `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod` (with `TwoFactorRecoveryCode` and
    * `TrustedDevice`) and `AuditLog`
@@ -56,6 +68,10 @@ export const databaseConfig = defineConfig('database', {
   CLIENT_OUTPUT_DIR_PATH: Type.String({
     default: './database/client'
   }),
+  /** Module the generated Prisma client is loaded from instead of `clientOutputDirPath`, i.e. `@acme/domain/client`,
+   * the client a package shares with every application of one database. `weaver generate` then writes the Prisma
+   * schema without generating a client. Default: `''`. */
+  CLIENT_MODULE: Type.String({ default: '' }),
   /** Max wait time for acquiring a transaction lock, milliseconds or a duration string. Default: `2000` (2 sec). */
   TRANSACTION_MAX_WAIT: Duration({ default: 2000 }),
   /** Transaction timeout, milliseconds or a duration string. Default: `5000` (5 sec). */
@@ -103,6 +119,28 @@ export function migrationUrl(): string {
     );
   }
   return migration;
+}
+
+/**
+ * Checks if the application manages the structure of its database, so it runs the migrations and the seeders, and
+ * sets up the indexes, triggers and hypertables of the models. It does not with `database.managed` off, or with the
+ * schema of another system (`database.schemaSource: 'database'`).
+ *
+ * @return {boolean} `true` when the application manages its database.
+ */
+export function isDatabaseManaged(): boolean {
+  return databaseConfig.MANAGED && databaseConfig.SCHEMA_SOURCE !== 'database';
+}
+
+/**
+ * Names the config making the database one another application manages, for the message of what is then refused.
+ *
+ * @return {string} The config key and its value, i.e. `database.managed is false`.
+ */
+export function unmanagedDatabaseReason(): string {
+  return databaseConfig.SCHEMA_SOURCE === 'database'
+    ? "database.schemaSource is 'database'"
+    : 'database.managed is false';
 }
 
 /** The name of the database of a connection URL, or the path of a SQLite file. */

@@ -10,9 +10,15 @@ const createSqlMigration = jest.fn<Promise<number>, any[]>();
 const verifyDeployment = jest.fn<Promise<number>, any[]>();
 const buildProject = jest.fn<Promise<number>, any[]>();
 
+const checkMigration = jest.fn<Promise<number>, any[]>();
+const checkDrift = jest.fn<Promise<number>, any[]>();
+
 jest.mock('../../migration/check-migration', () => ({
-  checkMigration: jest.fn(),
+  checkMigration: (...args: any[]) => checkMigration(...args),
   checkSqlDrops: (...args: any[]) => checkSqlDrops(...args)
+}));
+jest.mock('../../migration/check-drift', () => ({
+  checkDrift: (...args: any[]) => checkDrift(...args)
 }));
 jest.mock('../../migration/generated-columns-migration', () => ({
   recordGeneratedColumns: (...args: any[]) => recordGeneratedColumns(...args)
@@ -68,6 +74,8 @@ describe('migrationCommand', () => {
     configOverrides.DATABASE_MIGRATIONS_DIR_PATH = dir;
     runProcess.mockReset().mockResolvedValue(0);
     checkSqlDrops.mockReset().mockResolvedValue({ code: 0, models });
+    checkMigration.mockReset().mockResolvedValue(0);
+    checkDrift.mockReset().mockResolvedValue(0);
     recordGeneratedColumns.mockReset().mockResolvedValue(0);
     runSqlMigrations.mockReset().mockResolvedValue(0);
     createSqlMigration.mockReset().mockResolvedValue(0);
@@ -80,7 +88,68 @@ describe('migrationCommand', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     delete configOverrides.DATABASE_MIGRATIONS_DIR_PATH;
+    delete configOverrides.DATABASE_MANAGED;
+    delete configOverrides.DATABASE_SCHEMA_SOURCE;
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  describe('on a database another application manages', () => {
+    test.each([
+      ['new', ['new', 'add_category_to_post']],
+      ['new', ['new', 'post_search', '--sql']],
+      ['verify', ['verify', '--build-project']],
+      ['reset', ['reset', '--force']]
+    ])('refuses migration %s', async (name, args) => {
+      configOverrides.DATABASE_MANAGED = false;
+      const error = jest.spyOn(console, 'error').mockImplementation();
+
+      await run(...args);
+
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining(`weaver migration ${name} is refused`)
+      );
+      expect(runProcess).not.toHaveBeenCalled();
+      expect(createSqlMigration).not.toHaveBeenCalled();
+      expect(buildProject).not.toHaveBeenCalled();
+      expect(verifyDeployment).not.toHaveBeenCalled();
+      expect(setAiDangerousActionConsent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('check', () => {
+    test('checks whether the models need a migration', async () => {
+      checkMigration.mockResolvedValue(1);
+
+      await run('check', '--model-pattern', 'src/**/*.model.ts', '--no-prune');
+
+      expect(checkMigration).toHaveBeenCalledWith({
+        modelPattern: 'src/**/*.model.ts',
+        prune: false
+      });
+      expect(checkDrift).not.toHaveBeenCalled();
+      expect(process.exit).toHaveBeenCalledWith(1);
+    });
+
+    test.each([
+      ['DATABASE_MANAGED', false],
+      ['DATABASE_SCHEMA_SOURCE', 'database']
+    ])(
+      'compares a database another application manages with the models (%s)',
+      async (key, value) => {
+        configOverrides[key] = value;
+        checkDrift.mockResolvedValue(2);
+
+        await run('check');
+
+        expect(checkDrift).toHaveBeenCalledWith({
+          modelPattern: undefined,
+          prune: true
+        });
+        expect(checkMigration).not.toHaveBeenCalled();
+        expect(process.exit).toHaveBeenCalledWith(2);
+      }
+    );
   });
 
   describe('new', () => {
