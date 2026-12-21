@@ -95,6 +95,23 @@ describe('ffmpeg-util', () => {
       });
     });
 
+    test('fails an aborted run only once its process ended, its files no longer open', async () => {
+      const execFile = jest.spyOn(childProcess, 'execFile');
+      const controller = new AbortController();
+      const run = runBinary(
+        node,
+        script('setTimeout(() => {}, 30000)'),
+        controller.signal
+      );
+      const child = execFile.mock.results[0].value;
+      await new Promise((resolve) => child.once('spawn', resolve));
+      controller.abort();
+
+      await expect(run).rejects.toThrow('was stopped');
+      expect(child.exitCode ?? child.signalCode).not.toBeNull();
+      execFile.mockRestore();
+    });
+
     describeWithSignals('on a system with signals', () => {
       test('fails for a run stopped by a signal', async () => {
         await expect(

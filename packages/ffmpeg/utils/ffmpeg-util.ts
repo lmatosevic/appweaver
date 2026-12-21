@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { ChildProcess, execFile, execFileSync } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -21,7 +21,8 @@ export type BinaryTimeout = 'TIMEOUT' | 'VIDEO_TIMEOUT';
 
 /**
  * Runs `ffmpeg` or `ffprobe`, stopped after the `ffmpeg.timeout` config. A run that ends with an error exit code
- * resolves with it, since it tells about the file as often as about the binary.
+ * resolves with it, since it tells about the file as often as about the binary. It settles once the process ended,
+ * a stopped one too, so its files are no longer open.
  *
  * @param {string} binary - The binary, a name or a path.
  * @param {string[]} args - The arguments.
@@ -37,7 +38,7 @@ export function runBinary(
   timeout: BinaryTimeout = 'TIMEOUT'
 ): Promise<BinaryResult> {
   return new Promise((resolve, reject) => {
-    execFile(
+    const child = execFile(
       binary,
       args,
       {
@@ -47,22 +48,24 @@ export function runBinary(
         windowsHide: true,
         signal
       },
-      (error, stdout, stderr) => {
-        if (!error) {
-          resolve({ code: 0, stdout, stderr });
-        } else if (typeof error.code === 'number') {
-          resolve({ code: error.code, stdout, stderr });
-        } else {
-          reject(
-            new FileError(
-              ErrorCode.FileProcessorError,
-              runFailure(binary, error, timeout),
-              { processor: 'ffmpeg' },
-              { cause: error }
-            )
-          );
-        }
-      }
+      (error, stdout, stderr) =>
+        // An aborted run is reported while its process is still ending, its files locked on Windows
+        onceEnded(child, () => {
+          if (!error) {
+            resolve({ code: 0, stdout, stderr });
+          } else if (typeof error.code === 'number') {
+            resolve({ code: error.code, stdout, stderr });
+          } else {
+            reject(
+              new FileError(
+                ErrorCode.FileProcessorError,
+                runFailure(binary, error, timeout),
+                { processor: 'ffmpeg' },
+                { cause: error }
+              )
+            );
+          }
+        })
     );
   });
 }
@@ -197,6 +200,19 @@ export class Limiter {
         this._active--;
       }
     }
+  }
+}
+
+/** Calls back once a process ended, right away for one that ended or never started. */
+function onceEnded(child: ChildProcess, done: () => void): void {
+  if (
+    child.pid === undefined ||
+    child.exitCode !== null ||
+    child.signalCode !== null
+  ) {
+    done();
+  } else {
+    child.once('exit', done);
   }
 }
 
