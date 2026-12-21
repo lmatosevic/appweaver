@@ -17,6 +17,7 @@ describe('create-client', () => {
 
   beforeEach(() => {
     PrismaPg.mockClear();
+    PrismaClient.mockClear();
     (common.requireModule as jest.Mock).mockImplementation((name: string) => ({
       value: name === '@prisma/adapter-pg' ? { PrismaPg } : { PrismaClient }
     }));
@@ -50,6 +51,50 @@ describe('create-client', () => {
       expect(PrismaPg).toHaveBeenCalledWith(
         { connectionString: overrides.DATABASE_URL },
         { schema: undefined }
+      );
+    });
+  });
+
+  describe('database.clientModule', () => {
+    beforeEach(() => {
+      overrides.DATABASE_URL = 'postgresql://user:pass@localhost:5432/shop';
+    });
+
+    test('loads the client of the module, resolved from the project', () => {
+      overrides.DATABASE_CLIENT_MODULE = 'typebox';
+
+      createClient();
+
+      expect(common.requireModule).toHaveBeenCalledWith(
+        require.resolve('typebox', { paths: [process.cwd()] }),
+        true
+      );
+      expect(PrismaClient).toHaveBeenCalledTimes(1);
+    });
+
+    test('fails on a module that cannot be resolved', () => {
+      overrides.DATABASE_CLIENT_MODULE = '@acme/missing/client';
+
+      expect(() => createClient()).toThrow(
+        expect.objectContaining({
+          code: common.ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining(
+            "Cannot load the Prisma client of DATABASE_CLIENT_MODULE (config.database.clientModule) '@acme/missing/client'"
+          )
+        })
+      );
+    });
+
+    test('fails on a module exporting no PrismaClient', () => {
+      overrides.DATABASE_CLIENT_MODULE = 'typebox';
+      (common.requireModule as jest.Mock).mockImplementation(
+        (name: string) => ({
+          value: name === '@prisma/adapter-pg' ? { PrismaPg } : {}
+        })
+      );
+
+      expect(() => createClient()).toThrow(
+        'the module exports no PrismaClient'
       );
     });
   });

@@ -67,7 +67,7 @@ export function configCommand(program: Command): void {
   command
     .command('print')
     .description(
-      'Print every config value with its source (env, json, default), the secrets hidden.'
+      'Print every config value with its source (env, json, module, default), the secrets hidden.'
     )
     .option('--json', JSON_OPTION_DESCRIPTION)
     .action(async (options: { json?: boolean }) => {

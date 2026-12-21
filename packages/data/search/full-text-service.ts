@@ -16,8 +16,11 @@ import {
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
-import { databaseConfig } from '../database/database-config';
-import { isPrivilegeError } from '../database/database-error';
+import { databaseConfig, isDatabaseManaged } from '../database/database-config';
+import {
+  isPrivilegeError,
+  unmanagedSetupError
+} from '../database/database-error';
 import { PrismaDatabase } from '../database/prisma-database';
 import { resourceConfig } from '../resource/resource-config';
 import { postgresSchema } from '../utils/schema-util';
@@ -67,7 +70,8 @@ export function isFullTextSearch(
  * Matches the `searchText` of the queries of the models whose service sets `textSearch: { mode: 'fts' }` with the
  * full-text index of the database: an FTS5 table on SQLite, a GIN index of the `tsvector` on PostgreSQL, a `FULLTEXT`
  * index on MySQL and a full-text index on SQL Server. It sets up the indexes missing or out of date when the
- * application starts, and `weaver migrate` with the user of `database.migrationUrl`.
+ * application starts, and `weaver migrate` with the user of `database.migrationUrl`. An application that does not
+ * manage its database (`database.managed`) only checks them.
  */
 export class FullTextService implements OnInit {
   static [LIFECYCLE] = true;
@@ -140,8 +144,8 @@ export class FullTextService implements OnInit {
    *
    * @param {FullTextModel[]} [models] - The models, all the ones declaring an index by default.
    * @return {Promise<string[]>} The models whose index was created.
-   * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a field that is not a text field of the model, or when
-   * the user lacks the privileges to create an index.
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a field that is not a text field of the model, when the
+   * user lacks the privileges to create an index, or when the application does not manage its database.
    */
   public async setup(
     models: FullTextModel[] = this.models()
@@ -250,6 +254,12 @@ export class FullTextService implements OnInit {
         !(await this.missesParts(client, model))
       ) {
         return false;
+      }
+      // The application managing the database creates it
+      if (!isDatabaseManaged()) {
+        throw unmanagedSetupError(
+          `The full-text index of ${model.name} is not up to date`
+        );
       }
       for (const statement of [
         ...existing.flatMap((index) => this._dialect.drop(model, index)),

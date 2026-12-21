@@ -335,6 +335,33 @@ describe('FullTextService on SQLite', () => {
     await expect(service.setup()).resolves.toEqual([]);
   });
 
+  test('only checks the index of a database another application manages', async () => {
+    const stringId = { type: 'string' };
+    configOverrides.DATABASE_MANAGED = false;
+    try {
+      await expect(service.setup()).resolves.toEqual([]);
+
+      declareModel(
+        table,
+        { mode: 'fts', fields: ['title', 'slug'] },
+        'Article',
+        stringId
+      );
+      await expect(new FullTextService().setup()).rejects.toThrow(
+        'The full-text index of Article is not up to date, and the application does not manage its database'
+      );
+    } finally {
+      delete configOverrides.DATABASE_MANAGED;
+      declareModel(
+        table,
+        { mode: 'fts', fields: ['title'] },
+        'Article',
+        stringId
+      );
+    }
+    await expect(service.setup()).resolves.toEqual([]);
+  });
+
   test('lists the tables of the indexes Prisma leaves alone', async () => {
     const name = fullTextDialect(DatabaseType.Sqlite).indexName({
       name: 'Article',
@@ -444,6 +471,22 @@ describe('full-text-service', () => {
       await expect(new FullTextService().onInit()).rejects.toThrow(
         /lacks the privileges/
       );
+    });
+
+    test('fails the start on a missing index of a database another application manages', async () => {
+      const client = stubDatabase();
+      declareModel('Article', { mode: 'fts', fields: ['title'] });
+      configOverrides.DATABASE_MANAGED = false;
+
+      try {
+        await expect(new FullTextService().onInit()).rejects.toMatchObject({
+          code: ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining('database.managed is false')
+        });
+        expect(client.$executeRawUnsafe).not.toHaveBeenCalled();
+      } finally {
+        delete configOverrides.DATABASE_MANAGED;
+      }
     });
 
     test('sets up the index again on the next search after a failure', async () => {

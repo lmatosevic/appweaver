@@ -1,5 +1,10 @@
 import { configOverrides, ErrorCode } from '@appweaver/common';
-import { keepsTable, migrationUrl } from '../../database/database-config';
+import {
+  isDatabaseManaged,
+  keepsTable,
+  migrationUrl,
+  unmanagedDatabaseReason
+} from '../../database/database-config';
 
 describe('database-config', () => {
   afterEach(() => {
@@ -7,6 +12,8 @@ describe('database-config', () => {
     delete configOverrides.DATABASE_MIGRATION_URL;
     delete configOverrides.DATABASE_TYPE;
     delete configOverrides.DATABASE_KEEP_TABLES;
+    delete configOverrides.DATABASE_MANAGED;
+    delete configOverrides.DATABASE_SCHEMA_SOURCE;
   });
 
   describe('migrationUrl', () => {
@@ -93,6 +100,28 @@ describe('database-config', () => {
 
       expect(() => migrationUrl()).toThrow(
         'the postgresql database, while DATABASE_URL'
+      );
+    });
+  });
+
+  describe('isDatabaseManaged', () => {
+    test('manages the database by default', () => {
+      expect(isDatabaseManaged()).toBe(true);
+    });
+
+    test('does not with database.managed off', () => {
+      configOverrides.DATABASE_MANAGED = false;
+
+      expect(isDatabaseManaged()).toBe(false);
+      expect(unmanagedDatabaseReason()).toBe('database.managed is false');
+    });
+
+    test('never manages the database its schema is read from', () => {
+      configOverrides.DATABASE_SCHEMA_SOURCE = 'database';
+
+      expect(isDatabaseManaged()).toBe(false);
+      expect(unmanagedDatabaseReason()).toBe(
+        "database.schemaSource is 'database'"
       );
     });
   });

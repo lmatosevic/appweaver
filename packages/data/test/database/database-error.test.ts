@@ -1,9 +1,10 @@
-import { ErrorCode, ResourceError } from '@appweaver/common';
+import { configOverrides, ErrorCode, ResourceError } from '@appweaver/common';
 import {
   isPrismaError,
   isPrivilegeError,
   prismaErrorMessage,
-  toDatabaseError
+  toDatabaseError,
+  unmanagedSetupError
 } from '../../database/database-error';
 import { createModel } from '../../factory/create-model';
 import { resetContext } from '@appweaver/testing';
@@ -357,6 +358,25 @@ describe('database-error', () => {
       });
 
       expect(prismaErrorMessage(error)).toBe('PrismaClientUnknownRequestError');
+    });
+  });
+
+  describe('unmanagedSetupError', () => {
+    afterEach(() => {
+      delete configOverrides.DATABASE_MANAGED;
+    });
+
+    test('sends to the application managing the database', () => {
+      configOverrides.DATABASE_MANAGED = false;
+
+      expect(
+        unmanagedSetupError('The full-text index of Post is not up to date')
+      ).toMatchObject({
+        code: ErrorCode.ConfigurationInvalid,
+        message:
+          'The full-text index of Post is not up to date, and the application does not manage its database ' +
+          '(database.managed is false): run `weaver migrate` in the application managing it'
+      });
     });
   });
 

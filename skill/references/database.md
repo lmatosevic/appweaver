@@ -224,7 +224,7 @@ weaver migrate                                                # Prisma migration
   (`CREATE INDEX IF NOT EXISTS`), applied after it by `weaver migrate`; the repeatable `indexes/generated.sql` is
   applied again only once it changes.
 - The generated columns of `columns/generated.sql` are the exception, since Prisma sees a column: `weaver migration
-  new` records them in a Prisma migration of their own first ([resources.md](./resources.md#generated-columns)).
+new` records them in a Prisma migration of their own first ([resources.md](./resources.md#generated-columns)).
 - `weaver generate` writes the repeatable `columns/generated.sql` and `indexes/generated.sql` from the generated
   columns and the expression indexes of the models ([resources.md](./resources.md#generated-columns)); leave them to it.
 - A Docker image copies `database/sql` beside `database/migrations`.
@@ -233,16 +233,19 @@ weaver migrate                                                # Prisma migration
 
 ## Configuration
 
-| Key                             | Type     | Default                      | Description                                     |
-| ------------------------------- | -------- | ---------------------------- | ----------------------------------------------- |
-| `DATABASE_TYPE`                 | `enum`   | —                            | `sqlite`, `postgresql`, `mysql`, or `sqlserver` |
-| `DATABASE_URL`                  | `string` | —                            | Connection string / DSN of the application      |
-| `DATABASE_MIGRATION_URL`        | `string` | `DATABASE_URL`               | Connection string / DSN of the migrations       |
-| `DATABASE_SCHEMA_PATH`          | `string` | `'./database/schema.prisma'` | Path to the Prisma schema file                  |
-| `DATABASE_MIGRATIONS_DIR_PATH`  | `string` | `'./database/migrations'`    | Path to the migrations directory                |
-| `DATABASE_TRANSACTION_MAX_WAIT` | `int`    | `2000`                       | Max time (ms) to wait to acquire a transaction  |
-| `DATABASE_TRANSACTION_TIMEOUT`  | `int`    | `5000`                       | Max time (ms) a transaction may run             |
-| `DATABASE_PROVIDER`             | `string` | `'auto'`                     | `auto`/`prisma`, or `none` for no database      |
+| Key                             | Type      | Default                      | Description                                                    |
+| ------------------------------- | --------- | ---------------------------- | -------------------------------------------------------------- |
+| `DATABASE_TYPE`                 | `enum`    | —                            | `sqlite`, `postgresql`, `mysql`, or `sqlserver`                |
+| `DATABASE_URL`                  | `string`  | —                            | Connection string / DSN of the application                     |
+| `DATABASE_MIGRATION_URL`        | `string`  | `DATABASE_URL`               | Connection string / DSN of the migrations                      |
+| `DATABASE_MANAGED`              | `boolean` | `true`                       | `false` when another application manages the database          |
+| `DATABASE_SCHEMA_SOURCE`        | `enum`    | `'models'`                   | `models`, or `database` to read the schema of another system   |
+| `DATABASE_CLIENT_MODULE`        | `string`  | `''`                         | Module providing the Prisma client, i.e. `@acme/domain/client` |
+| `DATABASE_SCHEMA_PATH`          | `string`  | `'./database/schema.prisma'` | Path to the Prisma schema file                                 |
+| `DATABASE_MIGRATIONS_DIR_PATH`  | `string`  | `'./database/migrations'`    | Path to the migrations directory                               |
+| `DATABASE_TRANSACTION_MAX_WAIT` | `int`     | `2000`                       | Max time (ms) to wait to acquire a transaction                 |
+| `DATABASE_TRANSACTION_TIMEOUT`  | `int`     | `5000`                       | Max time (ms) a transaction may run                            |
+| `DATABASE_PROVIDER`             | `string`  | `'auto'`                     | `auto`/`prisma`, or `none` for no database                     |
 
 Configure the URL in `appweaver.json`, referencing the password of the gitignored `.env` (`DB_PASSWORD=myapp`), a
 `DB_HOST` a docker-compose container sets to the database service name, and a `DB_NAME` and `DB_USER` to rename the
@@ -314,6 +317,174 @@ ALTER ROLE db_datawriter ADD MEMBER [myapp];
 
 See `samples/vehicle-tracking-api` and its `database/postgres-init.sh`.
 SQLite has no users, so it needs neither URL.
+
+---
+
+## A database another application manages
+
+An application manages its database by default: it creates the migrations, applies them, seeds the data and sets up the
+full-text indexes, geometry triggers and hypertables of its models. Two setups have another owner, and the application
+then only reads and writes the rows:
+
+| Setup                                                     | Config                                   | Prisma schema                             |
+| --------------------------------------------------------- | ---------------------------------------- | ----------------------------------------- |
+| Several Appweaver applications on one database            | `database.managed: false` in all but one | built from the shared models              |
+| The database of another system (legacy, Spring Boot, ...) | `database.schemaSource: 'database'`      | read from the database (`prisma db pull`) |
+
+In both, the application does not manage the database (`isDatabaseManaged()` of `@appweaver/data/config` is `false`):
+
+| Command or part                                                        | On a database another application manages                                                        |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `weaver migrate`, `weaver migration new\|verify\|reset`, `weaver seed` | Refused with exit code 1, naming the config key                                                  |
+| `weaver migration check`                                               | Compares the database with the models or the schema file, read-only (see below)                  |
+| `weaver generate`                                                      | Writes no SQL migration of the generated columns and expression indexes                          |
+| `weaver doctor`                                                        | Skips the checks of the pending migrations                                                       |
+| The start of the application                                           | Only checks the full-text indexes, the geometry triggers and the hypertables, never creates them |
+
+A start finding a full-text index or a geometry trigger missing or out of date, or a series table that is no
+hypertable, fails with a `ConfigurationError` asking to run `weaver migrate` in the application managing the database,
+so deploy that one first. The checks compare what the managing application would create, so both run the same version
+of the models and of the framework.
+
+### Several applications on one database
+
+One application owns the migrations and the seeders; the others set `database.managed: false`. They share the models
+through a module package, which every application installs ([modules.md](./modules.md#package-modules)):
+
+```ts
+// @acme/domain: src/module.ts
+export default defineModule({
+  name: '@acme/domain',
+  resources: () => import('./resources'), // the models, their services and policies
+  seeders: path.join(__dirname, 'seeders'), // run by the managing application only
+  sql: path.join(__dirname, 'sql'),
+  // The keys changing the tables of the models, the same in every application
+  configDefaults: {
+    tenancy: { enabled: true },
+    database: { keepTables: ['AuditLog'] }
+  }
+});
+```
+
+```jsonc
+// appweaver.json of every application but the managing one
+{ "config": { "database": { "managed": false } } }
+```
+
+- Every application runs `weaver generate`, which builds the same Prisma schema and client from the same models, and
+  uses the resource services (`injectService('Post')`) and the client (`db.post.findMany()`) as usual. Models an
+  application adds itself would have no table: add them to the shared package, or to the managing application.
+- The config changing the tables must match in every application: the auth features (`security.apiKey.enabled`,
+  two-factor, OAuth2), `audit.enabled`, `database.keepTables`, `tenancy`, `timeseries.provider` and
+  `spatial.provider`. Give them in the `configDefaults` of the shared module, and check each application in CI with
+  `weaver migration check`.
+- An application that needs only some of the tables may leave the other models out: the check compares the tables it
+  has a model of and ignores the rest of the database.
+- The tests of each application create their own test database from the models: `weaver test setup` and
+  `weaver test reset` are never refused. With full-text, spatial (PostGIS) or Timescale models, set
+  `database.managed: true` in `environments.test`, so the application sets them up in its test database.
+- One project deployed several times with different modules enabled is simpler than several projects when the
+  applications are developed together.
+
+To generate the client once instead of in every application, the package generates it and exports it, and the
+applications load it with `database.clientModule`:
+
+```jsonc
+// package.json of @acme/domain, the client generated into ./src/database/client and built with the package
+{
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/database/client/client.js"
+  }
+}
+```
+
+```jsonc
+// appweaver.json of an application
+{
+  "config": {
+    "database": { "managed": false, "clientModule": "@acme/domain/client" }
+  }
+}
+```
+
+```ts
+// database/client.ts of an application
+import { injectDatabaseClient } from '@appweaver/core';
+import { PrismaClient } from '@acme/domain/client';
+
+export default injectDatabaseClient<PrismaClient>();
+```
+
+The module is resolved from the project directory and must export `PrismaClient`; a start fails with a
+`ConfigurationError` when it cannot be loaded. `weaver generate` then still writes the Prisma schema, which the Prisma
+CLI and `weaver migration check` read, and validates it (`prisma validate`) instead of generating a client. The client
+of the package must come from the same models and config, so release the package with every change of its models.
+
+### The database of another system
+
+With `database.schemaSource: 'database'`, `weaver generate` reads the Prisma schema from the database instead of
+building it from the models, and generates the client. The application then queries the tables with the client alone,
+needing no resource model, auth model, files or seeders:
+
+```jsonc
+// appweaver.json
+{
+  "config": {
+    "database": {
+      "url": "postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST:-localhost}:5432/legacy",
+      "schemaSource": "database",
+      "schemaPath": "./prisma/schema.prisma",
+      "clientOutputDirPath": "./prisma/client"
+    }
+  }
+}
+```
+
+```bash
+weaver generate          # prisma db pull, then prisma generate
+weaver migration check   # exit code 1 when the database changed since, with the difference
+```
+
+```ts
+import db from '@db/client'; // injectDatabaseClient<PrismaClient>()
+
+const orders = await db.orders.findMany({
+  where: { status: 'OPEN' },
+  take: 50
+});
+```
+
+- A schema file that does not exist is created with its datasource and generator; an existing one is read again in
+  place, which keeps what Prisma keeps on a new `db pull`: the models and fields renamed with `@@map` and `@map`
+  (`model Order { ... @@map("orders") }`) and the relation names. Commit the schema file.
+- `transaction()`, `afterCommit`, the raw queries, the health check, the slow query log and the telemetry of the
+  database work as with any client. Routes are custom routes (`registerRoute`) calling the client.
+- The framework creates no table. A feature storing rows needs its tables and so does not fit this setup: the resource
+  services, the auth model with its sessions and API keys, the `files` of a model, the audit log, the database time
+  series and the seeders. Keep them off (the defaults), or give them a database of their own in another application.
+- A resource model is possible over a table of the other system only when the table has the columns the model
+  declares (its id, its fields, and the audit columns unless turned off); prefer the client.
+- `weaver test setup` and `weaver test reset` leave the database alone and only prepare the storage directory, since
+  its tables do not come from the models. Point `environments.test` to a scratch database and create its tables
+  yourself, i.e. `prisma db push` with the schema file, or a dump of the structure of the other system.
+- The schema can also come from a package (`database.clientModule`), i.e. one client shared by several applications
+  reading the same legacy database.
+
+### Checking the database
+
+`weaver migration check` never proposes a migration for a database the application does not manage, it tells whether
+the application still fits it:
+
+| Schema source | Compares                                   | Exit code 1 when                                     |
+| ------------- | ------------------------------------------ | ---------------------------------------------------- |
+| `models`      | The tables of the models with the database | a table, column, index or enum of a model differs    |
+| `database`    | The schema file with the database          | the database changed since `weaver generate` read it |
+
+With the models, the tables and enums of the database the application has no model of are left out (they belong to
+the managing application, or to another one) and listed after the result. Run it in CI and before a deployment, after
+the managing application migrated the database: it exits with `0` when the application fits, `1` with the SQL of the
+difference, and `2` when the database cannot be read.
 
 ---
 

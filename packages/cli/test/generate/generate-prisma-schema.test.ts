@@ -39,6 +39,7 @@ jest.mock('../../utils', () => {
 import {
   buildPrismaSchema,
   generatePrismaSchema,
+  introspectPrismaSchema,
   validateRelations
 } from '../../generate/generate-prisma-schema';
 import { createModel } from '@appweaver/data';
@@ -96,6 +97,90 @@ describe('generate-schema', () => {
     process.chdir(originalCwd);
     fs.rmSync(tempDir, { recursive: true, force: true });
     jest.restoreAllMocks();
+    delete configOverrides.DATABASE_CLIENT_MODULE;
+  });
+
+  describe('introspectPrismaSchema', () => {
+    const schemaFile = () => path.join(tempDir, schemaPath);
+    const commands = () => runProcess.mock.calls.map(([, args]) => args);
+
+    test('creates the schema file, reads the database into it and generates the client', async () => {
+      let pulledInto = '';
+      runProcess.mockImplementation(async (_, args: string[]) => {
+        if (args[0] === 'db') {
+          pulledInto = fs.readFileSync(schemaFile(), 'utf8');
+        }
+        return 0;
+      });
+
+      await expect(
+        introspectPrismaSchema(schemaPath, clientPath, true)
+      ).resolves.toBe(0);
+
+      expect(commands()).toEqual([['db', 'pull'], ['generate']]);
+      expect(runProcess.mock.calls[0][2]).toEqual({ quiet: true });
+      expect(pulledInto).not.toContain('Please do not edit');
+      expect(pulledInto).toContain('datasource db {');
+      expect(pulledInto).toContain('output   = "./client"');
+      expect(pulledInto).not.toContain('model ');
+      expect(console.log).toHaveBeenCalledWith(
+        `Prisma schema read from the database to ${path.normalize('database/schema.prisma')}`
+      );
+    });
+
+    test('reads the database into the schema file already there', async () => {
+      fs.mkdirSync(path.dirname(schemaFile()), { recursive: true });
+      fs.writeFileSync(schemaFile(), '// renamed models', 'utf8');
+
+      await expect(
+        introspectPrismaSchema(schemaPath, clientPath)
+      ).resolves.toBe(0);
+
+      expect(fs.readFileSync(schemaFile(), 'utf8')).toBe('// renamed models');
+      expect(runProcess.mock.calls[0][2]).toEqual({ quiet: false });
+    });
+
+    test('only validates the schema when a module provides the client', async () => {
+      configOverrides.DATABASE_CLIENT_MODULE = '@acme/legacy/client';
+
+      await expect(
+        introspectPrismaSchema(schemaPath, clientPath, true)
+      ).resolves.toBe(0);
+
+      expect(commands()).toEqual([['db', 'pull'], ['validate']]);
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          ', the Prisma client is the one of @acme/legacy/client'
+        )
+      );
+    });
+
+    test('fails when the database cannot be read, generating no client', async () => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+      runProcess.mockResolvedValue(1);
+
+      await expect(
+        introspectPrismaSchema(schemaPath, clientPath, true)
+      ).resolves.toBe(1);
+
+      expect(commands()).toEqual([['db', 'pull']]);
+      expect(error).toHaveBeenCalledWith(
+        'Reading the Prisma schema from the database failed. Start with --verbose flag to see error details.'
+      );
+    });
+
+    test('fails when the client cannot be generated', async () => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+      runProcess.mockImplementation(async (_, args: string[]) =>
+        args[0] === 'generate' ? 1 : 0
+      );
+
+      await expect(
+        introspectPrismaSchema(schemaPath, clientPath)
+      ).resolves.toBe(1);
+
+      expect(error).toHaveBeenCalledWith('Prisma client generation failed.');
+    });
   });
 
   describe('generateSchema', () => {
@@ -109,6 +194,23 @@ describe('generate-schema', () => {
         quiet: true
       });
       expect(schema).toContain('model Post {');
+    });
+
+    test('only validates the schema when a module provides the client', async () => {
+      configOverrides.DATABASE_CLIENT_MODULE = '@acme/domain/client';
+
+      const { status, schema } = await generate({ Post: model('Post', {}) });
+
+      expect(status).toBe(0);
+      expect(schema).toContain('model Post {');
+      expect(runProcess).toHaveBeenCalledWith('prisma', ['validate'], {
+        quiet: true
+      });
+      expect(console.log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          ', the Prisma client is the one of @acme/domain/client'
+        )
+      );
     });
 
     test('creates the schema directory when it does not exist', async () => {

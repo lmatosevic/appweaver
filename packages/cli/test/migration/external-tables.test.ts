@@ -130,6 +130,31 @@ describe('external-tables', () => {
       expect(run).toHaveBeenCalledWith([]);
     });
 
+    test('leaves out the tables and enums given, with the ones of the full-text indexes', async () => {
+      createDatabase();
+
+      const config = await withExternalTables('migration check', run, {
+        tables: ['orders'],
+        enums: ['OrderStatus']
+      });
+
+      expect(config).toContain('"orders"]');
+      expect(config).toContain(`"${FTS}"`);
+      expect(config).toContain('...["OrderStatus"]');
+    });
+
+    test('leaves out the enums given without a table', async () => {
+      createDatabase(false);
+
+      const config = await withExternalTables('migration check', run, {
+        tables: [],
+        enums: ['OrderStatus']
+      });
+
+      expect(config).toContain('const tables: string[] = [];');
+      expect(config).toContain('...["OrderStatus"]');
+    });
+
     test('removes the config when the command fails', async () => {
       createDatabase();
 
@@ -155,6 +180,19 @@ describe('external-tables', () => {
       );
       expect(config).toContain(
         'external: [...((config as any).tables?.external ?? []), ...tables]'
+      );
+      expect(config).not.toContain('enums');
+    });
+
+    test('adds the enums to the external enums of the project config', () => {
+      const config = externalTablesConfig(
+        '/app/prisma.config.ts',
+        ['public.orders'],
+        ['public.OrderStatus']
+      );
+
+      expect(config).toContain(
+        'external: [...((config as any).enums?.external ?? []), ...["public.OrderStatus"]]'
       );
     });
   });

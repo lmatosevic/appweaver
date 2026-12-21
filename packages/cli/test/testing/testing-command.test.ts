@@ -8,6 +8,7 @@ const loadModels = jest.fn();
 const runProcess = jest.fn();
 const generatePrismaSchema = jest.fn();
 const validateRelations = jest.fn();
+const mockDatabaseConfig: Record<string, unknown> = {};
 
 // fkill is ESM only, and the tests never kill a process
 jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
@@ -16,7 +17,7 @@ jest.mock('../../utils', () => ({
   loadModels: (...args: any[]) => loadModels(...args),
   runProcess: (...args: any[]) => runProcess(...args),
   importPackage: async () => ({
-    databaseConfig: {},
+    databaseConfig: mockDatabaseConfig,
     resourceConfig: { MODEL_PATTERN: 'src/**/*.model.ts' },
     spatialProvider: 'database'
   }),
@@ -41,6 +42,7 @@ describe('testingCommand', () => {
   let marker: string;
   let exit: jest.SpyInstance;
   let error: jest.SpyInstance;
+  let log: jest.SpyInstance;
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-test-setup-'));
@@ -56,14 +58,24 @@ describe('testingCommand', () => {
       .spyOn(process, 'exit')
       .mockImplementation((() => undefined) as never);
     error = jest.spyOn(console, 'error').mockImplementation();
-    jest.spyOn(console, 'log').mockImplementation();
+    log = jest.spyOn(console, 'log').mockImplementation();
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
     delete configOverrides.STORAGE_PATH;
+    delete mockDatabaseConfig.SCHEMA_SOURCE;
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
+
+  const reset = async (...flags: string[]) => {
+    const program = new Command('weaver');
+    testingCommand(program);
+    await program.parseAsync(
+      ['test', 'reset', '--temp-dir', tempDir, ...flags],
+      { from: 'user' }
+    );
+  };
 
   const setup = async () => {
     const program = new Command('weaver');
@@ -103,6 +115,21 @@ describe('testingCommand', () => {
       ]);
     });
 
+    test('sets up only the storage with the schema of another system', async () => {
+      mockDatabaseConfig.SCHEMA_SOURCE = 'database';
+
+      await setup();
+
+      expect(exit).not.toHaveBeenCalled();
+      expect(fs.existsSync(path.join(tempDir, 'storage'))).toBe(true);
+      expect(loadModels).not.toHaveBeenCalled();
+      expect(generatePrismaSchema).not.toHaveBeenCalled();
+      expect(runProcess).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('The test database is not set up')
+      );
+    });
+
     test('exits with 1 on a model file failing to load, keeping the test data', async () => {
       loadModels.mockRejectedValue(
         new ModelLoadError('Cannot load the model files src/post.model.ts')
@@ -137,6 +164,56 @@ describe('testingCommand', () => {
 
       expect(exit).not.toHaveBeenCalled();
       expect(fs.existsSync(marker)).toBe(true);
+    });
+  });
+
+  describe('test reset', () => {
+    beforeEach(() => {
+      fs.mkdirSync(path.join(tempDir, 'storage'));
+    });
+
+    test('resets the database and clears the storage', async () => {
+      await reset();
+
+      expect(runProcess).toHaveBeenCalledWith(
+        'prisma',
+        ['migrate', 'reset', '-f'],
+        { quiet: true }
+      );
+      expect(log).toHaveBeenCalledWith('Database reset');
+      expect(fs.existsSync(path.join(tempDir, 'storage'))).toBe(false);
+    });
+
+    test('resets only what its flag names', async () => {
+      await reset('--storage');
+      expect(runProcess).not.toHaveBeenCalled();
+      expect(fs.existsSync(path.join(tempDir, 'storage'))).toBe(false);
+
+      fs.mkdirSync(path.join(tempDir, 'storage'));
+      await reset('--database');
+      expect(runProcess).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(path.join(tempDir, 'storage'))).toBe(true);
+    });
+
+    test('exits with the code of a failing reset', async () => {
+      runProcess.mockResolvedValue(3);
+
+      await reset('--database');
+
+      expect(exit).toHaveBeenCalledWith(3);
+      expect(error).toHaveBeenCalledWith('Failed to migrate database');
+    });
+
+    test('leaves the database of another system as it is, clearing the storage', async () => {
+      mockDatabaseConfig.SCHEMA_SOURCE = 'database';
+
+      await reset();
+
+      expect(runProcess).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('The test database is not reset')
+      );
+      expect(fs.existsSync(path.join(tempDir, 'storage'))).toBe(false);
     });
   });
 });

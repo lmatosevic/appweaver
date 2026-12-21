@@ -14,7 +14,7 @@ import {
   snakeToCamelCase
 } from '../utils';
 import { parseEnvArray } from './env-array';
-import { ConfigEntry } from './config-loader';
+import { ConfigEntry, flattenConfig } from './config-loader';
 
 /** The values of a config section, typed by its properties. */
 export type ConfigValues<P extends TProperties> = Static<TObject<P>>;
@@ -36,10 +36,20 @@ export type ConfigSectionDefinition = {
   values: Readonly<Record<string, unknown>>;
 };
 
-/** The raw values of the JSON files and the environment, read once when the config module is loaded. */
-type RawConfig = { json: ConfigEntry['config']; env: ConfigEntry['config'] };
+/**
+ * The raw values of the JSON files and the environment, read once when the config module is loaded, and the defaults
+ * of the modules, set when they are discovered.
+ */
+type RawConfig = {
+  json: ConfigEntry['config'];
+  env: ConfigEntry['config'];
+  defaults: ConfigEntry['config'];
+};
 
-const rawConfig: RawConfig = { json: {}, env: {} };
+const rawConfig: RawConfig = { json: {}, env: {}, defaults: {} };
+
+/** Counts the changes of the module defaults, so a section parsed before one is parsed again. */
+let defaultsVersion = 0;
 
 /**
  * The registered sections, keyed by their path and keys (`healthCheck:ENABLED,AUTH`), since two packages may define
@@ -67,8 +77,24 @@ export function setRawConfig(json: RawConfig['json'], env: RawConfig['env']) {
 }
 
 /**
- * Reads the raw value of a flattened key, from the environment over the JSON files, without parsing it. Returns
- * `undefined` for a missing or empty value.
+ * Sets the defaults the enabled modules give to config keys of any section (the `configDefaults` of their
+ * manifests), replacing the ones set before. They take the place of the defaults of the schemas, under the JSON files
+ * and the environment. The sections already parsed are parsed again on their next read.
+ *
+ * @param {Record<string, unknown>} defaults - The defaults, shaped like the `config` of `appweaver.json`, i.e.
+ * `{ tenancy: { enabled: true } }`.
+ */
+export function setConfigDefaults(defaults: Record<string, unknown>): void {
+  const flattened = flattenConfig(defaults);
+  if (JSON.stringify(flattened) !== JSON.stringify(rawConfig.defaults)) {
+    rawConfig.defaults = flattened;
+    defaultsVersion++;
+  }
+}
+
+/**
+ * Reads the raw value of a flattened key, from the environment over the JSON files over the defaults of the modules,
+ * without parsing it. Returns `undefined` for a missing or empty value.
  *
  * @param {string} key - The flattened key, i.e. `SERVER_PORT`.
  * @return {unknown} The raw value: a string from the environment, or the value of a JSON file.
@@ -78,7 +104,11 @@ export function readRawConfig(key: string): unknown {
     return configOverrides[key];
   }
   const rawKey = `_${CONFIG_NAME}_${key}`;
-  for (const value of [rawConfig.env[rawKey], rawConfig.json[rawKey]]) {
+  for (const value of [
+    rawConfig.env[rawKey],
+    rawConfig.json[rawKey],
+    rawConfig.defaults[rawKey]
+  ]) {
     if (!isEmpty(value)) {
       return value;
     }
@@ -87,11 +117,11 @@ export function readRawConfig(key: string): unknown {
 }
 
 /** Where the value of a config key comes from. */
-export type ConfigSource = 'override' | 'env' | 'json' | 'default';
+export type ConfigSource = 'override' | 'env' | 'json' | 'module' | 'default';
 
 /**
- * Tells where the value of a flattened key comes from: a test override, the environment, the JSON files, or the
- * default of its schema.
+ * Tells where the value of a flattened key comes from: a test override, the environment, the JSON files, the
+ * `configDefaults` of a module, or the default of its schema.
  *
  * @param {string} key - The flattened key, i.e. `SERVER_PORT`.
  * @return {ConfigSource} The source of the value.
@@ -113,6 +143,9 @@ export function configSource(key: string): ConfigSource {
   }
   if (!isEmpty(rawConfig.json[rawKey]) || entries(rawConfig.json)) {
     return 'json';
+  }
+  if (!isEmpty(rawConfig.defaults[rawKey]) || entries(rawConfig.defaults)) {
+    return 'module';
   }
   return 'default';
 }
@@ -158,8 +191,13 @@ export function defineConfig<P extends TProperties>(
   }
 
   let values: ConfigValues<P> | undefined;
+  let version = defaultsVersion;
   const parsed = () => {
-    values ??= parseSection(section, prefix, schema, options.transform);
+    // The defaults of the modules are set once they are discovered, after a section may have been read
+    if (values === undefined || version !== defaultsVersion) {
+      version = defaultsVersion;
+      values = parseSection(section, prefix, schema, options.transform);
+    }
     return values;
   };
 
@@ -380,7 +418,10 @@ function convertUnits(
     : value;
 }
 
-/** Reads the value of a key from the environment over the JSON files, converting an environment string. */
+/**
+ * Reads the value of a key from the environment over the JSON files over the defaults of the modules, converting an
+ * environment string.
+ */
 function readSectionValue(key: string, property: SchemaNode): unknown {
   const rawKey = `_${CONFIG_NAME}_${key}`;
   if (isRecord(property)) {
@@ -401,14 +442,18 @@ function readSectionValue(key: string, property: SchemaNode): unknown {
     return envValue;
   }
 
-  const jsonValue = rawConfig.json[rawKey];
-  return isEmpty(jsonValue) ? undefined : jsonValue;
+  for (const value of [rawConfig.json[rawKey], rawConfig.defaults[rawKey]]) {
+    if (!isEmpty(value)) {
+      return value;
+    }
+  }
+  return undefined;
 }
 
 /**
  * Reads the entries of a record key, each from its own flattened key (`LOG_LEVELS_DATABASE` for the `database` entry
  * of `log.levels`), and the environment string listing them as `name:value` pairs (`LOG_LEVELS=database:trace`). An
- * entry of the environment overrides the same entry of the JSON files. The entries of a record of objects are read
+ * entry of the environment overrides the same entry of the JSON files, which overrides the one of a module default. The entries of a record of objects are read
  * property by property (`AI_ENDPOINTS_OPENROUTER_API_KEY` for the `apiKey` of the `openrouter` entry).
  */
 function readRecordValue(
@@ -441,6 +486,7 @@ function readRecordValue(
     }
   };
 
+  readEntries(rawConfig.defaults);
   readEntries(rawConfig.json);
   const envValue = rawConfig.env[rawKey];
   if (typeof envValue === 'string' && !fields) {

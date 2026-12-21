@@ -9,8 +9,11 @@ import {
   SeriesModel
 } from '@appweaver/common';
 import { raw, sqltag } from '@prisma/client/runtime/client';
-import { databaseConfig } from '../database/database-config';
-import { isPrivilegeError } from '../database/database-error';
+import { databaseConfig, isDatabaseManaged } from '../database/database-config';
+import {
+  isPrivilegeError,
+  unmanagedSetupError
+} from '../database/database-error';
 import { DatabaseTimeSeries } from './database-time-series';
 import { timescaleConfig } from './timescale-config';
 
@@ -54,10 +57,13 @@ export class TimescaleTimeSeries extends DatabaseTimeSeries {
    * Creates the extension when missing, turns the series tables into hypertables and applies their chunk interval and
    * policies, under an advisory lock, so the instances starting together set them up once. Only what differs from the
    * models and the config is changed, so a database set up by `weaver migrate` runs no DDL, and the user of the
-   * application needs no privilege beyond reading and writing the data.
+   * application needs no privilege beyond reading and writing the data. An application that does not manage its
+   * database (`database.managed`) only checks the extension and the hypertables, their chunk interval and policies
+   * being the ones of the application managing it.
    *
    * @throws {ConfigurationError} `CONFIGURATION_INVALID` on a database other than PostgreSQL, one without the
-   * TimescaleDB extension that cannot be created, or one the user of the connection lacks the privileges to set up.
+   * TimescaleDB extension that cannot be created, one the user of the connection lacks the privileges to set up, or
+   * one that is not set up while the application does not manage it.
    */
   public async register(models: SeriesModel[]): Promise<void> {
     const type = resolveDatabaseType(databaseConfig.TYPE, databaseConfig.URL);
@@ -69,6 +75,9 @@ export class TimescaleTimeSeries extends DatabaseTimeSeries {
     }
     if (models.length === 0) {
       return;
+    }
+    if (!isDatabaseManaged()) {
+      return this.verify(models);
     }
 
     await this.ensureExtension();
@@ -100,6 +109,33 @@ export class TimescaleTimeSeries extends DatabaseTimeSeries {
 
   protected bucket(column: string, width: number): string {
     return `time_bucket(INTERVAL '${width} seconds', ${column}, TIMESTAMP '1970-01-01 00:00:00')`;
+  }
+
+  /**
+   * Checks what the application managing the database sets up: the extension and the hypertable of every model.
+   *
+   * @internal
+   */
+  private async verify(models: SeriesModel[]): Promise<void> {
+    const client: any = this.client();
+    const extensions: unknown[] = await client.$queryRaw(
+      sqltag`SELECT extversion FROM pg_extension WHERE extname = 'timescaledb'`
+    );
+    if (extensions.length === 0) {
+      throw unmanagedSetupError('The timescaledb extension is not installed');
+    }
+    for (const model of models) {
+      const dimensions: unknown[] = await client.$queryRaw(
+        sqltag`SELECT 1 FROM timescaledb_information.dimensions
+          WHERE hypertable_schema = ${this._schema ?? raw('current_schema()')} AND hypertable_name = ${model.table}
+          AND column_name = 'time'`
+      );
+      if (dimensions.length === 0) {
+        throw unmanagedSetupError(
+          `The time series hypertable of ${model.name} is not set up`
+        );
+      }
+    }
   }
 
   /** @internal */

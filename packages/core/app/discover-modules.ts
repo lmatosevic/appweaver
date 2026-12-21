@@ -7,9 +7,11 @@ import {
   importModule,
   isModule,
   createLogger,
+  isPlainObject,
   Module,
   ModuleError,
-  satisfiesVersion
+  satisfiesVersion,
+  setConfigDefaults
 } from '@appweaver/common';
 import { context } from '../context';
 import coreModule from '../modules/core';
@@ -89,7 +91,36 @@ export async function discoverModules(
 
   checkFramework(enabled);
 
-  return orderByRequires(enabled);
+  const ordered = orderByRequires(enabled);
+  setConfigDefaults(moduleConfigDefaults(ordered));
+  return ordered;
+}
+
+/**
+ * Merges the `configDefaults` of the modules, section by section, a module overriding the keys of the ones before it.
+ *
+ * @param {EnabledModule[]} modules - The enabled modules, in their load order.
+ * @return {Record<string, unknown>} The defaults, shaped like the `config` of `appweaver.json`.
+ */
+export function moduleConfigDefaults(
+  modules: EnabledModule[]
+): Record<string, unknown> {
+  const merge = (
+    target: Record<string, unknown>,
+    source: Record<string, unknown>
+  ) => {
+    for (const [key, value] of Object.entries(source)) {
+      target[key] =
+        isPlainObject(value) && isPlainObject(target[key])
+          ? merge({ ...(target[key] as Record<string, unknown>) }, value)
+          : value;
+    }
+    return target;
+  };
+  return modules.reduce(
+    (defaults, { module }) => merge(defaults, module.configDefaults ?? {}),
+    {} as Record<string, unknown>
+  );
 }
 
 /** Finds the modules among the dependencies of the project, and the modules they require. */

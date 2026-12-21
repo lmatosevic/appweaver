@@ -17,7 +17,9 @@ jest.mock('@appweaver/data/internal', () => ({
 // fkill is ESM only, and the tests never kill a process
 jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 
+import { Command } from 'commander';
 import {
+  migrateCommand,
   printMigrationPlan,
   runDatabaseSetup
 } from '../../migrate/migrate-command';
@@ -41,6 +43,46 @@ describe('migrate-command', () => {
     jest.restoreAllMocks();
     delete configOverrides.DATABASE_MIGRATIONS_DIR_PATH;
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  describe('migrateCommand', () => {
+    const run = async (...args: string[]) => {
+      const program = new Command('weaver').exitOverride();
+      migrateCommand(program);
+      await program.parseAsync(['node', 'weaver', 'migrate', ...args]);
+    };
+
+    beforeEach(() => {
+      jest.spyOn(process, 'exit').mockImplementation((() => undefined) as any);
+    });
+
+    afterEach(() => {
+      delete configOverrides.DATABASE_MANAGED;
+      delete configOverrides.DATABASE_SCHEMA_SOURCE;
+    });
+
+    test.each([
+      ['DATABASE_MANAGED', false, 'database.managed is false'],
+      [
+        'DATABASE_SCHEMA_SOURCE',
+        'database',
+        "database.schemaSource is 'database'"
+      ]
+    ])(
+      'is refused on a database another application manages (%s)',
+      async (key, value, reason) => {
+        configOverrides[key] = value;
+
+        await run('--dry-run');
+
+        expect(process.exit).toHaveBeenCalledWith(1);
+        expect(error).toHaveBeenCalledWith(
+          `weaver migrate is refused, the application does not manage its database (${reason}): ` +
+            'run it in the application managing the database.'
+        );
+        expect(planMigrations).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('printMigrationPlan', () => {

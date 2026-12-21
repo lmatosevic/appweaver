@@ -12,6 +12,7 @@ import { writeConfigSchema } from '../config/config-schema';
 import { generateTypes } from './generate-types';
 import {
   generatePrismaSchema,
+  introspectPrismaSchema,
   validateRelations
 } from './generate-prisma-schema';
 import { writeIndexMigrations } from './generate-index-migrations';
@@ -122,11 +123,17 @@ export function generateCommand(program: Command): void {
       let typeGenerateResult: number = 0;
       let schemaGenerateResult: number = 0;
       if (targets.types || targets.prismaSchema) {
-        const { databaseConfig, resourceConfig, spatialProvider } =
-          await importPackage<typeof import('@appweaver/data/config')>(
-            '@appweaver/data/config',
-            'generate'
-          );
+        const {
+          databaseConfig,
+          isDatabaseManaged,
+          resourceConfig,
+          spatialProvider
+        } = await importPackage<typeof import('@appweaver/data/config')>(
+          '@appweaver/data/config',
+          'generate'
+        );
+        // The schema of another system is read from its database, not built from the models
+        const introspected = databaseConfig.SCHEMA_SOURCE === 'database';
 
         const registeredByModules = new Set<string>();
         let models: Record<string, ResourceModel>;
@@ -146,9 +153,10 @@ export function generateCommand(program: Command): void {
           throw error;
         }
         // Checked before anything is written, so the types are not left out of step with the schema
-        const relationErrors = targets.prismaSchema
-          ? validateRelations(models)
-          : [];
+        const relationErrors =
+          targets.prismaSchema && !introspected
+            ? validateRelations(models)
+            : [];
         if (relationErrors.length > 0) {
           relationErrors.forEach((relationError) =>
             console.error(relationError)
@@ -186,17 +194,24 @@ export function generateCommand(program: Command): void {
         }
 
         if (targets.prismaSchema) {
-          schemaGenerateResult = await generatePrismaSchema(
-            models,
+          const schemaPath =
             command.getOptionValue('prismaSchemaPath') ??
-              databaseConfig.SCHEMA_PATH,
+            databaseConfig.SCHEMA_PATH;
+          const clientDir =
             command.getOptionValue('clientDir') ??
-              databaseConfig.CLIENT_OUTPUT_DIR_PATH,
-            quiet,
-            seriesInDatabase(modules),
-            spatialStorage(models, spatialProvider)
-          );
-          if (schemaGenerateResult === 0) {
+            databaseConfig.CLIENT_OUTPUT_DIR_PATH;
+          schemaGenerateResult = introspected
+            ? await introspectPrismaSchema(schemaPath, clientDir, quiet)
+            : await generatePrismaSchema(
+                models,
+                schemaPath,
+                clientDir,
+                quiet,
+                seriesInDatabase(modules),
+                spatialStorage(models, spatialProvider)
+              );
+          // The SQL migrations of the indexes belong to the application managing the database
+          if (schemaGenerateResult === 0 && isDatabaseManaged()) {
             schemaGenerateResult = await generateIndexMigrations(
               models,
               databaseConfig.SQL_DIR_PATH,

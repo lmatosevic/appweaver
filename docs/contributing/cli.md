@@ -246,6 +246,21 @@ first fails on pending migrations (`planMigrations`). A project without a migrat
 `--from-empty`. It exits with `0` (no migration needed), `1` (needed, the SQL is printed) or `2` (the check cannot
 run), like `diff`.
 
+On a database the application does not manage (`isDatabaseManaged()` of `@appweaver/data/config`: `database.managed`
+off, or `database.schemaSource: 'database'`) the command runs `checkDrift` of `migration/check-drift.ts` instead, with
+the same exit codes. With the models, it diffs the database with their schema, reads the tables and enums the script
+would drop that the schema does not declare (`unknownObjects`, the names qualified with their schema on PostgreSQL and
+SQL Server, as `tables.external` takes them), and diffs again with them as external tables and enums
+(`withExternalTables`), so only a difference of a table the application has a model of is left. With the schema read
+from the database, it diffs the schema file with the database. It neither plans the migrations nor reads the
+migrations directory, which belong to the managing application.
+
+`managesDatabase(command)` of `utils/package-util.ts` refuses `weaver migrate`, `weaver migration new|verify|reset`
+and `weaver seed` on such a database, reading the config without discovering the modules. `weaver generate` reads the
+schema with `introspectPrismaSchema` (`prisma db pull`) for `schemaSource: 'database'`, runs `prisma validate`
+instead of `prisma generate` with `database.clientModule`, and writes no index migration when the database is not
+managed. `weaver test setup|reset` are never refused, and leave the database alone only for an introspected schema.
+
 #### `weaver migration verify`
 
 Verify a fresh deployment: every Prisma migration, the SQL migrations, the database setup and every seeder on an

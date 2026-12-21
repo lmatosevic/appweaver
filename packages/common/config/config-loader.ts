@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { config as dotenvConfig } from 'dotenv';
 import { expand as dotenvExpand } from 'dotenv-expand';
-import { TObject } from 'typebox';
+import { TObject, Type } from 'typebox';
 import {
   camelToSnakeCase,
   isPlainObject,
@@ -189,6 +189,20 @@ export function loadPackageJson(
   const pkgPath = path.join(process.cwd(), filePath);
   const pkgContent = fs.readFileSync(pkgPath, 'utf8');
   return JSON.parse(pkgContent);
+}
+
+/**
+ * Flattens a config object shaped like the `config` of the JSON files into the raw keys the sections are parsed from
+ * (`{ tenancy: { enabled: true } }` into `_appweaver_TENANCY_ENABLED`), expanding their environment variable
+ * references.
+ *
+ * @param {Record<string, unknown>} section - The config object, with camelCase keys.
+ * @return {Record<string, string | string[]>} The flattened values.
+ */
+export function flattenConfig(
+  section: Record<string, unknown>
+): Record<string, string | string[]> {
+  return parseConfig(Type.Object({}), section);
 }
 
 /** Reads and parses a JSON config file, or returns `null` when it does not exist. */

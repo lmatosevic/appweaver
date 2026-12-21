@@ -164,6 +164,64 @@ describe('TimescaleTimeSeries', () => {
     );
   });
 
+  describe('on a database another application manages', () => {
+    let extension: unknown[];
+    let dimensions: unknown[];
+    const client = {
+      $queryRaw: jest.fn(async (sql: any) =>
+        sql.sql.includes('pg_extension') ? extension : dimensions
+      ),
+      $executeRawUnsafe: jest.fn()
+    };
+    const transaction = jest.fn();
+
+    beforeEach(() => {
+      configOverrides.DATABASE_TYPE = DatabaseType.PostgreSQL;
+      configOverrides.DATABASE_MANAGED = false;
+      extension = [{ extversion: '2.31.0' }];
+      dimensions = [{}];
+      client.$queryRaw.mockClear();
+      define({ client: () => client, transaction }, Database);
+    });
+
+    afterEach(() => {
+      delete configOverrides.DATABASE_MANAGED;
+    });
+
+    test('checks the extension and the hypertables, without setting them up', async () => {
+      await new TimescaleTimeSeries().register([
+        { ...contractSeriesModel, options: { retention: '30d' } }
+      ]);
+
+      expect(client.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(transaction).not.toHaveBeenCalled();
+      expect(client.$executeRawUnsafe).not.toHaveBeenCalled();
+    });
+
+    test('fails without the extension', async () => {
+      extension = [];
+
+      await expect(
+        new TimescaleTimeSeries().register([contractSeriesModel])
+      ).rejects.toMatchObject({
+        code: ErrorCode.ConfigurationInvalid,
+        message: expect.stringContaining(
+          'The timescaledb extension is not installed, and the application does not manage its database'
+        )
+      });
+    });
+
+    test('fails on a series table that is no hypertable', async () => {
+      dimensions = [];
+
+      await expect(
+        new TimescaleTimeSeries().register([contractSeriesModel])
+      ).rejects.toThrow(
+        `The time series hypertable of ${contractSeriesModel.name} is not set up`
+      );
+    });
+  });
+
   describe('with a stubbed database', () => {
     const queries: string[] = [];
     let compressionEnabled: boolean;

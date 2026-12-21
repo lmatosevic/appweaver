@@ -4,9 +4,11 @@ import {
   SqlDriverAdapterFactory
 } from '@prisma/client/runtime/client';
 import {
+  ConfigurationError,
   Ctor,
   DatabaseEvent,
   DatabaseType,
+  ErrorCode,
   isTypeScriptRuntime,
   createLogger,
   requireModule,
@@ -154,6 +156,59 @@ function sqlServerClient(): PrismaClient {
  * @return {PrismaClient} A configured PrismaClient instance.
  */
 function createPrismaClient(adapter: SqlDriverAdapterFactory): PrismaClient {
+  const PrismaClient = prismaClientClass();
+
+  const client = new PrismaClient({ adapter, ...options });
+
+  // Add configured Prisma event logging
+  for (const event of emittedEvents()) {
+    if (event === DatabaseEvent.Query) {
+      client.$on(event, logQuery);
+    } else {
+      client.$on(event, (e: Prisma.LogEvent) => {
+        logger[event](e, `Prisma ${event} log`);
+      });
+    }
+  }
+
+  return client;
+}
+
+/**
+ * Loads the generated PrismaClient class: the one of the module of `database.clientModule`, resolved from the
+ * project, otherwise the one generated into `database.clientOutputDirPath`.
+ *
+ * @return {Ctor} The PrismaClient class of the application.
+ * @throws {ConfigurationError} `CONFIGURATION_INVALID` when the module of `database.clientModule` cannot be loaded, or
+ * exports no `PrismaClient`.
+ */
+function prismaClientClass(): Ctor {
+  const clientModule = databaseConfig.CLIENT_MODULE;
+  if (clientModule) {
+    const invalid = (reason: string, cause?: unknown) =>
+      new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `Cannot load the Prisma client of DATABASE_CLIENT_MODULE (config.database.clientModule) '${clientModule}': ` +
+          reason,
+        undefined,
+        { cause }
+      );
+    let exports: { PrismaClient?: Ctor };
+    try {
+      // Resolved from the project, which depends on the package, not from this one
+      exports = requireModule(
+        require.resolve(clientModule, { paths: [process.cwd()] }),
+        true
+      ).value;
+    } catch (error) {
+      throw invalid((error as Error).message, error);
+    }
+    if (typeof exports?.PrismaClient !== 'function') {
+      throw invalid('the module exports no PrismaClient');
+    }
+    return exports.PrismaClient;
+  }
+
   const cwd = process.cwd();
   const mainPath = require.main?.filename || process.argv[1];
 
@@ -179,22 +234,7 @@ function createPrismaClient(adapter: SqlDriverAdapterFactory): PrismaClient {
     'client'
   );
 
-  const { PrismaClient } = requireModule(clientPath, true).value;
-
-  const client = new PrismaClient({ adapter, ...options });
-
-  // Add configured Prisma event logging
-  for (const event of emittedEvents()) {
-    if (event === DatabaseEvent.Query) {
-      client.$on(event, logQuery);
-    } else {
-      client.$on(event, (e: Prisma.LogEvent) => {
-        logger[event](e, `Prisma ${event} log`);
-      });
-    }
-  }
-
-  return client;
+  return requireModule(clientPath, true).value.PrismaClient;
 }
 
 /** The events Prisma emits: the logged ones, and the queries to time with a slow query threshold. */

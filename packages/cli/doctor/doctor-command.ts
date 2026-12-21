@@ -73,9 +73,15 @@ export async function runDoctor(
   results.push(config);
 
   if (dataEnabled) {
-    const { databaseConfig, resourceConfig } = await importPackage<
-      typeof import('@appweaver/data/config')
-    >('@appweaver/data/config', 'doctor');
+    const {
+      databaseConfig,
+      isDatabaseManaged,
+      resourceConfig,
+      unmanagedDatabaseReason
+    } = await importPackage<typeof import('@appweaver/data/config')>(
+      '@appweaver/data/config',
+      'doctor'
+    );
     results.push(
       await checkGeneratedFiles(
         {
@@ -86,13 +92,20 @@ export async function runDoctor(
         projectDir
       )
     );
-    if (database) {
+    if (database && isDatabaseManaged()) {
       results.push(
         await checkMigrations(
           path.resolve(projectDir, databaseConfig.MIGRATIONS_DIR_PATH)
         )
       );
       results.push(await checkSqlMigrations());
+    } else if (database) {
+      // The migrations of a database another application manages are not the ones of this project
+      results.push({
+        name: 'migrations',
+        status: 'pass',
+        message: `The database is managed by another application (${unmanagedDatabaseReason()})`
+      });
     }
   }
 

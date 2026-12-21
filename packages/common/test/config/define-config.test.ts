@@ -10,6 +10,7 @@ import {
   readConfig,
   readRawConfig,
   sectionPrefix,
+  setConfigDefaults,
   setRawConfig,
   splitRecordEntry
 } from '../../config/define-config';
@@ -31,6 +32,7 @@ const uniqueSection = (name: string) => `${name}${++sectionId}`;
 describe('define-config', () => {
   afterEach(() => {
     setRawConfig({}, {});
+    setConfigDefaults({});
     for (const key of Object.keys(configOverrides)) {
       delete configOverrides[key];
     }
@@ -569,6 +571,111 @@ describe('define-config', () => {
       });
 
       expect(() => values.ORIGIN).toThrow(`${prefix}ORIGIN`);
+    });
+  });
+
+  describe('setConfigDefaults', () => {
+    test('replaces the default of a schema, under the JSON files and the environment', () => {
+      const section = uniqueSection('moduleDefaults');
+      const prefix = sectionPrefix(section);
+      setRawConfig(
+        raw({ [`${prefix}JSON`]: 'json', [`${prefix}BOTH`]: 'json' }),
+        raw({ [`${prefix}ENV`]: 'env', [`${prefix}BOTH`]: 'env' })
+      );
+      const values = defineConfig(section, {
+        PLAIN: Type.String({ default: 'schema' }),
+        UNTOUCHED: Type.String({ default: 'schema' }),
+        JSON: Type.String({ default: 'schema' }),
+        ENV: Type.String({ default: 'schema' }),
+        BOTH: Type.String({ default: 'schema' }),
+        ENABLED: Type.Boolean({ default: false }),
+        NAMES: Type.Array(Type.String(), { default: [] })
+      });
+
+      setConfigDefaults({
+        [section]: {
+          plain: 'module',
+          json: 'module',
+          env: 'module',
+          both: 'module',
+          enabled: true,
+          names: ['a', 'b']
+        }
+      });
+
+      expect({ ...values }).toEqual({
+        PLAIN: 'module',
+        UNTOUCHED: 'schema',
+        JSON: 'json',
+        ENV: 'env',
+        BOTH: 'env',
+        ENABLED: true,
+        NAMES: ['a', 'b']
+      });
+      expect(readRawConfig(`${prefix}PLAIN`)).toBe('module');
+      expect(configSource(`${prefix}PLAIN`)).toBe('module');
+      expect(configSource(`${prefix}JSON`)).toBe('json');
+      expect(configSource(`${prefix}ENV`)).toBe('env');
+      expect(configSource(`${prefix}UNTOUCHED`)).toBe('default');
+    });
+
+    test('parses again a section read before the defaults were set', () => {
+      const section = uniqueSection('moduleDefaults');
+      const values = defineConfig(section, {
+        LIMIT: Type.Integer({ default: 5 })
+      });
+      expect(values.LIMIT).toBe(5);
+
+      setConfigDefaults({ [section]: { limit: 20 } });
+      expect(values.LIMIT).toBe(20);
+      const parsed = values.LIMIT;
+
+      // The same defaults keep the parsed section
+      setConfigDefaults({ [section]: { limit: 20 } });
+      expect(values.LIMIT).toBe(parsed);
+
+      setConfigDefaults({});
+      expect(values.LIMIT).toBe(5);
+    });
+
+    test('gives the entries of a record, each overridden by the JSON files and the environment', () => {
+      const section = uniqueSection('moduleDefaults');
+      const prefix = sectionPrefix(section);
+      setRawConfig(
+        raw({ [`${prefix}LEVELS_DATABASE`]: 'error' }),
+        raw({ [`${prefix}LEVELS`]: 'web:error' })
+      );
+      const values = defineConfig(section, {
+        LEVELS: Type.Record(
+          Type.String(),
+          Type.Union([Type.Literal('trace'), Type.Literal('error')]),
+          { default: {} }
+        )
+      });
+
+      setConfigDefaults({
+        [section]: { levels: { database: 'trace', app: 'trace', web: 'trace' } }
+      });
+
+      expect(values.LEVELS).toEqual({
+        database: 'error',
+        app: 'trace',
+        web: 'error'
+      });
+      expect(configSource(`${prefix}LEVELS`)).toBe('env');
+      setRawConfig({}, {});
+      expect(configSource(`${prefix}LEVELS`)).toBe('module');
+    });
+
+    test('fails on a default its key does not accept', () => {
+      const section = uniqueSection('moduleDefaults');
+      const values = defineConfig(section, {
+        LIMIT: Type.Integer({ default: 5 })
+      });
+
+      setConfigDefaults({ [section]: { limit: 'many' } });
+
+      expect(() => values.LIMIT).toThrow(ConfigurationError);
     });
   });
 

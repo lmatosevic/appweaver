@@ -77,6 +77,11 @@ task): one JSON document on stdout, the logs and errors on stderr.
   (`createService`), `routes.ts` (`createRoutes`) and `policy.ts` (`createPolicy`), each a default export. Create all
   four unless asked otherwise, and run `weaver generate` after every change of a model, then
   `weaver migration new <name>`.
+- With `database.managed: false` or `database.schemaSource: 'database'` in the config, another application owns the
+  database: never create a migration or a seeder there (`weaver migrate`, `weaver migration new` and `weaver seed`
+  are refused), change the models in the shared module package, and check the fit with `weaver migration check`. With
+  `schemaSource: 'database'` there are no resource models: query the tables with the Prisma client
+  ([database.md](references/database.md#a-database-another-application-manages)).
 - The seeders of `database/seeders/` run after every migration, on a new deployment too: when a model change breaks
   a seeder, fix that seeder (changing one that already ran is expected), put the data of the change itself into the
   `migration.sql`, add the data existing databases need too as a new seeder written with `upsert`, and check it with
@@ -110,6 +115,7 @@ task): one JSON document on stdout, the logs and errors on stderr.
 | Config keys of every module, environments, providers                 | [configuration.md](references/configuration.md)                                                                 |
 | Auth, roles, tenants, API keys, OAuth2, 2FA, captchas, sign-in pages | [security.md](references/security.md)                                                                           |
 | Database, migrations, transactions, SQLite in production             | [database.md](references/database.md)                                                                           |
+| Several apps on one database, the database of another system         | [database.md](references/database.md#a-database-another-application-manages)                                    |
 | Modules, drivers and providers, local modules                        | [modules.md](references/modules.md)                                                                             |
 | Error codes and responses                                            | [errors.md](references/errors.md)                                                                               |
 | Dependency injection                                                 | [dependency-injection.md](references/dependency-injection.md)                                                   |
