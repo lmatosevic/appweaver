@@ -95,6 +95,9 @@ existing job, with every driver, so a send can be made idempotent (``{ jobId: `i
 | `jobId`           | `string`                                            | A custom job id                                           |
 | `providerOptions` | `Record<string, unknown>`                           | Options of the driver, i.e. the `JobsOptions` of BullMQ   |
 
+The `bullmq` driver runs BullMQ 6, which has no `repeat` or `debounce` job option: a recurring job is a job of the
+scheduler (`scheduler.md`), and `deduplication` replaces `debounce`.
+
 ```ts
 const job = await emailQueue.sendJob(
   { to: 'alice@example.com', template: 'welcome' },

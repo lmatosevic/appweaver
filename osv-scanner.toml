@@ -1,6 +1,6 @@
 # The advisories the Vulnerabilities workflow accepts, for every lockfile of the repository (`--config`).
 #
-# The first ones are in the glob and minimatch copies of Jest 30 (jest-config, jest-runtime, @jest/reporters,
+# All of them are in the glob and minimatch copies of Jest 30 (jest-config, jest-runtime, @jest/reporters,
 # test-exclude), fixed only in glob 14 and minimatch 11, majors Jest does not accept yet. They need a pattern, an
 # `ignore` or a root path chosen by an attacker, while Jest globs only with the patterns of the project's own
 # config, on the machine running the tests. Remove an entry once Jest depends on the fixed major.
@@ -24,13 +24,3 @@ reason = "minimatch < 11.0.8 of Jest: `escape()` output not literal for some inp
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 reason = "minimatch < 11.0.1 of Jest: slow matching of a crafted pattern. The patterns come from the Jest config."
-
-# The semver 7.8.1 that BullMQ 5 depends on by its exact version: its own copy in the lockfile of the monorepo, and
-# the one npm shares with the other dependents of semver 7 in the samples with a queue (Fastify, matching the range a
-# plugin declares, and the lint and test tools). None of them reads a range from a request. Every other copy is on a
-# fixed version (6.3.2, 7.8.6): keep them there, since the entry hides the advisory for all of them. Only BullMQ 6.7.1
-# and later depend on the fixed 7.8.6, a major replacing the Redis connections of the queues and the workers, which
-# the driver is built on. Remove the entry with the move to BullMQ 6.
-[[IgnoredVulns]]
-id = "GHSA-rfgr-cjwv-66j6"
-reason = "semver < 7.8.6 of BullMQ 5: slow parsing of a crafted range. BullMQ only coerces and compares the version of the Redis server."
