@@ -64,24 +64,26 @@ Each property of a network, a wallet and a contract is also an environment varia
 
 ```json
 {
-  "blockchain": {
-    "defaultNetwork": "mainnet",
-    "networks": {
-      "mainnet": { "rpcUrls": ["${ETH_RPC_URL}"] },
-      "polygon": { "rpcUrls": ["${POLYGON_RPC_URL}"], "confirmations": 30 }
-    },
-    "wallets": {
-      "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxAmount": "0.5" }
-    },
-    "contracts": {
-      "usdc": {
-        "abi": "erc20",
-        "addresses": [
-          "mainnet:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-          "polygon:0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
-        ]
+  "config": {
+    "blockchain": {
+      "defaultNetwork": "mainnet",
+      "networks": {
+        "mainnet": { "rpcUrls": ["${ETH_RPC_URL}"] },
+        "polygon": { "rpcUrls": ["${POLYGON_RPC_URL}"], "confirmations": 30 }
       },
-      "vault": { "abi": "./abi/Vault.json", "address": "0x..." }
+      "wallets": {
+        "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxAmount": "0.5" }
+      },
+      "contracts": {
+        "usdc": {
+          "abi": "erc20",
+          "addresses": [
+            "mainnet:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+            "polygon:0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
+          ]
+        },
+        "vault": { "abi": "./abi/Vault.json", "address": "0x..." }
+      }
     }
   }
 }
@@ -240,7 +242,7 @@ chain.mine(3); // the confirmations
 
 ## Documentation
 
-- [Blockchain guide](https://github.com/lmatosevic/appweaver/blob/main/skill/references/blockchain.md) – the networks, wallets, contracts, events, signatures and the wallet sign-in in full
+- [Blockchain reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/blockchain.md) – the networks, wallets, contracts, events, signatures and the wallet sign-in in full
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 

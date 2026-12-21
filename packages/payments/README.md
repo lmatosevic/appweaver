@@ -58,20 +58,22 @@ webhooks:
 
 ```json
 {
-  "payments": {
-    "currency": "EUR",
-    "defaultGateway": "stripe",
-    "gateways": {
-      "stripe": {
-        "secretKey": "sk_live_...",
-        "publicKey": "pk_live_...",
-        "webhookSecret": "whsec_..."
-      },
-      "stripeUs": {
-        "driver": "stripe",
-        "secretKey": "sk_live_...",
-        "webhookSecret": "whsec_...",
-        "countries": ["US", "CA"]
+  "config": {
+    "payments": {
+      "currency": "EUR",
+      "defaultGateway": "stripe",
+      "gateways": {
+        "stripe": {
+          "secretKey": "sk_live_...",
+          "publicKey": "pk_live_...",
+          "webhookSecret": "whsec_..."
+        },
+        "stripeUs": {
+          "driver": "stripe",
+          "secretKey": "sk_live_...",
+          "webhookSecret": "whsec_...",
+          "countries": ["US", "CA"]
+        }
       }
     }
   }
@@ -205,6 +207,7 @@ Its events are processed like the webhooks of a real gateway, and its checkout p
 
 ## Documentation
 
+- [Payments reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/payments.md) – the gateways, the payments, the subscriptions, the webhooks, the events and the emails in full
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 

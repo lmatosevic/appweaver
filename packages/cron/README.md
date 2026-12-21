@@ -17,9 +17,10 @@
 
 ## Description
 
-`@appweaver/cron` is the cron scheduler of [Appweaver](https://github.com/lmatosevic/appweaver), a module enabled by
-installing it, which provides the `cron` `Scheduler` provider. With `auto`, the default of the `scheduler.provider` config key,
-it is selected whenever the module is installed.
+`@appweaver/cron` is the cron scheduler of [Appweaver](https://github.com/lmatosevic/appweaver): recurring jobs run on
+a cron expression, with the [`cron`](https://github.com/kelektiv/node-cron) library. It is a module enabled by
+installing it, which provides the `cron` `Scheduler` provider. With `auto`, the default of the `scheduler.provider`
+config key, it is selected whenever the module is installed; without it the application has no scheduler.
 
 ## Installation
 
@@ -29,10 +30,37 @@ npm install @appweaver/cron
 
 or `weaver module add scheduler` in a project created with `@appweaver/create`.
 
-`inject(Scheduler).addJob({ cronTime, onTick, timeZone })` registers a job, `scheduler.autoStartJob` starts it.
+## Usage
+
+The code uses the `Scheduler` contract of `@appweaver/common`:
+
+```ts
+import { inject } from '@appweaver/core';
+import { Scheduler } from '@appweaver/common';
+
+const scheduler = inject(Scheduler);
+
+const jobId = scheduler.addJob({
+  name: 'reports:daily',
+  cronTime: '0 9 * * 1-5', // weekdays at 9:00
+  timeZone: 'Europe/Zagreb',
+  onTick: async () => {
+    await sendDailyReport();
+  }
+});
+
+await scheduler.stopJob(jobId);
+scheduler.startJob(jobId);
+```
+
+A job starts when it is added, unless `scheduler.autoStartJob` (`SCHEDULER_AUTO_START_JOB`) is `false`, as in the
+`test` environment of a scaffolded project. A tick waits for the previous one to finish, its errors are logged, and
+the jobs are stopped when the application shuts down. An application of scheduled jobs needs no server: leave
+`@appweaver/web` out, and the jobs keep it running.
 
 ## Documentation
 
+- [Scheduler reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/scheduler.md) – the jobs, the cron expressions and the config
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 

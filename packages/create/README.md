@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Scaffold a new <a href="https://appweaver.co" target="_blank">Appweaver</a> application or module package in one command.
+  The project scaffolder of Appweaver, the AI-first <a href="https://nodejs.org" target="_blank">Node.js</a> framework for backends built with agents.
 </p>
 
 <p align="center">
@@ -17,10 +17,11 @@
 
 ## Description
 
-`@appweaver/create` generates a ready-to-run Appweaver project for Node or Bun: the source layout, configuration files
-per environment, a seeded admin user, the test setup, the agent skill files for the chosen AI agent, and the optional
-modules (Redis, queue, scheduler, mailer, SMS, templates, locales, time series, Docker files). It also creates
-[module packages](#module-packages), the drivers and features published to npm.
+`@appweaver/create` scaffolds a ready-to-run [Appweaver](https://github.com/lmatosevic/appweaver) project for Node or
+Bun in one command: the source layout, the configuration files per environment, a seeded admin user, the test setup,
+the agent skill files for the chosen AI agent, and the modules you pick (database, HTTP server, Redis, queue,
+scheduler, mailer, SMS, payments, blockchain, templates, locales, time series, telemetry, realtime, AI, MCP, Docker
+files). It also creates [module packages](#module-packages), the drivers and features published to npm.
 
 ## Usage
 
@@ -49,8 +50,17 @@ Next steps:
   - Run "npm run seed" once the database is migrated, to create the roles and the admin user.
 ```
 
+Then start the application:
+
+```sh
+cd my-app
+npx weaver migration new init
+npm run seed
+npm run dev
+```
+
 | Flag                     | Description                                                                       | Default      |
-|--------------------------|-----------------------------------------------------------------------------------|--------------|
+| ------------------------ | --------------------------------------------------------------------------------- | ------------ |
 | `--add <modules...>`     | Modules to add to the default ones, separated by spaces or commas                 | `data web`   |
 | `--all`                  | Add every module                                                                  | false        |
 | `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`, by spaces or commas       | none         |
@@ -66,6 +76,8 @@ Next steps:
 An existing directory that is not empty (anything but `.git`) is refused without `--force`, for a project and a module
 package alike.
 
+## Modules
+
 The base project depends only on `@appweaver/cli`, `@appweaver/common`, `@appweaver/core` and TypeBox, a minimal
 application without a database or a server, and `data` and `web` are added to it by default, making a web API.
 `--exclude` leaves out any module, the default ones included and without `--all`: `--exclude web` keeps the database
@@ -73,7 +85,7 @@ without a server, `--exclude data web` the core application alone (`web` require
 refused). A module installs its packages, and a module required by an added one is added along with it:
 
 | Module           | Adds                                                                                                           | Without it                                  |
-|------------------|----------------------------------------------------------------------------------------------------------------|---------------------------------------------|
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `data` (default) | `@appweaver/data`, `@appweaver/sharp`, Prisma, `database/`, the generated types, the test database             | no database                                 |
 | `web` (default)  | `@appweaver/web`, requires `data`, the server config, the `User` auth resource, its admin seeder and `public/` | no HTTP server, no auth model               |
 | `redis`          | `@appweaver/redis`, the Redis connection, the Redis service of `docker-compose.yml`                            | memory, cache and rate limit in the process |
@@ -87,9 +99,13 @@ refused). A module installs its packages, and a module required by an added one 
 | `locales`        | `locales/en.json`, empty without the mailer                                                                    | English texts written into the templates    |
 | `timeseries`     | The time series of the models in the database, requires `data`, TimescaleDB (image included) on PostgreSQL     | time series in the database (`auto`)        |
 | `telemetry`      | `@appweaver/opentelemetry`, the OTLP endpoint, telemetry off in the `test` environment                         | no telemetry exported                       |
+| `realtime`       | `@appweaver/realtime`, requires `web`, on the Redis pub/sub with `redis`                                       | no WebSocket or SSE connections             |
+| `ai`             | `@appweaver/ai`, `@appweaver/openai`, a local Ollama endpoint, the `mock` model in test                        | no AI models                                |
+| `mcp`            | `@appweaver/mcp`, requires `web`                                                                               | no MCP server                               |
 | `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                | no Docker files                             |
 
-The modules of an existing project are managed with the `weaver` CLI, from the same templates:
+The modules of an existing project are managed with the `weaver` CLI, from the same templates, each change
+reversible:
 
 ```sh
 npx weaver module list
@@ -97,16 +113,9 @@ npx weaver module add templates locales
 npx weaver module remove docker
 ```
 
-With `data`, create the first migration and seed the database:
-
-```sh
-cd my-app
-npx weaver migration new init
-npm run seed
-npm run dev
-```
-
 ## Module packages
+
+A module package is a driver or a feature published to npm, which an application enables by installing it:
 
 ```sh
 npm create @appweaver module <package> [description] -- [options]
@@ -119,17 +128,17 @@ npx @appweaver/create module @acme/appweaver-audit
 ```
 
 | Flag                     | Description                                                                | Default                        |
-|--------------------------|----------------------------------------------------------------------------|--------------------------------|
+| ------------------------ | -------------------------------------------------------------------------- | ------------------------------ |
 | `-o, --output-dir <dir>` | Output directory                                                           | package name without its scope |
 | `--contract <contract>`  | The contract its driver implements: `storage`, `mailer`, `sms`, `none`     | `none`                         |
 | `-f, --force`            | Create the package in a directory that is not empty, overwriting its files | refused                        |
 
-The package is a module enabled by installing it: its `package.json` has the `appweaver.module` field and the
-`appweaver-module` keyword, with `@appweaver/common` and `@appweaver/core` as peer dependencies. It holds the manifest
-(`src/module.ts`), a config section (`src/config.ts`), and either a driver class (`GcsStorage`, `PostmarkMailer`,
-`VonageSms`) with a test running the contract suite of `@appweaver/testing`, or the startup code of a feature module
-(`src/main.ts`), with the TypeScript and Jest setup. The short name, without the scope and the `appweaver-` prefix
-(`gcs`), is the name of its provider and of its config section (`storage.gcs`, `sms.vonage`).
+Its `package.json` has the `appweaver.module` field and the `appweaver-module` keyword, with `@appweaver/common` and
+`@appweaver/core` as peer dependencies. It holds the manifest (`src/module.ts`), a config section (`src/config.ts`),
+and either a driver class (`GcsStorage`, `PostmarkMailer`, `VonageSms`) with a test running the contract suite of
+`@appweaver/testing`, or the startup code of a feature module (`src/main.ts`), with the TypeScript and Jest setup. The
+short name, without the scope and the `appweaver-` prefix (`gcs`), is the name of its provider and of its config
+section (`storage.gcs`, `sms.vonage`).
 
 ```sh
 cd appweaver-gcs
@@ -142,10 +151,10 @@ An application then adds it with `weaver module add @acme/appweaver-gcs`.
 
 ## Documentation
 
-- [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview
-  of every package
-- [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference
-  shipped to every scaffolded project
+- [Modules reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/modules.md) – the modules of a project, the local modules and the module packages
+- [Common tasks](https://github.com/lmatosevic/appweaver/blob/main/skill/references/workflow.md) – the commands of the daily work on a scaffolded project
+- [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
+- [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 
 ## License
 

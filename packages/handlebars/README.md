@@ -17,9 +17,12 @@
 
 ## Description
 
-`@appweaver/handlebars` is the Handlebars template engine of [Appweaver](https://github.com/lmatosevic/appweaver), a module enabled by
-installing it, which provides the `handlebars` `TemplateEngine` provider. With `auto`, the default of the `template.provider` config key,
-it is selected whenever the module is installed.
+`@appweaver/handlebars` is the [Handlebars](https://handlebarsjs.com) template engine of
+[Appweaver](https://github.com/lmatosevic/appweaver): it renders the email bodies, the HTML pages, the SMS texts and
+any other text (XML, CSV, ...) from the template files of the application, translated with the locale service. It is
+a module enabled by installing it, which provides the `handlebars` `TemplateEngine` provider. With `auto`, the default
+of the `template.provider` config key, it is selected whenever the module is installed; without it the account emails
+are sent as plain text.
 
 ## Installation
 
@@ -27,12 +30,62 @@ it is selected whenever the module is installed.
 npm install @appweaver/handlebars
 ```
 
-or `weaver module add templates` in a project created with `@appweaver/create`.
+or `weaver module add templates` in a project created with `@appweaver/create`, which also creates the `templates/`
+directory, with the account email templates when the project has the `mailer` module.
 
-It renders the templates of `template.path`, with the translations of the locale service.
+## Usage
+
+The templates live in `template.path` (`./templates` by default). A file `<path>/<name>[.<locale>].<format>.hbs` is
+the template `<path>/<name>.<format>`, its format deciding the escaping:
+
+```text
+templates/
+├── layouts/email.html.hbs
+├── emails/
+│   ├── order-shipped.html.hbs
+│   ├── order-shipped.subject.hbs
+│   └── order-shipped.de.html.hbs   # the whole template localized for `de`
+└── pages/invoice.html.hbs
+```
+
+```hbs
+{{! templates/pages/invoice.html.hbs }}
+<h1>{{t 'invoice.title' number=invoice.number}}</h1>
+<p>{{invoice.customer.name}}</p>
+```
+
+The code uses the `TemplateEngine` contract of `@appweaver/common`, and `EmailService` and `SmsService` render the
+templates of their messages themselves:
+
+```ts
+import { EmailService, inject, registerTemplateHelper } from '@appweaver/core';
+import { TemplateEngine } from '@appweaver/common';
+
+const html = await inject(TemplateEngine).render(
+  'pages/invoice.html',
+  { invoice },
+  { locale: 'de' }
+);
+
+await inject(EmailService).sendEmail({
+  to: customer.email,
+  template: 'emails/order-shipped',
+  data: { order },
+  locale: customer.language
+});
+
+// A helper of the application, registered before the application starts
+registerTemplateHelper('initials', (name: string) =>
+  name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+);
+```
 
 ## Documentation
 
+- [Templates reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/templates.md) – the template names, the layouts, the partials, the helpers and the localization
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 

@@ -52,24 +52,28 @@ npm install @appweaver/blockchain @appweaver/ethereum
 
 or `weaver module add blockchain` in a project created with `@appweaver/create`.
 
+## Configuration
+
 A chain is a network of the `blockchain.networks` config, `ethereum` the default driver of a network:
 
 ```json
 {
-  "blockchain": {
-    "defaultNetwork": "mainnet",
-    "networks": {
-      "mainnet": { "rpcUrls": ["${ETH_RPC_URL}"] },
-      "base": { "rpcUrls": ["${BASE_RPC_URL}"] },
-      "testnet": { "chain": "sepolia" },
-      "local": {
-        "chainId": 31337,
-        "rpcUrls": ["http://127.0.0.1:8545"],
-        "confirmations": 0
+  "config": {
+    "blockchain": {
+      "defaultNetwork": "mainnet",
+      "networks": {
+        "mainnet": { "rpcUrls": ["${ETH_RPC_URL}"] },
+        "base": { "rpcUrls": ["${BASE_RPC_URL}"] },
+        "testnet": { "chain": "sepolia" },
+        "local": {
+          "chainId": 31337,
+          "rpcUrls": ["http://127.0.0.1:8545"],
+          "confirmations": 0
+        }
+      },
+      "wallets": {
+        "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}" }
       }
-    },
-    "wallets": {
-      "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}" }
     }
   }
 }
@@ -144,7 +148,7 @@ For a local chain, run `anvil` (Foundry) or `npx hardhat node` and configure the
 
 ## Documentation
 
-- [Blockchain guide](https://github.com/lmatosevic/appweaver/blob/main/skill/references/blockchain.md) – the networks, wallets, contracts, events, signatures and the wallet sign-in in full
+- [Blockchain reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/blockchain.md) – the networks, wallets, contracts, events, signatures and the wallet sign-in in full
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 

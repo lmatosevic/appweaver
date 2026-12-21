@@ -17,9 +17,11 @@
 
 ## Description
 
-`@appweaver/sharp` is the image processor of [Appweaver](https://github.com/lmatosevic/appweaver), a module enabled by
-installing it, which provides the `sharp` `ImageProcessor` provider. With `auto`, the default of the `image.provider` config key,
-it is selected whenever the module is installed.
+`@appweaver/sharp` is the image processor of [Appweaver](https://github.com/lmatosevic/appweaver): it resizes and
+compresses the uploaded images with [sharp](https://sharp.pixelplumbing.com), by the `image` options of their file
+field. It is a module enabled by installing it, which provides the `sharp` `ImageProcessor` provider. With `auto`, the
+default of the `image.provider` config key, it is selected whenever the module is installed; without it the images are
+stored as uploaded, and the application warns at startup naming the file fields whose `image` options are not applied.
 
 ## Installation
 
@@ -27,10 +29,44 @@ it is selected whenever the module is installed.
 npm install @appweaver/sharp
 ```
 
-It resizes and compresses the uploaded images by the `image` config of their file field. Without it, the images are stored as uploaded.
+A project created with `@appweaver/create` already has it, installed with its `data` module.
+
+## Usage
+
+Set the `image` options of a file field of a model, and every upload to it is processed before it is stored:
+
+```ts
+// src/resources/post/model.ts
+import { createModel } from '@appweaver/data';
+
+export default createModel({
+  name: 'Post',
+  scalars: {
+    title: { type: 'string' }
+  },
+  files: {
+    cover: {
+      mimeType: 'image/*',
+      maxSize: '5 MB',
+      image: {
+        maxWidth: 1600, // only downscales
+        maxHeight: 1600,
+        fit: 'inside',
+        quality: 80
+      }
+    }
+  }
+});
+```
+
+It processes the JPEG, PNG, WebP, AVIF and TIFF uploads: it applies their EXIF orientation, strips their metadata
+(EXIF, GPS) and writes them in the format they are uploaded in. A file that is not an image of a supported format
+fails the upload. `processing: 'background'` processes an image in a job of the queue after its upload answered, and
+`keepOriginal: true` keeps the upload beside the processed file.
 
 ## Documentation
 
+- [Storage reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/storage.md) – the file fields, the image, audio and video processing, the background processing and the originals
 - [Appweaver README](https://github.com/lmatosevic/appweaver#readme) – getting started, configuration, and the overview of every package
 - [Agent skill](https://github.com/lmatosevic/appweaver/blob/main/skill/SKILL.md) – the complete framework reference shipped to every scaffolded project
 
