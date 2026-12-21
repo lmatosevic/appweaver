@@ -1715,15 +1715,21 @@ describe('RealtimeGateway', () => {
         configOverrides.REALTIME_MESSAGE_RATE_LIMIT = 2;
         const connection = new FakeConnection();
         gateway.open(connection);
+        // The limit counts by the second, which the messages must not straddle
+        const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
 
-        for (let i = 0; i < 3; i++) {
-          await send(connection, { type: 'input', id: 'c1', data: 'a' });
+        try {
+          for (let i = 0; i < 3; i++) {
+            await send(connection, { type: 'input', id: 'c1', data: 'a' });
+          }
+
+          expect(connection.messages.at(-1)).toMatchObject({
+            type: 'error',
+            error: { code: 'REALTIME_RATE_LIMITED' }
+          });
+        } finally {
+          now.mockRestore();
         }
-
-        expect(connection.messages.at(-1)).toMatchObject({
-          type: 'error',
-          error: { code: 'REALTIME_RATE_LIMITED' }
-        });
       });
 
       test('fails a call whose client sends beyond its window', async () => {
