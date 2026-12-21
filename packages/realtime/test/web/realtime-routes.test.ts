@@ -365,14 +365,20 @@ describe('realtime routes', () => {
       configOverrides.REALTIME_MESSAGE_RATE_LIMIT = 2;
       app = await startRealtimeServer();
       const socket = await connect();
+      // The limit counts by the second, which the messages must not straddle
+      const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
 
-      for (const id of ['1', '2', '3']) {
-        socket.send({ type: 'ping', id });
+      try {
+        for (const id of ['1', '2', '3']) {
+          socket.send({ type: 'ping', id });
+        }
+
+        expect((await socket.next((m) => m.id === '3')).error.code).toBe(
+          'REALTIME_RATE_LIMITED'
+        );
+      } finally {
+        now.mockRestore();
       }
-
-      expect((await socket.next((m) => m.id === '3')).error.code).toBe(
-        'REALTIME_RATE_LIMITED'
-      );
     });
 
     test('limits the connections of a user', async () => {
