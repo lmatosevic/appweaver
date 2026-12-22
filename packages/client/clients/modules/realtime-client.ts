@@ -241,10 +241,13 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
 };
 
+/** A message as sent on the socket, which takes no bytes of a `SharedArrayBuffer`. */
+type RawMessage = string | Uint8Array<ArrayBuffer>;
+
 type Transport = {
   close(): void;
   send?(message: unknown): void;
-  sendRaw?(data: string | Uint8Array): void;
+  sendRaw?(data: RawMessage): void;
 };
 
 /** The close codes of the server after which the client reconnects at once, with a new ticket. */
@@ -1278,7 +1281,7 @@ class CallStream implements RealtimeCall<unknown, unknown, unknown> {
 
   /** @internal */
   private readonly _outbox: {
-    data: string | Uint8Array;
+    data: RawMessage;
     size: number;
     resolve: () => void;
     reject: (e: Error) => void;
@@ -1293,7 +1296,7 @@ class CallStream implements RealtimeCall<unknown, unknown, unknown> {
   constructor(
     public readonly id: string,
     private readonly _cancel: () => void,
-    private readonly _send?: (data: string | Uint8Array) => void
+    private readonly _send?: (data: RawMessage) => void
   ) {
     this.result = new Promise((resolve, reject) => {
       this._settle = { resolve, reject };
@@ -1525,7 +1528,7 @@ class CallStream implements RealtimeCall<unknown, unknown, unknown> {
 }
 
 /** A binary message of a chunk of an input: the byte `1`, the length of the ID of the call, the ID, the bytes. */
-function inputFrame(id: string, chunk: Uint8Array): Uint8Array {
+function inputFrame(id: string, chunk: Uint8Array): Uint8Array<ArrayBuffer> {
   const idBytes = new TextEncoder().encode(id);
   const frame = new Uint8Array(2 + idBytes.length + chunk.byteLength);
   frame[0] = 1;
