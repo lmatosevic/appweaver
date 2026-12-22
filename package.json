@@ -32,7 +32,6 @@
     "format:check": "prettier --check \"packages/**/*.ts\" \"samples/**/*.ts\"",
     "lint": "node tools/lint.js",
     "lint:fix": "npm run lint -- --fix",
-    "check:circular": "madge --circular packages",
     "check:unused": "knip && knip --config knip.packages.json --production",
     "prerelease": "node tools/check-tokens.js && npm run build -- --sourceMap false",
     "release": "semantic-release --no-ci",
@@ -145,7 +144,6 @@
     "jest": "30.5.2",
     "jest-junit": "17.0.0",
     "knip": "6.45.1",
-    "madge": "8.0.0",
     "prettier": "3.8.4",
     "react-dom": "19.3.1",
     "rimraf": "6.1.4",
@@ -177,9 +175,6 @@
   },
   "overrides": {
     "effect": "3.22.5",
-    "madge": {
-      "typescript": "$typescript"
-    },
     "openapi-typescript": {
       "typescript": "$typescript"
     }
