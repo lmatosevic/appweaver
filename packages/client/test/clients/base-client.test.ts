@@ -574,6 +574,23 @@ describe('base-client', () => {
       await expect(blob.text()).resolves.toBe('{"id":1}');
     });
 
+    test.each([
+      ['an empty body', {}],
+      ['a zero content length', { 'Content-Length': '0' }]
+    ])('throws the error of a failed response with %s', async (_, headers) => {
+      const client = respondWith('', headers, 502);
+      const expected = { status: 502, code: 'REQUEST_FAILED' };
+
+      await expect(
+        client.sendRequestPromise('get', '/api/posts/1', {})
+      ).rejects.toMatchObject(expected);
+      await expect(client.post.find(1)).rejects.toMatchObject(expected);
+      await expect(client.post.export({})).rejects.toMatchObject(expected);
+      await expect(client.files.public('a.png')).rejects.toMatchObject(
+        expected
+      );
+    });
+
     test('throws the error of a failed text response', async () => {
       const client = respondWith(
         '<h1>Bad Gateway</h1>',

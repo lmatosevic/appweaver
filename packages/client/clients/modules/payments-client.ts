@@ -1,10 +1,11 @@
-import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import {
   PAYMENTS_OPERATIONS,
   PAYMENTS_RECORD_TYPES,
   PAYMENTS_TYPES
 } from '../../constants';
+import { RequestOptions } from '../../types/http';
 
 export type PaymentsType = Record<
   (typeof PAYMENTS_TYPES)[number] | keyof typeof PAYMENTS_RECORD_TYPES,

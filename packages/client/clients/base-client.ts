@@ -1,22 +1,9 @@
-import createClient, {
-  Client,
-  FetchResponse,
-  MaybeOptionalInit,
-  Middleware
-} from 'openapi-fetch';
-import {
-  HttpMethod,
-  MediaType,
-  PathsWithMethod
-} from 'openapi-typescript-helpers';
 import {
   BaseClientInterface,
-  ExtendedPaths,
-  InitParam,
   ObservableMethods,
-  ObservableOrPromise,
-  RequestPaths
+  ObservableOrPromise
 } from './base-client-interface';
+import { HttpClient } from './http-client';
 import {
   AccountClient,
   AccountInterface,
@@ -46,6 +33,15 @@ import {
   TwoFactorType
 } from './modules';
 import { ClientError, ClientRouteErrorCode } from '../errors';
+import {
+  FetchResponse,
+  HttpMethod,
+  InitParam,
+  Middleware,
+  Operation,
+  RequestPaths,
+  RouteOptions
+} from '../types/http';
 
 type ClientModules = {
   resources: ResourceClient<any>[];
@@ -73,16 +69,6 @@ export type ClientResult<
 export type ClientResultMethods<T, B extends boolean> = B extends true
   ? ObservableMethods<T>
   : T;
-
-/** Whether a content type is read as text rather than JSON: `text/*` and XML, i.e. `text/html` or `image/svg+xml`. */
-function isTextContent(contentType: string | null): boolean {
-  const type = (contentType ?? '').split(';')[0].trim().toLowerCase();
-  return (
-    type.startsWith('text/') ||
-    type === 'application/xml' ||
-    type.endsWith('+xml')
-  );
-}
 
 /**
  * Function type for dynamically resolving authentication values per request.
@@ -174,7 +160,7 @@ export type ClientConfig = {
   baseUrl: string;
   /** Request timeout in milliseconds. Requests that exceed this duration are aborted. */
   timeout?: number;
-  /** Additional `openapi-fetch` middlewares applied after the built-in timeout and auth middlewares. */
+  /** Additional middlewares applied after the built-in timeout and auth middlewares. */
   middlewares?: Middleware[];
   /** Authentication strategy to attach to every outgoing request. */
   auth?: AuthConfig;
@@ -208,7 +194,7 @@ export function createTraceparent(): string {
 }
 
 /**
- * Type-safe HTTP client built on top of `openapi-fetch`.
+ * Type-safe HTTP client of an Appweaver API.
  *
  * `BaseClient` wires up a base URL, optional request timeout, optional authentication
  * middleware, and any additional custom middlewares into a single reusable client instance.
@@ -225,7 +211,7 @@ export abstract class BaseClient<
   Paths extends {} = { [key: string]: any },
   UseObservable extends boolean = false
 > implements BaseClientInterface<Paths, UseObservable> {
-  private readonly _client: Client<Paths>;
+  private readonly _client: HttpClient<Paths>;
   private readonly _modules: ClientModules = {
     resources: []
   };
@@ -233,7 +219,7 @@ export abstract class BaseClient<
   protected constructor(private readonly _config: ClientConfig) {
     const { baseUrl, timeout, middlewares, auth, fetch, traceparent } = _config;
 
-    this._client = createClient<Paths>({ baseUrl, fetch });
+    this._client = new HttpClient<Paths>({ baseUrl, fetch });
 
     if (timeout) {
       this._client.use({
@@ -323,12 +309,12 @@ export abstract class BaseClient<
   }
 
   /**
-   * Returns the underlying `openapi-fetch` client instance.
+   * Returns the underlying HTTP client.
    *
    * Use this when direct access to the raw client is required to call methods
    * not exposed by `FetchClient` directly.
    */
-  public getClient(): Client<Paths> {
+  public getClient(): HttpClient<Paths> {
     return this._client;
   }
 
@@ -362,22 +348,20 @@ export abstract class BaseClient<
   public sendRequest<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
   ): ObservableOrPromise<
-    NonNullable<
-      FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
-    >,
+    NonNullable<FetchResponse<Operation<Paths, Path, Method>, Init>['data']>,
     UseObservable
   > {
     return this.sendRequestPromise(method, url, ...(params as any)) as any;
   }
 
   /**
-   * Sends an HTTP request and returns the raw `openapi-fetch` response tuple.
+   * Sends an HTTP request and returns the raw response.
    *
    * Returns a `Promise` by default. In `AngularClient` (where `UseObservable = true`)
    * this method is overridden to return an `Observable` instead.
@@ -397,13 +381,13 @@ export abstract class BaseClient<
   public sendRequestRaw<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
   ): ObservableOrPromise<
-    FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>,
+    FetchResponse<Operation<Paths, Path, Method>, Init>,
     UseObservable
   > {
     return this.sendRequestRawPromise(method, url, ...(params as any)) as any;
@@ -429,7 +413,7 @@ export abstract class BaseClient<
    */
   public isRouteError<
     Method extends HttpMethod,
-    Path extends PathsWithMethod<Paths, Method>
+    Path extends RequestPaths<Paths, Method>
   >(
     error: unknown,
     method: Method,
@@ -453,34 +437,32 @@ export abstract class BaseClient<
   public async sendRequestPromise<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
   ): Promise<
-    NonNullable<
-      FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
-    >
+    NonNullable<FetchResponse<Operation<Paths, Path, Method>, Init>['data']>
   > {
-    const { data, error, response } = await this.request(
-      method,
-      url,
-      params[0]
-    );
+    const { data, error, response } = await this._client.request<
+      Method,
+      Path,
+      Init
+    >(method, url, ...params);
 
-    if (error) {
+    if (!response.ok) {
       throw ClientError.fromResponse(error, response, {
         method,
         path: String(url)
       });
     }
 
-    return data;
+    return data!;
   }
 
   /**
-   * Sends an HTTP request and returns the raw `openapi-fetch` response tuple as a Promise.
+   * Sends an HTTP request and returns the raw response as a Promise.
    *
    * This protected helper always returns a `Promise` and is intended to be called
    * by {@link sendRequestRaw} and overrides in subclasses such as `AngularClient`.
@@ -488,15 +470,13 @@ export abstract class BaseClient<
   public sendRequestRawPromise<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
-  ): Promise<
-    FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>
-  > {
-    return this.request(method, url, params[0]) as Promise<any>;
+  ): Promise<FetchResponse<Operation<Paths, Path, Method>, Init>> {
+    return this._client.request(method, url, ...params);
   }
 
   /**
@@ -509,16 +489,14 @@ export abstract class BaseClient<
   protected customRequest<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path
   ): (
     ...params: InitParam<Init>
   ) => ObservableOrPromise<
-    NonNullable<
-      FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
-    >,
+    NonNullable<FetchResponse<Operation<Paths, Path, Method>, Init>['data']>,
     UseObservable
   > {
     return (...params: InitParam<Init>) => {
@@ -698,42 +676,5 @@ export abstract class BaseClient<
     const files = new FilesClient(this as any, filesPath);
     this._modules.files = files;
     return files as any;
-  }
-
-  /**
-   * Sends a request through the `openapi-fetch` client. Without a `parseAs` of its own, the body of a successful
-   * response is read by its content type: as text for `text/*` and XML, as JSON otherwise.
-   */
-  private async request(
-    method: HttpMethod,
-    url: unknown,
-    init: Record<string, unknown> = {}
-  ): Promise<{ response: Response; data?: any; error?: any }> {
-    // The client types a path by its method alone, the request by the responses its path declares
-    const send = (options: Record<string, unknown>) =>
-      this._client.request(method, url as any, options as any) as Promise<{
-        response: Response;
-        data?: any;
-        error?: any;
-      }>;
-
-    if (init['parseAs'] !== undefined) {
-      return send(init);
-    }
-
-    // The body is left unread, since the content type is known only once the response is here
-    const result = await send({ ...init, parseAs: 'stream' });
-    if (!result.response.ok || result.data == null) {
-      return result;
-    }
-
-    const text = await result.response.text();
-    if (isTextContent(result.response.headers.get('Content-Type'))) {
-      return { data: text, response: result.response };
-    }
-    return {
-      data: text ? JSON.parse(text) : undefined,
-      response: result.response
-    };
   }
 }

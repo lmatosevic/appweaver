@@ -1,10 +1,7 @@
-import { FetchOptions } from 'openapi-fetch';
-import { HttpMethod } from 'openapi-typescript-helpers';
-import { BaseClientInterface, InitParam } from '../base-client-interface';
+import { BaseClientInterface } from '../base-client-interface';
 import { FileContentRange, FileDataResponse } from '../responses';
 import { ClientError, ClientProblem } from '../../errors';
-
-export type RequestOptions<T = any> = FetchOptions<T>;
+import { HttpMethod, InitParam } from '../../types/http';
 
 /**
  * The outcome of a raw request, which an error response does not throw: the data of a successful response or the

@@ -1,5 +1,3 @@
-import { FetchResponse, MaybeOptionalInit } from 'openapi-fetch';
-import { HttpMethod, MediaType } from 'openapi-typescript-helpers';
 import { from, Observable } from 'rxjs';
 import {
   BaseClient,
@@ -7,11 +5,6 @@ import {
   ClientResult,
   FetchHandler
 } from './base-client';
-import {
-  ExtendedPaths,
-  InitParam,
-  RequestPaths
-} from './base-client-interface';
 import {
   AccountClient,
   AccountInterface,
@@ -36,6 +29,14 @@ import {
   TwoFactorInterface,
   TwoFactorType
 } from './modules';
+import {
+  FetchResponse,
+  HttpMethod,
+  InitParam,
+  Operation,
+  RequestPaths,
+  RouteOptions
+} from '../types/http';
 
 /** Maps a `Promise`-returning type to a concrete RxJS `Observable`. */
 export type PromiseToObservable<T> =
@@ -60,15 +61,13 @@ export class AngularClient<
   public override sendRequest<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
   ): Observable<
-    NonNullable<
-      FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
-    >
+    NonNullable<FetchResponse<Operation<Paths, Path, Method>, Init>['data']>
   > {
     return from(
       super.sendRequestPromise<Method, Path, Init>(method, url, ...params)
@@ -78,14 +77,12 @@ export class AngularClient<
   public override sendRequestRaw<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
-  ): Observable<
-    FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>
-  > {
+  ): Observable<FetchResponse<Operation<Paths, Path, Method>, Init>> {
     return from(
       super.sendRequestRawPromise<Method, Path, Init>(method, url, ...params)
     );
@@ -94,16 +91,14 @@ export class AngularClient<
   protected override customRequest<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path
   ): (
     ...params: InitParam<Init>
   ) => Observable<
-    NonNullable<
-      FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
-    >
+    NonNullable<FetchResponse<Operation<Paths, Path, Method>, Init>['data']>
   > {
     return (...params: InitParam<Init>) =>
       from(

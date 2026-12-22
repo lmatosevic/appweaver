@@ -673,9 +673,8 @@ A type-safe HTTP client generator and runtime library for consuming Appweaver-co
 - **Code generator** — reads an OpenAPI v3 schema (JSON or YAML, from a file or URL) and emits typed TypeScript
   interfaces and a client class tailored to the API's resources, auth, account, health, and file routes.
 - **Runtime library** — provides `FetchClient` and a set of module clients (`ResourceClient`, `AuthClient`,
-  `AccountClient`, `TwoFactorClient`, `PaymentsClient`, `HealthClient`, `FilesClient`) that wrap `openapi-fetch` with built-in
-  authentication strategies (JWT
-  Bearer, API key, HTTP Basic), timeout handling, and middleware support. `RealtimeClient` is the WebSocket or SSE
+  `AccountClient`, `TwoFactorClient`, `PaymentsClient`, `HealthClient`, `FilesClient`) that send through `HttpClient`,
+  with built-in authentication strategies (JWT Bearer, API key, HTTP Basic), timeout handling, and middleware support. `RealtimeClient` is the WebSocket or SSE
   connection of `@appweaver/realtime`, typed by its channels, resource events and actions.
 
 The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-client) for the full command reference.
@@ -690,11 +689,15 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 | `generators/types/`             | The type generator, see below                                        |
 | `generators/generate-client.ts` | OpenAPI → typed client class                                         |
 | `utils/hoist-util.ts`           | Hoists the schemas a document repeats inline into shared definitions |
+| `clients/http-client.ts`        | `HttpClient`: writes requests, runs middlewares, reads responses       |
+| `types/http.ts`                 | The types of requests and responses, from the generated `paths`       |
 | `clients/fetch-client.ts`       | `FetchClient` base class with auth/middleware                        |
 | `clients/modules/`              | `ResourceClient`, `AuthClient`, `AccountClient`, `RealtimeClient`... |
 | `utils/realtime-util.ts`        | Reads the `x-appweaver-realtime` extension                           |
 | `errors/client-error.ts`        | `ClientError` with the HTTP status, error code and problem details   |
 | `constants.ts`                  | OpenAPI extension keys and operation/type mapping tables             |
+
+The runtime library has no dependencies: it runs on the global `fetch`, `Request`, `Response` and `Headers`.
 
 The types are generated without the TypeScript compiler. `generateTypes` first rewrites the document
 (`normalizeNullTypes`, `hoistSharedTypes`), then converts it with the parts of

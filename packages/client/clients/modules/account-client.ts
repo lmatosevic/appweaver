@@ -1,6 +1,7 @@
-import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { ACCOUNT_OPERATIONS, ACCOUNT_TYPES } from '../../constants';
+import { RequestOptions } from '../../types/http';
 
 export type AccountType = Record<(typeof ACCOUNT_TYPES)[number], unknown>;
 

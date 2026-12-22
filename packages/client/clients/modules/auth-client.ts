@@ -1,6 +1,7 @@
-import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { AUTH_OPERATIONS, AUTH_TYPES } from '../../constants';
+import { RequestOptions } from '../../types/http';
 
 export type AuthType = Record<(typeof AUTH_TYPES)[number], unknown>;
 
