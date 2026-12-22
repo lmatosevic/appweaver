@@ -61,7 +61,7 @@ export class SchemaConverter {
 
   constructor(
     private readonly document: Partial<OpenApiDocument>,
-    private readonly registry?: TypeRegistry
+    private readonly registry: TypeRegistry
   ) {}
 
   /**
@@ -170,7 +170,6 @@ export class SchemaConverter {
     context: SchemaContext
   ): TypeNode {
     const named =
-      this.registry &&
       context.path !== undefined &&
       values.length > 0 &&
       values.every((v) => typeof v === 'string' || typeof v === 'number');
@@ -297,7 +296,7 @@ export class SchemaConverter {
     const missing = required.filter(
       (name) => target.properties?.[name] && !target.required?.includes(name)
     );
-    if (!missing.length || !this.registry) {
+    if (!missing.length) {
       return type;
     }
     this.requiredHelper ??= this.registry.claim(REQUIRED_HELPER);
@@ -309,7 +308,7 @@ export class SchemaConverter {
     const target = this.target($ref);
     const [, kind, key] = pointer($ref);
     if (COMPONENT.test($ref) && kind === 'schemas') {
-      const name = this.registry?.namedTypes.get(key)?.name;
+      const name = this.registry.namedTypes.get(key);
       return name ? reference(name) : componentReference($ref);
     }
 

@@ -58,7 +58,7 @@ const convert = (paths: Paths, comments = false, taken: string[] = []) => {
     Object.values(paths)
   );
   const print = (type: Parameters<typeof printType>[0]) =>
-    printType(type, { comments });
+    printType(type, comments);
 
   return {
     paths: print(routes.convertPaths('paths', paths)),
@@ -149,6 +149,19 @@ describe('route-types', () => {
       expect(declarations).toContain(
         'content: { "application/problem+json": components["schemas"]["Problem"] & { code: Code } }'
       );
+    });
+
+    test('writes the error codes of a response in place, without an enum', () => {
+      const response = problem('A');
+      const [, narrowed] =
+        response.content['application/problem+json'].schema.allOf;
+      narrowed.properties = { code: { enum: ['A', 'B'] } } as never;
+      const { paths, enums } = convert({
+        '/a': { get: { responses: { 400: response } } }
+      });
+
+      expect(paths).toContain('400: ProblemResponse<"A" | "B">;');
+      expect(enums).toEqual([]);
     });
 
     test('writes problem details of another shape with the helper of any body', () => {

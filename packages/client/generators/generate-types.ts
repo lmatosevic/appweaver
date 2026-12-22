@@ -4,20 +4,15 @@ import {
   OpenApiDocument,
   RoutePathConfig
 } from '../types';
-import {
-  derivedResourceTypes,
-  hoistSharedTypes,
-  inlineResponseErrorCodes,
-  normalizeNullTypes,
-  toSchemaObject
-} from '../utils';
+import { hoistSharedTypes, normalizeNullTypes, toSchemaObject } from '../utils';
+import { derivedResourceTypes } from './types/derived-types';
 import { moduleTypes } from './types/module-types';
 import { RouteConverter } from './types/route-types';
 import { SchemaConverter, schemaDocs } from './types/schema-converter';
 import {
   NEVER,
   object,
-  printType,
+  printDeclaration,
   record,
   reference,
   TypeMember,
@@ -53,7 +48,6 @@ export async function generateTypes(
     );
   }
   normalizeNullTypes(document);
-  inlineResponseErrorCodes(document);
   const registry = new TypeRegistry(document, hoistSharedTypes(document));
 
   const { paths = {}, webhooks = {}, components = {} } = document;
@@ -63,9 +57,8 @@ export async function generateTypes(
     ...Object.values(webhooks)
   ]);
   const comments = options.comments !== false;
-  const print = (type: TypeNode) => printType(type, { comments });
   const declare = (name: string, type: TypeNode) =>
-    `export type ${name} = ${print(isEmpty(type) ? record(NEVER) : type)};`;
+    printDeclaration(name, isEmpty(type) ? record(NEVER) : type, comments);
 
   // The enums are declared in the order the types refer to them
   const pathsType = routes.convertPaths('paths', paths);
@@ -94,9 +87,8 @@ export async function generateTypes(
     types,
     ...(helper ? [helper] : []),
     ...routes.declarations(comments),
-    ...[...namedTypes].map(
-      ([name, type]) =>
-        `export type ${name} = ${derived.get(name) ?? print(type)};`
+    ...[...namedTypes].map(([name, type]) =>
+      declare(name, derived.get(name) ?? type)
     ),
     ...moduleTypes(document, registry)
   ].join('\n\n');
@@ -112,23 +104,21 @@ function convertSchemas(
 
   const members = Object.entries(document.components?.schemas ?? {}).map(
     ([key, schema]): TypeMember => {
-      const name = registry.namedTypes.get(key)?.name;
-      if (name && namedTypes.has(name)) {
-        return { name: key, type: reference(name), docs: schemaDocs(schema) };
+      const docs = schemaDocs(schema);
+      const name = registry.namedTypes.get(key);
+      if (!name) {
+        const type = schemas.convert(schema, { path: key });
+        return { name: key, type, docs };
       }
-      const type = schemas.convert(schema, {
-        path: name ?? key,
-        upload: name?.endsWith(FILE_UPLOAD_SUFFIX)
-      });
-      // The type of an enum is declared with its values
-      if (name && !registry.enums.has(name)) {
-        namedTypes.set(name, type);
+      if (!namedTypes.has(name)) {
+        const upload = name.endsWith(FILE_UPLOAD_SUFFIX);
+        const type = schemas.convert(schema, { path: name, upload });
+        // The type of an enum is declared with its values
+        if (!registry.enums.has(name)) {
+          namedTypes.set(name, type);
+        }
       }
-      return {
-        name: key,
-        type: name ? reference(name) : type,
-        docs: schemaDocs(schema)
-      };
+      return { name: key, type: reference(name), docs };
     }
   );
   return { members, namedTypes };

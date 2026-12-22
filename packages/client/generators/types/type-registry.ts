@@ -8,8 +8,9 @@ import {
   REALTIME_MODULE_TYPE,
   TWO_FACTOR_MODULE_TYPE
 } from '../../constants';
-import { OpenApiDocument, OpenApiSchema, OpenApiSchemaNode } from '../../types';
-import { propertyKey } from './type-node';
+import { OpenApiDocument, OpenApiSchema } from '../../types';
+import { capitalize } from '../../utils';
+import { IDENTIFIER, propertyKey } from './type-node';
 
 /** The names the generated types declare or use themselves. */
 const RESERVED_NAMES = [
@@ -37,12 +38,6 @@ const APPWEAVER_KEY = /^def-\d+$/;
 /** The characters a word of a name does not hold, and the first character of the next word. */
 const WORD_BREAK = /[^\w$]+(.)?/g;
 
-/** A schema of the document declared as a type of its own. */
-export interface NamedType {
-  name: string;
-  schema: OpenApiSchemaNode;
-}
-
 /** The names and the values of the members of an enum. */
 export type EnumMembers = [name: string, value: string | number][];
 
@@ -53,10 +48,11 @@ export type EnumMembers = [name: string, value: string | number][];
 export class TypeRegistry {
   /** The members of every enum, by its name. */
   readonly enums = new Map<string, EnumMembers>();
-  /** The schemas with a type of their own, by their key in the document. */
-  readonly namedTypes = new Map<string, NamedType>();
+  /** The names of the schemas with a type of their own, by their key in the document. */
+  readonly namedTypes = new Map<string, string>();
 
   private readonly names = new Set<string>(RESERVED_NAMES);
+  private readonly typeNames = new Set<string>();
 
   /**
    * Names the schemas of an Appweaver API after their title, and the hoisted ones after their key. The schemas of
@@ -66,7 +62,7 @@ export class TypeRegistry {
    * @param {string[]} hoisted - The keys of the hoisted schemas.
    */
   constructor(document: OpenApiDocument, hoisted: string[]) {
-    const byTitle = new Map<string, NamedType>();
+    const byTitle = new Map<string, { name: string; content: string }>();
 
     for (const [key, schema] of Object.entries(
       document.components?.schemas ?? {}
@@ -74,17 +70,17 @@ export class TypeRegistry {
       const title = hoisted.includes(key)
         ? key
         : APPWEAVER_KEY.test(key) && (schema as OpenApiSchema).title;
-      if (!title || !/^[A-Za-z_$][\w$]*$/.test(title)) {
+      if (!title || !IDENTIFIER.test(title)) {
         continue;
       }
 
+      const content = JSON.stringify(schema);
       const declared = byTitle.get(title);
-      const type =
-        declared && JSON.stringify(declared.schema) === JSON.stringify(schema)
-          ? declared
-          : { name: this.claim(title), schema };
-      byTitle.set(title, declared ?? type);
-      this.namedTypes.set(key, type);
+      const name =
+        declared?.content === content ? declared.name : this.claim(title);
+      byTitle.set(title, declared ?? { name, content });
+      this.namedTypes.set(key, name);
+      this.typeNames.add(name);
     }
   }
 
@@ -105,7 +101,7 @@ export class TypeRegistry {
 
   /** Whether a schema has a type of the given name. */
   hasType(name: string): boolean {
-    return [...this.namedTypes.values()].some((type) => type.name === name);
+    return this.typeNames.has(name);
   }
 
   /**
@@ -183,9 +179,7 @@ function enumName(path: string): string {
     .replace(WORD_BREAK, (_, next: string | undefined) =>
       (next ?? '').toUpperCase()
     );
-  return /^\d/.test(name)
-    ? `Value${name}`
-    : name.charAt(0).toUpperCase() + name.slice(1);
+  return /^\d/.test(name) ? `Value${name}` : capitalize(name);
 }
 
 /** The members of an enum, named after its values or the names its schema gives them. */

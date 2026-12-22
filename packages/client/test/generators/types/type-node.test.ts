@@ -8,6 +8,7 @@ import {
   NUMBER,
   object,
   printDocs,
+  printDeclaration,
   printType,
   propertyKey,
   record,
@@ -20,8 +21,7 @@ import {
   UNKNOWN
 } from '../../../generators/types/type-node';
 
-const print = (type: TypeNode, comments = true) =>
-  printType(type, { comments });
+const print = (type: TypeNode, comments = true) => printType(type, comments);
 
 const documented = object([{ name: 'id', type: STRING, docs: ['The id'] }]);
 
@@ -157,5 +157,15 @@ describe('type-node', () => {
         expect(print(inline(text('A')))).toBe('A');
       }
     );
+  });
+
+  describe('printDeclaration', () => {
+    test('declares a type, documented when asked to', () => {
+      expect(printDeclaration('Id', STRING)).toBe('export type Id = string;');
+      expect(printDeclaration('A', documented)).not.toContain('/**');
+      expect(printDeclaration('A', documented, true)).toContain(
+        '/** The id */'
+      );
+    });
   });
 });

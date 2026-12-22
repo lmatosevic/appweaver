@@ -1,6 +1,6 @@
 import { HttpMethod } from 'openapi-typescript-helpers';
 import { FetchClient } from '../clients';
-import { realtimeSpec, toSchemaObject } from '../utils';
+import { capitalize, realtimeSpec, toSchemaObject } from '../utils';
 import {
   OpenApiDocument,
   OpenApiOperation,
@@ -19,6 +19,7 @@ import {
   FRAMEWORKS,
   HEALTH_MODULE_TYPE,
   HEALTH_OPERATIONS,
+  HTTP_METHODS,
   PAYMENTS_MODULE_TYPE,
   PAYMENTS_OPERATION_PATHS,
   PAYMENTS_OPERATIONS,
@@ -276,9 +277,7 @@ export async function generateClient(
   const customQueries: string[] = [];
   for (const { name, expression, query } of clientMethods) {
     // Uppercase the method name if it conflicts with existing class properties
-    const propName = usedMethodNames.has(name)
-      ? name.charAt(0).toUpperCase() + name.slice(1)
-      : name;
+    const propName = usedMethodNames.has(name) ? capitalize(name) : name;
     clientMethodContent += `public ${propName} = ${expression};\n\n`;
     usedMethodNames.add(propName);
     if (query) {
@@ -344,7 +343,7 @@ export function collectSchemaRoutes(
       OpenApiOperation
     ][]) {
       // Pass only for valid HTTP methods
-      if (['servers', 'parameters'].includes(method)) {
+      if (!HTTP_METHODS.includes(method)) {
         continue;
       }
 
@@ -754,21 +753,12 @@ function createOperationName(
     return 'info';
   }
 
-  const capitalize = (str: string): string => {
-    return str.charAt(0).toUpperCase() + str.slice(1);
-  };
-
-  const parts = path.split('/');
-  const camelCasePath = parts
+  const camelCasePath = path
+    .split('/')
     .filter((part) => part.length > 0)
-    .map((part, index) => {
+    .map((part) => {
       if (part.startsWith('{') && part.endsWith('}')) {
-        const nextPart = parts[index + 1];
-        const partSlice = part.slice(1, -1).replace('*', 'Any');
-        if (nextPart && nextPart.length > 0) {
-          return 'By' + capitalize(partSlice);
-        }
-        return 'By' + capitalize(partSlice);
+        return 'By' + capitalize(part.slice(1, -1).replace('*', 'Any'));
       }
       return capitalize(part);
     })
@@ -901,7 +891,7 @@ function toCamelCase(text: string): string {
   const result = text.replace(/[\s\-_]+[a-z0-9]/g, (match) =>
     match.replace(/[\s\-_]+/, '').toUpperCase()
   );
-  return result.charAt(0).toUpperCase() + result.slice(1);
+  return capitalize(result);
 }
 
 /**

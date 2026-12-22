@@ -701,9 +701,9 @@ out, the responses of one media type written with the helpers it declares (`Json
 `ContentResponse`, `EmptyResponse`, renamed with a `_` for a schema of their name) and the error responses two
 operations share declared once (`ErrorResponses1`, ...), the parameters, the bodies and the arguments printed on one
 line for Prettier; the types of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single,
-...>`, `utils/derive-util.ts`); a resource client lists its omitted or its used operations (`{ only: [...] }`),
-whichever is shorter, and the file and time series operations of a model without them are left out by
-`InapplicableOperations` of the runtime.
+...>`, `generators/types/derived-types.ts`); a resource client lists its omitted or its used operations
+(`{ only: [...] }`), whichever is shorter, and the file and time series operations of a model without them are left out
+by `InapplicableOperations` of the runtime.
 
 **Example:**
 

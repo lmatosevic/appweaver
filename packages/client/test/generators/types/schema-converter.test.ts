@@ -39,10 +39,7 @@ const createConverter = () => {
 const convert = (
   schema: OpenApiSchemaNode | undefined,
   context: SchemaContext = { path: 'Test' }
-) =>
-  printType(inline(createConverter().converter.convert(schema, context)), {
-    comments: false
-  });
+) => printType(inline(createConverter().converter.convert(schema, context)));
 
 const pet = { $ref: '#/components/schemas/Pet' };
 const a: OpenApiSchema = {
@@ -193,9 +190,7 @@ describe('schema-converter', () => {
     test('marks the properties an allOf requires of a referred schema', () => {
       const { converter } = createConverter();
       const print = (required: string[]) =>
-        printType(converter.convert({ allOf: [pet], required }, {}), {
-          comments: false
-        });
+        printType(converter.convert({ allOf: [pet], required }, {}));
 
       expect(print(['id', 'other'])).toBe('components["schemas"]["Pet"]');
       expect(converter.helperDeclaration()).toBeUndefined();
@@ -239,9 +234,8 @@ describe('schema-converter', () => {
       const print = (part: object) =>
         printType(
           converter.convertPart(part, (resolved) =>
-            converter.convert(resolved as OpenApiSchema, {})
-          ),
-          { comments: false }
+            converter.convert(resolved, {})
+          )
         );
 
       expect(print(pet)).toBe('components["schemas"]["Pet"]');
@@ -272,9 +266,7 @@ describe('schema-converter', () => {
   describe('componentReference', () => {
     test('reads the component by its decoded path', () => {
       expect(
-        printType(componentReference('#/components/headers/a~1b%20c'), {
-          comments: false
-        })
+        printType(componentReference('#/components/headers/a~1b%20c'))
       ).toBe('components["headers"]["a/b c"]');
     });
   });

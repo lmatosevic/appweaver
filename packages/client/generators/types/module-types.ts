@@ -16,14 +16,19 @@ import {
   TWO_FACTOR_TYPES
 } from '../../constants';
 import { OpenApiDocument, RoutePathConfig } from '../../types';
-import { RealtimeSpec, realtimeSpec, RealtimeStream } from '../../utils';
+import {
+  capitalize,
+  RealtimeSpec,
+  realtimeSpec,
+  RealtimeStream
+} from '../../utils';
 import { SchemaConverter } from './schema-converter';
 import {
   inline,
   literal,
   NEVER,
   object,
-  printType,
+  printDeclaration,
   record,
   reference,
   STRING,
@@ -104,7 +109,7 @@ export function realtimeModuleType(
   spec: RealtimeSpec,
   registry: TypeRegistry
 ): string {
-  const schemas = new SchemaConverter({});
+  const schemas = new SchemaConverter({}, registry);
   const convert = (schema: RealtimeStream['chunk']) =>
     schemas.convert(schema, { closed: true });
   const params = (schema: RealtimeStream['chunk']): TypeMember => ({
@@ -194,15 +199,15 @@ function resourceTypes(
   for (const kind of RESOURCE_TYPES) {
     const suffix = capitalize(kind);
     for (const type of new Set(registry.namedTypes.values())) {
-      const resource = type.name.slice(0, -suffix.length);
+      const resource = type.slice(0, -suffix.length);
       // A type named after the suffixes of another resource (i.e. `PostRelationCreate`) is not of a resource of its own
       if (
         resource &&
-        type.name.endsWith(suffix) &&
+        type.endsWith(suffix) &&
         (!names || names.includes(resource))
       ) {
         const members = resources.get(resource) ?? [];
-        members.push({ name: kind, type: reference(type.name) });
+        members.push({ name: kind, type: reference(type) });
         resources.set(resource, members);
       }
     }
@@ -226,13 +231,9 @@ function identityType(
     document.paths?.[`${config?.routePrefixes?.auth ?? '/auth'}/me`];
   const $ref: string | undefined =
     path?.get?.responses?.['200']?.content?.['application/json']?.schema?.$ref;
-  return $ref && registry.namedTypes.get($ref.split('/').pop()!)?.name;
+  return $ref && registry.namedTypes.get($ref.split('/').pop()!);
 }
 
 function declare(name: string, members: TypeMember[]): string {
-  return `export type ${name} = ${printType(inline(object(members)), { comments: false })};`;
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+  return printDeclaration(name, inline(object(members)));
 }

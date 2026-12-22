@@ -13,8 +13,7 @@ const createRegistry = (
     hoisted
   );
 
-const names = (registry: TypeRegistry) =>
-  [...registry.namedTypes].map(([key, { name }]) => [key, name]);
+const names = (registry: TypeRegistry) => [...registry.namedTypes];
 
 describe('type-registry', () => {
   describe('TypeRegistry', () => {

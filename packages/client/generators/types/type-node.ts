@@ -1,6 +1,5 @@
 /** A generated TypeScript type. */
 export type TypeNode =
-  | { kind: 'text'; text: string }
   | { kind: 'reference'; name: string; args: TypeNode[] }
   | { kind: 'array'; items: TypeNode }
   | { kind: 'tuple'; items: TypeNode[] }
@@ -21,12 +20,6 @@ export interface TypeMember {
   docs?: string[];
 }
 
-/** Options of the printed types. */
-export interface PrintOptions {
-  /** Whether the doc comments are printed. */
-  comments: boolean;
-}
-
 export const STRING = text('string');
 export const NUMBER = text('number');
 export const BOOLEAN = text('boolean');
@@ -34,12 +27,13 @@ export const NULL = text('null');
 export const NEVER = text('never');
 export const UNKNOWN = text('unknown');
 
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+/** A name TypeScript accepts without quotes. */
+export const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const INDENT = '  ';
 
 /** A type written as it is. */
 export function text(value: string): TypeNode {
-  return { kind: 'text', text: value };
+  return reference(value);
 }
 
 /** A reference to a declared type. */
@@ -139,11 +133,20 @@ export function propertyKey(name: string): string {
  * Prints a type.
  *
  * @param {TypeNode} type - The type.
- * @param {PrintOptions} options - Options of the printed type.
+ * @param {boolean} [comments] - Whether the doc comments are printed.
  * @return {string} The TypeScript source of the type.
  */
-export function printType(type: TypeNode, options: PrintOptions): string {
-  return print(type, options, 0, false);
+export function printType(type: TypeNode, comments: boolean = false): string {
+  return print(type, comments, 0, false);
+}
+
+/** Prints the declaration of a type under a name. */
+export function printDeclaration(
+  name: string,
+  type: TypeNode,
+  comments: boolean = false
+): string {
+  return `export type ${name} = ${printType(type, comments)};`;
 }
 
 /**
@@ -169,15 +172,13 @@ export function printDocs(lines: string[], indent: string = ''): string {
 
 function print(
   type: TypeNode,
-  options: PrintOptions,
+  comments: boolean,
   depth: number,
   singleLine: boolean
 ): string {
-  const nested = (node: TypeNode) => print(node, options, depth, singleLine);
+  const nested = (node: TypeNode) => print(node, comments, depth, singleLine);
 
   switch (type.kind) {
-    case 'text':
-      return type.text;
     case 'reference':
       return type.args.length
         ? `${type.name}<${type.args.map(nested).join(', ')}>`
@@ -199,18 +200,18 @@ function print(
     case 'inline':
       return print(
         type.type,
-        options,
+        comments,
         depth,
-        singleLine || !options.comments || !hasDocs(type.type)
+        singleLine || !comments || !hasDocs(type.type)
       );
     case 'object':
-      return printObject(type.members, options, depth, singleLine);
+      return printObject(type.members, comments, depth, singleLine);
   }
 }
 
 function printObject(
   members: TypeMember[],
-  options: PrintOptions,
+  comments: boolean,
   depth: number,
   singleLine: boolean
 ): string {
@@ -219,34 +220,37 @@ function printObject(
   }
   if (singleLine) {
     const content = members.map((member) =>
-      printMember(member, options, depth, true)
+      printMember(member, comments, depth, true)
     );
     return `{ ${content.join(' ')} }`;
   }
   const indent = INDENT.repeat(depth + 1);
   const content = members.map((member) => {
-    const docs = options.comments ? printDocs(member.docs ?? [], indent) : '';
-    return `${docs}${indent}${printMember(member, options, depth + 1, false)}\n`;
+    const docs = comments ? printDocs(member.docs ?? [], indent) : '';
+    return `${docs}${indent}${printMember(member, comments, depth + 1, false)}\n`;
   });
   return `{\n${content.join('')}${INDENT.repeat(depth)}}`;
 }
 
 function printMember(
   member: TypeMember,
-  options: PrintOptions,
+  comments: boolean,
   depth: number,
   singleLine: boolean
 ): string {
   const name = member.index ? `[${member.name}]` : propertyKey(member.name);
-  const type = print(member.type, options, depth, singleLine);
+  const type = print(member.type, comments, depth, singleLine);
   return `${member.readonly ? 'readonly ' : ''}${name}${member.optional ? '?' : ''}: ${type};`;
 }
 
 /** The types left after removing the ones equal to a previous one, their documentation aside. */
 function distinct(types: TypeNode[]): TypeNode[] {
+  if (types.length < 2) {
+    return types;
+  }
   const byText = new Map<string, TypeNode>();
   for (const type of types) {
-    const key = printType(inline(type), { comments: false });
+    const key = printType(inline(type));
     if (!byText.has(key)) {
       byText.set(key, type);
     }
@@ -271,8 +275,6 @@ function isCombined(type: TypeNode): boolean {
 /** Whether a type holds doc comments. */
 function hasDocs(type: TypeNode): boolean {
   switch (type.kind) {
-    case 'text':
-      return false;
     case 'reference':
       return type.args.some(hasDocs);
     case 'array':

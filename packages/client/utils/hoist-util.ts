@@ -1,5 +1,6 @@
 import { OpenApiDocument } from '../types';
 import { SHARED_ENUM_NAMES, SHARED_SCHEMA_SHAPES } from '../constants';
+import { capitalize } from './string-util';
 
 /** A container holding schema nodes, either the properties of an object or the members of a list. */
 type SchemaContainer = Record<string, unknown> | unknown[];
@@ -85,21 +86,26 @@ export function hoistSharedTypes(schema: OpenApiDocument): string[] {
  *
  * @param {Record<string, unknown>} definitions The definitions of the schema.
  * @param {string} name The name of the definition the shape is hoisted into.
- * @param {unknown} shape The shape to hoist, holding its references as definition titles.
+ * @param {SchemaNode} shape The shape to hoist, holding its references as definition titles.
  * @param {Set<string>} takenNames The definition names already in use.
  * @return {boolean} Whether the shape was hoisted.
  */
 function hoistShape(
   definitions: Record<string, unknown>,
   name: string,
-  shape: unknown,
+  shape: SchemaNode,
   takenNames: Set<string>
 ): boolean {
   const titles = definitionTitles(definitions);
   const signature = schemaSignature(shape, titles);
+  const keys = Object.keys(shape);
 
   const groups = collectOccurrences(definitions, (node) =>
-    schemaSignature(structure(node), titles) === signature ? name : undefined
+    // Most nodes lack the keys of the shape, so they are not serialized to tell
+    keys.every((key) => key in node) &&
+    schemaSignature(structure(node), titles) === signature
+      ? name
+      : undefined
   );
 
   const occurrences = groups.get(name);
@@ -314,7 +320,7 @@ function resolveEnumName(
     return undefined;
   }
 
-  return prefix + property.charAt(0).toUpperCase() + property.slice(1);
+  return prefix + capitalize(property);
 }
 
 /**

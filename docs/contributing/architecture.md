@@ -690,8 +690,6 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 | `generators/types/`             | The type generator, see below                                        |
 | `generators/generate-client.ts` | OpenAPI → typed client class                                         |
 | `utils/hoist-util.ts`           | Hoists the schemas a document repeats inline into shared definitions |
-| `utils/derive-util.ts`          | Finds the types of a resource derived from another one               |
-| `utils/problem-util.ts`         | Inlines the error codes of every error response                      |
 | `clients/fetch-client.ts`       | `FetchClient` base class with auth/middleware                        |
 | `clients/modules/`              | `ResourceClient`, `AuthClient`, `AccountClient`, `RealtimeClient`... |
 | `utils/realtime-util.ts`        | Reads the `x-appweaver-realtime` extension                           |
@@ -699,7 +697,7 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 | `constants.ts`                  | OpenAPI extension keys and operation/type mapping tables             |
 
 The types are generated without the TypeScript compiler. `generateTypes` first rewrites the document
-(`normalizeNullTypes`, `inlineResponseErrorCodes`, `hoistSharedTypes`), then converts it with the parts of
+(`normalizeNullTypes`, `hoistSharedTypes`), then converts it with the parts of
 `generators/types/`, which build a tree of `TypeNode`s and print it once, never editing printed text:
 
 - `type-node.ts`: the `TypeNode` model, its constructors (`union` and `intersection` simplify what they are given) and
@@ -709,6 +707,7 @@ The types are generated without the TypeScript compiler. `generateTypes` first r
   title, the enums after the path of their schema, the helpers when first used.
 - `schema-converter.ts`: `SchemaConverter`, a JSON Schema of OpenAPI 3.0 or 3.1 → `TypeNode`, and its doc comments.
 - `route-types.ts`: `RouteConverter`, the paths, the components, the response helpers and the shared error responses.
+- `derived-types.ts`: the types of a resource written as a derivation of another one (`Partial<PostCreate>`).
 - `module-types.ts`: the types of the module clients (`AuthModuleType`, `PostResourceModuleType`, `RealtimeModuleType`).
 
 ---

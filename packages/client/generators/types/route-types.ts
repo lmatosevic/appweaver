@@ -1,3 +1,4 @@
+import { HTTP_METHODS } from '../../constants';
 import {
   OpenApiComponents,
   OpenApiHeader,
@@ -31,20 +32,11 @@ import {
 } from './type-node';
 import { TypeRegistry } from './type-registry';
 
-/** The methods of a path item, in the order they are declared. */
-const HTTP_METHODS = [
-  'get',
-  'put',
-  'post',
-  'delete',
-  'options',
-  'head',
-  'patch',
-  'trace'
-] as const;
-
 /** The kinds of parameters, in the order they are declared. */
 const PARAMETER_KINDS = ['query', 'header', 'path', 'cookie'];
+
+/** The media type of the problem details of an error response. */
+const PROBLEM_MEDIA_TYPE = 'application/problem+json';
 
 /** The status of an error response, whose references are declared once per set the operations share. */
 const ERROR_STATUS = /^(?:[45]\d\d|[45]XX|default)$/;
@@ -73,7 +65,7 @@ const HELPERS = {
     docs: 'An error response, its problem details narrowed to the error codes of the route.',
     parameters: '<Code extends string>',
     content: (problem: string) =>
-      `content: { "application/problem+json": ${problem} & { code: Code } }`
+      `content: { "${PROBLEM_MEDIA_TYPE}": ${problem} & { code: Code } }`
   }
 };
 
@@ -94,10 +86,10 @@ export class RouteConverter {
   private readonly helpers = new Map<keyof typeof HELPERS, string>();
   /** The type of the problem details of the error responses, the first one met. */
   private problemType?: string;
-  /** The sets of error responses, with the number of operations answering each one. */
+  /** The number of operations answering each set of error responses, by the printed type of the set. */
   private readonly errorSets = new Map<
     string,
-    { count: number; name?: string; members: TypeMember[] }
+    { count: number; name?: string }
   >();
   private errorsName?: string;
   private declaredSets = 0;
@@ -120,7 +112,7 @@ export class RouteConverter {
         const members = errorMembers(operations[method]?.responses ?? {});
         if (members.length) {
           const key = setKey(members);
-          const set = this.errorSets.get(key) ?? { count: 0, members };
+          const set = this.errorSets.get(key) ?? { count: 0 };
           set.count++;
           this.errorSets.set(key, set);
         }
@@ -206,12 +198,9 @@ export class RouteConverter {
       const { docs, parameters, content } = HELPERS[helper];
       return `${comments ? printDocs([docs]) : ''}export type ${name}${parameters} = { headers: { [name: string]: unknown }; ${content(this.problemType ?? '')} };`;
     });
-    const errors = [...this.errorSets.values()]
-      .filter(({ name }) => name)
-      .map(
-        ({ name, members }) =>
-          `export type ${name} = ${printType(object(members), { comments: false })};`
-      );
+    const errors = [...this.errorSets]
+      .filter(([, { name }]) => name)
+      .map(([type, { name }]) => `export type ${name} = ${type};`);
     return [...helpers, ...errors];
   }
 
@@ -282,31 +271,28 @@ export class RouteConverter {
     parameters: Referenced<OpenApiParameter>[],
     path: string
   ): TypeMember[] {
-    const kinds = PARAMETER_KINDS.map((kind): TypeMember => {
-      const members = parameters.flatMap((parameter): TypeMember[] => {
-        const resolved = this.schemas.resolve(parameter);
-        return resolved.in === kind
-          ? [
-              {
-                name: resolved.name,
-                type: this.schemas.convertPart(parameter, (part) =>
-                  this.convertParameter(
-                    part,
-                    `${path}/parameters/${kind}/${part.name}`
-                  )
-                ),
-                optional: kind !== 'path' && !resolved.required,
-                docs: annotationDocs(resolved)
-              }
-            ]
-          : [];
-      });
-      return {
-        name: kind,
-        type: object(members),
-        optional: members.every(({ optional }) => optional)
-      };
-    }).filter(({ type }) => type.kind === 'object' && type.members.length);
+    const kinds = PARAMETER_KINDS.flatMap((kind): TypeMember[] => {
+      const members = parameters
+        .filter((parameter) => this.schemas.resolve(parameter).in === kind)
+        .map((parameter): TypeMember => {
+          const resolved = this.schemas.resolve(parameter);
+          return {
+            name: resolved.name,
+            type: this.schemas.convertPart(parameter, (part) =>
+              this.convertParameter(
+                part,
+                `${path}/parameters/${kind}/${part.name}`
+              )
+            ),
+            optional: kind !== 'path' && !resolved.required,
+            docs: annotationDocs(resolved)
+          };
+        });
+      const optional = members.every((member) => member.optional);
+      return members.length
+        ? [{ name: kind, type: object(members), optional }]
+        : [];
+    });
 
     return kinds.length
       ? [{ name: 'parameters', type: inline(object(kinds)) }]
@@ -416,11 +402,11 @@ export class RouteConverter {
     const [problem, narrowed] = type.kind === 'intersection' ? type.types : [];
     const [code] = narrowed?.kind === 'object' ? narrowed.members : [];
     if (
-      mediaType === 'application/problem+json' &&
+      mediaType === PROBLEM_MEDIA_TYPE &&
       code?.name === 'code' &&
       !code.optional
     ) {
-      const problemType = printType(problem, { comments: false });
+      const problemType = printType(problem);
       this.problemType ??= problemType;
       if (problemType === this.problemType) {
         return this.helper('ProblemResponse', code.type);
@@ -448,7 +434,11 @@ export class RouteConverter {
     return Object.entries(content).map(([mediaType, { schema }]) => ({
       name: mediaType,
       type: this.schemas.convert(schema, {
-        path: `${path}/content/${mediaType}`
+        // The error codes of a response are written in place, instead of as an enum per response
+        path:
+          mediaType === PROBLEM_MEDIA_TYPE
+            ? undefined
+            : `${path}/content/${mediaType}`
       })
     }));
   }
@@ -472,5 +462,5 @@ function errorMembers(
 }
 
 function setKey(members: TypeMember[]): string {
-  return printType(object(members), { comments: false });
+  return printType(object(members));
 }

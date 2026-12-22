@@ -231,6 +231,16 @@ describe('generate-client', () => {
       );
     });
 
+    test('reads only the methods of a path as routes', async () => {
+      const schema = createOpenApiSchema();
+      Object.assign(schema.paths!['/api/publish-posts'], {
+        summary: 'Publishing',
+        servers: []
+      });
+
+      expect(await generateClient(schema)).toBe(client);
+    });
+
     test('skips OAuth2 login provider routes', () => {
       expect(client).not.toContain('/auth/login/google');
     });
