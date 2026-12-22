@@ -75,7 +75,9 @@ export function defineDataMaintenanceJobs(): void {
     name: 'oneTimeTokens',
     description: 'Deletes the expired one-time tokens of the database.',
     schedule: '1h',
-    applies: () => tokenStore() !== undefined,
+    // An application without an auth model has no table of the tokens
+    applies: () =>
+      tokenStore() !== undefined && context.resource.models.has('OneTimeToken'),
     run: ({ now, batchSize }) =>
       tokenStore()!.deleteExpiredTokens(now, batchSize)
   });

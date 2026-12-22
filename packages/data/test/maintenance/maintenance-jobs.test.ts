@@ -88,6 +88,7 @@ describe('maintenance-jobs', () => {
       const tokens = { deleteExpiredTokens: jest.fn(async () => 5) };
       define(series, TimeSeries);
       define(tokens, SecurityStore);
+      createModel({ name: 'OneTimeToken' });
 
       expect(jobs.timeseriesRetention.applies!()).toBe(true);
       await expect(jobs.timeseriesRetention.run(context)).resolves.toBe(7);
@@ -95,6 +96,12 @@ describe('maintenance-jobs', () => {
       expect(jobs.oneTimeTokens.applies!()).toBe(true);
       await expect(jobs.oneTimeTokens.run(context)).resolves.toBe(5);
       expect(tokens.deleteExpiredTokens).toHaveBeenCalledWith(now, 2);
+    });
+
+    test('skips the one-time tokens of an application without their model', () => {
+      define({ deleteExpiredTokens: jest.fn() }, SecurityStore);
+
+      expect(jobs.oneTimeTokens.applies!()).toBe(false);
     });
 
     test('removes the records soft deleted before the purgeAfter of their model, in batches', async () => {
