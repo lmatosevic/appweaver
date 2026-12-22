@@ -1,7 +1,8 @@
-import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { FileDataResponse } from '../responses';
 import { FILE_OPERATIONS } from '../../constants';
+import { RequestOptions } from '../../types/http';
 
 export type FilesInterface = {
   [K in keyof typeof FILE_OPERATIONS]: (...args: any[]) => Promise<any>;

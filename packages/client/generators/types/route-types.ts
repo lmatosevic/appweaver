@@ -70,7 +70,7 @@ const HELPERS = {
 };
 
 /**
- * Converts the paths and the components of a document to the types `openapi-fetch` reads, in a compact form:
+ * Converts the paths and the components of a document to the types `types/http.ts` reads, in a compact form:
  *
  * - a path or an operation lists only what it has, without the `query?: never` and `put?: never` of the rest
  * - a response of one media type is written with a helper: `JsonResponse<MovieSingle>`,

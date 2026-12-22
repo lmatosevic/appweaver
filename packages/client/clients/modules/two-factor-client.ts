@@ -1,6 +1,7 @@
-import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { TWO_FACTOR_OPERATIONS, TWO_FACTOR_TYPES } from '../../constants';
+import { RequestOptions } from '../../types/http';
 
 export type TwoFactorType = Record<(typeof TWO_FACTOR_TYPES)[number], unknown>;
 

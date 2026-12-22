@@ -1,4 +1,4 @@
-import { BaseModule, RawResponse, RequestOptions } from './base-module';
+import { BaseModule, RawResponse } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { FileDataResponse } from '../responses';
 import {
@@ -8,6 +8,7 @@ import {
   RESOURCE_TYPES
 } from '../../constants';
 import { BulkItem, BulkResponse, ResourceId } from '../../types';
+import { RequestOptions } from '../../types/http';
 
 /** A file uploaded as a new version of a current file of its field, named by `replace`. */
 export type FileReplace = {

@@ -562,7 +562,7 @@ extending `FetchClient`, without the provider and the hooks.
 type ClientConfig = {
   baseUrl: string; // Base URL prepended to every request path
   timeout?: number; // Request timeout in milliseconds
-  middlewares?: Middleware[]; // Additional openapi-fetch middlewares
+  middlewares?: Middleware[]; // Hooks into every request
   auth?: AuthConfig; // Authentication strategy
   fetch?: FetchHandler; // Custom fetch implementation
   traceparent?: () => string | undefined; // W3C trace context sent with every request and realtime action
@@ -630,21 +630,31 @@ const client = createClient({
 
 ### Custom middlewares
 
-Additional `openapi-fetch` middlewares are applied after the built-in timeout and auth middlewares:
+A `Middleware` hooks into every request, after the built-in timeout and auth middlewares:
 
 ```ts
+import { type Middleware } from '@appweaver/client';
+
+const requestId: Middleware = {
+  onRequest({ request }) {
+    request.headers.set('X-Request-Id', crypto.randomUUID());
+  }
+};
+
 const client = createClient({
   baseUrl: 'https://api.example.com',
-  middlewares: [
-    {
-      async onRequest({ request }) {
-        request.headers.set('X-Request-Id', crypto.randomUUID());
-        return request;
-      }
-    }
-  ]
+  middlewares: [requestId]
 });
 ```
+
+| Hook         | Called                                        | May return                                                              |
+| ------------ | --------------------------------------------- | ----------------------------------------------------------------------- |
+| `onRequest`  | Before the request, in the order of the array | Another `Request`, or a `Response` to answer with, nothing being sent   |
+| `onResponse` | With the `response`, in the reverse order     | Another `Response`                                                      |
+| `onError`    | With the `error` of a request without response | A `Response` to answer with, or another `Error` to throw               |
+
+Every hook also gets the `request`, its `schemaPath` (`/api/posts/{id}`), `params`, `id` and `options`. A hook returning
+nothing changes nothing. The `middleware` option of a request adds middlewares to that request only.
 
 The server takes a valid `X-Request-Id` as the id of the request (`requestId` of the problem details, the logs and the
 audit log) and answers every request with its id in the same header.
@@ -798,9 +808,10 @@ await client.post.deleteFileVersions(1, {
 
 #### Request options
 
-The last argument of every operation takes the options of the request (`RequestOptions`, the options of
-`openapi-fetch`): `headers`, additional `params.query`, a `signal`, [`parseAs`](#response-parsing-parseas), and so on.
-The arguments of the operation win over them, so the `id` of the path and the body cannot be overridden.
+The last argument of every operation takes the options of the request (`RequestOptions`): `headers` (a `null` removes
+one), additional `params.query`, [`parseAs`](#response-parsing-parseas), `middleware`, `baseUrl`, `fetch`,
+`querySerializer`, `pathSerializer`, `bodySerializer`, and the options of `fetch` (`signal`, `credentials`, ...). The
+arguments of the operation win over them, so the `id` of the path and the body cannot be overridden.
 
 ```ts
 const post = await client.post.find(1, {
@@ -1183,10 +1194,16 @@ const user = await client.sendRequest('get', '/api/users/{id}', {
 });
 ```
 
+An array of `params.query` repeats its parameter (`id=1&id=2`), an object is written by its keys (`filter[name]=a`), and
+an undefined or null value is left out. Anything nested deeper throws, unless a `querySerializer` writes it.
+
+A request whose path has a `.` or `..` segment throws before it is sent, from a path parameter or from the name of a file
+of `client.files`: the URL would resolve it to another route.
+
 ### `sendRequestRaw`
 
-Returns the raw `{ data, error, response }` tuple from `openapi-fetch` without throwing. Useful when the caller needs to
-inspect error details or branch on status codes.
+Returns `{ data, error, response }` without throwing for an error response. Useful when the caller needs to inspect error
+details or branch on status codes.
 
 ```ts
 const { data, error, response } = await client.sendRequestRaw(
@@ -1238,8 +1255,9 @@ yourself.
 
 ### `getClient`
 
-Returns the underlying `openapi-fetch` `Client` instance for advanced use cases not covered by the helper methods. Its
-requests parse every response as JSON unless they set `parseAs`.
+Returns the underlying `HttpClient`, which `sendRequestRaw` sends through: `request(method, path, options)`, a method for
+each HTTP method (`GET`, `POST`, ...), and `use` and `eject` to register and remove middlewares. Its requests are typed
+and resolve like the ones of `sendRequestRaw`.
 
 ```ts
 const rawClient = client.getClient();

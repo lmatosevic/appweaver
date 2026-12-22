@@ -1,6 +1,7 @@
-import { BaseModule, RawModuleClient, RequestOptions } from './base-module';
+import { BaseModule, RawModuleClient } from './base-module';
 import { BaseClientInterface } from '../base-client-interface';
 import { HEALTH_OPERATIONS, HEALTH_TYPES } from '../../constants';
+import { RequestOptions } from '../../types/http';
 
 export type HealthType = Record<(typeof HEALTH_TYPES)[number], unknown>;
 

@@ -1,29 +1,11 @@
-import { FetchResponse, MaybeOptionalInit } from 'openapi-fetch';
 import {
+  FetchResponse,
   HttpMethod,
-  MediaType,
-  RequiredKeysOf
-} from 'openapi-typescript-helpers';
-
-export type ExtendedPaths<Paths> = Paths &
-  Record<string, Record<HttpMethod, {}>>;
-
-/**
- * The paths of the routes a request is typed for, by method: the ones `Paths` declares the responses of, every route
- * of the generated `paths`, the module and the resource routes included.
- */
-export type RequestPaths<Paths extends {}, Method extends HttpMethod> = {
-  [Path in keyof Paths]: Paths[Path] extends {
-    [K in Method]: { responses: any };
-  }
-    ? Path
-    : never;
-}[keyof Paths];
-
-export type InitParam<Init> =
-  RequiredKeysOf<Init> extends never
-    ? [(Init & { [key: string]: unknown })?]
-    : [Init & { [key: string]: unknown }];
+  InitParam,
+  Operation,
+  RequestPaths,
+  RouteOptions
+} from '../types/http';
 
 /**
  * Minimal structural subset of an RxJS `Observable`.
@@ -82,20 +64,18 @@ export interface BaseClientInterface<
   sendRequest<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
   ): ObservableOrPromise<
-    NonNullable<
-      FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
-    >,
+    NonNullable<FetchResponse<Operation<Paths, Path, Method>, Init>['data']>,
     UseObservable
   >;
 
   /**
-   * Sends an HTTP request and returns the raw `openapi-fetch` response tuple.
+   * Sends an HTTP request and returns the raw response.
    *
    * Unlike {@link sendRequest}, this method does **not** throw on error responses — callers
    * receive the full `{ data, error, response }` object and are responsible for handling
@@ -112,13 +92,13 @@ export interface BaseClientInterface<
   sendRequestRaw<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
   ): ObservableOrPromise<
-    FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>,
+    FetchResponse<Operation<Paths, Path, Method>, Init>,
     UseObservable
   >;
 
@@ -133,19 +113,17 @@ export interface BaseClientInterface<
   sendRequestPromise<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
   ): Promise<
-    NonNullable<
-      FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>['data']
-    >
+    NonNullable<FetchResponse<Operation<Paths, Path, Method>, Init>['data']>
   >;
 
   /**
-   * Sends an HTTP request and returns the raw `openapi-fetch` response tuple as a Promise.
+   * Sends an HTTP request and returns the raw response as a Promise.
    *
    * This protected helper always returns a `Promise` and is intended to be called
    * by {@link sendRequestRaw} and overrides in subclasses such as `AngularClient`.
@@ -153,12 +131,10 @@ export interface BaseClientInterface<
   sendRequestRawPromise<
     Method extends HttpMethod,
     Path extends RequestPaths<Paths, Method>,
-    Init extends MaybeOptionalInit<ExtendedPaths<Paths>[Path], Method>
+    Init extends RouteOptions<Paths, Path, Method>
   >(
     method: Method,
     url: Path,
     ...params: InitParam<Init>
-  ): Promise<
-    FetchResponse<ExtendedPaths<Paths>[Path][Method], Init, MediaType>
-  >;
+  ): Promise<FetchResponse<Operation<Paths, Path, Method>, Init>>;
 }

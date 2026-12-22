@@ -1,7 +1,7 @@
-import { HttpMethod } from 'openapi-typescript-helpers';
 import { FetchClient } from '../clients';
 import { capitalize, realtimeSpec, toSchemaObject } from '../utils';
 import {
+  HttpMethod,
   OpenApiDocument,
   OpenApiOperation,
   RoutePathConfig,
