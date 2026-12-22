@@ -73,7 +73,7 @@
     "@appweaver/core": "^3.0.0",
     "@appweaver/common": "^3.0.0",
     "prisma": "^7.9.0",
-    "typescript": "^5.9.0",
+    "typescript": "^5.9.0 || ^6.0.0",
     "@appweaver/data": "^3.0.0",
     "@appweaver/skill": "^3.0.0",
     "@appweaver/tooling": "^3.0.0",

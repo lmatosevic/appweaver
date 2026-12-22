@@ -153,7 +153,7 @@
     "tsc-alias": "1.8.17",
     "tsc-watch": "7.2.0",
     "tsx": "4.23.15",
-    "typescript": "5.9.3",
+    "typescript": "6.0.3",
     "typescript-eslint": "8.74.0"
   },
   "scaffoldDependencies": {
@@ -166,7 +166,7 @@
       "@prisma/client": "7.10.1",
       "prisma": "7.10.1",
       "typebox": "1.4.7",
-      "typescript": "5.9.3"
+      "typescript": "6.0.3"
     },
     "tooling": {
       "@types/bun": "1.4.2"
@@ -176,7 +176,13 @@
     }
   },
   "overrides": {
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "madge": {
+      "typescript": "$typescript"
+    },
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   },
   "allowScripts": {
     "@parcel/watcher": false,

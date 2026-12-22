@@ -94,8 +94,8 @@ weaver doctor [--no-database] [--json]
 | `--no-database` | Skip the migration status, which connects to the database | checked |
 | `--json`        | Print the checks as JSON                                  | false   |
 
-`doctor/doctor-checks.ts` holds the checks that read files only (`checkRuntime`, `checkPackages`, `checkEnvFile`,
-`checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
+`doctor/doctor-checks.ts` holds the checks that read files only (`checkRuntime`, `checkPackages`, `checkTsconfig`,
+`checkEnvFile`, `checkGeneratedFiles`, `checkSkill`), `doctor/doctor-command.ts` the ones creating the application (`config`, first,
 since it tells whether `@appweaver/data` is enabled) and reading the database (`migrations`, with `planMigrations`, and
 `sql-migrations`, with `pendingSqlMigrations` of `migrate/sql-migrations.ts`, the dry run of the SQL migrations). A
 check returns `{ name, status: 'pass' | 'warn' | 'fail', message, hint }`; only a `fail` sets the exit code. A new
@@ -662,6 +662,14 @@ npm refuses to move packages requiring each other as peers to a later major vers
 the old one. When every `@appweaver/*` package of the project is upgraded to a later major (`isMajorUpgrade`),
 `upgradePackages` installs them with `--legacy-peer-deps`, then runs a plain `npm install`, which fails on a conflict of
 the new versions.
+
+On TypeScript 6, the upgrade also updates the `tsconfig*.json` files in the root of a project created for an earlier
+version: it removes the deprecated `baseUrl`, which fails the compilation, making the `paths` relative to the file, and
+adds `"types": ["*"]` when no `types` are set, since none is the new default. The upgrade
+is run by the CLI it replaces, so the first one to TypeScript 6 does not update them: `printTsconfigHint` of
+`upgrade/tsconfig-options.ts` tells to run it again when `weaver build` or `weaver start --watch` fails to compile, as
+`checkTsconfig` of `weaver doctor` does. The files are edited by the positions of the TypeScript parser, so their
+comments are kept.
 
 ---
 

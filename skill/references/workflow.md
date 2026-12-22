@@ -77,7 +77,7 @@ weaver openapi --format yaml                           # generate schema in yaml
 weaver config schema               # JSON Schema of appweaver.json from the enabled modules (./appweaver.schema.json)
 weaver config print                # every key with its source (override, env, json, default), the secrets hidden
 NODE_ENV=prod weaver config check  # validate every section, exit 1 listing the invalid keys (run in CI)
-weaver doctor                      # check the packages, .env, config, generated files, migrations and skill
+weaver doctor                      # check the packages, tsconfig, .env, config, generated files, migrations and skill
 ```
 
 The `$schema` of `appweaver.json` points to `./appweaver.schema.json`, which `weaver generate` writes from the config
@@ -114,6 +114,9 @@ and its adapters, TypeBox, TypeScript) to the exact versions the target release 
 packages (except `typebox`, when the project still has the `@sinclair/typebox` it replaces) or downgrades newer ones. An
 upgrade to a later major version needs no `--force`. The libraries of the drivers (BullMQ, Cron, Handlebars, IoRedis,
 Nodemailer, Sharp) come with their `@appweaver/*` driver packages. Run `weaver generate` afterwards when Prisma is upgraded.
+
+Moving a project from TypeScript 5.9 to 6, run `weaver upgrade` twice: the second run, by the new CLI, updates the
+`tsconfig*.json` files (removes `baseUrl`, adds the missing `types`). `weaver doctor` tells whether they are outdated.
 
 ## Managing modules
 

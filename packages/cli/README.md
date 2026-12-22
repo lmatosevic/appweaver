@@ -67,7 +67,7 @@ weaver openapi --format yaml        # export the OpenAPI specification
 weaver config print                 # print every config value with its source, the secrets hidden
 weaver config check                 # validate the config, i.e. NODE_ENV=prod in CI (exit 1 on an error)
 weaver config schema                # write the JSON Schema of appweaver.json from the enabled modules
-weaver doctor                       # check the runtime, the packages, the config, the generated files and the migrations
+weaver doctor                       # check the runtime, the packages, the TypeScript config, the config, the generated files and the migrations
 
 # Modules and upgrades
 weaver module list                  # list the modules of the project

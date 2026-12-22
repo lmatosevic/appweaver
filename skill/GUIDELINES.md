@@ -346,7 +346,7 @@ export async function createAdminUser(): Promise<void> {
 | `weaver module new <name>`    | Create a local module in `src/modules/`                                                                         |
 | `weaver resource new <name>`  | Create the model, service, routes and policy of a resource in `src/resources/<name>/`                           |
 | `weaver config check`         | Validate the config of every module                                                                             |
-| `weaver doctor`               | Check the project (packages, `.env`, config, generated files, migrations, skill) and print what to fix first    |
+| `weaver doctor`               | Check the project (packages, `tsconfig.json`, `.env`, config, generated files, migrations, skill) and print what to fix first    |
 | `weaver openapi`              | Generate OpenAPI specification                                                                                  |
 | `weaver run <task> [args...]` | Run a `createTask` of `src/tasks/` by name or file, then exit (`weaver run` lists them)                         |
 
