@@ -1,6 +1,6 @@
 {
   "name": "@appweaver/ethereum",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "Appweaver - the backend framework for AI-first development (@ethereum)",
   "author": "Luka Matosevic",
   "license": "MIT",

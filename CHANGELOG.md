@@ -1,3 +1,15 @@
+## [3.6.0](https://github.com/lmatosevic/appweaver/compare/v3.5.0...v3.6.0) (2026-12-22)
+
+### Features
+
+* generate the client types without openapi-typescript ([0527ffe](https://github.com/lmatosevic/appweaver/commit/0527ffe4eb4f20cc37b74fe1fdbaa7283352f328))
+* send the client requests without openapi-fetch ([cc85303](https://github.com/lmatosevic/appweaver/commit/cc85303f590f139a48a706dc7d86b40954171601))
+* upgrade to TypeScript 6 ([cf12eb4](https://github.com/lmatosevic/appweaver/commit/cf12eb47f4e98f25b96b5da6a7a1939274036b67))
+
+### Bug Fixes
+
+* remove unused tsconfig baseUrl ([8434397](https://github.com/lmatosevic/appweaver/commit/8434397b1bd4c6f394fa70705c1a1f7c05b3ded3))
+
 ## [3.5.0](https://github.com/lmatosevic/appweaver/compare/v3.4.1...v3.5.0) (2026-12-21)
 
 ### Features
