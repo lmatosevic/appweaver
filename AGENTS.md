@@ -4,10 +4,11 @@
 
 The project is a TypeScript monorepo using `tsc -b` for builds.
 
-- **TypeScript**: TypeScript 5.9 for the monorepo, the published packages and the scaffolded projects, v3 included:
+- **TypeScript**: TypeScript 6.0 for the monorepo, the published packages and the scaffolded projects, v3 included:
   the tools needing the compiler API (typescript-eslint, `openapi-typescript` of the client generator, madge) do not
-  support TypeScript 7. `noImplicitAny` is on (from `strict`): an object built key by key is typed
-  `Record<string, unknown>`, and a symbol a factory sets is a key of `ResourceMarks`.
+  support TypeScript 7. The root `overrides` run `openapi-typescript` and madge on it, whose peer ranges stop at 5.
+  `noImplicitAny` is on (from `strict`): an object built key by key is typed `Record<string, unknown>`, and a symbol a
+  factory sets is a key of `ResourceMarks`.
 - **Initial Setup**: Run `npm install` to install all dependencies.
 - **Building**: Run `npm run build` from the root. This performs:
   - `prebuild`: Removes the `dist` folders of all packages (`clean:packages`).

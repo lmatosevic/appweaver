@@ -39,7 +39,14 @@ describe('scaffoldDependencies', () => {
   });
 
   test('override the versions the monorepo overrides', () => {
-    expect(rootPkg.scaffoldDependencies.overrides).toEqual(rootPkg.overrides);
+    // The nested ones only lift the TypeScript peer range of tools a project does not depend on
+    const versions = Object.entries(rootPkg.overrides).filter(
+      ([, version]) => typeof version === 'string'
+    );
+
+    expect(rootPkg.scaffoldDependencies.overrides).toEqual(
+      Object.fromEntries(versions)
+    );
   });
 
   test('match the versions of the packages and the samples', () => {
