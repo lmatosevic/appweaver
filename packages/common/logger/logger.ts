@@ -107,8 +107,11 @@ const logger = pino(commonConfig, stream);
 // The bindings of a child too, which pino never formats; every child, Fastify's
 // included, inherits this method from the root logger
 const createChild = logger.child;
-logger.child = function (this: Logger, bindings, options) {
-  return createChild.call(this, redactRecord(bindings), options);
+logger.child = function (
+  this: Logger,
+  ...[bindings, options]: Parameters<Logger['child']>
+) {
+  return Reflect.apply(createChild, this, [redactRecord(bindings), options]);
 } as Logger['child'];
 
 const loggers = new Map<string, Logger>();

@@ -19,7 +19,7 @@ describe('file-route', () => {
     app.decorate('authenticate', () => async () => {});
     app.addSchema(ProblemDetailsSchema);
     app.setErrorHandler(errorHandler);
-    app.register(async (instance) => files(instance as any));
+    app.register(async (instance) => files(instance));
     await app.ready();
     return app;
   };

@@ -125,9 +125,7 @@ describe('storage-util', () => {
 
     test('returns null for empty or invalid inputs', () => {
       expect(findReservedStoragePath('keys/private.key', [])).toBeNull();
-      expect(
-        findReservedStoragePath('keys/private.key', undefined as any)
-      ).toBeNull();
+      expect(findReservedStoragePath('keys/private.key', undefined)).toBeNull();
       expect(findReservedStoragePath('', ['keys'])).toBeNull();
       expect(findReservedStoragePath('../keys', ['keys'])).toBeNull();
       expect(findReservedStoragePath('keys/private.key', ['', '.'])).toBeNull();

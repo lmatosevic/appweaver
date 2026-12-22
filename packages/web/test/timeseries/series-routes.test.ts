@@ -29,7 +29,7 @@ async function server(
 ): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, ...requestValidation() });
   app.setSerializerCompiler(
-    referencedSerializer()(undefined as any, undefined as any) as any
+    referencedSerializer()(undefined, undefined) as any
   );
   define({ instance: app }, 'HttpServer', 'override');
   app.decorate('authenticate', () => async () => {});

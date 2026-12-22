@@ -467,7 +467,7 @@ describe('mcp-server', () => {
     test('hides the destructive tools until they are enabled', () => {
       usePosts({ actions: ['find', 'create', 'update', 'delete'] });
       createMcpTool({ name: 'wipe', destructive: true, handler: () => 0 });
-      const names = () => availableTools(user as never).map((t) => t.name);
+      const names = () => availableTools(user).map((t) => t.name);
 
       const hidden = names();
       configOverrides.MCP_DESTRUCTIVE_ENABLED = true;

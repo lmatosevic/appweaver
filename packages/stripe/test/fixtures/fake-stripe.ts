@@ -95,9 +95,7 @@ export class FakeStripe {
   fetch = jest.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     const method = init?.method ?? 'GET';
-    const headers = Object.fromEntries(
-      new Headers(init?.headers as HeadersInit).entries()
-    );
+    const headers = Object.fromEntries(new Headers(init?.headers).entries());
     const body = parseForm(
       method === 'GET'
         ? url.search.slice(1)

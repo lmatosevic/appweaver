@@ -409,7 +409,7 @@ function schemaSignature(value: unknown, titles: Map<string, string>): string {
   }
 
   if (value && typeof value === 'object') {
-    const entries = Object.keys(value as SchemaNode)
+    const entries = Object.keys(value)
       .sort()
       .map((key) => {
         const nested = (value as SchemaNode)[key];
@@ -454,7 +454,7 @@ function stableStringify(value: unknown): string {
   }
 
   if (value && typeof value === 'object') {
-    const entries = Object.keys(value as SchemaNode)
+    const entries = Object.keys(value)
       .sort()
       .map(
         (key) =>
