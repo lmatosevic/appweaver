@@ -1,4 +1,4 @@
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../types';
 import { SHARED_ENUM_NAMES, SHARED_SCHEMA_SHAPES } from '../constants';
 
 /** A container holding schema nodes, either the properties of an object or the members of a list. */
@@ -48,10 +48,10 @@ const ANNOTATION_KEYS = ['description', 'example', 'examples', 'deprecated'];
  *
  * The given schema is mutated in place.
  *
- * @param {OpenAPI3} schema The OpenAPI v3 schema to hoist the shared definitions of.
+ * @param {OpenApiDocument} schema The OpenAPI v3 schema to hoist the shared definitions of.
  * @return {string[]} The names of the hoisted definitions, in the order they were created.
  */
-export function hoistSharedTypes(schema: OpenAPI3): string[] {
+export function hoistSharedTypes(schema: OpenApiDocument): string[] {
   const definitions = schema.components?.schemas as
     | Record<string, unknown>
     | undefined;

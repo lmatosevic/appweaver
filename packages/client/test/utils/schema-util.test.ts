@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../../types';
 import {
   normalizeNullTypes,
   parseSchemaUrl,
@@ -147,7 +147,7 @@ describe('schema-util', () => {
   });
 
   describe('normalizeNullTypes', () => {
-    const document = (schemas: Record<string, unknown>): OpenAPI3 => ({
+    const document = (schemas: Record<string, unknown>): OpenApiDocument => ({
       openapi: '3.0.3',
       info: { title: 'API', version: '1.0.0' },
       paths: {},

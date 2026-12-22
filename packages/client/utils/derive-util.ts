@@ -1,4 +1,4 @@
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../types';
 
 type Schema = {
   title?: string;
@@ -11,24 +11,22 @@ type Schema = {
 const ANNOTATIONS = new Set(['title', 'description', 'example', 'examples']);
 
 /**
- * Rewrites the types of a resource the generated file would otherwise declare in full, whose schema derives from
- * another type of the resource, into the derivation, with the same type safety:
+ * Finds the types of a resource whose schema derives from another type of the resource, declared as the derivation
+ * instead of in full, with the same type safety:
  *
  * - `Replace` and `RelationCreate` equal to `Create` become `Create`
  * - `Update` equal to `Create` with every field optional becomes `Partial<Create>`
  * - `Multiple` equal to `Single` without some relations becomes `Single` or `Omit<Single, ...>`
  * - `ExportRequest` equal to the `filter` and the `sort` of `QueryRequest` becomes `Pick<QueryRequest, ...>`
  *
- * @param {string} content - The generated types, the type of every schema declared under its title.
- * @param {OpenAPI3} schema - The OpenAPI schema the types are generated from.
+ * @param {OpenApiDocument} schema - The OpenAPI schema the types are generated from.
  * @param {string[]} resourceNames - The names of the resources.
- * @return {string} The types, the derived ones rewritten.
+ * @return {Map<string, string>} The derivations, by the name of the type.
  */
-export function deriveResourceTypes(
-  content: string,
-  schema: OpenAPI3,
+export function derivedResourceTypes(
+  schema: OpenApiDocument,
   resourceNames: string[]
-): string {
+): Map<string, string> {
   const byTitle = new Map<string, Schema>();
   for (const definition of Object.values(schema.components?.schemas ?? {})) {
     const title = (definition as Schema).title;
@@ -37,12 +35,12 @@ export function deriveResourceTypes(
     }
   }
 
-  let result = content;
+  const derived = new Map<string, string>();
   for (const name of resourceNames) {
     const get = (suffix: string) => byTitle.get(`${name}${suffix}`);
     const derive = (suffix: string, expression: string | undefined) => {
       if (expression) {
-        result = replaceTypeBody(result, `${name}${suffix}`, expression);
+        derived.set(`${name}${suffix}`, expression);
       }
     };
 
@@ -93,7 +91,7 @@ export function deriveResourceTypes(
       );
     }
   }
-  return result;
+  return derived;
 }
 
 /** The `Multiple` of a resource as the `Single` it equals, or the `Single` without the fields it lacks. */
@@ -163,49 +161,4 @@ function normalize(value: unknown): unknown {
     return Object.fromEntries(entries);
   }
   return value;
-}
-
-/** Replaces the body of an exported type with an expression. */
-function replaceTypeBody(
-  content: string,
-  typeName: string,
-  expression: string
-): string {
-  const declaration = `export type ${typeName} = `;
-  const start = content.indexOf(declaration);
-  if (start < 0) {
-    return content;
-  }
-  const bodyStart = start + declaration.length;
-  const bodyEnd = typeEnd(content, bodyStart);
-  return content.slice(0, bodyStart) + expression + content.slice(bodyEnd);
-}
-
-/** The index after the body of a declared type: its closing bracket, or its `;`. */
-function typeEnd(content: string, start: number): number {
-  let depth = 0;
-  for (let i = start; i < content.length; i++) {
-    const character = content[i];
-    if (character === '"' || character === "'") {
-      i = content.indexOf(character, i + 1);
-      if (i < 0) {
-        return content.length;
-      }
-    } else if (character === '/' && content[i + 1] === '*') {
-      i = content.indexOf('*/', i + 2) + 1;
-      if (i <= 0) {
-        return content.length;
-      }
-    } else if ('{[(<'.includes(character)) {
-      depth++;
-    } else if ('}])>'.includes(character) && content[i - 1] !== '=') {
-      depth--;
-      if (depth === 0 && '{[('.includes(content[start])) {
-        return i + 1;
-      }
-    } else if (character === ';' && depth === 0) {
-      return i;
-    }
-  }
-  return content.length;
 }

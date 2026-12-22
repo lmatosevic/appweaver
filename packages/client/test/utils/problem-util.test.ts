@@ -1,7 +1,4 @@
-import {
-  inlineResponseErrorCodes,
-  nameErrorCodeEnum
-} from '../../utils/problem-util';
+import { inlineResponseErrorCodes } from '../../utils/problem-util';
 
 describe('problem-util', () => {
   describe('inlineResponseErrorCodes', () => {
@@ -90,31 +87,6 @@ describe('problem-util', () => {
       expect(schema.paths['/posts'].get.responses[200]).toEqual({
         content: { 'application/json': { schema: { type: 'object' } } }
       });
-    });
-  });
-
-  describe('nameErrorCodeEnum', () => {
-    test('renames the code enum of the problem details', () => {
-      const content =
-        "export enum ProblemDetailsCode {\n  A = 'A'\n}\nexport type ProblemDetails = { code: ProblemDetailsCode };";
-
-      expect(nameErrorCodeEnum(content)).toBe(
-        "export enum ErrorCode {\n  A = 'A'\n}\nexport type ProblemDetails = { code: ErrorCode };"
-      );
-    });
-
-    test('renames the enum when ErrorCode is mentioned in a comment only', () => {
-      const content =
-        "/** The ErrorCode of the API */\nexport enum ProblemDetailsCode {\n  A = 'A'\n}";
-
-      expect(nameErrorCodeEnum(content)).toContain('export enum ErrorCode {');
-    });
-
-    test('keeps the name when the schema declares an ErrorCode itself', () => {
-      const content =
-        "export enum ProblemDetailsCode {\n  A = 'A'\n}\nexport type ErrorCode = string;";
-
-      expect(nameErrorCodeEnum(content)).toBe(content);
     });
   });
 });

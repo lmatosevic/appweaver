@@ -686,17 +686,30 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 | ------------------------------- | -------------------------------------------------------------------- |
 | `weaver-client.ts`              | CLI entry point                                                      |
 | `commands/generate-command.ts`  | `generate` command — schema I/O and file writing                     |
-| `generators/generate-types.ts`  | OpenAPI → TypeScript type definitions                                |
+| `generators/generate-types.ts`  | OpenAPI → TypeScript type definitions, from the parts of `types/`    |
+| `generators/types/`             | The type generator, see below                                        |
 | `generators/generate-client.ts` | OpenAPI → typed client class                                         |
 | `utils/hoist-util.ts`           | Hoists the schemas a document repeats inline into shared definitions |
-| `utils/paths-util.ts`           | Compacts the generated `paths`, its responses written with helpers   |
-| `utils/enum-util.ts`            | Rewrites the generated enums into constant objects and value unions  |
-| `utils/problem-util.ts`         | Inlines the error codes of every error response, names `ErrorCode`   |
+| `utils/derive-util.ts`          | Finds the types of a resource derived from another one               |
+| `utils/problem-util.ts`         | Inlines the error codes of every error response                      |
 | `clients/fetch-client.ts`       | `FetchClient` base class with auth/middleware                        |
 | `clients/modules/`              | `ResourceClient`, `AuthClient`, `AccountClient`, `RealtimeClient`... |
-| `utils/realtime-util.ts`        | The `RealtimeModuleType` of the `x-appweaver-realtime` extension     |
+| `utils/realtime-util.ts`        | Reads the `x-appweaver-realtime` extension                           |
 | `errors/client-error.ts`        | `ClientError` with the HTTP status, error code and problem details   |
 | `constants.ts`                  | OpenAPI extension keys and operation/type mapping tables             |
+
+The types are generated without the TypeScript compiler. `generateTypes` first rewrites the document
+(`normalizeNullTypes`, `inlineResponseErrorCodes`, `hoistSharedTypes`), then converts it with the parts of
+`generators/types/`, which build a tree of `TypeNode`s and print it once, never editing printed text:
+
+- `type-node.ts`: the `TypeNode` model, its constructors (`union` and `intersection` simplify what they are given) and
+  the printer. The raw output is formatted by Prettier in `generate-command.ts`; `inline` decides what it keeps on one
+  line.
+- `type-registry.ts`: `TypeRegistry` gives every name once, before the types refer to it: the schemas named after their
+  title, the enums after the path of their schema, the helpers when first used.
+- `schema-converter.ts`: `SchemaConverter`, a JSON Schema of OpenAPI 3.0 or 3.1 → `TypeNode`, and its doc comments.
+- `route-types.ts`: `RouteConverter`, the paths, the components, the response helpers and the shared error responses.
+- `module-types.ts`: the types of the module clients (`AuthModuleType`, `PostResourceModuleType`, `RealtimeModuleType`).
 
 ---
 

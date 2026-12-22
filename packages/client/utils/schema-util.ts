@@ -1,6 +1,6 @@
 import fsp from 'node:fs/promises';
 import yaml from 'js-yaml';
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../types';
 
 // A Windows path starting with a drive letter (i.e. `C:\schema.json`) parses
 // as a URL whose protocol is a single letter, no real protocol is one letter.
@@ -69,9 +69,9 @@ export async function readSchemaContent(schemaPath: string): Promise<string> {
  *
  * The given schema is mutated in place.
  *
- * @param {OpenAPI3} schema The OpenAPI v3 schema to rewrite the null schemas of.
+ * @param {OpenApiDocument} schema The OpenAPI v3 schema to rewrite the null schemas of.
  */
-export function normalizeNullTypes(schema: OpenAPI3): void {
+export function normalizeNullTypes(schema: OpenApiDocument): void {
   const visit = (node: unknown): void => {
     if (!node || typeof node !== 'object') {
       return;
@@ -107,10 +107,12 @@ export function normalizeNullTypes(schema: OpenAPI3): void {
  * and falling back to YAML.
  *
  * @param {string} schemaContent The raw schema content, in JSON or YAML format.
- * @return {Promise<OpenAPI3>} The parsed OpenAPI document.
+ * @return {Promise<OpenApiDocument>} The parsed OpenAPI document.
  * @throws {Error} When the content is neither valid JSON nor valid YAML.
  */
-export async function toSchemaObject(schemaContent: string): Promise<OpenAPI3> {
+export async function toSchemaObject(
+  schemaContent: string
+): Promise<OpenApiDocument> {
   try {
     return JSON.parse(schemaContent);
   } catch {
@@ -118,7 +120,7 @@ export async function toSchemaObject(schemaContent: string): Promise<OpenAPI3> {
   }
 
   try {
-    return yaml.load(schemaContent) as OpenAPI3;
+    return yaml.load(schemaContent) as OpenApiDocument;
   } catch {
     throw Error('Unable to parse schema object in JSON or YAML format.');
   }

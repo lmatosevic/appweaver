@@ -1,6 +1,6 @@
+import { transformSync } from '@swc/core';
 import * as rxjs from 'rxjs';
 import { Observable } from 'rxjs';
-import * as ts from 'typescript';
 import { compileFunction } from 'vm';
 import * as clientLibrary from '../../index';
 import * as angularLibrary from '../../angular';
@@ -12,6 +12,14 @@ import {
   createPaymentsOpenApiSchema
 } from '../fixtures/openapi-schema';
 import { createRealtimeOpenApiSchema } from '../fixtures/realtime-spec';
+
+/** Compiles a generated client to a CommonJS module. */
+function toCommonJs(source: string): string {
+  return transformSync(source, {
+    jsc: { parser: { syntax: 'typescript' }, target: 'es2022' },
+    module: { type: 'commonjs' }
+  }).code;
+}
 
 describe('generate-client', () => {
   describe('generateClient', () => {
@@ -395,12 +403,7 @@ describe('generate-client', () => {
           undefined,
           true
         );
-        const { outputText } = ts.transpileModule(generated, {
-          compilerOptions: {
-            module: ts.ModuleKind.CommonJS,
-            target: ts.ScriptTarget.ES2022
-          }
-        });
+        const outputText = toCommonJs(generated);
         const modules: Record<string, unknown> = {
           '@appweaver/client': clientLibrary,
           '@appweaver/client/angular': angularLibrary,
@@ -474,12 +477,7 @@ describe('generate-client', () => {
           undefined,
           true
         );
-        const { outputText } = ts.transpileModule(generated, {
-          compilerOptions: {
-            module: ts.ModuleKind.CommonJS,
-            target: ts.ScriptTarget.ES2022
-          }
-        });
+        const outputText = toCommonJs(generated);
         const modules: Record<string, unknown> = {
           '@appweaver/client': clientLibrary,
           '@appweaver/client/react': reactLibrary

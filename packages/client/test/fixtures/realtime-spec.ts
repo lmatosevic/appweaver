@@ -1,9 +1,10 @@
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../../types';
 import { createOpenApiSchema } from './openapi-schema';
 
 /** The OpenAPI schema of the fixture, with the realtime routes and the `x-appweaver-realtime` extension. */
-export function createRealtimeOpenApiSchema(): OpenAPI3 {
-  const schema = createOpenApiSchema() as OpenAPI3 & Record<string, unknown>;
+export function createRealtimeOpenApiSchema(): OpenApiDocument {
+  const schema = createOpenApiSchema() as OpenApiDocument &
+    Record<string, unknown>;
   const response = {
     200: {
       description: 'OK',
@@ -12,10 +13,10 @@ export function createRealtimeOpenApiSchema(): OpenAPI3 {
   };
   schema.paths!['/api/realtime/ticket'] = {
     post: { responses: response }
-  } as never;
+  };
   schema.paths!['/api/realtime/actions/{name}'] = {
     post: { responses: response }
-  } as never;
+  };
   schema['x-appweaver-realtime'] = {
     routePrefix: '/api/realtime',
     transports: ['sse', 'websocket'],
