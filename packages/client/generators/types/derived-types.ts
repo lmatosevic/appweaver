@@ -1,4 +1,5 @@
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../../types';
+import { literal, reference, TypeNode, union } from './type-node';
 
 type Schema = {
   title?: string;
@@ -11,24 +12,22 @@ type Schema = {
 const ANNOTATIONS = new Set(['title', 'description', 'example', 'examples']);
 
 /**
- * Rewrites the types of a resource the generated file would otherwise declare in full, whose schema derives from
- * another type of the resource, into the derivation, with the same type safety:
+ * Finds the types of a resource whose schema derives from another type of the resource, declared as the derivation
+ * instead of in full, with the same type safety:
  *
  * - `Replace` and `RelationCreate` equal to `Create` become `Create`
  * - `Update` equal to `Create` with every field optional becomes `Partial<Create>`
  * - `Multiple` equal to `Single` without some relations becomes `Single` or `Omit<Single, ...>`
  * - `ExportRequest` equal to the `filter` and the `sort` of `QueryRequest` becomes `Pick<QueryRequest, ...>`
  *
- * @param {string} content - The generated types, the type of every schema declared under its title.
- * @param {OpenAPI3} schema - The OpenAPI schema the types are generated from.
+ * @param {OpenApiDocument} schema - The OpenAPI schema the types are generated from.
  * @param {string[]} resourceNames - The names of the resources.
- * @return {string} The types, the derived ones rewritten.
+ * @return {Map<string, TypeNode>} The derivations, by the name of the type.
  */
-export function deriveResourceTypes(
-  content: string,
-  schema: OpenAPI3,
+export function derivedResourceTypes(
+  schema: OpenApiDocument,
   resourceNames: string[]
-): string {
+): Map<string, TypeNode> {
   const byTitle = new Map<string, Schema>();
   for (const definition of Object.values(schema.components?.schemas ?? {})) {
     const title = (definition as Schema).title;
@@ -37,12 +36,12 @@ export function deriveResourceTypes(
     }
   }
 
-  let result = content;
+  const derived = new Map<string, TypeNode>();
   for (const name of resourceNames) {
     const get = (suffix: string) => byTitle.get(`${name}${suffix}`);
-    const derive = (suffix: string, expression: string | undefined) => {
-      if (expression) {
-        result = replaceTypeBody(result, `${name}${suffix}`, expression);
+    const derive = (suffix: string, type: TypeNode | undefined) => {
+      if (type) {
+        derived.set(`${name}${suffix}`, type);
       }
     };
 
@@ -50,7 +49,7 @@ export function deriveResourceTypes(
     for (const suffix of ['Replace', 'RelationCreate']) {
       const other = get(suffix);
       if (create && other && sameSchema(create, other)) {
-        derive(suffix, `${name}Create`);
+        derive(suffix, reference(`${name}Create`));
       }
     }
 
@@ -64,10 +63,10 @@ export function deriveResourceTypes(
         { ...update, required: undefined }
       )
     ) {
-      derive('Update', `Partial<${name}Create>`);
+      derive('Update', reference('Partial', reference(`${name}Create`)));
     }
 
-    derive('Multiple', subsetExpression(get('Single'), get('Multiple'), name));
+    derive('Multiple', subsetType(get('Single'), get('Multiple'), name));
 
     const query = get('QueryRequest');
     const exportRequest = get('ExportRequest');
@@ -89,27 +88,31 @@ export function deriveResourceTypes(
     ) {
       derive(
         'ExportRequest',
-        `Pick<${name}QueryRequest, ${union(Object.keys(exportRequest.properties))}>`
+        reference(
+          'Pick',
+          reference(`${name}QueryRequest`),
+          keys(exportRequest.properties)
+        )
       );
     }
   }
-  return result;
+  return derived;
 }
 
 /** The `Multiple` of a resource as the `Single` it equals, or the `Single` without the fields it lacks. */
-function subsetExpression(
+function subsetType(
   single: Schema | undefined,
   multiple: Schema | undefined,
   name: string
-): string | undefined {
+): TypeNode | undefined {
   if (!single?.properties || !multiple?.properties) {
     return undefined;
   }
-  const keys = Object.keys(multiple.properties);
+  const kept = multiple.properties;
   const missing = Object.keys(single.properties).filter(
-    (key) => !keys.includes(key)
+    (key) => !(key in kept)
   );
-  const required = (single.required ?? []).filter((key) => keys.includes(key));
+  const required = (single.required ?? []).filter((key) => key in kept);
   if (
     !sameSchema(
       {
@@ -122,9 +125,10 @@ function subsetExpression(
   ) {
     return undefined;
   }
+  const type = reference(`${name}Single`);
   return missing.length
-    ? `Omit<${name}Single, ${union(missing)}>`
-    : `${name}Single`;
+    ? reference('Omit', type, union(missing.map(literal)))
+    : type;
 }
 
 function pick(
@@ -134,8 +138,9 @@ function pick(
   return Object.fromEntries(Object.keys(keys).map((key) => [key, source[key]]));
 }
 
-function union(keys: string[]): string {
-  return keys.map((key) => `'${key}'`).join(' | ');
+/** The union of the names of some properties. */
+function keys(properties: Record<string, unknown>): TypeNode {
+  return union(Object.keys(properties).map(literal));
 }
 
 /** Whether two schemas generate the same type, their annotations aside. */
@@ -163,49 +168,4 @@ function normalize(value: unknown): unknown {
     return Object.fromEntries(entries);
   }
   return value;
-}
-
-/** Replaces the body of an exported type with an expression. */
-function replaceTypeBody(
-  content: string,
-  typeName: string,
-  expression: string
-): string {
-  const declaration = `export type ${typeName} = `;
-  const start = content.indexOf(declaration);
-  if (start < 0) {
-    return content;
-  }
-  const bodyStart = start + declaration.length;
-  const bodyEnd = typeEnd(content, bodyStart);
-  return content.slice(0, bodyStart) + expression + content.slice(bodyEnd);
-}
-
-/** The index after the body of a declared type: its closing bracket, or its `;`. */
-function typeEnd(content: string, start: number): number {
-  let depth = 0;
-  for (let i = start; i < content.length; i++) {
-    const character = content[i];
-    if (character === '"' || character === "'") {
-      i = content.indexOf(character, i + 1);
-      if (i < 0) {
-        return content.length;
-      }
-    } else if (character === '/' && content[i + 1] === '*') {
-      i = content.indexOf('*/', i + 2) + 1;
-      if (i <= 0) {
-        return content.length;
-      }
-    } else if ('{[(<'.includes(character)) {
-      depth++;
-    } else if ('}])>'.includes(character) && content[i - 1] !== '=') {
-      depth--;
-      if (depth === 0 && '{[('.includes(content[start])) {
-        return i + 1;
-      }
-    } else if (character === ';' && depth === 0) {
-      return i;
-    }
-  }
-  return content.length;
 }

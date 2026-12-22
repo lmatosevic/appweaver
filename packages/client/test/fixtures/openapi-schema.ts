@@ -1,11 +1,11 @@
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../../types';
 
 /**
  * A compact OpenAPI v3 schema shaped like the one produced by an Appweaver
  * application (`weaver openapi`). It covers every route group the generators
  * recognize: auth, account, two-factor, health, files, resources and custom routes.
  */
-export function createOpenApiSchema(): OpenAPI3 {
+export function createOpenApiSchema(): OpenApiDocument {
   return JSON.parse(JSON.stringify(SCHEMA));
 }
 
@@ -13,7 +13,7 @@ export function createOpenApiSchema(): OpenAPI3 {
  * The schema of an application with `@appweaver/payments` and its routes: the marked operations of the payments
  * helper, and the read routes of the subscriptions, a resource.
  */
-export function createPaymentsOpenApiSchema(): OpenAPI3 {
+export function createPaymentsOpenApiSchema(): OpenApiDocument {
   const schema: any = createOpenApiSchema();
   const operation = (
     requestDef: string | undefined,

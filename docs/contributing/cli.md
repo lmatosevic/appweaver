@@ -696,13 +696,14 @@ weaver-client generate <schema-path> [options]
 The client and its types are written into the one file of `--output-path`, the one output of the command. A
 `--types-path` naming another file writes the types there instead, the client importing and re-exporting them, and
 `--client-only` needs it (or `--no-types`), since a client alone has no types to refer to in its own file. `paths` holds
-every route, compacted by `compactPaths` (`utils/paths-util.ts`): the members typed `never` left out, the responses of
-one media type written with the helpers it declares (`JsonResponse`, `ProblemResponse`, `ContentResponse`,
-`EmptyResponse`, renamed with a `_` for a schema of their name) and the error responses two operations share declared
-once (`ErrorResponses1`, ...), the parameters, the bodies and the arguments printed on one line for Prettier; the types
-of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single, ...>`, `utils/derive-util.ts`);
-a resource client lists its omitted or its used operations (`{ only: [...] }`), whichever is shorter, and the file and
-time series operations of a model without them are left out by `InapplicableOperations` of the runtime.
+every route, in the compact form of `RouteConverter` (`generators/types/route-types.ts`): the members typed `never` left
+out, the responses of one media type written with the helpers it declares (`JsonResponse`, `ProblemResponse`,
+`ContentResponse`, `EmptyResponse`, renamed with a `_` for a schema of their name) and the error responses two
+operations share declared once (`ErrorResponses1`, ...), the parameters, the bodies and the arguments printed on one
+line for Prettier; the types of a resource equal to another one are derived from it (`Partial<Create>`, `Omit<Single,
+...>`, `generators/types/derived-types.ts`); a resource client lists its omitted or its used operations
+(`{ only: [...] }`), whichever is shorter, and the file and time series operations of a model without them are left out
+by `InapplicableOperations` of the runtime.
 
 **Example:**
 

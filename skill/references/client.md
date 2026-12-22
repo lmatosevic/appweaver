@@ -70,9 +70,11 @@ Reads an OpenAPI v3 schema and generates TypeScript types and a typed client cla
 **Generation process:**
 
 1. Reads and parses the schema (JSON or YAML, local or remote).
-2. Generates TypeScript interfaces via `openapi-typescript`. They keep the descriptions of the schema and JSDoc
-   validation tags (`@minLength`, `@maxLength`, `@minimum`, `@maximum`, `@pattern`, `@format`) as doc comments, so an
-   editor shows what a field or a route expects; `--no-comments` leaves them out for a smaller file.
+2. Generates TypeScript types from an OpenAPI 3.0 or 3.1 schema in one file (a reference to another file fails, so
+   bundle such a schema first). They keep the descriptions of the schema and JSDoc validation tags (`@minLength`,
+   `@maxLength`, `@minimum`, `@maximum`, `@pattern`, `@format`) as doc comments, so an editor shows what a field or a
+   route expects; `--no-comments` leaves them out for a smaller file. A `discriminator` generates the plain union of
+   its schemas.
 3. Deduplicates union types and extracts inline schemas to named exported types, including the ones carrying a
    description (i.e. `PostQuerySort`).
 4. Hoists the schemas the document repeats inline into a shared definition each, so the generated types declare them

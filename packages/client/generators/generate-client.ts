@@ -1,8 +1,12 @@
-import { OpenAPI3, OperationObject } from 'openapi-typescript';
 import { HttpMethod } from 'openapi-typescript-helpers';
 import { FetchClient } from '../clients';
-import { realtimeSpec, toSchemaObject } from '../utils';
-import { RoutePathConfig, RouteType } from '../types';
+import { capitalize, realtimeSpec, toSchemaObject } from '../utils';
+import {
+  OpenApiDocument,
+  OpenApiOperation,
+  RoutePathConfig,
+  RouteType
+} from '../types';
 import {
   ACCOUNT_MODULE_TYPE,
   ACCOUNT_OPERATIONS,
@@ -15,6 +19,7 @@ import {
   FRAMEWORKS,
   HEALTH_MODULE_TYPE,
   HEALTH_OPERATIONS,
+  HTTP_METHODS,
   PAYMENTS_MODULE_TYPE,
   PAYMENTS_OPERATION_PATHS,
   PAYMENTS_OPERATIONS,
@@ -50,7 +55,7 @@ type RouteDetails = {
 /**
  * Generates a client class based on the provided OpenAPI schema and already generated types.
  *
- * @param {string | OpenAPI3} schema - The OpenAPI schema used to generate the client. Can be a string
+ * @param {string | OpenApiDocument} schema - The OpenAPI schema used to generate the client. Can be a string
  * (URL or JSON/YAML) or an object.
  * @param {string} [clientName] - Optional name of the client class name to be generated. (default: derived from OpenAPI
  * title or WeaverClient if title is missing)
@@ -61,7 +66,7 @@ type RouteDetails = {
  * @return {Promise<string>} A Promise that resolves to the generated client class as a string.
  */
 export async function generateClient(
-  schema: string | OpenAPI3,
+  schema: string | OpenApiDocument,
   clientName?: string,
   framework: (typeof FRAMEWORKS)[number] = 'fetch',
   typesPath?: string,
@@ -272,9 +277,7 @@ export async function generateClient(
   const customQueries: string[] = [];
   for (const { name, expression, query } of clientMethods) {
     // Uppercase the method name if it conflicts with existing class properties
-    const propName = usedMethodNames.has(name)
-      ? name.charAt(0).toUpperCase() + name.slice(1)
-      : name;
+    const propName = usedMethodNames.has(name) ? capitalize(name) : name;
     clientMethodContent += `public ${propName} = ${expression};\n\n`;
     usedMethodNames.add(propName);
     if (query) {
@@ -308,10 +311,12 @@ export async function generateClient(
  * payments, health, files), of the resource clients, and the custom routes, which only the generated `customRequest`
  * methods call.
  *
- * @param {OpenAPI3} schemaObject - The OpenAPI schema.
+ * @param {OpenApiDocument} schemaObject - The OpenAPI schema.
  * @return {SchemaRoutes} The routes of the schema by client.
  */
-export function collectSchemaRoutes(schemaObject: OpenAPI3): SchemaRoutes {
+export function collectSchemaRoutes(
+  schemaObject: OpenApiDocument
+): SchemaRoutes {
   const config: RoutePathConfig = schemaObject[CONFIG_FIELD];
   const realtime = realtimeSpec(schemaObject);
 
@@ -335,10 +340,10 @@ export function collectSchemaRoutes(schemaObject: OpenAPI3): SchemaRoutes {
 
     for (const [method, operation] of Object.entries(item) as [
       HttpMethod,
-      OperationObject
+      OpenApiOperation
     ][]) {
       // Pass only for valid HTTP methods
-      if (['servers', 'parameters'].includes(method)) {
+      if (!HTTP_METHODS.includes(method)) {
         continue;
       }
 
@@ -387,12 +392,12 @@ export function collectSchemaRoutes(schemaObject: OpenAPI3): SchemaRoutes {
 /**
  * Lists the operations a resource cannot have: those of the files or the time series its model does not declare.
  *
- * @param {OpenAPI3} schemaObject - The OpenAPI schema.
+ * @param {OpenApiDocument} schemaObject - The OpenAPI schema.
  * @param {string} name - The name of the resource.
  * @return {string[]} The operations.
  */
 function inapplicableOperations(
-  schemaObject: OpenAPI3,
+  schemaObject: OpenApiDocument,
   name: string
 ): string[] {
   const titles = new Set(
@@ -617,12 +622,12 @@ function generateErrorExports(
  * of its definition, so it holds whatever name the generated types give its enum (`ErrorCode` unless the schema
  * declares a type of that name itself).
  *
- * @param {OpenAPI3} schema - The OpenAPI schema of the API.
+ * @param {OpenApiDocument} schema - The OpenAPI schema of the API.
  * @param {string} typePrefix - The prefix of the types imported from a separate module.
  * @return {string | undefined} The type, or undefined when the schema declares no error codes.
  */
 function errorCodeType(
-  schema: OpenAPI3,
+  schema: OpenApiDocument,
   typePrefix: string
 ): string | undefined {
   const [key] =
@@ -641,7 +646,7 @@ function errorCodeType(
  *
  * @param {string} path - The URL path for which route details are determined.
  * @param {HttpMethod} method - The HTTP method associated with the route (e.g., GET, POST).
- * @param {OperationObject} operation - The operation object containing metadata related to the route.
+ * @param {OpenApiOperation} operation - The operation object containing metadata related to the route.
  * @param {RoutePathConfig} config - The schema configuration object containing route prefixes and resource paths.
  * @return {RouteDetails} An object representing the type of route, optionally including the operation name and
  * resource name if applicable.
@@ -649,7 +654,7 @@ function errorCodeType(
 function routeDetails(
   path: string,
   method: HttpMethod,
-  operation: OperationObject,
+  operation: OpenApiOperation,
   config: RoutePathConfig
 ): RouteDetails {
   try {
@@ -748,21 +753,12 @@ function createOperationName(
     return 'info';
   }
 
-  const capitalize = (str: string): string => {
-    return str.charAt(0).toUpperCase() + str.slice(1);
-  };
-
-  const parts = path.split('/');
-  const camelCasePath = parts
+  const camelCasePath = path
+    .split('/')
     .filter((part) => part.length > 0)
-    .map((part, index) => {
+    .map((part) => {
       if (part.startsWith('{') && part.endsWith('}')) {
-        const nextPart = parts[index + 1];
-        const partSlice = part.slice(1, -1).replace('*', 'Any');
-        if (nextPart && nextPart.length > 0) {
-          return 'By' + capitalize(partSlice);
-        }
-        return 'By' + capitalize(partSlice);
+        return 'By' + capitalize(part.slice(1, -1).replace('*', 'Any'));
       }
       return capitalize(part);
     })
@@ -895,7 +891,7 @@ function toCamelCase(text: string): string {
   const result = text.replace(/[\s\-_]+[a-z0-9]/g, (match) =>
     match.replace(/[\s\-_]+/, '').toUpperCase()
   );
-  return result.charAt(0).toUpperCase() + result.slice(1);
+  return capitalize(result);
 }
 
 /**

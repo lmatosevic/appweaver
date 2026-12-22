@@ -267,6 +267,75 @@ describe('generate-types', () => {
       expect(fromString).toBe(commented);
     });
 
+    test('types the files of an upload given in a list alone', async () => {
+      const schema: any = createOpenApiSchema();
+      schema.components.schemas['def-99'] = {
+        title: 'AlbumFileUpload',
+        type: 'object',
+        properties: {
+          images: { type: 'array', items: { type: 'string', format: 'binary' } }
+        }
+      };
+
+      expect(await generateTypes(schema)).toContain('images?: File[];');
+    });
+
+    test('declares a named enum once, with its values', async () => {
+      const schema: any = createOpenApiSchema();
+      schema.components.schemas['def-98'] = { title: 'Mood', enum: ['happy'] };
+
+      const generated = await generateTypes(schema);
+
+      expect(generated).toContain('export const Mood = {');
+      expect(generated).toContain('"def-98": Mood;');
+      expect(generated.match(/export type Mood =/g)).toHaveLength(1);
+    });
+
+    test('types a document of another API', async () => {
+      const generated = await generateTypes({
+        openapi: '3.1.0',
+        info: { title: 'Pets', version: '1' },
+        paths: { '/pets': { get: { operationId: 'listPets' } } },
+        webhooks: { adopted: { post: {} } },
+        components: {
+          schemas: {
+            Pet: { type: 'object', properties: { id: { type: 'string' } } },
+            Cat: {
+              allOf: [{ $ref: '#/components/schemas/Pet' }],
+              required: ['id']
+            }
+          }
+        }
+      });
+
+      expect(generated).toContain('get: operations["listPets"];');
+      expect(generated).toContain('export type webhooks = {');
+      expect(generated).toContain(
+        'Cat: WithRequired<components["schemas"]["Pet"], "id">;'
+      );
+      expect(generated).toContain('type WithRequired<T, K extends keyof T>');
+      expect(generated).toContain('export type operations = {');
+    });
+
+    test('types a document without paths and components', async () => {
+      const generated = await generateTypes({
+        openapi: '3.0.3',
+        info: { title: 'Empty', version: '1' }
+      });
+
+      for (const name of ['paths', 'webhooks', 'components', 'operations']) {
+        expect(generated).toContain(
+          `export type ${name} = Record<string, never>;`
+        );
+      }
+    });
+
+    test('fails on a document of another version', async () => {
+      await expect(generateTypes('{ "swagger": "2.0" }')).rejects.toThrow(
+        'Unsupported schema version, expected an OpenAPI 3 schema.'
+      );
+    });
+
     test('declares the enum objects when generating a declaration file', async () => {
       const declarations = await generateTypes(createOpenApiSchema(), {
         declaration: true

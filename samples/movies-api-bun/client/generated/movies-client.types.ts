@@ -968,19 +968,12 @@ export type paths = {
     post: {
       responses: {
         /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            'application/json': {
-              /** @description The ticket, used once */
-              ticket: string;
-              /** @description The milliseconds the ticket is valid for */
-              expiresIn: number;
-            };
-          };
-        };
+        200: JsonResponse<{
+          /** @description The ticket, used once */
+          ticket: string;
+          /** @description The milliseconds the ticket is valid for */
+          expiresIn: number;
+        }>;
       } & ErrorResponses1;
     };
   };
@@ -1463,6 +1456,8 @@ export type components = {
     FileForbiddenError: ProblemResponse<'FILE_FORBIDDEN'>;
     /** @description Not Found */
     FileNotFoundError: ProblemResponse<'FILE_NOT_FOUND'>;
+    /** @description Conflict */
+    FileNotReadyError: ProblemResponse<'FILE_NOT_READY'>;
     /** @description Internal Server Error */
     InternalServerError_4718b1: ProblemResponse<
       'FILE_STORAGE_ERROR' | 'INTERNAL_ERROR'
@@ -1559,9 +1554,14 @@ export type components = {
     FileTooLargeError: ProblemResponse<'FILE_TOO_LARGE'>;
     /** @description Unsupported Media Type */
     FileUnsupportedTypeError: ProblemResponse<'FILE_UNSUPPORTED_TYPE'>;
+    /** @description Unprocessable Entity */
+    FileProcessingFailedError: ProblemResponse<'FILE_PROCESSING_FAILED'>;
     /** @description Internal Server Error */
-    InternalServerError_edb62e: ProblemResponse<
-      'DATABASE_OPERATION_FAILED' | 'FILE_STORAGE_ERROR' | 'INTERNAL_ERROR'
+    InternalServerError_72ebd7: ProblemResponse<
+      | 'DATABASE_OPERATION_FAILED'
+      | 'FILE_PROCESSOR_ERROR'
+      | 'FILE_STORAGE_ERROR'
+      | 'INTERNAL_ERROR'
     >;
     /** @description Bad Request */
     BadRequestError_173c31: ProblemResponse<
@@ -1573,6 +1573,10 @@ export type components = {
     /** @description Not Found */
     NotFoundError_b735b0: ProblemResponse<
       'FILE_NOT_FOUND' | 'RESOURCE_NOT_FOUND'
+    >;
+    /** @description Internal Server Error */
+    InternalServerError_edb62e: ProblemResponse<
+      'DATABASE_OPERATION_FAILED' | 'FILE_STORAGE_ERROR' | 'INTERNAL_ERROR'
     >;
     /** @description Bad Request */
     BadRequestError_7de44f: ProblemResponse<
@@ -1622,7 +1626,6 @@ export type components = {
   headers: never;
   pathItems: never;
 };
-export type $defs = Record<string, never>;
 export const AuthenticationResponseTwoFactorMethods = {
   Email: 'Email',
   Sms: 'Sms',
@@ -1740,6 +1743,9 @@ export const ErrorCode = {
   FileVersionNotFound: 'FILE_VERSION_NOT_FOUND',
   FileVersioningDisabled: 'FILE_VERSIONING_DISABLED',
   FileReplaceTargetInvalid: 'FILE_REPLACE_TARGET_INVALID',
+  FileProcessingFailed: 'FILE_PROCESSING_FAILED',
+  FileProcessorError: 'FILE_PROCESSOR_ERROR',
+  FileNotReady: 'FILE_NOT_READY',
   ExportFailed: 'EXPORT_FAILED',
   QueueClosed: 'QUEUE_CLOSED',
   QueueUnavailable: 'QUEUE_UNAVAILABLE',
@@ -1919,8 +1925,6 @@ export type ProblemResponse<Code extends string> = {
   content: { 'application/problem+json': ProblemDetails & { code: Code } };
 };
 
-/** The error responses the operations share, by status. */
-
 export type ErrorResponses1 = {
   400: components['responses']['BadRequestError_a06dd6'];
   401: components['responses']['UnauthorizedError_e72428'];
@@ -1935,6 +1939,7 @@ export type ErrorResponses2 = {
   401: components['responses']['UnauthorizedError_8aeeba'];
   403: components['responses']['FileForbiddenError'];
   404: components['responses']['FileNotFoundError'];
+  409: components['responses']['FileNotReadyError'];
   429: components['responses']['RateLimitedError'];
   500: components['responses']['InternalServerError_4718b1'];
   503: components['responses']['RequestTimeoutError'];
@@ -2020,8 +2025,9 @@ export type ErrorResponses11 = {
   404: components['responses']['ResourceNotFoundError'];
   413: components['responses']['FileTooLargeError'];
   415: components['responses']['FileUnsupportedTypeError'];
+  422: components['responses']['FileProcessingFailedError'];
   429: components['responses']['RateLimitedError'];
-  500: components['responses']['InternalServerError_edb62e'];
+  500: components['responses']['InternalServerError_72ebd7'];
   503: components['responses']['ServiceUnavailableError_6fa90e'];
 };
 
@@ -2141,7 +2147,6 @@ export type AuthenticationResponse = {
   twoFactorEnroll?: boolean;
   /**
    * @format date-time
-   *
    * @description The end of the grace period of a user 2FA is forced for, who has no 2FA method yet and signs in fully until then
    */
   enrollBy?: string;
@@ -2206,17 +2211,17 @@ export type CreditCreate = {
   role?: CreditRole;
   /**
    * @maxLength 150
-   * @example Louise Banks */
-  character?: string | null;
-  /**
-   * @minimum 0
+   * @example Louise Banks
    */
+  character?: string | null;
+  /** @minimum 0 */
   billingOrder?: number;
   movie:
     | {
         /**
          * @maxLength 36
-         * @example a1b2c3d4 */
+         * @example a1b2c3d4
+         */
         id: string;
       }
     | string;
@@ -2224,7 +2229,8 @@ export type CreditCreate = {
     | {
         /**
          * @minimum 1
-         * @example 1 */
+         * @example 1
+         */
         id: number;
       }
     | number;
@@ -2282,12 +2288,14 @@ export type CreditQueryRequest = {
   sort?: string | CreditQuerySort;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   page?: number;
   /**
    * @minimum 0
    * @maximum 2000
-   * @example 50 */
+   * @example 50
+   */
   size?: number;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
@@ -2336,32 +2344,31 @@ export type CreditReplace = CreditCreate;
 export type CreditSingle = {
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   id: number;
   role: CreditRole;
   /**
    * @maxLength 150
-   * @example Louise Banks */
-  character?: string | null;
-  /**
-   * @minimum 0
+   * @example Louise Banks
    */
+  character?: string | null;
+  /** @minimum 0 */
   billingOrder: number;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   createdById?: number | null;
   movie?: MovieSingle;
   person?: PersonSingle;
@@ -2411,6 +2418,10 @@ export type FileQueryFilter = {
   version?: QueryFilterValue;
   /** @description Filter by the supersededAt field */
   supersededAt?: QueryFilterValue;
+  /** @description Filter by the processingStatus field */
+  processingStatus?: QueryFilterValue;
+  /** @description Filter by the processingError field */
+  processingError?: QueryFilterValue;
 };
 
 export type FileQuerySort = {
@@ -2440,67 +2451,79 @@ export type FileQuerySort = {
   version?: SortDirection;
   /** @example desc */
   supersededAt?: SortDirection;
+  /** @example desc */
+  processingStatus?: SortDirection;
+  /** @example desc */
+  processingError?: SortDirection;
 };
 
 export type FileSingle = {
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   id: number;
   /**
    * @maxLength 1023
-   * @example image_123.png */
+   * @example image_123.png
+   */
   name: string;
   /**
    * @maxLength 255
-   * @example image.png */
-  originalName: string;
-  /**
-   * @maxLength 127
+   * @example image.png
    */
+  originalName: string;
+  /** @maxLength 127 */
   mimeType: string;
   /**
    * @minimum 0
-   * @example 1024 */
+   * @example 1024
+   */
   sizeBytes: number;
   /**
    * @maxLength 127
-   * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 */
+   * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+   */
   checksum: string;
-  /**
-   * @maxLength 511
-   */
+  /** @maxLength 511 */
   title?: string | null;
-  /**
-   * @maxLength 4095
-   */
+  /** @maxLength 4095 */
   description?: string | null;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   version: number;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   supersededAt?: string | null;
+  /** @enum {string|null} */
+  processingStatus?: 'pending' | 'processing' | 'ready' | 'failed' | null;
+  /** @maxLength 1023 */
+  processingError?: string | null;
   url: string;
+  originalUrl?: string | null;
+  /** @example image/png */
+  originalMimeType?: string | null;
+  /** @example 4096 */
+  originalSizeBytes?: number | null;
+  originalChecksum?: string | null;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   createdById?: number | null;
 };
 
@@ -2508,11 +2531,13 @@ export type GenreCreate = {
   /**
    * @minLength 2
    * @maxLength 50
-   * @example Science Fiction */
+   * @example Science Fiction
+   */
   name: string;
   /**
    * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
-   * @example science-fiction */
+   * @example science-fiction
+   */
   slug: string;
 };
 
@@ -2560,12 +2585,14 @@ export type GenreQueryRequest = {
   sort?: string | GenreQuerySort;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   page?: number;
   /**
    * @minimum 0
    * @maximum 2000
-   * @example 50 */
+   * @example 50
+   */
   size?: number;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
@@ -2616,36 +2643,36 @@ export type GenreReplace = GenreCreate;
 export type GenreSingle = {
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   id: number;
   /**
    * @minLength 2
    * @maxLength 50
-   * @example Science Fiction */
+   * @example Science Fiction
+   */
   name: string;
   /**
    * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
-   * @example science-fiction */
+   * @example science-fiction
+   */
   slug: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
-  createdById?: number | null;
-  /**
-   * @minimum 0
+   * @example 1
    */
+  createdById?: number | null;
+  /** @minimum 0 */
   moviesCount?: number;
 };
 
@@ -2655,7 +2682,6 @@ export type HealthCheckResponse = {
   status: HealthCheckStatus;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   timestamp: string;
@@ -2686,13 +2712,9 @@ export type InfoResponse = {
 export type LinkedWallet = {
   /** @example 0x52908400098527886e0f7030069857d2e4169ee7 */
   address: string;
-  /**
-   * @format date-time
-   */
+  /** @format date-time */
   linkedAt: string;
-  /**
-   * @format date-time
-   */
+  /** @format date-time */
   lastLoginAt: string;
   /**
    * @description The chain of a smart contract wallet, which signs in on that chain only
@@ -2729,21 +2751,18 @@ export type MovieAggregateRequest = {
   dateField?: MovieAggregateRequestDateField;
   /**
    * @format date-time
-   *
    * @description The start of the range, inclusive
    * @example 2026-03-24T16:35:09.521Z
    */
   from?: string;
   /**
    * @format date-time
-   *
    * @description The end of the range, exclusive
    * @example 2026-03-24T16:35:09.521Z
    */
   to?: string;
   /**
    * @pattern ^[1-9][0-9]*(s|m|h|d|w|mo|y)$
-   *
    * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
    * @example 1d
    */
@@ -2763,7 +2782,6 @@ export type MovieAggregateResponse = {
   items: {
     /**
      * @format date-time
-     *
      * @example 2026-03-24T16:35:09.521Z
      */
     date: string;
@@ -2797,55 +2815,58 @@ export type MovieCreate = {
   /**
    * @minLength 1
    * @maxLength 200
-   * @example Arrival */
+   * @example Arrival
+   */
   title: string;
   /**
    * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
-   * @example arrival-2016 */
-  slug: string;
-  /**
-   * @maxLength 200
+   * @example arrival-2016
    */
+  slug: string;
+  /** @maxLength 200 */
   originalTitle?: string | null;
   /**
    * @maxLength 300
-   * @example Why are they here? */
-  tagline?: string | null;
-  /**
-   * @maxLength 5000
+   * @example Why are they here?
    */
+  tagline?: string | null;
+  /** @maxLength 5000 */
   overview?: string | null;
   status?: MovieStatus;
   /**
    * @format date-time
-   *
    * @example 2016-11-11T00:00:00.000Z
    */
   releaseDate?: string | null;
   /**
    * @minimum 1
    * @maximum 1000
-   * @example 116 */
+   * @example 116
+   */
   runtimeMinutes?: number | null;
   /**
    * @pattern ^[a-z]{2}$
-   * @example en */
+   * @example en
+   */
   language?: string;
   /**
    * @minimum 0
-   * @example 47000000 */
+   * @example 47000000
+   */
   budgetUsd?: number | null;
   /**
    * @minimum 0
-   * @example 203400000 */
+   * @example 203400000
+   */
   revenueUsd?: number | null;
-  keywords?: unknown | null;
+  keywords?: unknown;
   genres?:
     | (
         | {
             /**
              * @minimum 1
-             * @example 1 */
+             * @example 1
+             */
             id: number;
           }
         | GenreRelationCreate
@@ -2868,9 +2889,7 @@ export type MovieFiles = {
 };
 
 export type MovieFileUpload = {
-  /**
-   * @format binary
-   */
+  /** @format binary */
   poster?: File;
   stills?: File[];
 };
@@ -2975,12 +2994,14 @@ export type MovieQueryRequest = {
   sort?: string | MovieQuerySort;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   page?: number;
   /**
    * @minimum 0
    * @maximum 2000
-   * @example 50 */
+   * @example 50
+   */
   size?: number;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
@@ -3072,66 +3093,65 @@ export type MovieReplace = MovieCreate;
 export type MovieSingle = {
   /**
    * @maxLength 36
-   * @example a1b2c3d4 */
+   * @example a1b2c3d4
+   */
   id: string;
   /**
    * @minLength 1
    * @maxLength 200
-   * @example Arrival */
+   * @example Arrival
+   */
   title: string;
   /**
    * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
-   * @example arrival-2016 */
-  slug: string;
-  /**
-   * @maxLength 200
+   * @example arrival-2016
    */
+  slug: string;
+  /** @maxLength 200 */
   originalTitle?: string | null;
   /**
    * @maxLength 300
-   * @example Why are they here? */
-  tagline?: string | null;
-  /**
-   * @maxLength 5000
+   * @example Why are they here?
    */
+  tagline?: string | null;
+  /** @maxLength 5000 */
   overview?: string | null;
   status: MovieStatus;
   /**
    * @format date-time
-   *
    * @example 2016-11-11T00:00:00.000Z
    */
   releaseDate?: string | null;
   /**
    * @minimum 1
    * @maximum 1000
-   * @example 116 */
+   * @example 116
+   */
   runtimeMinutes?: number | null;
   /**
    * @pattern ^[a-z]{2}$
-   * @example en */
+   * @example en
+   */
   language: string;
   /**
    * @minimum 0
-   * @example 47000000 */
+   * @example 47000000
+   */
   budgetUsd?: number | null;
   /**
    * @minimum 0
-   * @example 203400000 */
+   * @example 203400000
+   */
   revenueUsd?: number | null;
-  keywords?: unknown | null;
+  keywords?: unknown;
   /**
    * @minimum 0
    * @maximum 10
    */
   rating: number;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   ratingCount: number;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   trendingScore: number;
   /** @example 2016 */
   year?: number | null;
@@ -3139,35 +3159,28 @@ export type MovieSingle = {
   runtime?: string | null;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   createdById?: number | null;
   genres?: GenreSingle[];
   credits?: CreditSingle[];
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   creditsCount?: number;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   reviewsCount?: number;
   poster?: FileSingle | null;
   stills?: FileSingle[];
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   stillsCount?: number;
 };
 
@@ -3204,11 +3217,10 @@ export type PermissionQueryFilter = {
 export type PermissionSingle = {
   /**
    * @minimum 1
-   * @example 1 */
-  id: number;
-  /**
-   * @maxLength 255
+   * @example 1
    */
+  id: number;
+  /** @maxLength 255 */
   name: string;
 };
 
@@ -3216,32 +3228,31 @@ export type PersonCreate = {
   /**
    * @minLength 1
    * @maxLength 150
-   * @example Denis Villeneuve */
+   * @example Denis Villeneuve
+   */
   name: string;
   /**
    * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
-   * @example denis-villeneuve */
+   * @example denis-villeneuve
+   */
   slug: string;
   knownFor?: PersonKnownFor;
   /**
    * @format date-time
-   *
    * @example 1967-10-03T00:00:00.000Z
    */
   birthDate?: string | null;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   deathDate?: string | null;
   /**
    * @maxLength 150
-   * @example Gentilly, Quebec, Canada */
-  birthPlace?: string | null;
-  /**
-   * @maxLength 10000
+   * @example Gentilly, Quebec, Canada
    */
+  birthPlace?: string | null;
+  /** @maxLength 10000 */
   biography?: string | null;
 };
 
@@ -3257,9 +3268,7 @@ export type PersonFiles = {
 };
 
 export type PersonFileUpload = {
-  /**
-   * @format binary
-   */
+  /** @format binary */
   photo?: File;
 };
 
@@ -3323,12 +3332,14 @@ export type PersonQueryRequest = {
   sort?: string | PersonQuerySort;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   page?: number;
   /**
    * @minimum 0
    * @maximum 2000
-   * @example 50 */
+   * @example 50
+   */
   size?: number;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
@@ -3388,59 +3399,56 @@ export type PersonReplace = PersonCreate;
 export type PersonSingle = {
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   id: number;
   /**
    * @minLength 1
    * @maxLength 150
-   * @example Denis Villeneuve */
+   * @example Denis Villeneuve
+   */
   name: string;
   /**
    * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
-   * @example denis-villeneuve */
+   * @example denis-villeneuve
+   */
   slug: string;
   knownFor: PersonKnownFor;
   /**
    * @format date-time
-   *
    * @example 1967-10-03T00:00:00.000Z
    */
   birthDate?: string | null;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   deathDate?: string | null;
   /**
    * @maxLength 150
-   * @example Gentilly, Quebec, Canada */
-  birthPlace?: string | null;
-  /**
-   * @maxLength 10000
+   * @example Gentilly, Quebec, Canada
    */
+  birthPlace?: string | null;
+  /** @maxLength 10000 */
   biography?: string | null;
   age?: number | null;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   createdById?: number | null;
   credits?: CreditSingle[];
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   creditsCount?: number;
   photo?: FileSingle | null;
 };
@@ -3536,21 +3544,18 @@ export type ReviewAggregateRequest = {
   dateField?: ReviewAggregateRequestDateField;
   /**
    * @format date-time
-   *
    * @description The start of the range, inclusive
    * @example 2026-03-24T16:35:09.521Z
    */
   from?: string;
   /**
    * @format date-time
-   *
    * @description The end of the range, exclusive
    * @example 2026-03-24T16:35:09.521Z
    */
   to?: string;
   /**
    * @pattern ^[1-9][0-9]*(s|m|h|d|w|mo|y)$
-   *
    * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
    * @example 1d
    */
@@ -3570,7 +3575,6 @@ export type ReviewAggregateResponse = {
   items: {
     /**
      * @format date-time
-     *
      * @example 2026-03-24T16:35:09.521Z
      */
     date: string;
@@ -3598,22 +3602,23 @@ export type ReviewCreate = {
   /**
    * @minimum 1
    * @maximum 10
-   * @example 9 */
+   * @example 9
+   */
   rating: number;
   /**
    * @maxLength 150
-   * @example Language as a weapon */
-  title?: string | null;
-  /**
-   * @maxLength 10000
+   * @example Language as a weapon
    */
+  title?: string | null;
+  /** @maxLength 10000 */
   body?: string | null;
   containsSpoilers?: boolean;
   movie:
     | {
         /**
          * @maxLength 36
-         * @example a1b2c3d4 */
+         * @example a1b2c3d4
+         */
         id: string;
       }
     | string;
@@ -3677,12 +3682,14 @@ export type ReviewQueryRequest = {
   sort?: string | ReviewQuerySort;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   page?: number;
   /**
    * @minimum 0
    * @maximum 2000
-   * @example 50 */
+   * @example 50
+   */
   size?: number;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
@@ -3730,51 +3737,82 @@ export type ReviewQuerySort = {
   author?: UserQuerySort;
 };
 
-export type ReviewReplace = ReviewCreate;
+export type ReviewReplace = {
+  /**
+   * @minimum 1
+   * @maximum 10
+   * @example 9
+   */
+  rating: number;
+  /**
+   * @maxLength 150
+   * @example Language as a weapon
+   */
+  title?: string | null;
+  /** @maxLength 10000 */
+  body?: string | null;
+  containsSpoilers?: boolean;
+};
 
 export type ReviewSingle = {
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   id: number;
   /**
    * @minimum 1
    * @maximum 10
-   * @example 9 */
+   * @example 9
+   */
   rating: number;
   /**
    * @maxLength 150
-   * @example Language as a weapon */
-  title?: string | null;
-  /**
-   * @maxLength 10000
+   * @example Language as a weapon
    */
+  title?: string | null;
+  /** @maxLength 10000 */
   body?: string | null;
   containsSpoilers: boolean;
   /**
    * @maxLength 50
-   * @example cinephile42 */
+   * @example cinephile42
+   */
   authorName: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   createdById?: number | null;
   movie?: MovieSingle;
 };
 
-export type ReviewUpdate = Partial<ReviewCreate>;
+export type ReviewUpdate = {
+  /**
+   * @minimum 1
+   * @maximum 10
+   * @example 9
+   */
+  rating?: number;
+  /**
+   * @maxLength 150
+   * @example Language as a weapon
+   */
+  title?: string | null;
+  /** @maxLength 10000 */
+  body?: string | null;
+  containsSpoilers?: boolean;
+};
 
 export type RoleQueryFilter = {
   /** @description Matches records satisfying all the nested conditions */
@@ -3813,11 +3851,10 @@ export type RoleQueryFilter = {
 export type RoleSingle = {
   /**
    * @minimum 1
-   * @example 1 */
-  id: number;
-  /**
-   * @maxLength 255
+   * @example 1
    */
+  id: number;
+  /** @maxLength 255 */
   name: string;
   permissions?: PermissionSingle[];
 };
@@ -3833,21 +3870,18 @@ export type UserAggregateRequest = {
   dateField?: UserAggregateRequestDateField;
   /**
    * @format date-time
-   *
    * @description The start of the range, inclusive
    * @example 2026-03-24T16:35:09.521Z
    */
   from?: string;
   /**
    * @format date-time
-   *
    * @description The end of the range, exclusive
    * @example 2026-03-24T16:35:09.521Z
    */
   to?: string;
   /**
    * @pattern ^[1-9][0-9]*(s|m|h|d|w|mo|y)$
-   *
    * @description The length of a period, an amount and a unit of s, m, h, d, w, mo or y; without it, only the total
    * @example 1d
    */
@@ -3867,7 +3901,6 @@ export type UserAggregateResponse = {
   items: {
     /**
      * @format date-time
-     *
      * @example 2026-03-24T16:35:09.521Z
      */
     date: string;
@@ -3895,18 +3928,16 @@ export type UserCreate = {
   /**
    * @minLength 2
    * @maxLength 50
-   * @example cinephile42 */
+   * @example cinephile42
+   */
   displayName: string;
   /**
    * @maxLength 255
    * @format email
-   *
    * @example member@movies.example.com
    */
   email: string;
-  /**
-   * @maxLength 500
-   */
+  /** @maxLength 500 */
   bio?: string | null;
   enabled?: boolean;
   password: string;
@@ -3914,7 +3945,8 @@ export type UserCreate = {
     | {
         /**
          * @minimum 1
-         * @example 1 */
+         * @example 1
+         */
         id: number;
       }
     | number
@@ -3931,9 +3963,7 @@ export type UserFiles = {
 };
 
 export type UserFileUpload = {
-  /**
-   * @format binary
-   */
+  /** @format binary */
   avatar?: File;
 };
 
@@ -4017,12 +4047,14 @@ export type UserQueryRequest = {
   sort?: string | UserQuerySort;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   page?: number;
   /**
    * @minimum 0
    * @maximum 2000
-   * @example 50 */
+   * @example 50
+   */
   size?: number;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
@@ -4095,18 +4127,16 @@ export type UserReplace = {
   /**
    * @minLength 2
    * @maxLength 50
-   * @example cinephile42 */
+   * @example cinephile42
+   */
   displayName: string;
   /**
    * @maxLength 255
    * @format email
-   *
    * @example member@movies.example.com
    */
   email: string;
-  /**
-   * @maxLength 500
-   */
+  /** @maxLength 500 */
   bio?: string | null;
   enabled?: boolean;
   password?: string;
@@ -4114,7 +4144,8 @@ export type UserReplace = {
     | {
         /**
          * @minimum 1
-         * @example 1 */
+         * @example 1
+         */
         id: number;
       }
     | number
@@ -4124,23 +4155,22 @@ export type UserReplace = {
 export type UserSingle = {
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   id: number;
   /**
    * @minLength 2
    * @maxLength 50
-   * @example cinephile42 */
+   * @example cinephile42
+   */
   displayName: string;
   /**
    * @maxLength 255
    * @format email
-   *
    * @example member@movies.example.com
    */
   email: string;
-  /**
-   * @maxLength 500
-   */
+  /** @maxLength 500 */
   bio?: string | null;
   verifiedEmail: boolean;
   /**
@@ -4152,33 +4182,27 @@ export type UserSingle = {
   enabled: boolean;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   logoutAt?: string | null;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   createdById?: number | null;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   reviewsCount?: number;
-  /**
-   * @minimum 0
-   */
+  /** @minimum 0 */
   watchlistCount?: number;
   roles?: RoleSingle[];
   avatar?: FileSingle | null;
@@ -4189,14 +4213,12 @@ export type UserUpdate = Partial<UserCreate>;
 export type WalletChallengeRequest = {
   /**
    * @maxLength 128
-   *
    * @description The address signing: the answer then has the message to sign as it is
    * @example 0x52908400098527886E0F7030069857D2E4169EE7
    */
   address?: string;
   /**
    * @minimum 1
-   *
    * @description The ID of the chain of the wallet, one of the allowed networks. Default: the first one
    * @example 1
    */
@@ -4209,9 +4231,7 @@ export type WalletChallengeResponse = {
    * @example 9f2c1d7e5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d
    */
   nonce: string;
-  /**
-   * @format date-time
-   */
+  /** @format date-time */
   expiresAt: string;
   /** @example 1 */
   chainId: number;
@@ -4239,7 +4259,6 @@ export type WalletChallengeResponse = {
 export type WalletLinkRequest = {
   /**
    * @maxLength 4096
-   *
    * @description The sign-in message the wallet signed (EIP-4361)
    * @example app.example.com wants you to sign in with your Ethereum account:
    *     0x52908400098527886E0F7030069857D2E4169EE7
@@ -4256,7 +4275,6 @@ export type WalletLinkRequest = {
   /**
    * @maxLength 16384
    * @pattern ^0x[0-9a-fA-F]+$
-   *
    * @description The signature of the message
    * @example 0xababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
    */
@@ -4271,7 +4289,6 @@ export type WalletLinkRequest = {
 export type WalletLoginRequest = {
   /**
    * @maxLength 4096
-   *
    * @description The sign-in message the wallet signed (EIP-4361)
    * @example app.example.com wants you to sign in with your Ethereum account:
    *     0x52908400098527886E0F7030069857D2E4169EE7
@@ -4288,7 +4305,6 @@ export type WalletLoginRequest = {
   /**
    * @maxLength 16384
    * @pattern ^0x[0-9a-fA-F]+$
-   *
    * @description The signature of the message
    * @example 0xababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
    */
@@ -4301,19 +4317,17 @@ export type WatchlistEntryCreate = {
   status?: WatchlistEntryStatus;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   watchedAt?: string | null;
-  /**
-   * @maxLength 500
-   */
+  /** @maxLength 500 */
   notes?: string | null;
   movie:
     | {
         /**
          * @maxLength 36
-         * @example a1b2c3d4 */
+         * @example a1b2c3d4
+         */
         id: string;
       }
     | string;
@@ -4371,12 +4385,14 @@ export type WatchlistEntryQueryRequest = {
   sort?: string | WatchlistEntryQuerySort;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   page?: number;
   /**
    * @minimum 0
    * @maximum 2000
-   * @example 50 */
+   * @example 50
+   */
   size?: number;
   /** @example eyJpIjo0MiwiZiI6IkhkQjVfa2VMTVlyNyJ9 */
   cursor?: string | null;
@@ -4420,44 +4436,59 @@ export type WatchlistEntryQuerySort = {
   movie?: MovieQuerySort;
 };
 
-export type WatchlistEntryReplace = WatchlistEntryCreate;
+export type WatchlistEntryReplace = {
+  status?: WatchlistEntryStatus;
+  /**
+   * @format date-time
+   * @example 2026-03-24T16:35:09.521Z
+   */
+  watchedAt?: string | null;
+  /** @maxLength 500 */
+  notes?: string | null;
+};
 
 export type WatchlistEntrySingle = {
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   id: number;
   status: WatchlistEntryStatus;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   watchedAt?: string | null;
-  /**
-   * @maxLength 500
-   */
+  /** @maxLength 500 */
   notes?: string | null;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   updatedAt: string;
   /**
    * @format date-time
-   *
    * @example 2026-03-24T16:35:09.521Z
    */
   createdAt: string;
   /**
    * @minimum 1
-   * @example 1 */
+   * @example 1
+   */
   createdById?: number | null;
   movie?: MovieSingle;
 };
 
-export type WatchlistEntryUpdate = Partial<WatchlistEntryCreate>;
+export type WatchlistEntryUpdate = {
+  status?: WatchlistEntryStatus;
+  /**
+   * @format date-time
+   * @example 2026-03-24T16:35:09.521Z
+   */
+  watchedAt?: string | null;
+  /** @maxLength 500 */
+  notes?: string | null;
+};
 
 export type QueryFilterValue =
   | QueryFilterScalar

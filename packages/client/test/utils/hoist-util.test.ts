@@ -1,4 +1,4 @@
-import { OpenAPI3 } from 'openapi-typescript';
+import { OpenApiDocument } from '../../types';
 import { hoistSharedTypes } from '../../utils/hoist-util';
 
 describe('hoist-util', () => {
@@ -9,13 +9,13 @@ describe('hoist-util', () => {
       example: 'desc'
     });
 
-    const createSchema = (schemas: Record<string, unknown>): OpenAPI3 =>
+    const createSchema = (schemas: Record<string, unknown>): OpenApiDocument =>
       ({
         openapi: '3.0.3',
         info: { title: 'Test', version: '1.0.0' },
         paths: {},
         components: { schemas }
-      }) as OpenAPI3;
+      }) as OpenApiDocument;
 
     test('hoists a well known enum under its shared name', () => {
       const schema = createSchema({
@@ -218,7 +218,9 @@ describe('hoist-util', () => {
     });
 
     test('returns no names for a schema without definitions', () => {
-      expect(hoistSharedTypes({ openapi: '3.0.3' } as OpenAPI3)).toEqual([]);
+      expect(hoistSharedTypes({ openapi: '3.0.3' } as OpenApiDocument)).toEqual(
+        []
+      );
     });
 
     const scalar = () => ({

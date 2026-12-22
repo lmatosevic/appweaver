@@ -11,6 +11,18 @@ export const CONFIG_FIELD = 'x-appweaver-config';
 /** Custom OpenAPI extension key used for extracting resources names from schema CRUD objects. */
 export const CONFIG_RESOURCE_FIELD = 'x-appweaver-resource';
 
+/** The methods of a path item, in the order their types are declared. */
+export const HTTP_METHODS = [
+  'get',
+  'put',
+  'post',
+  'delete',
+  'options',
+  'head',
+  'patch',
+  'trace'
+] as const;
+
 /** Title of the RFC 9457 problem details schema of every Appweaver error response. */
 export const PROBLEM_DETAILS_TITLE = 'ProblemDetails';
 
@@ -39,7 +51,10 @@ const FILTER_SCALAR = {
  * to, since the keys the definitions are generated under vary per document. The shapes are
  * matched in the order they are declared, so an outer shape is hoisted before the shapes nested
  * inside it (i.e. `QueryFilterValue` before the `QueryFilterScalar` it is built from). */
-export const SHARED_SCHEMA_SHAPES: { name: string; schema: unknown }[] = [
+export const SHARED_SCHEMA_SHAPES: {
+  name: string;
+  schema: Record<string, unknown>;
+}[] = [
   {
     name: 'QueryFilterValue',
     schema: {
