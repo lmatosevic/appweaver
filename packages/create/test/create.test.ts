@@ -1385,6 +1385,9 @@ describe('create', () => {
         "from '@appweaver/tooling/eslint'"
       );
       expect(exists('my-app', '.prettierrc')).toBe(false);
+      expect(readJson('my-app', 'tsconfig.json').compilerOptions.types).toEqual(
+        ['node', 'jest']
+      );
     });
 
     test('installs the Bun types instead of Jest for the Bun runtime', async () => {
@@ -1395,6 +1398,9 @@ describe('create', () => {
       expect(devDependencies).toHaveProperty('typescript');
       expect(devDependencies).not.toHaveProperty('jest');
       expect(devDependencies).not.toHaveProperty('@swc/jest');
+      expect(readJson('my-app', 'tsconfig.json').compilerOptions.types).toEqual(
+        ['bun']
+      );
     });
 
     test('generates the Node Dockerfile running as an unprivileged user', async () => {
