@@ -43,8 +43,7 @@ The basic file structure of the Appweaver project:
 - `appweaver.json` - central library configuration file, with the overrides of each environment under `environments`
 - `appweaver.{env}.json` - environment specific configuration files, overriding the `environments` section (optional)
 - `Dockerfile` - the dockerfile used for building a docker image for deploying the application (`docker` module)
-- `tsconfig.json` - TypeScript 6.0 with `strict` and no `baseUrl` (the `paths` are relative to the file), listing the
-  global `types` it uses (`node`, `jest` or `bun`), so `noImplicitAny` is on: type every parameter, and an object built
+- `tsconfig.json` - TypeScript 6.0 with `strict`, so `noImplicitAny` is on: type every parameter, and an object built
   key by key as `Record<string, unknown>`
 
 **IMPORTANT:** `{env}` is controlled by `NODE_ENV` environment variable set before any command is executed (can also be
