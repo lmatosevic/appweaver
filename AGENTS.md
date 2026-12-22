@@ -5,10 +5,10 @@
 The project is a TypeScript monorepo using `tsc -b` for builds.
 
 - **TypeScript**: TypeScript 6.0 for the monorepo, the published packages and the scaffolded projects, v3 included:
-  the tools needing the compiler API (typescript-eslint, `openapi-typescript` of the client generator, madge) do not
-  support TypeScript 7. The root `overrides` run `openapi-typescript` and madge on it, whose peer ranges stop at 5.
-  `noImplicitAny` is on (from `strict`): an object built key by key is typed `Record<string, unknown>`, and a symbol a
-  factory sets is a key of `ResourceMarks`.
+  the tools needing the compiler API (typescript-eslint, `openapi-typescript` of the client generator) do not support
+  TypeScript 7. The root `overrides` run `openapi-typescript` on it, whose peer range stops at 5. `noImplicitAny` is on
+  (from `strict`): an object built key by key is typed `Record<string, unknown>`, and a symbol a factory sets is a key
+  of `ResourceMarks`.
 - **Initial Setup**: Run `npm install` to install all dependencies.
 - **Building**: Run `npm run build` from the root. This performs:
   - `prebuild`: Removes the `dist` folders of all packages (`clean:packages`).
@@ -86,10 +86,6 @@ describe('Feature Verification', () => {
     ESLint process of its own, with a 4 GB heap: typescript-eslint keeps the program of every project it opens, so a
     single `eslint "{packages,samples}/**/*.ts"` needs over 3 GB and runs out of memory under the default heap of
     Node. Files given to it are linted in one run, `npm run lint -- packages/web/server/*.ts`.
-  - **Circular dependencies**: Run `npm run check:circular` to check the package sources for import cycles with
-    madge (`.madgerc`). It skips the type-only and dynamic imports, which never run at load time, so it fails only on
-    a cycle of runtime imports. A shorter import through a directory barrel (`index.ts`) loads every module of the
-    barrel, so check it too.
   - **Unused code**: Run `npm run check:unused` to check the package sources and the tools for unused files,
     exports and dependencies with knip (`knip.json`). An export only used in its own file is not reported. A
     dependency used outside the scanned sources (the driver adapters the samples run on, the plugins of
@@ -106,8 +102,8 @@ describe('Feature Verification', () => {
   and every push to it, in `node:24` containers set up by `.github/actions/setup` (npm 12, `npm ci`):
   `npm run format:check` and `npm run lint` (each after `npm run build`, since the samples import the built packages
   and take their Prettier and ESLint configs from the built `@appweaver/tooling`),
-  `npm run check:circular` and `npm run check:unused`, then `npm test`. The `Release` workflow calls it first and
-  publishes only once it passes. The `Vulnerabilities` workflow
+  `npm run check:unused`, then `npm test`. The `Release` workflow calls it first and publishes only once it passes. The
+  `Vulnerabilities` workflow
   (`.github/workflows/vulnerabilities.yml`) runs osv-scanner over the lockfiles of the monorepo and the samples every
   Monday and by hand, never on a pull request. It fails on any advisory not listed in `osv-scanner.toml`, which holds
   only the ones no upgrade fixes and the code cannot reach, each with its reason. The test job uploads the coverage

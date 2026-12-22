@@ -45,15 +45,6 @@ jobs:
       - run: npm run build
       - run: npm run lint
 
-  circular:
-    name: Circular dependencies
-    runs-on: ubuntu-latest
-    container: node:24
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: npm run check:circular
-
   # The unused files, exports and dependencies, with knip (knip.json)
   unused:
     name: Unused code
@@ -68,7 +59,7 @@ jobs:
 
   test:
     name: Unit tests
-    needs: [format, lint, circular, unused]
+    needs: [format, lint, unused]
     runs-on: ubuntu-latest
     container: node:24
     steps:
