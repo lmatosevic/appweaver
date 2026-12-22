@@ -241,10 +241,13 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
 };
 
+/** A message as sent on the socket, which takes no bytes of a `SharedArrayBuffer`. */
+type RawMessage = string | Uint8Array<ArrayBuffer>;
+
 type Transport = {
   close(): void;
   send?(message: unknown): void;
-  sendRaw?(data: string | Uint8Array<ArrayBuffer>): void;
+  sendRaw?(data: RawMessage): void;
 };
 
 /** The close codes of the server after which the client reconnects at once, with a new ticket. */
@@ -1278,7 +1281,7 @@ class CallStream implements RealtimeCall<unknown, unknown, unknown> {
 
   /** @internal */
   private readonly _outbox: {
-    data: string | Uint8Array<ArrayBuffer>;
+    data: RawMessage;
     size: number;
     resolve: () => void;
     reject: (e: Error) => void;
@@ -1293,7 +1296,7 @@ class CallStream implements RealtimeCall<unknown, unknown, unknown> {
   constructor(
     public readonly id: string,
     private readonly _cancel: () => void,
-    private readonly _send?: (data: string | Uint8Array<ArrayBuffer>) => void
+    private readonly _send?: (data: RawMessage) => void
   ) {
     this.result = new Promise((resolve, reject) => {
       this._settle = { resolve, reject };

@@ -359,6 +359,10 @@ describe('base-client', () => {
   });
 
   describe('timeout', () => {
+    // Keeps the pending request reachable, as a real fetch does: once it is garbage
+    // collected, its signal never aborts
+    const pending: Request[] = [];
+
     test('attaches an abort signal to the request', async () => {
       const { client, lastRequest } = createClient({ timeout: 1000 });
 
@@ -374,7 +378,9 @@ describe('base-client', () => {
         timeout: 20,
         fetch: (input) =>
           new Promise((_, reject) => {
-            const { signal } = input as Request;
+            const request = input as Request;
+            pending.push(request);
+            const { signal } = request;
             signal.addEventListener('abort', () =>
               reject(new Error(signal.reason?.message ?? 'aborted'))
             );
