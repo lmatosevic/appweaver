@@ -73,7 +73,7 @@ export class FilesClient extends BaseModule implements FilesInterface {
         : { error, response };
     }
 
-    if (error) {
+    if (!response.ok) {
       this.handleError(error, response, {
         method: 'get',
         path: `${this.basePath}/${storage}/{*}`

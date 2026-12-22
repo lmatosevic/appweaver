@@ -451,7 +451,7 @@ export abstract class BaseClient<
       Init
     >(method, url, ...params);
 
-    if (error) {
+    if (!response.ok) {
       throw ClientError.fromResponse(error, response, {
         method,
         path: String(url)

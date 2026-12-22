@@ -68,7 +68,7 @@ export class HealthClient<Health extends HealthType>
     );
 
     // A server not healthy or not ready yet responds with 503 and its status
-    if (error && response.status !== 503) {
+    if (!response.ok && response.status !== 503) {
       if (this.rawResponses) {
         return { error, response };
       }

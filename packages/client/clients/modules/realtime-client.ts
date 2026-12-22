@@ -1032,7 +1032,7 @@ export class RealtimeClient<
         headers: { accept: 'text/event-stream' },
         signal
       });
-      if (error) {
+      if (!response.ok) {
         throw ClientError.fromResponse(error, response, {
           method: 'post',
           path

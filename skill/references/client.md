@@ -1203,7 +1203,8 @@ of `client.files`: the URL would resolve it to another route.
 ### `sendRequestRaw`
 
 Returns `{ data, error, response }` without throwing for an error response. Useful when the caller needs to inspect error
-details or branch on status codes.
+details or branch on status codes. The `error` of a failed response without a body is undefined, so check `response.ok`
+where a proxy may answer.
 
 ```ts
 const { data, error, response } = await client.sendRequestRaw(

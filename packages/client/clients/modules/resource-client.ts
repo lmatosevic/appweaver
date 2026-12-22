@@ -356,7 +356,7 @@ export class ResourceClient<Resource extends ResourceType>
       return raw as any;
     }
 
-    if (error) {
+    if (!response.ok) {
       this.handleError(error, response, {
         method: 'post',
         path: `${this.basePath}/export`
