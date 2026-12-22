@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { text } from 'node:stream/consumers';
 import { Readable } from 'node:stream';
 import { configOverrides } from '@appweaver/common';
 import { testStorageContract } from '@appweaver/testing';
@@ -83,6 +84,7 @@ describe('FilesystemStorage', () => {
     test('streams a stored file', async () => {
       const result = await storage.stream('posts/1/image.png', 0);
       expect(result?.size).toBe('content'.length);
+      expect(await text(result!.stream)).toBe('content');
     });
 
     test('refuses to read outside the storage directory', async () => {
