@@ -148,10 +148,10 @@ describe('parse-task-args', () => {
         run: () => 0
       });
 
-      expect(parse(task as never, ['3.9', '4.5']).result).toEqual({
+      expect(parse(task, ['3.9', '4.5']).result).toEqual({
         context: expect.objectContaining({ args: { rates: [3.9, 4.5] } })
       });
-      expect(parse(task as never, []).result).toEqual({
+      expect(parse(task, []).result).toEqual({
         context: expect.objectContaining({ args: { rates: [1] } })
       });
     });
@@ -160,7 +160,7 @@ describe('parse-task-args', () => {
       const task = createTask({ run: () => 0 });
       const argv = ['one', '--two', '3'];
 
-      expect(parse(task as never, argv).result).toEqual({
+      expect(parse(task, argv).result).toEqual({
         context: { args: {}, options: {}, argv }
       });
     });
@@ -207,7 +207,7 @@ describe('parse-task-args', () => {
         run: () => 0
       });
 
-      expect(parse(task as never, ['1', '2']).result).toEqual({ exitCode: 1 });
+      expect(parse(task, ['1', '2']).result).toEqual({ exitCode: 1 });
     });
 
     test('fails for two options of the same flag', () => {
@@ -219,7 +219,7 @@ describe('parse-task-args', () => {
         run: () => 0
       });
 
-      expect(() => parse(task as never, [])).toThrow('--dry-run');
+      expect(() => parse(task, [])).toThrow('--dry-run');
     });
 
     test('rethrows an error that is not of the command', () => {
@@ -229,7 +229,7 @@ describe('parse-task-args', () => {
           throw new Error('Parse failed');
         });
       try {
-        expect(() => parse(report as never, [])).toThrow('Parse failed');
+        expect(() => parse(report, [])).toThrow('Parse failed');
       } finally {
         parseSpy.mockRestore();
       }

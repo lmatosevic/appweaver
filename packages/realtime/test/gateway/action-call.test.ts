@@ -25,7 +25,7 @@ describe('ActionCall', () => {
     expect(create().call.id).toBe('s1');
     expect(create(false).call.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(create().call.userId).toBe('7');
-    expect(new ActionCall(action as never, null).userId).toBeNull();
+    expect(new ActionCall(action, null).userId).toBeNull();
   });
 
   test('cancels its stream and its input', async () => {

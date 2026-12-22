@@ -215,7 +215,7 @@ export function registerRealtimeRoutes(): void {
               rateLimit: false
             } as never
           },
-          async (request, reply) => openEventStream(request as never, reply)
+          async (request, reply) => openEventStream(request, reply)
         );
       } else {
         router.get(

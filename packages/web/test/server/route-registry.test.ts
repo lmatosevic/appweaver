@@ -24,7 +24,7 @@ describe('route-registry', () => {
       });
       await server.ready();
 
-      expect(registeredRoutes(server as any)).toEqual([
+      expect(registeredRoutes(server)).toEqual([
         {
           method: 'GET',
           url: '/posts/:id',
@@ -53,7 +53,7 @@ describe('route-registry', () => {
 
   describe('registeredRoutes', () => {
     test('lists none of a server not tracked', () => {
-      expect(registeredRoutes(Fastify() as any)).toEqual([]);
+      expect(registeredRoutes(Fastify())).toEqual([]);
     });
   });
 });

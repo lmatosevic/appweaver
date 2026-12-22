@@ -12,7 +12,7 @@ import { CONFIG_NAME } from '../../constants';
 
 const schema = Type.Object({
   APP_NAME: Type.String({ default: 'Appweaver' }),
-  APP_ENV: Type.String({ default: 'prod', mapFrom: 'TEST_NODE_ENV' } as any),
+  APP_ENV: Type.String({ default: 'prod', mapFrom: 'TEST_NODE_ENV' }),
   LOG_LEVEL: Type.String({ default: 'info' }),
   LOG_PRETTY: Type.Boolean({ default: false }),
   SERVER_HEADERS: Type.Array(Type.String(), { default: ['default'] }),

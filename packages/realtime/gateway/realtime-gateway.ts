@@ -563,7 +563,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       runAs(user, () =>
         output
           ? runActionStream(action, data, handlerContext, output)
-          : action.config.handler(data as never, handlerContext as never)
+          : action.config.handler(data, handlerContext)
       );
 
     const done = new Promise<void>((resolve) => queueMicrotask(resolve)).then(
@@ -1112,9 +1112,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       (!config.resource ||
         (await this.recordAccess(user, config.resource, params, key))) &&
       (!config.subscribe ||
-        (await runAs(user, () =>
-          config.subscribe!(user, params as never, key)
-        )))
+        (await runAs(user, () => config.subscribe!(user, params, key))))
     );
   }
 
@@ -1261,7 +1259,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     return (
       hasAccess(user, config) &&
       (!config.subscribe ||
-        (await runAs(user, () => config.subscribe!(user, params as never))))
+        (await runAs(user, () => config.subscribe!(user, params))))
     );
   }
 
@@ -1423,11 +1421,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
             if (
               deliverFn &&
               !(await runAs(connection.user, () =>
-                deliverFn(
-                  connection.user,
-                  message.payload as never,
-                  subscription.params as never
-                )
+                deliverFn(connection.user, message.payload, subscription.params)
               ))
             ) {
               realtimeMetrics.events(subscription.channel, 'denied');

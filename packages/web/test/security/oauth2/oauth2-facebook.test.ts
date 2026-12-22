@@ -21,7 +21,7 @@ describe('fetchFacebookUser', () => {
       firstName: 'Ada',
       lastName: 'Lovelace'
     });
-    expect(String(fetchMock.mock.calls[0][0] as string | URL)).toContain(
+    expect((fetchMock.mock.calls[0][0] as string | URL).toString()).toContain(
       'fields=id%2Cname%2Cemail'
     );
   });

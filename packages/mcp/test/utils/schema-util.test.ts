@@ -25,7 +25,7 @@ describe('schema-util', () => {
         }
       };
 
-      expect(toJsonSchema(schema as never)).toEqual({
+      expect(toJsonSchema(schema)).toEqual({
         type: 'object',
         properties: {
           title: { type: 'string' },
@@ -51,9 +51,9 @@ describe('schema-util', () => {
       };
 
       expect(toJsonSchema({ $ref: 'Missing' })).toEqual({});
-      expect(
-        JSON.stringify(toJsonSchema(cyclic as never)).match(/next/g)
-      ).toHaveLength(4);
+      expect(JSON.stringify(toJsonSchema(cyclic)).match(/next/g)).toHaveLength(
+        4
+      );
     });
 
     test('keeps a plain schema', () => {
@@ -82,7 +82,7 @@ describe('schema-util', () => {
       };
       const closed = closeSchema(withDefs);
 
-      expect(closed).toBe(closeSchema(withDefs as never));
+      expect(closed).toBe(closeSchema(withDefs));
       expect(withDefs).not.toHaveProperty('additionalProperties');
       expect(Value.Check(closed, { filter: { title: 'a' } })).toBe(true);
       for (const value of [

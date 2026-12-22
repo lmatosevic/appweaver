@@ -24,10 +24,10 @@
     "clean:modules": "rimraf node_modules/@appweaver",
     "resolve:esm": "tsc-alias -p packages/client/tsconfig.esm.json --resolve-full-paths",
     "prebuild": "npm run clean:packages",
-    "build": "tsc -b -v packages",
+    "build": "node node_modules/typescript-native/bin/tsc -b -v packages",
     "postbuild": "npm run resolve:esm && npm run clean:modules && node tools/copy-packages.js",
     "test": "jest --coverage",
-    "test:typecheck": "tsc -p tsconfig.test.json",
+    "test:typecheck": "node node_modules/typescript-native/bin/tsc -p tsconfig.test.json",
     "format": "prettier --write \"packages/**/*.ts\" \"samples/**/*.ts\"",
     "format:check": "prettier --check \"packages/**/*.ts\" \"samples/**/*.ts\"",
     "lint": "node tools/lint.js",
@@ -130,8 +130,8 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/ws": "8.18.2",
-    "@typescript-eslint/eslint-plugin": "8.74.0",
-    "@typescript-eslint/parser": "8.74.0",
+    "@typescript-eslint/eslint-plugin": "8.77.0",
+    "@typescript-eslint/parser": "8.77.0",
     "autocannon": "8.0.0",
     "conventional-changelog-conventionalcommits": "9.3.1",
     "eslint": "10.16.0",
@@ -151,7 +151,8 @@
     "tsc-watch": "7.2.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.77.0",
+    "typescript-native": "npm:typescript@7.1.2"
   },
   "scaffoldDependencies": {
     "companion": {
