@@ -9,7 +9,6 @@ import {
   PackageUpdate,
   resolveScaffoldUpdates
 } from './scaffold-dependencies';
-import { updateOutdatedTsconfigs } from './tsconfig-options';
 import { upgradePackages } from './upgrade-packages';
 import { syncProjectSkill } from '../skill/sync-skill';
 
@@ -175,13 +174,6 @@ export function upgradeCommand(program: Command): void {
         }
         console.log(`Successfully upgraded packages:`);
         printUpdates(updates);
-
-        const tsconfigs = await updateOutdatedTsconfigs(projectDir);
-        if (tsconfigs.length > 0) {
-          console.log(
-            `\nUpdated ${tsconfigs.join(', ')} for TypeScript 6, review the changes.`
-          );
-        }
 
         if (updates.some(({ name }) => isPrismaPackage(name))) {
           console.log(

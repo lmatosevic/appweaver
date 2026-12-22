@@ -8,7 +8,6 @@ import {
   checkPackages,
   checkRuntime,
   checkSkill,
-  checkTsconfig,
   formatCheckResults
 } from '../../doctor/doctor-checks';
 
@@ -136,24 +135,6 @@ describe('doctor-checks', () => {
       expect(checkPackages(dir).message).toBe(
         'No @appweaver packages declared'
       );
-    });
-  });
-
-  describe('checkTsconfig', () => {
-    test.each([
-      ['{ "compilerOptions": { "types": ["node"] } }', 'pass', 'current'],
-      ['{ "compilerOptions": {} }', 'warn', 'tsconfig.json has no types'],
-      [
-        '{ "compilerOptions": { "baseUrl": "./" } }',
-        'fail',
-        'tsconfig.json has the deprecated baseUrl and no types'
-      ]
-    ])('checks %s', async (content, status, message) => {
-      write('tsconfig.json', content);
-
-      const result = await checkTsconfig(dir);
-      expect(result.status).toBe(status);
-      expect(result.message).toContain(message);
     });
   });
 

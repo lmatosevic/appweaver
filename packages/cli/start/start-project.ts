@@ -4,7 +4,6 @@ import { replaceTscAliasPaths } from 'tsc-alias';
 import { Runtime, appConfig } from '@appweaver/common';
 import { localeConfig } from '@appweaver/core/config';
 import { templateConfig } from '@appweaver/core/config';
-import { printTsconfigHint } from '../upgrade/tsconfig-options';
 import { isBunProcess, runProcess } from '../utils';
 import { watchPaths } from './watch-paths';
 
@@ -130,7 +129,6 @@ async function watchNodeProject(
   watch.on('compile_errors', () => {
     compiled = false;
     abortController?.abort();
-    void printTsconfigHint(process.cwd());
   });
 
   // Restart on template and translation changes while the last build succeeded

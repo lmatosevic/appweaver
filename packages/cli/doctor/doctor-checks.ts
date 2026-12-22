@@ -3,7 +3,6 @@ import path from 'node:path';
 import { glob, globSync } from 'glob';
 import type * as SkillPackage from '@appweaver/skill';
 import { findReplacedPackages } from '../upgrade/replaced-packages';
-import { findOutdatedTsconfigs } from '../upgrade/tsconfig-options';
 
 /** The outcome of a check: `fail` exits `weaver doctor` with 1, `warn` only reports. */
 export type CheckStatus = 'pass' | 'warn' | 'fail';
@@ -122,38 +121,6 @@ export function checkPackages(projectDir: string): CheckResult {
       declared.length > 0
         ? `${declared.length} @appweaver packages at ${version}`
         : 'No @appweaver packages declared'
-  };
-}
-
-/**
- * Checks that the `tsconfig*.json` files are written for the TypeScript of the project.
- *
- * @param {string} projectDir - The root directory of the project.
- * @return {Promise<CheckResult>} The result, failed on an option TypeScript refuses to compile with.
- */
-export async function checkTsconfig(projectDir: string): Promise<CheckResult> {
-  const name = 'tsconfig';
-  const outdated = await findOutdatedTsconfigs(projectDir);
-  if (outdated.length === 0) {
-    return {
-      name,
-      status: 'pass',
-      message: 'The TypeScript config is current'
-    };
-  }
-  const problems = outdated.map(({ file, baseUrl, types }) =>
-    [
-      file,
-      [baseUrl && 'the deprecated baseUrl', types && 'no types']
-        .filter(Boolean)
-        .join(' and ')
-    ].join(' has ')
-  );
-  return {
-    name,
-    status: outdated.some(({ baseUrl }) => baseUrl) ? 'fail' : 'warn',
-    message: `Written for a TypeScript older than 6: ${problems.join(', ')}`,
-    hint: 'Run weaver upgrade to update it'
   };
 }
 

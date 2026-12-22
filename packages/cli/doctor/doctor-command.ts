@@ -17,7 +17,6 @@ import {
   checkPackages,
   checkRuntime,
   checkSkill,
-  checkTsconfig,
   CheckResult,
   formatCheckResults
 } from './doctor-checks';
@@ -32,7 +31,7 @@ export function doctorCommand(program: Command): void {
   program
     .command('doctor')
     .description(
-      'Check the project: the runtime, the packages, the TypeScript config, the .env file, the config, the generated files, the migrations and the skill files.'
+      'Check the project: the runtime, the packages, the .env file, the config, the generated files, the migrations and the skill files.'
     )
     .option(
       '--no-database',
@@ -67,7 +66,6 @@ export async function runDoctor(
   const results: CheckResult[] = [
     checkRuntime(process.versions.node, process.versions.bun),
     checkPackages(projectDir),
-    await checkTsconfig(projectDir),
     checkEnvFile(projectDir)
   ];
 

@@ -92,7 +92,6 @@ describe('doctor-command', () => {
       expect(statuses(results)).toEqual({
         runtime: 'pass',
         packages: 'pass',
-        tsconfig: 'pass',
         env: 'pass',
         config: 'pass',
         skill: 'pass'

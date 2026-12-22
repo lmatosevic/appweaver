@@ -8,8 +8,9 @@ The project is a TypeScript monorepo using `tsc -b` for builds.
   the tools needing the compiler API (typescript-eslint, `openapi-typescript` of the client generator, madge) do not
   support TypeScript 7. `openapi-typescript` and madge declare TypeScript 5 only and run on 6, so the root `overrides`
   lift their peer range, left out of the `overrides` of `scaffoldDependencies`. `types` defaults to none, so every
-  `tsconfig.json` lists its own: without them ESLint reads the globals as `any`. `noImplicitAny` is on (from `strict`): an object built key by key is typed
-  `Record<string, unknown>`, and a symbol a factory sets is a key of `ResourceMarks`.
+  `tsconfig.json` lists its own: without them ESLint reads the globals as `any`. `noImplicitAny` is on (from
+  `strict`): an object built key by key is typed `Record<string, unknown>`, and a symbol a factory sets is a key of
+  `ResourceMarks`.
 - **Initial Setup**: Run `npm install` to install all dependencies.
 - **Building**: Run `npm run build` from the root. This performs:
   - `prebuild`: Removes the `dist` folders of all packages (`clean:packages`).

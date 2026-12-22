@@ -133,7 +133,6 @@ check fails, so an agent or a CI step runs it first:
 | ---------------- | ----------------------------------------------------------------------------------------------------- |
 | `runtime`        | Node is older than 24.7 (Bun passes)                                                                  |
 | `packages`       | a package is not installed (fail), the versions differ, or the replaced `@sinclair/typebox` is left   |
-| `tsconfig`       | on TypeScript 6, a `tsconfig*.json` sets `baseUrl` (fail) or no `types` (warn)                        |
 | `env`            | the project has a `.env.example` but no `.env`                                                        |
 | `config`         | the application fails to load, or a config section is invalid (fail)                                  |
 | `generated`      | with `@appweaver/data`: the types or the Prisma schema are missing (fail) or older than a model file  |
@@ -864,13 +863,6 @@ afterward when Prisma is upgraded. The skill files are refreshed by `weaver skil
 An upgrade of every `@appweaver/*` package to a later major version needs no `--force`: npm installs them past the peer
 dependencies of the installed versions, then a plain `npm install` checks the ones of the new versions, failing the
 upgrade on a conflict.
-
-On TypeScript 6, the upgrade also updates the `tsconfig*.json` files in the root of a project created for an earlier
-version: it removes the deprecated `baseUrl`, which fails the compilation, making the `paths` relative to the file, and
-adds `"types": ["*"]` when no `types` are set, since none is the new default. The
-upgrade runs the CLI installed before it, so moving from a release on TypeScript 5.9 leaves the files as they are: run
-`weaver upgrade` once more, which `weaver doctor` and a failed `weaver build` ask for. An import resolved by `baseUrl`
-alone (`src/util` instead of `@/util`) needs a `paths` entry.
 
 **Arguments:**
 
