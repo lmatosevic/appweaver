@@ -1,6 +1,11 @@
 import { inject } from '@appweaver/core';
 import { createLogger } from '@appweaver/common';
-import { ChannelMessage, MessagingService } from '@appweaver/messaging';
+import {
+  ChannelMessage,
+  EMAIL_CHANNEL,
+  MessagingService,
+  SMS_CHANNEL
+} from '@appweaver/messaging';
 
 const logger = createLogger('notifications');
 
@@ -28,14 +33,14 @@ function text(
   phone: string | null | undefined,
   body: string
 ): ChannelMessage[] {
-  return phone ? [{ channel: 'sms', to: phone, text: body }] : [];
+  return phone ? [{ channel: SMS_CHANNEL, to: phone, text: body }] : [];
 }
 
 /** Confirms to the customer the ticket was received, also by a text message when they left a phone number. */
 export function sendTicketReceived(ticket: TicketNotice): Promise<void> {
   return notify([
     {
-      channel: 'email',
+      channel: EMAIL_CHANNEL,
       to: ticket.customer.email,
       subject: `[${ticket.reference}] ${ticket.subject}`,
       text: [
@@ -58,7 +63,7 @@ export function sendAgentReply(
 ): Promise<void> {
   return notify([
     {
-      channel: 'email',
+      channel: EMAIL_CHANNEL,
       to: ticket.customer.email,
       subject: `Re: [${ticket.reference}] ${ticket.subject}`,
       text: `${reply.body}\n\n-- \n${reply.agentName}, Support`
@@ -81,7 +86,7 @@ export function sendEscalation(
   const summary = `The ticket of ${ticket.customer.name} missed its resolution target and is now ${ticket.priority}.`;
   return notify([
     {
-      channel: 'email',
+      channel: EMAIL_CHANNEL,
       to: teamEmail,
       subject: `Escalated: [${ticket.reference}] ${ticket.subject}`,
       text: summary

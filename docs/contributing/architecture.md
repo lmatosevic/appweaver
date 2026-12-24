@@ -671,8 +671,9 @@ too, and `registerMessageChannel` registers one without a module. The name of th
   next start. After its attempts a delivery is `failed`, which
   `messaging-replay` resets.
 - **Sending** (`MessageSender`, a plain class the service creates): a message is prepared before it is queued (its
-  templates rendered, its channel and the `send` capability of the driver checked, the content of its files turned
-  into `base64`), so a call fails at once for what the application got wrong, and the job of the `messaging-send`
+  templates rendered, its channel and the `send` capability of the driver checked, the message checked by the
+  `validate` of the driver, the content of its files turned into `base64`), so a call fails at once for what the
+  application got wrong, and the job of the `messaging-send`
   queue carries only what the driver sends. The worker calls `driver.send` in a `messaging send` span, wrapping any
   error that is not a `MessagingError` into `MESSAGING_SEND_FAILED`; `sendAndWait` waits with `JobResults` of core,
   like `EmailService` and `SmsService`, and without a queue provider the message is sent in the call. Nothing of a

@@ -205,6 +205,25 @@ describe('message-sender', () => {
         expect(queue.jobs).toEqual([]);
       });
 
+      test('refuses what the driver of the channel cannot carry, before queueing', async () => {
+        const driver = await channelRegistry().driver('memory');
+        jest.spyOn(driver, 'validate').mockImplementationOnce(() => {
+          throw new MessagingError(
+            ErrorCode.MessagingMessageInvalid,
+            'an email needs a subject',
+            { channel: 'memory', reason: 'subject' }
+          );
+        });
+
+        await expect(
+          sender.send({ channel: 'memory', to: 'a', text: 'Hi' })
+        ).rejects.toMatchObject({
+          code: ErrorCode.MessagingMessageInvalid,
+          details: { reason: 'subject' }
+        });
+        expect(queue.jobs).toEqual([]);
+      });
+
       test('refuses a message without a recipient or a content', async () => {
         for (const to of ['', '  ', undefined as never]) {
           await expect(

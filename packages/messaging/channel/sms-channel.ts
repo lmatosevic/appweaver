@@ -3,7 +3,6 @@ import {
   ErrorCode,
   errorMessage,
   HealthCheckResult,
-  isAppweaverError,
   MessageChannel,
   MessageChannelCapability,
   MessageChannelConfig,
@@ -13,6 +12,7 @@ import {
   SmsSender
 } from '@appweaver/common';
 import { inject, smsConfig } from '@appweaver/core';
+import { providerCodeOf } from '../utils/message-util';
 
 /**
  * The built-in `sms` driver: sends a message as a text message through the `SmsSender` of the application, so a text
@@ -44,22 +44,28 @@ export class SmsMessageChannel extends MessageChannel {
     return this._sender.checkHealth();
   }
 
-  /** Sends the text of the message, the `providerOptions` being the ones of the SMS sender. */
-  public async send(message: OutboundMessage): Promise<MessageSendResult> {
-    const { name } = this.config;
+  public validate(message: OutboundMessage): void {
     if (!message.text) {
-      throw new MessagingError(
-        ErrorCode.MessagingMessageInvalid,
-        `Invalid message of the messaging channel '${name}': a text message needs a text`,
-        { channel: name, reason: 'content' }
+      throw this.invalid('content', 'a text message needs a text');
+    }
+    if (message.media?.length) {
+      throw this.invalid(
+        'media',
+        'the SMS sender sends no files, use a channel of a driver that does'
       );
     }
+  }
+
+  /** Sends the text of the message, the `providerOptions` being the ones of the SMS sender. */
+  public async send(message: OutboundMessage): Promise<MessageSendResult> {
+    this.validate(message);
+    const { name } = this.config;
     const from = message.from ?? this.config.address ?? smsConfig.SENDER;
 
     try {
       await this._sender.sendSms({
         to: message.to,
-        text: message.text,
+        text: message.text!,
         ...(from ? { from } : {}),
         ...(message.providerOptions
           ? { providerOptions: message.providerOptions }
@@ -72,7 +78,7 @@ export class SmsMessageChannel extends MessageChannel {
         {
           channel: name,
           driver: this.config.driver,
-          ...(isAppweaverError(e) ? { providerCode: e.code } : {})
+          providerCode: providerCodeOf(e)
         },
         { cause: e }
       );

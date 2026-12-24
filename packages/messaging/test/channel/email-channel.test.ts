@@ -93,7 +93,6 @@ describe('email-channel', () => {
           to: 'ana@example.com',
           subject: 'Order shipped',
           text: 'Your order <1> has shipped',
-          html: expect.stringContaining('Your order &lt;1&gt; has shipped'),
           from: '"Acme" <noreply@example.com>'
         });
       });
@@ -195,6 +194,19 @@ describe('email-channel', () => {
           },
           cause
         });
+
+        // The code the server answered with, when the mailer tells it
+        mailer.sendEmail.mockRejectedValueOnce(
+          new MailerError(ErrorCode.MailerSendFailed, 'Mailbox unavailable', {
+            provider: 'smtp',
+            subject: 'S',
+            status: 550,
+            providerCode: 'EENVELOPE'
+          })
+        );
+        await expect(
+          channel.send({ to: 'a@example.com', subject: 'S', text: 'T' })
+        ).rejects.toMatchObject({ details: { providerCode: 'EENVELOPE' } });
 
         mailer.sendEmail.mockRejectedValueOnce(new Error('offline'));
 

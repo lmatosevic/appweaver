@@ -228,6 +228,8 @@ export class MessageSender {
     ) {
       throw invalid('content', 'it has no text, files or provider options');
     }
+    // What its channel cannot carry, which a job would only fail on at every attempt
+    driver.validate(content);
     return {
       channel,
       message: {

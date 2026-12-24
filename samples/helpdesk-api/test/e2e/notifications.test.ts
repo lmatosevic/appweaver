@@ -99,8 +99,9 @@ describe('Ticket notifications', () => {
     expect(body.code).toBe('VALIDATION_FAILED');
   });
 
-  test('tells the customer of the reply of an agent', async () => {
-    const { body } = await submit('ivy', 'Refund status', '+15005550002');
+  test('tells the customer of the reply of an agent, on the phone number of their last request', async () => {
+    // A returning customer, who left no phone number with the first request
+    const { body } = await submit('gus', 'Refund status', '+15005550002');
     const ticket = await db().ticket.findUnique({
       where: { reference: body.reference }
     });
@@ -119,7 +120,8 @@ describe('Ticket notifications', () => {
       }
     });
 
-    expect(await sentTo(emails, email('ivy'), 2)).toEqual([
+    expect(await sentTo(emails, email('gus'), 3)).toEqual([
+      expect.anything(),
       expect.anything(),
       expect.objectContaining({
         subject: `Re: [${body.reference}] Refund status`,

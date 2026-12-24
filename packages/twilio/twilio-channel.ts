@@ -267,6 +267,19 @@ export class TwilioChannel extends MessageChannel {
     };
   }
 
+  public validate(message: OutboundMessage): void {
+    const { from, messagingServiceSid } = this.sender(message);
+    if (!from && !messagingServiceSid) {
+      throw this.invalid(
+        'sender',
+        'it has no sender, set the `address` of the channel, a messaging service or the `sms.sender` config'
+      );
+    }
+    if (message.media?.some(({ url }) => !url)) {
+      throw this.invalid('media', 'a file is sent by its public URL');
+    }
+  }
+
   /**
    * Sends a message with the Messages resource: from its own sender, the `address` of the channel, the messaging
    * service of its `options.messagingServiceSid` or of `sms.twilio`, then the `sms.sender` config. A recipient
@@ -279,32 +292,10 @@ export class TwilioChannel extends MessageChannel {
    * reached or refuses the account.
    */
   public async send(message: OutboundMessage): Promise<MessageSendResult> {
+    this.validate(message);
     const { name } = this.config;
-    const invalid = (reason: string, text: string) =>
-      new MessagingError(
-        ErrorCode.MessagingMessageInvalid,
-        `Invalid message of the messaging channel '${name}': ${text}`,
-        { channel: name, reason }
-      );
-    const messagingServiceSid =
-      (this.config.options.messagingServiceSid as string | undefined) ??
-      twilioConfig.MESSAGING_SERVICE_SID;
-    const from =
-      message.from ??
-      this.config.address ??
-      (messagingServiceSid ? undefined : smsConfig.SENDER);
-    if (!from && !messagingServiceSid) {
-      throw invalid(
-        'sender',
-        'it has no sender, set the `address` of the channel, a messaging service or the `sms.sender` config'
-      );
-    }
-    const mediaUrl = (message.media ?? []).map(({ url }) => {
-      if (!url) {
-        throw invalid('media', 'a file is sent by its public URL');
-      }
-      return url;
-    });
+    const { from, messagingServiceSid } = this.sender(message);
+    const mediaUrl = (message.media ?? []).map(({ url }) => url!);
     const prefix = MESSENGER.exec(from ?? '')?.[1];
     const to =
       prefix && !MESSENGER.test(message.to)
@@ -317,7 +308,8 @@ export class TwilioChannel extends MessageChannel {
         to,
         ...(message.text ? { body: message.text } : {}),
         ...(mediaUrl.length ? { mediaUrl } : {}),
-        ...(from ? { from } : { messagingServiceSid })
+        ...(from ? { from } : {}),
+        ...(messagingServiceSid ? { messagingServiceSid } : {})
       });
       return { providerMessageId: sid, status };
     } catch (e) {
@@ -345,6 +337,26 @@ export class TwilioChannel extends MessageChannel {
         details
       );
     }
+  }
+
+  /**
+   * The sender of a message: its own, the `address` of the channel, then the `sms.sender` config, with the messaging
+   * service of the channel (`options.messagingServiceSid`) beside it. The service of `sms.twilio` sends only a
+   * message without another sender, since it is the one of the text messages.
+   *
+   * @internal
+   */
+  private sender(message: OutboundMessage): {
+    from?: string;
+    messagingServiceSid?: string;
+  } {
+    const own = this.config.options.messagingServiceSid as string | undefined;
+    const service = own ?? twilioConfig.MESSAGING_SERVICE_SID;
+    const from =
+      message.from ??
+      this.config.address ??
+      (service ? undefined : smsConfig.SENDER);
+    return { from, messagingServiceSid: from ? own : service };
   }
 
   /** The received messages of the channel in a range of time without their files, the oldest first. @internal */

@@ -1,8 +1,9 @@
 import { Type } from 'typebox';
 import { inject } from '@appweaver/core';
 import {
-  channelRegistry,
+  MEMORY_CHANNEL,
   memoryMailbox,
+  messagingConfig,
   MessagingService
 } from '@appweaver/messaging';
 import { registerRoute } from '@appweaver/web';
@@ -78,7 +79,7 @@ registerRoute(
 
     // The mailbox of dev and of the tests is kept in the process, so this route plays the sender of an email. With
     // an IMAP mailbox (MESSAGING_CHANNELS_MAIL_DRIVER=imap) it is not registered
-    if (channelRegistry().channel(MAIL_CHANNEL).driver === 'memory') {
+    if (messagingConfig.CHANNELS[MAIL_CHANNEL]?.driver === MEMORY_CHANNEL) {
       router.post(
         '/inbox/mail/simulate',
         {

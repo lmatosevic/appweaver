@@ -1,6 +1,7 @@
 import { Type } from 'typebox';
 import { injectService } from '@appweaver/core';
 import { registerRoute } from '@appweaver/web';
+import db from '@db/client';
 
 registerRoute(
   (router) => {
@@ -11,7 +12,7 @@ registerRoute(
           tags: ['Support form'],
           summary: 'Open a ticket from the public support form',
           description:
-            'Needs no account. The customer is matched by email, and only the reference is returned. A customer leaving a phone number is also told of the ticket and of its replies by a text message.',
+            'Needs no account. The customer is matched by email, and only the reference is returned. A customer leaving a phone number is also told of the ticket and of its replies by a text message, on the number of their last request: it is not verified.',
           body: Type.Object({
             name: Type.String({ minLength: 1, maxLength: 150 }),
             email: Type.String({ format: 'email', maxLength: 255 }),
@@ -35,6 +36,11 @@ registerRoute(
       },
       async (req, reply) => {
         const { name, email, phone, subject, description } = req.body;
+
+        // The ticket only matches or creates its customer, so the number of a returning one is stored here
+        if (phone) {
+          await db.customer.updateMany({ where: { email }, data: { phone } });
+        }
 
         // A customer never picks the priority or the team, triage does
         const ticket = await injectService('Ticket').create({

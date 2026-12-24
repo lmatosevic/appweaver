@@ -1,8 +1,14 @@
-import { configOverrides, InboundMessage } from '@appweaver/common';
+import {
+  configOverrides,
+  ErrorCode,
+  InboundMessage,
+  SmsError
+} from '@appweaver/common';
 import { InboundMessageRecord } from '../../types';
 import {
   afterReceive,
   deliveryMode,
+  providerCodeOf,
   toMessage,
   toRecord
 } from '../../utils/message-util';
@@ -114,6 +120,23 @@ describe('message-util', () => {
         bodyText: 'Shipped',
         bodyHtml: undefined
       });
+    });
+  });
+
+  describe('providerCodeOf', () => {
+    test('returns the code the provider answered with, else the status, else the code of the error', () => {
+      const error = (details: Record<string, unknown>) =>
+        new SmsError(ErrorCode.SmsSendFailed, 'Refused', {
+          provider: 'twilio',
+          ...details
+        });
+
+      expect(providerCodeOf(error({ status: 400, providerCode: 21211 }))).toBe(
+        21211
+      );
+      expect(providerCodeOf(error({ status: 400 }))).toBe(400);
+      expect(providerCodeOf(error({}))).toBe('SMS_SEND_FAILED');
+      expect(providerCodeOf(new Error('offline'))).toBeUndefined();
     });
   });
 

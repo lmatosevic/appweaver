@@ -49,6 +49,11 @@ const BUILT_IN: Record<
   }
 };
 
+/** The value of a name in a record, none for a name only its prototype has, i.e. `constructor`. */
+function own<T>(record: Record<string, T>, name: string): T | undefined {
+  return Object.hasOwn(record, name) ? record[name] : undefined;
+}
+
 /** The packages of the known drivers, named when one is not installed. */
 const DRIVER_PACKAGES: Record<string, string> = {
   imap: '@appweaver/imap',
@@ -161,8 +166,8 @@ export class ChannelRegistry {
    */
   public channel(name: string): MessagingChannel {
     const config =
-      messagingConfig.CHANNELS[name] ??
-      (BUILT_IN[name]?.available() ? {} : undefined);
+      own(messagingConfig.CHANNELS, name) ??
+      (own(BUILT_IN, name)?.available() ? {} : undefined);
     if (!config) {
       throw new MessagingError(
         ErrorCode.MessagingChannelUnknown,
@@ -310,7 +315,7 @@ async function findDriver(
     return driverClass(await provider.load());
   }
   // Built in, also without the module discovered, i.e. in a unit test
-  const builtIn = BUILT_IN[name];
+  const builtIn = own(BUILT_IN, name);
   if (builtIn && (name !== MEMORY_CHANNEL || builtIn.available())) {
     return driverClass(await builtIn.load());
   }

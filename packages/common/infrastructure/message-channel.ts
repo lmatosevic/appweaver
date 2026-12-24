@@ -320,6 +320,14 @@ export abstract class MessageChannel {
   }
 
   /**
+   * Checks a message before it is sent, without a call of the provider: a driver overrides it for what its channel
+   * cannot carry, so such a message fails its caller rather than a job of the queue.
+   *
+   * @throws {MessagingError} `MESSAGING_MESSAGE_INVALID` for a message the channel can never send.
+   */
+  public validate(_message: OutboundMessage): void {}
+
+  /**
    * Sends a message to a recipient, from the `address` of the channel unless the message names a sender (`send`).
    *
    * @throws {MessagingError} `MESSAGING_MESSAGE_INVALID` for a message the channel cannot carry, i.e. one without a
@@ -331,6 +339,15 @@ export abstract class MessageChannel {
 
   /** Closes the connections of the driver, when the application stops. */
   public async close(): Promise<void> {}
+
+  /** Creates the error of a message the channel cannot carry, with what is wrong as its `reason`. */
+  protected invalid(reason: string, text: string): MessagingError {
+    return new MessagingError(
+      ErrorCode.MessagingMessageInvalid,
+      `Invalid message of the messaging channel '${this.config.name}': ${text}`,
+      { channel: this.config.name, reason }
+    );
+  }
 
   /** Throws the error of a capability the driver lacks, a call of it rejecting with it. */
   protected unsupported(capability: MessageChannelCapability): never {

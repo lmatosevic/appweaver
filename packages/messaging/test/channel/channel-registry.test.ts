@@ -182,6 +182,12 @@ describe('channel registry', () => {
           details: { channel: 'sms' }
         })
       );
+      // A name only the prototype of an object has is no channel
+      for (const name of ['constructor', 'toString']) {
+        expect(() => registry.channel(name)).toThrow(
+          expect.objectContaining({ code: 'MESSAGING_CHANNEL_UNKNOWN' })
+        );
+      }
 
       configOverrides.APP_ENV = 'prod';
       expect(() => registry.channel('memory')).toThrow(

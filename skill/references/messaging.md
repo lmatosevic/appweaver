@@ -319,8 +319,9 @@ const outcomes = await messaging.sendBulkAndWait(messages);
   comes back over the `PubSub`) and rejects with `QUEUE_JOB_TIMEOUT` after `queue.waitTimeout`. Without a queue
   provider (`queue.provider: none`) a message is sent before `send` returns, with no retry.
 - **Checked before queueing**: an unknown channel (`MESSAGING_CHANNEL_UNKNOWN`), a channel that only receives
-  (`MESSAGING_CAPABILITY_UNSUPPORTED`), a message without a recipient or a content (`MESSAGING_MESSAGE_INVALID`) and
-  a template that does not render fail the call. What the provider decides (`MESSAGING_SEND_FAILED`,
+  (`MESSAGING_CAPABILITY_UNSUPPORTED`), a message without a recipient or a content, or one its channel cannot carry
+  (`MESSAGING_MESSAGE_INVALID`: an email without a subject, a text message with files, a Twilio message without a
+  sender) and a template that does not render fail the call. What the provider decides (`MESSAGING_SEND_FAILED`,
   `MESSAGING_CHANNEL_UNAVAILABLE`) fails the job: `sendAndWait` rejects with it, `send` logs it.
 - **No record is stored** of a sent message; keep the `providerMessageId` of `sendAndWait` when it is needed.
 
@@ -350,7 +351,9 @@ sender (`"newsletter": { "driver": "email", "address": "news@example.com" }`); a
 ```
 
 An email of the `email` channel is sent like one of `EmailService` (the sender of the `mailer` config, the text
-derived from the HTML body when missing), and `cc`, `bcc`, `replyTo` and the headers stay with `EmailService`. A
+derived from the HTML body when missing), and `cc`, `bcc`, `replyTo` and the headers stay with `EmailService`. The
+text of a template keeps its line breaks on every channel, where `SmsService` joins the lines of an SMS template
+into one. A
 channel of the `imap` driver only receives: answer its emails on the `email` channel.
 
 ## The stored inbox
@@ -422,7 +425,8 @@ so a read takes the newest 10 000 of an account with more waiting (logged as a w
 empty TwiML response; reply with `MessagingService.send` on the same channel.
 
 **Sending**: the sender is the `from` of the message, the `address` of the channel, the messaging service
-(`options.messagingServiceSid` of the channel, then `sms.twilio.messagingServiceSid`), then `sms.sender`. The
+(`options.messagingServiceSid` of the channel, then `sms.twilio.messagingServiceSid`), then `sms.sender`. A channel
+with both an `address` and its own `options.messagingServiceSid` sends from the address through that service. The
 messenger is the prefix of the sender, which a recipient without one takes too:
 
 ```ts
@@ -564,12 +568,14 @@ registerMessageChannel('messenger', MessengerChannel);
 | `watch`       | `watch(onChange)`, with `poll`                     | A connection telling of new messages                                             |
 | `fetch`       | `list(query)`, `get(id)`, `attachment(id, fileId)` | Reading on demand                                                                |
 | `acknowledge` | `acknowledge(ids, { seen, moveTo, delete })`       | Marking messages at the provider, in as few calls as it takes                    |
-| `send`        | `send(message)`                                    | Sending a message, answering `{ providerMessageId?, status? }`                   |
+| `send`        | `send(message)`, `validate(message)`               | Sending a message, answering `{ providerMessageId?, status? }`                   |
 
 `request.body` is the raw body (`Buffer`), as the signature of a platform is computed over its bytes, and
 `this.config.webhookUrl` the public URL of the webhook. `send` receives the message as it was queued (a file content
 as `base64`), throws `MESSAGING_SEND_FAILED` for a message the provider rejects and `MESSAGING_CHANNEL_UNAVAILABLE`
-when it cannot be reached, and never puts the content of a message into an error. The service queues, retries,
+when it cannot be reached, and never puts the content of a message into an error. `validate` is optional: it throws
+`this.invalid(reason, text)` (`MESSAGING_MESSAGE_INVALID`) for a message the channel can never carry, which then
+fails the caller before it is queued instead of every attempt of its job. The service queues, retries,
 renders the templates and traces, so a driver only calls its provider. A published driver is a module providing the contract
 (`providers: [{ contract: MessageChannel, name: 'messenger', load: () => import('./messenger-channel') }]`, the
 driver class being the first export of that file), tested with `testMessageChannelContract` of `@appweaver/testing`.

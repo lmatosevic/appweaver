@@ -849,6 +849,35 @@ describe('twilio-channel', () => {
       ]);
     });
 
+    test('sends from the address of the channel through its own messaging service only', async () => {
+      configure({ SMS_TWILIO_MESSAGING_SERVICE_SID: 'MG2' });
+      channel = new TwilioChannel(
+        config({
+          address: '+15005550006',
+          options: { messagingServiceSid: 'MG1' }
+        })
+      );
+      await channel.send({ to: '+385911234567', text: 'One' });
+
+      // The service of the text messages does not send the messages of another sender
+      channel = new TwilioChannel(config({ address: 'whatsapp:+14155238886' }));
+      await channel.send({ to: '+385911234567', text: 'Two' });
+
+      expect(sent()).toEqual([
+        {
+          To: '+385911234567',
+          Body: 'One',
+          From: '+15005550006',
+          MessagingServiceSid: 'MG1'
+        },
+        {
+          To: 'whatsapp:+385911234567',
+          Body: 'Two',
+          From: 'whatsapp:+14155238886'
+        }
+      ]);
+    });
+
     test('refuses a message without a sender, or with a file without a URL', async () => {
       await expect(
         channel.send({ to: '+385911234567', text: 'Hi' })
@@ -867,6 +896,16 @@ describe('twilio-channel', () => {
         details: { channel: 'sms', reason: 'media' }
       });
       expect(twilio.sent).toEqual([]);
+
+      // Checked the same before a message is queued
+      expect(() =>
+        channel.validate({ to: '+385911234567', text: 'Hi' })
+      ).toThrow(
+        expect.objectContaining({ code: ErrorCode.MessagingMessageInvalid })
+      );
+      expect(
+        channel.validate({ to: '+385911234567', from: '+1500', text: 'Hi' })
+      ).toBeUndefined();
     });
 
     test('reports a message Twilio rejects, the number masked', async () => {

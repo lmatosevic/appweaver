@@ -1,4 +1,8 @@
-import { InboundMessage, MessageAcknowledgement } from '@appweaver/common';
+import {
+  InboundMessage,
+  isAppweaverError,
+  MessageAcknowledgement
+} from '@appweaver/common';
 import { messagingConfig } from '../config';
 import type { MessageListener } from '../service/message-handlers';
 import { InboundMessageRecord, ReceivedMessage } from '../types';
@@ -79,6 +83,24 @@ export function toRecord(
     receivedAt: message.receivedAt,
     status: 'received' as const
   });
+}
+
+/**
+ * Returns the code the provider of a mailer or an SMS sender answered with, as their error carries it in its details,
+ * otherwise the code of the error itself.
+ *
+ * @param {unknown} error - The error of the sender.
+ * @return {string | number | undefined} The code, `undefined` for an error that is not of the framework.
+ */
+export function providerCodeOf(error: unknown): string | number | undefined {
+  if (!isAppweaverError(error)) {
+    return undefined;
+  }
+  const { providerCode, status } = (error.details ?? {}) as {
+    providerCode?: string | number;
+    status?: number;
+  };
+  return providerCode ?? status ?? error.code;
 }
 
 /**

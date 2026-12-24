@@ -112,15 +112,20 @@ describe('sms-channel', () => {
         ]);
       });
 
-      test('refuses a message without a text', async () => {
+      test('refuses a message without a text, or with files', async () => {
+        const media = [{ url: 'https://files.example.com/a.png' }];
+
         await expect(
-          channel.send({
-            to: '+385911234567',
-            media: [{ url: 'https://files.example.com/a.png' }]
-          })
+          channel.send({ to: '+385911234567', media })
         ).rejects.toMatchObject({
           code: ErrorCode.MessagingMessageInvalid,
           details: { channel: 'sms', reason: 'content' }
+        });
+        await expect(
+          channel.send({ to: '+385911234567', text: 'Hi', media })
+        ).rejects.toMatchObject({
+          code: ErrorCode.MessagingMessageInvalid,
+          details: { channel: 'sms', reason: 'media' }
         });
         expect(sender.sendSms).not.toHaveBeenCalled();
       });
@@ -146,6 +151,27 @@ describe('sms-channel', () => {
           },
           cause
         });
+
+        // The code the provider answered with, when the sender tells it
+        sender.sendSms.mockRejectedValueOnce(
+          new SmsError(ErrorCode.SmsSendFailed, 'Invalid number', {
+            provider: 'twilio',
+            status: 400,
+            providerCode: 21211
+          })
+        );
+        await expect(
+          channel.send({ to: '+385911234567', text: 'Hi' })
+        ).rejects.toMatchObject({ details: { providerCode: 21211 } });
+        sender.sendSms.mockRejectedValueOnce(
+          new SmsError(ErrorCode.SmsSendFailed, 'Refused', {
+            provider: 'twilio',
+            status: 400
+          })
+        );
+        await expect(
+          channel.send({ to: '+385911234567', text: 'Hi' })
+        ).rejects.toMatchObject({ details: { providerCode: 400 } });
 
         sender.sendSms.mockRejectedValueOnce(new Error('offline'));
 
