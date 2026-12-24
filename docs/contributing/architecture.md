@@ -131,6 +131,8 @@ on it:
 | `@appweaver/stripe`                                               | The `stripe` payment gateway driver, on the official `stripe` SDK                                   |
 | `@appweaver/blockchain`                                           | The networks, wallets and contracts of the `blockchain` config, the events, the wallet sign-in      |
 | `@appweaver/ethereum`                                             | The `ethereum` blockchain driver, for Ethereum and every EVM chain, on `viem`                       |
+| `@appweaver/messaging`                                            | The received messages of the channels of the `messaging` config, the listeners, the stored inbox    |
+| `@appweaver/imap`                                                 | The `imap` messaging channel driver, a mailbox of an email account, on `imapflow`                   |
 | `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
 | `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
 | `@appweaver/skill`                                                | The AI agent skill (`skill/` of the repository), synced into a project by `weaver skill sync`       |
@@ -314,8 +316,10 @@ scaffolded templates of `web+templates` and to the `auth` translations of `@appw
 
 `packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp,ffmpeg}` each hold one driver, its `module.ts` manifest and,
 when it has one, its `config.ts` section. The library a driver wraps is a dependency of its package, so an application
-installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` calls the REST API of Twilio with `fetch`, without
-the Twilio SDK. `@appweaver/ffmpeg` has no dependency either: it runs the `ffmpeg` and `ffprobe` binaries of the
+installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` holds two drivers on the Twilio SDK, the SMS sender
+and the messaging channel of the received messages: `twilio-client.ts` creates the SDK client of both with an
+`httpClient` sending through the `fetch` of the runtime, so its requests are traced, mocked by the tests and bound
+to `sms.twilio.apiUrl` and the timeout. `@appweaver/ffmpeg` has no dependency: it runs the `ffmpeg` and `ffprobe` binaries of the
 machine with `execFile` (`utils/ffmpeg-util.ts`), an upload in a temporary file (`transcodeUpload`), a few at once
 (`Limiter`). The `assertAvailable` of its processors fails the startup when a binary cannot be run: `FileProcessingService`
 calls it when it is ready, only in an instance transcoding a file field with the processor, so an API instance sending
@@ -331,7 +335,7 @@ machine without FFmpeg and required in the CI, which installs it in the test job
 | `@appweaver/bullmq`     | `BullQueue`                                    | `bullmq` (`Queue`)                            | — (requires `@appweaver/redis`)                                      |
 | `@appweaver/cron`       | `CronScheduler`                                | `cron` (`Scheduler`)                          | —                                                                    |
 | `@appweaver/nodemailer` | `SmtpMailer`                                   | `smtp` (`Mailer`)                             | `smtpConfig` (`mailer.smtp`)                                         |
-| `@appweaver/twilio`     | `TwilioSms`                                    | `twilio` (`SmsSender`)                        | `twilioConfig` (`sms.twilio`)                                        |
+| `@appweaver/twilio`     | `TwilioSms`, `TwilioChannel`                   | `twilio` (`SmsSender`, `MessageChannel`)      | `twilioConfig` (`sms.twilio`)                                        |
 | `@appweaver/handlebars` | `HandlebarsTemplateEngine`                     | `handlebars` (`TemplateEngine`)               | —                                                                    |
 | `@appweaver/sharp`      | `SharpImageProcessor`                          | `sharp` (`ImageProcessor`)                    | —                                                                    |
 | `@appweaver/ffmpeg`     | `FfmpegAudioProcessor`, `FfmpegVideoProcessor` | `ffmpeg` (`AudioProcessor`, `VideoProcessor`) | `ffmpegConfig` (`ffmpeg`)                                            |
@@ -619,6 +623,69 @@ its short message and details only. `defineEthereumContract` (`typed-contract.ts
 an `as const` ABI. It has no config section of its own. A driver of another network is a package with a
 `BlockchainDriver` provider, tested with `testBlockchainDriverContract`.
 
+## `packages/messaging`
+
+The messaging module (`@appweaver/messaging`) receives messages, requiring only `@appweaver/core`; sending stays with
+the mailer and the SMS sender. A channel of the `messaging.channels` config is read by a driver, and several are
+usable at once: `ChannelRegistry` resolves a channel by its name and creates its driver once. The drivers are
+`MessageChannel` providers of driver modules, a contract no module declares, so `loadProviders` ignores them and the
+registry loads a driver by name from `context.modules.enabled`, like the payment gateways and the blockchain
+drivers. The `memory` driver is built in and refused in production, `registerMessageChannel` registers one without a
+module. The name of the channel is stored with every record.
+
+| File                    | Purpose                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `config.ts`, `types.ts` | The `messaging` sections (the channels are a record of objects) and the shared types                       |
+| `channel/`              | `ChannelRegistry` (the drivers, the token providers), `MemoryMessageChannel` and its `memoryMailbox`         |
+| `service/`              | `MessagingService` (the reads on demand) and `message-handlers.ts` (`onMessage`, the filters)              |
+| `inbox/`                | `MessagingInbox` (receiving, storing and handing out) and `MessagingStore` (its tables)                    |
+| `resources/`            | The `InboundMessage`, `InboundMessageDelivery` and `MessageCursor` models, their policies denying all      |
+| `maintenance/`          | `messagingPoll`, `messagingRedeliver` and `messagingRetention`                                             |
+| `web/`                  | The webhook routes, `GET|POST /messaging/webhooks/:channel`                                                |
+| `tasks/`                | `messaging-sync` and `messaging-replay`                                                                    |
+| `utils/`                | The mapping of a message to its record and back, the telemetry of the module                               |
+
+- **The contract** (`MessageChannel` of `packages/common/infrastructure/message-channel.ts`): a driver declares its
+  `capabilities` (`fetch`, `poll`, `watch`, `webhook`, `acknowledge`) and implements only their methods, the others
+  rejecting with `MESSAGING_CAPABILITY_UNSUPPORTED` from the base class. A driver maps what it receives to the
+  normalized `InboundMessage`, and `pull(cursor)` returns the messages after an opaque cursor, oldest first, so the
+  module never knows the IDs of a provider.
+- **The inbox** (`MessagingInbox`) is defined with `requires: [Database]` and reached by name
+  (`inject('MessagingInbox', false)`), so the module works without `@appweaver/data`, where only the reads on demand
+  are left. A sync of a channel pulls from the cursor of its `MessageCursor`, stores the messages at least one
+  listener takes (`InboundMessage`, unique by `channel` and `providerMessageId`) with a delivery per listener, moves
+  the cursor by compare-and-set in the same transaction, and only then acknowledges them at the provider
+  (`afterReceive`). The syncs of a channel are coalesced in a process and serialized between the instances by the
+  `messaging:sync:<channel>` lock of `Memory`; a lost race loses the compare-and-set and stores nothing.
+- **Receiving**: `receive` of a channel resolves to `watch`, `poll`, `webhook` or `none` by the capabilities of its
+  driver. A watched channel calls a sync on every change, `messagingPoll` syncs the polled and the watched ones, and
+  the webhook route hands the messages of `handleWebhook` to the same storing, answering with the response of the
+  driver only once they are stored.
+- **Delivery**: a `queue` delivery is a job of the `messaging` queue (or of the queue of its listener) holding the ID
+  of the delivery alone, a `direct` one a promise chain per listener in the receiving process. Both claim the
+  delivery, run the handler and mark it; `messagingRedeliver` hands out the pending ones no handler finished after a
+  minute, so a delivery is at-least-once and a handler idempotent. After its attempts a delivery is `failed`, which
+  `messaging-replay` resets.
+- **Attachments** are stored as their description. Their content is read from the provider by
+  `MessagingService.attachment`, so a message never carries megabytes through the queue.
+
+### `packages/imap`
+
+The `imap` channel driver (`@appweaver/imap`) on `imapflow`, emails parsed by `postal-mime` (`utils/parse-email.ts`).
+The ID of a message is `<uidValidity>:<uid>` and the cursor the same pair: a mailbox created again (another
+`uidValidity`) restarts the cursor at its newest email, logged as a warning. Every call opens a connection of its own
+and closes it (`session`), and `watch` keeps one in IDLE, reconnecting with a doubling delay and reporting a change
+after each reconnect, since emails may have arrived meanwhile. A search by date is by day in IMAP, so `list` searches
+a day wider on both sides and filters by the exact time. The tests run on `test/fixtures/fake-imap.ts`, a fake
+`imapflow` over an in-memory mailbox.
+
+### The Twilio channel
+
+`TwilioChannel` of `@appweaver/twilio` receives by the messaging webhook of a number, validated with
+`validateRequest` of the SDK against the public URL of the route, and reads the Messages resource for `fetch` and
+`poll`. Twilio dates have a precision of a second, so the cursor of `pull` is the second of the last message with the
+IDs already returned for it. A `whatsapp:` address makes the message of the `whatsapp` kind.
+
 ## `packages/testing`
 
 `@appweaver/testing` holds the test helpers of the packages and their modules: `resetContext` (clears the application
@@ -634,14 +701,15 @@ path into another package. Jest maps every `@appweaver/*` import to the sources 
 The contract suites of `contracts/` test a driver against the behavior every driver of its contract shares:
 `testMemoryContract`, `testStorageContract`, `testQueueContract`, `testSchedulerContract`, `testMailerContract`,
 `testSmsContract`, `testPubSubContract`, `testTimeSeriesContract`, `testAiDriverContract`,
-`testPaymentGatewayContract` and `testBlockchainDriverContract`, each called as `(name, () => driver)` at the top level of a test
+`testPaymentGatewayContract`, `testBlockchainDriverContract` and `testMessageChannelContract`, each called as `(name, () => driver)` at the top level of a test
 file. They use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
 and Bun, and create a fresh driver for every test.
 `InMemory`, `RedisMemory` (on `ioredis-mock`, which runs its Lua scripts), `MemoryPubSub`, `RedisPubSub` (on
 `ioredis-mock`), `FilesystemStorage`, `MemoryQueue`,
 `JsonMailer`, `SmtpMailer` (on a mocked transport), `JsonSms`, `TwilioSms` (on a mocked `fetch`), `MockAiDriver`,
 `OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `FakePaymentGateway`,
-`MockBlockchainDriver`, `EthereumDriver` (on a mocked `fetch`), `CronScheduler`,
+`MockBlockchainDriver`, `EthereumDriver` (on a mocked `fetch`), `MemoryMessageChannel`, `ImapChannel` (on a fake `imapflow`),
+`TwilioChannel` (on a mocked `fetch`), `CronScheduler`,
 `MemoryTimeSeries`, `DatabaseTimeSeries` and `TimescaleTimeSeries` (on SQLite, and on the databases of
 `TIMESERIES_TEST_POSTGRES_URL`, `TIMESERIES_TEST_MYSQL_URL`,
 `TIMESERIES_TEST_SQLSERVER_URL` and `TIMESERIES_TEST_TIMESCALE_URL` when set) run them, and so does the test of a driver
@@ -736,7 +804,9 @@ sender in dev and test and the Twilio keys of `.env`), `@appweaver/payments` and
 Stripe keys of `.env`, the built-in `fake` gateway while they are empty and in test), `@appweaver/blockchain` and
 `@appweaver/ethereum` (`blockchain`, with the empty RPC URL and wallet key of `.env`, the built-in `mock` network while
 they are empty, and the `mock` network and wallet as the defaults of the test environment; its `migrates` applies only
-with `data`, its `migratesWith`, and the wallet sign-in is not scaffolded), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
+with `data`, its `migratesWith`, and the wallet sign-in is not scaffolded), `@appweaver/messaging` and `@appweaver/imap`
+(`messaging`, with the empty mailbox keys of `.env`, the built-in `memory` channel while they are empty, and
+`receiveEnabled: false` in the test environment; its `migrates` applies only with `data` too), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
 `@appweaver/ai` and `@appweaver/openai` (`ai`, a local Ollama endpoint and the `mock` model in test), `@appweaver/mcp` (`mcp`) and
 `@appweaver/opentelemetry` (`telemetry`, with the OTLP endpoint and telemetry off in test), every
 `@appweaver/*` package at the framework version, the version of `@appweaver/create` (`scaffold/package-versions.ts`).
@@ -795,7 +865,7 @@ A template file can have runtime-specific variants:
   replacing the file without the extension.
 
 A module is defined by data (packages, config values) and its files, its edits of the base files are an integration of
-the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`, the Twilio, Stripe and blockchain keys of `.env`), and anything
+the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`, the Twilio, Stripe, blockchain and mailbox keys of `.env`), and anything
 else it adds to another enabled module is an integration of the two (the database, Redis and
 server parts of `docker-compose.yml`, the Dockerfile `COPY` blocks of public files, templates, locales and Prisma and
 its `data` directory of SQLite, the database roles of `start.sh`, the `emails`, `sms` and `mcp` texts the mailer, the SMS and the MCP

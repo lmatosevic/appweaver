@@ -10,23 +10,19 @@ import {
 } from '@appweaver/common';
 import { smsConfig } from '@appweaver/core';
 import { twilioConfig } from './config';
+import {
+  createTwilioClient,
+  isTwilioRestError,
+  TwilioClient,
+  twilioStatus
+} from './twilio-client';
 
 const logger = createLogger('sms');
 
-const API_VERSION = '2010-04-01';
-
-/** The error body of the Twilio API. */
-type TwilioError = {
-  code?: number;
-  message?: string;
-};
-
-/** Sends the text messages with the Messages resource of the Twilio REST API. */
+/** Sends the text messages with the Messages resource of the Twilio API, through the Twilio SDK. */
 export class TwilioSms extends SmsSender {
   /** @internal */
-  private readonly _accountSid: string;
-  /** @internal */
-  private readonly _authorization: string;
+  private readonly _client: TwilioClient;
 
   /**
    * @throws {ConfigurationError} `CONFIGURATION_INVALID` if the account SID or the auth token is missing, or neither a
@@ -49,13 +45,13 @@ export class TwilioSms extends SmsSender {
       );
     }
 
-    this._accountSid = ACCOUNT_SID;
-    this._authorization = `Basic ${Buffer.from(`${ACCOUNT_SID}:${AUTH_TOKEN}`).toString('base64')}`;
+    this._client = createClient(ACCOUNT_SID, AUTH_TOKEN);
   }
 
   /**
-   * Sends a text message, from its own sender, the `sms.sender` config or the messaging service. The `providerOptions` are sent as additional
-   * parameters of the Messages resource, i.e. `{ StatusCallback: 'https://...' }`.
+   * Sends a text message, from its own sender, the `sms.sender` config or the messaging service. The `providerOptions`
+   * are the other parameters of the Messages resource the SDK knows, i.e. `{ statusCallback: 'https://...' }`, also
+   * by the name of the API (`StatusCallback`).
    *
    * @throws {SmsError} `SMS_SEND_FAILED` if the request fails or Twilio rejects the message.
    */
@@ -66,40 +62,30 @@ export class TwilioSms extends SmsSender {
     const from =
       message.from ?? (messagingServiceSid ? undefined : smsConfig.SENDER);
 
-    const body = new URLSearchParams({ To: to, Body: text });
-    if (from) {
-      body.set('From', from);
-    }
-    if (messagingServiceSid) {
-      body.set('MessagingServiceSid', messagingServiceSid);
-    }
-    for (const [key, value] of Object.entries(providerOptions ?? {})) {
-      body.set(key, String(value));
-    }
-
-    const response = await this.request(
-      `/Accounts/${this._accountSid}/Messages.json`,
-      { method: 'POST', body }
-    );
-    if (!response.ok) {
-      const error = await this.readError(response);
+    try {
+      const { sid, status } = await this._client.messages.create({
+        ...sdkOptions(providerOptions),
+        to,
+        body: text,
+        ...(from ? { from } : {}),
+        ...(messagingServiceSid ? { messagingServiceSid } : {})
+      });
+      logger.debug({ sid, status }, 'Twilio message accepted');
+    } catch (e) {
+      if (isTwilioRestError(e)) {
+        throw new SmsError(
+          ErrorCode.SmsSendFailed,
+          `Twilio rejected the message: ${maskNumber(e.message, to)}`,
+          { provider: 'twilio', status: e.status, providerCode: e.code }
+        );
+      }
       throw new SmsError(
         ErrorCode.SmsSendFailed,
-        `Twilio rejected the message: ${maskNumber(error.message ?? response.statusText, to)}`,
-        {
-          provider: 'twilio',
-          status: response.status,
-          providerCode: error.code
-        }
+        `Twilio request failed: ${errorMessage(e)}`,
+        { provider: 'twilio' },
+        { cause: e }
       );
     }
-
-    // The message is accepted, so a body failing to read must not send it again on a retry
-    const { sid, status } = (await response.json().catch(() => ({}))) as {
-      sid?: string;
-      status?: string;
-    };
-    logger.debug({ sid, status }, 'Twilio message accepted');
 
     return true;
   }
@@ -109,61 +95,32 @@ export class TwilioSms extends SmsSender {
    * nothing. A major or critical outage reports the sender as down.
    */
   async checkHealth(): Promise<HealthCheckResult> {
-    try {
-      const response = await fetch(twilioConfig.STATUS_URL, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(twilioConfig.TIMEOUT)
-      });
-      if (!response.ok) {
-        return {
-          success: false,
-          message: `Twilio status unavailable: ${response.statusText}`
-        };
-      }
-
-      const { status } = (await response.json()) as {
-        status?: { indicator?: string; description?: string };
-      };
-      const indicator = status?.indicator ?? 'none';
-      return ['major', 'critical'].includes(indicator)
-        ? { success: false, message: status?.description ?? indicator }
-        : { success: true };
-    } catch (e) {
-      return { success: false, message: errorMessage(e) };
-    }
+    return twilioStatus();
   }
+}
 
-  /** @internal */
-  private async request(path: string, init: RequestInit): Promise<Response> {
-    const url = `${twilioConfig.API_URL.replace(/\/$/, '')}/${API_VERSION}${path}`;
-
-    try {
-      return await fetch(url, {
-        ...init,
-        headers: {
-          Authorization: this._authorization,
-          Accept: 'application/json'
-        },
-        signal: AbortSignal.timeout(twilioConfig.TIMEOUT)
-      });
-    } catch (e) {
-      throw new SmsError(
-        ErrorCode.SmsSendFailed,
-        `Twilio request failed: ${errorMessage(e)}`,
-        { provider: 'twilio' },
-        { cause: e }
-      );
-    }
+/** @throws {ConfigurationError} `CONFIGURATION_INVALID` for an account the SDK refuses, i.e. a SID not of an account. */
+function createClient(accountSid: string, authToken: string): TwilioClient {
+  try {
+    return createTwilioClient({ accountSid, authToken });
+  } catch (e) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The Twilio SMS sender cannot use the \`sms.twilio.accountSid\` config (SMS_TWILIO_ACCOUNT_SID): ${errorMessage(e)}`
+    );
   }
+}
 
-  /** @internal */
-  private async readError(response: Response): Promise<TwilioError> {
-    try {
-      return (await response.json()) as TwilioError;
-    } catch {
-      return {};
-    }
-  }
+/** The options by the names of the SDK, which are the ones of the API with a lowercase first letter. */
+function sdkOptions(
+  options: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(options).map(([key, value]) => [
+      key.charAt(0).toLowerCase() + key.slice(1),
+      value
+    ])
+  );
 }
 
 /** Masks the recipient number in an error message of Twilio, which is logged, i.e. `+385*******67`. */

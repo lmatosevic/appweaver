@@ -108,6 +108,7 @@ their prefix:
 | `McpError`           | `@appweaver/common` | `MCP_`           | The MCP server: denied origins, invalid tool inputs, results too large, rate limits      |
 | `PaymentError`       | `@appweaver/common` | `PAYMENT_`       | The payments: declined payments, failed gateway requests, invalid states and webhooks    |
 | `BlockchainError`    | `@appweaver/common` | `BLOCKCHAIN_`    | The blockchain: unknown networks and wallets, failed node requests, reverted calls       |
+| `MessagingError`     | `@appweaver/common` | `MESSAGING_`     | The received messages: unknown channels, unreachable providers, invalid webhooks         |
 
 ```ts
 import { ErrorCode } from '@appweaver/common';
@@ -330,6 +331,12 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `BLOCKCHAIN_WALLET_NOT_LINKED`              | 404    | Wallet not linked to a user                     |
 | `BLOCKCHAIN_WALLET_LINKED`                  | 409    | Wallet linked to another user                   |
 | `BLOCKCHAIN_WALLET_REQUIRED`                | 409    | Wallet is the only sign-in of the user          |
+| `MESSAGING_CHANNEL_UNKNOWN`                 | 500    | Messaging channel unknown                       |
+| `MESSAGING_CAPABILITY_UNSUPPORTED`          | 501    | Messaging capability not supported by the channel |
+| `MESSAGING_CHANNEL_UNAVAILABLE`             | 503    | Messaging channel unavailable                   |
+| `MESSAGING_REQUEST_FAILED`                  | 502    | Messaging request failed                        |
+| `MESSAGING_WEBHOOK_INVALID`                 | 400    | Invalid messaging webhook                       |
+| `MESSAGING_MESSAGE_NOT_FOUND`               | 404    | Message not found                               |
 
 `REQUEST_FAILED` keeps the 4xx status of an error a Fastify plugin raised with no code of its own.
 
@@ -338,6 +345,9 @@ amount) are described with the [payments](./payments.md#errors).
 
 The `BLOCKCHAIN_*` codes and their `details` (the `network` and the `operation`, the `reason` of a reverted call or
 of a refused wallet signature) are described with the [blockchain](./blockchain.md#errors).
+
+The `MESSAGING_*` codes and their `details` (the `channel` and its `driver`, the `providerCode` of a refused request,
+the `reason` of an invalid webhook) are described with the [messaging](./messaging.md#errors).
 
 ## Throwing errors in the application
 

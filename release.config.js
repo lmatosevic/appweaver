@@ -24,6 +24,8 @@ const packages = [
   'stripe',
   'blockchain',
   'ethereum',
+  'messaging',
+  'imap',
   'testing',
   'tooling',
   'create',

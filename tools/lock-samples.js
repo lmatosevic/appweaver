@@ -41,6 +41,8 @@ const lockedPackages = [
   'stripe',
   'blockchain',
   'ethereum',
+  'messaging',
+  'imap',
   'testing',
   'tooling',
   'cli',

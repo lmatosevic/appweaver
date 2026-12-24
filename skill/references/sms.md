@@ -1,8 +1,9 @@
 # SMS
 
 The SMS module sends text messages: the SMS 2FA codes, the phone verification codes, and any message of the
-application. Its driver `TwilioSms` (provider `twilio`) of `@appweaver/twilio` calls the REST API of Twilio and is
-selected when the package is installed. The `JsonSms` of core (provider `json`, selected by name only) writes the
+application. Its driver `TwilioSms` (provider `twilio`) of `@appweaver/twilio` sends through the official Twilio SDK
+and is selected when the package is installed. Receiving text messages is the `twilio` channel of
+[messaging](./messaging.md#twilio-appweavertwilio), of the same package. The `JsonSms` of core (provider `json`, selected by name only) writes the
 messages into the log at `debug` (the `sms` logger) instead of sending them, for development and tests. Without a
 driver, or with `SMS_PROVIDER=none`, no `SmsSender` and no `SmsService` are defined, the SMS 2FA method is unavailable,
 and the phone verification routes are not registered.
@@ -106,7 +107,10 @@ const sender = inject(SmsSender, false);
 await sender?.sendSms({ to: '+385911234567', text: 'Hello' });
 ```
 
-`TwilioSms` sends a message without `from` from `SMS_SENDER`, or from `SMS_TWILIO_MESSAGING_SERVICE_SID` when set. A
+`TwilioSms` sends a message without `from` from `SMS_SENDER`, or from `SMS_TWILIO_MESSAGING_SERVICE_SID` when set. The
+`providerOptions` are the other parameters of the Messages resource, by their name of the SDK (`statusCallback`) or of
+the API (`StatusCallback`). The SDK sends its requests with the `fetch` of the runtime, so they are traced and
+`SMS_TWILIO_API_URL` and `SMS_TWILIO_TIMEOUT` apply to them. A
 message Twilio accepts counts as sent even when its response fails to read, so a retry never sends it twice, and the
 number of the recipient is masked in the message of a rejection (`+385*******67`), which is logged. The health check
 of `TwilioSms` reads the status page of Twilio (`SMS_TWILIO_STATUS_URL`), reporting the sender down during a major or

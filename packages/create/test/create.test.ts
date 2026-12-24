@@ -1096,6 +1096,32 @@ describe('create', () => {
       expect(read('my-app', '.env.example')).toBe(read('my-app', '.env'));
     });
 
+    test('adds the messaging with the IMAP driver, receiving nothing by itself in test', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'messaging,blockchain'
+      );
+
+      const { dependencies } = readJson('my-app', 'package.json');
+      expect(dependencies).toHaveProperty('@appweaver/messaging');
+      expect(dependencies).toHaveProperty('@appweaver/imap');
+      expect(dependencies).not.toHaveProperty('imapflow');
+
+      const { config, environments } = readJson('my-app', 'appweaver.json');
+      expect(config).not.toHaveProperty('messaging');
+      expect(environments.dev).not.toHaveProperty('messaging');
+      expect(environments.test.messaging).toEqual({ receiveEnabled: false });
+      // After the blockchain keys, whichever module is added first
+      expect(read('my-app', '.env')).toMatch(
+        /BLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY=\n\n# Mailbox of the received emails[^\n]*\nMESSAGING_CHANNELS_INBOX_DRIVER=\nMESSAGING_CHANNELS_INBOX_HOST=\nMESSAGING_CHANNELS_INBOX_USERNAME=\nMESSAGING_CHANNELS_INBOX_PASSWORD=\n$/
+      );
+      expect(read('my-app', '.env.example')).toBe(read('my-app', '.env'));
+    });
+
     test('adds the modules a module requires', async () => {
       const logs = await run(
         'MyApp',

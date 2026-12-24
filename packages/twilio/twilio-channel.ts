@@ -1,0 +1,426 @@
+import { validateRequest } from 'twilio';
+import {
+  ConfigurationError,
+  ErrorCode,
+  errorMessage,
+  HealthCheckResult,
+  InboundMessage,
+  MessageAttachment,
+  MessageAttachmentContent,
+  MessageChannel,
+  MessageChannelCapability,
+  MessageChannelConfig,
+  MessagePage,
+  MessagePull,
+  MessageQuery,
+  MessageStart,
+  MessageWebhookRequest,
+  MessageWebhookResult,
+  MessagingError
+} from '@appweaver/common';
+import { twilioConfig } from './config';
+import {
+  createTwilioClient,
+  isTwilioRestError,
+  TwilioAccount,
+  twilioApiUrl,
+  twilioAuthorization,
+  TwilioClient,
+  twilioStatus
+} from './twilio-client';
+
+/** The prefix of the addresses of a WhatsApp message. */
+const WHATSAPP = 'whatsapp:';
+
+/** The answer of a webhook asking Twilio to send nothing back. */
+const EMPTY_TWIML =
+  '<?xml version="1.0" encoding="UTF-8"?><Response></Response>';
+
+/** The most messages a read asks Twilio for, the newest ones when it has more. */
+const PAGE_SIZE = 1000;
+
+/** A message of the Messages resource, as the SDK returns it. */
+type TwilioMessage = {
+  sid: string;
+  from: string;
+  to: string;
+  body: string;
+  direction: string;
+  numMedia: string;
+  numSegments: string;
+  dateSent: Date | null;
+  dateCreated: Date | null;
+  messagingServiceSid: string | null;
+};
+
+/**
+ * Receives the text messages of a Twilio number, the `twilio` driver of the `messaging.channels` config: Twilio posts
+ * them to the webhook of the channel (`<publicUrl>/messaging/webhooks/<channel>`, set as the messaging webhook of the
+ * number or of the messaging service), its signature checked with the auth token, and they are read on demand or
+ * polled from the Messages resource. A WhatsApp message of a Twilio sender is received the same, as `whatsapp`. The
+ * account is the `username` and `password` of the channel, the one of `sms.twilio` by default.
+ */
+export class TwilioChannel extends MessageChannel {
+  readonly capabilities: readonly MessageChannelCapability[] = [
+    'webhook',
+    'fetch',
+    'poll'
+  ];
+
+  /** @internal */
+  private readonly _account: TwilioAccount;
+  /** @internal */
+  private readonly _client: TwilioClient;
+
+  /**
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` if the account SID or the auth token is missing or refused.
+   */
+  constructor(config: MessageChannelConfig) {
+    super(config);
+    const accountSid = config.username ?? twilioConfig.ACCOUNT_SID;
+    const authToken = config.password ?? twilioConfig.AUTH_TOKEN;
+    if (!accountSid || !authToken) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The Twilio messaging channel '${config.name}' needs the account SID and the auth token: its \`username\` and \`password\`, or the \`sms.twilio.accountSid\` and \`sms.twilio.authToken\` config (SMS_TWILIO_ACCOUNT_SID, SMS_TWILIO_AUTH_TOKEN)`
+      );
+    }
+    this._account = { accountSid, authToken };
+    try {
+      this._client = createTwilioClient(this._account);
+    } catch (e) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        `The Twilio messaging channel '${config.name}' cannot use its account SID: ${errorMessage(e)}`
+      );
+    }
+  }
+
+  public async checkHealth(): Promise<HealthCheckResult> {
+    return twilioStatus();
+  }
+
+  /**
+   * Checks the signature of a request of Twilio over its URL and its parameters, and returns its message. A request
+   * that is no received message, i.e. a status callback, or one for another number than the `address` of the channel,
+   * is answered without a message.
+   */
+  public async handleWebhook(
+    request: MessageWebhookRequest
+  ): Promise<MessageWebhookResult> {
+    const signature = request.headers['x-twilio-signature'];
+    const params =
+      request.method.toUpperCase() === 'GET'
+        ? {}
+        : Object.fromEntries(new URLSearchParams(request.body.toString()));
+    if (
+      typeof signature !== 'string' ||
+      !validateRequest(
+        this.config.secret ?? this._account.authToken,
+        signature,
+        request.url,
+        params
+      )
+    ) {
+      throw new MessagingError(
+        ErrorCode.MessagingWebhookInvalid,
+        `Invalid webhook of the messaging channel '${this.config.name}': the Twilio signature does not match`,
+        { channel: this.config.name, reason: 'signature' }
+      );
+    }
+
+    const values = { ...request.query, ...params } as Record<string, string>;
+    const message = this.receives(values.To) ? this.fromWebhook(values) : null;
+    return {
+      messages: message ? [message] : [],
+      response: {
+        status: 200,
+        headers: { 'content-type': 'text/xml' },
+        body: EMPTY_TWIML
+      }
+    };
+  }
+
+  /** Reads the newest received messages of the account, without a cursor: an older page is read with `before`. */
+  public async list(query: MessageQuery): Promise<MessagePage> {
+    const contains = (value: string, part?: string) =>
+      part === undefined || value.toLowerCase().includes(part.toLowerCase());
+    const messages = await this.received({
+      since: query.since,
+      before: query.before
+    });
+    return {
+      items: messages
+        .filter(
+          (message) =>
+            contains(message.from.address, query.from) &&
+            contains(message.to[0].address, query.to) &&
+            contains(message.text ?? '', query.text)
+        )
+        .reverse()
+        .slice(0, query.limit ?? 50)
+    };
+  }
+
+  public async get(id: string): Promise<InboundMessage | null> {
+    const message = await this.call(
+      () => this._client.messages(id).fetch() as Promise<TwilioMessage>
+    );
+    return message ? this.withMedia(message) : null;
+  }
+
+  public async attachment(
+    id: string,
+    attachmentId: string
+  ): Promise<MessageAttachmentContent | null> {
+    const media = await this.call(() =>
+      this._client.messages(id).media(attachmentId).fetch()
+    );
+    if (!media) {
+      return null;
+    }
+    // The resource without its format is the file itself
+    const url = twilioApiUrl(
+      `https://api.twilio.com/2010-04-01/Accounts/${this._account.accountSid}/Messages/${id}/Media/${attachmentId}`
+    );
+    const response = await this.call(async () => {
+      const result = await fetch(url, {
+        headers: { Authorization: twilioAuthorization(this._account) },
+        signal: AbortSignal.timeout(this.config.timeout)
+      });
+      if (!result.ok) {
+        throw Object.assign(new Error(result.statusText), {
+          status: result.status
+        });
+      }
+      return result;
+    });
+    if (!response) {
+      return null;
+    }
+    const content = Buffer.from(await response.arrayBuffer());
+    return {
+      id: attachmentId,
+      contentType: media.contentType,
+      size: content.length,
+      content
+    };
+  }
+
+  /**
+   * Reads the messages received after a cursor: the time of the last one read, to the second as Twilio keeps it,
+   * with the IDs of the messages of that time already read. Twilio keeps no state of a message, so `unseen` starts
+   * like `beginning`, with every message it still has.
+   */
+  public async pull(
+    cursor: string | undefined,
+    options: { limit: number; start: MessageStart }
+  ): Promise<MessagePull> {
+    if (cursor === undefined && options.start === 'now') {
+      const now = new Date(Math.floor(Date.now() / 1000) * 1000);
+      // The ones of this very second are there already
+      const present = await this.received({ since: now });
+      return {
+        messages: [],
+        cursor: `${now.toISOString()}|${present.map(({ providerMessageId }) => providerMessageId).join(',')}`
+      };
+    }
+    const [time = '', seen = ''] = (cursor ?? '').split('|');
+    const since = time ? new Date(time) : undefined;
+    const read = new Set(seen.split(',').filter(Boolean));
+    const waiting = (await this.received({ since })).filter(
+      (message) => !read.has(message.providerMessageId)
+    );
+    const messages = waiting.slice(0, options.limit);
+    if (!messages.length) {
+      return { messages, cursor: cursor ?? new Date(0).toISOString() };
+    }
+    const last = messages[messages.length - 1].receivedAt;
+    const atLast = messages
+      .filter((message) => message.receivedAt.getTime() === last.getTime())
+      .map((message) => message.providerMessageId);
+    // The ones of the time of the previous cursor are read again by the next pull, unless they are named
+    const named =
+      since && since.getTime() === last.getTime()
+        ? [...read, ...atLast]
+        : atLast;
+    return {
+      messages,
+      cursor: `${last.toISOString()}|${named.join(',')}`,
+      more: waiting.length > messages.length
+    };
+  }
+
+  /** The received messages of the channel in a range of time, the oldest first. @internal */
+  private async received(range: {
+    since?: Date;
+    before?: Date;
+  }): Promise<InboundMessage[]> {
+    const { address } = this.config;
+    const messages =
+      (await this.call(
+        () =>
+          this._client.messages.list({
+            ...(address ? { to: address } : {}),
+            ...(range.since ? { dateSentAfter: range.since } : {}),
+            ...(range.before ? { dateSentBefore: range.before } : {}),
+            limit: PAGE_SIZE
+          }) as Promise<TwilioMessage[]>
+      )) ?? [];
+    const received: InboundMessage[] = [];
+    // Twilio answers the newest first
+    for (const message of [...messages].reverse()) {
+      if (message.direction === 'inbound') {
+        received.push(await this.withMedia(message));
+      }
+    }
+    return (
+      received
+        // The filter of Twilio is by the day, so the range is checked again
+        .filter(
+          ({ receivedAt }) =>
+            (!range.since || receivedAt >= range.since) &&
+            (!range.before || receivedAt < range.before)
+        )
+        .sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime())
+    );
+  }
+
+  /** A message of the API with its files, which are a resource of their own. @internal */
+  private async withMedia(message: TwilioMessage): Promise<InboundMessage> {
+    const inbound = this.fromApi(message);
+    if (!(Number(message.numMedia) > 0)) {
+      return inbound;
+    }
+    const media = await this.call(() =>
+      this._client.messages(message.sid).media.list()
+    );
+    return {
+      ...inbound,
+      attachments: (media ?? []).map(({ sid, contentType }) => ({
+        id: sid,
+        contentType
+      }))
+    };
+  }
+
+  /** Tells whether the channel takes the messages sent to a number: every one without an `address`. @internal */
+  private receives(to: string | undefined): boolean {
+    const { address } = this.config;
+    return (
+      !address || bare(to ?? '') === bare(address) || (to ?? '') === address
+    );
+  }
+
+  /** The message of the parameters Twilio posts, `null` for a request that is no received message. @internal */
+  private fromWebhook(values: Record<string, string>): InboundMessage | null {
+    const sid = values.MessageSid ?? values.SmsSid;
+    // A status callback carries the state of a sent message
+    if (!sid || !values.From || values.MessageStatus) {
+      return null;
+    }
+    const attachments: MessageAttachment[] = [];
+    for (let index = 0; index < Number(values.NumMedia ?? 0); index++) {
+      const url = values[`MediaUrl${index}`];
+      if (url) {
+        attachments.push({
+          id: url.split('/').pop()!,
+          contentType:
+            values[`MediaContentType${index}`] ?? 'application/octet-stream'
+        });
+      }
+    }
+    return {
+      channel: this.config.name,
+      kind: values.From.startsWith(WHATSAPP) ? 'whatsapp' : 'sms',
+      providerMessageId: sid,
+      from: {
+        address: bare(values.From),
+        ...(values.ProfileName ? { name: values.ProfileName } : {})
+      },
+      to: [{ address: bare(values.To ?? '') }],
+      receivedAt: new Date(),
+      text: values.Body ?? '',
+      ...(attachments.length ? { attachments } : {}),
+      providerData: defined({
+        accountSid: values.AccountSid,
+        messagingServiceSid: values.MessagingServiceSid,
+        numSegments: values.NumSegments,
+        fromCountry: values.FromCountry,
+        waId: values.WaId
+      })
+    };
+  }
+
+  /** @internal */
+  private fromApi(message: TwilioMessage): InboundMessage {
+    return {
+      channel: this.config.name,
+      kind: message.from.startsWith(WHATSAPP) ? 'whatsapp' : 'sms',
+      providerMessageId: message.sid,
+      from: { address: bare(message.from) },
+      to: [{ address: bare(message.to) }],
+      receivedAt: new Date(message.dateSent ?? message.dateCreated ?? 0),
+      text: message.body ?? '',
+      providerData: defined({
+        messagingServiceSid: message.messagingServiceSid ?? undefined,
+        numSegments: message.numSegments,
+        numMedia: message.numMedia
+      })
+    };
+  }
+
+  /**
+   * Runs a call of the API, `null` for a resource Twilio does not have.
+   *
+   * @throws {MessagingError} `MESSAGING_CHANNEL_UNAVAILABLE` when Twilio cannot be reached or refuses the account,
+   * `MESSAGING_REQUEST_FAILED` for any other answer.
+   * @internal
+   */
+  private async call<T>(run: () => Promise<T>): Promise<T | null> {
+    try {
+      return await run();
+    } catch (e) {
+      const status = isTwilioRestError(e) ? e.status : undefined;
+      if (status === 404) {
+        return null;
+      }
+      const details = {
+        channel: this.config.name,
+        driver: 'twilio',
+        providerCode: isTwilioRestError(e) ? (e.code ?? status) : undefined
+      };
+      if (
+        status === undefined ||
+        status >= 500 ||
+        [401, 403].includes(status)
+      ) {
+        throw new MessagingError(
+          ErrorCode.MessagingChannelUnavailable,
+          `Twilio is unavailable for the messaging channel '${this.config.name}': ${errorMessage(e)}`,
+          details,
+          { cause: e }
+        );
+      }
+      throw new MessagingError(
+        ErrorCode.MessagingRequestFailed,
+        `Twilio refused a request of the messaging channel '${this.config.name}': ${errorMessage(e)}`,
+        details,
+        { cause: e }
+      );
+    }
+  }
+}
+
+/** An address without the prefix of its messenger, i.e. `whatsapp:+385911234567`. */
+function bare(address: string): string {
+  return address.startsWith(WHATSAPP)
+    ? address.slice(WHATSAPP.length)
+    : address;
+}
+
+function defined(values: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined)
+  );
+}

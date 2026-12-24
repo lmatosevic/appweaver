@@ -592,6 +592,31 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     title: 'Wallet is the only sign-in of the user'
   },
 
+  [ErrorCode.MessagingChannelUnknown]: {
+    status: 500,
+    title: 'Messaging channel unknown'
+  },
+  [ErrorCode.MessagingCapabilityUnsupported]: {
+    status: 501,
+    title: 'Messaging capability not supported by the channel'
+  },
+  [ErrorCode.MessagingChannelUnavailable]: {
+    status: 503,
+    title: 'Messaging channel unavailable'
+  },
+  [ErrorCode.MessagingRequestFailed]: {
+    status: 502,
+    title: 'Messaging request failed'
+  },
+  [ErrorCode.MessagingWebhookInvalid]: {
+    status: 400,
+    title: 'Invalid messaging webhook'
+  },
+  [ErrorCode.MessagingMessageNotFound]: {
+    status: 404,
+    title: 'Message not found'
+  },
+
   [ErrorCode.TimeSeriesNotEnabled]: {
     status: 404,
     title: 'Time series not enabled'

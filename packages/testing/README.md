@@ -109,13 +109,14 @@ testStorageContract('GcsStorage', () => new GcsStorage());
 | `testAiDriverContract`         | `AiDriver`         | A text answer, tool calls and their results, the JSON mode, streams, embeddings, capabilities, health                                                                                                                                                                                                    |
 | `testPaymentGatewayContract`   | `PaymentGateway`   | Customers, a payment and its idempotency key, cancel, checkout, setup, prices, portal, webhook signatures, health; a charge, capture, refund, saved methods and a subscription with the `savedMethod` and `priceId` hooks                                                                                |
 | `testBlockchainDriverContract` | `BlockchainDriver` | Addresses, generated keys and the accounts of their private key and mnemonic, message signatures, sign-in messages, typed data, the calls of a missing capability, without a node; the account of an outside signer with the `signer` hook; a transaction signed, then broadcast, with the `funded` hook |
+| `testMessageChannelContract`   | `MessageChannel`   | The capabilities and the calls of a capability the driver does not declare (`MESSAGING_CAPABILITY_UNSUPPORTED`), the health check; with its `deliver` hook, the messages pulled from a cursor in pages, read newest first and watched                                                                    |
 
 The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
 (with `globals: true`) and Bun (from its `bun:test` module, since Bun gives them to the test files alone). The drivers
 of the framework run them too (`InMemory`, `RedisMemory`, `MemoryPubSub`, `RedisPubSub`, `FilesystemStorage`,
 `MemoryQueue`, `CronScheduler`, `JsonMailer`, `SmtpMailer`, `JsonSms`, `TwilioSms`, `MemoryTimeSeries`,
 `DatabaseTimeSeries`, `TimescaleTimeSeries`, `MockAiDriver`, `OpenAiDriver`, `FakePaymentGateway`, `StripeGateway`,
-`MockBlockchainDriver`, `EthereumDriver`), and so does the test of a module package created with
+`MockBlockchainDriver`, `EthereumDriver`, `MemoryMessageChannel`, `ImapChannel`, `TwilioChannel`), and so does the test of a module package created with
 `npm create @appweaver module` (`--contract storage`, `mailer` or `sms`). Run a driver of a remote service against a
 test instance or an emulator, the mailer suite against a test inbox or a mocked transport, the SMS suite against a
 test number or a mocked API and the AI suite against a mocked server or a local model, since they send real requests.

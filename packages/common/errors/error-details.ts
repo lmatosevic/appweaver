@@ -21,6 +21,13 @@ type PaymentGatewayDetails = {
 };
 
 /** The network of a failed blockchain request, with the operation and the error code its node answered. */
+type MessagingChannelDetails = {
+  channel: string;
+  driver: string;
+  /** The code or the status the provider answered with */
+  providerCode?: string | number;
+};
+
 type BlockchainNetworkDetails = {
   network: string;
   operation?: string;
@@ -284,6 +291,16 @@ export interface ErrorDetailsMap {
   [ErrorCode.BlockchainWalletNotLinked]: { address: string };
   [ErrorCode.BlockchainWalletLinked]: { address: string };
   [ErrorCode.BlockchainWalletRequired]: { address: string };
+
+  [ErrorCode.MessagingChannelUnknown]: { channel: string };
+  [ErrorCode.MessagingCapabilityUnsupported]: {
+    channel: string;
+    capability: string;
+  };
+  [ErrorCode.MessagingChannelUnavailable]: MessagingChannelDetails;
+  [ErrorCode.MessagingRequestFailed]: MessagingChannelDetails;
+  [ErrorCode.MessagingWebhookInvalid]: { channel: string; reason: string };
+  [ErrorCode.MessagingMessageNotFound]: { id: string; channel?: string };
 
   [ErrorCode.TimeSeriesNotEnabled]: ModelDetails;
   [ErrorCode.TimeSeriesInvalidField]: ModelDetails & { field: string };

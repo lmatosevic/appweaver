@@ -18,7 +18,9 @@
     "appweaver-module",
     "twilio",
     "sms",
-    "notifications"
+    "whatsapp",
+    "notifications",
+    "inbound"
   ],
   "repository": {
     "type": "git",
@@ -42,6 +44,7 @@
     "module": "./module.js"
   },
   "dependencies": {
+    "twilio": "6.4.1",
     "typebox": "1.4.7"
   },
   "peerDependencies": {

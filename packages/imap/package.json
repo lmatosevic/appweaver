@@ -1,0 +1,60 @@
+{
+  "name": "@appweaver/imap",
+  "version": "3.6.0",
+  "description": "Appweaver - the backend framework for AI-first development (@imap)",
+  "author": "Luka Matosevic",
+  "license": "MIT",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "appweaver",
+    "appweaver-module",
+    "imap",
+    "email",
+    "inbox",
+    "mailbox",
+    "inbound"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lmatosevic/appweaver.git",
+    "directory": "packages/imap"
+  },
+  "maintainers": [
+    {
+      "name": "Luka Matosevic",
+      "email": "lukamatosevic5@gmail.com",
+      "web": "https://lukamatosevic.com"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">= 24.7"
+  },
+  "appweaver": {
+    "module": "./module.js"
+  },
+  "dependencies": {
+    "imapflow": "2.15.2",
+    "postal-mime": "4.3.0"
+  },
+  "peerDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/messaging": "^3.0.0"
+  },
+  "devDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/messaging": "^3.0.0"
+  }
+}

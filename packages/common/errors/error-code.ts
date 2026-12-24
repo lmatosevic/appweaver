@@ -256,7 +256,15 @@ export enum ErrorCode {
   BlockchainSignatureInvalid = 'BLOCKCHAIN_SIGNATURE_INVALID',
   BlockchainWalletNotLinked = 'BLOCKCHAIN_WALLET_NOT_LINKED',
   BlockchainWalletLinked = 'BLOCKCHAIN_WALLET_LINKED',
-  BlockchainWalletRequired = 'BLOCKCHAIN_WALLET_REQUIRED'
+  BlockchainWalletRequired = 'BLOCKCHAIN_WALLET_REQUIRED',
+
+  // Messaging
+  MessagingChannelUnknown = 'MESSAGING_CHANNEL_UNKNOWN',
+  MessagingCapabilityUnsupported = 'MESSAGING_CAPABILITY_UNSUPPORTED',
+  MessagingChannelUnavailable = 'MESSAGING_CHANNEL_UNAVAILABLE',
+  MessagingRequestFailed = 'MESSAGING_REQUEST_FAILED',
+  MessagingWebhookInvalid = 'MESSAGING_WEBHOOK_INVALID',
+  MessagingMessageNotFound = 'MESSAGING_MESSAGE_NOT_FOUND'
 }
 
 /** The error codes starting with the prefix of a module, i.e. `'RESOURCE'`. */

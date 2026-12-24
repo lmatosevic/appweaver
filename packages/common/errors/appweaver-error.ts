@@ -29,6 +29,7 @@ export type ErrorModule =
   | 'mcp'
   | 'payment'
   | 'blockchain'
+  | 'messaging'
   | 'application';
 
 /** The details and the options of an error, the details being optional for

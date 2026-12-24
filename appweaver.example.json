@@ -735,6 +735,54 @@
         "contractWallets": true
       }
     },
+    "messaging": {
+      "channels": {
+        "inbox": {
+          "driver": "imap",
+          "host": "imap.example.com",
+          "port": 993,
+          "secure": true,
+          "username": "me@example.com",
+          "password": "${INBOX_PASSWORD}",
+          "mailbox": "INBOX",
+          "receive": "auto",
+          "startFrom": "now",
+          "afterReceive": "seen",
+          "timeout": 30000,
+          "options": {}
+        },
+        "workspace": {
+          "driver": "imap",
+          "host": "imap.gmail.com",
+          "username": "orders@example.com",
+          "token": "${WORKSPACE_ACCESS_TOKEN}",
+          "afterReceive": "move:Processed"
+        },
+        "sms": {
+          "driver": "twilio",
+          "address": "+15005550006",
+          "secret": "${TWILIO_WEBHOOK_AUTH_TOKEN}",
+          "receive": "webhook"
+        }
+      },
+      "receiveEnabled": true,
+      "delivery": "auto",
+      "maxAttempts": 5,
+      "queueConcurrency": 4,
+      "pollingInterval": "1m",
+      "batchSize": 50,
+      "bodyMaxSize": "1MB",
+      "timeout": 30000,
+      "healthCheckChannels": [],
+      "inbox": {
+        "enabled": true,
+        "retention": "30d"
+      },
+      "webhooks": {
+        "publicUrl": "",
+        "bodyMaxSize": "1MB"
+      }
+    },
     "telemetry": {
       "enabled": true,
       "logCorrelation": true,
@@ -781,6 +829,7 @@
         "audit": true,
         "payments": true,
         "blockchain": true,
+        "messaging": true,
         "fetch": true
       }
     },
