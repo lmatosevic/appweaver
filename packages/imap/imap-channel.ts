@@ -1,4 +1,4 @@
-import { ImapFlow } from 'imapflow';
+import { ImapFlow, SearchObject } from 'imapflow';
 import {
   ConfigurationError,
   createLogger,
@@ -30,6 +30,9 @@ const DAY = 86_400_000;
 /** The wait before a lost connection of a watched mailbox is opened again, doubled up to the longest one. */
 const RECONNECT_DELAY = 1000;
 const MAX_RECONNECT_DELAY = 60_000;
+
+/** How long a watched connection may stay silent, ImapFlow renewing its IDLE within it. */
+const IDLE_TIMEOUT = 5 * 60_000;
 
 /** A message of a mailbox, as ImapFlow fetches it. */
 type Fetched = {
@@ -101,13 +104,11 @@ export class ImapChannel extends MessageChannel {
           ...(query.subject ? { subject: query.subject } : {}),
           ...(query.text ? { body: query.text } : {})
         };
-        const found = await client.search(
-          Object.keys(criteria).length ? criteria : { all: true },
-          { uid: true }
+        const found = await this.search(
+          client,
+          Object.keys(criteria).length ? criteria : { all: true }
         );
-        const uids = (found || [])
-          .filter((uid) => uid < before)
-          .sort((a, b) => b - a);
+        const uids = found.filter((uid) => uid < before).sort((a, b) => b - a);
         const page = uids.slice(0, limit);
         const items = (await this.read(client, mailbox, page))
           .filter(
@@ -153,8 +154,8 @@ export class ImapChannel extends MessageChannel {
         if (!fetched?.source) {
           return null;
         }
-        const { files } = await parseEmail(fetched.source);
-        return files.find((file) => file.id === attachmentId) ?? null;
+        const parsed = await this.parse(fetched.source, uid);
+        return parsed?.files.find((file) => file.id === attachmentId) ?? null;
       },
       { readOnly: true }
     );
@@ -171,6 +172,14 @@ export class ImapChannel extends MessageChannel {
     return this.session(
       async (client, mailbox) => {
         const validity = String(mailbox.uidValidity);
+        if (!Number.isInteger(mailbox.uidNext)) {
+          // Without it the cursor could not tell which emails are new
+          throw new MessagingError(
+            ErrorCode.MessagingRequestFailed,
+            `The mail server of the messaging channel '${this.config.name}' does not tell the next UID of its mailbox`,
+            { channel: this.config.name, driver: 'imap' }
+          );
+        }
         const head = mailbox.uidNext - 1;
         const [cursorValidity, cursorUid] = (cursor ?? '').split(':');
         const restarted = cursor !== undefined && cursorValidity !== validity;
@@ -187,14 +196,12 @@ export class ImapChannel extends MessageChannel {
         const after = cursor === undefined ? 0 : Number(cursorUid);
         const found =
           cursor === undefined && options.start === 'unseen'
-            ? await client.search({ seen: false }, { uid: true })
+            ? await this.search(client, { seen: false })
             : head > after
-              ? await client.search({ uid: `${after + 1}:*` }, { uid: true })
+              ? await this.search(client, { uid: `${after + 1}:*` })
               : [];
         // A range ending with `*` always holds the last email, also one before the range
-        const uids = (found || [])
-          .filter((uid) => uid > after)
-          .sort((a, b) => a - b);
+        const uids = found.filter((uid) => uid > after).sort((a, b) => a - b);
         const page = uids.slice(0, options.limit);
         const more = uids.length > page.length;
         const last = page.length ? page[page.length - 1] : after;
@@ -220,12 +227,11 @@ export class ImapChannel extends MessageChannel {
     let delay = RECONNECT_DELAY;
 
     const open = async (): Promise<void> => {
-      const connection = await this.connect();
+      const connection = await this.connect(true);
       if (stopped) {
         connection.close();
         return;
       }
-      client = connection;
       connection.on('exists', ({ count, prevCount }) => {
         if (count > prevCount) {
           onChange();
@@ -237,15 +243,27 @@ export class ImapChannel extends MessageChannel {
           'The connection of a watched mailbox failed'
         )
       );
+      // Only the connection in use is opened again: one failing to open is closed, its caller trying again
       connection.on('close', () => {
-        if (!stopped) {
+        if (!stopped && client === connection) {
           reconnect();
         }
       });
-      await connection.mailboxOpen(this._mailbox, { readOnly: true });
+      try {
+        await connection.mailboxOpen(this._mailbox, { readOnly: true });
+      } catch (e) {
+        connection.close();
+        throw e;
+      }
+      if (stopped) {
+        connection.close();
+        return;
+      }
+      client = connection;
     };
 
     const reconnect = (): void => {
+      clearTimeout(timer);
       timer = setTimeout(() => {
         open().then(
           () => {
@@ -269,7 +287,6 @@ export class ImapChannel extends MessageChannel {
       await open();
     } catch (e) {
       stopped = true;
-      client?.close();
       throw this.toError(e);
     }
     return async () => {
@@ -280,15 +297,17 @@ export class ImapChannel extends MessageChannel {
   }
 
   public async acknowledge(
-    id: string,
+    ids: string[],
     acknowledgement: MessageAcknowledgement
   ): Promise<void> {
     await this.session(async (client, mailbox) => {
-      const uid = uidOf(id, mailbox);
-      if (uid === undefined) {
+      const range = ids
+        .map((id) => uidOf(id, mailbox))
+        .filter((uid) => uid !== undefined)
+        .join(',');
+      if (!range) {
         return;
       }
-      const range = String(uid);
       if (acknowledgement.seen === true) {
         await client.messageFlagsAdd(range, ['\\Seen'], { uid: true });
       } else if (acknowledgement.seen === false) {
@@ -331,8 +350,13 @@ export class ImapChannel extends MessageChannel {
     }
   }
 
-  /** Opens a connection signed in to the account. @internal */
-  private async connect(): Promise<ImapFlow> {
+  /**
+   * Opens a connection signed in to the account: one of a call gives up a silent server after the `timeout` of the
+   * channel, a watched one waits in IDLE for longer.
+   *
+   * @internal
+   */
+  private async connect(watched = false): Promise<ImapFlow> {
     const { config } = this;
     const secure = config.secure ?? true;
     const token = await messageChannelToken(config);
@@ -350,8 +374,17 @@ export class ImapChannel extends MessageChannel {
       logger: false,
       connectionTimeout: config.timeout,
       greetingTimeout: config.timeout,
-      socketTimeout: Math.max(config.timeout, 5 * 60_000)
+      socketTimeout: watched
+        ? Math.max(config.timeout, IDLE_TIMEOUT)
+        : config.timeout
     });
+    // An error nothing listens to is thrown out of the socket, ending the process: the running call rejects with it
+    client.on('error', (error) =>
+      logger.debug(
+        { err: error, channel: config.name },
+        'An IMAP connection failed'
+      )
+    );
     await client.connect();
     return client;
   }
@@ -367,8 +400,11 @@ export class ImapChannel extends MessageChannel {
       if (!fetched.source) {
         continue;
       }
-      const { message } = await parseEmail(fetched.source);
-      const { sentAt, ...parsed } = message;
+      const email = await this.parse(fetched.source, fetched.uid);
+      if (!email) {
+        continue;
+      }
+      const { sentAt, ...parsed } = email.message;
       const received = fetched.internalDate
         ? new Date(fetched.internalDate)
         : (sentAt ?? new Date());
@@ -387,6 +423,44 @@ export class ImapChannel extends MessageChannel {
     return messages.sort(
       (a, b) => uidOf(a.providerMessageId)! - uidOf(b.providerMessageId)!
     );
+  }
+
+  /**
+   * Searches the selected mailbox for UIDs.
+   *
+   * @throws {MessagingError} `MESSAGING_REQUEST_FAILED` for a search the server refuses, which ImapFlow answers with
+   * `false`: taken as no email, a read would move its cursor past the unread ones.
+   * @internal
+   */
+  private async search(
+    client: ImapFlow,
+    criteria: SearchObject
+  ): Promise<number[]> {
+    const found = await client.search(criteria, { uid: true });
+    if (!found) {
+      throw new MessagingError(
+        ErrorCode.MessagingRequestFailed,
+        `The mail server refused a search of the messaging channel '${this.config.name}'`,
+        { channel: this.config.name, driver: 'imap' }
+      );
+    }
+    return found;
+  }
+
+  /** Parses the source of an email, one that cannot be parsed being left out rather than failing every read. @internal */
+  private async parse(
+    source: Buffer,
+    uid: number
+  ): Promise<Awaited<ReturnType<typeof parseEmail>> | undefined> {
+    try {
+      return await parseEmail(source);
+    } catch (e) {
+      logger.warn(
+        { err: e, channel: this.config.name, uid },
+        'An email could not be parsed, it is left out'
+      );
+      return undefined;
+    }
   }
 
   /** @internal */

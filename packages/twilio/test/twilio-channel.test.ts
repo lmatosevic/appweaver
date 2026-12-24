@@ -1,6 +1,7 @@
 import { getExpectedTwilioSignature } from 'twilio';
 import {
   configOverrides,
+  createLogger,
   ErrorCode,
   MessageChannelConfig
 } from '@appweaver/common';
@@ -469,6 +470,44 @@ describe('twilio-channel', () => {
       );
     });
 
+    test('asks for the files of the returned messages only', async () => {
+      twilio.receive({ body: 'old', media: ['image/png'] });
+      twilio.receive({ body: 'new', media: ['image/png'] });
+
+      const { items } = await channel.list({ limit: 1 });
+
+      expect(items).toMatchObject([
+        { text: 'new', attachments: [{ id: 'ME1' }] }
+      ]);
+      expect(
+        twilio.requests.filter(({ url }) =>
+          url.pathname.endsWith('/Media.json')
+        )
+      ).toHaveLength(1);
+    });
+
+    test('gives a request the timeout of the channel', async () => {
+      const timeout = jest.spyOn(AbortSignal, 'timeout');
+
+      await channel.list({});
+
+      expect(timeout).toHaveBeenCalledWith(1000);
+    });
+
+    test('warns when Twilio has more messages than a read lists', async () => {
+      const logger = createLogger('messaging');
+      jest.spyOn(logger, 'warn').mockImplementation();
+      const message = twilio.receive();
+      twilio.messages = Array.from({ length: 10_000 }, () => message);
+
+      await channel.list({ limit: 1 });
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        { channel: 'sms', listed: 10_000 },
+        'Twilio has more messages than a read lists, the older ones are not read'
+      );
+    });
+
     test('calls the API of the config', async () => {
       configure({ SMS_TWILIO_API_URL: 'http://localhost:4010/' });
 
@@ -494,11 +533,13 @@ describe('twilio-channel', () => {
         details: { ...unavailable.details, providerCode: 20003 }
       });
 
-      twilio.failure = { status: 503, body: {} };
-      await expect(channel.list({})).rejects.toMatchObject({
-        ...unavailable,
-        details: { ...unavailable.details, providerCode: 503 }
-      });
+      for (const status of [503, 429]) {
+        twilio.failure = { status, body: {} };
+        await expect(channel.list({})).rejects.toMatchObject({
+          ...unavailable,
+          details: { ...unavailable.details, providerCode: status }
+        });
+      }
 
       jest.spyOn(global, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
       await expect(channel.list({})).rejects.toMatchObject({

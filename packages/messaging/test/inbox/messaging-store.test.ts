@@ -51,6 +51,7 @@ describe('messaging-store', () => {
         )
       ).toEqual(['sms']);
       expect(await table.list({ channel: 'inbox' })).toHaveLength(1);
+      expect(await table.ids({ channel: 'inbox' }, 10)).toEqual([inbox.id]);
     });
 
     test('updates and deletes the records matching a condition', async () => {

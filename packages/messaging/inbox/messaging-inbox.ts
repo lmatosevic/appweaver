@@ -2,6 +2,7 @@ import {
   createLogger,
   InboundMessage,
   LIFECYCLE,
+  LockError,
   Memory,
   MessageAcknowledgement,
   MessageChannel,
@@ -20,7 +21,6 @@ import { messagingConfig, messagingInboxConfig } from '../config';
 import {
   listensOn,
   matchingListeners,
-  MessageListener,
   messageListeners
 } from '../service/message-handlers';
 import { MessageCursorRecord, MessagingChannel } from '../types';
@@ -48,6 +48,9 @@ const MAX_ROUNDS = 20;
 
 /** How long an instance waits for the read of a channel another instance runs, before it leaves it to that one. */
 const SYNC_LOCK = { expireMs: 120_000, retryCount: 20, retryDelay: 250 };
+
+/** The most handled messages a round of the retention deletes. */
+const PRUNE_BATCH = 1000;
 
 /** How long a channel that could not be watched waits before it is tried again. */
 const WATCH_RETRY = 30_000;
@@ -107,9 +110,10 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     if (!this.enabled() || !messagingConfig.RECEIVE_ENABLED) {
       return;
     }
-    for (const channel of this.listenedChannels()) {
-      await this.watch(channel);
-    }
+    // At once: an unreachable channel keeps the others, and the application, waiting for one timeout only
+    await Promise.all(
+      this.listenedChannels().map((channel) => this.watch(channel))
+    );
   }
 
   public async onShutdown(): Promise<void> {
@@ -127,8 +131,15 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     }
   }
 
-  /** Waits for the handlers running in this instance. */
+  /**
+   * Waits for the reads and the handlers running in this instance. The messages still waiting for a `direct` handler
+   * are left to the next start, which hands them out again.
+   */
   public async onDestroy(): Promise<void> {
+    await Promise.allSettled([
+      ...this._running.values(),
+      ...this._queued.values()
+    ]);
     await this.idle();
   }
 
@@ -391,20 +402,21 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       return 0;
     }
     const before = { lt: new Date(now.getTime() - retention) };
-    const messages = await this._store.messages.list(
-      { status: 'processed', processedAt: before },
-      { orderBy: { processedAt: 'asc' }, take: 1000 }
-    );
-    if (!messages.length) {
-      return 0;
+    let deleted = 0;
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      const ids = await this._store.messages.ids(
+        { status: 'processed', processedAt: before },
+        PRUNE_BATCH
+      );
+      if (!ids.length) {
+        break;
+      }
+      deleted += await this._store.deliveries.deleteWhere({
+        messageId: { in: ids }
+      });
+      deleted += await this._store.messages.deleteWhere({ id: { in: ids } });
     }
-    const ids = messages.map(({ id }) => id);
-    const deliveries = await this._store.deliveries.deleteWhere({
-      messageId: { in: ids }
-    });
-    return (
-      deliveries + (await this._store.messages.deleteWhere({ id: { in: ids } }))
-    );
+    return deleted;
   }
 
   /** Waits for the handlers of the `direct` listeners running in this instance. */
@@ -552,8 +564,11 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     }
     try {
       return await memory.lock(`messaging:sync:${channel}`, SYNC_LOCK);
-    } catch {
-      return undefined;
+    } catch (error) {
+      if (error instanceof LockError) {
+        return undefined;
+      }
+      throw error;
     }
   }
 
@@ -582,7 +597,7 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
    * @return The stored messages and their deliveries, `undefined` when the cursor was moved by another run.
    * @internal
    */
-  private store(
+  private async store(
     channel: string,
     messages: InboundMessage[],
     cursor?: { id: string; previous: string; next: string }
@@ -592,13 +607,15 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     const taken = messages
       .map((message) => ({
         message: { ...message, channel },
-        listeners: this.enabled() ? listenersOf({ ...message, channel }) : []
+        listeners: this.enabled()
+          ? matchingListeners({ ...message, channel })
+          : []
       }))
       .filter(({ listeners }) => listeners.length);
     if (!cursor && !taken.length) {
-      return Promise.resolve({ messages: [], deliveries: [] });
+      return { messages: [], deliveries: [] };
     }
-    return runTransaction(async () => {
+    const result = await runTransaction(async () => {
       if (cursor) {
         const moved = await this._store.cursors.updateWhere(
           { id: cursor.id, cursor: cursor.previous },
@@ -618,7 +635,6 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
         }
         const record = await this._store.messages.create(toRecord(message));
         stored.push(message);
-        countReceivedMessage(channel, message.kind);
         for (const listener of listeners) {
           const delivery = await this._store.deliveries.create({
             messageId: record.id,
@@ -631,6 +647,11 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       }
       return { messages: stored, deliveries };
     });
+    // Counted once they are stored: a transaction rolled back stores them with its next run
+    for (const message of result?.messages ?? []) {
+      countReceivedMessage(channel, message.kind);
+    }
+    return result;
   }
 
   /** Does what the `afterReceive` of a channel tells with the stored messages, at their provider. @internal */
@@ -643,18 +664,22 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     if (!acknowledgement || !driver.supports('acknowledge')) {
       return;
     }
-    for (const message of messages) {
-      try {
-        await traceMessagingCall(config, 'acknowledge', () =>
-          driver.acknowledge(message.providerMessageId, acknowledgement)
-        );
-      } catch (e) {
-        // The message is stored, so it is handled whatever its state at the provider
-        logger.warn(
-          { err: e, channel: config.name },
-          `The '${config.afterReceive}' of a received message failed`
-        );
-      }
+    if (!messages.length) {
+      return;
+    }
+    try {
+      await traceMessagingCall(config, 'acknowledge', () =>
+        driver.acknowledge(
+          messages.map(({ providerMessageId }) => providerMessageId),
+          acknowledgement
+        )
+      );
+    } catch (e) {
+      // The messages are stored, so they are handled whatever their state at the provider
+      logger.warn(
+        { err: e, channel: config.name },
+        `The '${config.afterReceive}' of the received messages failed`
+      );
     }
   }
 
@@ -693,7 +718,8 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       return;
     }
     const next = (this._chains.get(name) ?? Promise.resolve())
-      .then(() => this.deliver(id))
+      // A stopping instance leaves what it did not start to the next one
+      .then(() => (this._stopped ? undefined : this.deliver(id)))
       .catch((error) =>
         logger.warn(
           { err: error, deliveryId: id, listener: name },
@@ -721,18 +747,5 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       { id: messageId, status: 'received' },
       { status: failed ? 'failed' : 'processed', processedAt: new Date() }
     );
-  }
-}
-
-/** The listeners taking a message, one whose own rule throws leaving it out. */
-function listenersOf(message: InboundMessage): MessageListener[] {
-  try {
-    return matchingListeners(message);
-  } catch (e) {
-    logger.error(
-      { err: e, channel: message.channel },
-      'The filter of a message listener failed, the message is handed to none'
-    );
-    return [];
   }
 }

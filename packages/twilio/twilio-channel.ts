@@ -1,6 +1,7 @@
 import { validateRequest } from 'twilio';
 import {
   ConfigurationError,
+  createLogger,
   ErrorCode,
   errorMessage,
   HealthCheckResult,
@@ -29,6 +30,8 @@ import {
   twilioStatus
 } from './twilio-client';
 
+const logger = createLogger('messaging');
+
 /** The prefix of the addresses of a WhatsApp message. */
 const WHATSAPP = 'whatsapp:';
 
@@ -36,8 +39,11 @@ const WHATSAPP = 'whatsapp:';
 const EMPTY_TWIML =
   '<?xml version="1.0" encoding="UTF-8"?><Response></Response>';
 
-/** The most messages a read asks Twilio for, the newest ones when it has more. */
+/** The most messages a request asks Twilio for. */
 const PAGE_SIZE = 1000;
+
+/** The most messages a read lists, the newest ones when Twilio has more: it only lists from the newest on. */
+const MAX_LISTED = 10_000;
 
 /** A message of the Messages resource, as the SDK returns it. */
 type TwilioMessage = {
@@ -87,7 +93,7 @@ export class TwilioChannel extends MessageChannel {
     }
     this._account = { accountSid, authToken };
     try {
-      this._client = createTwilioClient(this._account);
+      this._client = createTwilioClient(this._account, config.timeout);
     } catch (e) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
@@ -150,15 +156,17 @@ export class TwilioChannel extends MessageChannel {
       before: query.before
     });
     return {
-      items: messages
-        .filter(
-          (message) =>
-            contains(message.from.address, query.from) &&
-            contains(message.to[0].address, query.to) &&
-            contains(message.text ?? '', query.text)
-        )
-        .reverse()
-        .slice(0, query.limit ?? 50)
+      items: await this.withMedia(
+        messages
+          .filter(
+            (message) =>
+              contains(message.from.address, query.from) &&
+              contains(message.to[0].address, query.to) &&
+              contains(message.text ?? '', query.text)
+          )
+          .reverse()
+          .slice(0, query.limit ?? 50)
+      )
     };
   }
 
@@ -166,7 +174,7 @@ export class TwilioChannel extends MessageChannel {
     const message = await this.call(
       () => this._client.messages(id).fetch() as Promise<TwilioMessage>
     );
-    return message ? this.withMedia(message) : null;
+    return message ? (await this.withMedia([this.fromApi(message)]))[0] : null;
   }
 
   public async attachment(
@@ -231,7 +239,7 @@ export class TwilioChannel extends MessageChannel {
     const waiting = (await this.received({ since })).filter(
       (message) => !read.has(message.providerMessageId)
     );
-    const messages = waiting.slice(0, options.limit);
+    const messages = await this.withMedia(waiting.slice(0, options.limit));
     if (!messages.length) {
       return { messages, cursor: cursor ?? new Date(0).toISOString() };
     }
@@ -251,7 +259,7 @@ export class TwilioChannel extends MessageChannel {
     };
   }
 
-  /** The received messages of the channel in a range of time, the oldest first. @internal */
+  /** The received messages of the channel in a range of time without their files, the oldest first. @internal */
   private async received(range: {
     since?: Date;
     before?: Date;
@@ -264,18 +272,22 @@ export class TwilioChannel extends MessageChannel {
             ...(address ? { to: address } : {}),
             ...(range.since ? { dateSentAfter: range.since } : {}),
             ...(range.before ? { dateSentBefore: range.before } : {}),
-            limit: PAGE_SIZE
+            pageSize: PAGE_SIZE,
+            limit: MAX_LISTED
           }) as Promise<TwilioMessage[]>
       )) ?? [];
-    const received: InboundMessage[] = [];
-    // Twilio answers the newest first
-    for (const message of [...messages].reverse()) {
-      if (message.direction === 'inbound') {
-        received.push(await this.withMedia(message));
-      }
+    if (messages.length >= MAX_LISTED) {
+      logger.warn(
+        { channel: this.config.name, listed: messages.length },
+        'Twilio has more messages than a read lists, the older ones are not read'
+      );
     }
     return (
-      received
+      // Twilio answers the newest first
+      [...messages]
+        .reverse()
+        .filter(({ direction }) => direction === 'inbound')
+        .map((message) => this.fromApi(message))
         // The filter of Twilio is by the day, so the range is checked again
         .filter(
           ({ receivedAt }) =>
@@ -286,22 +298,30 @@ export class TwilioChannel extends MessageChannel {
     );
   }
 
-  /** A message of the API with its files, which are a resource of their own. @internal */
-  private async withMedia(message: TwilioMessage): Promise<InboundMessage> {
-    const inbound = this.fromApi(message);
-    if (!(Number(message.numMedia) > 0)) {
-      return inbound;
-    }
-    const media = await this.call(() =>
-      this._client.messages(message.sid).media.list()
+  /**
+   * The messages a read returns with their files, which are a resource of their own: asked for only the messages
+   * having some.
+   *
+   * @internal
+   */
+  private withMedia(messages: InboundMessage[]): Promise<InboundMessage[]> {
+    return Promise.all(
+      messages.map(async (message) => {
+        if (!(Number(message.providerData?.numMedia) > 0)) {
+          return message;
+        }
+        const media = await this.call(() =>
+          this._client.messages(message.providerMessageId).media.list()
+        );
+        return {
+          ...message,
+          attachments: (media ?? []).map(({ sid, contentType }) => ({
+            id: sid,
+            contentType
+          }))
+        };
+      })
     );
-    return {
-      ...inbound,
-      attachments: (media ?? []).map(({ sid, contentType }) => ({
-        id: sid,
-        contentType
-      }))
-    };
   }
 
   /** Tells whether the channel takes the messages sent to a number: every one without an `address`. @internal */
@@ -393,7 +413,7 @@ export class TwilioChannel extends MessageChannel {
       if (
         status === undefined ||
         status >= 500 ||
-        [401, 403].includes(status)
+        [401, 403, 429].includes(status)
       ) {
         throw new MessagingError(
           ErrorCode.MessagingChannelUnavailable,

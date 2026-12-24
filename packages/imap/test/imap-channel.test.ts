@@ -5,6 +5,7 @@ import {
 } from '@appweaver/common';
 import { setMessageChannelTokenProvider } from '@appweaver/messaging';
 import { testMessageChannelContract } from '@appweaver/testing';
+import PostalMime from 'postal-mime';
 import { ImapChannel } from '../imap-channel';
 import {
   FakeEmail,
@@ -38,6 +39,15 @@ describe('imap-channel', () => {
 
   const subjects = (messages: { subject?: string }[]) =>
     messages.map(({ subject }) => subject);
+
+  /** Answers the next search like ImapFlow does for one the server refuses. */
+  const refuseSearch = () =>
+    jest
+      .spyOn(
+        jest.requireActual('./fixtures/fake-imap').ImapFlow.prototype,
+        'search'
+      )
+      .mockResolvedValueOnce(false);
 
   beforeEach(() => {
     server = resetImapServer();
@@ -83,8 +93,33 @@ describe('imap-channel', () => {
         logger: false,
         connectionTimeout: 1000,
         greetingTimeout: 1000,
-        socketTimeout: 300_000
+        socketTimeout: 1000
       });
+    });
+
+    test('waits longer for a watched connection, silent while it is in IDLE', async () => {
+      const stop = await channel.watch(jest.fn());
+
+      expect(server.clients[0].options.socketTimeout).toBe(300_000);
+      await stop();
+      server = resetImapServer();
+      await (
+        await new ImapChannel(config({ timeout: 600_000 })).watch(jest.fn())
+      )();
+      expect(server.clients[0].options.socketTimeout).toBe(600_000);
+    });
+
+    test('listens to the errors of a connection, which would end the process otherwise', async () => {
+      jest.spyOn(logger, 'debug').mockImplementation();
+      await channel.list({});
+
+      expect(() =>
+        server.clients[0].emit('error', new Error('socket hang up'))
+      ).not.toThrow();
+      expect(logger.debug).toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'inbox' }),
+        'An IMAP connection failed'
+      );
     });
 
     test('connects with the port, the security and the timeout of the channel', async () => {
@@ -98,7 +133,8 @@ describe('imap-channel', () => {
         port: 143,
         secure: false,
         tls: { rejectUnauthorized: false },
-        socketTimeout: 600_000
+        socketTimeout: 600_000,
+        connectionTimeout: 600_000
       });
       expect(await options({ port: 1993 })).toMatchObject({ port: 1993 });
     });
@@ -304,18 +340,34 @@ describe('imap-channel', () => {
       expect(second.cursor).toBeUndefined();
     });
 
-    test('reads nothing of an empty mailbox or a search the server cannot run', async () => {
+    test('reads nothing of an empty mailbox', async () => {
       server = resetImapServer();
       await expect(channel.list({})).resolves.toEqual({ items: [] });
       expect(server.clients[0].called('fetchAll')).toEqual([]);
+    });
 
+    test('fails for a search the server refuses', async () => {
+      refuseSearch();
+
+      await expect(channel.list({})).rejects.toMatchObject({
+        code: ErrorCode.MessagingRequestFailed,
+        message:
+          "The mail server refused a search of the messaging channel 'inbox'"
+      });
+    });
+
+    test('leaves out an email that cannot be parsed', async () => {
       jest
-        .spyOn(
-          jest.requireActual('./fixtures/fake-imap').ImapFlow.prototype,
-          'search'
-        )
-        .mockResolvedValueOnce(false);
-      await expect(channel.list({})).resolves.toEqual({ items: [] });
+        .spyOn(PostalMime, 'parse')
+        .mockRejectedValueOnce(new Error('EMAXPARTCOUNT'));
+
+      const { items } = await channel.list({});
+
+      expect(items).toHaveLength(2);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'inbox', uid: expect.any(Number) }),
+        'An email could not be parsed, it is left out'
+      );
     });
   });
 
@@ -412,6 +464,13 @@ describe('imap-channel', () => {
       expect(file!.content.toString()).toContain('id,total');
     });
 
+    test('returns no file of an email that cannot be parsed', async () => {
+      server.append({ source: withFile });
+      jest.spyOn(PostalMime, 'parse').mockRejectedValueOnce(new Error('bad'));
+
+      await expect(channel.attachment('7:1', '1')).resolves.toBeNull();
+    });
+
     test('returns no file the mailbox does not have', async () => {
       server.append({ source: withFile });
 
@@ -426,6 +485,35 @@ describe('imap-channel', () => {
       cursor?: string,
       start: 'now' | 'unseen' | 'beginning' = 'now'
     ) => channel.pull(cursor, { limit: 2, start });
+
+    test('fails rather than moving its cursor past the emails of a refused search', async () => {
+      server.append();
+      refuseSearch();
+
+      await expect(pull('7:0')).rejects.toMatchObject({
+        code: ErrorCode.MessagingRequestFailed
+      });
+    });
+
+    test('fails for a server not telling the next UID of its mailbox', async () => {
+      server.uidNext = undefined;
+
+      await expect(pull()).rejects.toMatchObject({
+        code: ErrorCode.MessagingRequestFailed,
+        message: expect.stringContaining('does not tell the next UID')
+      });
+    });
+
+    test('moves its cursor past an email that cannot be parsed', async () => {
+      server.append({ subject: 'broken' });
+      server.append({ subject: 'fine' });
+      jest.spyOn(PostalMime, 'parse').mockRejectedValueOnce(new Error('bad'));
+
+      const { messages, cursor } = await pull('7:0');
+
+      expect(subjects(messages)).toEqual(['fine']);
+      expect(cursor).toBe('7:2');
+    });
 
     test('starts after the newest email', async () => {
       await expect(pull()).resolves.toEqual({ messages: [], cursor: '7:0' });
@@ -570,6 +658,51 @@ describe('imap-channel', () => {
       await stop();
     });
 
+    test('closes a connection whose mailbox cannot be opened, and tries once more', async () => {
+      jest.useFakeTimers();
+      const onChange = jest.fn();
+      const stop = await channel.watch(onChange);
+      server.clients[0].drop();
+      server.failures.mailboxOpen = new Error('No mailbox');
+
+      await jest.advanceTimersByTimeAsync(1000);
+      const [, refused] = server.clients;
+      expect(refused.called('close')).toHaveLength(1);
+      // The server closing the refused connection later opens no connection of its own
+      refused.emit('close');
+      await jest.advanceTimersByTimeAsync(2000);
+
+      expect(server.clients).toHaveLength(3);
+      expect(server.open()).toEqual([server.clients[2]]);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(120_000);
+      expect(server.clients).toHaveLength(3);
+      await stop();
+    });
+
+    test('closes a connection whose mailbox opened while it was stopped', async () => {
+      jest.useFakeTimers();
+      const stop = await channel.watch(jest.fn());
+      server.clients[0].drop();
+      let opened: () => void = () => undefined;
+      jest
+        .spyOn(
+          jest.requireActual('./fixtures/fake-imap').ImapFlow.prototype,
+          'mailboxOpen'
+        )
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (opened = resolve))
+        );
+      await jest.advanceTimersByTimeAsync(1000);
+
+      await stop();
+      opened();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(server.clients[1].called('close')).toHaveLength(1);
+      expect(server.open()).toEqual([]);
+    });
+
     test('stays closed once it is stopped', async () => {
       jest.useFakeTimers();
       const stop = await channel.watch(jest.fn());
@@ -614,7 +747,7 @@ describe('imap-channel', () => {
     });
 
     test('marks an email as seen or unseen', async () => {
-      await channel.acknowledge('7:1', { seen: true });
+      await channel.acknowledge(['7:1'], { seen: true });
       expect(server.messages[0].flags.has('\\Seen')).toBe(true);
       expect(server.clients[0].called('getMailboxLock')).toEqual([
         ['INBOX', { readOnly: false }]
@@ -623,24 +756,37 @@ describe('imap-channel', () => {
         ['1', ['\\Seen'], { uid: true }]
       ]);
 
-      await channel.acknowledge('7:1', { seen: false });
+      await channel.acknowledge(['7:1'], { seen: false });
       expect(server.messages[0].flags.has('\\Seen')).toBe(false);
     });
 
     test('moves or deletes an email', async () => {
-      await channel.acknowledge('7:1', { moveTo: 'Archive' });
+      await channel.acknowledge(['7:1'], { moveTo: 'Archive' });
       expect(server.messages[0].mailbox).toBe('Archive');
       expect(server.clients[0].called('messageMove')).toEqual([
         ['1', 'Archive', { uid: true }]
       ]);
 
-      await channel.acknowledge('7:2', { delete: true, moveTo: 'Archive' });
+      await channel.acknowledge(['7:2'], { delete: true, moveTo: 'Archive' });
       expect(server.inbox()).toEqual([]);
       expect(server.clients[1].called('messageMove')).toEqual([]);
     });
 
+    test('marks several emails in one call, without the ones of another state of the mailbox', async () => {
+      await channel.acknowledge(['7:1', '6:9', '7:2'], { seen: true });
+
+      expect(server.clients).toHaveLength(1);
+      expect(server.clients[0].called('messageFlagsAdd')).toEqual([
+        ['1,2', ['\\Seen'], { uid: true }]
+      ]);
+      expect(server.messages.map(({ flags }) => flags.has('\\Seen'))).toEqual([
+        true,
+        true
+      ]);
+    });
+
     test('does nothing for an ID of another state of the mailbox', async () => {
-      await channel.acknowledge('6:1', { delete: true });
+      await channel.acknowledge(['6:1'], { delete: true });
 
       expect(server.inbox()).toHaveLength(2);
     });
@@ -651,7 +797,7 @@ describe('imap-channel', () => {
       });
 
       await expect(
-        channel.acknowledge('7:1', { moveTo: 'Missing' })
+        channel.acknowledge(['7:1'], { moveTo: 'Missing' })
       ).rejects.toMatchObject({ code: ErrorCode.MessagingRequestFailed });
     });
   });

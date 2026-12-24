@@ -654,17 +654,21 @@ module. The name of the channel is stored with every record.
   (`inject('MessagingInbox', false)`), so the module works without `@appweaver/data`, where only the reads on demand
   are left. A sync of a channel pulls from the cursor of its `MessageCursor`, stores the messages at least one
   listener takes (`InboundMessage`, unique by `channel` and `providerMessageId`) with a delivery per listener, moves
-  the cursor by compare-and-set in the same transaction, and only then acknowledges them at the provider
-  (`afterReceive`). The syncs of a channel are coalesced in a process and serialized between the instances by the
+  the cursor by compare-and-set in the same transaction, and only then acknowledges them at the provider in one call
+  (`afterReceive`). The texts of a record are cut to their columns, since a message that cannot be stored would keep
+  its channel from every message after it. The syncs of a channel are coalesced in a process and serialized between the instances by the
   `messaging:sync:<channel>` lock of `Memory`; a lost race loses the compare-and-set and stores nothing.
 - **Receiving**: `receive` of a channel resolves to `watch`, `poll`, `webhook` or `none` by the capabilities of its
   driver. A watched channel calls a sync on every change, `messagingPoll` syncs the polled and the watched ones, and
   the webhook route hands the messages of `handleWebhook` to the same storing, answering with the response of the
   driver only once they are stored.
 - **Delivery**: a `queue` delivery is a job of the `messaging` queue (or of the queue of its listener) holding the ID
-  of the delivery alone, a `direct` one a promise chain per listener in the receiving process. Both claim the
-  delivery, run the handler and mark it; `messagingRedeliver` hands out the pending ones no handler finished after a
-  minute, so a delivery is at-least-once and a handler idempotent. After its attempts a delivery is `failed`, which
+  of the delivery alone, a `direct` one a promise chain per listener in the receiving process. Both run the
+  handler of a delivery that is still pending and mark it by compare-and-set, without claiming it first, like the
+  contract events of `@appweaver/blockchain`; `messagingRedeliver` hands out the pending ones no handler finished
+  after a minute, also one whose handler still runs or whose job still waits, so a delivery is at-least-once and a
+  handler idempotent. A stopping instance finishes its running handlers and leaves the waiting `direct` ones to the
+  next start. After its attempts a delivery is `failed`, which
   `messaging-replay` resets.
 - **Attachments** are stored as their description. Their content is read from the provider by
   `MessagingService.attachment`, so a message never carries megabytes through the queue.

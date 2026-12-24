@@ -1,5 +1,6 @@
 import {
   ConfigurationError,
+  createLogger,
   ErrorCode,
   InboundMessage
 } from '@appweaver/common';
@@ -8,6 +9,8 @@ import {
   MessageDeliveryContext,
   ReceivedMessage
 } from '../types';
+
+const logger = createLogger('messaging');
 
 /**
  * What a value of a message is matched by: a regular expression, or a text compared without its case. A text with
@@ -126,17 +129,27 @@ export function messageListeners(): ReadonlyMap<string, MessageListener> {
 }
 
 /**
- * Returns the listeners a message is handed to: the ones of its channel whose filter it passes.
+ * Returns the listeners a message is handed to: the ones of its channel whose filter it passes. A listener whose own
+ * `match` throws is left out, the others still taking the message.
  *
  * @param {InboundMessage} message - The message.
  * @return {MessageListener[]} The listeners.
  */
 export function matchingListeners(message: InboundMessage): MessageListener[] {
-  return [...listeners.values()].filter(
-    (listener) =>
-      listensOn(listener, message.channel) &&
-      matchesFilter(message, listener.filter)
-  );
+  return [...listeners.values()].filter((listener) => {
+    try {
+      return (
+        listensOn(listener, message.channel) &&
+        matchesFilter(message, listener.filter)
+      );
+    } catch (e) {
+      logger.error(
+        { err: e, channel: message.channel, listener: listener.name },
+        'The filter of a message listener failed, the message is not handed to it'
+      );
+      return false;
+    }
+  });
 }
 
 /** Tells whether a listener listens on a channel. */

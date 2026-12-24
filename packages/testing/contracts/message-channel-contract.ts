@@ -101,7 +101,7 @@ export function testMessageChannelContract<T extends MessageChannel>(
             query: {},
             body: Buffer.alloc(0)
           }),
-        acknowledge: () => driver.acknowledge('1', { seen: true })
+        acknowledge: () => driver.acknowledge(['1'], { seen: true })
       };
       for (const capability of CAPABILITIES) {
         if (!driver.supports(capability)) {

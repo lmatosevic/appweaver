@@ -148,8 +148,9 @@ Each rule takes one value or a list (any of them matching).
 
 Either way the message is stored first, and a delivery is retried until its handler returns: a failing or
 interrupted one is handed out again by the `messagingRedeliver` job, and after its `attempts` the delivery is marked
-as `failed` (logged as an error). **A handler is idempotent**: it may run more than once for a message, so write by
-a unique key (`message.providerMessageId`, or `message.id`, the ID of the stored record).
+as `failed` (logged as an error). **A handler is idempotent**: it may run more than once for a message, also at the
+same time when it takes longer than a minute or waits that long in its queue, so write by a unique key
+(`message.providerMessageId`, or `message.id`, the ID of the stored record).
 
 ```sh
 npx weaver run messaging-replay          # hands every failed message out again, once the cause is fixed
@@ -241,7 +242,7 @@ await messaging.acknowledge('inbox', message.providerMessageId, {
 | `fetch(channel, query?)`                                | The messages, newest first: `from`, `to`, `subject`, `text`, `since`, `before`, `unseen`, `limit`, `cursor` |
 | `get(channel, id)`                                      | One message by its `providerMessageId`, `MESSAGING_MESSAGE_NOT_FOUND` when it is gone                       |
 | `attachment(channel, id, attachmentId)`                 | A file with its `content` (`Buffer`)                                                                        |
-| `acknowledge(channel, id, { seen?, moveTo?, delete? })` | Marks, moves or deletes a message at its provider                                                           |
+| `acknowledge(channel, id, { seen?, moveTo?, delete? })` | Marks, moves or deletes a message at its provider, or several with an array of IDs                          |
 | `sync(channel?)`                                        | Reads the new messages now and hands them to the listeners (the inbox)                                      |
 | `replay(messageId?)`                                    | Hands the failed deliveries out again (the inbox)                                                           |
 | `idle()`                                                | Waits for the running handlers of the `direct` listeners, for a test                                        |
@@ -293,6 +294,7 @@ for STARTTLS on `143`).
 - The ID of a message is `<uidValidity>:<uid>`. A mailbox that is created again makes the stored position
   meaningless, so the channel then continues from its newest email (logged as a warning).
 - `afterReceive: move:<mailbox>` keeps the inbox clean and shows what was handled; `seen` marks it read.
+- An email that cannot be parsed is left out with a warning, the ones after it still read.
 - `parseEmail(source)` of the package parses a raw email (RFC 5322) the same way, for the emails of another source.
 
 POP3 is not supported: it has no folders, flags or push, so use IMAP.
@@ -310,8 +312,9 @@ Receives the SMS, MMS and WhatsApp messages of a Twilio number, through the Twil
 
 A WhatsApp message of a Twilio sender arrives the same, with `kind: 'whatsapp'`. Media files are listed in
 `attachments` and read with `MessagingService.attachment`. Without a public URL (local development), set
-`receive: 'poll'` to read the Messages resource instead. The webhook answers with an empty TwiML response; reply
-with `SmsService`.
+`receive: 'poll'` to read the Messages resource instead: Twilio lists from the newest message on, so a read takes
+the newest 10 000 of an account with more waiting (logged as a warning). The webhook answers with an empty TwiML
+response; reply with `SmsService`.
 
 ## Other messengers: a custom driver
 
@@ -386,7 +389,7 @@ registerMessageChannel('messenger', MessengerChannel);
 | `poll`        | `pull(cursor, { limit, start })`                   | An API listing the messages after a position                                     |
 | `watch`       | `watch(onChange)`, with `poll`                     | A connection telling of new messages                                             |
 | `fetch`       | `list(query)`, `get(id)`, `attachment(id, fileId)` | Reading on demand                                                                |
-| `acknowledge` | `acknowledge(id, { seen, moveTo, delete })`        | Marking a message at the provider                                                |
+| `acknowledge` | `acknowledge(ids, { seen, moveTo, delete })`       | Marking messages at the provider, in as few calls as it takes                    |
 
 `request.body` is the raw body (`Buffer`), as the signature of a platform is computed over its bytes, and
 `this.config.webhookUrl` the public URL of the webhook. A published driver is a module providing the contract

@@ -34,15 +34,22 @@ export type TwilioRestError = Error & {
 
 /**
  * Creates a client of the Twilio SDK sending its requests with the `fetch` of the runtime, so the telemetry traces
- * them and a test replaces it, to the `sms.twilio.apiUrl` with the `sms.twilio.timeout`.
+ * them and a test replaces it, to the `sms.twilio.apiUrl`.
  *
  * @param {TwilioAccount} account - The account SID and its auth token.
+ * @param {number} [timeout] - The milliseconds a request may take, the `sms.twilio.timeout` when missing.
  * @return {TwilioClient} The client.
  */
-export function createTwilioClient(account: TwilioAccount): TwilioClient {
+export function createTwilioClient(
+  account: TwilioAccount,
+  timeout?: number
+): TwilioClient {
   return twilio(account.accountSid, account.authToken, {
     // The SDK calls only `request` of its HTTP client
-    httpClient: { request: sendRequest } as never
+    httpClient: {
+      request: (request: SdkRequest) =>
+        sendRequest({ ...request, timeout: request.timeout ?? timeout })
+    } as never
   });
 }
 

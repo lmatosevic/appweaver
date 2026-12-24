@@ -39,17 +39,36 @@ function cut(value: string | undefined): string | undefined {
   return value?.slice(0, messagingConfig.BODY_MAX_SIZE);
 }
 
-/** The record a received message is stored as, its bodies cut to `messaging.bodyMaxSize`. */
+/** A value without the NUL character, which PostgreSQL refuses in a text and in JSON. */
+function clean<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value.replaceAll('\u0000', '') as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map(clean) as T;
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, clean(item)])
+    ) as T;
+  }
+  return value;
+}
+
+/**
+ * The record a received message is stored as: its bodies cut to `messaging.bodyMaxSize` and its other texts to their
+ * columns, since a message that cannot be stored would keep its channel from every message after it.
+ */
 export function toRecord(
   message: InboundMessage
 ): Partial<InboundMessageRecord> {
-  return {
+  return clean({
     channel: message.channel,
-    kind: message.kind,
-    providerMessageId: message.providerMessageId,
-    threadId: message.threadId,
-    fromAddress: message.from.address,
-    fromName: message.from.name,
+    kind: message.kind.slice(0, 32),
+    providerMessageId: message.providerMessageId.slice(0, 512),
+    threadId: message.threadId?.slice(0, 512),
+    fromAddress: message.from.address.slice(0, 512),
+    fromName: message.from.name?.slice(0, 512),
     recipients: message.to,
     subject: message.subject?.slice(0, 1000),
     bodyText: cut(message.text),
@@ -58,8 +77,8 @@ export function toRecord(
     details: message.email,
     providerData: message.providerData,
     receivedAt: message.receivedAt,
-    status: 'received'
-  };
+    status: 'received' as const
+  });
 }
 
 /**
