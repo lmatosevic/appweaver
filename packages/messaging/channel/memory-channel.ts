@@ -347,22 +347,24 @@ export class MemoryMessageChannel extends MessageChannel {
   }
 
   public async acknowledge(
-    id: string,
+    ids: string[],
     acknowledgement: MessageAcknowledgement
   ): Promise<void> {
     this.mailbox.fail();
-    const stored = this.mailbox.find(id);
-    if (!stored) {
-      return;
-    }
-    if (acknowledgement.seen !== undefined) {
-      stored.seen = acknowledgement.seen;
-    }
-    if (acknowledgement.moveTo) {
-      stored.mailbox = acknowledgement.moveTo;
-    }
-    if (acknowledgement.delete) {
-      this.mailbox.remove(id);
+    for (const id of ids) {
+      const stored = this.mailbox.find(id);
+      if (!stored) {
+        continue;
+      }
+      if (acknowledgement.seen !== undefined) {
+        stored.seen = acknowledgement.seen;
+      }
+      if (acknowledgement.moveTo) {
+        stored.mailbox = acknowledgement.moveTo;
+      }
+      if (acknowledgement.delete) {
+        this.mailbox.remove(id);
+      }
     }
   }
 

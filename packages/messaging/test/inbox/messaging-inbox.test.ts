@@ -1,6 +1,8 @@
 import {
   createLogger,
+  ErrorCode,
   HealthCheckResult,
+  LockError,
   Memory,
   MessageChannel,
   MessageChannelCapability
@@ -251,17 +253,24 @@ describe('MessagingInbox', () => {
         }
       });
       listen();
-      app.mailbox.deliver({ subject: 'order' });
+      const first = app.mailbox.deliver({ subject: 'order 1' });
+      const second = app.mailbox.deliver({ subject: 'order 2' });
       const driver = await app.service.driver('memory');
-      jest.spyOn(driver, 'acknowledge').mockRejectedValue(new Error('down'));
+      const acknowledge = jest
+        .spyOn(driver, 'acknowledge')
+        .mockRejectedValue(new Error('down'));
 
       await app.inbox.sync('memory');
       await app.inbox.idle();
 
-      expect(handled).toHaveLength(1);
+      expect(handled).toHaveLength(2);
+      // The messages of a read in one call of the provider
+      expect(acknowledge.mock.calls).toEqual([
+        [[first.providerMessageId, second.providerMessageId], { seen: true }]
+      ]);
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({ channel: 'memory' }),
-        "The 'seen' of a received message failed"
+        "The 'seen' of the received messages failed"
       );
     });
 
@@ -280,23 +289,33 @@ describe('MessagingInbox', () => {
       expect(handled).toEqual([{ subject: 'order 2', attempt: 1 }]);
     });
 
-    test('stores nothing when the filter of a listener throws', async () => {
+    test('leaves out only the listener whose filter throws', async () => {
       use();
-      listen({
-        filter: {
-          match: () => {
-            throw new Error('broken rule');
+      listen();
+      onMessage(
+        {
+          name: 'broken',
+          filter: {
+            match: () => {
+              throw new Error('broken rule');
+            }
           }
-        }
-      });
+        },
+        jest.fn()
+      );
       app.mailbox.deliver({ subject: 'order' });
 
-      await expect(app.inbox.sync('memory')).resolves.toBe(0);
+      await expect(app.inbox.sync('memory')).resolves.toBe(1);
+      await app.inbox.idle();
+      removeMessageListener('broken');
 
-      expect(app.tables.InboundMessage.rows).toEqual([]);
+      expect(handled).toHaveLength(1);
+      expect(
+        app.tables.InboundMessageDelivery.rows.map(({ listener }) => listener)
+      ).toEqual(['orders']);
       expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ channel: 'memory' }),
-        'The filter of a message listener failed, the message is handed to none'
+        expect.objectContaining({ channel: 'memory', listener: 'broken' }),
+        'The filter of a message listener failed, the message is not handed to it'
       );
     });
 
@@ -337,11 +356,18 @@ describe('MessagingInbox', () => {
       use();
       listen();
       app.mailbox.deliver({ subject: 'order' });
-      jest.spyOn(inject(Memory), 'lock').mockRejectedValue(new Error('held'));
+      const lock = jest
+        .spyOn(inject(Memory), 'lock')
+        .mockRejectedValueOnce(
+          new LockError(ErrorCode.LockNotAcquired, 'held')
+        );
 
       await expect(app.inbox.sync('memory')).resolves.toBe(0);
-
       expect(app.tables.InboundMessage.rows).toEqual([]);
+
+      // A memory that is down is not a channel read elsewhere
+      lock.mockRejectedValueOnce(new Error('down'));
+      await expect(app.inbox.sync('memory')).rejects.toThrow('down');
     });
 
     test('reads without a lock when the application has no memory', async () => {
@@ -833,10 +859,17 @@ describe('MessagingInbox', () => {
       const [old] = app.tables.InboundMessage.rows;
       old.processedAt = new Date(Date.now() - 2 * 86_400_000);
 
+      const findMany = jest.spyOn(app.tables.InboundMessage, 'findMany');
+
       await expect(app.inbox.prune(new Date())).resolves.toBe(2);
 
       expect(app.tables.InboundMessage.rows).toHaveLength(1);
       expect(app.tables.InboundMessageDelivery.rows).toHaveLength(1);
+      // Only the IDs are read, in rounds until none is left
+      expect(findMany).toHaveBeenCalledTimes(2);
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ select: { id: true }, take: 1000 })
+      );
       await expect(app.inbox.prune(new Date())).resolves.toBe(0);
     });
 
@@ -966,6 +999,35 @@ describe('MessagingInbox', () => {
         expect.objectContaining({ err: expect.any(Error) }),
         'Closing a watched channel failed'
       );
+    });
+  });
+
+  describe('onDestroy', () => {
+    test('waits for the running read and handler, the waiting messages left to the next start', async () => {
+      use({ MESSAGING_DELIVERY: 'direct' });
+      let finish: () => void = () => undefined;
+      listen({}, async (message) => {
+        await new Promise<void>((resolve) => (finish = resolve));
+        handled.push({ subject: message.subject, attempt: 1 });
+      });
+      app.mailbox.deliver({ subject: 'order 1' });
+      app.mailbox.deliver({ subject: 'order 2' });
+      await app.inbox.sync('memory');
+      // The first handler runs, the second message waits for it
+      await new Promise((resolve) => setImmediate(resolve));
+      await app.inbox.onShutdown();
+
+      let destroyed = false;
+      const destroy = app.inbox.onDestroy().then(() => (destroyed = true));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(destroyed).toBe(false);
+      finish();
+      await destroy;
+
+      expect(handled).toEqual([{ subject: 'order 1', attempt: 1 }]);
+      expect(
+        app.tables.InboundMessageDelivery.rows.map(({ status }) => status)
+      ).toEqual(['processed', 'pending']);
     });
   });
 });

@@ -55,6 +55,35 @@ describe('message-util', () => {
       providerData: { labels: ['a'] }
     };
 
+    test('cuts the texts to their columns and drops the characters a database refuses', () => {
+      const record = toRecord({
+        ...message,
+        kind: 'k'.repeat(40),
+        providerMessageId: 'i'.repeat(600),
+        threadId: 't'.repeat(600),
+        from: {
+          address: 'a'.repeat(600),
+          name: `Sh\u0000op${'n'.repeat(600)}`
+        },
+        subject: 'Or\u0000der',
+        email: { headers: { 'x-note': 'a\u0000b' }, autoSubmitted: false },
+        providerData: { labels: ['a\u0000', 1, null] }
+      });
+
+      expect(record.kind).toHaveLength(32);
+      expect(record.providerMessageId).toHaveLength(512);
+      expect(record.threadId).toHaveLength(512);
+      expect(record.fromAddress).toHaveLength(512);
+      expect(record.fromName).toMatch(/^Shopn+$/);
+      expect(record.subject).toBe('Order');
+      expect(record.details).toEqual({
+        headers: { 'x-note': 'ab' },
+        autoSubmitted: false
+      });
+      expect(record.providerData).toEqual({ labels: ['a', 1, null] });
+      expect(record.receivedAt).toBe(message.receivedAt);
+    });
+
     test('returns the columns of a message', () => {
       expect(toRecord(message)).toEqual({
         channel: 'inbox',

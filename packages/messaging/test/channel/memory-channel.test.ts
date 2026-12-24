@@ -149,7 +149,7 @@ describe('memory-channel', () => {
       ]);
       expect(second.cursor).toBeUndefined();
 
-      await channel.acknowledge('memory-3', { seen: true });
+      await channel.acknowledge(['memory-3'], { seen: true });
       expect(await subjects({ unseen: true })).toEqual([
         'Weekly news',
         'Order shipped'
@@ -184,7 +184,7 @@ describe('memory-channel', () => {
     test('pulls the unseen messages of its first read', async () => {
       mailbox.deliver({ subject: 'seen' });
       mailbox.deliver({ subject: 'unseen' });
-      await channel.acknowledge('memory-1', { seen: true });
+      await channel.acknowledge(['memory-1'], { seen: true });
 
       const pull = await channel.pull(undefined, {
         limit: 10,
@@ -199,16 +199,16 @@ describe('memory-channel', () => {
       mailbox.deliver();
       mailbox.deliver();
 
-      await channel.acknowledge('memory-1', { seen: true, moveTo: 'Done' });
+      await channel.acknowledge(['memory-1'], { seen: true, moveTo: 'Done' });
       expect(mailbox.messages()[0]).toMatchObject({
         seen: true,
         mailbox: 'Done'
       });
-      await channel.acknowledge('memory-1', { seen: false });
+      await channel.acknowledge(['memory-1'], { seen: false });
       expect(mailbox.messages()[0].seen).toBe(false);
 
-      await channel.acknowledge('memory-1', { delete: true });
-      await channel.acknowledge('missing', { delete: true });
+      await channel.acknowledge(['memory-1'], { delete: true });
+      await channel.acknowledge(['missing'], { delete: true });
       expect(
         mailbox.messages().map(({ message }) => message.providerMessageId)
       ).toEqual(['memory-2']);

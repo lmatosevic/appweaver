@@ -45,7 +45,7 @@ export function rawEmail(email: FakeEmail = {}): string {
 /** An IMAP server with one account in memory, behind the fake `ImapFlow` clients. */
 export class FakeImapServer {
   uidValidity = 7n;
-  uidNext = 1;
+  uidNext: number | undefined = 1;
   messages: Stored[] = [];
   clients: ImapFlow[] = [];
   /** Fails the next connections with these errors, in order */
@@ -55,7 +55,7 @@ export class FakeImapServer {
 
   /** Puts an email into the INBOX and tells the clients that have it selected. */
   append(email: FakeEmail = {}): number {
-    const uid = this.uidNext++;
+    const uid = this.uidNext!++;
     const before = this.inbox().length;
     this.messages.push({
       uid,
@@ -104,8 +104,9 @@ export function resetImapServer(): FakeImapServer {
 
 /** The part of the `ImapFlow` client the driver calls, on the fake server. */
 export class ImapFlow extends EventEmitter {
-  mailbox: { path: string; uidValidity: bigint; uidNext: number } | false =
-    false;
+  mailbox:
+    | { path: string; uidValidity: bigint; uidNext: number | undefined }
+    | false = false;
   selected = false;
   closed = false;
   calls: { method: string; args: unknown[] }[] = [];
@@ -189,20 +190,21 @@ export class ImapFlow extends EventEmitter {
 
   async messageFlagsAdd(range: string, flags: string[], options?: unknown) {
     this.record('messageFlagsAdd', range, flags, options);
-    this.find(range)?.flags.add(flags[0]);
+    this.find(range).forEach((message) => message.flags.add(flags[0]));
     return true;
   }
 
   async messageFlagsRemove(range: string, flags: string[], options?: unknown) {
     this.record('messageFlagsRemove', range, flags, options);
-    this.find(range)?.flags.delete(flags[0]);
+    this.find(range).forEach((message) => message.flags.delete(flags[0]));
     return true;
   }
 
   async messageDelete(range: string, options?: unknown) {
     this.record('messageDelete', range, options);
+    const deleted = this.find(range);
     server.messages = server.messages.filter(
-      (message) => message !== this.find(range)
+      (message) => !deleted.includes(message)
     );
     return true;
   }
@@ -210,8 +212,7 @@ export class ImapFlow extends EventEmitter {
   async messageMove(range: string, destination: string, options?: unknown) {
     this.record('messageMove', range, destination, options);
     server.fail('messageMove');
-    const message = this.find(range);
-    if (message) {
+    for (const message of this.find(range)) {
       message.mailbox = destination;
     }
     return true;
@@ -248,8 +249,9 @@ export class ImapFlow extends EventEmitter {
     };
   }
 
-  private find(range: string): Stored | undefined {
-    return server.inbox().find(({ uid }) => uid === Number(range));
+  private find(range: string): Stored[] {
+    const uids = range.split(',').map(Number);
+    return server.inbox().filter(({ uid }) => uids.includes(uid));
   }
 
   private record(method: string, ...args: unknown[]): void {

@@ -125,6 +125,8 @@ async function createTaskApp() {
   configOverrides.SCHEDULER_AUTO_START_JOB = false;
   // A task runs a maintenance job itself, if it wants one
   configOverrides.MAINTENANCE_ENABLED = false;
+  // Nor does it keep the connections of the watched messaging channels: `messaging-sync` reads them itself
+  configOverrides.MESSAGING_RECEIVE_ENABLED = false;
   configOverrides.SERVER_LISTEN = false;
   // The application the task runs in may already listen on the health port
   configOverrides.HEALTH_CHECK_PORT = 0;

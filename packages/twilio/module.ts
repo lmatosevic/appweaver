@@ -8,7 +8,7 @@ import { twilioConfig } from './config';
 export default defineModule({
   name: '@appweaver/twilio',
   config: [twilioConfig],
-  loggers: ['sms'],
+  loggers: ['sms', 'messaging'],
   providers: [
     {
       contract: SmsSender,

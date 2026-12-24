@@ -46,6 +46,14 @@ export class MessagingTable<T extends { id: string }> {
     return this.run((client) => client.findMany({ where, ...options }));
   }
 
+  /** The IDs of the records matching a condition, without reading the records. */
+  public async ids(where: Where, take: number): Promise<string[]> {
+    const records = await this.run<{ id: string }[]>((client) =>
+      client.findMany({ where, select: { id: true }, take })
+    );
+    return records.map(({ id }) => id);
+  }
+
   /**
    * Updates the records matching a condition, the compare-and-set of a state.
    *

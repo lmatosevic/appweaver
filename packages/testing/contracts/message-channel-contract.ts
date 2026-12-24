@@ -108,7 +108,7 @@ export function testMessageChannelContract<T extends MessageChannel>(
             query: {},
             body: Buffer.alloc(0)
           }),
-        acknowledge: () => driver.acknowledge('1', { seen: true }),
+        acknowledge: () => driver.acknowledge(['1'], { seen: true }),
         send: () => driver.send({ to: 'recipient@example.com', text: 'Hi' })
       };
       for (const capability of CAPABILITIES) {

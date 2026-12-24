@@ -311,9 +311,9 @@ export abstract class MessageChannel {
     return this.unsupported('webhook');
   }
 
-  /** Marks, moves or deletes a message at its provider (`acknowledge`). */
+  /** Marks, moves or deletes messages at their provider, in as few calls as it takes (`acknowledge`). */
   public async acknowledge(
-    _id: string,
+    _ids: string[],
     _acknowledgement: MessageAcknowledgement
   ): Promise<void> {
     return this.unsupported('acknowledge');
