@@ -165,16 +165,35 @@ function matches(row: Row, where: Where): boolean {
 
 /** A queue keeping its jobs until the test runs them. */
 export class TestQueue {
-  jobs: { queue: string; data: any }[] = [];
+  jobs: { queue: string; data: any; id?: string }[] = [];
   /** The name and the options every job was sent with, the run ones too */
   sent: { queue: string; name?: string; options?: Record<string, any> }[] = [];
   workers = new Map<string, (job: QueueJob) => Promise<unknown>>();
   concurrency = new Map<string, number | undefined>();
-  failed = new Map<string, (job: QueueJob, error: Error) => unknown>();
+  failed = new Map<string, ((job: QueueJob, error: Error) => unknown)[]>();
+  completed = new Map<
+    string,
+    ((job: QueueJob, result: unknown) => unknown)[]
+  >();
   /** Fails the next job sent, once */
   sendError?: Error;
 
   get(name: string) {
+    const send = (
+      data: any,
+      jobName?: string,
+      options?: Record<string, any>
+    ) => {
+      if (this.sendError) {
+        const error = this.sendError;
+        this.sendError = undefined;
+        throw error;
+      }
+      const job = { queue: name, data, id: options?.jobId as string };
+      this.jobs.push(job);
+      this.sent.push({ queue: name, name: jobName, options });
+      return job;
+    };
     return {
       addWorker: (
         worker: (job: QueueJob) => Promise<unknown>,
@@ -184,20 +203,21 @@ export class TestQueue {
         this.concurrency.set(name, options?.concurrency);
       },
       onFailed: (handler: (job: QueueJob, error: Error) => unknown) =>
-        this.failed.set(name, handler),
+        this.failed.set(name, [...(this.failed.get(name) ?? []), handler]),
+      onCompleted: (handler: (job: QueueJob, result: unknown) => unknown) =>
+        this.completed.set(name, [
+          ...(this.completed.get(name) ?? []),
+          handler
+        ]),
+      willRetry: () => false,
       sendJob: async (
         data: any,
         jobName?: string,
         options?: Record<string, any>
-      ) => {
-        if (this.sendError) {
-          const error = this.sendError;
-          this.sendError = undefined;
-          throw error;
-        }
-        this.jobs.push({ queue: name, data });
-        this.sent.push({ queue: name, name: jobName, options });
-      }
+      ) => send(data, jobName, options),
+      sendBulkJobs: async (
+        jobs: { data: any; name?: string; options?: Record<string, any> }[]
+      ) => jobs.map((job) => send(job.data, job.name, job.options))
     };
   }
 
@@ -205,13 +225,18 @@ export class TestQueue {
   async run(): Promise<Error[]> {
     const errors: Error[] = [];
     while (this.jobs.length) {
-      const { queue, data } = this.jobs.shift()!;
-      const job = { name: queue, data, returnvalue: undefined };
+      const { queue, data, id } = this.jobs.shift()!;
+      const job = { id, name: queue, data, returnvalue: undefined };
       try {
-        await this.workers.get(queue)?.(job);
+        const result = await this.workers.get(queue)?.(job);
+        for (const handler of this.completed.get(queue) ?? []) {
+          await handler(job, result);
+        }
       } catch (e) {
         errors.push(e as Error);
-        await this.failed.get(queue)?.(job, e as Error);
+        for (const handler of this.failed.get(queue) ?? []) {
+          await handler(job, e as Error);
+        }
       }
     }
     return errors;

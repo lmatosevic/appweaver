@@ -595,6 +595,7 @@ describe('MessagingInbox', () => {
         }
       ]);
       expect([...app.queue!.concurrency]).toEqual([
+        ['messaging-send', 4],
         [MESSAGING_QUEUE, 4],
         ['bulk-messages', 1]
       ]);

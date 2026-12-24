@@ -27,6 +27,11 @@ const deliveries = telemetryCounter('appweaver.messaging.deliveries', {
   unit: '{delivery}'
 });
 
+const sent = telemetryCounter('appweaver.messaging.sent', {
+  description: 'The messages sent on the messaging channels, by their outcome',
+  unit: '{message}'
+});
+
 /** What became of a message handed to a listener. */
 export type MessageDeliveryOutcome = 'processed' | 'retried' | 'failed';
 
@@ -118,6 +123,19 @@ export function countMessageDelivery(
     deliveries().add(1, {
       'messaging.destination.name': channel,
       'appweaver.messaging.listener': listener,
+      'appweaver.messaging.outcome': outcome
+    });
+  }
+}
+
+/** Counts a message sent on a channel, or one its provider did not take. */
+export function countSentMessage(
+  channel: string,
+  outcome: 'sent' | 'failed'
+): void {
+  if (telemetryEnabled('messaging')) {
+    sent().add(1, {
+      'messaging.destination.name': channel,
       'appweaver.messaging.outcome': outcome
     });
   }

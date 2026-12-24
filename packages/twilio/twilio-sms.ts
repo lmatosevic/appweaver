@@ -13,6 +13,8 @@ import { twilioConfig } from './config';
 import {
   createTwilioClient,
   isTwilioRestError,
+  maskNumber,
+  sdkOptions,
   TwilioClient,
   twilioStatus
 } from './twilio-client';
@@ -109,26 +111,4 @@ function createClient(accountSid: string, authToken: string): TwilioClient {
       `The Twilio SMS sender cannot use the \`sms.twilio.accountSid\` config (SMS_TWILIO_ACCOUNT_SID): ${errorMessage(e)}`
     );
   }
-}
-
-/** The options by the names of the SDK, which are the ones of the API with a lowercase first letter. */
-function sdkOptions(
-  options: Record<string, unknown> = {}
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(options).map(([key, value]) => [
-      key.charAt(0).toLowerCase() + key.slice(1),
-      value
-    ])
-  );
-}
-
-/** Masks the recipient number in an error message of Twilio, which is logged, i.e. `+385*******67`. */
-function maskNumber(message: string, number: string): string {
-  return number.length > 6
-    ? message.replaceAll(
-        number,
-        `${number.slice(0, 4)}${'*'.repeat(number.length - 6)}${number.slice(-2)}`
-      )
-    : message;
 }

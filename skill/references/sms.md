@@ -2,8 +2,9 @@
 
 The SMS module sends text messages: the SMS 2FA codes, the phone verification codes, and any message of the
 application. Its driver `TwilioSms` (provider `twilio`) of `@appweaver/twilio` sends through the official Twilio SDK
-and is selected when the package is installed. Receiving text messages is the `twilio` channel of
-[messaging](./messaging.md#twilio-appweavertwilio), of the same package. The `JsonSms` of core (provider `json`, selected by name only) writes the
+and is selected when the package is installed. Receiving text messages, and sending WhatsApp and
+Messenger ones, is the `twilio` channel of [messaging](./messaging.md#twilio-appweavertwilio), of the same package, whose
+`MessagingService.send` also sends a text message on its `sms` channel, the same way as on any other channel. The `JsonSms` of core (provider `json`, selected by name only) writes the
 messages into the log at `debug` (the `sms` logger) instead of sending them, for development and tests. Without a
 driver, or with `SMS_PROVIDER=none`, no `SmsSender` and no `SmsService` are defined, the SMS 2FA method is unavailable,
 and the phone verification routes are not registered.

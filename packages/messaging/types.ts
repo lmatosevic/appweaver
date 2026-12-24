@@ -4,7 +4,9 @@ import {
   MessageAddress,
   MessageAttachment,
   MessageChannelConfig,
-  MessageStart
+  MessageSendResult,
+  MessageStart,
+  OutboundMessage
 } from '@appweaver/common';
 
 /** How the new messages of a channel reach the application. */
@@ -86,4 +88,32 @@ export type MessageDeliveryContext = {
   listener: string;
   /** The number of this attempt, `1` the first time */
   attempt: number;
+};
+
+/** A message to send on a channel of the `messaging.channels` config, or on a built-in one (`email`, `sms`). */
+export type ChannelMessage = OutboundMessage & {
+  /** The name of the channel */
+  channel: string;
+};
+
+/** A message to send whose content is rendered from templates. */
+export type TemplateChannelMessage = Omit<OutboundMessage, 'text' | 'html'> & {
+  /** The name of the channel */
+  channel: string;
+  /** The template name without the format, i.e. `messages/order-shipped`: its `.txt` template renders the text, and
+   * for an email its `.html` template the HTML body and its `.subject` template the subject. */
+  template: string;
+  /** The data to render the templates with */
+  data?: Record<string, any>;
+  /** The locale to render the templates in. Default: the `locale.default` config */
+  locale?: string;
+};
+
+/** What became of a message of a bulk send. */
+export type MessageSendOutcome = {
+  success: boolean;
+  /** What the provider answered a sent message with */
+  result?: MessageSendResult;
+  /** Why a message was not sent */
+  error?: Error;
 };

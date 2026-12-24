@@ -298,6 +298,74 @@ describe('MessagingService', () => {
     });
   });
 
+  describe('send', () => {
+    test('sends a message on a channel through the queue', async () => {
+      use({}, { queue: true });
+
+      await app.service.send({ channel: 'memory', to: 'a', text: 'One' });
+      await app.service.sendBulk([
+        { channel: 'memory', to: 'b', text: 'Two' },
+        { channel: 'memory', to: 'c', text: 'Three' }
+      ]);
+
+      expect(app.mailbox.sent()).toEqual([]);
+      expect(app.queue!.sent.map(({ queue }) => queue)).toEqual([
+        'messaging-send',
+        'messaging-send',
+        'messaging-send'
+      ]);
+
+      await app.queue!.run();
+
+      expect(app.mailbox.sent().map(({ to, text }) => ({ to, text }))).toEqual([
+        { to: 'a', text: 'One' },
+        { to: 'b', text: 'Two' },
+        { to: 'c', text: 'Three' }
+      ]);
+    });
+
+    test('sends at once and answers the result without a queue', async () => {
+      use();
+
+      await expect(
+        app.service.sendAndWait({ channel: 'memory', to: 'a', text: 'One' })
+      ).resolves.toEqual({
+        providerMessageId: 'memory-sent-1',
+        status: 'sent'
+      });
+      await expect(
+        app.service.sendBulkAndWait([
+          { channel: 'memory', to: 'b', text: 'Two' },
+          { channel: 'missing', to: 'c', text: 'Three' }
+        ])
+      ).resolves.toEqual([
+        {
+          success: true,
+          result: { providerMessageId: 'memory-sent-2', status: 'sent' }
+        },
+        {
+          success: false,
+          error: expect.objectContaining({ code: 'MESSAGING_CHANNEL_UNKNOWN' })
+        }
+      ]);
+    });
+
+    test('renders a template message with the template engine', async () => {
+      use();
+
+      await expect(
+        app.service.renderTemplateMessage({
+          channel: 'memory',
+          to: 'a',
+          template: 'messages/hello'
+        })
+      ).rejects.toMatchObject({
+        code: 'CONFIGURATION_INVALID',
+        message: "Message template 'messages/hello' requires a template engine"
+      });
+    });
+  });
+
   describe('idle', () => {
     test('waits for the handlers of the direct listeners', async () => {
       use({ MESSAGING_DELIVERY: 'direct' });

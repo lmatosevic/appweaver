@@ -113,13 +113,16 @@ describe('module', () => {
   test('exports its API from the entry point of the package', () => {
     expect(Object.keys(api).sort()).toEqual([
       'ChannelRegistry',
+      'EMAIL_CHANNEL',
       'MEMORY_CHANNEL',
+      'MESSAGING_SEND_QUEUE',
       'MemoryMailbox',
       'MemoryMessageChannel',
       'MessageDeliveryMode',
       'MessageReceiveMode',
       'MessageStartFrom',
       'MessagingService',
+      'SMS_CHANNEL',
       'channelRegistry',
       'matchesFilter',
       'memoryMailbox',

@@ -1,6 +1,7 @@
 import type {
   MessageChannel,
-  MessageChannelCapability
+  MessageChannelCapability,
+  OutboundMessage
 } from '@appweaver/common';
 import { ContractFactory, runner, wait } from './contract-util';
 
@@ -23,6 +24,11 @@ export type MessageChannelContractOptions<
     driver: T,
     message: MessageChannelContractMessage
   ) => unknown | Promise<unknown>;
+  /**
+   * A message the provider of the test takes, i.e. a mocked one: a driver with the `send` capability is then tested
+   * to send it.
+   */
+  outbound?: OutboundMessage;
 };
 
 const CAPABILITIES: MessageChannelCapability[] = [
@@ -30,7 +36,8 @@ const CAPABILITIES: MessageChannelCapability[] = [
   'poll',
   'watch',
   'webhook',
-  'acknowledge'
+  'acknowledge',
+  'send'
 ];
 
 const UNSUPPORTED = { code: 'MESSAGING_CAPABILITY_UNSUPPORTED' };
@@ -39,8 +46,8 @@ const UNSUPPORTED = { code: 'MESSAGING_CAPABILITY_UNSUPPORTED' };
  * Tests a `MessageChannel` driver against the behavior every driver shares, with the `describe` and `test` globals of
  * Jest, Vitest or Bun. Without the `deliver` hook it calls no provider: the capabilities are tested, and a call of a
  * capability the driver does not declare is tested to throw `MESSAGING_CAPABILITY_UNSUPPORTED`. With it, the messages
- * the hook delivers are read, pulled from a cursor and watched. The webhook of a driver, signed by its provider, is
- * left to the test of the driver.
+ * the hook delivers are read, pulled from a cursor and watched, and with the `outbound` message a driver that sends
+ * is tested to send it. The webhook of a driver, signed by its provider, is left to the test of the driver.
  *
  * @param {string} name - The name of the driver, i.e. `ImapChannel`.
  * @param {ContractFactory<MessageChannel>} create - Creates the driver of a channel.
@@ -52,7 +59,7 @@ export function testMessageChannelContract<T extends MessageChannel>(
   options: MessageChannelContractOptions<T> = {}
 ): void {
   const { describe, test, expect, beforeEach, afterEach } = runner();
-  const { deliver } = options;
+  const { deliver, outbound } = options;
 
   describe(`${name} implements the MessageChannel contract`, () => {
     let driver: T;
@@ -101,7 +108,8 @@ export function testMessageChannelContract<T extends MessageChannel>(
             query: {},
             body: Buffer.alloc(0)
           }),
-        acknowledge: () => driver.acknowledge('1', { seen: true })
+        acknowledge: () => driver.acknowledge('1', { seen: true }),
+        send: () => driver.send({ to: 'recipient@example.com', text: 'Hi' })
       };
       for (const capability of CAPABILITIES) {
         if (!driver.supports(capability)) {
@@ -121,6 +129,22 @@ export function testMessageChannelContract<T extends MessageChannel>(
 
       expect(typeof result.success).toBe('boolean');
     });
+
+    if (outbound) {
+      test('sends a message and answers what its provider told', async () => {
+        if (!driver.supports('send')) {
+          return;
+        }
+        const result = await driver.send(outbound);
+
+        expect(typeof result).toBe('object');
+        for (const value of [result.providerMessageId, result.status]) {
+          expect(['string', 'undefined'].includes(typeof value)).toBe(true);
+        }
+        // A job of the queue carries the result
+        expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+      });
+    }
 
     if (!deliver) {
       return;

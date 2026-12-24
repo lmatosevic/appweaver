@@ -1,15 +1,19 @@
-# Messaging (received messages)
+# Messaging (received and sent messages)
 
 `@appweaver/messaging` receives the messages sent **to** the application: the emails of a mailbox, the text messages
 of a phone number, the messages of a messenger account. It reads them on demand through `MessagingService`, and hands
-the new ones to the listeners of `onMessage` as they arrive, through the queue or directly. Sending stays with
-`EmailService` ([mailer](./mailer.md)) and `SmsService` ([sms](./sms.md)).
+the new ones to the listeners of `onMessage` as they arrive, through the queue or directly.
 
-| Package                | Holds                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| `@appweaver/messaging` | `MessagingService`, `onMessage`, the stored inbox, the webhooks, the built-in `memory` driver |
-| `@appweaver/imap`      | The `imap` driver: a mailbox of an email account over IMAP (ImapFlow), with IDLE              |
-| `@appweaver/twilio`    | The `twilio` driver: the SMS and WhatsApp messages of a Twilio number (and the SMS sender)    |
+It also [sends](#sending-messages) on any channel through one interface, `MessagingService.send`: WhatsApp, Facebook
+Messenger and the other messengers, and emails and text messages too, queued, awaited or in bulk. `EmailService`
+([mailer](./mailer.md)) and `SmsService` ([sms](./sms.md)) stay as they are, with everything only an email or an
+SMS has.
+
+| Package                | Holds                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `@appweaver/messaging` | `MessagingService`, `onMessage`, the stored inbox, the webhooks, the built-in `memory`, `email` and `sms` drivers        |
+| `@appweaver/imap`      | The `imap` driver: a mailbox of an email account over IMAP (ImapFlow), with IDLE                                         |
+| `@appweaver/twilio`    | The `twilio` driver: receives and sends the SMS, WhatsApp and Messenger messages of a Twilio sender (and the SMS sender) |
 
 ```sh
 npx weaver module add messaging        # @appweaver/messaging and @appweaver/imap
@@ -22,7 +26,8 @@ reading on demand works, and a registered listener fails the startup.
 
 ## Channels
 
-A channel is one place the messages arrive at, configured by name in `messaging.channels` and read by its `driver`.
+A channel is one place the messages arrive at or are sent from, configured by name in `messaging.channels` and
+reached by its `driver`.
 Several channels are used at once, also of the same driver.
 
 ```json
@@ -46,20 +51,20 @@ Every property is also its own environment variable: `MESSAGING_CHANNELS_INBOX_H
 `MESSAGING_CHANNELS_INBOX_PASSWORD`. The name of a channel is stored with every message, so it is never renamed once
 it was used.
 
-| Property                 | Default                 | Description                                                                                              |
-| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `driver`                 | the name of the channel | `imap`, `twilio`, `memory`, or the name of a custom driver                                               |
-| `host`, `port`, `secure` | TLS on `993`            | The server of the account (`imap`)                                                                       |
-| `username`, `password`   | -                       | The account. For `twilio` the account SID and the auth token, `sms.twilio.*` by default                  |
-| `token`                  | -                       | An access token instead of the password, where the provider asks for OAuth2                              |
-| `secret`                 | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token)   |
-| `address`                | -                       | The address or number the channel receives on, i.e. one Twilio number of an account with several         |
-| `mailbox`                | `INBOX`                 | The mailbox (folder) read (`imap`)                                                                       |
-| `receive`                | `auto`                  | How new messages arrive: `watch`, `poll`, `webhook`, `none`, or `auto` for the fastest way of the driver |
-| `startFrom`              | `now`                   | Where a channel read for the first time starts: `now`, `unseen`, `beginning` (the default of `memory`)   |
-| `afterReceive`           | `none`                  | What is done at the provider with a stored message: `seen`, `delete`, `move:<mailbox>`                   |
-| `timeout`                | `messaging.timeout`     | The timeout of a connection or a request                                                                 |
-| `options`                | `{}`                    | Options of the driver, i.e. `{ "tlsRejectUnauthorized": false }` for a test server                       |
+| Property                 | Default                 | Description                                                                                                                                 |
+| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`                 | the name of the channel | `imap`, `twilio`, `email`, `sms`, `memory`, or the name of a custom driver                                                                  |
+| `host`, `port`, `secure` | TLS on `993`            | The server of the account (`imap`)                                                                                                          |
+| `username`, `password`   | -                       | The account. For `twilio` the account SID and the auth token, `sms.twilio.*` by default                                                     |
+| `token`                  | -                       | An access token instead of the password, where the provider asks for OAuth2                                                                 |
+| `secret`                 | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token)                                      |
+| `address`                | -                       | The address or number the channel receives on and sends from, i.e. one Twilio number of an account with several, or `whatsapp:+14155238886` |
+| `mailbox`                | `INBOX`                 | The mailbox (folder) read (`imap`)                                                                                                          |
+| `receive`                | `auto`                  | How new messages arrive: `watch`, `poll`, `webhook`, `none`, or `auto` for the fastest way of the driver                                    |
+| `startFrom`              | `now`                   | Where a channel read for the first time starts: `now`, `unseen`, `beginning` (the default of `memory`)                                      |
+| `afterReceive`           | `none`                  | What is done at the provider with a stored message: `seen`, `delete`, `move:<mailbox>`                                                      |
+| `timeout`                | `messaging.timeout`     | The timeout of a connection or a request                                                                                                    |
+| `options`                | `{}`                    | Options of the driver, i.e. `{ "tlsRejectUnauthorized": false }` for a test server                                                          |
 
 `startFrom: now` (the default) never handles the messages that were already there, so adding a listener to a
 mailbox with years of emails handles only the new ones. Only the messages a listener takes are stored and
@@ -67,11 +72,13 @@ acknowledged with `afterReceive`; the rest of the mailbox is left untouched.
 
 ### Capabilities and how a channel receives
 
-| Driver   | `fetch` | `poll` | `watch`    | `webhook` | `acknowledge` | `receive: auto` |
-| -------- | ------- | ------ | ---------- | --------- | ------------- | --------------- |
-| `imap`   | yes     | yes    | yes (IDLE) | no        | yes           | `watch`         |
-| `twilio` | yes     | yes    | no         | yes       | no            | `webhook`       |
-| `memory` | yes     | yes    | yes        | yes       | yes           | `watch`         |
+| Driver   | `fetch` | `poll` | `watch`    | `webhook` | `acknowledge` | `send` | `receive: auto` |
+| -------- | ------- | ------ | ---------- | --------- | ------------- | ------ | --------------- |
+| `imap`   | yes     | yes    | yes (IDLE) | no        | yes           | no     | `watch`         |
+| `twilio` | yes     | yes    | no         | yes       | no            | yes    | `webhook`       |
+| `email`  | no      | no     | no         | no        | no            | yes    | `none`          |
+| `sms`    | no      | no     | no         | no        | no            | yes    | `none`          |
+| `memory` | yes     | yes    | yes        | yes       | yes           | yes    | `watch`         |
 
 - **watch**: the driver keeps a connection telling of a new message at once (IMAP IDLE), reconnecting by itself. The
   channel is also read every `messaging.pollingInterval`, in case the connection missed one.
@@ -247,6 +254,104 @@ await messaging.acknowledge('inbox', message.providerMessageId, {
 | `idle()`                                                | Waits for the running handlers of the `direct` listeners, for a test                                        |
 | `channels()`, `driver(channel)`                         | The names of the channels, and the driver of one for the calls the service does not wrap                    |
 
+## Sending messages
+
+`MessagingService` sends a message on any channel whose driver has the `send` capability, the same way whatever the
+channel is:
+
+```ts
+import { inject } from '@appweaver/core';
+import { MessagingService } from '@appweaver/messaging';
+
+const messaging = inject(MessagingService);
+
+// Queued: retried by the queue, sent by any instance
+await messaging.send({
+  channel: 'whatsapp',
+  to: '+385911234567',
+  text: 'Your order has shipped'
+});
+
+// Awaited: resolves with the answer of the provider, rejects once the retries are used up
+const { providerMessageId } = await messaging.sendAndWait({
+  channel: 'sms',
+  to: user.phone,
+  text: `Your code is ${code}`
+});
+
+// In bulk, also across channels: one call of the queue
+await messaging.sendBulk(
+  users.map((user) => ({
+    channel: user.prefersWhatsApp ? 'whatsapp' : 'email',
+    to: user.prefersWhatsApp ? user.phone : user.email,
+    template: 'messages/order-shipped',
+    data: { name: user.name },
+    locale: user.locale
+  }))
+);
+
+// In bulk and awaited: [{ success, result?, error? }], in the order of the messages
+const outcomes = await messaging.sendBulkAndWait(messages);
+```
+
+| Method                           | Description                                                                                                          |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `send(message)`                  | Adds the message to the `messaging-send` queue, resolved when it is queued                                           |
+| `sendBulk(messages)`             | Queues the messages at once. One that cannot be sent (an unknown channel, a missing template) is logged and left out |
+| `sendAndWait(message)`           | Queues the message and waits for the answer of its provider, `{ providerMessageId?, status?, providerData? }`        |
+| `sendBulkAndWait(messages)`      | Waits for all of them, each with its outcome                                                                         |
+| `renderTemplateMessage(message)` | Renders the templates of a message without sending it                                                                |
+
+| Field                        | Description                                                                                                                                                                                               |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `channel`                    | Required. The name of a channel of `messaging.channels`, or a built-in one (`email`, `sms`, `memory`)                                                                                                     |
+| `to`                         | Required. An email address, a phone number, the ID of a user of a messenger                                                                                                                               |
+| `text`                       | The text of the message                                                                                                                                                                                   |
+| `from`                       | The sender. Default: the `address` of the channel, then the default of its driver                                                                                                                         |
+| `subject`, `html`            | The subject and the HTML body, on a channel having them (an email)                                                                                                                                        |
+| `media`                      | The files: `{ url }` for a messenger fetching them (MMS, WhatsApp), `{ content, filename, contentType }` (a `Buffer` or `base64`) for an email attachment                                                 |
+| `providerOptions`            | What only the driver knows, i.e. `{ contentSid, contentVariables }` of an approved WhatsApp template                                                                                                      |
+| `template`, `data`, `locale` | Instead of `text`: `<template>.txt` renders the text, and when they exist `<template>.html` the HTML body and `<template>.subject` the subject (needs a template engine, see [templates](./templates.md)) |
+
+- **The queue**: the messages go through the `messaging-send` queue, with the attempts and the backoff of the
+  `queue` config and `messaging.queueConcurrency` jobs at once. `sendAndWait` works across instances (the result
+  comes back over the `PubSub`) and rejects with `QUEUE_JOB_TIMEOUT` after `queue.waitTimeout`. Without a queue
+  provider (`queue.provider: none`) a message is sent before `send` returns, with no retry.
+- **Checked before queueing**: an unknown channel (`MESSAGING_CHANNEL_UNKNOWN`), a channel that only receives
+  (`MESSAGING_CAPABILITY_UNSUPPORTED`), a message without a recipient or a content (`MESSAGING_MESSAGE_INVALID`) and
+  a template that does not render fail the call. What the provider decides (`MESSAGING_SEND_FAILED`,
+  `MESSAGING_CHANNEL_UNAVAILABLE`) fails the job: `sendAndWait` rejects with it, `send` logs it.
+- **No record is stored** of a sent message; keep the `providerMessageId` of `sendAndWait` when it is needed.
+
+### The channels that send
+
+| Channel                                                           | Sends                                  | Set up                                                            |
+| ----------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------- |
+| `email` (built in)                                                | Emails, through the `Mailer`           | Nothing: there with a mailer. `subject` is required               |
+| `sms` (built in)                                                  | Text messages, through the `SmsSender` | Nothing: there with an SMS sender                                 |
+| a channel of `driver: twilio`                                     | SMS, MMS, WhatsApp, Facebook Messenger | `address`: a number, `whatsapp:<number>` or `messenger:<page ID>` |
+| a channel of a [custom driver](#other-messengers-a-custom-driver) | Any other messenger                    | A driver with the `send` capability                               |
+| `memory` (built in, not in production)                            | Nothing: keeps the messages            | `memoryMailbox().sent()` in a test                                |
+
+The built-in `email` and `sms` channels need no config. Configure a channel with one of those drivers for another
+sender (`"newsletter": { "driver": "email", "address": "news@example.com" }`); a configured channel named `email` or
+`sms` replaces the built-in one, so `"sms": { "driver": "twilio" }` both receives and sends text messages.
+
+```json
+{
+  "messaging": {
+    "channels": {
+      "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886" },
+      "messenger": { "driver": "twilio", "address": "messenger:1234567890" }
+    }
+  }
+}
+```
+
+An email of the `email` channel is sent like one of `EmailService` (the sender of the `mailer` config, the text
+derived from the HTML body when missing), and `cc`, `bcc`, `replyTo` and the headers stay with `EmailService`. A
+channel of the `imap` driver only receives: answer its emails on the `email` channel.
+
 ## The stored inbox
 
 With `@appweaver/data` and `messaging.inbox.enabled` (default `true`) the module adds three models, so run
@@ -299,7 +404,7 @@ POP3 is not supported: it has no folders, flags or push, so use IMAP.
 
 ## Twilio (`@appweaver/twilio`)
 
-Receives the SMS, MMS and WhatsApp messages of a Twilio number, through the Twilio SDK.
+Receives and sends the SMS, MMS, WhatsApp and Facebook Messenger messages of a Twilio sender, through the Twilio SDK.
 
 1. Set the channel: `{ "driver": "twilio" }`, with `address` when the account has several numbers. The account is the
    one of `sms.twilio` unless the channel sets `username` (account SID) and `password` (auth token).
@@ -308,10 +413,45 @@ Receives the SMS, MMS and WhatsApp messages of a Twilio number, through the Twil
 3. Set `MESSAGING_WEBHOOKS_PUBLIC_URL` to that host when the application is behind a proxy: Twilio signs the URL it
    calls, and a request whose `X-Twilio-Signature` does not match is refused with `MESSAGING_WEBHOOK_INVALID`.
 
-A WhatsApp message of a Twilio sender arrives the same, with `kind: 'whatsapp'`. Media files are listed in
-`attachments` and read with `MessagingService.attachment`. Without a public URL (local development), set
-`receive: 'poll'` to read the Messages resource instead. The webhook answers with an empty TwiML response; reply
-with `SmsService`.
+A WhatsApp or a Messenger message of a Twilio sender arrives the same, with `kind: 'whatsapp'` or `'messenger'`.
+Media files are listed in `attachments` and read with `MessagingService.attachment`. Without a public URL (local
+development), set `receive: 'poll'` to read the Messages resource instead. The webhook answers with an empty TwiML
+response; reply with `MessagingService.send` on the same channel.
+
+**Sending**: the sender is the `from` of the message, the `address` of the channel, the messaging service
+(`options.messagingServiceSid` of the channel, then `sms.twilio.messagingServiceSid`), then `sms.sender`. The
+messenger is the prefix of the sender, which a recipient without one takes too:
+
+```ts
+// "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886" }
+await messaging.send({
+  channel: 'whatsapp',
+  to: '+385911234567',
+  text: 'Your order has shipped'
+});
+
+// Outside of the 24 hours after the last message of the user, WhatsApp takes only an approved template
+await messaging.send({
+  channel: 'whatsapp',
+  to: '+385911234567',
+  providerOptions: {
+    contentSid: 'HX...',
+    contentVariables: { 1: 'Ana', 2: '1Z999' }
+  }
+});
+
+// A file is fetched by Twilio from its public URL
+await messaging.send({
+  channel: 'whatsapp',
+  to: '+385911234567',
+  media: [{ url: 'https://example.com/invoice.pdf' }]
+});
+```
+
+The `providerOptions` are the other parameters of the Messages resource (`statusCallback`, `contentSid`, ...). A
+message Twilio rejects fails with `MESSAGING_SEND_FAILED` (the Twilio error code as `details.providerCode`, the
+number masked in the message), and `401`, `403`, `429`, `5xx` and a failed request with
+`MESSAGING_CHANNEL_UNAVAILABLE`.
 
 ## Other messengers: a custom driver
 
@@ -322,18 +462,52 @@ only that. Register it by name and use the name as the `driver` of a channel:
 import {
   InboundMessage,
   MessageChannel,
+  MessageSendResult,
   MessageWebhookRequest,
   MessageWebhookResult,
   MessagingError,
+  OutboundMessage,
   ErrorCode
 } from '@appweaver/common';
 import { registerMessageChannel } from '@appweaver/messaging';
 
 export class MessengerChannel extends MessageChannel {
-  readonly capabilities = ['webhook'] as const;
+  readonly capabilities = ['webhook', 'send'] as const;
 
   async checkHealth() {
     return { success: true };
+  }
+
+  async send(message: OutboundMessage): Promise<MessageSendResult> {
+    const response = await fetch(
+      `https://graph.facebook.com/v21.0/${this.config.address}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.config.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          recipient: { id: message.to },
+          messaging_type: 'RESPONSE',
+          message: { text: message.text }
+        }),
+        signal: AbortSignal.timeout(this.config.timeout)
+      }
+    );
+    const body = await response.json();
+    if (!response.ok) {
+      throw new MessagingError(
+        ErrorCode.MessagingSendFailed,
+        `Messenger rejected the message: ${body.error?.message}`,
+        {
+          channel: this.config.name,
+          driver: this.config.driver,
+          providerCode: body.error?.code
+        }
+      );
+    }
+    return { providerMessageId: body.message_id, status: 'sent' };
   }
 
   async handleWebhook(
@@ -387,9 +561,13 @@ registerMessageChannel('messenger', MessengerChannel);
 | `watch`       | `watch(onChange)`, with `poll`                     | A connection telling of new messages                                             |
 | `fetch`       | `list(query)`, `get(id)`, `attachment(id, fileId)` | Reading on demand                                                                |
 | `acknowledge` | `acknowledge(id, { seen, moveTo, delete })`        | Marking a message at the provider                                                |
+| `send`        | `send(message)`                                    | Sending a message, answering `{ providerMessageId?, status? }`                   |
 
 `request.body` is the raw body (`Buffer`), as the signature of a platform is computed over its bytes, and
-`this.config.webhookUrl` the public URL of the webhook. A published driver is a module providing the contract
+`this.config.webhookUrl` the public URL of the webhook. `send` receives the message as it was queued (a file content
+as `base64`), throws `MESSAGING_SEND_FAILED` for a message the provider rejects and `MESSAGING_CHANNEL_UNAVAILABLE`
+when it cannot be reached, and never puts the content of a message into an error. The service queues, retries,
+renders the templates and traces, so a driver only calls its provider. A published driver is a module providing the contract
 (`providers: [{ contract: MessageChannel, name: 'messenger', load: () => import('./messenger-channel') }]`, the
 driver class being the first export of that file), tested with `testMessageChannelContract` of `@appweaver/testing`.
 
@@ -426,18 +604,38 @@ listener runs when its job does, so set `messaging.delivery: 'direct'` in the `t
 `delivery: 'direct'` on the listener) to wait for it. `memoryMailbox('name')` is the mailbox of another channel with `driver: 'memory'`,
 `mailbox.reset()` empties one, and `mailbox.failure = new Error(...)` fails the next call of its driver.
 
+A sent message of the `memory` channel goes nowhere and is kept, so a test checks what the application sent:
+
+```ts
+await inject(MessagingService).sendAndWait({
+  channel: 'memory',
+  to: '+385911234567',
+  text: 'Hi'
+});
+
+expect(memoryMailbox().sent()).toEqual([
+  expect.objectContaining({ to: '+385911234567', text: 'Hi' })
+]);
+```
+
+Point a channel at it in the `test` environment (`"whatsapp": { "driver": "memory" }`, then
+`memoryMailbox('whatsapp').sent()`); `send` alone resolves when the message is queued, so a test awaits
+`sendAndWait` or the queue.
+
 ## Errors
 
 Every error is a `MessagingError` (`@appweaver/common`), see [errors](./errors.md):
 
-| Code                               | Status | When                                                               | `details`                            |
-| ---------------------------------- | ------ | ------------------------------------------------------------------ | ------------------------------------ |
-| `MESSAGING_CHANNEL_UNKNOWN`        | 500    | A channel that is not configured                                   | `channel`                            |
-| `MESSAGING_CAPABILITY_UNSUPPORTED` | 501    | A call the driver of the channel cannot do                         | `channel`, `capability`              |
-| `MESSAGING_CHANNEL_UNAVAILABLE`    | 503    | The provider cannot be reached, or refuses the account             | `channel`, `driver`, `providerCode?` |
-| `MESSAGING_REQUEST_FAILED`         | 502    | The provider refused a request, i.e. a mailbox that does not exist | `channel`, `driver`, `providerCode?` |
-| `MESSAGING_WEBHOOK_INVALID`        | 400    | A webhook request with an invalid signature or body                | `channel`, `reason`                  |
-| `MESSAGING_MESSAGE_NOT_FOUND`      | 404    | A message or a file the provider no longer has                     | `id`, `channel?`                     |
+| Code                               | Status | When                                                                                                    | `details`                            |
+| ---------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `MESSAGING_CHANNEL_UNKNOWN`        | 500    | A channel that is not configured                                                                        | `channel`                            |
+| `MESSAGING_CAPABILITY_UNSUPPORTED` | 501    | A call the driver of the channel cannot do                                                              | `channel`, `capability`              |
+| `MESSAGING_CHANNEL_UNAVAILABLE`    | 503    | The provider cannot be reached, or refuses the account                                                  | `channel`, `driver`, `providerCode?` |
+| `MESSAGING_REQUEST_FAILED`         | 502    | The provider refused a request, i.e. a mailbox that does not exist                                      | `channel`, `driver`, `providerCode?` |
+| `MESSAGING_WEBHOOK_INVALID`        | 400    | A webhook request with an invalid signature or body                                                     | `channel`, `reason`                  |
+| `MESSAGING_MESSAGE_NOT_FOUND`      | 404    | A message or a file the provider no longer has                                                          | `id`, `channel?`                     |
+| `MESSAGING_MESSAGE_INVALID`        | 400    | A message to send without a recipient, a content, or what its channel needs (the `subject` of an email) | `channel`, `reason`                  |
+| `MESSAGING_SEND_FAILED`            | 502    | The provider rejected a message to send, i.e. an unknown recipient                                      | `channel`, `driver`, `providerCode?` |
 
 A channel without its driver, an invalid `afterReceive`, a listener on a channel that is not configured, or a
 listener without the stored inbox fails the startup with `CONFIGURATION_INVALID`, listing every such entry.
@@ -446,9 +644,10 @@ listener without the stored inbox fails the startup with `CONFIGURATION_INVALID`
 
 - **Health**: the `messaging` check connects to the channels of `messaging.healthCheckChannels` (none by default,
   since a mailbox being down should rarely take the application out of rotation).
-- **Telemetry** (`telemetry.instrumentations.messaging`): a client span per call of a provider (`messaging pull`), a
-  consumer span per handled message (`messaging process`), and the `appweaver.messaging.messages`, `.deliveries` and
-  `.call.duration` metrics, see [telemetry](./telemetry.md).
+- **Telemetry** (`telemetry.instrumentations.messaging`): a client span per call of a provider (`messaging pull`,
+  `messaging send`), a consumer span per handled message (`messaging process`), and the
+  `appweaver.messaging.messages`, `.deliveries`, `.sent` and `.call.duration` metrics, see
+  [telemetry](./telemetry.md).
 - **Maintenance jobs**: `messagingPoll` and `messagingRedeliver` (every `messaging.pollingInterval`), and
   `messagingRetention` (`1h`).
 - **Audit**: the webhook routes are not recorded in the audit log.

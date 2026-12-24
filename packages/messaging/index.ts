@@ -3,10 +3,12 @@ export * from './types';
 export {
   ChannelRegistry,
   channelRegistry,
+  EMAIL_CHANNEL,
   MEMORY_CHANNEL,
   messageChannelToken,
   registerMessageChannel,
-  setMessageChannelTokenProvider
+  setMessageChannelTokenProvider,
+  SMS_CHANNEL
 } from './channel/channel-registry';
 export type { MessageChannelTokenProvider } from './channel/channel-registry';
 export {
@@ -14,7 +16,11 @@ export {
   memoryMailbox,
   MemoryMessageChannel
 } from './channel/memory-channel';
-export type { MemoryMessageInput } from './channel/memory-channel';
+export type {
+  MemoryMessageInput,
+  MemorySentMessage
+} from './channel/memory-channel';
+export { MESSAGING_SEND_QUEUE } from './service/message-sender';
 export * from './service/messaging-service';
 export {
   matchesFilter,

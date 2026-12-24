@@ -25,8 +25,9 @@ installing it, which provides:
   verification, and any message of `SmsService`. With `auto`, the default of the `sms.provider` config key, it is
   selected whenever the module is installed; without an SMS sender the SMS 2FA and the phone verification are
   unavailable.
-- the `twilio` `MessageChannel` provider of `@appweaver/messaging`: it receives the SMS, MMS and WhatsApp messages
-  of a Twilio number by its webhook, the signature of every request checked, or by reading the Messages resource.
+- the `twilio` `MessageChannel` provider of `@appweaver/messaging`: it receives the SMS, MMS, WhatsApp and Facebook
+  Messenger messages of a Twilio sender by its webhook, the signature of every request checked, or by reading the
+  Messages resource, and sends them.
 
 ## Installation
 
@@ -109,8 +110,49 @@ onMessage(
 ```
 
 A message of a WhatsApp sender arrives with `kind: 'whatsapp'`, and the media files of a message are its
-`attachments`. Without a public URL set `"receive": "poll"` on the channel. See the
-[messaging reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/messaging.md).
+`attachments`. Without a public URL set `"receive": "poll"` on the channel.
+
+## Sending WhatsApp and Messenger messages
+
+The same channel sends, the messenger being the prefix of its `address`:
+
+```json
+{
+  "config": {
+    "messaging": {
+      "channels": {
+        "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886" },
+        "messenger": { "driver": "twilio", "address": "messenger:1234567890" }
+      }
+    }
+  }
+}
+```
+
+```ts
+import { inject } from '@appweaver/core';
+import { MessagingService } from '@appweaver/messaging';
+
+const messaging = inject(MessagingService);
+
+await messaging.send({
+  channel: 'whatsapp',
+  to: '+385911234567',
+  text: 'Your order has shipped',
+  media: [{ url: 'https://example.com/label.pdf' }]
+});
+
+// An approved template, for a message outside of the 24 hours after the last one of the user
+const { providerMessageId } = await messaging.sendAndWait({
+  channel: 'whatsapp',
+  to: '+385911234567',
+  providerOptions: { contentSid: 'HX...', contentVariables: { 1: 'Ana' } }
+});
+```
+
+`send` goes through the queue, `sendAndWait` resolves with the SID and the status of the message, and `sendBulk`
+queues many at once. A message Twilio rejects fails with `MESSAGING_SEND_FAILED`, the number masked in its message.
+See the [messaging reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/messaging.md).
 
 ## Documentation
 

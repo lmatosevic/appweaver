@@ -101,7 +101,8 @@ export class BlockchainError<
   public readonly module = 'blockchain';
 }
 
-/** An error of reading the messages of a channel, i.e. an unreachable mail server or a webhook with an invalid signature. */
+/** An error of receiving or sending the messages of a channel, i.e. an unreachable mail server, a webhook with an
+ * invalid signature or a message its provider rejects. */
 export class MessagingError<
   C extends ModuleErrorCode<'MESSAGING'> = ModuleErrorCode<'MESSAGING'>
 > extends AppweaverError<C> {

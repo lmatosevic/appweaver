@@ -131,7 +131,7 @@ on it:
 | `@appweaver/stripe`                                               | The `stripe` payment gateway driver, on the official `stripe` SDK                                   |
 | `@appweaver/blockchain`                                           | The networks, wallets and contracts of the `blockchain` config, the events, the wallet sign-in      |
 | `@appweaver/ethereum`                                             | The `ethereum` blockchain driver, for Ethereum and every EVM chain, on `viem`                       |
-| `@appweaver/messaging`                                            | The received messages of the channels of the `messaging` config, the listeners, the stored inbox    |
+| `@appweaver/messaging`                                            | The received and sent messages of the channels of the `messaging` config, the listeners, the inbox  |
 | `@appweaver/imap`                                                 | The `imap` messaging channel driver, a mailbox of an email account, on `imapflow`                   |
 | `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
 | `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
@@ -317,7 +317,7 @@ scaffolded templates of `web+templates` and to the `auth` translations of `@appw
 `packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp,ffmpeg}` each hold one driver, its `module.ts` manifest and,
 when it has one, its `config.ts` section. The library a driver wraps is a dependency of its package, so an application
 installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` holds two drivers on the Twilio SDK, the SMS sender
-and the messaging channel of the received messages: `twilio-client.ts` creates the SDK client of both with an
+and the messaging channel receiving and sending messages: `twilio-client.ts` creates the SDK client of both with an
 `httpClient` sending through the `fetch` of the runtime, so its requests are traced, mocked by the tests and bound
 to `sms.twilio.apiUrl` and the timeout. `@appweaver/ffmpeg` has no dependency: it runs the `ffmpeg` and `ffprobe` binaries of the
 machine with `execFile` (`utils/ffmpeg-util.ts`), an upload in a temporary file (`transcodeUpload`), a few at once
@@ -625,19 +625,19 @@ an `as const` ABI. It has no config section of its own. A driver of another netw
 
 ## `packages/messaging`
 
-The messaging module (`@appweaver/messaging`) receives messages, requiring only `@appweaver/core`; sending stays with
-the mailer and the SMS sender. A channel of the `messaging.channels` config is read by a driver, and several are
-usable at once: `ChannelRegistry` resolves a channel by its name and creates its driver once. The drivers are
+The messaging module (`@appweaver/messaging`) receives messages and sends them on any channel, requiring only
+`@appweaver/core`. A channel of the `messaging.channels` config is reached by a driver, and several are usable at
+once: `ChannelRegistry` resolves a channel by its name and creates its driver once. The drivers are
 `MessageChannel` providers of driver modules, a contract no module declares, so `loadProviders` ignores them and the
 registry loads a driver by name from `context.modules.enabled`, like the payment gateways and the blockchain
-drivers. The `memory` driver is built in and refused in production, `registerMessageChannel` registers one without a
-module. The name of the channel is stored with every record.
+drivers. The `memory` driver is built in and refused in production, the `email` and `sms` ones are built in
+too, and `registerMessageChannel` registers one without a module. The name of the channel is stored with every record.
 
 | File                    | Purpose                                                                                                    |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `config.ts`, `types.ts` | The `messaging` sections (the channels are a record of objects) and the shared types                       |
-| `channel/`              | `ChannelRegistry` (the drivers, the token providers), `MemoryMessageChannel` and its `memoryMailbox`         |
-| `service/`              | `MessagingService` (the reads on demand) and `message-handlers.ts` (`onMessage`, the filters)              |
+| `channel/`              | `ChannelRegistry` (the drivers, the token providers), `MemoryMessageChannel` and its `memoryMailbox`, the `email` and `sms` drivers |
+| `service/`              | `MessagingService` (the reads on demand, sending), `MessageSender` (the `messaging-send` queue) and `message-handlers.ts` (`onMessage`, the filters) |
 | `inbox/`                | `MessagingInbox` (receiving, storing and handing out) and `MessagingStore` (its tables)                    |
 | `resources/`            | The `InboundMessage`, `InboundMessageDelivery` and `MessageCursor` models, their policies denying all      |
 | `maintenance/`          | `messagingPoll`, `messagingRedeliver` and `messagingRetention`                                             |
@@ -646,7 +646,7 @@ module. The name of the channel is stored with every record.
 | `utils/`                | The mapping of a message to its record and back, the telemetry of the module                               |
 
 - **The contract** (`MessageChannel` of `packages/common/infrastructure/message-channel.ts`): a driver declares its
-  `capabilities` (`fetch`, `poll`, `watch`, `webhook`, `acknowledge`) and implements only their methods, the others
+  `capabilities` (`fetch`, `poll`, `watch`, `webhook`, `acknowledge`, `send`) and implements only their methods, the others
   rejecting with `MESSAGING_CAPABILITY_UNSUPPORTED` from the base class. A driver maps what it receives to the
   normalized `InboundMessage`, and `pull(cursor)` returns the messages after an opaque cursor, oldest first, so the
   module never knows the IDs of a provider.
@@ -666,6 +666,16 @@ module. The name of the channel is stored with every record.
   delivery, run the handler and mark it; `messagingRedeliver` hands out the pending ones no handler finished after a
   minute, so a delivery is at-least-once and a handler idempotent. After its attempts a delivery is `failed`, which
   `messaging-replay` resets.
+- **Sending** (`MessageSender`, a plain class the service creates): a message is prepared before it is queued (its
+  templates rendered, its channel and the `send` capability of the driver checked, the content of its files turned
+  into `base64`), so a call fails at once for what the application got wrong, and the job of the `messaging-send`
+  queue carries only what the driver sends. The worker calls `driver.send` in a `messaging send` span, wrapping any
+  error that is not a `MessagingError` into `MESSAGING_SEND_FAILED`; `sendAndWait` waits with `JobResults` of core,
+  like `EmailService` and `SmsService`, and without a queue provider the message is sent in the call. Nothing of a
+  sent message is stored. The `email` and `sms` drivers (`EmailMessageChannel`, `SmsMessageChannel`) only send,
+  through the `Mailer` and the `SmsSender`, and their channels exist without config while those providers are
+  defined, so the three kinds of messages share the interface without the module owning a second SMTP or Twilio
+  client.
 - **Attachments** are stored as their description. Their content is read from the provider by
   `MessagingService.attachment`, so a message never carries megabytes through the queue.
 
@@ -684,7 +694,9 @@ a day wider on both sides and filters by the exact time. The tests run on `test/
 `TwilioChannel` of `@appweaver/twilio` receives by the messaging webhook of a number, validated with
 `validateRequest` of the SDK against the public URL of the route, and reads the Messages resource for `fetch` and
 `poll`. Twilio dates have a precision of a second, so the cursor of `pull` is the second of the last message with the
-IDs already returned for it. A `whatsapp:` address makes the message of the `whatsapp` kind.
+IDs already returned for it. The prefix of an address (`whatsapp:`, `messenger:`) is the kind of a received message,
+and `send` creates a message of the Messages resource, a recipient without a prefix taking the one of the sender,
+so one driver sends SMS, MMS, WhatsApp and Messenger messages.
 
 ## `packages/testing`
 

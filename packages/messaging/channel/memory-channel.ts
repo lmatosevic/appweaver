@@ -12,10 +12,12 @@ import {
   MessagePage,
   MessagePull,
   MessageQuery,
+  MessageSendResult,
   MessageStart,
   MessageWebhookRequest,
   MessageWebhookResult,
-  MessagingError
+  MessagingError,
+  OutboundMessage
 } from '@appweaver/common';
 
 /** A message given to a memory mailbox, completed with the defaults of a text message. */
@@ -41,6 +43,13 @@ type StoredMessage = {
   contents: Map<string, Buffer>;
 };
 
+/** A message sent on a memory channel, kept instead of going anywhere. */
+export type MemorySentMessage = OutboundMessage & {
+  /** The ID the channel answered with */
+  providerMessageId: string;
+  sentAt: Date;
+};
+
 const MEMORY_MAILBOXES = Symbol.for('appweaver.MemoryMailboxes');
 const globals = globalThis as {
   [MEMORY_MAILBOXES]?: Map<string, MemoryMailbox>;
@@ -56,6 +65,8 @@ export class MemoryMailbox {
   private _messages: StoredMessage[] = [];
   /** @internal */
   private _sequence = 0;
+  /** @internal */
+  private _sent: MemorySentMessage[] = [];
   /** @internal */
   private readonly _watchers = new Set<() => void>();
   /** Fails the next call of the driver with an error, once. */
@@ -108,9 +119,15 @@ export class MemoryMailbox {
     return this._messages;
   }
 
+  /** Returns the messages sent on the channel, the oldest first: what a test checks instead of a provider. */
+  public sent(): readonly Readonly<MemorySentMessage>[] {
+    return this._sent;
+  }
+
   /** Empties the mailbox, i.e. between the cases of a test. */
   public reset(): void {
     this._messages = [];
+    this._sent = [];
     this._sequence = 0;
     this._watchers.clear();
     this.failure = undefined;
@@ -139,6 +156,17 @@ export class MemoryMailbox {
   /** The position of the newest message. @internal */
   public head(): number {
     return this._sequence;
+  }
+
+  /** @internal */
+  public keep(message: OutboundMessage): MemorySentMessage {
+    const sent = {
+      ...message,
+      providerMessageId: `memory-sent-${this._sent.length + 1}`,
+      sentAt: new Date()
+    };
+    this._sent.push(sent);
+    return sent;
   }
 
   /** @internal */
@@ -172,7 +200,8 @@ export function memoryMailbox(channel: string = 'memory'): MemoryMailbox {
 /**
  * The built-in `memory` driver of development and tests, with every capability: its messages are the ones
  * `memoryMailbox(channel).deliver()` gives it, or the ones posted to its webhook as JSON (`{ "messages": [...] }`),
- * with the `secret` of the channel in the `x-messaging-secret` header when it has one.
+ * with the `secret` of the channel in the `x-messaging-secret` header when it has one. A message sent on it is kept
+ * in `memoryMailbox(channel).sent()`.
  */
 export class MemoryMessageChannel extends MessageChannel {
   readonly capabilities: readonly MessageChannelCapability[] = [
@@ -180,7 +209,8 @@ export class MemoryMessageChannel extends MessageChannel {
     'poll',
     'watch',
     'webhook',
-    'acknowledge'
+    'acknowledge',
+    'send'
   ];
 
   /** @internal */
@@ -334,6 +364,16 @@ export class MemoryMessageChannel extends MessageChannel {
     if (acknowledgement.delete) {
       this.mailbox.remove(id);
     }
+  }
+
+  public async send(message: OutboundMessage): Promise<MessageSendResult> {
+    this.mailbox.fail();
+    const from = message.from ?? this.config.address;
+    const { providerMessageId } = this.mailbox.keep({
+      ...message,
+      ...(from ? { from } : {})
+    });
+    return { providerMessageId, status: 'sent' };
   }
 }
 

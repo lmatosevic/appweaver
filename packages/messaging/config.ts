@@ -26,7 +26,7 @@ export const MessageStartFrom = {
 
 /** A channel of the `messaging.channels` config: an account messages are received on, read by a driver. */
 export const messageChannelSchema = Type.Object({
-  /** The driver reading the account, i.e. `imap` or `twilio`. Default: the name of the channel. */
+  /** The driver of the account, i.e. `imap`, `twilio`, `email` or `sms`. Default: the name of the channel. */
   driver: Type.Optional(Type.String()),
   /** The host of the server of the account, i.e. `imap.example.com`. */
   host: Type.Optional(Type.String()),
@@ -45,7 +45,7 @@ export const messageChannelSchema = Type.Object({
    * Twilio. */
   secret: Type.Optional(Type.String({ secret: true })),
   /** The address of the account: the phone number receiving the messages of a Twilio channel, the others of the
-   * account ignored. */
+   * account ignored, and the sender of the messages the channel sends, i.e. `whatsapp:+14155238886`. */
   address: Type.Optional(Type.String()),
   /** The mailbox read. Default: `'INBOX'`. */
   mailbox: Type.Optional(Type.String()),
@@ -62,7 +62,8 @@ export const messageChannelSchema = Type.Object({
   afterReceive: Type.Optional(Type.String()),
   /** The timeout of a request, milliseconds or a duration string. Default: `messaging.timeout`. */
   timeout: Type.Optional(Duration()),
-  /** The options only the driver knows, i.e. `{ "tlsRejectUnauthorized": false }` of a test mail server. */
+  /** The options only the driver knows, i.e. `{ "tlsRejectUnauthorized": false }` of a test mail server, or the
+   * `messagingServiceSid` a Twilio channel sends from. */
   options: Type.Optional(Type.Record(Type.String(), Type.Unknown()))
 });
 
@@ -81,7 +82,8 @@ export const messagingConfig = defineConfig('messaging', {
   DELIVERY: Type.Enum(MessageDeliveryMode, { default: 'auto' }),
   /** The attempts of handing a message to a listener, before it is marked as failed. Default: `5`. */
   MAX_ATTEMPTS: Type.Integer({ default: 5, minimum: 1 }),
-  /** The jobs of the `messaging` queue a worker runs at once. Default: `4`. */
+  /** The jobs of the `messaging` queue (the listeners) and of the `messaging-send` queue (the sent messages) a
+   * worker runs at once, each. Default: `4`. */
   QUEUE_CONCURRENCY: Type.Integer({ default: 4, minimum: 1 }),
   /** How often the polled channels are read, the watched ones too in case a connection missed a message, and the
    * messages no handler finished are handed out again, milliseconds or a duration string. Default: `'1m'`. */

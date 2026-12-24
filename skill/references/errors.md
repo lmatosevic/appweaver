@@ -108,7 +108,7 @@ their prefix:
 | `McpError`           | `@appweaver/common` | `MCP_`           | The MCP server: denied origins, invalid tool inputs, results too large, rate limits      |
 | `PaymentError`       | `@appweaver/common` | `PAYMENT_`       | The payments: declined payments, failed gateway requests, invalid states and webhooks    |
 | `BlockchainError`    | `@appweaver/common` | `BLOCKCHAIN_`    | The blockchain: unknown networks and wallets, failed node requests, reverted calls       |
-| `MessagingError`     | `@appweaver/common` | `MESSAGING_`     | The received messages: unknown channels, unreachable providers, invalid webhooks         |
+| `MessagingError`     | `@appweaver/common` | `MESSAGING_`     | The received and sent messages: unknown channels, unreachable providers, invalid webhooks, rejected messages |
 
 ```ts
 import { ErrorCode } from '@appweaver/common';
@@ -337,6 +337,8 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `MESSAGING_REQUEST_FAILED`                  | 502    | Messaging request failed                        |
 | `MESSAGING_WEBHOOK_INVALID`                 | 400    | Invalid messaging webhook                       |
 | `MESSAGING_MESSAGE_NOT_FOUND`               | 404    | Message not found                               |
+| `MESSAGING_MESSAGE_INVALID`                 | 400    | Invalid message                                 |
+| `MESSAGING_SEND_FAILED`                     | 502    | Message sending failed                          |
 
 `REQUEST_FAILED` keeps the 4xx status of an error a Fastify plugin raised with no code of its own.
 
@@ -347,7 +349,7 @@ The `BLOCKCHAIN_*` codes and their `details` (the `network` and the `operation`,
 of a refused wallet signature) are described with the [blockchain](./blockchain.md#errors).
 
 The `MESSAGING_*` codes and their `details` (the `channel` and its `driver`, the `providerCode` of a refused request,
-the `reason` of an invalid webhook) are described with the [messaging](./messaging.md#errors).
+the `reason` of an invalid webhook or of a message that cannot be sent) are described with the [messaging](./messaging.md#errors).
 
 ## Throwing errors in the application
 

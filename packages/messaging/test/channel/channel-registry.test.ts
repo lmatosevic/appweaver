@@ -2,19 +2,26 @@ import {
   configOverrides,
   createLogger,
   defineModule,
-  MessageChannel
+  Mailer,
+  MessageChannel,
+  SmsSender
 } from '@appweaver/common';
+import { define } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';
 import {
   ChannelRegistry,
   channelRegistry,
+  EMAIL_CHANNEL,
   MEMORY_CHANNEL,
   messageChannelToken,
   registerMessageChannel,
-  setMessageChannelTokenProvider
+  setMessageChannelTokenProvider,
+  SMS_CHANNEL
 } from '../../channel/channel-registry';
+import { EmailMessageChannel } from '../../channel/email-channel';
 import { MemoryMessageChannel } from '../../channel/memory-channel';
+import { SmsMessageChannel } from '../../channel/sms-channel';
 import { clearMessagingOverrides } from '../fixtures/messaging-app';
 
 const logger = createLogger('messaging');
@@ -68,6 +75,28 @@ describe('channel registry', () => {
       expect(registry.names()).toEqual(['inbox', 'memory']);
       configOverrides.APP_ENV = 'prod';
       expect(registry.names()).toEqual(['inbox']);
+    });
+
+    test('lists the email channel with a mailer and the sms one with an SMS sender', () => {
+      define({}, Mailer as never);
+      expect(registry.names()).toEqual([MEMORY_CHANNEL, EMAIL_CHANNEL]);
+
+      define({}, SmsSender as never);
+      expect(registry.names()).toEqual([
+        MEMORY_CHANNEL,
+        EMAIL_CHANNEL,
+        SMS_CHANNEL
+      ]);
+
+      // A configured channel of the name is the one used
+      configOverrides.MESSAGING_CHANNELS = { sms: { driver: 'twilio' } };
+      expect(registry.names()).toEqual(['sms', MEMORY_CHANNEL, EMAIL_CHANNEL]);
+      expect(registry.channel('sms').driver).toBe('twilio');
+      expect(registry.channel('email')).toMatchObject({
+        name: 'email',
+        driver: 'email',
+        startFrom: 'now'
+      });
     });
   });
 
@@ -178,6 +207,30 @@ describe('channel registry', () => {
       expect(await registry.driver('memory')).toBeInstanceOf(
         MemoryMessageChannel
       );
+    });
+
+    test('creates the built-in email and sms drivers of the mailer and the SMS sender', async () => {
+      define({}, Mailer as never);
+      define({}, SmsSender as never);
+      configOverrides.MESSAGING_CHANNELS = { news: { driver: 'email' } };
+
+      expect(await registry.driver('email')).toBeInstanceOf(
+        EmailMessageChannel
+      );
+      expect(await registry.driver('news')).toBeInstanceOf(EmailMessageChannel);
+      expect(await registry.driver('sms')).toBeInstanceOf(SmsMessageChannel);
+    });
+
+    test('has no email or sms channel without their providers, and fails a configured one', async () => {
+      configOverrides.MESSAGING_CHANNELS = { alerts: { driver: 'sms' } };
+
+      await expect(registry.driver('email')).rejects.toMatchObject({
+        code: 'MESSAGING_CHANNEL_UNKNOWN'
+      });
+      await expect(registry.driver('alerts')).rejects.toMatchObject({
+        code: 'CONFIGURATION_INVALID',
+        message: expect.stringContaining('which has no provider (SMS_PROVIDER)')
+      });
     });
 
     test('loads the driver an enabled module provides', async () => {

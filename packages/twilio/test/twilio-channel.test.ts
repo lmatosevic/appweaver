@@ -41,6 +41,8 @@ class FakeTwilio {
   media: Record<string, { sid: string; content_type: string }[]> = {};
   requests: { method: string; url: URL; headers: Record<string, string> }[] =
     [];
+  /** The parameters of the messages the account was asked to send */
+  sent: [string, string][][] = [];
   /** Answers the next request with a status and a body, once */
   failure?: { status: number; body: unknown };
   private sequence = 0;
@@ -89,6 +91,10 @@ class FakeTwilio {
     }
     const [, resource = ''] = url.pathname.split('/Accounts/AC123/');
     const [, sid, , mediaSid] = resource.replace(/\.json$/, '').split('/');
+    if (resource === 'Messages.json' && init.method === 'POST') {
+      this.sent.push([...(init.body as URLSearchParams).entries()]);
+      return json(201, { sid: `SM${++this.sequence}`, status: 'queued' });
+    }
     if (resource === 'Messages.json') {
       const to = url.searchParams.get('To');
       return json(200, {
@@ -266,6 +272,26 @@ describe('twilio-channel', () => {
             fromCountry: 'HR'
           }
         }
+      ]);
+    });
+
+    test('returns a Facebook Messenger message as its kind', async () => {
+      const { messages } = await channel.handleWebhook(
+        request({
+          MessageSid: 'SM9',
+          From: 'messenger:6789',
+          To: 'messenger:12345',
+          Body: 'Hello'
+        })
+      );
+
+      expect(messages).toEqual([
+        expect.objectContaining({
+          kind: 'messenger',
+          from: { address: '6789' },
+          to: [{ address: '12345' }],
+          text: 'Hello'
+        })
       ]);
     });
 
@@ -691,6 +717,167 @@ describe('twilio-channel', () => {
       }
     });
   });
+
+  describe('send', () => {
+    /** The parameters of the sent messages, whatever order the SDK gives them */
+    const sent = () => twilio.sent.map((params) => Object.fromEntries(params));
+
+    test('sends a text message from the address of the channel', async () => {
+      channel = new TwilioChannel(config({ address: '+15005550006' }));
+
+      await expect(
+        channel.send({ to: '+385911234567', text: 'Your order has shipped' })
+      ).resolves.toEqual({ providerMessageId: 'SM1', status: 'queued' });
+
+      expect(sent()).toEqual([
+        {
+          To: '+385911234567',
+          Body: 'Your order has shipped',
+          From: '+15005550006'
+        }
+      ]);
+      expect(twilio.requests[0].method).toBe('POST');
+    });
+
+    test('sends a WhatsApp message to a plain number, with its files and options', async () => {
+      channel = new TwilioChannel(
+        config({ name: 'whatsapp', address: 'whatsapp:+14155238886' })
+      );
+
+      await channel.send({
+        to: '+385911234567',
+        text: 'Invoice',
+        media: [{ url: 'https://files.example.com/invoice.pdf' }],
+        providerOptions: { StatusCallback: 'https://app.example.com/status' }
+      });
+      await channel.send({
+        to: 'whatsapp:+385911234567',
+        providerOptions: {
+          contentSid: 'HX1',
+          contentVariables: { 1: 'Ana' }
+        }
+      });
+
+      expect(sent()).toEqual([
+        {
+          StatusCallback: 'https://app.example.com/status',
+          To: 'whatsapp:+385911234567',
+          Body: 'Invoice',
+          MediaUrl: 'https://files.example.com/invoice.pdf',
+          From: 'whatsapp:+14155238886'
+        },
+        {
+          ContentSid: 'HX1',
+          ContentVariables: '{"1":"Ana"}',
+          To: 'whatsapp:+385911234567',
+          From: 'whatsapp:+14155238886'
+        }
+      ]);
+    });
+
+    test('sends a Facebook Messenger message from the sender of the message', async () => {
+      await channel.send({
+        to: '6789',
+        from: 'messenger:12345',
+        text: 'Hello'
+      });
+
+      expect(sent()).toEqual([
+        { To: 'messenger:6789', Body: 'Hello', From: 'messenger:12345' }
+      ]);
+    });
+
+    test('sends from a messaging service, or the sender of the SMS config', async () => {
+      channel = new TwilioChannel(
+        config({ options: { messagingServiceSid: 'MG1' } })
+      );
+      await channel.send({ to: '+385911234567', text: 'One' });
+
+      configure({ SMS_TWILIO_MESSAGING_SERVICE_SID: 'MG2' });
+      channel = new TwilioChannel(config());
+      await channel.send({ to: '+385911234567', text: 'Two' });
+
+      configure({ SMS_SENDER: 'Appweaver' });
+      channel = new TwilioChannel(config());
+      await channel.send({ to: '+385911234567', text: 'Three' });
+
+      expect(sent()).toEqual([
+        { To: '+385911234567', Body: 'One', MessagingServiceSid: 'MG1' },
+        { To: '+385911234567', Body: 'Two', MessagingServiceSid: 'MG2' },
+        { To: '+385911234567', Body: 'Three', From: 'Appweaver' }
+      ]);
+    });
+
+    test('refuses a message without a sender, or with a file without a URL', async () => {
+      await expect(
+        channel.send({ to: '+385911234567', text: 'Hi' })
+      ).rejects.toMatchObject({
+        code: ErrorCode.MessagingMessageInvalid,
+        details: { channel: 'sms', reason: 'sender' }
+      });
+      await expect(
+        channel.send({
+          to: '+385911234567',
+          from: '+15005550006',
+          media: [{ content: 'aGk=' }]
+        })
+      ).rejects.toMatchObject({
+        code: ErrorCode.MessagingMessageInvalid,
+        details: { channel: 'sms', reason: 'media' }
+      });
+      expect(twilio.sent).toEqual([]);
+    });
+
+    test('reports a message Twilio rejects, the number masked', async () => {
+      twilio.failure = {
+        status: 400,
+        body: {
+          code: 21211,
+          message: "The 'To' number +385911234567 is not a valid phone number",
+          status: 400
+        }
+      };
+
+      const error = await channel
+        .send({ to: '+385911234567', from: '+15005550006', text: 'Hi' })
+        .catch((e) => e);
+
+      expect(error).toMatchObject({
+        code: ErrorCode.MessagingSendFailed,
+        details: { channel: 'sms', driver: 'twilio', providerCode: 21211 }
+      });
+      expect(error.message).toContain('+385*******67');
+      expect(error.message).not.toContain('+385911234567');
+    });
+
+    test.each([401, 429, 503])(
+      'reports Twilio as unavailable on a %s',
+      async (status) => {
+        twilio.failure = {
+          status,
+          body: { message: 'Unavailable', status }
+        };
+
+        await expect(
+          channel.send({ to: '+385911234567', from: '+1500', text: 'Hi' })
+        ).rejects.toMatchObject({
+          code: ErrorCode.MessagingChannelUnavailable,
+          details: { channel: 'sms', driver: 'twilio', providerCode: status }
+        });
+      }
+    );
+
+    test('reports a request that could not be made', async () => {
+      jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'));
+
+      await expect(
+        channel.send({ to: '+385911234567', from: '+1500', text: 'Hi' })
+      ).rejects.toMatchObject({
+        code: ErrorCode.MessagingChannelUnavailable,
+        message: expect.stringContaining('offline')
+      });
+    });
+  });
 });
 
 testMessageChannelContract(
@@ -703,6 +890,7 @@ testMessageChannelContract(
   },
   {
     deliver: (driver, message) =>
-      driver.twilio.receive({ from: message.from, body: message.text })
+      driver.twilio.receive({ from: message.from, body: message.text }),
+    outbound: { to: '+385911234567', from: '+15005550006', text: 'Hi' }
   }
 );

@@ -616,6 +616,14 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 404,
     title: 'Message not found'
   },
+  [ErrorCode.MessagingMessageInvalid]: {
+    status: 400,
+    title: 'Invalid message'
+  },
+  [ErrorCode.MessagingSendFailed]: {
+    status: 502,
+    title: 'Message sending failed'
+  },
 
   [ErrorCode.TimeSeriesNotEnabled]: {
     status: 404,
