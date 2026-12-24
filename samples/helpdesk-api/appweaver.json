@@ -29,6 +29,11 @@
     "sms": {
       "provider": "twilio"
     },
+    "messaging": {
+      "inbox": {
+        "enabled": false
+      }
+    },
     "security": {
       "apiKey": {
         "enabled": true
@@ -83,6 +88,16 @@
       },
       "sms": {
         "provider": "json"
+      },
+      "messaging": {
+        "channels": {
+          "email": {
+            "driver": "memory"
+          },
+          "sms": {
+            "driver": "memory"
+          }
+        }
       },
       "scheduler": {
         "autoStartJob": false

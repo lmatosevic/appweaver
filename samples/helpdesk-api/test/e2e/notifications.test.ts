@@ -1,0 +1,172 @@
+import { Application, createApp } from '@appweaver/core';
+import { memoryMailbox } from '@appweaver/messaging';
+import { resetTestData } from './support/reset';
+import {
+  agent,
+  createRoles,
+  db,
+  eventually,
+  request,
+  RUN,
+  team
+} from './support/fixtures';
+
+/**
+ * The notifications of a ticket, sent on the `email` and `sms` channels of the
+ * messaging service: in the tests both are memory channels keeping what was
+ * sent, in place of the mailer and of Twilio.
+ */
+describe('Ticket notifications', () => {
+  let app: Application;
+  let supportTeam: { id: number };
+  let staff: Awaited<ReturnType<typeof agent>>;
+
+  const emails = memoryMailbox('email');
+  const texts = memoryMailbox('sms');
+
+  const email = (name: string) => `${name}.${RUN}@customer.example.com`;
+
+  const submit = (name: string, subject: string, phone?: string) =>
+    request(app, 'POST', '/support/tickets', {
+      payload: {
+        name,
+        email: email(name),
+        phone,
+        subject,
+        description: 'Something is not working as expected.'
+      }
+    });
+
+  /** The messages a channel sent to a recipient, once there are as many as expected. */
+  const sentTo = (
+    mailbox: typeof texts,
+    to: string,
+    count: number
+  ): Promise<{ text?: string; subject?: string }[]> =>
+    eventually(
+      async () => mailbox.sent().filter((message) => message.to === to),
+      (messages) => messages.length >= count
+    );
+
+  beforeAll(async () => {
+    app = await createApp();
+    await createRoles();
+
+    supportTeam = await team('Notified');
+    staff = await agent(app, `Notifier${RUN}`, { teamId: supportTeam.id });
+  }, 30_000);
+
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  afterAll(resetTestData, 10_000);
+
+  test('confirms a ticket by email, and by a text message to a phone number', async () => {
+    const { status, body } = await submit(
+      'fay',
+      'Cannot sign in',
+      '+15005550001'
+    );
+
+    expect(status).toBe(201);
+    expect(await sentTo(emails, email('fay'), 1)).toEqual([
+      expect.objectContaining({
+        subject: `[${body.reference}] Cannot sign in`,
+        text: expect.stringContaining(`Quote ${body.reference}`)
+      })
+    ]);
+    expect(await sentTo(texts, '+15005550001', 1)).toEqual([
+      expect.objectContaining({
+        text: `Support: we received your request ${body.reference} and will reply by email.`
+      })
+    ]);
+  });
+
+  test('sends no text message to a customer without a phone number', async () => {
+    const before = texts.sent().length;
+
+    await submit('gus', 'Where is my invoice');
+
+    expect(await sentTo(emails, email('gus'), 1)).toHaveLength(1);
+    expect(texts.sent()).toHaveLength(before);
+  });
+
+  test('refuses a phone number that is not in the E.164 format', async () => {
+    const { status, body } = await submit('hal', 'Call me', '091 123 4567');
+
+    expect(status).toBe(400);
+    expect(body.code).toBe('VALIDATION_FAILED');
+  });
+
+  test('tells the customer of the reply of an agent', async () => {
+    const { body } = await submit('ivy', 'Refund status', '+15005550002');
+    const ticket = await db().ticket.findUnique({
+      where: { reference: body.reference }
+    });
+
+    await request(app, 'POST', '/messages', {
+      headers: staff.auth,
+      payload: { ticket: ticket.id, body: 'The refund was sent today.' }
+    });
+    // An internal note stays in the team
+    await request(app, 'POST', '/messages', {
+      headers: staff.auth,
+      payload: {
+        ticket: ticket.id,
+        body: 'Checked with finance.',
+        internal: true
+      }
+    });
+
+    expect(await sentTo(emails, email('ivy'), 2)).toEqual([
+      expect.anything(),
+      expect.objectContaining({
+        subject: `Re: [${body.reference}] Refund status`,
+        text: expect.stringContaining('The refund was sent today.')
+      })
+    ]);
+    expect(await sentTo(texts, '+15005550002', 2)).toEqual([
+      expect.anything(),
+      expect.objectContaining({
+        text: expect.stringContaining(
+          `replied to your request ${body.reference}`
+        )
+      })
+    ]);
+  });
+
+  test('texts the assignee of an escalated ticket on their verified phone', async () => {
+    const { escalateOverdueTickets } =
+      await import('@/features/sla/escalation-job');
+    await db().user.update({
+      where: { id: staff.id },
+      data: { phone: '+15005550003', verifiedPhone: true }
+    });
+    const { body } = await submit('jan', 'Still waiting');
+    await db().ticket.update({
+      where: { reference: body.reference },
+      data: {
+        teamId: supportTeam.id,
+        assigneeId: staff.id,
+        resolutionDueAt: new Date(Date.now() - 60_000)
+      }
+    });
+
+    await escalateOverdueTickets();
+
+    expect(await sentTo(texts, '+15005550003', 1)).toEqual([
+      expect.objectContaining({
+        text: `Escalated: ${body.reference} missed its resolution target and is now High.`
+      })
+    ]);
+    const { email: teamEmail } = await db().team.findUnique({
+      where: { id: supportTeam.id }
+    });
+    expect(await sentTo(emails, teamEmail, 1)).toEqual([
+      expect.objectContaining({
+        subject: `Escalated: [${body.reference}] Still waiting`
+      })
+    ]);
+  });
+});

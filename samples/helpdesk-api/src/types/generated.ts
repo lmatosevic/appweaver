@@ -97,6 +97,7 @@ export type Customer = {
   id: number;
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip: boolean;
   tickets?: Array<TicketSingle>;
@@ -109,6 +110,7 @@ export type CustomerSingle = {
   id: number;
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip: boolean;
   updatedAt: Date;
@@ -121,6 +123,7 @@ export type CustomerMultiple = {
   id: number;
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip: boolean;
   updatedAt: Date;
@@ -132,6 +135,7 @@ export type CustomerMultiple = {
 export type CustomerCreate = {
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -139,6 +143,7 @@ export type CustomerCreate = {
 export type CustomerUpdate = {
   email?: string;
   name?: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -146,6 +151,7 @@ export type CustomerUpdate = {
 export type CustomerReplace = {
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -153,6 +159,7 @@ export type CustomerReplace = {
 export type CustomerRelationCreate = {
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -161,6 +168,7 @@ export type CustomerRelationUpdate = {
   id: number;
   email?: string;
   name?: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };

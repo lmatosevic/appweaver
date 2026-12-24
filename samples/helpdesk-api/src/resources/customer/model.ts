@@ -20,6 +20,14 @@ export default createModel({
       maxLength: 150,
       example: 'Jennifer Walsh'
     },
+    // In the E.164 format, texted about the tickets of the customer when set
+    phone: {
+      type: 'string',
+      required: false,
+      maxLength: 20,
+      pattern: '^\\+[1-9][0-9]{6,14}$',
+      example: '+15005550006'
+    },
     company: {
       type: 'string',
       required: false,

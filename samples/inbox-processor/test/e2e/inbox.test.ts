@@ -6,8 +6,9 @@ import { resetTestData } from './support/reset';
 import { admin, eventually, RUN } from './support/fixtures';
 
 /**
- * The entries submitted over HTTP and through the inbox file, processed by the
- * queue worker: the results, the rejected lines, the retries and the outbox.
+ * The entries submitted over HTTP, through the inbox file and by the emails of
+ * the mailbox, processed by the queue worker: the results, the rejected lines,
+ * the retries and the outbox.
  */
 describe('Inbox', () => {
   let app: Application;
@@ -195,6 +196,102 @@ describe('Inbox', () => {
 
     test('is for an admin only', async () => {
       expect((await request('POST', '/inbox/scan')).statusCode).toBe(401);
+    });
+  });
+
+  describe('mail', () => {
+    /** An email arriving in the memory mailbox of the tests. */
+    const deliver = (subject: string, text: string) =>
+      request(
+        'POST',
+        '/inbox/mail/simulate',
+        { from: `jane.${RUN}@example.com`, subject, text },
+        auth
+      );
+
+    const sync = () => request('POST', '/inbox/mail/sync', undefined, auth);
+
+    /** The entries of the emails of this run, once there are as many as expected. */
+    const mailEntries = (count: number) =>
+      eventually(
+        () =>
+          db.entry.findMany({
+            where: { source: 'Email', text: { contains: RUN } },
+            orderBy: { id: 'asc' }
+          }),
+        (entries) =>
+          entries.length >= count &&
+          entries.every((entry) => entry.status === 'Processed')
+      );
+
+    test('submits the subject and the lines of an email of the mailbox', async () => {
+      const delivered = await deliver(
+        `Urgent invoice ${RUN}`,
+        `The payment ${RUN} failed.\n\n> quoted ${RUN}\nCan we have a call about ${RUN}?`
+      );
+      expect(delivered.statusCode).toBe(202);
+
+      expect((await sync()).json()).toEqual({ stored: 1 });
+
+      const entries = await mailEntries(3);
+      expect(entries.map(({ text, tags }) => ({ text, tags }))).toEqual([
+        { text: `Urgent invoice ${RUN}`, tags: ['invoice', 'urgent'] },
+        { text: `The payment ${RUN} failed.`, tags: ['invoice'] },
+        { text: `Can we have a call about ${RUN}?`, tags: ['meeting'] }
+      ]);
+      const id = delivered.json().id;
+      expect(entries.map((entry) => entry.reference)).toEqual([
+        `mail:${id}#0`,
+        `mail:${id}#1`,
+        `mail:${id}#2`
+      ]);
+    });
+
+    test('reads an email once, and records its lines once', async () => {
+      expect((await sync()).json()).toEqual({ stored: 0 });
+
+      // The listener handed the email again adds no entry
+      const { submitLines } = await import('@/modules/inbox/entries');
+      const [first] = await mailEntries(3);
+      const again = await submitLines(
+        [first.text],
+        'Email',
+        first.reference!.replace(/#0$/, '')
+      );
+
+      expect(again.map((entry) => entry.id)).toEqual([first.id]);
+      expect(await mailEntries(3)).toHaveLength(3);
+    });
+
+    test('lists the emails of the mailbox on demand', async () => {
+      await deliver(`Newsletter ${RUN}`, 'Nothing new');
+
+      const all = await request('GET', '/inbox/mail', undefined, auth);
+      const found = await request(
+        'GET',
+        `/inbox/mail?subject=newsletter&limit=5`,
+        undefined,
+        auth
+      );
+
+      expect(all.statusCode).toBe(200);
+      expect(all.json().items.length).toBeGreaterThanOrEqual(2);
+      expect(found.json().items).toEqual([
+        {
+          id: expect.any(String),
+          from: `jane.${RUN}@example.com`,
+          subject: `Newsletter ${RUN}`,
+          receivedAt: expect.any(String)
+        }
+      ]);
+    });
+
+    test('is for an admin only', async () => {
+      expect((await request('GET', '/inbox/mail')).statusCode).toBe(401);
+      expect((await request('POST', '/inbox/mail/sync')).statusCode).toBe(401);
+      expect(
+        (await request('POST', '/inbox/mail/simulate', {})).statusCode
+      ).toBe(401);
     });
   });
 });

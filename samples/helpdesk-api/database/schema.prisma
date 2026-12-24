@@ -35,6 +35,7 @@ model Customer {
   id      Int     @id @default(autoincrement())
   email   String  @unique @db.VarChar(255)
   name    String  @db.VarChar(150)
+  phone   String? @db.VarChar(20)
   company String? @db.VarChar(150)
   vip     Boolean @default(false)
 

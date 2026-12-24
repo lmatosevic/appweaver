@@ -18,6 +18,7 @@ CREATE TABLE `Customer` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
     `email` VARCHAR(255) NOT NULL,
     `name` VARCHAR(150) NOT NULL,
+    `phone` VARCHAR(20) NULL,
     `company` VARCHAR(150) NULL,
     `vip` BOOLEAN NOT NULL DEFAULT false,
     `updatedAt` DATETIME(3) NOT NULL,

@@ -1678,6 +1678,7 @@ export const CustomerScalarFieldEnum = {
   id: 'id',
   email: 'email',
   name: 'name',
+  phone: 'phone',
   company: 'company',
   vip: 'vip',
   updatedAt: 'updatedAt',
@@ -1966,6 +1967,7 @@ export type CannedResponseOrderByRelevanceFieldEnum = (typeof CannedResponseOrde
 export const CustomerOrderByRelevanceFieldEnum = {
   email: 'email',
   name: 'name',
+  phone: 'phone',
   company: 'company'
 } as const
 

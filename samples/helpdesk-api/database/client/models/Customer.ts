@@ -40,6 +40,7 @@ export type CustomerMinAggregateOutputType = {
   id: number | null
   email: string | null
   name: string | null
+  phone: string | null
   company: string | null
   vip: boolean | null
   updatedAt: Date | null
@@ -51,6 +52,7 @@ export type CustomerMaxAggregateOutputType = {
   id: number | null
   email: string | null
   name: string | null
+  phone: string | null
   company: string | null
   vip: boolean | null
   updatedAt: Date | null
@@ -62,6 +64,7 @@ export type CustomerCountAggregateOutputType = {
   id: number
   email: number
   name: number
+  phone: number
   company: number
   vip: number
   updatedAt: number
@@ -85,6 +88,7 @@ export type CustomerMinAggregateInputType = {
   id?: true
   email?: true
   name?: true
+  phone?: true
   company?: true
   vip?: true
   updatedAt?: true
@@ -96,6 +100,7 @@ export type CustomerMaxAggregateInputType = {
   id?: true
   email?: true
   name?: true
+  phone?: true
   company?: true
   vip?: true
   updatedAt?: true
@@ -107,6 +112,7 @@ export type CustomerCountAggregateInputType = {
   id?: true
   email?: true
   name?: true
+  phone?: true
   company?: true
   vip?: true
   updatedAt?: true
@@ -205,6 +211,7 @@ export type CustomerGroupByOutputType = {
   id: number
   email: string
   name: string
+  phone: string | null
   company: string | null
   vip: boolean
   updatedAt: Date
@@ -239,6 +246,7 @@ export type CustomerWhereInput = {
   id?: Prisma.IntFilter<"Customer"> | number
   email?: Prisma.StringFilter<"Customer"> | string
   name?: Prisma.StringFilter<"Customer"> | string
+  phone?: Prisma.StringNullableFilter<"Customer"> | string | null
   company?: Prisma.StringNullableFilter<"Customer"> | string | null
   vip?: Prisma.BoolFilter<"Customer"> | boolean
   updatedAt?: Prisma.DateTimeFilter<"Customer"> | Date | string
@@ -252,6 +260,7 @@ export type CustomerOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  phone?: Prisma.SortOrderInput | Prisma.SortOrder
   company?: Prisma.SortOrderInput | Prisma.SortOrder
   vip?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -269,6 +278,7 @@ export type CustomerWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.CustomerWhereInput[]
   NOT?: Prisma.CustomerWhereInput | Prisma.CustomerWhereInput[]
   name?: Prisma.StringFilter<"Customer"> | string
+  phone?: Prisma.StringNullableFilter<"Customer"> | string | null
   company?: Prisma.StringNullableFilter<"Customer"> | string | null
   vip?: Prisma.BoolFilter<"Customer"> | boolean
   updatedAt?: Prisma.DateTimeFilter<"Customer"> | Date | string
@@ -282,6 +292,7 @@ export type CustomerOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  phone?: Prisma.SortOrderInput | Prisma.SortOrder
   company?: Prisma.SortOrderInput | Prisma.SortOrder
   vip?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -301,6 +312,7 @@ export type CustomerScalarWhereWithAggregatesInput = {
   id?: Prisma.IntWithAggregatesFilter<"Customer"> | number
   email?: Prisma.StringWithAggregatesFilter<"Customer"> | string
   name?: Prisma.StringWithAggregatesFilter<"Customer"> | string
+  phone?: Prisma.StringNullableWithAggregatesFilter<"Customer"> | string | null
   company?: Prisma.StringNullableWithAggregatesFilter<"Customer"> | string | null
   vip?: Prisma.BoolWithAggregatesFilter<"Customer"> | boolean
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Customer"> | Date | string
@@ -311,6 +323,7 @@ export type CustomerScalarWhereWithAggregatesInput = {
 export type CustomerCreateInput = {
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -323,6 +336,7 @@ export type CustomerUncheckedCreateInput = {
   id?: number
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -334,6 +348,7 @@ export type CustomerUncheckedCreateInput = {
 export type CustomerUpdateInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -346,6 +361,7 @@ export type CustomerUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -358,6 +374,7 @@ export type CustomerCreateManyInput = {
   id?: number
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -368,6 +385,7 @@ export type CustomerCreateManyInput = {
 export type CustomerUpdateManyMutationInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -378,6 +396,7 @@ export type CustomerUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -395,6 +414,7 @@ export type CustomerCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  phone?: Prisma.SortOrder
   company?: Prisma.SortOrder
   vip?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -411,6 +431,7 @@ export type CustomerMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  phone?: Prisma.SortOrder
   company?: Prisma.SortOrder
   vip?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -422,6 +443,7 @@ export type CustomerMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   email?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  phone?: Prisma.SortOrder
   company?: Prisma.SortOrder
   vip?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -516,6 +538,7 @@ export type CustomerUncheckedUpdateManyWithoutCreatedByNestedInput = {
 export type CustomerCreateWithoutTicketsInput = {
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -527,6 +550,7 @@ export type CustomerUncheckedCreateWithoutTicketsInput = {
   id?: number
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -553,6 +577,7 @@ export type CustomerUpdateToOneWithWhereWithoutTicketsInput = {
 export type CustomerUpdateWithoutTicketsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -564,6 +589,7 @@ export type CustomerUncheckedUpdateWithoutTicketsInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -574,6 +600,7 @@ export type CustomerUncheckedUpdateWithoutTicketsInput = {
 export type CustomerCreateWithoutCreatedByInput = {
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -585,6 +612,7 @@ export type CustomerUncheckedCreateWithoutCreatedByInput = {
   id?: number
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -625,6 +653,7 @@ export type CustomerScalarWhereInput = {
   id?: Prisma.IntFilter<"Customer"> | number
   email?: Prisma.StringFilter<"Customer"> | string
   name?: Prisma.StringFilter<"Customer"> | string
+  phone?: Prisma.StringNullableFilter<"Customer"> | string | null
   company?: Prisma.StringNullableFilter<"Customer"> | string | null
   vip?: Prisma.BoolFilter<"Customer"> | boolean
   updatedAt?: Prisma.DateTimeFilter<"Customer"> | Date | string
@@ -636,6 +665,7 @@ export type CustomerCreateManyCreatedByInput = {
   id?: number
   email: string
   name: string
+  phone?: string | null
   company?: string | null
   vip?: boolean
   updatedAt?: Date | string
@@ -645,6 +675,7 @@ export type CustomerCreateManyCreatedByInput = {
 export type CustomerUpdateWithoutCreatedByInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -656,6 +687,7 @@ export type CustomerUncheckedUpdateWithoutCreatedByInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -667,6 +699,7 @@ export type CustomerUncheckedUpdateManyWithoutCreatedByInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   email?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   company?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vip?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -708,6 +741,7 @@ export type CustomerSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   id?: boolean
   email?: boolean
   name?: boolean
+  phone?: boolean
   company?: boolean
   vip?: boolean
   updatedAt?: boolean
@@ -724,6 +758,7 @@ export type CustomerSelectScalar = {
   id?: boolean
   email?: boolean
   name?: boolean
+  phone?: boolean
   company?: boolean
   vip?: boolean
   updatedAt?: boolean
@@ -731,7 +766,7 @@ export type CustomerSelectScalar = {
   createdById?: boolean
 }
 
-export type CustomerOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "name" | "company" | "vip" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["customer"]>
+export type CustomerOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "name" | "phone" | "company" | "vip" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["customer"]>
 export type CustomerInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   tickets?: boolean | Prisma.Customer$ticketsArgs<ExtArgs>
   createdBy?: boolean | Prisma.Customer$createdByArgs<ExtArgs>
@@ -751,6 +786,7 @@ export type $CustomerPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     id: number
     email: string
     name: string
+    phone: string | null
     company: string | null
     vip: boolean
     /**
@@ -1133,6 +1169,7 @@ export interface CustomerFieldRefs {
   readonly id: Prisma.FieldRef<"Customer", 'Int'>
   readonly email: Prisma.FieldRef<"Customer", 'String'>
   readonly name: Prisma.FieldRef<"Customer", 'String'>
+  readonly phone: Prisma.FieldRef<"Customer", 'String'>
   readonly company: Prisma.FieldRef<"Customer", 'String'>
   readonly vip: Prisma.FieldRef<"Customer", 'Boolean'>
   readonly updatedAt: Prisma.FieldRef<"Customer", 'DateTime'>

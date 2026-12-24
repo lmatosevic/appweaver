@@ -11,7 +11,14 @@ export default createModel({
     },
     source: {
       type: 'enum',
-      values: ['File', 'Api']
+      values: ['File', 'Api', 'Email']
+    },
+    // The email and the line an entry was read from, i.e. mail:1:42#0, which records it once
+    reference: {
+      type: 'string',
+      unique: true,
+      maxLength: 255,
+      required: false
     },
     status: {
       type: 'enum',

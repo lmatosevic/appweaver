@@ -3,7 +3,7 @@
   "config": {
     "app": {
       "name": "Inbox Processor",
-      "description": "Appweaver sample - Inbox processor analysing text lines on a queue, fed by a file and an API"
+      "description": "Appweaver sample - Inbox processor analysing text lines on a queue, fed by a file, an API and a mailbox"
     },
     "database": {
       "url": "file:./data/inbox-processor.db"
@@ -17,6 +17,14 @@
         "url": "redis://${REDIS_HOST:-localhost}:${REDIS_PORT:-6379}/0"
       }
     },
+    "messaging": {
+      "channels": {
+        "mail": {
+          "driver": "imap",
+          "afterReceive": "seen"
+        }
+      }
+    },
     "system": {
       "adminInitialEmail": "admin@inbox.example.com"
     }
@@ -26,6 +34,13 @@
       "log": {
         "level": "debug",
         "pretty": true
+      },
+      "messaging": {
+        "channels": {
+          "mail": {
+            "driver": "memory"
+          }
+        }
       }
     },
     "test": {
@@ -53,6 +68,14 @@
       },
       "queue": {
         "provider": "memory"
+      },
+      "messaging": {
+        "receiveEnabled": false,
+        "channels": {
+          "mail": {
+            "driver": "memory"
+          }
+        }
       },
       "inbox": {
         "filePath": "./temp/inbox.txt",

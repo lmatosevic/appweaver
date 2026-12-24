@@ -10,7 +10,8 @@ import {
 export type Entry = {
   id: number;
   text: string;
-  source: 'File' | 'Api';
+  source: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts: number;
   words?: number | null;
@@ -27,7 +28,8 @@ export type Entry = {
 export type EntrySingle = {
   id: number;
   text: string;
-  source: 'File' | 'Api';
+  source: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts: number;
   words?: number | null;
@@ -44,7 +46,8 @@ export type EntrySingle = {
 export type EntryMultiple = {
   id: number;
   text: string;
-  source: 'File' | 'Api';
+  source: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts: number;
   words?: number | null;
@@ -60,7 +63,8 @@ export type EntryMultiple = {
 
 export type EntryCreate = {
   text: string;
-  source: 'File' | 'Api';
+  source: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status?: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts?: number;
   words?: number | null;
@@ -73,7 +77,8 @@ export type EntryCreate = {
 
 export type EntryUpdate = {
   text?: string;
-  source?: 'File' | 'Api';
+  source?: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status?: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts?: number;
   words?: number | null;
@@ -86,7 +91,8 @@ export type EntryUpdate = {
 
 export type EntryReplace = {
   text: string;
-  source: 'File' | 'Api';
+  source: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status?: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts?: number;
   words?: number | null;
@@ -99,7 +105,8 @@ export type EntryReplace = {
 
 export type EntryRelationCreate = {
   text: string;
-  source: 'File' | 'Api';
+  source: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status?: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts?: number;
   words?: number | null;
@@ -113,7 +120,8 @@ export type EntryRelationCreate = {
 export type EntryRelationUpdate = {
   id: number;
   text?: string;
-  source?: 'File' | 'Api';
+  source?: 'File' | 'Api' | 'Email';
+  reference?: string | null;
   status?: 'Pending' | 'Processing' | 'Processed' | 'Failed';
   attempts?: number;
   words?: number | null;
@@ -640,6 +648,355 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
+export type InboundMessage = {
+  id: string;
+  channel: string;
+  kind: string;
+  providerMessageId: string;
+  threadId?: string | null;
+  fromAddress: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt: Date;
+  status: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type InboundMessageSingle = {
+  id: string;
+  channel: string;
+  kind: string;
+  providerMessageId: string;
+  threadId?: string | null;
+  fromAddress: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt: Date;
+  status: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type InboundMessageMultiple = {
+  id: string;
+  channel: string;
+  kind: string;
+  providerMessageId: string;
+  threadId?: string | null;
+  fromAddress: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt: Date;
+  status: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type InboundMessageCreate = {
+  channel: string;
+  kind: string;
+  providerMessageId: string;
+  threadId?: string | null;
+  fromAddress: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt: Date;
+  status?: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+};
+
+export type InboundMessageUpdate = {
+  channel?: string;
+  kind?: string;
+  providerMessageId?: string;
+  threadId?: string | null;
+  fromAddress?: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt?: Date;
+  status?: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+};
+
+export type InboundMessageReplace = {
+  channel: string;
+  kind: string;
+  providerMessageId: string;
+  threadId?: string | null;
+  fromAddress: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt: Date;
+  status?: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+};
+
+export type InboundMessageRelationCreate = {
+  channel: string;
+  kind: string;
+  providerMessageId: string;
+  threadId?: string | null;
+  fromAddress: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt: Date;
+  status?: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+};
+
+export type InboundMessageRelationUpdate = {
+  id: string;
+  channel?: string;
+  kind?: string;
+  providerMessageId?: string;
+  threadId?: string | null;
+  fromAddress?: string;
+  fromName?: string | null;
+  recipients?: any | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  attachments?: any | null;
+  details?: any | null;
+  providerData?: any | null;
+  receivedAt?: Date;
+  status?: 'received' | 'processed' | 'failed';
+  processedAt?: Date | null;
+};
+
+export type InboundMessageQuery = QueryFilter<InboundMessage>;
+
+export type InboundMessageSort = QuerySort<InboundMessageMultiple>;
+
+export type InboundMessageAggregate = AggregateSelect<InboundMessage>;
+
+export type InboundMessageResourceService = IResourceService<
+  InboundMessage,
+  InboundMessageMultiple,
+  InboundMessageCreate,
+  InboundMessageUpdate,
+  InboundMessageQuery,
+  InboundMessageReplace
+>;
+
+export type InboundMessageDelivery = {
+  id: string;
+  messageId: string;
+  channel: string;
+  listener: string;
+  status: 'pending' | 'processed' | 'failed';
+  attempts: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type InboundMessageDeliverySingle = {
+  id: string;
+  messageId: string;
+  channel: string;
+  listener: string;
+  status: 'pending' | 'processed' | 'failed';
+  attempts: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type InboundMessageDeliveryMultiple = {
+  id: string;
+  messageId: string;
+  channel: string;
+  listener: string;
+  status: 'pending' | 'processed' | 'failed';
+  attempts: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type InboundMessageDeliveryCreate = {
+  messageId: string;
+  channel: string;
+  listener: string;
+  status?: 'pending' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type InboundMessageDeliveryUpdate = {
+  messageId?: string;
+  channel?: string;
+  listener?: string;
+  status?: 'pending' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type InboundMessageDeliveryReplace = {
+  messageId: string;
+  channel: string;
+  listener: string;
+  status?: 'pending' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type InboundMessageDeliveryRelationCreate = {
+  messageId: string;
+  channel: string;
+  listener: string;
+  status?: 'pending' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type InboundMessageDeliveryRelationUpdate = {
+  id: string;
+  messageId?: string;
+  channel?: string;
+  listener?: string;
+  status?: 'pending' | 'processed' | 'failed';
+  attempts?: number;
+  lastError?: string | null;
+  processedAt?: Date | null;
+};
+
+export type InboundMessageDeliveryQuery = QueryFilter<InboundMessageDelivery>;
+
+export type InboundMessageDeliverySort =
+  QuerySort<InboundMessageDeliveryMultiple>;
+
+export type InboundMessageDeliveryAggregate =
+  AggregateSelect<InboundMessageDelivery>;
+
+export type InboundMessageDeliveryResourceService = IResourceService<
+  InboundMessageDelivery,
+  InboundMessageDeliveryMultiple,
+  InboundMessageDeliveryCreate,
+  InboundMessageDeliveryUpdate,
+  InboundMessageDeliveryQuery,
+  InboundMessageDeliveryReplace
+>;
+
+export type MessageCursor = {
+  id: string;
+  channel: string;
+  cursor: string;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type MessageCursorSingle = {
+  id: string;
+  channel: string;
+  cursor: string;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type MessageCursorMultiple = {
+  id: string;
+  channel: string;
+  cursor: string;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type MessageCursorCreate = {
+  channel: string;
+  cursor?: string;
+};
+
+export type MessageCursorUpdate = {
+  channel?: string;
+  cursor?: string;
+};
+
+export type MessageCursorReplace = {
+  channel: string;
+  cursor?: string;
+};
+
+export type MessageCursorRelationCreate = {
+  channel: string;
+  cursor?: string;
+};
+
+export type MessageCursorRelationUpdate = {
+  id: string;
+  channel?: string;
+  cursor?: string;
+};
+
+export type MessageCursorQuery = QueryFilter<MessageCursor>;
+
+export type MessageCursorSort = QuerySort<MessageCursorMultiple>;
+
+export type MessageCursorAggregate = AggregateSelect<MessageCursor>;
+
+export type MessageCursorResourceService = IResourceService<
+  MessageCursor,
+  MessageCursorMultiple,
+  MessageCursorCreate,
+  MessageCursorUpdate,
+  MessageCursorQuery,
+  MessageCursorReplace
+>;
+
 declare module '@appweaver/common' {
   interface ResourceRegistry {
     Entry: {
@@ -717,6 +1074,39 @@ declare module '@appweaver/common' {
       replace: FileReplace;
       query: FileQuery;
       service: FileResourceService;
+      relations: never;
+    };
+    InboundMessage: {
+      model: InboundMessage;
+      single: InboundMessageSingle;
+      multiple: InboundMessageMultiple;
+      create: InboundMessageCreate;
+      update: InboundMessageUpdate;
+      replace: InboundMessageReplace;
+      query: InboundMessageQuery;
+      service: InboundMessageResourceService;
+      relations: never;
+    };
+    InboundMessageDelivery: {
+      model: InboundMessageDelivery;
+      single: InboundMessageDeliverySingle;
+      multiple: InboundMessageDeliveryMultiple;
+      create: InboundMessageDeliveryCreate;
+      update: InboundMessageDeliveryUpdate;
+      replace: InboundMessageDeliveryReplace;
+      query: InboundMessageDeliveryQuery;
+      service: InboundMessageDeliveryResourceService;
+      relations: never;
+    };
+    MessageCursor: {
+      model: MessageCursor;
+      single: MessageCursorSingle;
+      multiple: MessageCursorMultiple;
+      create: MessageCursorCreate;
+      update: MessageCursorUpdate;
+      replace: MessageCursorReplace;
+      query: MessageCursorQuery;
+      service: MessageCursorResourceService;
       relations: never;
     };
   }

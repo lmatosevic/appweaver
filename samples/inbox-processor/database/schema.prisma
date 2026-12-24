@@ -16,6 +16,7 @@ model Entry {
   id          Int         @id @default(autoincrement())
   text        String
   source      EntrySource
+  reference   String?     @unique
   status      EntryStatus @default(Pending)
   attempts    Int         @default(0)
   words       Int?
@@ -173,9 +174,66 @@ model File {
   @@index([deletedById])
 }
 
+model InboundMessage {
+  id                String               @id @default(uuid(7))
+  channel           String
+  kind              String
+  providerMessageId String
+  threadId          String?
+  fromAddress       String
+  fromName          String?
+  recipients        Json?
+  subject           String?
+  bodyText          String?
+  bodyHtml          String?
+  attachments       Json?
+  details           Json?
+  providerData      Json?
+  receivedAt        DateTime
+  status            InboundMessageStatus @default(received)
+  processedAt       DateTime?
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([status, processedAt])
+  @@index([channel, receivedAt])
+  @@unique([channel, providerMessageId])
+}
+
+model InboundMessageDelivery {
+  id          String                       @id @default(uuid(7))
+  messageId   String
+  channel     String
+  listener    String
+  status      InboundMessageDeliveryStatus @default(pending)
+  attempts    Int                          @default(0)
+  lastError   String?
+  processedAt DateTime?
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([status, updatedAt])
+  @@unique([messageId, listener])
+}
+
+model MessageCursor {
+  id      String @id @default(uuid(7))
+  channel String @unique
+  cursor  String @default("")
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
 enum EntrySource {
   File
   Api
+  Email
 }
 
 enum EntryStatus {
@@ -189,5 +247,17 @@ enum FileProcessingStatus {
   pending
   processing
   ready
+  failed
+}
+
+enum InboundMessageStatus {
+  received
+  processed
+  failed
+}
+
+enum InboundMessageDeliveryStatus {
+  pending
+  processed
   failed
 }
