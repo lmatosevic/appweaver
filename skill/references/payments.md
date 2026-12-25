@@ -531,6 +531,8 @@ is delivered, and the `customer` of the gateway when known.
   it is never lost with a crash, and never announced for a change that was rolled back.
 - Delivery is **at least once**. The `id` of an event is the same on every delivery, so a handler doing something that
   must happen once (shipping, crediting) makes it idempotent, i.e. by a status of its own record or by storing the id.
+  An event is never delivered by two jobs at the same time: the one running its handlers holds it, however long they
+  take, and the event of a process that stopped is delivered again a minute later.
 - A handler that throws has the event delivered again to every handler, up to `payments.eventMaxAttempts` times with
   an exponential backoff, then marked as `failed` (`PaymentEvent.status`, `lastError`).
 - The handlers run outside of any request, so without a user and without the policies.

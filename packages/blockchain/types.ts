@@ -323,6 +323,8 @@ export type BlockchainTransactionRecord = {
   /** The status the handlers of `onBlockchainTransaction` were told of */
   notifiedStatus: BlockchainTransactionStatus | null;
   notifyAttempts: number;
+  /** Until when the worker running it holds the record, `null` when none does */
+  leasedUntil: Date | null;
   nonce: number;
   /** The hash of the transaction, known since it was signed */
   hash: string;
@@ -366,6 +368,8 @@ export type BlockchainEventRecord = {
   createdAt: Date;
   updatedAt: Date;
   lastError: string | null;
+  /** Until when the worker running it holds the record, `null` when none does */
+  leasedUntil: Date | null;
   processedAt: Date | null;
 };
 

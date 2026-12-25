@@ -22,6 +22,8 @@ export default createModel({
     // The status the handlers of the events were told of, behind `status` until they are
     notifiedStatus: text(16),
     notifyAttempts: { type: 'int', default: 0, minimum: 0 },
+    // Until when the worker running the handlers of its event holds the record, renewed while they run
+    leasedUntil: { type: 'dateTime', required: false },
     // Known since the transaction was signed
     hash: { type: 'string', maxLength: 128 },
     // The address of the token contract of a token transfer

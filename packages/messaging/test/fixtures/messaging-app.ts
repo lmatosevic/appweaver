@@ -142,6 +142,9 @@ function compare(a: any, b: any): number {
 
 function matches(row: Row, where: Where): boolean {
   return Object.entries(where).every(([key, condition]) => {
+    if (key === 'OR') {
+      return (condition as Where[]).some((option) => matches(row, option));
+    }
     const value = row[key] ?? null;
     if (
       condition === null ||

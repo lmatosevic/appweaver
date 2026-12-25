@@ -1164,6 +1164,7 @@ export type BlockchainEvent = {
   status: 'received' | 'processed' | 'failed';
   attempts: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -1183,6 +1184,7 @@ export type BlockchainEventSingle = {
   status: 'received' | 'processed' | 'failed';
   attempts: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -1202,6 +1204,7 @@ export type BlockchainEventMultiple = {
   status: 'received' | 'processed' | 'failed';
   attempts: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -1220,6 +1223,7 @@ export type BlockchainEventCreate = {
   status?: 'received' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -1236,6 +1240,7 @@ export type BlockchainEventUpdate = {
   status?: 'received' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -1252,6 +1257,7 @@ export type BlockchainEventReplace = {
   status?: 'received' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -1268,6 +1274,7 @@ export type BlockchainEventRelationCreate = {
   status?: 'received' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -1285,6 +1292,7 @@ export type BlockchainEventRelationUpdate = {
   status?: 'received' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -2654,6 +2662,7 @@ export type PaymentEvent = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -2672,6 +2681,7 @@ export type PaymentEventSingle = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -2690,6 +2700,7 @@ export type PaymentEventMultiple = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -2707,6 +2718,7 @@ export type PaymentEventCreate = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
 };
 
@@ -2722,6 +2734,7 @@ export type PaymentEventUpdate = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
 };
 
@@ -2737,6 +2750,7 @@ export type PaymentEventReplace = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
 };
 
@@ -2752,6 +2766,7 @@ export type PaymentEventRelationCreate = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
 };
 
@@ -2768,6 +2783,7 @@ export type PaymentEventRelationUpdate = {
   subscriptionId?: string | null;
   invoiceId?: string | null;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   deliveredAt?: Date | null;
 };
 
@@ -2796,6 +2812,7 @@ export type PaymentWebhookEvent = {
   attempts: number;
   livemode: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt: Date;
   processedAt?: Date | null;
@@ -2813,6 +2830,7 @@ export type PaymentWebhookEventSingle = {
   attempts: number;
   livemode: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt: Date;
   processedAt?: Date | null;
@@ -2830,6 +2848,7 @@ export type PaymentWebhookEventMultiple = {
   attempts: number;
   livemode: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt: Date;
   processedAt?: Date | null;
@@ -2846,6 +2865,7 @@ export type PaymentWebhookEventCreate = {
   attempts?: number;
   livemode?: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt: Date;
   processedAt?: Date | null;
@@ -2860,6 +2880,7 @@ export type PaymentWebhookEventUpdate = {
   attempts?: number;
   livemode?: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt?: Date;
   processedAt?: Date | null;
@@ -2874,6 +2895,7 @@ export type PaymentWebhookEventReplace = {
   attempts?: number;
   livemode?: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt: Date;
   processedAt?: Date | null;
@@ -2888,6 +2910,7 @@ export type PaymentWebhookEventRelationCreate = {
   attempts?: number;
   livemode?: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt: Date;
   processedAt?: Date | null;
@@ -2903,6 +2926,7 @@ export type PaymentWebhookEventRelationUpdate = {
   attempts?: number;
   livemode?: boolean;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   payload?: any | null;
   occurredAt?: Date;
   processedAt?: Date | null;

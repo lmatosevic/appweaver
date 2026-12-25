@@ -21,6 +21,8 @@ export default createModel({
     attempts: { type: 'int', default: 0, minimum: 0 },
     livemode: { type: 'boolean', default: false },
     lastError: text(2000),
+    // Until when the worker processing the event holds the record, renewed while it is processed
+    leasedUntil: { type: 'dateTime', required: false },
     // The normalized object of the event, without the secrets the client confirms a payment with
     payload: { type: 'json', required: false },
     occurredAt: { type: 'dateTime' },

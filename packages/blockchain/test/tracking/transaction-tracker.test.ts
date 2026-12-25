@@ -590,6 +590,56 @@ describe('TransactionTracker', () => {
       expect(second).toHaveBeenCalledTimes(1);
     });
 
+    test('holds a transaction while its handlers run, so a second worker leaves it', async () => {
+      use({}, { queue: true });
+      let finish: () => void = () => undefined;
+      const handler = jest.fn(
+        () => new Promise<void>((resolve) => (finish = resolve))
+      );
+      onBlockchainTransaction(handler);
+      const { id } = await send();
+      await tracker.monitor(new Date(), 100);
+      jest.useFakeTimers();
+
+      const first = tracker.deliver(id);
+      await jest.advanceTimersByTimeAsync(0);
+      const taken = row(id).leasedUntil.getTime();
+      expect(taken).toBe(Date.now() + 60_000);
+      await tracker.deliver(id);
+      expect(handler).toHaveBeenCalledTimes(1);
+      // Not handed out again by the maintenance run either
+      const jobs = app.queue!.jobs.length;
+      row(id).finalizedAt = new Date(Date.now() - 120_000);
+      await tracker.monitor(new Date(), 100);
+      expect(app.queue!.jobs).toHaveLength(jobs);
+
+      // Renewed while the handlers run
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(row(id).leasedUntil.getTime()).toBe(taken + 20_000);
+
+      finish();
+      await first;
+      jest.useRealTimers();
+      expect(row(id)).toMatchObject({
+        notifiedStatus: row(id).status,
+        leasedUntil: null
+      });
+    });
+
+    test('takes the transaction of a worker that stopped, once its lease ran out', async () => {
+      use({}, { queue: true });
+      const { id } = await send();
+      await tracker.monitor(new Date(), 100);
+
+      row(id).leasedUntil = new Date(Date.now() + 30_000);
+      await tracker.deliver(id);
+      expect(events).toHaveLength(0);
+
+      row(id).leasedUntil = new Date(Date.now() - 1000);
+      await tracker.deliver(id);
+      expect(events).toHaveLength(1);
+    });
+
     test('throws the error of a handler for the queue to retry', async () => {
       use({}, { queue: true });
       onBlockchainTransaction(() => {
@@ -603,7 +653,8 @@ describe('TransactionTracker', () => {
       expect(errors.map((error) => error.message)).toEqual(['handler down']);
       expect(row(id)).toMatchObject({
         notifyAttempts: 1,
-        lastError: 'handler down'
+        lastError: 'handler down',
+        leasedUntil: null
       });
       expect(row(id).notifiedStatus).toBeUndefined();
     });

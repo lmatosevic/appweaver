@@ -61,6 +61,8 @@ export type InboundMessageDeliveryRecord = {
   status: MessageDeliveryStatus;
   attempts: number;
   lastError: string | null;
+  /** Until when the worker running it holds the record, `null` when none does */
+  leasedUntil: Date | null;
   processedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
