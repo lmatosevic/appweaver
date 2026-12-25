@@ -21,7 +21,7 @@ describe('message-util', () => {
       expect(deliveryMode({ delivery: 'queue' }, false)).toBe('queue');
       expect(deliveryMode({ delivery: 'auto' }, false)).toBe('direct');
 
-      configOverrides.MESSAGING_DELIVERY = 'direct';
+      configOverrides.MESSAGING_INBOX_DELIVERY = 'direct';
       expect(deliveryMode({}, true)).toBe('direct');
       expect(deliveryMode({ delivery: 'auto' }, true)).toBe('queue');
     });
@@ -105,7 +105,7 @@ describe('message-util', () => {
     });
 
     test('cuts the bodies and the subject to what is stored', () => {
-      configOverrides.MESSAGING_BODY_MAX_SIZE = 7;
+      configOverrides.MESSAGING_STORED_BODY_MAX_LENGTH = 7;
 
       expect(
         toRecord({ ...message, subject: 's'.repeat(1200), html: undefined })

@@ -55,7 +55,7 @@ describe('messaging-routes', () => {
     app = useMessaging(
       {
         MESSAGING_CHANNELS: {
-          hook: { driver: 'memory', secret: 'hook-secret' },
+          hook: { driver: 'memory', webhookSecret: 'hook-secret' },
           reply: { driver: 'replying' }
         },
         ...overrides

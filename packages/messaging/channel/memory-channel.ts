@@ -172,7 +172,7 @@ export function memoryMailbox(channel: string = 'memory'): MemoryMailbox {
 /**
  * The built-in `memory` driver of development and tests, with every capability: its messages are the ones
  * `memoryMailbox(channel).deliver()` gives it, or the ones posted to its webhook as JSON (`{ "messages": [...] }`),
- * with the `secret` of the channel in the `x-messaging-secret` header when it has one.
+ * with the `webhookSecret` of the channel in the `x-messaging-secret` header when it has one.
  */
 export class MemoryMessageChannel extends MessageChannel {
   readonly capabilities: readonly MessageChannelCapability[] = [
@@ -275,7 +275,7 @@ export class MemoryMessageChannel extends MessageChannel {
   public async handleWebhook(
     request: MessageWebhookRequest
   ): Promise<MessageWebhookResult> {
-    const { secret, name } = this.config;
+    const { webhookSecret: secret, name } = this.config;
     const invalid = (reason: string) =>
       new MessagingError(
         ErrorCode.MessagingWebhookInvalid,

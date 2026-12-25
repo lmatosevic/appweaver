@@ -150,7 +150,7 @@ export class ChannelRegistry {
       username: config.username,
       password: config.password,
       token: config.token,
-      secret: config.secret,
+      webhookSecret: config.webhookSecret,
       address: config.address,
       mailbox: config.mailbox,
       webhookUrl: webhookUrl(name),

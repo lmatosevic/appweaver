@@ -122,7 +122,7 @@ export class TwilioChannel extends MessageChannel {
     if (
       typeof signature !== 'string' ||
       !validateRequest(
-        this.config.secret ?? this._account.authToken,
+        this.config.webhookSecret ?? this._account.authToken,
         signature,
         request.url,
         params

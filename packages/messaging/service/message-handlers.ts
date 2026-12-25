@@ -47,13 +47,13 @@ export type MessageListenerOptions = {
   /** The rules of the messages. Default: every message */
   filter?: MessageFilter;
   /** How the handler runs: `queue` (a job, on any instance), `direct` (in the instance that received the message,
-   * one message at a time) or `auto`. Default: `messaging.delivery` */
+   * one message at a time) or `auto`. Default: `messaging.inbox.delivery` */
   delivery?: MessageDelivery;
   /** The queue of the jobs of a `queue` listener. Default: `messaging` */
   queue?: string;
   /** The jobs of its own `queue` a worker runs at once. Default: `messaging.queueConcurrency` */
   concurrency?: number;
-  /** The attempts of handing it a message before the message is marked as failed. Default: `messaging.maxAttempts` */
+  /** The attempts of handing it a message before the message is marked as failed. Default: `messaging.inbox.maxAttempts` */
   attempts?: number;
 };
 

@@ -43,7 +43,7 @@ export const messageChannelSchema = Type.Object({
   token: Type.Optional(Type.String({ secret: true })),
   /** The secret the provider signs its webhooks with. Default: the one of the driver, i.e. the auth token of
    * Twilio. */
-  secret: Type.Optional(Type.String({ secret: true })),
+  webhookSecret: Type.Optional(Type.String({ secret: true })),
   /** The address of the account: the phone number receiving the messages of a Twilio channel, the others of the
    * account ignored. */
   address: Type.Optional(Type.String()),
@@ -75,12 +75,6 @@ export const messagingConfig = defineConfig('messaging', {
    * of the polled ones. Off, the instance still handles the messages another one received, reads them on demand and
    * serves the webhooks. Default: `true`. */
   RECEIVE_ENABLED: Type.Boolean({ default: true }),
-  /** How the handler of a listener naming no `delivery` runs: `queue` (a job of the `messaging` queue, on any
-   * instance), `direct` (in the instance that received the message, one message of a listener at a time) or `auto`
-   * (`queue` with a queue provider, otherwise `direct`). Default: `'auto'`. */
-  DELIVERY: Type.Enum(MessageDeliveryMode, { default: 'auto' }),
-  /** The attempts of handing a message to a listener, before it is marked as failed. Default: `5`. */
-  MAX_ATTEMPTS: Type.Integer({ default: 5, minimum: 1 }),
   /** The jobs of the `messaging` queue a worker runs at once. Default: `4`. */
   QUEUE_CONCURRENCY: Type.Integer({ default: 4, minimum: 1 }),
   /** How often the polled channels are read, the watched ones too in case a connection missed a message, and the
@@ -88,9 +82,9 @@ export const messagingConfig = defineConfig('messaging', {
   POLLING_INTERVAL: Duration({ default: '1m', minimum: 1000 }),
   /** The most messages a read of a channel takes at once, the rest read right after. Default: `50`. */
   BATCH_SIZE: Type.Integer({ default: 50, minimum: 1 }),
-  /** The most characters of the text and of the HTML body stored with a message, the rest cut off, bytes or a size
-   * string. Default: `'1MB'`. */
-  BODY_MAX_SIZE: Size({ default: '1MB', minimum: 1 }),
+  /** The most characters of the text and of the HTML body stored with a message, the rest cut off. Default:
+   * `1000000`. */
+  STORED_BODY_MAX_LENGTH: Type.Integer({ default: 1_000_000, minimum: 1 }),
   /** The timeout of a request to the server of a channel, milliseconds or a duration string. Default: `30000`. */
   TIMEOUT: Duration({ default: 30000 }),
   /** The channels the health check of the messaging service checks. Default: `[]`. */
@@ -102,6 +96,12 @@ export const messagingInboxConfig = defineConfig('messaging.inbox', {
    * `@appweaver/data` module. Off, the models get no tables and the messages are only read on demand. Default:
    * `true`. */
   ENABLED: Type.Boolean({ default: true }),
+  /** How the handler of a listener naming no `delivery` runs: `queue` (a job of the `messaging` queue, on any
+   * instance), `direct` (in the instance that received the message, one message of a listener at a time) or `auto`
+   * (`queue` with a queue provider, otherwise `direct`). Default: `'auto'`. */
+  DELIVERY: Type.Enum(MessageDeliveryMode, { default: 'auto' }),
+  /** The attempts of handing a message to a listener, before it is marked as failed. Default: `5`. */
+  MAX_ATTEMPTS: Type.Integer({ default: 5, minimum: 1 }),
   /** How long the handled messages are kept, milliseconds or a duration string, `0` to keep them. The ones a
    * listener failed are kept. Default: `'30d'`. */
   RETENTION: Duration({ default: '30d' })

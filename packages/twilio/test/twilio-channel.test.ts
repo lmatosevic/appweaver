@@ -334,7 +334,7 @@ describe('twilio-channel', () => {
     });
 
     test('checks the signature with the secret of the channel', async () => {
-      channel = new TwilioChannel(config({ secret: 'webhook-token' }));
+      channel = new TwilioChannel(config({ webhookSecret: 'webhook-token' }));
 
       await expect(
         channel.handleWebhook(request(sms, { token: 'webhook-token' }))

@@ -52,7 +52,7 @@ it was used.
 | `host`, `port`, `secure` | TLS on `993`            | The server of the account (`imap`)                                                                       |
 | `username`, `password`   | -                       | The account. For `twilio` the account SID and the auth token, `sms.twilio.*` by default                  |
 | `token`                  | -                       | An access token instead of the password, where the provider asks for OAuth2                              |
-| `secret`                 | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token)   |
+| `webhookSecret`          | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token)   |
 | `address`                | -                       | The address or number the channel receives on, i.e. one Twilio number of an account with several         |
 | `mailbox`                | `INBOX`                 | The mailbox (folder) read (`imap`)                                                                       |
 | `receive`                | `auto`                  | How new messages arrive: `watch`, `poll`, `webhook`, `none`, or `auto` for the fastest way of the driver |
@@ -122,9 +122,9 @@ onMessage(
 | `name`                 | Required and unique. Stored with every delivery, so it is not renamed while deliveries are pending   |
 | `channel`              | A channel or a list of them, every channel without it                                                |
 | `filter`               | The rules below, every given rule having to match                                                    |
-| `delivery`             | `queue`, `direct` or `auto` (default `messaging.delivery`)                                           |
+| `delivery`             | `queue`, `direct` or `auto` (default `messaging.inbox.delivery`)                                           |
 | `queue`, `concurrency` | A queue of its own instead of the shared `messaging` queue, and the jobs of it a worker runs at once |
-| `attempts`             | The attempts before the delivery is failed (default `messaging.maxAttempts`, `5`)                    |
+| `attempts`             | The attempts before the delivery is failed (default `messaging.inbox.maxAttempts`, `5`)                    |
 
 | Filter rule         | Matches                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -196,7 +196,7 @@ type ReceivedMessage = {
 };
 ```
 
-The bodies are stored up to `messaging.bodyMaxSize` (`1MB`) each. The files are stored as their description only;
+The bodies are stored up to `messaging.storedBodyMaxLength` (`1000000` characters) each. The files are stored as their description only;
 their content is read from the provider when asked for:
 
 ```ts
@@ -354,7 +354,7 @@ export class MessengerChannel extends MessageChannel {
       !validSignature(
         request.body,
         request.headers['x-hub-signature-256'],
-        this.config.secret
+        this.config.webhookSecret
       )
     ) {
       throw new MessagingError(
@@ -426,7 +426,7 @@ test('stores the shipment of an order email', async () => {
 
 A listener without a `channel` listens on the `memory` channel too, and a memory channel is read from its beginning.
 `sync` returns once the messages are stored and handed out, and `idle` once the `direct` handlers ran: a `queue`
-listener runs when its job does, so set `messaging.delivery: 'direct'` in the `test` environment (or
+listener runs when its job does, so set `messaging.inbox.delivery: 'direct'` in the `test` environment (or
 `delivery: 'direct'` on the listener) to wait for it. `memoryMailbox('name')` is the mailbox of another channel with `driver: 'memory'`,
 `mailbox.reset()` empties one, and `mailbox.failure = new Error(...)` fails the next call of its driver.
 

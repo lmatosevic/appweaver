@@ -761,21 +761,21 @@
         "sms": {
           "driver": "twilio",
           "address": "+15005550006",
-          "secret": "${TWILIO_WEBHOOK_AUTH_TOKEN}",
+          "webhookSecret": "${TWILIO_WEBHOOK_AUTH_TOKEN}",
           "receive": "webhook"
         }
       },
       "receiveEnabled": true,
-      "delivery": "auto",
-      "maxAttempts": 5,
       "queueConcurrency": 4,
       "pollingInterval": "1m",
       "batchSize": 50,
-      "bodyMaxSize": "1MB",
+      "storedBodyMaxLength": 1000000,
       "timeout": 30000,
       "healthCheckChannels": [],
       "inbox": {
         "enabled": true,
+        "delivery": "auto",
+        "maxAttempts": 5,
         "retention": "30d"
       },
       "webhooks": {

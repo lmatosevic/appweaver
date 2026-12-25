@@ -531,7 +531,7 @@ describe('MessagingInbox', () => {
     test('stores the messages of a request and hands them out', async () => {
       use({
         MESSAGING_CHANNELS: {
-          memory: { afterReceive: 'seen', secret: 'hook-secret' }
+          memory: { afterReceive: 'seen', webhookSecret: 'hook-secret' }
         }
       });
       listen({ filter: { kind: 'sms' } }, (message) => {
@@ -576,7 +576,7 @@ describe('MessagingInbox', () => {
     });
 
     test('stores nothing without a listener, and refuses a request that is not of the provider', async () => {
-      use({ MESSAGING_CHANNELS: { memory: { secret: 'hook-secret' } } });
+      use({ MESSAGING_CHANNELS: { memory: { webhookSecret: 'hook-secret' } } });
 
       await expect(
         app.inbox.receiveWebhook('memory', request({ subject: 'order' }))
@@ -683,7 +683,7 @@ describe('MessagingInbox', () => {
     });
 
     test('keeps a message as received while another listener has it pending', async () => {
-      use({ MESSAGING_MAX_ATTEMPTS: 1 });
+      use({ MESSAGING_INBOX_MAX_ATTEMPTS: 1 });
       let fail = true;
       listen({}, () => {
         if (fail) {
@@ -883,7 +883,7 @@ describe('MessagingInbox', () => {
 
   describe('replay', () => {
     test('hands the failed deliveries out again with their attempts counted from the start', async () => {
-      use({ MESSAGING_MAX_ATTEMPTS: 1 });
+      use({ MESSAGING_INBOX_MAX_ATTEMPTS: 1 });
       let fail = true;
       listen({}, (message, { attempt }) => {
         if (fail) {
@@ -918,7 +918,7 @@ describe('MessagingInbox', () => {
     });
 
     test('skips a delivery another call replayed first', async () => {
-      use({ MESSAGING_MAX_ATTEMPTS: 1 });
+      use({ MESSAGING_INBOX_MAX_ATTEMPTS: 1 });
       listen({}, () => {
         throw new Error('bug');
       });
@@ -1095,7 +1095,7 @@ describe('MessagingInbox', () => {
 
   describe('onDestroy', () => {
     test('waits for the running read and handler, the waiting messages left to the next start', async () => {
-      use({ MESSAGING_DELIVERY: 'direct' });
+      use({ MESSAGING_INBOX_DELIVERY: 'direct' });
       let finish: () => void = () => undefined;
       listen({}, async (message) => {
         await new Promise<void>((resolve) => (finish = resolve));

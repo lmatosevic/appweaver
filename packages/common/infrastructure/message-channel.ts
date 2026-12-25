@@ -105,7 +105,7 @@ export type MessageChannelConfig = {
   /** An access token used instead of the password, i.e. of OAuth2 */
   token?: string;
   /** The secret the webhooks of the provider are signed with */
-  secret?: string;
+  webhookSecret?: string;
   /** The address of the account: an email address, a phone number, the ID of a page */
   address?: string;
   /** The mailbox read, i.e. `INBOX` */
