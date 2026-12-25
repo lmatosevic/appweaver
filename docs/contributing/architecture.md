@@ -504,12 +504,11 @@ The rules the module keeps:
   from the gateway again outside of any transaction (`steps`), then applies it and marks the event as processed in one
   transaction (`apply`). A service file exports only its class besides types and constants, since `defineExports`
   defines the first constructor-like export, which is why `onPaymentEvent` lives in `payment-handlers.ts`.
-- **Events** are delivered at least once by the `payments` queue: the job processing a webhook event or delivering
-  an event holds its record by a lease (`leasedUntil`, taken with a compare-and-set and renewed while it runs,
-  `lease-util.ts` of `@appweaver/core/internal`), so an event queued twice is never processed by two jobs at once, and the
-  one of a process that stopped is free a minute later. Then the email of the event is sent
-  (`sendPaymentEmail`, following `sendAccountEmail`: the template when the engine has it, otherwise the plain text of
-  the translations).
+- **Events** are delivered at least once by the `payments` queue: the job processing a webhook event or delivering an
+  event holds its record by a lease (`leasedUntil`, taken with a compare-and-set and renewed while it runs,
+  `lease-util.ts` of `@appweaver/core/internal`), so an event queued twice is never processed by two jobs at once, and
+  the one of a process that stopped is free a minute later. Then the email of the event is sent (`sendPaymentEmail`,
+  following `sendAccountEmail`: the template when the engine has it, otherwise the plain text of the translations).
 - **Cancelling** a payment that has only a hosted checkout page (no payment at the gateway yet) closes the page
   first (`expireCheckout` of the driver), so the canceled payment cannot be paid afterwards; a page paid in the
   meantime is applied, and the cancellation fails with `PAYMENT_INVALID_STATE`.
@@ -585,22 +584,21 @@ The rules the module keeps:
   it gave for a short while, since a node may not count a transaction it just received. The remembered nonce is
   trusted only while the count of the node moves: standing still for that while, the node has lost a transaction,
   and its count is used again, which fills the gap.
-- **A record before the broadcast**: `TransactionTracker` stores a signed transaction as `pending` with its hash
-  before its driver sends it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed |
-dropped`), a transaction final by `isFinal` (the confirmations of its network on top of its block, for a reverted
-  one too). The handlers of a final transaction are an outbox on the record itself (`notifiedStatus`,
-  `notifyAttempts`), dispatched by `BlockchainTracking` (a job of the queue, or at once) and redelivered by the
-  monitor job, so they run at least once, and never in two workers at once: the one running them holds the record
-  by its lease (`leasedUntil`, see `lease-util.ts` of `@appweaver/core/internal`). A send inside a database transaction only
-  logs a warning, since the
+- **A record before the broadcast**: `TransactionTracker` stores a signed transaction as `pending` with its hash before
+  its driver sends it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed |
+  dropped`), a transaction final by `isFinal` (the confirmations of its network on top of its block, for a reverted one
+  too). The handlers of a final transaction are an outbox on the record itself (`notifiedStatus`, `notifyAttempts`),
+  dispatched by `BlockchainTracking` (a job of the queue, or at once) and redelivered by the monitor job, so they run at
+  least once, and never in two workers at once: the one running them holds the record by its lease (`leasedUntil`, see
+  `lease-util.ts` of `@appweaver/core/internal`). A send inside a database transaction only logs a warning, since the
   broadcast cannot be rolled back.
-- **Events**: `EventPoller` reads the blocks after the cursor of a listener, up to the head minus the confirmations,
-  a bounded number of ranges per run, and stores the events of a range and the new cursor in one database
-  transaction, the cursor moved with a compare-and-set so two instances never store a range twice. The stored events
-  are delivered by the `blockchain` queue (in the job itself without a `Queue`), and the ones no job finished are
-  handed out again by the poll job. The worker running a handler holds its event by a lease (`leasedUntil`), so an
-  event handed out twice runs once at a time. The mock chain lives in the process and its cursors in the database, so a cursor
-  last moved before the first block of the mock chain is moved back to the start (`chainRestarted`).
+- **Events**: `EventPoller` reads the blocks after the cursor of a listener, up to the head minus the confirmations, a
+  bounded number of ranges per run, and stores the events of a range and the new cursor in one database transaction, the
+  cursor moved with a compare-and-set so two instances never store a range twice. The stored events are delivered by the
+  `blockchain` queue (in the job itself without a `Queue`), and the ones no job finished are handed out again by the
+  poll job. The worker running a handler holds its event by a lease (`leasedUntil`), so an event handed out twice runs
+  once at a time. The mock chain lives in the process and its cursors in the database, so a cursor last moved before the
+  first block of the mock chain is moved back to the start (`chainRestarted`).
 - **The models are optional** (`blockchain.transactions.enabled`, `blockchain.events.enabled`): the `resources` of
   the manifest loads `resources/transactions.ts` and `resources/events.ts` by their flags, so a feature that is off
   gets no table, and the code reaching a table of `BlockchainStore` asks its `exists()` first.
@@ -639,17 +637,17 @@ registry loads a driver by name from `context.modules.enabled`, like the payment
 drivers. The `memory` driver is built in and refused in production, `registerMessageChannel` registers one without a
 module. The name of the channel is stored with every record.
 
-| File                    | Purpose                                                                                               |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `config.ts`, `types.ts` | The `messaging` sections (the channels are a record of objects) and the shared types                  |
-| `channel/`              | `ChannelRegistry` (the drivers, the token providers), `MemoryMessageChannel` and its `memoryMailbox`  |
-| `service/`              | `MessagingService` (the reads on demand) and `message-handlers.ts` (`onMessage`, the filters)         |
-| `inbox/`                | `MessagingInbox` (receiving, storing and handing out) and `MessagingStore` (its tables)               |
-| `resources/`            | The `InboundMessage`, `InboundMessageDelivery` and `MessageCursor` models, their policies denying all |
-| `maintenance/`          | `messagingPoll`, `messagingRedeliver` and `messagingRetention`                                        |
-| `web/`                  | The webhook routes, `GET                                                                              | POST /messaging/webhooks/:channel` |
-| `tasks/`                | `messaging-sync` and `messaging-replay`                                                               |
-| `utils/`                | The mapping of a message to its record and back, the telemetry of the module                          |
+| File                    | Purpose                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `config.ts`, `types.ts` | The `messaging` sections (the channels are a record of objects) and the shared types                       |
+| `channel/`              | `ChannelRegistry` (the drivers, the token providers), `MemoryMessageChannel` and its `memoryMailbox`         |
+| `service/`              | `MessagingService` (the reads on demand) and `message-handlers.ts` (`onMessage`, the filters)              |
+| `inbox/`                | `MessagingInbox` (receiving, storing and handing out) and `MessagingStore` (its tables)                    |
+| `resources/`            | The `InboundMessage`, `InboundMessageDelivery` and `MessageCursor` models, their policies denying all      |
+| `maintenance/`          | `messagingPoll`, `messagingRedeliver` and `messagingRetention`                                             |
+| `web/`                  | The webhook routes, `GET|POST /messaging/webhooks/:channel`                                                |
+| `tasks/`                | `messaging-sync` and `messaging-replay`                                                                    |
+| `utils/`                | The mapping of a message to its record and back, the telemetry of the module                               |
 
 - **The contract** (`MessageChannel` of `packages/common/infrastructure/message-channel.ts`): a driver declares its
   `capabilities` (`fetch`, `poll`, `watch`, `webhook`, `acknowledge`) and implements only their methods, the others
@@ -668,14 +666,14 @@ module. The name of the channel is stored with every record.
   driver. A watched channel calls a sync on every change, `messagingPoll` syncs the polled and the watched ones, and
   the webhook route hands the messages of `handleWebhook` to the same storing, answering with the response of the
   driver only once they are stored.
-- **Delivery**: a `queue` delivery is a job of the `messaging` queue (or of the queue of its listener) holding the ID
-  of the delivery alone, a `direct` one a promise chain per listener in the receiving process. Both take
-  the delivery first, by its lease (`leasedUntil`, a compare-and-set of `lease-util.ts` of `@appweaver/core/internal`, renewed
-  while the handler runs), then run the handler and mark it, so a delivery handed out twice never runs in two workers
-  at once; `messagingRedeliver` hands out the pending ones no worker holds after a minute, i.e. the ones of a process
-  that stopped or of a queue that lost its jobs, so a delivery is at-least-once and a handler idempotent. A stopping instance finishes its running handlers and leaves the waiting `direct` ones to the
-  next start. After its attempts a delivery is `failed`, which
-  `messaging-replay` resets.
+- **Delivery**: a `queue` delivery is a job of the `messaging` queue (or of the queue of its listener) holding the ID of
+  the delivery alone, a `direct` one a promise chain per listener in the receiving process. Both take the delivery
+  first, by its lease (`leasedUntil`, a compare-and-set of `lease-util.ts` of `@appweaver/core/internal`, renewed while
+  the handler runs), then run the handler and mark it, so a delivery handed out twice never runs in two workers at once;
+  `messagingRedeliver` hands out the pending ones no worker holds after a minute, i.e. the ones of a process that
+  stopped or of a queue that lost its jobs, so a delivery is at-least-once and a handler idempotent. A stopping instance
+  finishes its running handlers and leaves the waiting `direct` ones to the next start. After its attempts a delivery is
+  `failed`, which `messaging-replay` resets.
 - **Attachments** are stored as their description. Their content is read from the provider by
   `MessagingService.attachment`, so a message never carries megabytes through the queue.
 
@@ -767,8 +765,8 @@ The package exposes a `weaver-client` CLI binary. See [cli.md](./cli.md#weaver-c
 | `generators/types/`             | The type generator, see below                                        |
 | `generators/generate-client.ts` | OpenAPI → typed client class                                         |
 | `utils/hoist-util.ts`           | Hoists the schemas a document repeats inline into shared definitions |
-| `clients/http-client.ts`        | `HttpClient`: writes requests, runs middlewares, reads responses     |
-| `types/http.ts`                 | The types of requests and responses, from the generated `paths`      |
+| `clients/http-client.ts`        | `HttpClient`: writes requests, runs middlewares, reads responses       |
+| `types/http.ts`                 | The types of requests and responses, from the generated `paths`       |
 | `clients/fetch-client.ts`       | `FetchClient` base class with auth/middleware                        |
 | `clients/modules/`              | `ResourceClient`, `AuthClient`, `AccountClient`, `RealtimeClient`... |
 | `utils/realtime-util.ts`        | Reads the `x-appweaver-realtime` extension                           |
