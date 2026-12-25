@@ -25,9 +25,9 @@ export type MessagingChannel = MessageChannelConfig & {
   /** Whether the messages sent on it are stored */
   storeSent: boolean;
   /** How long its stored sent messages are kept, in milliseconds, `0` to keep them */
-  sentRetention: number;
+  sentHistoryRetention: number;
   /** The most of its stored sent messages kept, `0` for any number */
-  sentMaxMessages: number;
+  sentHistoryMaxMessages: number;
 };
 
 /** The state of a stored sent message: `retrying` after a failed attempt, while its job has another one. */

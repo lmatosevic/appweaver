@@ -382,7 +382,7 @@ events of the contract listeners (see [blockchain](./blockchain.md#health-teleme
 With `@appweaver/data`, `@appweaver/messaging` registers `messagingPoll`, reading the new messages of the polled and
 the watched channels, `messagingRedeliver`, handing the stored messages no handler finished to their listeners
 again (both every `messaging.pollingInterval`), `messagingRetention` (`1h`), deleting the processed messages
-older than their retention, and `messagingSentRetention` (`1h`), deleting the stored sent messages by the age and
+older than their retention, and `messagingSentHistoryRetention` (`1h`), deleting the stored sent messages by the age and
 the number their channel keeps (see [messaging](./messaging.md#health-telemetry-and-maintenance)).
 
 A job runs only when it applies (the audit log enabled with a retention, a model with a `purgeAfter`, ...), on a

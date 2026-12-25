@@ -53,7 +53,7 @@ describe('messaging-maintenance-jobs', () => {
         ['messagingPoll', 30000],
         ['messagingRedeliver', 30000],
         ['messagingRetention', '1h'],
-        ['messagingSentRetention', '1h']
+        ['messagingSentHistoryRetention', '1h']
       ]);
       for (const job of Object.values(jobs)) {
         expect(job.description).toMatch(/\.$/);
@@ -96,8 +96,10 @@ describe('messaging-maintenance-jobs', () => {
       await table.create({ data: { channel: 'gone', toAddress: 'a' } });
       table.rows[0].createdAt = new Date('2026-10-01T00:00:00.000Z');
 
-      expect(jobs.messagingSentRetention.applies!()).toBe(true);
-      await expect(jobs.messagingSentRetention.run(run)).resolves.toBe(1);
+      expect(jobs.messagingSentHistoryRetention.applies!()).toBe(true);
+      await expect(jobs.messagingSentHistoryRetention.run(run)).resolves.toBe(
+        1
+      );
       expect(table.rows).toEqual([]);
     });
 

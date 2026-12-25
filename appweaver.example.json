@@ -749,8 +749,8 @@
           "startFrom": "now",
           "afterReceive": "seen",
           "storeSent": false,
-          "sentRetention": "30d",
-          "sentMaxMessages": 0,
+          "sentHistoryRetention": "30d",
+          "sentHistoryMaxMessages": 0,
           "timeout": 30000,
           "options": {}
         },
@@ -764,23 +764,23 @@
         "sms": {
           "driver": "twilio",
           "address": "+15005550006",
-          "secret": "${TWILIO_WEBHOOK_AUTH_TOKEN}",
+          "webhookSecret": "${TWILIO_WEBHOOK_AUTH_TOKEN}",
           "receive": "webhook",
           "storeSent": true,
-          "sentRetention": "90d"
+          "sentHistoryRetention": "90d"
         }
       },
       "receiveEnabled": true,
-      "delivery": "auto",
-      "maxAttempts": 5,
       "queueConcurrency": 4,
       "pollingInterval": "1m",
       "batchSize": 50,
-      "bodyMaxSize": "1MB",
+      "storedBodyMaxLength": 1000000,
       "timeout": 30000,
       "healthCheckChannels": [],
       "inbox": {
         "enabled": true,
+        "delivery": "auto",
+        "maxAttempts": 5,
         "retention": "30d"
       },
       "sentHistory": {

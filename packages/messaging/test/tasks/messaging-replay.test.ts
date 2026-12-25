@@ -20,7 +20,7 @@ describe('messaging-replay', () => {
     log = jest.spyOn(console, 'log').mockImplementation();
     app = useMessaging({
       MESSAGING_CHANNELS: { memory: { startFrom: 'beginning' } },
-      MESSAGING_MAX_ATTEMPTS: 1
+      MESSAGING_INBOX_MAX_ATTEMPTS: 1
     });
     handler = jest
       .fn()

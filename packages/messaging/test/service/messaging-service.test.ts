@@ -109,7 +109,7 @@ describe('MessagingService', () => {
           inbox: { driver: 'stub', receive: 'watch', afterReceive: 'archive' },
           sms: { driver: 'unknown' }
         },
-        MESSAGING_DELIVERY: 'queue'
+        MESSAGING_INBOX_DELIVERY: 'queue'
       });
       onMessage({ name: 'orders', channel: ['inbox', 'gone'] }, jest.fn());
       onMessage({ name: 'codes', channel: 'sms' }, jest.fn());
@@ -129,7 +129,7 @@ describe('MessagingService', () => {
     });
 
     test('accepts the listeners of the queue with a queue', async () => {
-      use({ MESSAGING_DELIVERY: 'queue' }, { queue: true });
+      use({ MESSAGING_INBOX_DELIVERY: 'queue' }, { queue: true });
       onMessage({ name: 'orders' }, jest.fn());
 
       expect(await errors()).toEqual([]);
@@ -368,7 +368,7 @@ describe('MessagingService', () => {
 
   describe('idle', () => {
     test('waits for the handlers of the direct listeners', async () => {
-      use({ MESSAGING_DELIVERY: 'direct' });
+      use({ MESSAGING_INBOX_DELIVERY: 'direct' });
       const handled: string[] = [];
       onMessage({ name: 'all' }, async (message) => {
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -393,7 +393,7 @@ describe('MessagingService', () => {
     test('hands the failed messages out again', async () => {
       use({
         MESSAGING_CHANNELS: { memory: { startFrom: 'beginning' } },
-        MESSAGING_MAX_ATTEMPTS: 1
+        MESSAGING_INBOX_MAX_ATTEMPTS: 1
       });
       const handler = jest.fn().mockRejectedValueOnce(new Error('bug'));
       onMessage({ name: 'all' }, handler);

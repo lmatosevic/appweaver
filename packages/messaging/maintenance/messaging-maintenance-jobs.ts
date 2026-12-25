@@ -45,7 +45,7 @@ export function defineMessagingMaintenanceJobs(): void {
   });
 
   defineMaintenanceJob({
-    name: 'messagingSentRetention',
+    name: 'messagingSentHistoryRetention',
     description:
       'Deletes the stored sent messages older than their retention, and the oldest ones over the number kept of a channel.',
     schedule: '1h',

@@ -5,7 +5,7 @@ export const text = (maxLength: number) =>
 /** The name of the channel of a record, a key of `messaging.channels`. */
 export const channel = { type: 'string', maxLength: 64 } as const;
 
-/** A body of a message, in the text type of the database: it is cut to `messaging.bodyMaxSize` when stored. */
+/** A body of a message, in the text type of the database: it is cut to `messaging.storedBodyMaxLength` when stored. */
 export const body = {
   type: 'string',
   required: false,

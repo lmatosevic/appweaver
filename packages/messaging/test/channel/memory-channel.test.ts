@@ -261,7 +261,9 @@ describe('memory-channel', () => {
       });
 
       test('checks the secret of a channel that has one', async () => {
-        channel = new MemoryMessageChannel(config({ secret: 'hook-secret' }));
+        channel = new MemoryMessageChannel(
+          config({ webhookSecret: 'hook-secret' })
+        );
 
         for (const headers of [
           {},

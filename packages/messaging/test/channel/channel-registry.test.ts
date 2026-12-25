@@ -116,8 +116,8 @@ describe('channel registry', () => {
         startFrom: 'now',
         afterReceive: 'none',
         storeSent: false,
-        sentRetention: 30 * 24 * 60 * 60_000,
-        sentMaxMessages: 0
+        sentHistoryRetention: 30 * 24 * 60 * 60_000,
+        sentHistoryMaxMessages: 0
       });
     });
 
@@ -133,7 +133,7 @@ describe('channel registry', () => {
           username: 'me@example.com',
           password: 'secret',
           token: 'token',
-          secret: 'hook',
+          webhookSecret: 'hook',
           address: 'me@example.com',
           mailbox: 'Orders',
           receive: 'poll',
@@ -141,8 +141,8 @@ describe('channel registry', () => {
           afterReceive: 'seen',
           timeout: 1000,
           storeSent: true,
-          sentRetention: '7d',
-          sentMaxMessages: 100,
+          sentHistoryRetention: '7d',
+          sentHistoryMaxMessages: 100,
           options: { tlsRejectUnauthorized: false }
         }
       };
@@ -156,7 +156,7 @@ describe('channel registry', () => {
         username: 'me@example.com',
         password: 'secret',
         token: 'token',
-        secret: 'hook',
+        webhookSecret: 'hook',
         address: 'me@example.com',
         mailbox: 'Orders',
         receive: 'poll',
@@ -164,8 +164,8 @@ describe('channel registry', () => {
         afterReceive: 'seen',
         timeout: 1000,
         storeSent: true,
-        sentRetention: 7 * 24 * 60 * 60_000,
-        sentMaxMessages: 100,
+        sentHistoryRetention: 7 * 24 * 60 * 60_000,
+        sentHistoryMaxMessages: 100,
         options: { tlsRejectUnauthorized: false },
         webhookUrl: 'https://hooks.example.com/messaging/webhooks/inbox'
       });

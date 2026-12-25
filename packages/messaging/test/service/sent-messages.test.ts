@@ -193,7 +193,7 @@ describe('sent-messages', () => {
 
     describe('sent', () => {
       test('stores the sender of the message, its bodies cut and its files without their content', async () => {
-        configOverrides.MESSAGING_BODY_MAX_SIZE = 5;
+        configOverrides.MESSAGING_STORED_BODY_MAX_LENGTH = 5;
 
         await sender.send({
           ...message,
@@ -418,8 +418,12 @@ describe('sent-messages', () => {
 
       test('follows the retention of a channel, and keeps the messages of one set to 0', async () => {
         configOverrides.MESSAGING_CHANNELS = {
-          stored: { driver: 'memory', storeSent: true, sentRetention: '7d' },
-          plain: { driver: 'memory', sentRetention: 0 }
+          stored: {
+            driver: 'memory',
+            storeSent: true,
+            sentHistoryRetention: '7d'
+          },
+          plain: { driver: 'memory', sentHistoryRetention: 0 }
         };
         await add('stored', 8);
         const kept = [await add('stored', 6), await add('plain', 400)];
@@ -433,7 +437,11 @@ describe('sent-messages', () => {
         configOverrides.MESSAGING_SENT_HISTORY_RETENTION = 0;
         configOverrides.MESSAGING_SENT_HISTORY_MAX_MESSAGES = 3;
         configOverrides.MESSAGING_CHANNELS = {
-          stored: { driver: 'memory', storeSent: true, sentMaxMessages: 2 },
+          stored: {
+            driver: 'memory',
+            storeSent: true,
+            sentHistoryMaxMessages: 2
+          },
           plain: { driver: 'memory' }
         };
         const stored = [];

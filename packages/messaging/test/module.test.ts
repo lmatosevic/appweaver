@@ -80,7 +80,7 @@ describe('module', () => {
       'messagingPoll',
       'messagingRedeliver',
       'messagingRetention',
-      'messagingSentRetention'
+      'messagingSentHistoryRetention'
     ]);
   });
 

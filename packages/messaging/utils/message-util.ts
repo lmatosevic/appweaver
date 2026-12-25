@@ -4,7 +4,7 @@ import {
   MessageAcknowledgement,
   OutboundMessage
 } from '@appweaver/common';
-import { messagingConfig } from '../config';
+import { messagingConfig, messagingInboxConfig } from '../config';
 import type { MessageListener } from '../service/message-handlers';
 import {
   InboundMessageRecord,
@@ -14,7 +14,7 @@ import {
 } from '../types';
 
 /**
- * Returns how the handler of a listener runs: its `delivery`, otherwise `messaging.delivery`, `auto` being the queue
+ * Returns how the handler of a listener runs: its `delivery`, otherwise `messaging.inbox.delivery`, `auto` being the queue
  * when the application has one.
  *
  * @param {MessageListener} listener - The listener.
@@ -25,7 +25,7 @@ export function deliveryMode(
   listener: Pick<MessageListener, 'delivery'>,
   hasQueue: boolean
 ): 'queue' | 'direct' {
-  const mode = listener.delivery ?? messagingConfig.DELIVERY;
+  const mode = listener.delivery ?? messagingInboxConfig.DELIVERY;
   return mode === 'auto' ? (hasQueue ? 'queue' : 'direct') : mode;
 }
 
@@ -46,7 +46,7 @@ export function afterReceive(
 
 /** A body cut to the characters stored with a message. */
 function cut(value: string | undefined): string | undefined {
-  return value?.slice(0, messagingConfig.BODY_MAX_SIZE);
+  return value?.slice(0, messagingConfig.STORED_BODY_MAX_LENGTH);
 }
 
 /** A value without the NUL character, which PostgreSQL refuses in a text and in JSON. */
@@ -66,7 +66,7 @@ function clean<T>(value: T): T {
 }
 
 /**
- * The record a received message is stored as: its bodies cut to `messaging.bodyMaxSize` and its other texts to their
+ * The record a received message is stored as: its bodies cut to `messaging.storedBodyMaxLength` and its other texts to their
  * columns, since a message that cannot be stored would keep its channel from every message after it.
  */
 export function toRecord(
@@ -93,7 +93,7 @@ export function toRecord(
 
 /**
  * The record a sent message is stored as, without the outcome of its attempt: its bodies cut to
- * `messaging.bodyMaxSize`, its files without their content.
+ * `messaging.storedBodyMaxLength`, its files without their content.
  */
 export function toSentRecord(
   channel: Pick<MessagingChannel, 'name' | 'address'>,

@@ -57,7 +57,7 @@ it was used.
 | `host`, `port`, `secure` | TLS on `993`            | The server of the account (`imap`)                                                                                                          |
 | `username`, `password`   | -                       | The account. For `twilio` the account SID and the auth token, `sms.twilio.*` by default                                                     |
 | `token`                  | -                       | An access token instead of the password, where the provider asks for OAuth2                                                                 |
-| `secret`                 | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token)                                      |
+| `webhookSecret`          | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token)                                      |
 | `address`                | -                       | The address or number the channel receives on and sends from, i.e. one Twilio number of an account with several, or `whatsapp:+14155238886` |
 | `mailbox`                | `INBOX`                 | The mailbox (folder) read (`imap`)                                                                                                          |
 | `receive`                | `auto`                  | How new messages arrive: `watch`, `poll`, `webhook`, `none`, or `auto` for the fastest way of the driver                                    |
@@ -129,9 +129,9 @@ onMessage(
 | `name`                 | Required and unique. Stored with every delivery, so it is not renamed while deliveries are pending   |
 | `channel`              | A channel or a list of them, every channel without it                                                |
 | `filter`               | The rules below, every given rule having to match                                                    |
-| `delivery`             | `queue`, `direct` or `auto` (default `messaging.delivery`)                                           |
+| `delivery`             | `queue`, `direct` or `auto` (default `messaging.inbox.delivery`)                                           |
 | `queue`, `concurrency` | A queue of its own instead of the shared `messaging` queue, and the jobs of it a worker runs at once |
-| `attempts`             | The attempts before the delivery is failed (default `messaging.maxAttempts`, `5`)                    |
+| `attempts`             | The attempts before the delivery is failed (default `messaging.inbox.maxAttempts`, `5`)                    |
 
 | Filter rule         | Matches                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -153,9 +153,9 @@ Each rule takes one value or a list (any of them matching).
 - **direct**: the handler runs in the process that received the message, one message of a listener at a time, right
   after the message is stored. For a few messages and a quick handler, and for an application without a queue.
 
-Either way the message is stored first, and a delivery is retried until its handler returns: a failing or
-interrupted one is handed out again by the `messagingRedeliver` job, and after its `attempts` the delivery is marked
-as `failed` (logged as an error). **A handler is idempotent**: it may run more than once for a message, i.e. after a process
+Either way the message is stored first, and a delivery is retried until its handler returns: a failing or interrupted
+one is handed out again by the `messagingRedeliver` job, and after its `attempts` the delivery is marked as `failed`
+(logged as an error). **A handler is idempotent**: it may run more than once for a message, i.e. after a process
 stopped in the middle of it, so write by a unique key (`message.providerMessageId`, or `message.id`, the ID of the
 stored record). It never runs twice at the same time: the worker running it holds the delivery, however long the
 handler takes, and the delivery of a process that stopped is handed out again a minute later.
@@ -203,8 +203,8 @@ type ReceivedMessage = {
 };
 ```
 
-The bodies are stored up to `messaging.bodyMaxSize` (`1MB`) each. The files are stored as their description only;
-their content is read from the provider when asked for:
+The bodies are stored up to `messaging.storedBodyMaxLength` (`1000000` characters) each. The files are stored as their
+description only; their content is read from the provider when asked for:
 
 ```ts
 const file = await inject(MessagingService).attachment(
@@ -398,7 +398,7 @@ model its table, and a channel with `storeSent` then keeps a record of every mes
   "messaging": {
     "channels": {
       "email": { "storeSent": true },
-      "sms": { "storeSent": true, "sentRetention": "7d", "sentMaxMessages": 10000 },
+      "sms": { "storeSent": true, "sentHistoryRetention": "7d", "sentHistoryMaxMessages": 10000 },
       "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886", "storeSent": true }
     },
     "sentHistory": { "enabled": true, "retention": "30d", "maxMessages": 0 }
@@ -406,14 +406,14 @@ model its table, and a channel with `storeSent` then keeps a record of every mes
 }
 ```
 
-With `@appweaver/data` and `messaging.sentHistory.enabled` (default `false`) the module adds the `SentMessage` model, so run
-`npx weaver generate` and a migration after turning it on. A channel with `storeSent` while it is off fails the
+With `@appweaver/data` and `messaging.sentHistory.enabled` (default `false`) the module adds the `SentMessage` model,
+so run `npx weaver generate` and a migration after turning it on. A channel with `storeSent` while it is off fails the
 startup with `CONFIGURATION_INVALID`.
 
 | Column                                                          | Holds                                                                                                 |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `channel`, `toAddress`, `fromAddress`                           | The channel, the recipient, and the sender the message named or the `address` of the channel, if any |
-| `subject`, `bodyText`, `bodyHtml`                               | The content as it was sent, a template rendered, the bodies cut to `messaging.bodyMaxSize`            |
+| `subject`, `bodyText`, `bodyHtml`                               | The content as it was sent, a template rendered, the bodies cut to `messaging.storedBodyMaxLength`            |
 | `media`, `providerOptions`                                      | The files without their content (`url`, `filename`, `contentType`, `size`), the options               |
 | `status`, `attempts`, `lastError`                               | `sent`, `failed`, or `retrying` between two attempts; the attempts so far; the last error             |
 | `providerMessageId`, `providerStatus`, `providerData`, `sentAt` | What the provider answered, where its driver tells (Twilio does, the `email` and `sms` channels not)  |
@@ -434,10 +434,11 @@ startup with `CONFIGURATION_INVALID`.
   await messaging.send({ channel: 'sms', to: phone, text: `Code: ${code}`, store: false });
   ```
 
-- **Retention**: the `messagingSentRetention` job (`1h`) deletes the messages older than `messaging.sentHistory.retention`
-  (`30d`, `0` keeps them) and, of every channel, the oldest ones over `messaging.sentHistory.maxMessages` (`0`: any
-  number). A channel overrides both with `sentRetention` and `sentMaxMessages`. The messages of a channel removed
-  from the config follow `messaging.sentHistory.retention` only.
+- **Retention**: the `messagingSentHistoryRetention` job (`1h`) deletes the messages older than
+  `messaging.sentHistory.retention` (`30d`, `0` keeps them) and, of every channel, the oldest ones over
+  `messaging.sentHistory.maxMessages` (`0`: any number). A channel overrides both with `sentHistoryRetention` and
+  `sentHistoryMaxMessages`. The messages of a channel removed from the config follow
+  `messaging.sentHistory.retention` only.
 - A record left `retrying` belongs to a job its queue lost, i.e. the `memory` queue of a process that stopped.
 - Only what `MessagingService` sends is stored, not the emails of `EmailService` or the texts of `SmsService`.
 
@@ -592,7 +593,7 @@ export class MessengerChannel extends MessageChannel {
       !validSignature(
         request.body,
         request.headers['x-hub-signature-256'],
-        this.config.secret
+        this.config.webhookSecret
       )
     ) {
       throw new MessagingError(
@@ -670,9 +671,9 @@ test('stores the shipment of an order email', async () => {
 
 A listener without a `channel` listens on the `memory` channel too, and a memory channel is read from its beginning.
 `sync` returns once the messages are stored and handed out, and `idle` once the `direct` handlers ran: a `queue`
-listener runs when its job does, so set `messaging.delivery: 'direct'` in the `test` environment (or
-`delivery: 'direct'` on the listener) to wait for it. `memoryMailbox('name')` is the mailbox of another channel with `driver: 'memory'`,
-`mailbox.reset()` empties one, and `mailbox.failure = new Error(...)` fails the next call of its driver.
+listener runs when its job does, so set `messaging.inbox.delivery: 'direct'` in the `test` environment (or `delivery:
+'direct'` on the listener) to wait for it. `memoryMailbox('name')` is the mailbox of another channel with `driver:
+'memory'`, `mailbox.reset()` empties one, and `mailbox.failure = new Error(...)` fails the next call of its driver.
 
 A sent message of the `memory` channel goes nowhere and is kept, so a test checks what the application sent:
 
@@ -719,6 +720,6 @@ listener without the stored inbox fails the startup with `CONFIGURATION_INVALID`
   `appweaver.messaging.messages`, `.deliveries`, `.sent` and `.call.duration` metrics, see
   [telemetry](./telemetry.md).
 - **Maintenance jobs**: `messagingPoll` and `messagingRedeliver` (every `messaging.pollingInterval`),
-  `messagingRetention` and `messagingSentRetention` (`1h`).
+  `messagingRetention` and `messagingSentHistoryRetention` (`1h`).
 - **Audit**: the webhook routes are not recorded in the audit log.
 - **Logger**: `messaging`.

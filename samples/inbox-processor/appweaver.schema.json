@@ -1157,7 +1157,7 @@
                       "type": "string",
                       "secret": true
                     },
-                    "secret": {
+                    "webhookSecret": {
                       "type": "string",
                       "secret": true
                     },
@@ -1189,7 +1189,7 @@
                     "storeSent": {
                       "type": "boolean"
                     },
-                    "sentRetention": {
+                    "sentHistoryRetention": {
                       "anyOf": [
                         {
                           "type": "integer",
@@ -1202,7 +1202,7 @@
                       ],
                       "unit": "duration"
                     },
-                    "sentMaxMessages": {
+                    "sentHistoryMaxMessages": {
                       "type": "integer",
                       "minimum": 0
                     },
@@ -1234,19 +1234,6 @@
               "type": "boolean",
               "default": true
             },
-            "delivery": {
-              "enum": [
-                "auto",
-                "queue",
-                "direct"
-              ],
-              "default": "auto"
-            },
-            "maxAttempts": {
-              "type": "integer",
-              "default": 5,
-              "minimum": 1
-            },
             "queueConcurrency": {
               "type": "integer",
               "default": 4,
@@ -1272,20 +1259,10 @@
               "default": 50,
               "minimum": 1
             },
-            "bodyMaxSize": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                {
-                  "type": "string",
-                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
-                }
-              ],
-              "unit": "size",
-              "unitMinimum": 1,
-              "default": "1MB"
+            "storedBodyMaxLength": {
+              "type": "integer",
+              "default": 1000000,
+              "minimum": 1
             },
             "timeout": {
               "anyOf": [
@@ -1314,6 +1291,19 @@
                 "enabled": {
                   "type": "boolean",
                   "default": true
+                },
+                "delivery": {
+                  "enum": [
+                    "auto",
+                    "queue",
+                    "direct"
+                  ],
+                  "default": "auto"
+                },
+                "maxAttempts": {
+                  "type": "integer",
+                  "default": 5,
+                  "minimum": 1
                 },
                 "retention": {
                   "anyOf": [

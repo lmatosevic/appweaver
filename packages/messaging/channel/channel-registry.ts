@@ -191,7 +191,7 @@ export class ChannelRegistry {
       username: config.username,
       password: config.password,
       token: config.token,
-      secret: config.secret,
+      webhookSecret: config.webhookSecret,
       address: config.address,
       mailbox: config.mailbox,
       webhookUrl: webhookUrl(name),
@@ -201,10 +201,10 @@ export class ChannelRegistry {
         config.startFrom ?? (driver === MEMORY_CHANNEL ? 'beginning' : 'now'),
       afterReceive: config.afterReceive ?? 'none',
       storeSent: config.storeSent ?? false,
-      sentRetention:
-        config.sentRetention ?? messagingSentHistoryConfig.RETENTION,
-      sentMaxMessages:
-        config.sentMaxMessages ?? messagingSentHistoryConfig.MAX_MESSAGES
+      sentHistoryRetention:
+        config.sentHistoryRetention ?? messagingSentHistoryConfig.RETENTION,
+      sentHistoryMaxMessages:
+        config.sentHistoryMaxMessages ?? messagingSentHistoryConfig.MAX_MESSAGES
     };
   }
 

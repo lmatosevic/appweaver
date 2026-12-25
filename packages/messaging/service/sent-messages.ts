@@ -112,8 +112,8 @@ export class SentMessages {
   }
 
   /**
-   * Deletes the stored messages past the retention of their channel (`sentRetention`, `messaging.sentHistory.retention`),
-   * and the oldest ones over the number it keeps (`sentMaxMessages`, `messaging.sentHistory.maxMessages`). The messages of
+   * Deletes the stored messages past the retention of their channel (`sentHistoryRetention`, `messaging.sentHistory.retention`),
+   * and the oldest ones over the number it keeps (`sentHistoryMaxMessages`, `messaging.sentHistory.maxMessages`). The messages of
    * a channel that is no longer configured are deleted by the retention of the config only.
    *
    * @param {Date} now - The current time.
@@ -130,21 +130,22 @@ export class SentMessages {
     });
     let deleted = 0;
     for (const name of names) {
-      const { sentRetention, sentMaxMessages } = registry.channel(name);
-      if (sentRetention > 0) {
+      const { sentHistoryRetention, sentHistoryMaxMessages } =
+        registry.channel(name);
+      if (sentHistoryRetention > 0) {
         deleted += await this._table.deleteWhere({
           channel: name,
-          createdAt: before(sentRetention)
+          createdAt: before(sentHistoryRetention)
         });
       }
-      if (sentMaxMessages > 0) {
+      if (sentHistoryMaxMessages > 0) {
         // The newest message over the limit, deleted with every older one
         const [oldest] = await this._table.list(
           { channel: name },
           {
             select: { createdAt: true },
             orderBy: { createdAt: 'desc' },
-            skip: sentMaxMessages,
+            skip: sentHistoryMaxMessages,
             take: 1
           }
         );

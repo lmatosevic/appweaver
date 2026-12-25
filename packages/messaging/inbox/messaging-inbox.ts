@@ -314,7 +314,7 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     } catch (e) {
       const failed =
         !record ||
-        attempts >= (listener.attempts ?? messagingConfig.MAX_ATTEMPTS);
+        attempts >= (listener.attempts ?? messagingInboxConfig.MAX_ATTEMPTS);
       await this._store.deliveries.updateWhere(held, {
         attempts,
         lastError: errorText(e),
@@ -723,7 +723,7 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
         await this._queue
           .get<MessagingJob, void>(listener.queue ?? MESSAGING_QUEUE)
           .sendJob({ deliveryId: id }, name, {
-            attempts: listener.attempts ?? messagingConfig.MAX_ATTEMPTS,
+            attempts: listener.attempts ?? messagingInboxConfig.MAX_ATTEMPTS,
             backoff: { type: 'exponential', delay: 2000 }
           });
       } catch (e) {

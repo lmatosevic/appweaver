@@ -36,7 +36,7 @@
         },
         "sms": {
           "storeSent": true,
-          "sentRetention": "30d"
+          "sentHistoryRetention": "30d"
         }
       },
       "inbox": {
