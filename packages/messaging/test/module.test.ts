@@ -6,6 +6,7 @@ import * as sections from '../config';
 import {
   messagingConfig,
   messagingInboxConfig,
+  messagingSentConfig,
   messagingWebhooksConfig
 } from '../config';
 import * as api from '../index';
@@ -32,6 +33,7 @@ describe('module', () => {
     expect(manifest.config).toEqual([
       messagingConfig,
       messagingInboxConfig,
+      messagingSentConfig,
       messagingWebhooksConfig
     ]);
     expect(new Set(manifest.config)).toEqual(new Set(all));
@@ -74,10 +76,15 @@ describe('module', () => {
       maintenanceJobs()
         .map((job) => job.name)
         .sort()
-    ).toEqual(['messagingPoll', 'messagingRedeliver', 'messagingRetention']);
+    ).toEqual([
+      'messagingPoll',
+      'messagingRedeliver',
+      'messagingRetention',
+      'messagingSentRetention'
+    ]);
   });
 
-  test('loads the models of the inbox, unless it is off', async () => {
+  test('loads the models of the inbox and of the sent messages, unless they are off', async () => {
     const resources = async () =>
       Object.keys((await manifest.resources!()) as object).sort();
 
@@ -90,10 +97,20 @@ describe('module', () => {
       'inboundMessageService',
       'messageCursor',
       'messageCursorPolicy',
-      'messageCursorService'
+      'messageCursorService',
+      'sentMessage',
+      'sentMessagePolicy',
+      'sentMessageService'
     ]);
 
     configOverrides.MESSAGING_INBOX_ENABLED = false;
+    expect(await resources()).toEqual([
+      'sentMessage',
+      'sentMessagePolicy',
+      'sentMessageService'
+    ]);
+
+    configOverrides.MESSAGING_SENT_ENABLED = false;
     expect(await resources()).toEqual([]);
   });
 
@@ -130,6 +147,7 @@ describe('module', () => {
       'messageChannelToken',
       'messagingConfig',
       'messagingInboxConfig',
+      'messagingSentConfig',
       'messagingWebhooksConfig',
       'onMessage',
       'registerMessageChannel',

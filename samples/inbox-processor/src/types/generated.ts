@@ -833,6 +833,7 @@ export type InboundMessageDelivery = {
   status: 'pending' | 'processed' | 'failed';
   attempts: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -846,6 +847,7 @@ export type InboundMessageDeliverySingle = {
   status: 'pending' | 'processed' | 'failed';
   attempts: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -859,6 +861,7 @@ export type InboundMessageDeliveryMultiple = {
   status: 'pending' | 'processed' | 'failed';
   attempts: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
   updatedAt: Date;
   createdAt: Date;
@@ -871,6 +874,7 @@ export type InboundMessageDeliveryCreate = {
   status?: 'pending' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -881,6 +885,7 @@ export type InboundMessageDeliveryUpdate = {
   status?: 'pending' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -891,6 +896,7 @@ export type InboundMessageDeliveryReplace = {
   status?: 'pending' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -901,6 +907,7 @@ export type InboundMessageDeliveryRelationCreate = {
   status?: 'pending' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 
@@ -912,6 +919,7 @@ export type InboundMessageDeliveryRelationUpdate = {
   status?: 'pending' | 'processed' | 'failed';
   attempts?: number;
   lastError?: string | null;
+  leasedUntil?: Date | null;
   processedAt?: Date | null;
 };
 

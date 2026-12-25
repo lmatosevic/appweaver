@@ -114,7 +114,10 @@ describe('channel registry', () => {
         webhookUrl: 'https://app.example.com/messaging/webhooks/my%20inbox',
         receive: 'auto',
         startFrom: 'now',
-        afterReceive: 'none'
+        afterReceive: 'none',
+        storeSent: false,
+        sentRetention: 30 * 24 * 60 * 60_000,
+        sentMaxMessages: 0
       });
     });
 
@@ -137,6 +140,9 @@ describe('channel registry', () => {
           startFrom: 'unseen',
           afterReceive: 'seen',
           timeout: 1000,
+          storeSent: true,
+          sentRetention: '7d',
+          sentMaxMessages: 100,
           options: { tlsRejectUnauthorized: false }
         }
       };
@@ -157,6 +163,9 @@ describe('channel registry', () => {
         startFrom: 'unseen',
         afterReceive: 'seen',
         timeout: 1000,
+        storeSent: true,
+        sentRetention: 7 * 24 * 60 * 60_000,
+        sentMaxMessages: 100,
         options: { tlsRejectUnauthorized: false },
         webhookUrl: 'https://hooks.example.com/messaging/webhooks/inbox'
       });

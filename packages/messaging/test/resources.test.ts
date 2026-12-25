@@ -40,17 +40,34 @@ describe('resources', () => {
   const modelSchema = (name: string) =>
     new RegExp(`model ${name} \\{[^}]*\\}`).exec(schema)![0];
 
-  test('declares the models of the inbox', () => {
+  test('declares the models of the inbox and of the sent messages', () => {
     expect([...context.resource.models.keys()].sort()).toEqual([
       'InboundMessage',
       'InboundMessageDelivery',
-      'MessageCursor'
+      'MessageCursor',
+      'SentMessage'
     ]);
     expect([...context.resource.services.keys()].sort()).toEqual([
       'InboundMessage',
       'InboundMessageDelivery',
-      'MessageCursor'
+      'MessageCursor',
+      'SentMessage'
     ]);
+  });
+
+  test('stores a sent message with its state and what its provider answered', () => {
+    const message = modelSchema('SentMessage');
+
+    expect(message).toMatch(/id\s+String\s+@id/);
+    expect(message).toMatch(/toAddress\s+String\s/);
+    expect(message).toMatch(/fromAddress\s+String\?/);
+    expect(message).toMatch(/status\s+SentMessageStatus\s+@default\(queued\)/);
+    expect(message).toMatch(/attempts\s+Int\s+@default\(0\)/);
+    expect(message).toMatch(/providerMessageId\s+String\?/);
+    expect(message).toMatch(/sentAt\s+DateTime\?/);
+    expect(message).toContain('@@index([channel, createdAt])');
+    expect(message).toContain('@@index([channel, providerMessageId])');
+    expect(message).not.toContain('createdById');
   });
 
   test('stores a message of a channel once, with its state', () => {
@@ -105,7 +122,8 @@ describe('resources', () => {
     for (const policy of [
       resources.inboundMessagePolicy,
       resources.inboundMessageDeliveryPolicy,
-      resources.messageCursorPolicy
+      resources.messageCursorPolicy,
+      resources.sentMessagePolicy
     ]) {
       for (const action of actions) {
         expect(policy.checkAccess(user, undefined, action)).toBe(false);
@@ -114,7 +132,8 @@ describe('resources', () => {
     expect([...context.resource.policies.keys()].sort()).toEqual([
       'InboundMessage',
       'InboundMessageDelivery',
-      'MessageCursor'
+      'MessageCursor',
+      'SentMessage'
     ]);
   });
 

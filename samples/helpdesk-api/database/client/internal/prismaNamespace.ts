@@ -414,6 +414,7 @@ export const ModelName = {
   Permission: 'Permission',
   Seeder: 'Seeder',
   File: 'File',
+  SentMessage: 'SentMessage',
   TeamSeries: 'TeamSeries'
 } as const
 
@@ -430,7 +431,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "cannedResponse" | "customer" | "slaPolicy" | "tag" | "team" | "ticketMessage" | "ticket" | "user" | "apiKey" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "trustedDevice" | "role" | "permission" | "seeder" | "file" | "teamSeries"
+    modelProps: "cannedResponse" | "customer" | "slaPolicy" | "tag" | "team" | "ticketMessage" | "ticket" | "user" | "apiKey" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "trustedDevice" | "role" | "permission" | "seeder" | "file" | "sentMessage" | "teamSeries"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1556,6 +1557,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SentMessage: {
+      payload: Prisma.$SentMessagePayload<ExtArgs>
+      fields: Prisma.SentMessageFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SentMessageFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SentMessageFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+        }
+        findFirst: {
+          args: Prisma.SentMessageFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SentMessageFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+        }
+        findMany: {
+          args: Prisma.SentMessageFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>[]
+        }
+        create: {
+          args: Prisma.SentMessageCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+        }
+        createMany: {
+          args: Prisma.SentMessageCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.SentMessageDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+        }
+        update: {
+          args: Prisma.SentMessageUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+        }
+        deleteMany: {
+          args: Prisma.SentMessageDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SentMessageUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.SentMessageUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+        }
+        aggregate: {
+          args: Prisma.SentMessageAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSentMessage>
+        }
+        groupBy: {
+          args: Prisma.SentMessageGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SentMessageGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SentMessageCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SentMessageCountAggregateOutputType> | number
+        }
+      }
+    }
     TeamSeries: {
       payload: Prisma.$TeamSeriesPayload<ExtArgs>
       fields: Prisma.TeamSeriesFieldRefs
@@ -1920,6 +1987,30 @@ export const FileScalarFieldEnum = {
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
 
 
+export const SentMessageScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  toAddress: 'toAddress',
+  fromAddress: 'fromAddress',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml',
+  media: 'media',
+  providerOptions: 'providerOptions',
+  status: 'status',
+  attempts: 'attempts',
+  providerMessageId: 'providerMessageId',
+  providerStatus: 'providerStatus',
+  providerData: 'providerData',
+  lastError: 'lastError',
+  sentAt: 'sentAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type SentMessageScalarFieldEnum = (typeof SentMessageScalarFieldEnum)[keyof typeof SentMessageScalarFieldEnum]
+
+
 export const TeamSeriesScalarFieldEnum = {
   resourceId: 'resourceId',
   time: 'time',
@@ -1946,6 +2037,14 @@ export const JsonNullValueInput = {
 } as const
 
 export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
 
 
 export const NullsOrder = {
@@ -2120,6 +2219,22 @@ export const FileOrderByRelevanceFieldEnum = {
 export type FileOrderByRelevanceFieldEnum = (typeof FileOrderByRelevanceFieldEnum)[keyof typeof FileOrderByRelevanceFieldEnum]
 
 
+export const SentMessageOrderByRelevanceFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  toAddress: 'toAddress',
+  fromAddress: 'fromAddress',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml',
+  providerMessageId: 'providerMessageId',
+  providerStatus: 'providerStatus',
+  lastError: 'lastError'
+} as const
+
+export type SentMessageOrderByRelevanceFieldEnum = (typeof SentMessageOrderByRelevanceFieldEnum)[keyof typeof SentMessageOrderByRelevanceFieldEnum]
+
+
 
 /**
  * Field references
@@ -2207,6 +2322,13 @@ export type EnumTwoFactorMethodTypeFieldRefInput<$PrismaModel> = FieldRefInputTy
  * Reference to a field of type 'FileProcessingStatus'
  */
 export type EnumFileProcessingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FileProcessingStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'SentMessageStatus'
+ */
+export type EnumSentMessageStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SentMessageStatus'>
     
 
 
@@ -2384,6 +2506,7 @@ export type GlobalOmitConfig = {
   permission?: Prisma.PermissionOmit
   seeder?: Prisma.SeederOmit
   file?: Prisma.FileOmit
+  sentMessage?: Prisma.SentMessageOmit
   teamSeries?: Prisma.TeamSeriesOmit
 }
 

@@ -42,6 +42,7 @@ export type InboundMessageDeliveryMinAggregateOutputType = {
   status: $Enums.InboundMessageDeliveryStatus | null
   attempts: number | null
   lastError: string | null
+  leasedUntil: Date | null
   processedAt: Date | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -55,6 +56,7 @@ export type InboundMessageDeliveryMaxAggregateOutputType = {
   status: $Enums.InboundMessageDeliveryStatus | null
   attempts: number | null
   lastError: string | null
+  leasedUntil: Date | null
   processedAt: Date | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -68,6 +70,7 @@ export type InboundMessageDeliveryCountAggregateOutputType = {
   status: number
   attempts: number
   lastError: number
+  leasedUntil: number
   processedAt: number
   updatedAt: number
   createdAt: number
@@ -91,6 +94,7 @@ export type InboundMessageDeliveryMinAggregateInputType = {
   status?: true
   attempts?: true
   lastError?: true
+  leasedUntil?: true
   processedAt?: true
   updatedAt?: true
   createdAt?: true
@@ -104,6 +108,7 @@ export type InboundMessageDeliveryMaxAggregateInputType = {
   status?: true
   attempts?: true
   lastError?: true
+  leasedUntil?: true
   processedAt?: true
   updatedAt?: true
   createdAt?: true
@@ -117,6 +122,7 @@ export type InboundMessageDeliveryCountAggregateInputType = {
   status?: true
   attempts?: true
   lastError?: true
+  leasedUntil?: true
   processedAt?: true
   updatedAt?: true
   createdAt?: true
@@ -217,6 +223,7 @@ export type InboundMessageDeliveryGroupByOutputType = {
   status: $Enums.InboundMessageDeliveryStatus
   attempts: number
   lastError: string | null
+  leasedUntil: Date | null
   processedAt: Date | null
   updatedAt: Date
   createdAt: Date
@@ -253,6 +260,7 @@ export type InboundMessageDeliveryWhereInput = {
   status?: Prisma.EnumInboundMessageDeliveryStatusFilter<"InboundMessageDelivery"> | $Enums.InboundMessageDeliveryStatus
   attempts?: Prisma.IntFilter<"InboundMessageDelivery"> | number
   lastError?: Prisma.StringNullableFilter<"InboundMessageDelivery"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"InboundMessageDelivery"> | Date | string | null
   processedAt?: Prisma.DateTimeNullableFilter<"InboundMessageDelivery"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"InboundMessageDelivery"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"InboundMessageDelivery"> | Date | string
@@ -266,6 +274,7 @@ export type InboundMessageDeliveryOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   processedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -283,6 +292,7 @@ export type InboundMessageDeliveryWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumInboundMessageDeliveryStatusFilter<"InboundMessageDelivery"> | $Enums.InboundMessageDeliveryStatus
   attempts?: Prisma.IntFilter<"InboundMessageDelivery"> | number
   lastError?: Prisma.StringNullableFilter<"InboundMessageDelivery"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"InboundMessageDelivery"> | Date | string | null
   processedAt?: Prisma.DateTimeNullableFilter<"InboundMessageDelivery"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"InboundMessageDelivery"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"InboundMessageDelivery"> | Date | string
@@ -296,6 +306,7 @@ export type InboundMessageDeliveryOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   processedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -317,6 +328,7 @@ export type InboundMessageDeliveryScalarWhereWithAggregatesInput = {
   status?: Prisma.EnumInboundMessageDeliveryStatusWithAggregatesFilter<"InboundMessageDelivery"> | $Enums.InboundMessageDeliveryStatus
   attempts?: Prisma.IntWithAggregatesFilter<"InboundMessageDelivery"> | number
   lastError?: Prisma.StringNullableWithAggregatesFilter<"InboundMessageDelivery"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"InboundMessageDelivery"> | Date | string | null
   processedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"InboundMessageDelivery"> | Date | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"InboundMessageDelivery"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"InboundMessageDelivery"> | Date | string
@@ -330,6 +342,7 @@ export type InboundMessageDeliveryCreateInput = {
   status?: $Enums.InboundMessageDeliveryStatus
   attempts?: number
   lastError?: string | null
+  leasedUntil?: Date | string | null
   processedAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -343,6 +356,7 @@ export type InboundMessageDeliveryUncheckedCreateInput = {
   status?: $Enums.InboundMessageDeliveryStatus
   attempts?: number
   lastError?: string | null
+  leasedUntil?: Date | string | null
   processedAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -356,6 +370,7 @@ export type InboundMessageDeliveryUpdateInput = {
   status?: Prisma.EnumInboundMessageDeliveryStatusFieldUpdateOperationsInput | $Enums.InboundMessageDeliveryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -369,6 +384,7 @@ export type InboundMessageDeliveryUncheckedUpdateInput = {
   status?: Prisma.EnumInboundMessageDeliveryStatusFieldUpdateOperationsInput | $Enums.InboundMessageDeliveryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -382,6 +398,7 @@ export type InboundMessageDeliveryCreateManyInput = {
   status?: $Enums.InboundMessageDeliveryStatus
   attempts?: number
   lastError?: string | null
+  leasedUntil?: Date | string | null
   processedAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -395,6 +412,7 @@ export type InboundMessageDeliveryUpdateManyMutationInput = {
   status?: Prisma.EnumInboundMessageDeliveryStatusFieldUpdateOperationsInput | $Enums.InboundMessageDeliveryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -408,6 +426,7 @@ export type InboundMessageDeliveryUncheckedUpdateManyInput = {
   status?: Prisma.EnumInboundMessageDeliveryStatusFieldUpdateOperationsInput | $Enums.InboundMessageDeliveryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -426,6 +445,7 @@ export type InboundMessageDeliveryCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -443,6 +463,7 @@ export type InboundMessageDeliveryMaxOrderByAggregateInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -456,6 +477,7 @@ export type InboundMessageDeliveryMinOrderByAggregateInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -479,6 +501,7 @@ export type InboundMessageDeliverySelect<ExtArgs extends runtime.Types.Extension
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -492,6 +515,7 @@ export type InboundMessageDeliverySelectCreateManyAndReturn<ExtArgs extends runt
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -505,6 +529,7 @@ export type InboundMessageDeliverySelectUpdateManyAndReturn<ExtArgs extends runt
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -518,12 +543,13 @@ export type InboundMessageDeliverySelectScalar = {
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
 }
 
-export type InboundMessageDeliveryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "messageId" | "channel" | "listener" | "status" | "attempts" | "lastError" | "processedAt" | "updatedAt" | "createdAt", ExtArgs["result"]["inboundMessageDelivery"]>
+export type InboundMessageDeliveryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "messageId" | "channel" | "listener" | "status" | "attempts" | "lastError" | "leasedUntil" | "processedAt" | "updatedAt" | "createdAt", ExtArgs["result"]["inboundMessageDelivery"]>
 
 export type $InboundMessageDeliveryPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "InboundMessageDelivery"
@@ -536,6 +562,7 @@ export type $InboundMessageDeliveryPayload<ExtArgs extends runtime.Types.Extensi
     status: $Enums.InboundMessageDeliveryStatus
     attempts: number
     lastError: string | null
+    leasedUntil: Date | null
     processedAt: Date | null
     /**
      * Audit columns
@@ -972,6 +999,7 @@ export interface InboundMessageDeliveryFieldRefs {
   readonly status: Prisma.FieldRef<"InboundMessageDelivery", 'InboundMessageDeliveryStatus'>
   readonly attempts: Prisma.FieldRef<"InboundMessageDelivery", 'Int'>
   readonly lastError: Prisma.FieldRef<"InboundMessageDelivery", 'String'>
+  readonly leasedUntil: Prisma.FieldRef<"InboundMessageDelivery", 'DateTime'>
   readonly processedAt: Prisma.FieldRef<"InboundMessageDelivery", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"InboundMessageDelivery", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"InboundMessageDelivery", 'DateTime'>

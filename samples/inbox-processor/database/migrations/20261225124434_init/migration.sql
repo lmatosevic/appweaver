@@ -143,6 +143,7 @@ CREATE TABLE "InboundMessageDelivery" (
     "status" TEXT NOT NULL DEFAULT 'pending',
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "lastError" TEXT,
+    "leasedUntil" DATETIME,
     "processedAt" DATETIME,
     "updatedAt" DATETIME NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP

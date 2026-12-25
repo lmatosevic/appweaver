@@ -1542,6 +1542,175 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
+export type SentMessage = {
+  id: string;
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type SentMessageSingle = {
+  id: string;
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type SentMessageMultiple = {
+  id: string;
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type SentMessageCreate = {
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status?: 'queued' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type SentMessageUpdate = {
+  channel?: string;
+  toAddress?: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status?: 'queued' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type SentMessageReplace = {
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status?: 'queued' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type SentMessageRelationCreate = {
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status?: 'queued' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type SentMessageRelationUpdate = {
+  id: string;
+  channel?: string;
+  toAddress?: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status?: 'queued' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type SentMessageQuery = QueryFilter<SentMessage>;
+
+export type SentMessageSort = QuerySort<SentMessageMultiple>;
+
+export type SentMessageAggregate = AggregateSelect<SentMessage>;
+
+export type SentMessageResourceService = IResourceService<
+  SentMessage,
+  SentMessageMultiple,
+  SentMessageCreate,
+  SentMessageUpdate,
+  SentMessageQuery,
+  SentMessageReplace
+>;
+
 declare module '@appweaver/common' {
   interface ResourceRegistry {
     CannedResponse: {
@@ -1738,6 +1907,17 @@ declare module '@appweaver/common' {
       replace: FileReplace;
       query: FileQuery;
       service: FileResourceService;
+      relations: never;
+    };
+    SentMessage: {
+      model: SentMessage;
+      single: SentMessageSingle;
+      multiple: SentMessageMultiple;
+      create: SentMessageCreate;
+      update: SentMessageUpdate;
+      replace: SentMessageReplace;
+      query: SentMessageQuery;
+      service: SentMessageResourceService;
       relations: never;
     };
   }

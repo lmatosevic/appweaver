@@ -20,6 +20,7 @@ import {
   TemplateChannelMessage
 } from '../types';
 import { countSentMessage, traceMessagingCall } from '../utils/telemetry';
+import { SentMessages } from './sent-messages';
 
 const logger = createLogger('messaging');
 
@@ -30,12 +31,14 @@ export const MESSAGING_SEND_QUEUE = 'messaging-send';
 type SendJob = {
   channel: string;
   message: OutboundMessage;
+  /** The ID of its `SentMessage` record, on a channel storing its sent messages */
+  sentId?: string;
 };
 
 /**
  * Sends the messages on the channels whose driver has the `send` capability: through the `messaging-send` queue, so a
  * message failing for a transient reason is retried and any instance sends it, or straight to the provider without a
- * queue provider.
+ * queue provider. A message of a channel with `storeSent` is stored before it is queued, and its record follows it.
  */
 export class MessageSender {
   /** @internal */
@@ -49,18 +52,21 @@ export class MessageSender {
     : undefined;
   /** @internal */
   private readonly _templateEngine = inject(TemplateEngine, false);
+  /** @internal */
+  private readonly _sent = new SentMessages();
 
   constructor(private readonly channels: ChannelRegistry) {
     const queue = this._queue;
     queue?.addWorker((job) => this.deliver(job.data), {
       concurrency: messagingConfig.QUEUE_CONCURRENCY
     });
-    queue?.onFailed((job, error) => {
+    queue?.onFailed(async (job, error) => {
       const context = { err: error, channel: job?.data.channel };
       if (queue.willRetry(job)) {
         logger.warn(context, 'Sending a message failed, tried again');
       } else {
         logger.error(context, 'Sending a message failed');
+        await this._sent.gaveUp(job?.data.sentId);
       }
     });
   }
@@ -71,7 +77,7 @@ export class MessageSender {
   ): Promise<void> {
     const job = await this.prepare(message);
     if (this._queue) {
-      await this._queue.sendJob(job);
+      await this.queued([job], () => this._queue!.sendJob(job));
       logger.debug({ channel: job.channel }, 'Message queued');
     } else {
       await this.deliver(job);
@@ -100,7 +106,10 @@ export class MessageSender {
       return;
     }
     if (this._queue) {
-      await this._queue.sendBulkJobs(jobs.map((data) => ({ data })));
+      const queue = this._queue;
+      await this.queued(jobs, () =>
+        queue.sendBulkJobs(jobs.map((data) => ({ data })))
+      );
       logger.debug({ count: jobs.length }, 'Messages queued');
       return;
     }
@@ -122,7 +131,9 @@ export class MessageSender {
     const job = await this.prepare(message);
     const queue = this._queue;
     return queue && this._results
-      ? this._results.wait((jobId) => queue.sendJob(job, undefined, { jobId }))
+      ? this._results.wait((jobId) =>
+          this.queued([job], () => queue.sendJob(job, undefined, { jobId }))
+        )
       : this.deliver(job);
   }
 
@@ -201,7 +212,7 @@ export class MessageSender {
   private async prepare(
     message: ChannelMessage | TemplateChannelMessage
   ): Promise<SendJob> {
-    const { channel, ...content } =
+    const { channel, store, ...content } =
       'template' in message ? await this.render(message) : message;
     const driver = await this.channels.driver(channel);
     if (!driver.supports('send')) {
@@ -230,7 +241,7 @@ export class MessageSender {
     }
     // What its channel cannot carry, which a job would only fail on at every attempt
     driver.validate(content);
-    return {
+    const job: SendJob = {
       channel,
       message: {
         ...content,
@@ -246,6 +257,26 @@ export class MessageSender {
           : {})
       }
     };
+    const sentId = await this._sent.record(
+      this.channels.channel(channel),
+      job.message,
+      store
+    );
+    return sentId ? { ...job, sentId } : job;
+  }
+
+  /**
+   * Queues prepared messages, the stored ones marked as failed when the queue refuses them.
+   *
+   * @internal
+   */
+  private async queued<T>(jobs: SendJob[], send: () => Promise<T>): Promise<T> {
+    try {
+      return await send();
+    } catch (e) {
+      await Promise.all(jobs.map((job) => this._sent.gaveUp(job.sentId, e)));
+      throw e;
+    }
   }
 
   /**
@@ -266,9 +297,12 @@ export class MessageSender {
         { channel, id: result.providerMessageId, status: result.status },
         'Message sent'
       );
+      await this._sent.sent(job.sentId, result);
       return result;
     } catch (e) {
       countSentMessage(channel, 'failed');
+      // Without a queue no other attempt follows, with one its failure handler tells of the last
+      await this._sent.failed(job.sentId, e, !this._queue);
       // Also of a driver package with its own copy of the common package
       if (isAppweaverError(e) && e.module === 'messaging') {
         throw e;

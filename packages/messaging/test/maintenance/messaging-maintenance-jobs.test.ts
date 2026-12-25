@@ -1,9 +1,13 @@
 import { configOverrides, MaintenanceJob } from '@appweaver/common';
 import { define, maintenanceJobs } from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';
 import { MessagingInbox } from '../../inbox/messaging-inbox';
 import { defineMessagingMaintenanceJobs } from '../../maintenance/messaging-maintenance-jobs';
-import { clearMessagingOverrides } from '../fixtures/messaging-app';
+import {
+  clearMessagingOverrides,
+  MemoryTable
+} from '../fixtures/messaging-app';
 
 describe('messaging-maintenance-jobs', () => {
   const now = new Date('2026-12-01T00:00:00.000Z');
@@ -48,7 +52,8 @@ describe('messaging-maintenance-jobs', () => {
       ).toEqual([
         ['messagingPoll', 30000],
         ['messagingRedeliver', 30000],
-        ['messagingRetention', '1h']
+        ['messagingRetention', '1h'],
+        ['messagingSentRetention', '1h']
       ]);
       for (const job of Object.values(jobs)) {
         expect(job.description).toMatch(/\.$/);
@@ -69,8 +74,12 @@ describe('messaging-maintenance-jobs', () => {
     test('runs the jobs of the inbox', async () => {
       const inbox = useInbox();
 
-      for (const job of Object.values(jobs)) {
-        expect(job.applies!()).toBe(true);
+      for (const name of [
+        'messagingPoll',
+        'messagingRedeliver',
+        'messagingRetention'
+      ]) {
+        expect(jobs[name].applies!()).toBe(true);
       }
       await expect(jobs.messagingPoll.run(run)).resolves.toBe(3);
       await expect(jobs.messagingRedeliver.run(run)).resolves.toBe(2);
@@ -79,6 +88,17 @@ describe('messaging-maintenance-jobs', () => {
       expect(inbox.poll).toHaveBeenCalledTimes(1);
       expect(inbox.redeliver).toHaveBeenCalledWith(now, 50);
       expect(inbox.prune).toHaveBeenCalledWith(now);
+    });
+
+    test('prunes the sent messages with their table', async () => {
+      const table = new MemoryTable('SentMessage');
+      context.resource.services.set('SentMessage', { client: table } as never);
+      await table.create({ data: { channel: 'gone', toAddress: 'a' } });
+      table.rows[0].createdAt = new Date('2026-10-01T00:00:00.000Z');
+
+      expect(jobs.messagingSentRetention.applies!()).toBe(true);
+      await expect(jobs.messagingSentRetention.run(run)).resolves.toBe(1);
+      expect(table.rows).toEqual([]);
     });
 
     test('polls only in an instance receiving the messages, and prunes only with a retention', () => {

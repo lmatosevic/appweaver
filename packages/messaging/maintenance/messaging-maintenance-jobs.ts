@@ -1,15 +1,18 @@
 import { defineMaintenanceJob, inject } from '@appweaver/core';
 import { messagingConfig, messagingInboxConfig } from '../config';
 import type { MessagingInbox } from '../inbox/messaging-inbox';
+import { SentMessages } from '../service/sent-messages';
 
 const INBOX = 'MessagingInbox';
 
 /**
  * Registers the maintenance jobs of the messaging module, running with a database: reading the polled and watched
- * channels, handing out the stored messages no handler finished, and the retention of the handled ones.
+ * channels, handing out the stored messages no handler finished, and the retention of the handled and of the sent
+ * ones.
  */
 export function defineMessagingMaintenanceJobs(): void {
   const inbox = () => inject<MessagingInbox, false>(INBOX, false);
+  const sent = new SentMessages();
 
   defineMaintenanceJob({
     name: 'messagingPoll',
@@ -39,5 +42,14 @@ export function defineMessagingMaintenanceJobs(): void {
     applies: () =>
       inbox()?.enabled() === true && messagingInboxConfig.RETENTION > 0,
     run: ({ now }) => inbox()!.prune(now)
+  });
+
+  defineMaintenanceJob({
+    name: 'messagingSentRetention',
+    description:
+      'Deletes the stored sent messages older than their retention, and the oldest ones over the number kept of a channel.',
+    schedule: '1h',
+    applies: () => sent.enabled(),
+    run: ({ now }) => sent.prune(now)
   });
 }

@@ -302,6 +302,32 @@ CREATE TABLE `File` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `SentMessage` (
+    `id` CHAR(36) NOT NULL,
+    `channel` VARCHAR(64) NOT NULL,
+    `toAddress` VARCHAR(512) NOT NULL,
+    `fromAddress` VARCHAR(512) NULL,
+    `subject` VARCHAR(1000) NULL,
+    `bodyText` MEDIUMTEXT NULL,
+    `bodyHtml` MEDIUMTEXT NULL,
+    `media` JSON NULL,
+    `providerOptions` JSON NULL,
+    `status` ENUM('queued', 'sent', 'failed') NOT NULL DEFAULT 'queued',
+    `attempts` INTEGER NOT NULL DEFAULT 0,
+    `providerMessageId` VARCHAR(512) NULL,
+    `providerStatus` VARCHAR(64) NULL,
+    `providerData` JSON NULL,
+    `lastError` VARCHAR(2000) NULL,
+    `sentAt` DATETIME(3) NULL,
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `SentMessage_channel_createdAt_idx`(`channel`, `createdAt`),
+    INDEX `SentMessage_channel_providerMessageId_idx`(`channel`, `providerMessageId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `TeamSeries` (
     `resourceId` INTEGER NOT NULL,
     `time` DATETIME(3) NOT NULL,

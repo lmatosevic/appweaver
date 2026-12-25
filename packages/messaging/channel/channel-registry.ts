@@ -12,7 +12,11 @@ import {
 } from '@appweaver/common';
 import { define, inject, isDefined } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
-import { messagingConfig, messagingWebhooksConfig } from '../config';
+import {
+  messagingConfig,
+  messagingSentConfig,
+  messagingWebhooksConfig
+} from '../config';
 import { MessagingChannel } from '../types';
 
 const logger = createLogger('messaging');
@@ -195,7 +199,11 @@ export class ChannelRegistry {
       // A memory mailbox holds only what this process gave it, i.e. a test before its first read
       startFrom:
         config.startFrom ?? (driver === MEMORY_CHANNEL ? 'beginning' : 'now'),
-      afterReceive: config.afterReceive ?? 'none'
+      afterReceive: config.afterReceive ?? 'none',
+      storeSent: config.storeSent ?? false,
+      sentRetention: config.sentRetention ?? messagingSentConfig.RETENTION,
+      sentMaxMessages:
+        config.sentMaxMessages ?? messagingSentConfig.MAX_MESSAGES
     };
   }
 

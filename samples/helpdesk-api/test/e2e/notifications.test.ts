@@ -81,6 +81,33 @@ describe('Ticket notifications', () => {
         text: `Support: we received your request ${body.reference} and will reply by email.`
       })
     ]);
+
+    // Both channels store what they send (`storeSent`), with the answer of the provider
+    const stored = await eventually(
+      async () =>
+        db().sentMessage.findMany({
+          where: { toAddress: { in: [email('fay'), '+15005550001'] } },
+          orderBy: { channel: 'asc' }
+        }),
+      (messages: { status: string }[]) =>
+        messages.length === 2 &&
+        messages.every((message) => message.status === 'sent')
+    );
+    expect(stored).toEqual([
+      expect.objectContaining({
+        channel: 'email',
+        subject: `[${body.reference}] Cannot sign in`,
+        status: 'sent',
+        attempts: 1,
+        providerMessageId: expect.any(String)
+      }),
+      expect.objectContaining({
+        channel: 'sms',
+        bodyText: `Support: we received your request ${body.reference} and will reply by email.`,
+        status: 'sent',
+        sentAt: expect.any(Date)
+      })
+    ]);
   });
 
   test('sends no text message to a customer without a phone number', async () => {

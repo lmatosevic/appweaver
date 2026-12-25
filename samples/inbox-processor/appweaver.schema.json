@@ -1186,6 +1186,26 @@
                     "afterReceive": {
                       "type": "string"
                     },
+                    "storeSent": {
+                      "type": "boolean"
+                    },
+                    "sentRetention": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration"
+                    },
+                    "sentMaxMessages": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "timeout": {
                       "anyOf": [
                         {
@@ -1308,6 +1328,34 @@
                   ],
                   "unit": "duration",
                   "default": "30d"
+                }
+              }
+            },
+            "sent": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "retention": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "30d"
+                },
+                "maxMessages": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0
                 }
               }
             },

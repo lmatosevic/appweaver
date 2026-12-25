@@ -6,6 +6,7 @@ import {
   MessageChannelConfig,
   MessageSendResult,
   MessageStart,
+  OutboundMedia,
   OutboundMessage
 } from '@appweaver/common';
 
@@ -21,6 +22,41 @@ export type MessagingChannel = MessageChannelConfig & {
   startFrom: MessageStart;
   /** `none`, `seen`, `delete` or `move:<mailbox>` */
   afterReceive: string;
+  /** Whether the messages sent on it are stored */
+  storeSent: boolean;
+  /** How long its stored sent messages are kept, in milliseconds, `0` to keep them */
+  sentRetention: number;
+  /** The most of its stored sent messages kept, `0` for any number */
+  sentMaxMessages: number;
+};
+
+/** The state of a stored sent message: `queued` until its provider took it or its last attempt failed. */
+export type SentMessageStatus = 'queued' | 'sent' | 'failed';
+
+/** A record of the `SentMessage` model: a message sent on a channel storing its sent messages. */
+export type SentMessageRecord = {
+  id: string;
+  channel: string;
+  toAddress: string;
+  /** The sender the message named, otherwise the address of its channel */
+  fromAddress: string | null;
+  subject: string | null;
+  bodyText: string | null;
+  bodyHtml: string | null;
+  /** The files of the message without their content, with the `size` of the ones sent by content */
+  media: (Omit<OutboundMedia, 'content'> & { size?: number })[] | null;
+  providerOptions: Record<string, unknown> | null;
+  status: SentMessageStatus;
+  /** The attempts of sending it so far */
+  attempts: number;
+  providerMessageId: string | null;
+  /** The state its provider accepted it in, i.e. `queued` or `sent` */
+  providerStatus: string | null;
+  providerData: Record<string, unknown> | null;
+  lastError: string | null;
+  sentAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 /** The state of a stored message: `received` while a listener has not handled it, `failed` once one gave it up. */
@@ -96,12 +132,17 @@ export type MessageDeliveryContext = {
 export type ChannelMessage = OutboundMessage & {
   /** The name of the channel */
   channel: string;
+  /** Store the message as a `SentMessage` record, i.e. `false` for one carrying a code or a secret. Default: the
+   * `storeSent` of its channel */
+  store?: boolean;
 };
 
 /** A message to send whose content is rendered from templates. */
 export type TemplateChannelMessage = Omit<OutboundMessage, 'text' | 'html'> & {
   /** The name of the channel */
   channel: string;
+  /** Store the message as a `SentMessage` record. Default: the `storeSent` of its channel */
+  store?: boolean;
   /** The template name without the format, i.e. `messages/order-shipped`: its `.txt` template renders the text, and
    * for an email its `.html` template the HTML body and its `.subject` template the subject. */
   template: string;

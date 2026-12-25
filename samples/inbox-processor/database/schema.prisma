@@ -210,6 +210,7 @@ model InboundMessageDelivery {
   status      InboundMessageDeliveryStatus @default(pending)
   attempts    Int                          @default(0)
   lastError   String?
+  leasedUntil DateTime?
   processedAt DateTime?
 
   /// Audit columns

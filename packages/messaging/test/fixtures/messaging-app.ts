@@ -28,10 +28,25 @@ const MODELS: Record<string, { unique: string[][]; defaults: Row }> = {
     unique: [['messageId', 'listener']],
     defaults: { status: 'pending', attempts: 0 }
   },
-  MessageCursor: { unique: [['channel']], defaults: { cursor: '' } }
+  MessageCursor: { unique: [['channel']], defaults: { cursor: '' } },
+  SentMessage: { unique: [], defaults: { status: 'queued', attempts: 0 } }
 };
 
-const JSON_COLUMNS = ['recipients', 'attachments', 'details', 'providerData'];
+/** The models of the stored inbox, the others having a switch of their own. */
+const INBOX_MODELS = [
+  'InboundMessage',
+  'InboundMessageDelivery',
+  'MessageCursor'
+];
+
+const JSON_COLUMNS = [
+  'recipients',
+  'attachments',
+  'details',
+  'providerData',
+  'media',
+  'providerOptions'
+];
 
 /** The records of a model in memory, behind the methods of the database client the module calls. */
 export class MemoryTable {
@@ -70,10 +85,16 @@ export class MemoryTable {
     return row ? { ...row } : null;
   };
 
-  findMany = async (args: { where?: Where; orderBy?: Row; take?: number }) => {
+  findMany = async (args: {
+    where?: Where;
+    orderBy?: Row;
+    skip?: number;
+    take?: number;
+  }) => {
     this.fail('findMany');
+    const skip = args.skip ?? 0;
     return this.select(args.where, args.orderBy)
-      .slice(0, args.take)
+      .slice(skip, args.take === undefined ? undefined : skip + args.take)
       .map((row) => ({ ...row }));
   };
 
@@ -81,7 +102,18 @@ export class MemoryTable {
     this.fail('updateMany');
     const rows = this.select(where);
     for (const row of rows) {
-      Object.assign(row, { updatedAt: new Date() }, stored(data));
+      const changes = Object.entries(stored(data)).map(([key, value]) => [
+        key,
+        // An atomic number operation of Prisma
+        typeof value?.increment === 'number'
+          ? row[key] + value.increment
+          : value
+      ]);
+      Object.assign(
+        row,
+        { updatedAt: new Date() },
+        Object.fromEntries(changes)
+      );
     }
     return { count: rows.length };
   };
@@ -157,8 +189,12 @@ function matches(row: Row, where: Where): boolean {
       switch (operator) {
         case 'in':
           return operand.includes(value);
+        case 'notIn':
+          return !operand.includes(value);
         case 'lt':
           return value !== null && compare(value, operand) < 0;
+        case 'lte':
+          return value !== null && compare(value, operand) <= 0;
         default:
           throw new Error(`Unsupported operator '${operator}'`);
       }
@@ -292,8 +328,11 @@ export function useMessaging(
     define(queue, Queue);
   }
   if (options.database !== false) {
-    if (overrides.MESSAGING_INBOX_ENABLED !== false) {
-      for (const [model, table] of Object.entries(tables)) {
+    for (const [model, table] of Object.entries(tables)) {
+      const enabled = INBOX_MODELS.includes(model)
+        ? overrides.MESSAGING_INBOX_ENABLED
+        : overrides.MESSAGING_SENT_ENABLED;
+      if (enabled !== false) {
         context.resource.services.set(model, { client: table } as never);
       }
     }

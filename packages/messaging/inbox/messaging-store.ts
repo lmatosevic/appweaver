@@ -15,6 +15,7 @@ export const REDELIVER_AFTER = 60_000;
 
 type ListOptions = {
   orderBy?: Record<string, 'asc' | 'desc'>;
+  skip?: number;
   take?: number;
 };
 

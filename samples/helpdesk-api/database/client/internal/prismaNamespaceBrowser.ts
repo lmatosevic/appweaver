@@ -68,6 +68,7 @@ export const ModelName = {
   Permission: 'Permission',
   Seeder: 'Seeder',
   File: 'File',
+  SentMessage: 'SentMessage',
   TeamSeries: 'TeamSeries'
 } as const
 
@@ -346,6 +347,30 @@ export const FileScalarFieldEnum = {
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
 
 
+export const SentMessageScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  toAddress: 'toAddress',
+  fromAddress: 'fromAddress',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml',
+  media: 'media',
+  providerOptions: 'providerOptions',
+  status: 'status',
+  attempts: 'attempts',
+  providerMessageId: 'providerMessageId',
+  providerStatus: 'providerStatus',
+  providerData: 'providerData',
+  lastError: 'lastError',
+  sentAt: 'sentAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type SentMessageScalarFieldEnum = (typeof SentMessageScalarFieldEnum)[keyof typeof SentMessageScalarFieldEnum]
+
+
 export const TeamSeriesScalarFieldEnum = {
   resourceId: 'resourceId',
   time: 'time',
@@ -372,6 +397,14 @@ export const JsonNullValueInput = {
 } as const
 
 export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
 
 
 export const NullsOrder = {
@@ -544,4 +577,20 @@ export const FileOrderByRelevanceFieldEnum = {
 } as const
 
 export type FileOrderByRelevanceFieldEnum = (typeof FileOrderByRelevanceFieldEnum)[keyof typeof FileOrderByRelevanceFieldEnum]
+
+
+export const SentMessageOrderByRelevanceFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  toAddress: 'toAddress',
+  fromAddress: 'fromAddress',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml',
+  providerMessageId: 'providerMessageId',
+  providerStatus: 'providerStatus',
+  lastError: 'lastError'
+} as const
+
+export type SentMessageOrderByRelevanceFieldEnum = (typeof SentMessageOrderByRelevanceFieldEnum)[keyof typeof SentMessageOrderByRelevanceFieldEnum]
 

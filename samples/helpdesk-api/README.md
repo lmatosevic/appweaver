@@ -112,6 +112,12 @@ same Twilio account as the 2FA codes, both by a job of the `messaging-send` queu
 | An agent replies (not an internal note) | The customer          | The customer, when they left a `phone`               |
 | A ticket is escalated                   | The team of the ticket | The assignee, when their phone is verified           |
 
+Both channels store what they send (`storeSent` in [`appweaver.json`](appweaver.json)): a `SentMessage` record per
+email and text message, with its recipient, its content, whether the provider took it (`queued`, `sent`, `failed`)
+and the ID it answered with. The records are kept for 180 days and up to 10 000 per channel (`messaging.sent`), the
+text messages for 30 days (`sentRetention` of the `sms` channel); the 2FA codes go through `SmsService` and are never
+stored.
+
 The module only sends here, so its inbox tables are left out (`messaging.inbox.enabled: false` in
 [`appweaver.json`](appweaver.json)). In development the JSON mailer and the JSON SMS sender write both to the log; in
 the tests the two channels are `memory` ones, and a test reads what was sent with `memoryMailbox('sms').sent()`.

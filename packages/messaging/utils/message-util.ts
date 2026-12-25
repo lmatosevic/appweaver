@@ -1,11 +1,17 @@
 import {
   InboundMessage,
   isAppweaverError,
-  MessageAcknowledgement
+  MessageAcknowledgement,
+  OutboundMessage
 } from '@appweaver/common';
 import { messagingConfig } from '../config';
 import type { MessageListener } from '../service/message-handlers';
-import { InboundMessageRecord, ReceivedMessage } from '../types';
+import {
+  InboundMessageRecord,
+  MessagingChannel,
+  ReceivedMessage,
+  SentMessageRecord
+} from '../types';
 
 /**
  * Returns how the handler of a listener runs: its `delivery`, otherwise `messaging.delivery`, `auto` being the queue
@@ -82,6 +88,36 @@ export function toRecord(
     providerData: message.providerData,
     receivedAt: message.receivedAt,
     status: 'received' as const
+  });
+}
+
+/**
+ * The record a sent message is stored as before it is sent: its bodies cut to `messaging.bodyMaxSize`, its files
+ * without their content.
+ */
+export function toSentRecord(
+  channel: Pick<MessagingChannel, 'name' | 'address'>,
+  message: OutboundMessage
+): Partial<SentMessageRecord> {
+  return clean({
+    channel: channel.name,
+    toAddress: message.to.slice(0, 512),
+    fromAddress: (message.from ?? channel.address)?.slice(0, 512),
+    subject: message.subject?.slice(0, 1000),
+    bodyText: cut(message.text),
+    bodyHtml: cut(message.html),
+    media: message.media?.map(({ content, ...file }) => ({
+      ...file,
+      ...(content === undefined
+        ? {}
+        : {
+            size: Buffer.isBuffer(content)
+              ? content.length
+              : Buffer.byteLength(content, 'base64')
+          })
+    })),
+    providerOptions: message.providerOptions,
+    status: 'queued' as const
   });
 }
 

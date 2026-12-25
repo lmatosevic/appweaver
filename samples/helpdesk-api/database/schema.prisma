@@ -396,6 +396,32 @@ model File {
   @@index([deletedById])
 }
 
+model SentMessage {
+  id                String            @id @default(uuid(7)) @db.Char(36)
+  channel           String            @db.VarChar(64)
+  toAddress         String            @db.VarChar(512)
+  fromAddress       String?           @db.VarChar(512)
+  subject           String?           @db.VarChar(1000)
+  bodyText          String?           @db.MediumText
+  bodyHtml          String?           @db.MediumText
+  media             Json?
+  providerOptions   Json?
+  status            SentMessageStatus @default(queued)
+  attempts          Int               @default(0)
+  providerMessageId String?           @db.VarChar(512)
+  providerStatus    String?           @db.VarChar(64)
+  providerData      Json?
+  lastError         String?           @db.VarChar(2000)
+  sentAt            DateTime?
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([channel, createdAt])
+  @@index([channel, providerMessageId])
+}
+
 model TeamSeries {
   resourceId           Int
   time                 DateTime
@@ -449,5 +475,11 @@ enum FileProcessingStatus {
   pending
   processing
   ready
+  failed
+}
+
+enum SentMessageStatus {
+  queued
+  sent
   failed
 }

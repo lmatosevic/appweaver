@@ -324,7 +324,9 @@ const outcomes = await messaging.sendBulkAndWait(messages);
   (`MESSAGING_MESSAGE_INVALID`: an email without a subject, a text message with files, a Twilio message without a
   sender) and a template that does not render fail the call. What the provider decides (`MESSAGING_SEND_FAILED`,
   `MESSAGING_CHANNEL_UNAVAILABLE`) fails the job: `sendAndWait` rejects with it, `send` logs it.
-- **No record is stored** of a sent message; keep the `providerMessageId` of `sendAndWait` when it is needed.
+- **A record is stored** only of the messages of a channel with `storeSent`, see
+  [the stored sent messages](#the-stored-sent-messages); otherwise keep the `providerMessageId` of `sendAndWait`
+  when it is needed.
 
 ### The channels that send
 
@@ -384,6 +386,56 @@ createRoutes({ modelName: 'InboundMessage', actions: ['find', 'query'] });
 
 The processed messages are deleted after `messaging.inbox.retention` (`30d`, `0` keeps them) by the
 `messagingRetention` job; the failed ones are kept.
+
+## The stored sent messages
+
+A channel with `storeSent` keeps a `SentMessage` record of every message sent on it, off by default. The built-in
+`email` and `sms` channels take it in an entry of their own:
+
+```json
+{
+  "messaging": {
+    "channels": {
+      "email": { "storeSent": true },
+      "sms": { "storeSent": true, "sentRetention": "7d", "sentMaxMessages": 10000 },
+      "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886", "storeSent": true }
+    },
+    "sent": { "retention": "30d", "maxMessages": 0 }
+  }
+}
+```
+
+With `@appweaver/data` and `messaging.sent.enabled` (default `true`) the module adds the `SentMessage` model, so run
+`npx weaver generate` and a migration. `false` gives it no table, and nothing is stored.
+
+| Column                                                  | Holds                                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `channel`, `toAddress`, `fromAddress`                   | The channel, the recipient, and the sender the message named or the `address` of the channel |
+| `subject`, `bodyText`, `bodyHtml`                       | The content as it was sent, a template rendered, the bodies cut to `messaging.bodyMaxSize` |
+| `media`, `providerOptions`                              | The files without their content (`url`, `filename`, `contentType`, `size`), the options    |
+| `status`, `attempts`, `lastError`                       | `queued` → `sent` or `failed`, the attempts so far, the error of the last failed one       |
+| `providerMessageId`, `providerStatus`, `providerData`, `sentAt` | What the provider answered                                                         |
+
+- The record is written **before the message is queued** (`queued`), then follows it: `sent` with the answer of the
+  provider, `failed` once the last attempt of its job failed, or at once without a queue provider. `sent` means the
+  provider accepted the message, not that it was delivered.
+- **Storing never fails a send**: a record that cannot be written is logged as a warning and the message is sent
+  without it.
+- **A message opts in or out** with `store`, whatever its channel says, i.e. `store: false` for a one-time code or a
+  reset link, which should not stay readable in the database:
+
+  ```ts
+  await messaging.send({ channel: 'sms', to: phone, text: `Code: ${code}`, store: false });
+  ```
+
+- **Retention**: the `messagingSentRetention` job (`1h`) deletes the messages older than `messaging.sent.retention`
+  (`30d`, `0` keeps them) and, of every channel, the oldest ones over `messaging.sent.maxMessages` (`0`: any
+  number). A channel overrides both with `sentRetention` and `sentMaxMessages`.
+- Only what `MessagingService` sends is stored, not the emails of `EmailService` or the texts of `SmsService`.
+
+The module writes the records; their policy denies every action. Read them in code with
+`injectService('SentMessage')`, or replace the policy and add routes, like
+[the models of the inbox](#the-stored-inbox).
 
 ## IMAP (`@appweaver/imap`)
 
@@ -658,7 +710,7 @@ listener without the stored inbox fails the startup with `CONFIGURATION_INVALID`
   `messaging send`), a consumer span per handled message (`messaging process`), and the
   `appweaver.messaging.messages`, `.deliveries`, `.sent` and `.call.duration` metrics, see
   [telemetry](./telemetry.md).
-- **Maintenance jobs**: `messagingPoll` and `messagingRedeliver` (every `messaging.pollingInterval`), and
-  `messagingRetention` (`1h`).
+- **Maintenance jobs**: `messagingPoll` and `messagingRedeliver` (every `messaging.pollingInterval`),
+  `messagingRetention` and `messagingSentRetention` (`1h`).
 - **Audit**: the webhook routes are not recorded in the audit log.
 - **Logger**: `messaging`.

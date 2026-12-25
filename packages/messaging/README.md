@@ -34,6 +34,8 @@ sent to an application and sending on any channel through one interface, enabled
 - `send`, `sendBulk`, `sendAndWait` and `sendBulkAndWait` sending a message on any channel through the queue:
   WhatsApp and Facebook Messenger (`@appweaver/twilio`, or a driver of your own), and emails and text messages on
   the built-in `email` and `sms` channels, with templates
+- the sent messages of a channel stored on request (`storeSent`), with what the provider answered, kept for the time
+  and up to the number of the config
 - the built-in `memory` channel for the tests, a health check, and traces and metrics of every call
 
 `EmailService` and `SmsService` of `@appweaver/core` stay as they are.
@@ -45,7 +47,8 @@ npm install @appweaver/messaging @appweaver/imap
 ```
 
 or `weaver module add messaging` in a project created with `@appweaver/create`. The listeners need `@appweaver/data`
-(their messages are stored in three models, so run `weaver generate` and a migration), the webhooks `@appweaver/web`.
+(their messages are stored in three models, and the stored sent messages in a fourth, so run `weaver generate` and a
+migration), the webhooks `@appweaver/web`.
 
 ## Configuration
 
@@ -147,7 +150,9 @@ await messaging.sendBulk([
 ```
 
 `send` queues the message (retried by the queue), `sendAndWait` resolves with the answer of the provider, and
-`sendBulk` and `sendBulkAndWait` take many messages at once, of several channels.
+`sendBulk` and `sendBulkAndWait` take many messages at once, of several channels. A channel with `"storeSent": true`
+keeps a `SentMessage` record of every message it sends (`queued`, `sent` or `failed`, with the ID its provider
+answered), deleted after `messaging.sent.retention` or over `messaging.sent.maxMessages`.
 
 A driver of another messenger extends `MessageChannel` of `@appweaver/common`, declares its capabilities (`fetch`,
 `poll`, `watch`, `webhook`, `acknowledge`, `send`) and is registered with `registerMessageChannel('name', Driver)`, or

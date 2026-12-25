@@ -748,6 +748,9 @@
           "receive": "auto",
           "startFrom": "now",
           "afterReceive": "seen",
+          "storeSent": false,
+          "sentRetention": "30d",
+          "sentMaxMessages": 0,
           "timeout": 30000,
           "options": {}
         },
@@ -762,7 +765,9 @@
           "driver": "twilio",
           "address": "+15005550006",
           "secret": "${TWILIO_WEBHOOK_AUTH_TOKEN}",
-          "receive": "webhook"
+          "receive": "webhook",
+          "storeSent": true,
+          "sentRetention": "90d"
         }
       },
       "receiveEnabled": true,
@@ -777,6 +782,11 @@
       "inbox": {
         "enabled": true,
         "retention": "30d"
+      },
+      "sent": {
+        "enabled": true,
+        "retention": "30d",
+        "maxMessages": 0
       },
       "webhooks": {
         "publicUrl": "",

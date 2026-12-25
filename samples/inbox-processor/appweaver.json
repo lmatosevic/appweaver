@@ -23,6 +23,9 @@
           "driver": "imap",
           "afterReceive": "seen"
         }
+      },
+      "sent": {
+        "enabled": false
       }
     },
     "system": {

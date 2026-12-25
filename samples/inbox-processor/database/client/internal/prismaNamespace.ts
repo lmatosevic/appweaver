@@ -1355,6 +1355,7 @@ export const InboundMessageDeliveryScalarFieldEnum = {
   status: 'status',
   attempts: 'attempts',
   lastError: 'lastError',
+  leasedUntil: 'leasedUntil',
   processedAt: 'processedAt',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt'

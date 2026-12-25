@@ -3,6 +3,7 @@ import { Database, defineModule } from '@appweaver/common';
 import {
   messagingConfig,
   messagingInboxConfig,
+  messagingSentConfig,
   messagingWebhooksConfig
 } from './config';
 
@@ -11,11 +12,17 @@ import {
  * on demand and sent on through `MessagingService`, and the built-in `memory`, `email` and `sms` channels. The drivers of the channels are the
  * `MessageChannel` providers of the driver modules, i.e. `imap` of `@appweaver/imap` and `twilio` of
  * `@appweaver/twilio`, several channels usable at once. With `@appweaver/data` the messages of the listeners of
- * `onMessage` are stored and handed to their handlers, with `@appweaver/web` a provider posts them to a webhook.
+ * `onMessage` are stored and handed to their handlers, and the messages sent on a channel with `storeSent` are stored,
+ * with `@appweaver/web` a provider posts them to a webhook.
  */
 export default defineModule({
   name: '@appweaver/messaging',
-  config: [messagingConfig, messagingInboxConfig, messagingWebhooksConfig],
+  config: [
+    messagingConfig,
+    messagingInboxConfig,
+    messagingSentConfig,
+    messagingWebhooksConfig
+  ],
   loggers: ['messaging'],
   services: [
     // Defined with a database only, storing the messages of the listeners
@@ -29,9 +36,11 @@ export default defineModule({
     (
       await import('./maintenance/messaging-maintenance-jobs')
     ).defineMessagingMaintenanceJobs(),
-  // The models get no tables with `messaging.inbox.enabled` off
-  resources: async () =>
-    messagingInboxConfig.ENABLED ? await import('./resources/inbox') : {},
+  // The models get no tables with `messaging.inbox.enabled` and `messaging.sent.enabled` off
+  resources: async () => ({
+    ...(messagingInboxConfig.ENABLED ? await import('./resources/inbox') : {}),
+    ...(messagingSentConfig.ENABLED ? await import('./resources/sent') : {})
+  }),
   web: async () =>
     (await import('./web/messaging-routes')).registerMessagingRoutes(),
   tasks: path.join(__dirname, 'tasks')
