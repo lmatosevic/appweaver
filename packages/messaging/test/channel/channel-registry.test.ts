@@ -333,6 +333,19 @@ describe('channel registry', () => {
       expect(registry.validate()).toEqual([]);
     });
 
+    test('refuses a channel storing its sent messages without their table', () => {
+      configOverrides.MESSAGING_CHANNELS = {
+        a: { storeSent: true },
+        b: {}
+      };
+      expect(registry.validate()).toEqual([]);
+
+      configOverrides.MESSAGING_SENT_ENABLED = false;
+      expect(registry.validate()).toEqual([
+        "The messaging channel 'a' stores its sent messages (storeSent), which needs messaging.sent.enabled (MESSAGING_SENT_ENABLED)"
+      ]);
+    });
+
     test('lists the invalid values of the channels and of the health check', () => {
       configOverrides.MESSAGING_CHANNELS = {
         inbox: { afterReceive: 'archive' },

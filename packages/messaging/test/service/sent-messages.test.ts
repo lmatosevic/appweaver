@@ -9,7 +9,11 @@ import {
   Queue
 } from '@appweaver/common';
 import { define } from '@appweaver/core';
-import { context } from '@appweaver/core/internal';
+import {
+  context,
+  runInTransaction,
+  settleTransaction
+} from '@appweaver/core/internal';
 import { prismaError, resetContext } from '@appweaver/testing';
 import {
   channelRegistry,
@@ -117,48 +121,49 @@ describe('sent-messages', () => {
       });
     });
 
-    describe('record', () => {
-      test('stores a message of a storing channel before it is queued, then what its provider answered', async () => {
+    describe('stores', () => {
+      test('gives a message of a storing channel the ID of its record, written once it is sent', async () => {
         await sender.send({
           ...message,
           subject: 'Order',
           providerOptions: { contentSid: 'HX1' }
         });
 
-        expect(table.rows).toHaveLength(1);
-        const [row] = table.rows;
-        expect(row).toMatchObject({
-          channel: 'stored',
-          toAddress: '+385911234567',
-          fromAddress: '+15005550006',
-          subject: 'Order',
-          bodyText: 'Hi',
-          providerOptions: { contentSid: 'HX1' },
-          status: 'queued',
-          attempts: 0
-        });
-        expect(queue.jobs[0].data.sentId).toBe(row.id);
+        // Nothing is written by the code queueing the message, which may be in a transaction
+        expect(table.rows).toEqual([]);
+        const { sentId } = queue.jobs[0].data;
+        expect(sentId).toMatch(/^[0-9a-f-]{36}$/);
 
         await queue.run();
 
-        expect(table.rows[0]).toMatchObject({
-          status: 'sent',
-          attempts: 1,
-          providerMessageId: 'memory-sent-1',
-          providerStatus: 'sent',
-          lastError: null,
-          sentAt: expect.any(Date)
-        });
+        expect(table.rows).toEqual([
+          expect.objectContaining({
+            id: sentId,
+            channel: 'stored',
+            toAddress: '+385911234567',
+            fromAddress: '+15005550006',
+            subject: 'Order',
+            bodyText: 'Hi',
+            providerOptions: { contentSid: 'HX1' },
+            status: 'sent',
+            attempts: 1,
+            providerMessageId: 'memory-sent-1',
+            providerStatus: 'sent',
+            lastError: null,
+            sentAt: expect.any(Date)
+          })
+        ]);
       });
 
       test('stores nothing of a channel that does not store, unless the message asks for it', async () => {
         await sender.send({ ...message, channel: 'plain' });
-        expect(table.rows).toEqual([]);
-        expect(queue.jobs[0].data).not.toHaveProperty('sentId');
-
         await sender.send({ ...message, channel: 'plain', store: true });
-        expect(table.rows).toHaveLength(1);
+
+        expect(queue.jobs[0].data).not.toHaveProperty('sentId');
         expect(queue.jobs[1].data.message).not.toHaveProperty('store');
+        await queue.run();
+
+        expect(table.rows).toHaveLength(1);
       });
 
       test('leaves out a message that is not to be stored, i.e. one carrying a code', async () => {
@@ -169,6 +174,24 @@ describe('sent-messages', () => {
         expect(memoryMailbox('stored').sent()).toHaveLength(1);
       });
 
+      test('warns once of a message to store without the table, and sends it', async () => {
+        use({ table: false });
+
+        await sender.send(message);
+        await sender.send(message);
+        await queue.run();
+
+        expect(queue.jobs).toEqual([]);
+        expect(memoryMailbox('stored').sent()).toHaveLength(2);
+        expect(logger.warn).toHaveBeenCalledTimes(1);
+        expect(logger.warn).toHaveBeenCalledWith(
+          { channel: 'stored' },
+          'A sent message is not stored: the SentMessage model has no table'
+        );
+      });
+    });
+
+    describe('sent', () => {
       test('stores the sender of the message, its bodies cut and its files without their content', async () => {
         configOverrides.MESSAGING_BODY_MAX_SIZE = 5;
 
@@ -183,6 +206,7 @@ describe('sent-messages', () => {
             { filename: 'b.txt', content: Buffer.from('hi').toString('base64') }
           ]
         });
+        await queue.run();
 
         expect(table.rows[0]).toMatchObject({
           fromAddress: '+15005550001',
@@ -222,50 +246,83 @@ describe('sent-messages', () => {
         table.failures.create = prismaError('P1001', 'Database down');
 
         await sender.send(message);
-        await queue.run();
+        await expect(queue.run()).resolves.toEqual([]);
 
         expect(table.rows).toEqual([]);
         expect(memoryMailbox('stored').sent()).toHaveLength(1);
         expect(logger.warn).toHaveBeenCalledWith(
           expect.objectContaining({ channel: 'stored' }),
-          'A sent message could not be stored, it is sent without its record'
+          'A sent message could not be stored'
         );
       });
 
-      test('warns once of a storing channel without the table, and sends its messages', async () => {
-        use({ table: false });
+      test('writes the record of a message sent in a transaction once it ended, committed or not', async () => {
+        use({ queue: false });
+        const transaction = () => ({
+          tx: {},
+          commitCallbacks: new Map(),
+          rollbackCallbacks: []
+        });
 
-        await sender.send(message);
-        await sender.send(message);
-        await queue.run();
+        const committed = transaction();
+        await runInTransaction(committed, () => sender.send(message));
+        expect(table.rows).toEqual([]);
+        await settleTransaction(committed, true);
+        expect(table.rows).toHaveLength(1);
 
-        expect(memoryMailbox('stored').sent()).toHaveLength(2);
-        expect(logger.warn).toHaveBeenCalledTimes(1);
-        expect(logger.warn).toHaveBeenCalledWith(
-          { channel: 'stored' },
-          'The sent messages of the channel are not stored: the SentMessage model has no table'
-        );
+        const rolledBack = transaction();
+        await runInTransaction(rolledBack, () => sender.send(message));
+        await settleTransaction(rolledBack, false);
+        // The message went out, whatever became of the transaction
+        expect(table.rows.map(({ status }) => status)).toEqual([
+          'sent',
+          'sent'
+        ]);
       });
     });
 
     describe('failed', () => {
-      test('counts a failed attempt, the message failed once its job gave up', async () => {
+      test('stores a failed attempt as retrying, and the later ones in the same record', async () => {
         const willRetry = jest.fn(() => true);
         use({ willRetry });
         await sender.send({ ...message, channel: 'broken' });
         const [job] = queue.jobs;
 
         await queue.run();
-        expect(table.rows[0]).toMatchObject({
-          status: 'queued',
-          attempts: 1,
-          lastError: expect.stringContaining('socket hang up')
-        });
+        expect(table.rows).toEqual([
+          expect.objectContaining({
+            id: job.data.sentId,
+            status: 'retrying',
+            attempts: 1,
+            lastError: expect.stringContaining('socket hang up')
+          })
+        ]);
 
-        willRetry.mockReturnValue(false);
         queue.jobs.push(job);
         await queue.run();
-        expect(table.rows[0]).toMatchObject({ status: 'failed', attempts: 2 });
+        expect(table.rows).toEqual([
+          expect.objectContaining({ status: 'retrying', attempts: 2 })
+        ]);
+      });
+
+      test('marks the message as sent once a later attempt succeeds', async () => {
+        use({ willRetry: () => true });
+        await sender.send({ ...message, channel: 'broken' });
+        const [job] = queue.jobs;
+        await queue.run();
+
+        // The same job, its channel working again
+        queue.jobs.push({ ...job, data: { ...job.data, channel: 'stored' } });
+        await queue.run();
+
+        expect(table.rows).toEqual([
+          expect.objectContaining({
+            status: 'sent',
+            attempts: 2,
+            lastError: null,
+            sentAt: expect.any(Date)
+          })
+        ]);
       });
 
       test('fails a message at once without a queue provider', async () => {
@@ -279,43 +336,64 @@ describe('sent-messages', () => {
         expect(table.rows[0].sentAt).toBeUndefined();
       });
 
-      test('logs an update that fails, the outcome of the send kept', async () => {
-        await sender.send(message);
+      test('logs a later attempt that cannot be stored, the record keeping the earlier one', async () => {
+        use({ willRetry: () => true });
+        await sender.send({ ...message, channel: 'broken' });
+        const [job] = queue.jobs;
+        await queue.run();
         table.failures.updateMany = prismaError('P1001', 'Database down');
 
-        await expect(queue.run()).resolves.toEqual([]);
+        queue.jobs.push(job);
+        await queue.run();
 
-        expect(table.rows[0].status).toBe('queued');
+        expect(table.rows[0]).toMatchObject({
+          status: 'retrying',
+          attempts: 1
+        });
         expect(logger.warn).toHaveBeenCalledWith(
-          expect.objectContaining({ id: table.rows[0].id }),
-          'A stored sent message could not be updated'
+          expect.objectContaining({ id: job.data.sentId }),
+          'A sent message could not be stored'
         );
       });
     });
 
     describe('gaveUp', () => {
-      test('fails the stored messages the queue refused', async () => {
-        queue.sendError = new Error('redis down');
-        await expect(sender.send(message)).rejects.toThrow('redis down');
+      test('fails a stored message once its job gave up', async () => {
+        const willRetry = jest.fn(() => true);
+        use({ willRetry });
+        await sender.send({ ...message, channel: 'broken' });
+        const [job] = queue.jobs;
+        await queue.run();
 
-        queue.sendError = new Error('redis down');
-        await expect(sender.sendBulk([message, message])).rejects.toThrow(
-          'redis down'
-        );
+        willRetry.mockReturnValue(false);
+        queue.jobs.push(job);
+        await queue.run();
 
-        expect(table.rows).toHaveLength(3);
-        for (const row of table.rows) {
-          expect(row).toMatchObject({
-            status: 'failed',
-            attempts: 0,
-            lastError: 'redis down'
-          });
-        }
+        expect(table.rows).toEqual([
+          expect.objectContaining({ status: 'failed', attempts: 2 })
+        ]);
       });
 
-      test('changes nothing for a message without a record', async () => {
+      test('keeps the state of a sent message, and changes nothing without a record', async () => {
+        await sender.send(message);
+        const { sentId } = queue.jobs[0].data;
+        await queue.run();
+
+        await sent.gaveUp(sentId);
         await expect(sent.gaveUp(undefined)).resolves.toBeUndefined();
-        expect(table.rows).toEqual([]);
+
+        expect(table.rows[0].status).toBe('sent');
+      });
+
+      test('logs an update that fails', async () => {
+        table.failures.updateMany = prismaError('P1001', 'Database down');
+
+        await expect(sent.gaveUp('id-1')).resolves.toBeUndefined();
+
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'id-1' }),
+          'A sent message could not be stored'
+        );
       });
     });
 
@@ -323,7 +401,7 @@ describe('sent-messages', () => {
       const now = new Date('2026-12-01T00:00:00.000Z');
       const add = async (channel: string, daysOld: number) => {
         const row = await table.create({
-          data: { channel, toAddress: 'a' }
+          data: { channel, toAddress: 'a', status: 'sent', attempts: 1 }
         });
         table.rows.at(-1)!.createdAt = new Date(now.getTime() - daysOld * DAY);
         return row.id as string;

@@ -680,10 +680,13 @@ too, and `registerMessageChannel` registers one without a module. The name of th
   application got wrong, and the job of the `messaging-send`
   queue carries only what the driver sends. The worker calls `driver.send` in a `messaging send` span, wrapping any
   error that is not a `MessagingError` into `MESSAGING_SEND_FAILED`; `sendAndWait` waits with `JobResults` of core,
-  like `EmailService` and `SmsService`, and without a queue provider the message is sent in the call. A message of a channel with `storeSent` (or with its own `store`) is stored as a `SentMessage` record before it is
-  queued (`SentMessages`, the ID carried by its job), marked `sent` or `failed` by the worker, and `failed` by the
-  failure handler of the queue once no attempt is left; storing never fails a send, and `messagingSentRetention`
-  deletes the records by the age and the number its channel keeps. The `email` and `sms` drivers (`EmailMessageChannel`, `SmsMessageChannel`) only send,
+  like `EmailService` and `SmsService`, and without a queue provider the message is sent in the call. A message of a channel with `storeSent` (or with its own `store`) gets the ID of its `SentMessage` record when it is
+  prepared, carried by its job, and the record is written by whoever sends it (`SentMessages`): created with the
+  outcome of the first attempt (`sent`, `retrying` or `failed`), updated by the later ones, and `failed` by the
+  failure handler of the queue once no attempt is left. Nothing is written by the code queueing the message, since
+  the worker runs outside its database transaction and would not see a record of it; a message sent without a queue
+  inside a transaction is stored once the transaction ended. Storing never fails a send, and
+  `messagingSentRetention` deletes the records by the age and the number its channel keeps. The `email` and `sms` drivers (`EmailMessageChannel`, `SmsMessageChannel`) only send,
   through the `Mailer` and the `SmsSender`, and their channels exist without config while those providers are
   defined, so the three kinds of messages share the interface without the module owning a second SMTP or Twilio
   client.

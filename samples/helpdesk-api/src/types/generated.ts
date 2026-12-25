@@ -1552,7 +1552,7 @@ export type SentMessage = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status: 'queued' | 'sent' | 'failed';
+  status: 'retrying' | 'sent' | 'failed';
   attempts: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;
@@ -1573,7 +1573,7 @@ export type SentMessageSingle = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status: 'queued' | 'sent' | 'failed';
+  status: 'retrying' | 'sent' | 'failed';
   attempts: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;
@@ -1594,7 +1594,7 @@ export type SentMessageMultiple = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status: 'queued' | 'sent' | 'failed';
+  status: 'retrying' | 'sent' | 'failed';
   attempts: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;
@@ -1614,7 +1614,7 @@ export type SentMessageCreate = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status?: 'queued' | 'sent' | 'failed';
+  status: 'retrying' | 'sent' | 'failed';
   attempts?: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;
@@ -1632,7 +1632,7 @@ export type SentMessageUpdate = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status?: 'queued' | 'sent' | 'failed';
+  status?: 'retrying' | 'sent' | 'failed';
   attempts?: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;
@@ -1650,7 +1650,7 @@ export type SentMessageReplace = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status?: 'queued' | 'sent' | 'failed';
+  status: 'retrying' | 'sent' | 'failed';
   attempts?: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;
@@ -1668,7 +1668,7 @@ export type SentMessageRelationCreate = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status?: 'queued' | 'sent' | 'failed';
+  status: 'retrying' | 'sent' | 'failed';
   attempts?: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;
@@ -1687,7 +1687,7 @@ export type SentMessageRelationUpdate = {
   bodyHtml?: string | null;
   media?: any | null;
   providerOptions?: any | null;
-  status?: 'queued' | 'sent' | 'failed';
+  status?: 'retrying' | 'sent' | 'failed';
   attempts?: number;
   providerMessageId?: string | null;
   providerStatus?: string | null;

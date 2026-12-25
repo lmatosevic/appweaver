@@ -17,13 +17,9 @@ export default createModel({
     // The files of the message without their content
     media: { type: 'json', required: false },
     providerOptions: { type: 'json', required: false },
-    // `queued` until its provider took it (`sent`) or the last attempt failed (`failed`)
-    status: {
-      type: 'enum',
-      values: ['queued', 'sent', 'failed'],
-      default: 'queued'
-    },
-    attempts: { type: 'int', default: 0, minimum: 0 },
+    // `retrying` after a failed attempt, until its provider took it (`sent`) or the last one failed (`failed`)
+    status: { type: 'enum', values: ['retrying', 'sent', 'failed'] },
+    attempts: { type: 'int', default: 1, minimum: 1 },
     // The ID of the message at its provider and the state it accepted it in
     providerMessageId: text(512),
     providerStatus: text(64),

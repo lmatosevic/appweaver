@@ -234,10 +234,15 @@ export class ChannelRegistry {
   public validate(): string[] {
     const errors: string[] = [];
     for (const name of Object.keys(messagingConfig.CHANNELS)) {
-      const { afterReceive } = this.channel(name);
+      const { afterReceive, storeSent } = this.channel(name);
       if (!/^(none|seen|delete|move:.+)$/.test(afterReceive)) {
         errors.push(
           `The afterReceive '${afterReceive}' of the messaging channel '${name}' is none of: none, seen, delete, move:<mailbox>`
+        );
+      }
+      if (storeSent && !messagingSentConfig.ENABLED) {
+        errors.push(
+          `The messaging channel '${name}' stores its sent messages (storeSent), which needs messaging.sent.enabled (MESSAGING_SENT_ENABLED)`
         );
       }
     }

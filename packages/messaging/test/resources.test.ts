@@ -61,8 +61,8 @@ describe('resources', () => {
     expect(message).toMatch(/id\s+String\s+@id/);
     expect(message).toMatch(/toAddress\s+String\s/);
     expect(message).toMatch(/fromAddress\s+String\?/);
-    expect(message).toMatch(/status\s+SentMessageStatus\s+@default\(queued\)/);
-    expect(message).toMatch(/attempts\s+Int\s+@default\(0\)/);
+    expect(message).toMatch(/status\s+SentMessageStatus\s/);
+    expect(message).toMatch(/attempts\s+Int\s+@default\(1\)/);
     expect(message).toMatch(/providerMessageId\s+String\?/);
     expect(message).toMatch(/sentAt\s+DateTime\?/);
     expect(message).toContain('@@index([channel, createdAt])');

@@ -406,19 +406,24 @@ A channel with `storeSent` keeps a `SentMessage` record of every message sent on
 ```
 
 With `@appweaver/data` and `messaging.sent.enabled` (default `true`) the module adds the `SentMessage` model, so run
-`npx weaver generate` and a migration. `false` gives it no table, and nothing is stored.
+`npx weaver generate` and a migration. `false` gives it no table, and a channel with `storeSent` then fails the
+startup with `CONFIGURATION_INVALID`.
 
-| Column                                                  | Holds                                                                                      |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `channel`, `toAddress`, `fromAddress`                   | The channel, the recipient, and the sender the message named or the `address` of the channel |
-| `subject`, `bodyText`, `bodyHtml`                       | The content as it was sent, a template rendered, the bodies cut to `messaging.bodyMaxSize` |
-| `media`, `providerOptions`                              | The files without their content (`url`, `filename`, `contentType`, `size`), the options    |
-| `status`, `attempts`, `lastError`                       | `queued` → `sent` or `failed`, the attempts so far, the error of the last failed one       |
-| `providerMessageId`, `providerStatus`, `providerData`, `sentAt` | What the provider answered                                                         |
+| Column                                                          | Holds                                                                                                 |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `channel`, `toAddress`, `fromAddress`                           | The channel, the recipient, and the sender the message named or the `address` of the channel, if any |
+| `subject`, `bodyText`, `bodyHtml`                               | The content as it was sent, a template rendered, the bodies cut to `messaging.bodyMaxSize`            |
+| `media`, `providerOptions`                                      | The files without their content (`url`, `filename`, `contentType`, `size`), the options               |
+| `status`, `attempts`, `lastError`                               | `sent`, `failed`, or `retrying` between two attempts; the attempts so far; the last error             |
+| `providerMessageId`, `providerStatus`, `providerData`, `sentAt` | What the provider answered, where its driver tells (Twilio does, the `email` and `sms` channels not)  |
 
-- The record is written **before the message is queued** (`queued`), then follows it: `sent` with the answer of the
-  provider, `failed` once the last attempt of its job failed, or at once without a queue provider. `sent` means the
-  provider accepted the message, not that it was delivered.
+- The record is written **when the message is sent**, by the worker of the queue, with the outcome of its first
+  attempt, and updated by the later ones: `sent` with the answer of the provider, `retrying` after a failed attempt
+  that is tried again, `failed` after the last one. A message still waiting in the queue has no record yet. `sent`
+  means the provider accepted the message, not that it was delivered.
+- **Independent of a database transaction**: `send` writes nothing itself, so a message queued inside a transaction
+  is stored like any other, also when the transaction rolls back, since the message goes out either way. Without a
+  queue provider the record of a message sent inside a transaction is written once the transaction ended.
 - **Storing never fails a send**: a record that cannot be written is logged as a warning and the message is sent
   without it.
 - **A message opts in or out** with `store`, whatever its channel says, i.e. `store: false` for a one-time code or a
@@ -430,7 +435,9 @@ With `@appweaver/data` and `messaging.sent.enabled` (default `true`) the module 
 
 - **Retention**: the `messagingSentRetention` job (`1h`) deletes the messages older than `messaging.sent.retention`
   (`30d`, `0` keeps them) and, of every channel, the oldest ones over `messaging.sent.maxMessages` (`0`: any
-  number). A channel overrides both with `sentRetention` and `sentMaxMessages`.
+  number). A channel overrides both with `sentRetention` and `sentMaxMessages`. The messages of a channel removed
+  from the config follow `messaging.sent.retention` only.
+- A record left `retrying` belongs to a job its queue lost, i.e. the `memory` queue of a process that stopped.
 - Only what `MessagingService` sends is stored, not the emails of `EmailService` or the texts of `SmsService`.
 
 The module writes the records; their policy denies every action. Read them in code with

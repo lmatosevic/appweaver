@@ -1,5 +1,6 @@
-import { Application, createApp } from '@appweaver/core';
-import { memoryMailbox } from '@appweaver/messaging';
+import { Application, createApp, inject } from '@appweaver/core';
+import { runTransaction } from '@appweaver/data';
+import { memoryMailbox, MessagingService } from '@appweaver/messaging';
 import { resetTestData } from './support/reset';
 import {
   agent,
@@ -107,6 +108,36 @@ describe('Ticket notifications', () => {
         status: 'sent',
         sentAt: expect.any(Date)
       })
+    ]);
+  });
+
+  test('stores a message queued inside a transaction, also one that rolls back', async () => {
+    const messaging = inject(MessagingService);
+    const text = (to: string) =>
+      messaging.send({ channel: 'sms', to, text: 'Your ticket was updated.' });
+
+    await runTransaction(async () => {
+      await text('+15005550010');
+      // Sent by the worker of the queue while the transaction is still open
+      await sentTo(texts, '+15005550010', 1);
+    });
+    await expect(
+      runTransaction(async () => {
+        await text('+15005550011');
+        throw new Error('rolled back');
+      })
+    ).rejects.toThrow('rolled back');
+
+    const stored = await eventually(
+      async () =>
+        db().sentMessage.findMany({
+          where: { toAddress: { in: ['+15005550010', '+15005550011'] } }
+        }),
+      (messages: unknown[]) => messages.length === 2
+    );
+    expect(stored.map(({ status }: { status: string }) => status)).toEqual([
+      'sent',
+      'sent'
     ]);
   });
 

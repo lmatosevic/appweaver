@@ -1,8 +1,15 @@
 import {
   createLogger,
+  ErrorCode,
+  isAppweaverError,
   MessageSendResult,
   OutboundMessage
 } from '@appweaver/common';
+import {
+  afterCommit,
+  afterRollback,
+  currentTransaction
+} from '@appweaver/core/internal';
 import { channelRegistry } from '../channel/channel-registry';
 import { messagingSentConfig } from '../config';
 import { errorText, MessagingTable } from '../inbox/messaging-store';
@@ -14,9 +21,18 @@ const logger = createLogger('messaging');
 // Counted by the database, since a job does not know which of its attempts runs
 const ONE_MORE = { increment: 1 } as unknown as number;
 
+/** A message with the ID its record is stored under, as its job carries it. */
+export type StoredMessage = {
+  channel: string;
+  message: OutboundMessage;
+  /** The ID of its `SentMessage` record, missing for a message that is not stored */
+  sentId?: string;
+};
+
 /**
- * The stored sent messages: a `SentMessage` record of every message sent on a channel with `storeSent`, written
- * before the message is queued and completed with what its provider answered. Storing never fails a send: a record
+ * The stored sent messages: a `SentMessage` record of every message sent on a channel with `storeSent`. The record is
+ * written by whoever sends the message, with the outcome of its first attempt, and updated by the later ones, so it
+ * never depends on a database transaction of the code that queued the message. Storing never fails a send: a record
  * that cannot be written is logged and the message is sent without it.
  */
 export class SentMessages {
@@ -25,7 +41,7 @@ export class SentMessages {
     'SentMessage'
   );
   /** @internal */
-  private readonly _missing = new Set<string>();
+  private _warned = false;
 
   /** Tells whether sent messages can be stored: the model has its table, with the `@appweaver/data` module. */
   public enabled(): boolean {
@@ -33,51 +49,33 @@ export class SentMessages {
   }
 
   /**
-   * Stores a message about to be sent, as `queued`.
+   * Tells whether a message is stored.
    *
    * @param {MessagingChannel} channel - The channel of the message.
-   * @param {OutboundMessage} message - The message, as its driver sends it.
    * @param {boolean} [store] - The `store` of the message, the `storeSent` of its channel by default.
-   * @return {Promise<string | undefined>} The ID of the record, `undefined` for a message that is not stored.
+   * @return {boolean} `true` for a message to store, `false` too when the model has no table.
    */
-  public async record(
+  public stores(
     channel: MessagingChannel,
-    message: OutboundMessage,
     store: boolean = channel.storeSent
-  ): Promise<string | undefined> {
-    if (!store) {
-      return undefined;
+  ): boolean {
+    if (!store || this.enabled()) {
+      return store;
     }
-    if (!this.enabled()) {
-      if (!this._missing.has(channel.name)) {
-        this._missing.add(channel.name);
-        logger.warn(
-          { channel: channel.name },
-          'The sent messages of the channel are not stored: the SentMessage model has no table'
-        );
-      }
-      return undefined;
-    }
-    try {
-      const { id } = await this._table.create(toSentRecord(channel, message));
-      return id;
-    } catch (e) {
+    if (!this._warned) {
+      this._warned = true;
       logger.warn(
-        { err: e, channel: channel.name },
-        'A sent message could not be stored, it is sent without its record'
+        { channel: channel.name },
+        'A sent message is not stored: the SentMessage model has no table'
       );
-      return undefined;
     }
+    return false;
   }
 
-  /** Marks a stored message as sent, with what its provider answered. */
-  public async sent(
-    id: string | undefined,
-    result: MessageSendResult
-  ): Promise<void> {
-    await this.update(id, {
+  /** Stores that a message was sent, with what its provider answered. */
+  public sent(job: StoredMessage, result: MessageSendResult): Promise<void> {
+    return this.save(job, {
       status: 'sent',
-      attempts: ONE_MORE,
       providerMessageId: result.providerMessageId?.slice(0, 512) ?? null,
       providerStatus: result.status?.slice(0, 64) ?? null,
       providerData: result.providerData ?? null,
@@ -86,31 +84,37 @@ export class SentMessages {
     });
   }
 
-  /** Stores a failed attempt of a stored message, which is `failed` once no attempt is left. */
-  public async failed(
-    id: string | undefined,
+  /** Stores a failed attempt of a message, which is `failed` once no attempt is left and `retrying` until then. */
+  public failed(
+    job: StoredMessage,
     error: unknown,
     final: boolean
   ): Promise<void> {
-    await this.update(id, {
-      attempts: ONE_MORE,
-      lastError: errorText(error),
-      ...(final ? { status: 'failed' as const } : {})
+    return this.save(job, {
+      status: final ? 'failed' : 'retrying',
+      lastError: errorText(error)
     });
   }
 
-  /** Marks a stored message as failed: its job gave up, or it could not be queued. */
-  public async gaveUp(id: string | undefined, error?: unknown): Promise<void> {
-    await this.update(id, {
-      status: 'failed',
-      ...(error === undefined ? {} : { lastError: errorText(error) })
-    });
+  /** Marks a stored message as failed, once its job gave up. */
+  public async gaveUp(id: string | undefined): Promise<void> {
+    if (!id) {
+      return;
+    }
+    try {
+      await this._table.updateWhere(
+        { id, status: 'retrying' },
+        { status: 'failed' }
+      );
+    } catch (e) {
+      logger.warn({ err: e, id }, 'A sent message could not be stored');
+    }
   }
 
   /**
    * Deletes the stored messages past the retention of their channel (`sentRetention`, `messaging.sent.retention`),
    * and the oldest ones over the number it keeps (`sentMaxMessages`, `messaging.sent.maxMessages`). The messages of
-   * a channel that is no longer configured are deleted by the retention of the config.
+   * a channel that is no longer configured are deleted by the retention of the config only.
    *
    * @param {Date} now - The current time.
    * @return {Promise<number>} The number of deleted messages.
@@ -137,7 +141,12 @@ export class SentMessages {
         // The newest message over the limit, deleted with every older one
         const [oldest] = await this._table.list(
           { channel: name },
-          { orderBy: { createdAt: 'desc' }, skip: sentMaxMessages, take: 1 }
+          {
+            select: { createdAt: true },
+            orderBy: { createdAt: 'desc' },
+            skip: sentMaxMessages,
+            take: 1
+          }
         );
         if (oldest) {
           deleted += await this._table.deleteWhere({
@@ -156,18 +165,58 @@ export class SentMessages {
     return deleted;
   }
 
-  /** @internal */
-  private async update(
-    id: string | undefined,
-    data: Partial<SentMessageRecord>
+  /**
+   * Stores the outcome of an attempt. Inside a database transaction, where only a message sent without a queue
+   * is, the record is written once the transaction ended, however it did: the message was sent either way.
+   *
+   * @internal
+   */
+  private async save(
+    job: StoredMessage,
+    outcome: Partial<SentMessageRecord>
   ): Promise<void> {
+    const id = job.sentId;
     if (!id) {
       return;
     }
+    const write = () => this.write(id, job, outcome);
+    if (currentTransaction()) {
+      afterCommit(write);
+      afterRollback(write);
+    } else {
+      await write();
+    }
+  }
+
+  /** @internal */
+  private async write(
+    id: string,
+    job: StoredMessage,
+    outcome: Partial<SentMessageRecord>
+  ): Promise<void> {
     try {
-      await this._table.updateWhere({ id }, data);
+      try {
+        await this._table.create({
+          ...toSentRecord(channelRegistry().channel(job.channel), job.message),
+          ...outcome,
+          id,
+          attempts: 1
+        });
+      } catch (e) {
+        if (!isAppweaverError(e) || !e.is(ErrorCode.DatabaseUniqueViolation)) {
+          throw e;
+        }
+        // A later attempt of its job
+        await this._table.updateWhere(
+          { id },
+          { ...outcome, attempts: ONE_MORE }
+        );
+      }
     } catch (e) {
-      logger.warn({ err: e, id }, 'A stored sent message could not be updated');
+      logger.warn(
+        { err: e, channel: job.channel, id },
+        'A sent message could not be stored'
+      );
     }
   }
 }

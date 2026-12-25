@@ -406,8 +406,8 @@ model SentMessage {
   bodyHtml          String?           @db.MediumText
   media             Json?
   providerOptions   Json?
-  status            SentMessageStatus @default(queued)
-  attempts          Int               @default(0)
+  status            SentMessageStatus
+  attempts          Int               @default(1)
   providerMessageId String?           @db.VarChar(512)
   providerStatus    String?           @db.VarChar(64)
   providerData      Json?
@@ -479,7 +479,7 @@ enum FileProcessingStatus {
 }
 
 enum SentMessageStatus {
-  queued
+  retrying
   sent
   failed
 }

@@ -14,6 +14,8 @@ export type Where = Record<string, unknown>;
 export const REDELIVER_AFTER = 60_000;
 
 type ListOptions = {
+  /** The columns to read, all of them by default */
+  select?: Record<string, true>;
   orderBy?: Record<string, 'asc' | 'desc'>;
   skip?: number;
   take?: number;

@@ -69,7 +69,7 @@ export type FileProcessingStatus = (typeof FileProcessingStatus)[keyof typeof Fi
 
 
 export const SentMessageStatus = {
-  queued: 'queued',
+  retrying: 'retrying',
   sent: 'sent',
   failed: 'failed'
 } as const

@@ -92,8 +92,8 @@ export function toRecord(
 }
 
 /**
- * The record a sent message is stored as before it is sent: its bodies cut to `messaging.bodyMaxSize`, its files
- * without their content.
+ * The record a sent message is stored as, without the outcome of its attempt: its bodies cut to
+ * `messaging.bodyMaxSize`, its files without their content.
  */
 export function toSentRecord(
   channel: Pick<MessagingChannel, 'name' | 'address'>,
@@ -116,8 +116,7 @@ export function toSentRecord(
               : Buffer.byteLength(content, 'base64')
           })
     })),
-    providerOptions: message.providerOptions,
-    status: 'queued' as const
+    providerOptions: message.providerOptions
   });
 }
 

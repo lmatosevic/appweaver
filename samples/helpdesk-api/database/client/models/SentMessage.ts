@@ -416,7 +416,7 @@ export type SentMessageCreateInput = {
   bodyHtml?: string | null
   media?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   providerOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
-  status?: $Enums.SentMessageStatus
+  status: $Enums.SentMessageStatus
   attempts?: number
   providerMessageId?: string | null
   providerStatus?: string | null
@@ -437,7 +437,7 @@ export type SentMessageUncheckedCreateInput = {
   bodyHtml?: string | null
   media?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   providerOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
-  status?: $Enums.SentMessageStatus
+  status: $Enums.SentMessageStatus
   attempts?: number
   providerMessageId?: string | null
   providerStatus?: string | null
@@ -500,7 +500,7 @@ export type SentMessageCreateManyInput = {
   bodyHtml?: string | null
   media?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   providerOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
-  status?: $Enums.SentMessageStatus
+  status: $Enums.SentMessageStatus
   attempts?: number
   providerMessageId?: string | null
   providerStatus?: string | null

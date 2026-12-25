@@ -30,8 +30,8 @@ export type MessagingChannel = MessageChannelConfig & {
   sentMaxMessages: number;
 };
 
-/** The state of a stored sent message: `queued` until its provider took it or its last attempt failed. */
-export type SentMessageStatus = 'queued' | 'sent' | 'failed';
+/** The state of a stored sent message: `retrying` after a failed attempt, while its job has another one. */
+export type SentMessageStatus = 'retrying' | 'sent' | 'failed';
 
 /** A record of the `SentMessage` model: a message sent on a channel storing its sent messages. */
 export type SentMessageRecord = {
@@ -47,7 +47,7 @@ export type SentMessageRecord = {
   media: (Omit<OutboundMedia, 'content'> & { size?: number })[] | null;
   providerOptions: Record<string, unknown> | null;
   status: SentMessageStatus;
-  /** The attempts of sending it so far */
+  /** The attempts of sending it so far, `1` for a message sent at once */
   attempts: number;
   providerMessageId: string | null;
   /** The state its provider accepted it in, i.e. `queued` or `sent` */

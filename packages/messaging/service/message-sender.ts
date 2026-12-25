@@ -9,7 +9,8 @@ import {
   OutboundMessage,
   Queue,
   TemplateEngine,
-  TemplateError
+  TemplateError,
+  uuidv7
 } from '@appweaver/common';
 import { inject, JobErrorData, JobResults } from '@appweaver/core';
 import { ChannelRegistry } from '../channel/channel-registry';
@@ -20,7 +21,7 @@ import {
   TemplateChannelMessage
 } from '../types';
 import { countSentMessage, traceMessagingCall } from '../utils/telemetry';
-import { SentMessages } from './sent-messages';
+import { SentMessages, StoredMessage } from './sent-messages';
 
 const logger = createLogger('messaging');
 
@@ -28,17 +29,12 @@ const logger = createLogger('messaging');
 export const MESSAGING_SEND_QUEUE = 'messaging-send';
 
 /** A message to send with its channel, as a job of the queue carries it. */
-type SendJob = {
-  channel: string;
-  message: OutboundMessage;
-  /** The ID of its `SentMessage` record, on a channel storing its sent messages */
-  sentId?: string;
-};
+type SendJob = StoredMessage;
 
 /**
  * Sends the messages on the channels whose driver has the `send` capability: through the `messaging-send` queue, so a
  * message failing for a transient reason is retried and any instance sends it, or straight to the provider without a
- * queue provider. A message of a channel with `storeSent` is stored before it is queued, and its record follows it.
+ * queue provider. A message of a channel with `storeSent` is stored with the outcome of its attempts.
  */
 export class MessageSender {
   /** @internal */
@@ -77,7 +73,7 @@ export class MessageSender {
   ): Promise<void> {
     const job = await this.prepare(message);
     if (this._queue) {
-      await this.queued([job], () => this._queue!.sendJob(job));
+      await this._queue.sendJob(job);
       logger.debug({ channel: job.channel }, 'Message queued');
     } else {
       await this.deliver(job);
@@ -106,10 +102,7 @@ export class MessageSender {
       return;
     }
     if (this._queue) {
-      const queue = this._queue;
-      await this.queued(jobs, () =>
-        queue.sendBulkJobs(jobs.map((data) => ({ data })))
-      );
+      await this._queue.sendBulkJobs(jobs.map((data) => ({ data })));
       logger.debug({ count: jobs.length }, 'Messages queued');
       return;
     }
@@ -131,9 +124,7 @@ export class MessageSender {
     const job = await this.prepare(message);
     const queue = this._queue;
     return queue && this._results
-      ? this._results.wait((jobId) =>
-          this.queued([job], () => queue.sendJob(job, undefined, { jobId }))
-        )
+      ? this._results.wait((jobId) => queue.sendJob(job, undefined, { jobId }))
       : this.deliver(job);
   }
 
@@ -257,26 +248,10 @@ export class MessageSender {
           : {})
       }
     };
-    const sentId = await this._sent.record(
-      this.channels.channel(channel),
-      job.message,
-      store
-    );
-    return sentId ? { ...job, sentId } : job;
-  }
-
-  /**
-   * Queues prepared messages, the stored ones marked as failed when the queue refuses them.
-   *
-   * @internal
-   */
-  private async queued<T>(jobs: SendJob[], send: () => Promise<T>): Promise<T> {
-    try {
-      return await send();
-    } catch (e) {
-      await Promise.all(jobs.map((job) => this._sent.gaveUp(job.sentId, e)));
-      throw e;
-    }
+    // The ID of its record, which every attempt of its job writes to
+    return this._sent.stores(this.channels.channel(channel), store)
+      ? { ...job, sentId: uuidv7() }
+      : job;
   }
 
   /**
@@ -297,12 +272,12 @@ export class MessageSender {
         { channel, id: result.providerMessageId, status: result.status },
         'Message sent'
       );
-      await this._sent.sent(job.sentId, result);
+      await this._sent.sent(job, result);
       return result;
     } catch (e) {
       countSentMessage(channel, 'failed');
       // Without a queue no other attempt follows, with one its failure handler tells of the last
-      await this._sent.failed(job.sentId, e, !this._queue);
+      await this._sent.failed(job, e, !this._queue);
       // Also of a driver package with its own copy of the common package
       if (isAppweaverError(e) && e.module === 'messaging') {
         throw e;
