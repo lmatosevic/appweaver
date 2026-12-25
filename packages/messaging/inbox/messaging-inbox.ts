@@ -282,6 +282,7 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       // Kept as pending, for a listener registered again
       return;
     }
+    const record = await this._store.messages.findById(delivery.messageId);
     const held = { id: deliveryId, status: 'pending' };
     const taken = await this._store.deliveries.updateWhere(
       { ...held, ...leaseFree() },
@@ -291,7 +292,6 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       // The handler of another job or instance runs it
       return;
     }
-    const record = await this._store.messages.findById(delivery.messageId);
     const attempts = delivery.attempts + 1;
     const { channel } = delivery;
     try {

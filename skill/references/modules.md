@@ -458,8 +458,8 @@ export default defineModule({
 - Import the framework by its entry points only, since every `@appweaver/*` package declares them in its `exports`:
   the package names, `@appweaver/core/config` and `@appweaver/data/config` (the config sections),
   `@appweaver/core/drivers` (the in-process drivers) and `@appweaver/core/internal` (the application `context`, the
-  transaction scope, `LifecycleManager` and `loadProviders`, which can change in a minor release, so pin the
-  `framework` range). Node refuses a deep import such as `@appweaver/core/context/context`.
+  transaction scope, `LifecycleManager`, `loadProviders` and the lease helpers `leaseFree`, `leaseEnd` and
+  `withLease`, which can change in a minor release, so pin the `framework` range). Node refuses a deep import such as `@appweaver/core/context/context`.
 - A driver nests its config section under its contract (`storage.gcs`, like `mailer.smtp`), any other module takes its
   own top-level section. Two packages may define the same section path with their own keys (`healthCheck` in core and
   web, `security.oauth2` in data and web), but a flattened key belongs to one section only.

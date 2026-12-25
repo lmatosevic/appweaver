@@ -35,7 +35,8 @@ export function leaseFree(now: Date = new Date()): LeaseFree {
  * Runs a handler holding the lease of its record: the lease is renewed while the handler runs, so a slow handler
  * keeps its record however long it takes, and the record of a process that stopped is free after `LEASE_DURATION`.
  * A renewal that fails is left to the next one. The caller frees the record (`leasedUntil: null`) with the update
- * storing the outcome.
+ * storing the outcome, once this function returned: a renewal on its way is waited for, so it never takes back a
+ * record its caller freed.
  *
  * @param {(until: Date) => Promise<unknown>} renew - Stores the new end of the lease.
  * @param {() => Promise<T>} run - The handler.
@@ -46,13 +47,15 @@ export async function withLease<T>(
   renew: (until: Date) => Promise<unknown>,
   run: () => Promise<T>
 ): Promise<T> {
+  let renewal: Promise<unknown> = Promise.resolve();
   const timer = setInterval(() => {
-    void renew(leaseEnd()).catch(() => undefined);
+    renewal = renew(leaseEnd()).catch(() => undefined);
   }, LEASE_DURATION / 3);
   timer.unref();
   try {
     return await run();
   } finally {
     clearInterval(timer);
+    await renewal;
   }
 }

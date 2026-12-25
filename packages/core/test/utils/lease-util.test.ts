@@ -52,6 +52,32 @@ describe('lease-util', () => {
       expect(renew).toHaveBeenCalledTimes(3);
     });
 
+    test('waits for a renewal on its way before it returns, so it cannot follow the release of the record', async () => {
+      jest.useFakeTimers();
+      const order: string[] = [];
+      let finish: () => void = () => undefined;
+      const renew = jest.fn(
+        () =>
+          new Promise<void>((resolve) =>
+            setTimeout(() => {
+              order.push('renewed');
+              resolve();
+            }, 500)
+          )
+      );
+
+      const result = withLease(
+        renew,
+        () => new Promise<void>((resolve) => (finish = resolve))
+      ).then(() => order.push('returned'));
+      await jest.advanceTimersByTimeAsync(LEASE_DURATION / 3);
+      finish();
+      await jest.advanceTimersByTimeAsync(1000);
+      await result;
+
+      expect(order).toEqual(['renewed', 'returned']);
+    });
+
     test('throws the error of the handler, and leaves a failed renewal to the next one', async () => {
       jest.useFakeTimers();
       const renew = jest.fn().mockRejectedValue(new Error('database down'));

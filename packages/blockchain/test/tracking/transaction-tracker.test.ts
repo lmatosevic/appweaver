@@ -69,6 +69,10 @@ describe('TransactionTracker', () => {
 
   beforeEach(() => use());
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   afterAll(() => {
     clearBlockchainOverrides();
   });

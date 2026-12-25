@@ -229,9 +229,9 @@ describe('PaymentEvents', () => {
         { status: 'received' }
       );
       expect(getPayment).toHaveBeenCalledTimes(1);
-      await expect(
-        app.events.requeue(new Date(Date.now() + 59_000), 10)
-      ).resolves.toBe(0);
+      // Old enough to be queued again, were it not held
+      event.createdAt = new Date(Date.now() - 120_000);
+      await expect(app.events.requeue(new Date(), 10)).resolves.toBe(0);
 
       // Renewed while it is processed
       await jest.advanceTimersByTimeAsync(20_000);
@@ -511,9 +511,9 @@ describe('PaymentEvents', () => {
       expect(taken).toBe(Date.now() + 60_000);
       await expect(app.events.deliver(id)).resolves.toBe(false);
       expect(slow).toHaveBeenCalledTimes(1);
-      await expect(
-        app.events.requeue(new Date(Date.now() + 59_000), 10)
-      ).resolves.toBe(0);
+      // Old enough to be queued again, were it not held
+      event.createdAt = new Date(Date.now() - 120_000);
+      await expect(app.events.requeue(new Date(), 10)).resolves.toBe(0);
 
       // Renewed while the handlers run
       await jest.advanceTimersByTimeAsync(20_000);
