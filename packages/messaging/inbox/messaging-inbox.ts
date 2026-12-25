@@ -15,6 +15,7 @@ import {
   QueueJob
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
+import { leaseEnd, leaseFree, withLease } from '@appweaver/core/internal';
 import { runTransaction } from '@appweaver/data';
 import { channelRegistry } from '../channel/channel-registry';
 import { messagingConfig, messagingInboxConfig } from '../config';
@@ -281,6 +282,15 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       // Kept as pending, for a listener registered again
       return;
     }
+    const held = { id: deliveryId, status: 'pending' };
+    const taken = await this._store.deliveries.updateWhere(
+      { ...held, ...leaseFree() },
+      { leasedUntil: leaseEnd() }
+    );
+    if (!taken) {
+      // The handler of another job or instance runs it
+      return;
+    }
     const record = await this._store.messages.findById(delivery.messageId);
     const attempts = delivery.attempts + 1;
     const { channel } = delivery;
@@ -288,28 +298,31 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       if (!record) {
         throw new Error(`The message '${delivery.messageId}' is not stored`);
       }
-      await traceMessageDelivery(
-        { channel, listener: listener.name, messageId: record.id },
-        async () =>
-          listener.handler(toMessage(record), {
-            listener: listener.name,
-            attempt: attempts
-          })
+      await withLease(
+        (leasedUntil) =>
+          this._store.deliveries.updateWhere(held, { leasedUntil }),
+        () =>
+          traceMessageDelivery(
+            { channel, listener: listener.name, messageId: record.id },
+            async () =>
+              listener.handler(toMessage(record), {
+                listener: listener.name,
+                attempt: attempts
+              })
+          )
       );
     } catch (e) {
       const failed =
         !record ||
         attempts >= (listener.attempts ?? messagingConfig.MAX_ATTEMPTS);
-      await this._store.deliveries.updateWhere(
-        { id: deliveryId, status: 'pending' },
-        {
-          attempts,
-          lastError: errorText(e),
-          ...(failed
-            ? { status: 'failed' as const, processedAt: new Date() }
-            : {})
-        }
-      );
+      await this._store.deliveries.updateWhere(held, {
+        attempts,
+        lastError: errorText(e),
+        leasedUntil: null,
+        ...(failed
+          ? { status: 'failed' as const, processedAt: new Date() }
+          : {})
+      });
       countMessageDelivery(
         channel,
         listener.name,
@@ -325,10 +338,12 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       }
       throw e;
     }
-    await this._store.deliveries.updateWhere(
-      { id: deliveryId, status: 'pending' },
-      { status: 'processed', attempts, processedAt: new Date() }
-    );
+    await this._store.deliveries.updateWhere(held, {
+      status: 'processed',
+      attempts,
+      leasedUntil: null,
+      processedAt: new Date()
+    });
     countMessageDelivery(channel, listener.name, 'processed');
     await this.settle(delivery.messageId);
   }
@@ -349,7 +364,9 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       {
         status: 'pending',
         listener: { in: listeners },
-        updatedAt: { lt: new Date(now.getTime() - REDELIVER_AFTER) }
+        updatedAt: { lt: new Date(now.getTime() - REDELIVER_AFTER) },
+        // Not the ones whose handler runs
+        ...leaseFree(now)
       },
       { orderBy: { createdAt: 'asc' }, take: batchSize }
     );

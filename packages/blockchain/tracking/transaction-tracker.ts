@@ -1,4 +1,5 @@
 import { BlockchainError, createLogger, ErrorCode } from '@appweaver/common';
+import { leaseEnd, leaseFree, withLease } from '@appweaver/core/internal';
 import { blockchainTransactionsConfig } from '../config';
 import { networkRegistry } from '../driver/network-registry';
 import { blockchainTransactionHandlers } from '../service/transaction-handlers';
@@ -176,7 +177,9 @@ export class TransactionTracker {
         notifiedStatus: null,
         notifyAttempts: {
           lt: blockchainTransactionsConfig.EVENT_MAX_ATTEMPTS
-        }
+        },
+        // Not the ones whose handlers run
+        ...leaseFree(now)
       },
       { orderBy: { updatedAt: 'asc' }, take: batchSize }
     );
@@ -219,19 +222,33 @@ export class TransactionTracker {
     ) {
       return;
     }
+    const taken = await this._store.transactions.updateWhere(
+      { id, notifiedStatus: record.notifiedStatus, ...leaseFree() },
+      { leasedUntil: leaseEnd() }
+    );
+    if (!taken) {
+      // The handlers of another job or instance run
+      return;
+    }
     const event: BlockchainTransactionEvent = {
       type: record.status as BlockchainTransactionEvent['type'],
       transaction: record
     };
     try {
-      for (const handler of blockchainTransactionHandlers()) {
-        await handler(event);
-      }
+      await withLease(
+        (leasedUntil) =>
+          this._store.transactions.updateWhere({ id }, { leasedUntil }),
+        async () => {
+          for (const handler of blockchainTransactionHandlers()) {
+            await handler(event);
+          }
+        }
+      );
     } catch (e) {
       const notifyAttempts = record.notifyAttempts + 1;
       await this._store.transactions.updateWhere(
         { id },
-        { notifyAttempts, lastError: errorText(e) }
+        { notifyAttempts, lastError: errorText(e), leasedUntil: null }
       );
       if (notifyAttempts >= blockchainTransactionsConfig.EVENT_MAX_ATTEMPTS) {
         logger.error(
@@ -243,7 +260,7 @@ export class TransactionTracker {
     }
     await this._store.transactions.updateWhere(
       { id },
-      { notifiedStatus: record.status }
+      { notifiedStatus: record.status, leasedUntil: null }
     );
   }
 

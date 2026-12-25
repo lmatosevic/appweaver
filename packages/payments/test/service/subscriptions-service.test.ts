@@ -45,7 +45,9 @@ describe('SubscriptionsService', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // The events of the fake gateway still on their way would be applied to the records of the next test
+    await app.gateway.flush();
     stop();
     jest.restoreAllMocks();
     clearPaymentOverrides();

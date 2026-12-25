@@ -3592,6 +3592,10 @@
                   "type": "boolean",
                   "default": true
                 },
+                "messaging": {
+                  "type": "boolean",
+                  "default": true
+                },
                 "fetch": {
                   "type": "boolean",
                   "default": true

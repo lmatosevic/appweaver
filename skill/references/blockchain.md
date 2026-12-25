@@ -374,7 +374,8 @@ block. The events of a range are stored as `BlockchainEvent` records in one data
 transaction with the cursor, then handed to the handler. So:
 
 - an event is handled **at least once**, also after a restart or a downtime: the listener continues from its cursor.
-  Make the handler idempotent, i.e. keyed by `event.transactionHash` and `event.logIndex`.
+  Make the handler idempotent, i.e. keyed by `event.transactionHash` and `event.logIndex`. It never runs twice at
+  the same time for an event: the worker running it holds the event, however long the handler takes.
 - the chain of the `mock` network starts again with the process, so its listeners then read it from its first block
   (or their `fromBlock`) instead of their cursor.
 - an event is only handled once its block is final, so a reorganization of the chain never undoes a handled event.

@@ -148,9 +148,10 @@ Each rule takes one value or a list (any of them matching).
 
 Either way the message is stored first, and a delivery is retried until its handler returns: a failing or
 interrupted one is handed out again by the `messagingRedeliver` job, and after its `attempts` the delivery is marked
-as `failed` (logged as an error). **A handler is idempotent**: it may run more than once for a message, also at the
-same time when it takes longer than a minute or waits that long in its queue, so write by a unique key
-(`message.providerMessageId`, or `message.id`, the ID of the stored record).
+as `failed` (logged as an error). **A handler is idempotent**: it may run more than once for a message, i.e. after a process
+stopped in the middle of it, so write by a unique key (`message.providerMessageId`, or `message.id`, the ID of the
+stored record). It never runs twice at the same time: the worker running it holds the delivery, however long the
+handler takes, and the delivery of a process that stopped is handed out again a minute later.
 
 ```sh
 npx weaver run messaging-replay          # hands every failed message out again, once the cause is fixed

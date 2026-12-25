@@ -1,4 +1,5 @@
 import { createLogger } from '@appweaver/common';
+import { leaseEnd, leaseFree, withLease } from '@appweaver/core/internal';
 import { runTransaction } from '@appweaver/data';
 import { blockchainEventsConfig } from '../config';
 import {
@@ -176,19 +177,29 @@ export class EventPoller {
       // Kept as received, for a listener registered again
       return;
     }
+    const held = { id, status: 'received' };
+    const taken = await this._store.events.updateWhere(
+      { ...held, ...leaseFree() },
+      { leasedUntil: leaseEnd() }
+    );
+    if (!taken) {
+      // The handler of another job or instance runs it
+      return;
+    }
     const attempts = record.attempts + 1;
     try {
-      await listener.handler(record);
+      await withLease(
+        (leasedUntil) => this._store.events.updateWhere(held, { leasedUntil }),
+        async () => listener.handler(record)
+      );
     } catch (e) {
       const failed = attempts >= blockchainEventsConfig.MAX_ATTEMPTS;
-      await this._store.events.updateWhere(
-        { id, status: 'received' },
-        {
-          attempts,
-          lastError: errorText(e),
-          ...(failed ? { status: 'failed' as const } : {})
-        }
-      );
+      await this._store.events.updateWhere(held, {
+        attempts,
+        lastError: errorText(e),
+        leasedUntil: null,
+        ...(failed ? { status: 'failed' as const } : {})
+      });
       countContractEvent(
         record.network,
         record.listener,
@@ -203,10 +214,12 @@ export class EventPoller {
       }
       throw e;
     }
-    await this._store.events.updateWhere(
-      { id, status: 'received' },
-      { status: 'processed', attempts, processedAt: new Date() }
-    );
+    await this._store.events.updateWhere(held, {
+      status: 'processed',
+      attempts,
+      leasedUntil: null,
+      processedAt: new Date()
+    });
     countContractEvent(record.network, record.listener, 'processed');
   }
 
@@ -226,7 +239,9 @@ export class EventPoller {
       {
         status: 'received',
         listener: { in: listeners },
-        updatedAt: { lt: new Date(now.getTime() - REDELIVER_AFTER) }
+        updatedAt: { lt: new Date(now.getTime() - REDELIVER_AFTER) },
+        // Not the ones whose handler runs
+        ...leaseFree(now)
       },
       { orderBy: { createdAt: 'asc' }, take: batchSize }
     );

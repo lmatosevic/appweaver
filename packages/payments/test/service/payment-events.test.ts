@@ -52,6 +52,7 @@ describe('PaymentEvents', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     stop();
     jest.restoreAllMocks();
     clearPaymentOverrides();
@@ -202,6 +203,45 @@ describe('PaymentEvents', () => {
       await expect(app.events.processWebhook(record.id)).resolves.toMatchObject(
         { status: 'failed' }
       );
+    });
+
+    test('holds an event while it is processed, so a second worker leaves it', async () => {
+      const payment = await unpaid();
+      await app.gateway.confirmPayment(payment.providerPaymentId!);
+      const record = (await send(emitted('payment.succeeded')))!;
+      app.queue.jobs.length = 0;
+      const actual = app.gateway.getPayment.bind(app.gateway);
+      let proceed: () => void = () => undefined;
+      const getPayment = jest
+        .spyOn(app.gateway, 'getPayment')
+        .mockImplementation(async (id) => {
+          await new Promise<void>((resolve) => (proceed = resolve));
+          return actual(id);
+        });
+      const [event] = app.tables.PaymentWebhookEvent.rows;
+      jest.useFakeTimers();
+
+      const first = app.events.processWebhook(record.id);
+      await jest.advanceTimersByTimeAsync(0);
+      const taken = event.leasedUntil.getTime();
+      expect(taken).toBe(Date.now() + 60_000);
+      await expect(app.events.processWebhook(record.id)).resolves.toMatchObject(
+        { status: 'received' }
+      );
+      expect(getPayment).toHaveBeenCalledTimes(1);
+      await expect(
+        app.events.requeue(new Date(Date.now() + 59_000), 10)
+      ).resolves.toBe(0);
+
+      // Renewed while it is processed
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(event.leasedUntil.getTime()).toBe(taken + 20_000);
+
+      proceed();
+      await first;
+      jest.useRealTimers();
+      expect(event).toMatchObject({ status: 'processed', leasedUntil: null });
+      expect(app.tables.Payment.one()).toMatchObject({ status: 'succeeded' });
     });
 
     test('applies nothing of an event whose processing fails', async () => {
@@ -455,6 +495,42 @@ describe('PaymentEvents', () => {
       });
     });
 
+    test('holds an event while its handlers run, so a second worker leaves it', async () => {
+      const id = await paid();
+      let finish: () => void = () => undefined;
+      const slow = jest.fn(
+        () => new Promise<void>((resolve) => (finish = resolve))
+      );
+      const stopSlow = onPaymentEvent('payment.succeeded', slow);
+      const [event] = app.tables.PaymentEvent.rows;
+      jest.useFakeTimers();
+
+      const first = app.events.deliver(id);
+      await jest.advanceTimersByTimeAsync(0);
+      const taken = event.leasedUntil.getTime();
+      expect(taken).toBe(Date.now() + 60_000);
+      await expect(app.events.deliver(id)).resolves.toBe(false);
+      expect(slow).toHaveBeenCalledTimes(1);
+      await expect(
+        app.events.requeue(new Date(Date.now() + 59_000), 10)
+      ).resolves.toBe(0);
+
+      // Renewed while the handlers run
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(event.leasedUntil.getTime()).toBe(taken + 20_000);
+
+      finish();
+      await expect(first).resolves.toBe(true);
+      jest.useRealTimers();
+      stopSlow();
+      expect(event).toMatchObject({ status: 'delivered', leasedUntil: null });
+
+      // The lease of a worker that stopped runs out
+      event.status = 'pending';
+      event.leasedUntil = new Date(Date.now() - 1000);
+      await expect(app.events.deliver(id)).resolves.toBe(true);
+    });
+
     test('delivers an event again after a handler threw, then gives up', async () => {
       configOverrides.PAYMENTS_EVENT_MAX_ATTEMPTS = 2;
       const id = await paid();
@@ -627,6 +703,7 @@ describe('PaymentEvents', () => {
           subscriptionId: null,
           invoiceId: 'gone',
           lastError: null,
+          leasedUntil: null,
           deliveredAt: null,
           createdAt: new Date(0)
         })
@@ -748,6 +825,7 @@ describe('PaymentEvents', () => {
         subscriptionId: 's1',
         invoiceId: 'i1',
         lastError: null,
+        leasedUntil: null,
         deliveredAt: null,
         createdAt: new Date(0)
       });

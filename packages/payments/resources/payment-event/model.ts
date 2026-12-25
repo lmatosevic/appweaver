@@ -24,6 +24,8 @@ export default createModel({
     subscriptionId: text(255),
     invoiceId: text(255),
     lastError: text(2000),
+    // Until when the worker running its handlers holds the record, renewed while they run
+    leasedUntil: { type: 'dateTime', required: false },
     deliveredAt: { type: 'dateTime', required: false }
   },
   index: [['status', 'createdAt'], ['paymentId'], ['subscriptionId']]

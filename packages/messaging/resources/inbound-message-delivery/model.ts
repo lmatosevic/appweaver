@@ -19,6 +19,8 @@ export default createModel({
     },
     attempts: { type: 'int', default: 0, minimum: 0 },
     lastError: text(2000),
+    // Until when the worker running its handler holds the record, renewed while the handler runs
+    leasedUntil: { type: 'dateTime', required: false },
     processedAt: { type: 'dateTime', required: false }
   },
   unique: [['messageId', 'listener']],

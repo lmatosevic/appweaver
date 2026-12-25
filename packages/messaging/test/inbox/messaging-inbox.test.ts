@@ -752,6 +752,78 @@ describe('MessagingInbox', () => {
     });
   });
 
+  describe('lease', () => {
+    test('holds a delivery while its handler runs, so a second worker leaves it', async () => {
+      use();
+      let finish: () => void = () => undefined;
+      listen({}, async (message) => {
+        await new Promise<void>((resolve) => (finish = resolve));
+        handled.push({ subject: message.subject, attempt: 1 });
+      });
+      app.mailbox.deliver({ subject: 'order' });
+      jest.useFakeTimers();
+      await app.inbox.sync('memory');
+      await jest.advanceTimersByTimeAsync(0);
+      const delivery = app.tables.InboundMessageDelivery.one()!;
+      const taken = delivery.leasedUntil.getTime();
+      expect(taken).toBe(Date.now() + 60_000);
+
+      // The same delivery handed out again, i.e. while its job waited in a busy queue
+      await app.inbox.deliver(delivery.id);
+      delivery.updatedAt = new Date(Date.now() - 120_000);
+      await expect(app.inbox.redeliver(new Date(), 10)).resolves.toBe(0);
+
+      // Renewed while the handler runs, however long it takes
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(delivery.leasedUntil.getTime()).toBe(taken + 20_000);
+
+      finish();
+      await jest.advanceTimersByTimeAsync(0);
+      await app.inbox.idle();
+      expect(handled).toHaveLength(1);
+      expect(delivery).toMatchObject({
+        status: 'processed',
+        attempts: 1,
+        leasedUntil: null
+      });
+    });
+
+    test('takes the delivery of a worker that stopped, once its lease ran out', async () => {
+      use({}, { queue: true });
+      listen();
+      app.mailbox.deliver({ subject: 'order' });
+      await app.inbox.sync('memory');
+      const delivery = app.tables.InboundMessageDelivery.one()!;
+
+      delivery.leasedUntil = new Date(Date.now() + 30_000);
+      await app.inbox.deliver(delivery.id);
+      expect(handled).toEqual([]);
+
+      delivery.leasedUntil = new Date(Date.now() - 1000);
+      await app.inbox.deliver(delivery.id);
+      expect(handled).toHaveLength(1);
+      expect(delivery.leasedUntil).toBeNull();
+    });
+
+    test('frees a delivery whose handler failed, for the next attempt', async () => {
+      use({}, { queue: true });
+      listen({}, () => {
+        throw new Error('not yet');
+      });
+      app.mailbox.deliver({ subject: 'order' });
+      await app.inbox.sync('memory');
+      const delivery = app.tables.InboundMessageDelivery.one()!;
+
+      await expect(app.inbox.deliver(delivery.id)).rejects.toThrow('not yet');
+
+      expect(delivery).toMatchObject({
+        status: 'pending',
+        attempts: 1,
+        leasedUntil: null
+      });
+    });
+  });
+
   describe('redeliver', () => {
     test('hands the deliveries no handler finished to their listeners again', async () => {
       use();
