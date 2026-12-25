@@ -331,7 +331,7 @@ export function useMessaging(
     for (const [model, table] of Object.entries(tables)) {
       const enabled = INBOX_MODELS.includes(model)
         ? overrides.MESSAGING_INBOX_ENABLED !== false
-        : overrides.MESSAGING_SENT_ENABLED === true;
+        : overrides.MESSAGING_SENT_HISTORY_ENABLED === true;
       if (enabled) {
         context.resource.services.set(model, { client: table } as never);
       }

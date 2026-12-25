@@ -3,7 +3,7 @@ import { Database, defineModule } from '@appweaver/common';
 import {
   messagingConfig,
   messagingInboxConfig,
-  messagingSentConfig,
+  messagingSentHistoryConfig,
   messagingWebhooksConfig
 } from './config';
 
@@ -20,7 +20,7 @@ export default defineModule({
   config: [
     messagingConfig,
     messagingInboxConfig,
-    messagingSentConfig,
+    messagingSentHistoryConfig,
     messagingWebhooksConfig
   ],
   loggers: ['messaging'],
@@ -37,10 +37,12 @@ export default defineModule({
       await import('./maintenance/messaging-maintenance-jobs')
     ).defineMessagingMaintenanceJobs(),
   // The models of the inbox get no tables with `messaging.inbox.enabled` off, the one of the sent messages gets
-  // its table with `messaging.sent.enabled` on
+  // its table with `messaging.sentHistory.enabled` on
   resources: async () => ({
     ...(messagingInboxConfig.ENABLED ? await import('./resources/inbox') : {}),
-    ...(messagingSentConfig.ENABLED ? await import('./resources/sent') : {})
+    ...(messagingSentHistoryConfig.ENABLED
+      ? await import('./resources/sent')
+      : {})
   }),
   web: async () =>
     (await import('./web/messaging-routes')).registerMessagingRoutes(),

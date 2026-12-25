@@ -42,7 +42,7 @@
       "inbox": {
         "enabled": false
       },
-      "sent": {
+      "sentHistory": {
         "enabled": true,
         "retention": "180d",
         "maxMessages": 10000

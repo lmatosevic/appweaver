@@ -430,8 +430,8 @@ describe('sent-messages', () => {
       });
 
       test('keeps the newest messages of a channel up to its number', async () => {
-        configOverrides.MESSAGING_SENT_RETENTION = 0;
-        configOverrides.MESSAGING_SENT_MAX_MESSAGES = 3;
+        configOverrides.MESSAGING_SENT_HISTORY_RETENTION = 0;
+        configOverrides.MESSAGING_SENT_HISTORY_MAX_MESSAGES = 3;
         configOverrides.MESSAGING_CHANNELS = {
           stored: { driver: 'memory', storeSent: true, sentMaxMessages: 2 },
           plain: { driver: 'memory' }
@@ -461,7 +461,7 @@ describe('sent-messages', () => {
         await expect(sent.prune(now)).resolves.toBe(1);
         expect(table.rows.map(({ id }) => id)).toEqual([kept]);
 
-        configOverrides.MESSAGING_SENT_RETENTION = 0;
+        configOverrides.MESSAGING_SENT_HISTORY_RETENTION = 0;
         table.rows[0].createdAt = new Date(now.getTime() - 400 * DAY);
         await expect(sent.prune(now)).resolves.toBe(0);
       });

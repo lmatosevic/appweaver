@@ -11,7 +11,7 @@ import {
   currentTransaction
 } from '@appweaver/core/internal';
 import { channelRegistry } from '../channel/channel-registry';
-import { messagingSentConfig } from '../config';
+import { messagingSentHistoryConfig } from '../config';
 import { errorText, MessagingTable } from '../inbox/messaging-store';
 import { MessagingChannel, SentMessageRecord } from '../types';
 import { toSentRecord } from '../utils/message-util';
@@ -112,8 +112,8 @@ export class SentMessages {
   }
 
   /**
-   * Deletes the stored messages past the retention of their channel (`sentRetention`, `messaging.sent.retention`),
-   * and the oldest ones over the number it keeps (`sentMaxMessages`, `messaging.sent.maxMessages`). The messages of
+   * Deletes the stored messages past the retention of their channel (`sentRetention`, `messaging.sentHistory.retention`),
+   * and the oldest ones over the number it keeps (`sentMaxMessages`, `messaging.sentHistory.maxMessages`). The messages of
    * a channel that is no longer configured are deleted by the retention of the config only.
    *
    * @param {Date} now - The current time.
@@ -156,10 +156,10 @@ export class SentMessages {
         }
       }
     }
-    if (messagingSentConfig.RETENTION > 0) {
+    if (messagingSentHistoryConfig.RETENTION > 0) {
       deleted += await this._table.deleteWhere({
         channel: { notIn: names },
-        createdAt: before(messagingSentConfig.RETENTION)
+        createdAt: before(messagingSentHistoryConfig.RETENTION)
       });
     }
     return deleted;

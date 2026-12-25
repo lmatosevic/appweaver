@@ -14,7 +14,7 @@ import { define, inject, isDefined } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import {
   messagingConfig,
-  messagingSentConfig,
+  messagingSentHistoryConfig,
   messagingWebhooksConfig
 } from '../config';
 import { MessagingChannel } from '../types';
@@ -201,9 +201,10 @@ export class ChannelRegistry {
         config.startFrom ?? (driver === MEMORY_CHANNEL ? 'beginning' : 'now'),
       afterReceive: config.afterReceive ?? 'none',
       storeSent: config.storeSent ?? false,
-      sentRetention: config.sentRetention ?? messagingSentConfig.RETENTION,
+      sentRetention:
+        config.sentRetention ?? messagingSentHistoryConfig.RETENTION,
       sentMaxMessages:
-        config.sentMaxMessages ?? messagingSentConfig.MAX_MESSAGES
+        config.sentMaxMessages ?? messagingSentHistoryConfig.MAX_MESSAGES
     };
   }
 
@@ -240,9 +241,9 @@ export class ChannelRegistry {
           `The afterReceive '${afterReceive}' of the messaging channel '${name}' is none of: none, seen, delete, move:<mailbox>`
         );
       }
-      if (storeSent && !messagingSentConfig.ENABLED) {
+      if (storeSent && !messagingSentHistoryConfig.ENABLED) {
         errors.push(
-          `The messaging channel '${name}' stores its sent messages (storeSent), which needs messaging.sent.enabled (MESSAGING_SENT_ENABLED)`
+          `The messaging channel '${name}' stores its sent messages (storeSent), which needs messaging.sentHistory.enabled (MESSAGING_SENT_HISTORY_ENABLED)`
         );
       }
     }

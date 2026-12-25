@@ -338,12 +338,12 @@ describe('channel registry', () => {
         a: { storeSent: true },
         b: {}
       };
-      configOverrides.MESSAGING_SENT_ENABLED = true;
+      configOverrides.MESSAGING_SENT_HISTORY_ENABLED = true;
       expect(registry.validate()).toEqual([]);
 
-      configOverrides.MESSAGING_SENT_ENABLED = false;
+      configOverrides.MESSAGING_SENT_HISTORY_ENABLED = false;
       expect(registry.validate()).toEqual([
-        "The messaging channel 'a' stores its sent messages (storeSent), which needs messaging.sent.enabled (MESSAGING_SENT_ENABLED)"
+        "The messaging channel 'a' stores its sent messages (storeSent), which needs messaging.sentHistory.enabled (MESSAGING_SENT_HISTORY_ENABLED)"
       ]);
     });
 

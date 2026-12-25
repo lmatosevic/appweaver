@@ -389,7 +389,7 @@ The processed messages are deleted after `messaging.inbox.retention` (`30d`, `0`
 
 ## The stored sent messages
 
-Nothing of a sent message is stored by default. Turn `messaging.sent.enabled` on, which gives the `SentMessage`
+Nothing of a sent message is stored by default. Turn `messaging.sentHistory.enabled` on, which gives the `SentMessage`
 model its table, and a channel with `storeSent` then keeps a record of every message sent on it. The built-in
 `email` and `sms` channels take it in an entry of their own:
 
@@ -401,12 +401,12 @@ model its table, and a channel with `storeSent` then keeps a record of every mes
       "sms": { "storeSent": true, "sentRetention": "7d", "sentMaxMessages": 10000 },
       "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886", "storeSent": true }
     },
-    "sent": { "enabled": true, "retention": "30d", "maxMessages": 0 }
+    "sentHistory": { "enabled": true, "retention": "30d", "maxMessages": 0 }
   }
 }
 ```
 
-With `@appweaver/data` and `messaging.sent.enabled` (default `false`) the module adds the `SentMessage` model, so run
+With `@appweaver/data` and `messaging.sentHistory.enabled` (default `false`) the module adds the `SentMessage` model, so run
 `npx weaver generate` and a migration after turning it on. A channel with `storeSent` while it is off fails the
 startup with `CONFIGURATION_INVALID`.
 
@@ -434,10 +434,10 @@ startup with `CONFIGURATION_INVALID`.
   await messaging.send({ channel: 'sms', to: phone, text: `Code: ${code}`, store: false });
   ```
 
-- **Retention**: the `messagingSentRetention` job (`1h`) deletes the messages older than `messaging.sent.retention`
-  (`30d`, `0` keeps them) and, of every channel, the oldest ones over `messaging.sent.maxMessages` (`0`: any
+- **Retention**: the `messagingSentRetention` job (`1h`) deletes the messages older than `messaging.sentHistory.retention`
+  (`30d`, `0` keeps them) and, of every channel, the oldest ones over `messaging.sentHistory.maxMessages` (`0`: any
   number). A channel overrides both with `sentRetention` and `sentMaxMessages`. The messages of a channel removed
-  from the config follow `messaging.sent.retention` only.
+  from the config follow `messaging.sentHistory.retention` only.
 - A record left `retrying` belongs to a job its queue lost, i.e. the `memory` queue of a process that stopped.
 - Only what `MessagingService` sends is stored, not the emails of `EmailService` or the texts of `SmsService`.
 

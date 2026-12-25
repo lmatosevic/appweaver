@@ -64,10 +64,10 @@ export const messageChannelSchema = Type.Object({
    * failed, a message overriding it with its `store`. Default: `false`. */
   storeSent: Type.Optional(Type.Boolean()),
   /** How long the stored sent messages of the channel are kept, milliseconds or a duration string, `0` to keep them.
-   * Default: `messaging.sent.retention`. */
+   * Default: `messaging.sentHistory.retention`. */
   sentRetention: Type.Optional(Duration()),
   /** The most stored sent messages of the channel kept, the oldest deleted first, `0` for any number. Default:
-   * `messaging.sent.maxMessages`. */
+   * `messaging.sentHistory.maxMessages`. */
   sentMaxMessages: Type.Optional(Type.Integer({ minimum: 0 })),
   /** The timeout of a request, milliseconds or a duration string. Default: `messaging.timeout`. */
   timeout: Type.Optional(Duration()),
@@ -118,17 +118,20 @@ export const messagingInboxConfig = defineConfig('messaging.inbox', {
   RETENTION: Duration({ default: '30d' })
 });
 
-export const messagingSentConfig = defineConfig('messaging.sent', {
-  /** Give the `SentMessage` model its table, with the `@appweaver/data` module, for the channels storing their sent
-   * messages (`storeSent`). Off, the model gets no table and no sent message is stored. Default: `false`. */
-  ENABLED: Type.Boolean({ default: false }),
-  /** How long the stored sent messages are kept, milliseconds or a duration string, `0` to keep them, overridden by
-   * the `sentRetention` of a channel. Default: `'30d'`. */
-  RETENTION: Duration({ default: '30d' }),
-  /** The most stored sent messages kept of every channel, the oldest deleted first, `0` for any number, overridden
-   * by the `sentMaxMessages` of a channel. Default: `0`. */
-  MAX_MESSAGES: Type.Integer({ default: 0, minimum: 0 })
-});
+export const messagingSentHistoryConfig = defineConfig(
+  'messaging.sentHistory',
+  {
+    /** Give the `SentMessage` model its table, with the `@appweaver/data` module, for the channels storing their sent
+     * messages (`storeSent`). Off, the model gets no table and no sent message is stored. Default: `false`. */
+    ENABLED: Type.Boolean({ default: false }),
+    /** How long the stored sent messages are kept, milliseconds or a duration string, `0` to keep them, overridden by
+     * the `sentRetention` of a channel. Default: `'30d'`. */
+    RETENTION: Duration({ default: '30d' }),
+    /** The most stored sent messages kept of every channel, the oldest deleted first, `0` for any number, overridden
+     * by the `sentMaxMessages` of a channel. Default: `0`. */
+    MAX_MESSAGES: Type.Integer({ default: 0, minimum: 0 })
+  }
+);
 
 export const messagingWebhooksConfig = defineConfig('messaging.webhooks', {
   /** The public URL of the application the providers post to, which they sign their requests for, i.e.

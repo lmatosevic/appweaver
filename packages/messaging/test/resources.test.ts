@@ -29,7 +29,7 @@ describe('resources', () => {
   beforeAll(async () => {
     resetContext();
     clearMessagingOverrides();
-    configOverrides.MESSAGING_SENT_ENABLED = true;
+    configOverrides.MESSAGING_SENT_HISTORY_ENABLED = true;
     // Loaded here for the first time, the models registered into the reset context
     resources = (await manifest.resources!()) as Record<string, any>;
     linkModels();

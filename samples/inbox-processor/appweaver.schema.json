@@ -1331,7 +1331,7 @@
                 }
               }
             },
-            "sent": {
+            "sentHistory": {
               "type": "object",
               "properties": {
                 "enabled": {

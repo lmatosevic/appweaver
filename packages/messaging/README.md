@@ -47,7 +47,7 @@ npm install @appweaver/messaging @appweaver/imap
 ```
 
 or `weaver module add messaging` in a project created with `@appweaver/create`. The listeners need `@appweaver/data`
-(their messages are stored in three models, and the stored sent messages in a fourth with `messaging.sent.enabled`,
+(their messages are stored in three models, and the stored sent messages in a fourth with `messaging.sentHistory.enabled`,
 so run `weaver generate` and a migration), the webhooks `@appweaver/web`.
 
 ## Configuration
@@ -150,9 +150,9 @@ await messaging.sendBulk([
 ```
 
 `send` queues the message (retried by the queue), `sendAndWait` resolves with the answer of the provider, and
-`sendBulk` and `sendBulkAndWait` take many messages at once, of several channels. With `messaging.sent.enabled`, a channel with `"storeSent": true`
+`sendBulk` and `sendBulkAndWait` take many messages at once, of several channels. With `messaging.sentHistory.enabled`, a channel with `"storeSent": true`
 keeps a `SentMessage` record of every message it sends (`sent`, `failed` or `retrying`, with what its provider
-answered), deleted after `messaging.sent.retention` or over `messaging.sent.maxMessages`.
+answered), deleted after `messaging.sentHistory.retention` or over `messaging.sentHistory.maxMessages`.
 
 A driver of another messenger extends `MessageChannel` of `@appweaver/common`, declares its capabilities (`fetch`,
 `poll`, `watch`, `webhook`, `acknowledge`, `send`) and is registered with `registerMessageChannel('name', Driver)`, or

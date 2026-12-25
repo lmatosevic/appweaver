@@ -783,8 +783,8 @@
         "enabled": true,
         "retention": "30d"
       },
-      "sent": {
-        "enabled": true,
+      "sentHistory": {
+        "enabled": false,
         "retention": "30d",
         "maxMessages": 0
       },

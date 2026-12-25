@@ -6,7 +6,7 @@ import * as sections from '../config';
 import {
   messagingConfig,
   messagingInboxConfig,
-  messagingSentConfig,
+  messagingSentHistoryConfig,
   messagingWebhooksConfig
 } from '../config';
 import * as api from '../index';
@@ -33,7 +33,7 @@ describe('module', () => {
     expect(manifest.config).toEqual([
       messagingConfig,
       messagingInboxConfig,
-      messagingSentConfig,
+      messagingSentHistoryConfig,
       messagingWebhooksConfig
     ]);
     expect(new Set(manifest.config)).toEqual(new Set(all));
@@ -103,7 +103,7 @@ describe('module', () => {
     configOverrides.MESSAGING_INBOX_ENABLED = false;
     expect(await resources()).toEqual([]);
 
-    configOverrides.MESSAGING_SENT_ENABLED = true;
+    configOverrides.MESSAGING_SENT_HISTORY_ENABLED = true;
     expect(await resources()).toEqual([
       'sentMessage',
       'sentMessagePolicy',
@@ -144,7 +144,7 @@ describe('module', () => {
       'messageChannelToken',
       'messagingConfig',
       'messagingInboxConfig',
-      'messagingSentConfig',
+      'messagingSentHistoryConfig',
       'messagingWebhooksConfig',
       'onMessage',
       'registerMessageChannel',
