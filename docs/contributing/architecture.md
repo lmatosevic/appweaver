@@ -150,7 +150,7 @@ any other file. Besides `.` and `./package.json`:
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | `@appweaver/core/config`     | The config sections of core, without loading the runtime (the CLI)                         |
 | `@appweaver/core/drivers`    | The in-process drivers (`InMemory`, `NodeEvents`, `FilesystemStorage`, `MemoryQueue`, ...) |
-| `@appweaver/core/internal`   | `context`, the transaction scope, `LifecycleManager` and `loadProviders`, for the packages |
+| `@appweaver/core/internal`   | `context`, the transaction scope, `LifecycleManager`, `loadProviders` and the lease of a stored record, for the packages |
 | `@appweaver/data/config`     | The config sections of data, without loading Prisma (the CLI and `prisma.config.ts`)       |
 | `@appweaver/web/config`      | The config sections of web, without loading Fastify                                        |
 | `@appweaver/data/internal`   | `pruneUnusedModels` and `setupDatabase`, for `weaver generate` and `weaver migrate`        |

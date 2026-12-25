@@ -236,8 +236,12 @@ export class TransactionTracker {
     };
     try {
       await withLease(
+        // Only while its event is not delivered, like the claim
         (leasedUntil) =>
-          this._store.transactions.updateWhere({ id }, { leasedUntil }),
+          this._store.transactions.updateWhere(
+            { id, notifiedStatus: record.notifiedStatus },
+            { leasedUntil }
+          ),
         async () => {
           for (const handler of blockchainTransactionHandlers()) {
             await handler(event);

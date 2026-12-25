@@ -8,7 +8,7 @@ import {
   MessageChannelCapability
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
-import { resetContext } from '@appweaver/testing';
+import { prismaError, resetContext } from '@appweaver/testing';
 import { registerMessageChannel } from '../../channel/channel-registry';
 import { memoryMailbox } from '../../channel/memory-channel';
 import { MESSAGING_QUEUE } from '../../inbox/messaging-inbox';
@@ -804,6 +804,26 @@ describe('MessagingInbox', () => {
       await app.inbox.deliver(delivery.id);
       expect(handled).toHaveLength(1);
       expect(delivery.leasedUntil).toBeNull();
+    });
+
+    test('takes no delivery whose message cannot be read', async () => {
+      use({}, { queue: true });
+      listen();
+      app.mailbox.deliver({ subject: 'order' });
+      await app.inbox.sync('memory');
+      const delivery = app.tables.InboundMessageDelivery.one()!;
+      // The first read is the one of the delivery, the second the one of its message
+      const findFirst = app.tables.InboundMessage.findFirst;
+      app.tables.InboundMessage.findFirst = async () => {
+        app.tables.InboundMessage.findFirst = findFirst;
+        throw prismaError('P1001', 'Database down');
+      };
+
+      await expect(app.inbox.deliver(delivery.id)).rejects.toThrow();
+      expect(delivery.leasedUntil ?? null).toBeNull();
+
+      await app.inbox.deliver(delivery.id);
+      expect(handled).toHaveLength(1);
     });
 
     test('frees a delivery whose handler failed, for the next attempt', async () => {

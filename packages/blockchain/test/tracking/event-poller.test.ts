@@ -56,6 +56,10 @@ describe('EventPoller', () => {
 
   beforeEach(() => use());
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   afterAll(() => {
     removeContractListener();
     clearBlockchainOverrides();

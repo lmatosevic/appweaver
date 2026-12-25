@@ -72,10 +72,7 @@ Each property of a network, a wallet and a contract is also an environment varia
         "polygon": { "rpcUrls": ["${POLYGON_RPC_URL}"], "confirmations": 30 }
       },
       "wallets": {
-        "treasury": {
-          "privateKey": "${TREASURY_PRIVATE_KEY}",
-          "maxAmount": "0.5"
-        }
+        "treasury": { "privateKey": "${TREASURY_PRIVATE_KEY}", "maxAmount": "0.5" }
       },
       "contracts": {
         "usdc": {
