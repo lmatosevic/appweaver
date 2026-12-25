@@ -338,6 +338,7 @@ describe('channel registry', () => {
         a: { storeSent: true },
         b: {}
       };
+      configOverrides.MESSAGING_SENT_ENABLED = true;
       expect(registry.validate()).toEqual([]);
 
       configOverrides.MESSAGING_SENT_ENABLED = false;

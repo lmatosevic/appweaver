@@ -84,7 +84,7 @@ describe('module', () => {
     ]);
   });
 
-  test('loads the models of the inbox and of the sent messages, unless they are off', async () => {
+  test('loads the models of the inbox unless it is off, and the one of the sent messages when it is on', async () => {
     const resources = async () =>
       Object.keys((await manifest.resources!()) as object).sort();
 
@@ -97,21 +97,18 @@ describe('module', () => {
       'inboundMessageService',
       'messageCursor',
       'messageCursorPolicy',
-      'messageCursorService',
-      'sentMessage',
-      'sentMessagePolicy',
-      'sentMessageService'
+      'messageCursorService'
     ]);
 
     configOverrides.MESSAGING_INBOX_ENABLED = false;
+    expect(await resources()).toEqual([]);
+
+    configOverrides.MESSAGING_SENT_ENABLED = true;
     expect(await resources()).toEqual([
       'sentMessage',
       'sentMessagePolicy',
       'sentMessageService'
     ]);
-
-    configOverrides.MESSAGING_SENT_ENABLED = false;
-    expect(await resources()).toEqual([]);
   });
 
   test('registers the webhooks at the root of the server', async () => {

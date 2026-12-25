@@ -1,4 +1,9 @@
-import { ActionType, AuthUser, ResourceModel } from '@appweaver/common';
+import {
+  ActionType,
+  AuthUser,
+  configOverrides,
+  ResourceModel
+} from '@appweaver/common';
 import { buildPrismaSchema } from '@appweaver/cli/generate/generate-prisma-schema';
 import { context } from '@appweaver/core/internal';
 import { createPolicy } from '@appweaver/data';
@@ -24,6 +29,7 @@ describe('resources', () => {
   beforeAll(async () => {
     resetContext();
     clearMessagingOverrides();
+    configOverrides.MESSAGING_SENT_ENABLED = true;
     // Loaded here for the first time, the models registered into the reset context
     resources = (await manifest.resources!()) as Record<string, any>;
     linkModels();

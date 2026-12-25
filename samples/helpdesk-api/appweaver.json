@@ -43,6 +43,7 @@
         "enabled": false
       },
       "sent": {
+        "enabled": true,
         "retention": "180d",
         "maxMessages": 10000
       }

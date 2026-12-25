@@ -36,7 +36,8 @@ export default defineModule({
     (
       await import('./maintenance/messaging-maintenance-jobs')
     ).defineMessagingMaintenanceJobs(),
-  // The models get no tables with `messaging.inbox.enabled` and `messaging.sent.enabled` off
+  // The models of the inbox get no tables with `messaging.inbox.enabled` off, the one of the sent messages gets
+  // its table with `messaging.sent.enabled` on
   resources: async () => ({
     ...(messagingInboxConfig.ENABLED ? await import('./resources/inbox') : {}),
     ...(messagingSentConfig.ENABLED ? await import('./resources/sent') : {})

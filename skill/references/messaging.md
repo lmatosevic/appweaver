@@ -389,7 +389,8 @@ The processed messages are deleted after `messaging.inbox.retention` (`30d`, `0`
 
 ## The stored sent messages
 
-A channel with `storeSent` keeps a `SentMessage` record of every message sent on it, off by default. The built-in
+Nothing of a sent message is stored by default. Turn `messaging.sent.enabled` on, which gives the `SentMessage`
+model its table, and a channel with `storeSent` then keeps a record of every message sent on it. The built-in
 `email` and `sms` channels take it in an entry of their own:
 
 ```json
@@ -400,13 +401,13 @@ A channel with `storeSent` keeps a `SentMessage` record of every message sent on
       "sms": { "storeSent": true, "sentRetention": "7d", "sentMaxMessages": 10000 },
       "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886", "storeSent": true }
     },
-    "sent": { "retention": "30d", "maxMessages": 0 }
+    "sent": { "enabled": true, "retention": "30d", "maxMessages": 0 }
   }
 }
 ```
 
-With `@appweaver/data` and `messaging.sent.enabled` (default `true`) the module adds the `SentMessage` model, so run
-`npx weaver generate` and a migration. `false` gives it no table, and a channel with `storeSent` then fails the
+With `@appweaver/data` and `messaging.sent.enabled` (default `false`) the module adds the `SentMessage` model, so run
+`npx weaver generate` and a migration after turning it on. A channel with `storeSent` while it is off fails the
 startup with `CONFIGURATION_INVALID`.
 
 | Column                                                          | Holds                                                                                                 |

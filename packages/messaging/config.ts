@@ -120,8 +120,8 @@ export const messagingInboxConfig = defineConfig('messaging.inbox', {
 
 export const messagingSentConfig = defineConfig('messaging.sent', {
   /** Give the `SentMessage` model its table, with the `@appweaver/data` module, for the channels storing their sent
-   * messages (`storeSent`). Off, the model gets no table and no sent message is stored. Default: `true`. */
-  ENABLED: Type.Boolean({ default: true }),
+   * messages (`storeSent`). Off, the model gets no table and no sent message is stored. Default: `false`. */
+  ENABLED: Type.Boolean({ default: false }),
   /** How long the stored sent messages are kept, milliseconds or a duration string, `0` to keep them, overridden by
    * the `sentRetention` of a channel. Default: `'30d'`. */
   RETENTION: Duration({ default: '30d' }),

@@ -1336,7 +1336,7 @@
               "properties": {
                 "enabled": {
                   "type": "boolean",
-                  "default": true
+                  "default": false
                 },
                 "retention": {
                   "anyOf": [

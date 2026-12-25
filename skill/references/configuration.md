@@ -1303,11 +1303,11 @@ The stored messages, with `@appweaver/data`.
 
 The stored sent messages of the channels with `storeSent`, with `@appweaver/data`.
 
-| Property                      | Type     | Default | Description                                                                                                                                           |
-| ----------------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MESSAGING_SENT_ENABLED`      | boolean  | `true`  | Give the `SentMessage` model its table, for the channels storing their sent messages. `false`: the model gets no table and no sent message is stored. |
-| `MESSAGING_SENT_RETENTION`    | duration | `'30d'` | How long the stored sent messages are kept, `0` to keep them. A channel overrides it with its `sentRetention`.                                        |
-| `MESSAGING_SENT_MAX_MESSAGES` | integer  | `0`     | The most stored sent messages kept of every channel, the oldest deleted first, `0` for any number. A channel overrides it with its `sentMaxMessages`. |
+| Property                      | Type     | Default | Description                                                                                                                                                                                                                       |
+| ----------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MESSAGING_SENT_ENABLED`      | boolean  | `false` | Give the `SentMessage` model its table, for the channels storing their sent messages (`storeSent`), so run `weaver generate` and a migration after turning it on. `false`: the model gets no table and no sent message is stored. |
+| `MESSAGING_SENT_RETENTION`    | duration | `'30d'` | How long the stored sent messages are kept, `0` to keep them. A channel overrides it with its `sentRetention`.                                                                                                                    |
+| `MESSAGING_SENT_MAX_MESSAGES` | integer  | `0`     | The most stored sent messages kept of every channel, the oldest deleted first, `0` for any number. A channel overrides it with its `sentMaxMessages`.                                                                             |
 
 #### Webhooks (MESSAGING_WEBHOOKS\_\*)
 
