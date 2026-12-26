@@ -521,6 +521,52 @@ describe('define-config', () => {
             openRouter: { apiKey: 'secret', capabilities: ['tools'] }
           });
         });
+
+        test('reads a property that is a record entry by entry', () => {
+          const section = uniqueSection('objects');
+          const prefix = sectionPrefix(section);
+          const channels = Type.Record(
+            Type.String(),
+            Type.Object({
+              host: Type.Optional(Type.String()),
+              timeout: Type.Optional(Type.Integer()),
+              options: Type.Optional(Type.Record(Type.String(), Type.Unknown()))
+            }),
+            { default: {} }
+          );
+          setRawConfig(
+            raw({
+              [`${prefix}CHANNELS_INBOX_HOST`]: 'imap.test',
+              [`${prefix}CHANNELS_INBOX_OPTIONS_TLS_REJECT_UNAUTHORIZED`]: false,
+              [`${prefix}CHANNELS_INBOX_OPTIONS_RETRIES`]: 3,
+              [`${prefix}CHANNELS_SMS_OPTIONS_MESSAGING_SERVICE_SID`]: 'MG1'
+            }),
+            raw({
+              [`${prefix}CHANNELS_INBOX_OPTIONS_RETRIES`]: '5',
+              [`${prefix}CHANNELS_INBOX_OPTIONS_TIMEOUT`]: '10',
+              [`${prefix}CHANNELS_SMS_OPTIONS_SANDBOX`]: 'true',
+              [`${prefix}CHANNELS_SMS_TIMEOUT`]: '2000'
+            })
+          );
+
+          const values = defineConfig(section, { CHANNELS: channels });
+
+          expect(values.CHANNELS).toEqual({
+            inbox: {
+              host: 'imap.test',
+              options: {
+                tlsRejectUnauthorized: false,
+                // Of the environment, which gives a text
+                retries: '5',
+                timeout: '10'
+              }
+            },
+            sms: {
+              timeout: 2000,
+              options: { messagingServiceSid: 'MG1', sandbox: true }
+            }
+          });
+        });
       });
 
       describe('splitRecordEntry', () => {
@@ -552,6 +598,43 @@ describe('define-config', () => {
             field: 'key'
           });
           expect(splitRecordEntry(record, 'KEY')).toBeUndefined();
+        });
+
+        test('names the key of a property that is a record', () => {
+          const record = Type.Record(
+            Type.String(),
+            Type.Object({
+              timeout: Type.Optional(Type.Integer()),
+              options: Type.Optional(Type.Record(Type.String(), Type.Unknown()))
+            })
+          );
+
+          expect(
+            splitRecordEntry(record, 'MY_INBOX_OPTIONS_TLS_REJECT_UNAUTHORIZED')
+          ).toEqual({
+            entry: 'myInbox',
+            field: 'options',
+            key: 'tlsRejectUnauthorized'
+          });
+          // An option named like a property stays an option
+          expect(splitRecordEntry(record, 'INBOX_OPTIONS_TIMEOUT')).toEqual({
+            entry: 'inbox',
+            field: 'options',
+            key: 'timeout'
+          });
+          expect(splitRecordEntry(record, 'INBOX_TIMEOUT')).toEqual({
+            entry: 'inbox',
+            field: 'timeout'
+          });
+          expect(splitRecordEntry(record, 'OPTIONS_TIMEOUT')).toEqual({
+            entry: 'options',
+            field: 'timeout'
+          });
+          // The property as a whole, which only a JSON file gives
+          expect(splitRecordEntry(record, 'INBOX_OPTIONS')).toEqual({
+            entry: 'inbox',
+            field: 'options'
+          });
         });
       });
     });

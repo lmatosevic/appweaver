@@ -454,7 +454,9 @@ function readSectionValue(key: string, property: SchemaNode): unknown {
  * Reads the entries of a record key, each from its own flattened key (`LOG_LEVELS_DATABASE` for the `database` entry
  * of `log.levels`), and the environment string listing them as `name:value` pairs (`LOG_LEVELS=database:trace`). An
  * entry of the environment overrides the same entry of the JSON files, which overrides the one of a module default. The entries of a record of objects are read
- * property by property (`AI_ENDPOINTS_OPENROUTER_API_KEY` for the `apiKey` of the `openrouter` entry).
+ * property by property (`AI_ENDPOINTS_OPENROUTER_API_KEY` for the `apiKey` of the `openrouter` entry), a property
+ * that is a record itself entry by entry (`MESSAGING_CHANNELS_INBOX_OPTIONS_TLS_REJECT_UNAUTHORIZED` for the
+ * `tlsRejectUnauthorized` of the `options` of the `inbox` entry).
  */
 function readRecordValue(
   rawKey: string,
@@ -473,16 +475,21 @@ function readRecordValue(
       }
       if (entry.field === undefined) {
         record[entry.entry] = value;
-      } else {
-        record[entry.entry] = {
-          ...(record[entry.entry] as object),
-          [entry.field]: readEnvString(
-            name.slice(`_${CONFIG_NAME}_`.length),
-            value,
-            fields![entry.field]
-          )
-        };
+        continue;
       }
+      const key = name.slice(`_${CONFIG_NAME}_`.length);
+      const current = (record[entry.entry] ?? {}) as Record<string, unknown>;
+      const field = fields![entry.field];
+      record[entry.entry] = {
+        ...current,
+        [entry.field]:
+          entry.key === undefined
+            ? readEnvString(key, value, field)
+            : {
+                ...(current[entry.field] as object),
+                [entry.key]: readEnvString(key, value, recordValue(field)!)
+              }
+      };
     }
   };
 
@@ -507,26 +514,45 @@ function readRecordValue(
 /**
  * Splits the flattened name of a record entry, without the key of the record, into the camelCase name of the entry
  * and, for a record of objects, the property of the entry it holds: `OPENROUTER_API_KEY` of `ai.endpoints` is the
- * `apiKey` of the `openrouter` entry, the longest property ending the name being taken.
+ * `apiKey` of the `openrouter` entry, the longest property ending the name being taken. A property that is a record
+ * itself holds the name after it as the `key` of its entry: `INBOX_OPTIONS_TLS_REJECT_UNAUTHORIZED` of
+ * `messaging.channels` is the `tlsRejectUnauthorized` of the `options` of the `inbox` entry, the first such property
+ * in the name being taken, before a property ending it.
  *
  * @param {TSchema} property - The schema of the record key.
  * @param {string} name - The flattened name of the entry, i.e. `DATABASE` or `OPENROUTER_API_KEY`.
- * @return {Object | undefined} The entry and its property, or `undefined` for a name of a record of objects ending
- * with none of its properties.
+ * @return {Object | undefined} The entry, its property and the key of a property that is a record, or `undefined`
+ * for a name of a record of objects holding none of its properties.
  */
 export function splitRecordEntry(
   property: TSchema,
   name: string
-): { entry: string; field?: string } | undefined {
+): { entry: string; field?: string; key?: string } | undefined {
   const fields = recordFields(property);
   if (!fields) {
     return { entry: recordEntryName(name) };
   }
-  const matches = Object.keys(fields)
-    .map((field) => ({
+  const flattened = Object.keys(fields).map((field) => ({
+    field,
+    suffix: `_${camelToSnakeCase(field).toUpperCase()}`
+  }));
+  const [nested] = flattened
+    .filter(({ field }) => isRecord(fields[field]))
+    .map(({ field, suffix }) => ({
       field,
-      suffix: `_${camelToSnakeCase(field).toUpperCase()}`
+      suffix,
+      at: name.indexOf(`${suffix}_`)
     }))
+    .filter(({ at }) => at > 0)
+    .sort((a, b) => a.at - b.at);
+  if (nested) {
+    return {
+      entry: recordEntryName(name.slice(0, nested.at)),
+      field: nested.field,
+      key: recordEntryName(name.slice(nested.at + nested.suffix.length + 1))
+    };
+  }
+  const matches = flattened
     .filter(
       ({ suffix }) => name.endsWith(suffix) && name.length > suffix.length
     )
@@ -552,15 +578,16 @@ function recordEntryName(name: string): string {
 function recordFields(
   property: SchemaNode
 ): Record<string, TSchema> | undefined {
-  const value = Object.values(property.patternProperties ?? {})[0] as
-    | SchemaNode
-    | undefined;
+  const value = recordValue(property);
   return value?.type === 'object' && value.properties
     ? (value.properties as Record<string, TSchema>)
     : undefined;
 }
 
-/** Converts an environment string of an array or a boolean property, the other values being converted on parsing. */
+/**
+ * Converts an environment string of an array or a boolean property, and `true` or `false` of a property of any type,
+ * the other values being converted on parsing.
+ */
 function readEnvString(
   key: string,
   value: unknown,
@@ -575,7 +602,18 @@ function readEnvString(
   if (property.type === 'boolean') {
     return ['true', 'on', 'yes', '1'].includes(value.toLowerCase().trim());
   }
+  // A value of any type, i.e. an option only a driver knows: a variable has no other way to give a boolean
+  if (property.type === undefined && /^(true|false)$/.test(value.trim())) {
+    return value.trim() === 'true';
+  }
   return value;
+}
+
+/** The schema of the values of a record, `undefined` for another key. */
+function recordValue(property: SchemaNode): SchemaNode | undefined {
+  return Object.values(property.patternProperties ?? {})[0] as
+    | SchemaNode
+    | undefined;
 }
 
 /** Tells whether a key is a TypeBox record, whose entries are flattened into keys of their own. */

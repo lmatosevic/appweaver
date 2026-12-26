@@ -210,7 +210,13 @@ describe('config-examples', () => {
           } else {
             record[split.entry] = {
               ...record[split.entry],
-              [split.field]: value
+              [split.field]:
+                split.key === undefined
+                  ? value
+                  : {
+                      ...record[split.entry]?.[split.field],
+                      [split.key]: value
+                    }
             };
           }
           values.set(key, record);
