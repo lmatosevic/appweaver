@@ -43,6 +43,7 @@ export type TicketMessageMinAggregateOutputType = {
   body: string | null
   internal: boolean | null
   fromCustomer: boolean | null
+  reference: string | null
   ticketId: string | null
   authorId: number | null
   updatedAt: Date | null
@@ -55,6 +56,7 @@ export type TicketMessageMaxAggregateOutputType = {
   body: string | null
   internal: boolean | null
   fromCustomer: boolean | null
+  reference: string | null
   ticketId: string | null
   authorId: number | null
   updatedAt: Date | null
@@ -67,6 +69,7 @@ export type TicketMessageCountAggregateOutputType = {
   body: number
   internal: number
   fromCustomer: number
+  reference: number
   ticketId: number
   authorId: number
   updatedAt: number
@@ -93,6 +96,7 @@ export type TicketMessageMinAggregateInputType = {
   body?: true
   internal?: true
   fromCustomer?: true
+  reference?: true
   ticketId?: true
   authorId?: true
   updatedAt?: true
@@ -105,6 +109,7 @@ export type TicketMessageMaxAggregateInputType = {
   body?: true
   internal?: true
   fromCustomer?: true
+  reference?: true
   ticketId?: true
   authorId?: true
   updatedAt?: true
@@ -117,6 +122,7 @@ export type TicketMessageCountAggregateInputType = {
   body?: true
   internal?: true
   fromCustomer?: true
+  reference?: true
   ticketId?: true
   authorId?: true
   updatedAt?: true
@@ -216,6 +222,7 @@ export type TicketMessageGroupByOutputType = {
   body: string
   internal: boolean
   fromCustomer: boolean
+  reference: string | null
   ticketId: string
   authorId: number | null
   updatedAt: Date
@@ -251,6 +258,7 @@ export type TicketMessageWhereInput = {
   body?: Prisma.StringFilter<"TicketMessage"> | string
   internal?: Prisma.BoolFilter<"TicketMessage"> | boolean
   fromCustomer?: Prisma.BoolFilter<"TicketMessage"> | boolean
+  reference?: Prisma.StringNullableFilter<"TicketMessage"> | string | null
   ticketId?: Prisma.StringFilter<"TicketMessage"> | string
   authorId?: Prisma.IntNullableFilter<"TicketMessage"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"TicketMessage"> | Date | string
@@ -267,6 +275,7 @@ export type TicketMessageOrderByWithRelationInput = {
   body?: Prisma.SortOrder
   internal?: Prisma.SortOrder
   fromCustomer?: Prisma.SortOrder
+  reference?: Prisma.SortOrderInput | Prisma.SortOrder
   ticketId?: Prisma.SortOrder
   authorId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -281,6 +290,7 @@ export type TicketMessageOrderByWithRelationInput = {
 
 export type TicketMessageWhereUniqueInput = Prisma.AtLeast<{
   id?: number
+  reference?: string
   AND?: Prisma.TicketMessageWhereInput | Prisma.TicketMessageWhereInput[]
   OR?: Prisma.TicketMessageWhereInput[]
   NOT?: Prisma.TicketMessageWhereInput | Prisma.TicketMessageWhereInput[]
@@ -296,13 +306,14 @@ export type TicketMessageWhereUniqueInput = Prisma.AtLeast<{
   author?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   attachments?: Prisma.FileListRelationFilter
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
-}, "id">
+}, "id" | "reference">
 
 export type TicketMessageOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   body?: Prisma.SortOrder
   internal?: Prisma.SortOrder
   fromCustomer?: Prisma.SortOrder
+  reference?: Prisma.SortOrderInput | Prisma.SortOrder
   ticketId?: Prisma.SortOrder
   authorId?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -323,6 +334,7 @@ export type TicketMessageScalarWhereWithAggregatesInput = {
   body?: Prisma.StringWithAggregatesFilter<"TicketMessage"> | string
   internal?: Prisma.BoolWithAggregatesFilter<"TicketMessage"> | boolean
   fromCustomer?: Prisma.BoolWithAggregatesFilter<"TicketMessage"> | boolean
+  reference?: Prisma.StringNullableWithAggregatesFilter<"TicketMessage"> | string | null
   ticketId?: Prisma.StringWithAggregatesFilter<"TicketMessage"> | string
   authorId?: Prisma.IntNullableWithAggregatesFilter<"TicketMessage"> | number | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"TicketMessage"> | Date | string
@@ -334,6 +346,7 @@ export type TicketMessageCreateInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutMessagesInput
@@ -347,6 +360,7 @@ export type TicketMessageUncheckedCreateInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   ticketId: string
   authorId?: number | null
   updatedAt?: Date | string
@@ -359,6 +373,7 @@ export type TicketMessageUpdateInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutMessagesNestedInput
@@ -372,6 +387,7 @@ export type TicketMessageUncheckedUpdateInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -385,6 +401,7 @@ export type TicketMessageCreateManyInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   ticketId: string
   authorId?: number | null
   updatedAt?: Date | string
@@ -396,6 +413,7 @@ export type TicketMessageUpdateManyMutationInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -405,6 +423,7 @@ export type TicketMessageUncheckedUpdateManyInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -423,6 +442,7 @@ export type TicketMessageCountOrderByAggregateInput = {
   body?: Prisma.SortOrder
   internal?: Prisma.SortOrder
   fromCustomer?: Prisma.SortOrder
+  reference?: Prisma.SortOrder
   ticketId?: Prisma.SortOrder
   authorId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -441,6 +461,7 @@ export type TicketMessageMaxOrderByAggregateInput = {
   body?: Prisma.SortOrder
   internal?: Prisma.SortOrder
   fromCustomer?: Prisma.SortOrder
+  reference?: Prisma.SortOrder
   ticketId?: Prisma.SortOrder
   authorId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -453,6 +474,7 @@ export type TicketMessageMinOrderByAggregateInput = {
   body?: Prisma.SortOrder
   internal?: Prisma.SortOrder
   fromCustomer?: Prisma.SortOrder
+  reference?: Prisma.SortOrder
   ticketId?: Prisma.SortOrder
   authorId?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -644,6 +666,7 @@ export type TicketMessageCreateWithoutTicketInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   author?: Prisma.UserCreateNestedOneWithoutMessagesInput
@@ -656,6 +679,7 @@ export type TicketMessageUncheckedCreateWithoutTicketInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   authorId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -697,6 +721,7 @@ export type TicketMessageScalarWhereInput = {
   body?: Prisma.StringFilter<"TicketMessage"> | string
   internal?: Prisma.BoolFilter<"TicketMessage"> | boolean
   fromCustomer?: Prisma.BoolFilter<"TicketMessage"> | boolean
+  reference?: Prisma.StringNullableFilter<"TicketMessage"> | string | null
   ticketId?: Prisma.StringFilter<"TicketMessage"> | string
   authorId?: Prisma.IntNullableFilter<"TicketMessage"> | number | null
   updatedAt?: Prisma.DateTimeFilter<"TicketMessage"> | Date | string
@@ -708,6 +733,7 @@ export type TicketMessageCreateWithoutAuthorInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutMessagesInput
@@ -720,6 +746,7 @@ export type TicketMessageUncheckedCreateWithoutAuthorInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   ticketId: string
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -741,6 +768,7 @@ export type TicketMessageCreateWithoutCreatedByInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutMessagesInput
@@ -753,6 +781,7 @@ export type TicketMessageUncheckedCreateWithoutCreatedByInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   ticketId: string
   authorId?: number | null
   updatedAt?: Date | string
@@ -806,6 +835,7 @@ export type TicketMessageCreateWithoutAttachmentsInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   updatedAt?: Date | string
   createdAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutMessagesInput
@@ -818,6 +848,7 @@ export type TicketMessageUncheckedCreateWithoutAttachmentsInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   ticketId: string
   authorId?: number | null
   updatedAt?: Date | string
@@ -851,6 +882,7 @@ export type TicketMessageCreateManyTicketInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   authorId?: number | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -861,6 +893,7 @@ export type TicketMessageUpdateWithoutTicketInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   author?: Prisma.UserUpdateOneWithoutMessagesNestedInput
@@ -873,6 +906,7 @@ export type TicketMessageUncheckedUpdateWithoutTicketInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -885,6 +919,7 @@ export type TicketMessageUncheckedUpdateManyWithoutTicketInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -896,6 +931,7 @@ export type TicketMessageCreateManyAuthorInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   ticketId: string
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -907,6 +943,7 @@ export type TicketMessageCreateManyCreatedByInput = {
   body: string
   internal?: boolean
   fromCustomer?: boolean
+  reference?: string | null
   ticketId: string
   authorId?: number | null
   updatedAt?: Date | string
@@ -917,6 +954,7 @@ export type TicketMessageUpdateWithoutAuthorInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutMessagesNestedInput
@@ -929,6 +967,7 @@ export type TicketMessageUncheckedUpdateWithoutAuthorInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -941,6 +980,7 @@ export type TicketMessageUncheckedUpdateManyWithoutAuthorInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -951,6 +991,7 @@ export type TicketMessageUpdateWithoutCreatedByInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutMessagesNestedInput
@@ -963,6 +1004,7 @@ export type TicketMessageUncheckedUpdateWithoutCreatedByInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -975,6 +1017,7 @@ export type TicketMessageUncheckedUpdateManyWithoutCreatedByInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -985,6 +1028,7 @@ export type TicketMessageUpdateWithoutAttachmentsInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutMessagesNestedInput
@@ -997,6 +1041,7 @@ export type TicketMessageUncheckedUpdateWithoutAttachmentsInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1009,6 +1054,7 @@ export type TicketMessageUncheckedUpdateManyWithoutAttachmentsInput = {
   body?: Prisma.StringFieldUpdateOperationsInput | string
   internal?: Prisma.BoolFieldUpdateOperationsInput | boolean
   fromCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   authorId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1052,6 +1098,7 @@ export type TicketMessageSelect<ExtArgs extends runtime.Types.Extensions.Interna
   body?: boolean
   internal?: boolean
   fromCustomer?: boolean
+  reference?: boolean
   ticketId?: boolean
   authorId?: boolean
   updatedAt?: boolean
@@ -1071,6 +1118,7 @@ export type TicketMessageSelectScalar = {
   body?: boolean
   internal?: boolean
   fromCustomer?: boolean
+  reference?: boolean
   ticketId?: boolean
   authorId?: boolean
   updatedAt?: boolean
@@ -1078,7 +1126,7 @@ export type TicketMessageSelectScalar = {
   createdById?: boolean
 }
 
-export type TicketMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "body" | "internal" | "fromCustomer" | "ticketId" | "authorId" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["ticketMessage"]>
+export type TicketMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "body" | "internal" | "fromCustomer" | "reference" | "ticketId" | "authorId" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["ticketMessage"]>
 export type TicketMessageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   author?: boolean | Prisma.TicketMessage$authorArgs<ExtArgs>
@@ -1106,6 +1154,7 @@ export type $TicketMessagePayload<ExtArgs extends runtime.Types.Extensions.Inter
     body: string
     internal: boolean
     fromCustomer: boolean
+    reference: string | null
     ticketId: string
     authorId: number | null
     /**
@@ -1491,6 +1540,7 @@ export interface TicketMessageFieldRefs {
   readonly body: Prisma.FieldRef<"TicketMessage", 'String'>
   readonly internal: Prisma.FieldRef<"TicketMessage", 'Boolean'>
   readonly fromCustomer: Prisma.FieldRef<"TicketMessage", 'Boolean'>
+  readonly reference: Prisma.FieldRef<"TicketMessage", 'String'>
   readonly ticketId: Prisma.FieldRef<"TicketMessage", 'String'>
   readonly authorId: Prisma.FieldRef<"TicketMessage", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"TicketMessage", 'DateTime'>

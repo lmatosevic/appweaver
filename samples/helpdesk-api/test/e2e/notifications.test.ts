@@ -79,7 +79,7 @@ describe('Ticket notifications', () => {
     ]);
     expect(await sentTo(texts, '+15005550001', 1)).toEqual([
       expect.objectContaining({
-        text: `Support: we received your request ${body.reference} and will reply by email.`
+        text: `Support: we received your request ${body.reference}. Reply to this message to add to it.`
       })
     ]);
 
@@ -104,7 +104,7 @@ describe('Ticket notifications', () => {
       }),
       expect.objectContaining({
         channel: 'sms',
-        bodyText: `Support: we received your request ${body.reference} and will reply by email.`,
+        bodyText: `Support: we received your request ${body.reference}. Reply to this message to add to it.`,
         status: 'sent',
         sentAt: expect.any(Date)
       })

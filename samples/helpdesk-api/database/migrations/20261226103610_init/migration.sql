@@ -81,12 +81,14 @@ CREATE TABLE `TicketMessage` (
     `body` MEDIUMTEXT NOT NULL,
     `internal` BOOLEAN NOT NULL DEFAULT false,
     `fromCustomer` BOOLEAN NOT NULL DEFAULT false,
+    `reference` VARCHAR(255) NULL,
     `ticketId` VARCHAR(24) NOT NULL,
     `authorId` INTEGER NULL,
     `updatedAt` DATETIME(3) NOT NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `createdById` INTEGER NULL,
 
+    UNIQUE INDEX `TicketMessage_reference_key`(`reference`),
     INDEX `TicketMessage_ticketId_createdAt_id_idx`(`ticketId`, `createdAt` ASC, `id` ASC),
     INDEX `TicketMessage_authorId_idx`(`authorId`),
     INDEX `TicketMessage_createdById_idx`(`createdById`),
@@ -298,6 +300,65 @@ CREATE TABLE `File` (
     INDEX `File_processingStatus_updatedAt_idx`(`processingStatus`, `updatedAt`),
     INDEX `File_createdById_idx`(`createdById`),
     INDEX `File_deletedById_idx`(`deletedById`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `InboundMessage` (
+    `id` CHAR(36) NOT NULL,
+    `channel` VARCHAR(64) NOT NULL,
+    `kind` VARCHAR(32) NOT NULL,
+    `providerMessageId` VARCHAR(512) NOT NULL,
+    `threadId` VARCHAR(512) NULL,
+    `fromAddress` VARCHAR(512) NOT NULL,
+    `fromName` VARCHAR(512) NULL,
+    `recipients` JSON NULL,
+    `subject` VARCHAR(1000) NULL,
+    `bodyText` MEDIUMTEXT NULL,
+    `bodyHtml` MEDIUMTEXT NULL,
+    `attachments` JSON NULL,
+    `details` JSON NULL,
+    `providerData` JSON NULL,
+    `receivedAt` DATETIME(3) NOT NULL,
+    `status` ENUM('received', 'processed', 'failed') NOT NULL DEFAULT 'received',
+    `processedAt` DATETIME(3) NULL,
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `InboundMessage_status_processedAt_idx`(`status`, `processedAt`),
+    INDEX `InboundMessage_channel_receivedAt_idx`(`channel`, `receivedAt`),
+    UNIQUE INDEX `InboundMessage_channel_providerMessageId_key`(`channel`, `providerMessageId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `InboundMessageDelivery` (
+    `id` CHAR(36) NOT NULL,
+    `messageId` VARCHAR(36) NOT NULL,
+    `channel` VARCHAR(64) NOT NULL,
+    `listener` VARCHAR(255) NOT NULL,
+    `status` ENUM('pending', 'processed', 'failed') NOT NULL DEFAULT 'pending',
+    `attempts` INTEGER NOT NULL DEFAULT 0,
+    `lastError` VARCHAR(2000) NULL,
+    `leasedUntil` DATETIME(3) NULL,
+    `processedAt` DATETIME(3) NULL,
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `InboundMessageDelivery_status_updatedAt_idx`(`status`, `updatedAt`),
+    UNIQUE INDEX `InboundMessageDelivery_messageId_listener_key`(`messageId`, `listener`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `MessageCursor` (
+    `id` CHAR(36) NOT NULL,
+    `channel` VARCHAR(64) NOT NULL,
+    `cursor` VARCHAR(1000) NOT NULL DEFAULT '',
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `MessageCursor_channel_key`(`channel`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
