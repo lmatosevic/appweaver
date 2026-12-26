@@ -197,7 +197,7 @@ export class TwilioChannel extends MessageChannel {
     }
     // The resource without its format is the file itself
     const url = twilioApiUrl(
-      `https://api.twilio.com/2010-04-01/Accounts/${this._account.accountSid}/Messages/${id}/Media/${attachmentId}`
+      `https://api.twilio.com/2010-04-01/Accounts/${this._account.accountSid}/Messages/${encodeURIComponent(id)}/Media/${encodeURIComponent(attachmentId)}`
     );
     const response = await this.call(async () => {
       const result = await fetch(url, {

@@ -1,6 +1,12 @@
 import { Type } from 'typebox';
 import { defineConfig, Duration, Size } from '@appweaver/common';
 
+/** The most characters of the name of a channel, which is stored with every message. */
+export const CHANNEL_NAME_MAX_LENGTH = 64;
+
+/** The most characters of the name of a listener, which is stored with every delivery to it. */
+export const LISTENER_NAME_MAX_LENGTH = 255;
+
 /** How the handler of a listener is run. */
 export const MessageDeliveryMode = {
   auto: 'auto',

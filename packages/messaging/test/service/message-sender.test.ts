@@ -233,6 +233,20 @@ describe('message-sender', () => {
             details: { channel: 'memory', reason: 'recipient' }
           });
         }
+        for (const to of ['a@example.com\r\nBcc: b@example.com', 'a\nb']) {
+          await expect(
+            sender.send({ channel: 'memory', to, text: 'Hi' })
+          ).rejects.toMatchObject({
+            code: ErrorCode.MessagingMessageInvalid,
+            details: { channel: 'memory', reason: 'recipient' }
+          });
+        }
+        await expect(
+          sender.send({ channel: 'memory', to: 'a', from: 'b\nc', text: 'Hi' })
+        ).rejects.toMatchObject({
+          code: ErrorCode.MessagingMessageInvalid,
+          details: { channel: 'memory', reason: 'sender' }
+        });
         for (const content of [
           {},
           { text: '' },
