@@ -671,6 +671,89 @@ renders the templates and traces, so a driver only calls its provider. A publish
 (`providers: [{ contract: MessageChannel, name: 'messenger', load: () => import('./messenger-channel') }]`, the
 driver class being the first export of that file), tested with `testMessageChannelContract` of `@appweaver/testing`.
 
+### Slack
+
+Slack has no built-in driver, and Twilio has no Slack channel. A Slack workspace (conversations, threads, slash
+commands, buttons, modals) does not fit the one-sender, one-recipient shape of a channel, so only **sending** is worth
+a driver: notifications then go through the same queue, retries, templates and stored sent messages as every other
+channel.
+
+```ts
+import {
+  ErrorCode,
+  MessageChannel,
+  MessageSendResult,
+  MessagingError,
+  OutboundMessage
+} from '@appweaver/common';
+import { registerMessageChannel } from '@appweaver/messaging';
+
+// "slack": { "driver": "slack", "token": "${SLACK_BOT_TOKEN}" }, a bot token with the chat:write scope
+export class SlackChannel extends MessageChannel {
+  readonly capabilities = ['send'] as const;
+
+  async checkHealth() {
+    return { success: true };
+  }
+
+  async send(message: OutboundMessage): Promise<MessageSendResult> {
+    const details = { channel: this.config.name, driver: this.config.driver };
+    const response = await fetch('https://slack.com/api/chat.postMessage', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.config.token}`,
+        'Content-Type': 'application/json; charset=utf-8'
+      },
+      // `to` is a conversation ID, `#channel` or a user ID; `providerOptions` carries `thread_ts`, `blocks`, ...
+      body: JSON.stringify({
+        ...message.providerOptions,
+        channel: message.to,
+        text: message.text
+      }),
+      signal: AbortSignal.timeout(this.config.timeout)
+    }).catch((e) => {
+      throw new MessagingError(
+        ErrorCode.MessagingChannelUnavailable,
+        'Slack cannot be reached',
+        details,
+        { cause: e }
+      );
+    });
+    // Slack answers 200 with `ok: false` and the name of the error, a rate limit with 429
+    const body = await response.json().catch(() => ({}));
+    if (!body.ok) {
+      const unavailable = response.status === 429 || response.status >= 500;
+      throw new MessagingError(
+        unavailable
+          ? ErrorCode.MessagingChannelUnavailable
+          : ErrorCode.MessagingSendFailed,
+        `Slack rejected the message: ${body.error ?? response.status}`,
+        { ...details, providerCode: body.error ?? response.status }
+      );
+    }
+    return {
+      providerMessageId: `${body.channel}:${body.ts}`,
+      status: 'sent'
+    };
+  }
+}
+
+registerMessageChannel('slack', SlackChannel);
+```
+
+```ts
+await messaging.send({
+  channel: 'slack',
+  to: '#orders',
+  text: 'Order *1042* was paid'
+});
+```
+
+For **receiving** and anything interactive (messages and mentions, threads, files, slash commands, buttons, modals,
+Socket Mode, the installation in several workspaces) use the official [Bolt](https://docs.slack.dev/tools/bolt-js/)
+framework (`@slack/bolt`) in the application, and call the services of the application from its handlers. Do not
+build the receiving side as a channel driver: a Slack app has one request URL for its events, which Bolt takes.
+
 ## Testing
 
 Outside of production every application has the `memory` channel, with every capability. A project scaffolded with
