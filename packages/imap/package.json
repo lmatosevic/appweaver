@@ -1,6 +1,6 @@
 {
   "name": "@appweaver/imap",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "description": "Appweaver - the backend framework for AI-first development (@imap)",
   "author": "Luka Matosevic",
   "license": "MIT",

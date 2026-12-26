@@ -1,3 +1,14 @@
+## [3.7.0](https://github.com/lmatosevic/appweaver/compare/v3.6.0...v3.7.0) (2026-12-26)
+
+### Features
+
+* receive emails and messages with new messaging package ([e171539](https://github.com/lmatosevic/appweaver/commit/e1715396982a8eff31d22235fe2fd917c86b1ca6))
+* send messages on any channel through one interface ([db2bc2a](https://github.com/lmatosevic/appweaver/commit/db2bc2ab7d38f358e5cec43f13fbc74945765065))
+
+### Bug Fixes
+
+* store a received message once when a webhook and a read take it at once ([17f396e](https://github.com/lmatosevic/appweaver/commit/17f396eddd19e7a1803f06ff0a6f184d7c045963))
+
 ## [3.6.0](https://github.com/lmatosevic/appweaver/compare/v3.5.0...v3.6.0) (2026-12-22)
 
 ### Features
