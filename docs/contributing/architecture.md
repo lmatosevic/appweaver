@@ -709,7 +709,8 @@ a day wider on both sides and filters by the exact time. The tests run on `test/
 `TwilioChannel` of `@appweaver/twilio` receives by the messaging webhook of a number, validated with
 `validateRequest` of the SDK against the public URL of the route, and reads the Messages resource for `fetch` and
 `poll`. Twilio dates have a precision of a second, so the cursor of `pull` is the second of the last message with the
-IDs already returned for it. The prefix of an address (`whatsapp:`, `messenger:`) is the kind of a received message,
+IDs already returned for it: it grows with the messages of one second, so the `cursor` of `MessageCursor` is a column
+in the text type of the database. The prefix of an address (`whatsapp:`, `messenger:`) is the kind of a received message,
 and `send` creates a message of the Messages resource, a recipient without a prefix taking the one of the sender,
 so one driver sends SMS, MMS, WhatsApp and Messenger messages.
 

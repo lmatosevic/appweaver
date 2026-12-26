@@ -354,7 +354,7 @@ CREATE TABLE `InboundMessageDelivery` (
 CREATE TABLE `MessageCursor` (
     `id` CHAR(36) NOT NULL,
     `channel` VARCHAR(64) NOT NULL,
-    `cursor` VARCHAR(1000) NOT NULL DEFAULT '',
+    `cursor` MEDIUMTEXT NOT NULL,
     `updatedAt` DATETIME(3) NOT NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 

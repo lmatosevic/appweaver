@@ -447,7 +447,7 @@ model InboundMessageDelivery {
 model MessageCursor {
   id      String @id @default(uuid(7)) @db.Char(36)
   channel String @unique @db.VarChar(64)
-  cursor  String @default("") @db.VarChar(1000)
+  cursor  String @db.MediumText
 
   /// Audit columns
   updatedAt DateTime @updatedAt

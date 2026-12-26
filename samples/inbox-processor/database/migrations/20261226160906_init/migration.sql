@@ -153,7 +153,7 @@ CREATE TABLE "InboundMessageDelivery" (
 CREATE TABLE "MessageCursor" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "channel" TEXT NOT NULL,
-    "cursor" TEXT NOT NULL DEFAULT '',
+    "cursor" TEXT NOT NULL,
     "updatedAt" DATETIME NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

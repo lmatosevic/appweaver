@@ -224,7 +224,7 @@ model InboundMessageDelivery {
 model MessageCursor {
   id      String @id @default(uuid(7))
   channel String @unique
-  cursor  String @default("")
+  cursor  String
 
   /// Audit columns
   updatedAt DateTime @updatedAt

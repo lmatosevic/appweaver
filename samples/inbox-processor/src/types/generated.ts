@@ -966,7 +966,7 @@ export type MessageCursorMultiple = {
 
 export type MessageCursorCreate = {
   channel: string;
-  cursor?: string;
+  cursor: string;
 };
 
 export type MessageCursorUpdate = {
@@ -976,12 +976,12 @@ export type MessageCursorUpdate = {
 
 export type MessageCursorReplace = {
   channel: string;
-  cursor?: string;
+  cursor: string;
 };
 
 export type MessageCursorRelationCreate = {
   channel: string;
-  cursor?: string;
+  cursor: string;
 };
 
 export type MessageCursorRelationUpdate = {

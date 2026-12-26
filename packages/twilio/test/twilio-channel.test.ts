@@ -732,6 +732,28 @@ describe('twilio-channel', () => {
       expect(one.cursor).toBe('2026-01-01T00:00:05.000Z|SM1,SM2,SM3');
     });
 
+    test('reads any number of messages of one second once', async () => {
+      // An ID as long as the ones of Twilio, 34 characters
+      const sid = (index: number) => `SM${String(index).padStart(32, '0')}`;
+      for (let index = 1; index <= 100; index++) {
+        twilio.receive({ sid: sid(index), body: `${index}`, at: second(7) });
+      }
+      const options = { limit: 30, start: 'beginning' as const };
+      const texts: string[] = [];
+
+      let pull = await channel.pull(undefined, options);
+      while (pull.messages.length) {
+        texts.push(...pull.messages.map(({ text }) => text!));
+        pull = await channel.pull(pull.cursor, options);
+      }
+
+      expect(texts).toEqual(
+        Array.from({ length: 100 }, (_, index) => `${index + 1}`)
+      );
+      // The second and its 100 IDs
+      expect(pull.cursor).toHaveLength(24 + 100 * 35);
+    });
+
     test('names the messages of the starting second in its first cursor', async () => {
       jest.useFakeTimers({ now: second(30).getTime() + 400 });
       try {
