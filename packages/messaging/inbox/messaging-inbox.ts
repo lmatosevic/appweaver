@@ -1,6 +1,8 @@
 import {
   createLogger,
+  ErrorCode,
   InboundMessage,
+  isAppweaverError,
   LIFECYCLE,
   LockError,
   Memory,
@@ -632,37 +634,45 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     if (!cursor && !taken.length) {
       return { messages: [], deliveries: [] };
     }
-    const result = await runTransaction(async () => {
-      if (cursor) {
-        const moved = await this._store.cursors.updateWhere(
-          { id: cursor.id, cursor: cursor.previous },
-          { cursor: cursor.next }
-        );
-        if (!moved) {
-          return undefined;
+    const transaction = () =>
+      runTransaction(async () => {
+        if (cursor) {
+          const moved = await this._store.cursors.updateWhere(
+            { id: cursor.id, cursor: cursor.previous },
+            { cursor: cursor.next }
+          );
+          if (!moved) {
+            return undefined;
+          }
         }
+        const stored: InboundMessage[] = [];
+        const deliveries: Dispatch[] = [];
+        for (const { message, listeners } of taken) {
+          const key = { channel, providerMessageId: message.providerMessageId };
+          // Looked up first, since a violated constraint would end the transaction
+          if (await this._store.messages.find(key)) {
+            continue;
+          }
+          const record = await this._store.messages.create(toRecord(message));
+          stored.push(message);
+          for (const listener of listeners) {
+            const delivery = await this._store.deliveries.create({
+              messageId: record.id,
+              channel,
+              listener: listener.name,
+              status: 'pending'
+            });
+            deliveries.push({ id: delivery.id, listener: listener.name });
+          }
+        }
+        return { messages: stored, deliveries };
+      });
+    const result = await transaction().catch((e) => {
+      if (isAppweaverError(e) && e.is(ErrorCode.DatabaseUniqueViolation)) {
+        // Stored by another run between the lookup and the insert, i.e. by a webhook during a read: found this time
+        return transaction();
       }
-      const stored: InboundMessage[] = [];
-      const deliveries: Dispatch[] = [];
-      for (const { message, listeners } of taken) {
-        const key = { channel, providerMessageId: message.providerMessageId };
-        // Looked up first, since a violated constraint would end the transaction
-        if (await this._store.messages.find(key)) {
-          continue;
-        }
-        const record = await this._store.messages.create(toRecord(message));
-        stored.push(message);
-        for (const listener of listeners) {
-          const delivery = await this._store.deliveries.create({
-            messageId: record.id,
-            channel,
-            listener: listener.name,
-            status: 'pending'
-          });
-          deliveries.push({ id: delivery.id, listener: listener.name });
-        }
-      }
-      return { messages: stored, deliveries };
+      throw e;
     });
     // Counted once they are stored: a transaction rolled back stores them with its next run
     for (const message of result?.messages ?? []) {

@@ -426,6 +426,22 @@ describe('MessagingInbox', () => {
       await expect(app.inbox.sync('memory')).resolves.toBe(1);
     });
 
+    test('stores a round again when another run stored one of its messages meanwhile', async () => {
+      use();
+      listen();
+      app.mailbox.deliver({ subject: 'order' });
+      app.tables.InboundMessage.failures.create = prismaError(
+        'P2002',
+        'Unique constraint failed'
+      );
+
+      await expect(app.inbox.sync('memory')).resolves.toBe(1);
+
+      expect(app.tables.InboundMessage.rows).toHaveLength(1);
+      expect(app.tables.InboundMessageDelivery.rows).toHaveLength(1);
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
     test('reads nothing without the tables of the inbox or a polled driver', async () => {
       use({ MESSAGING_INBOX_ENABLED: false });
       listen();
