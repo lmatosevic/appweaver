@@ -2666,6 +2666,10 @@
                 "blockchain": {
                   "type": "boolean",
                   "default": true
+                },
+                "messaging": {
+                  "type": "boolean",
+                  "default": true
                 }
               }
             }
