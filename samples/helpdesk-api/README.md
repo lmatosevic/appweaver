@@ -82,7 +82,8 @@ The sign-in of the admin then answers with tokens of the `twoFactor` scope, exch
 ```bash
 TOKEN=$(curl -s localhost:5004/auth/login -H 'content-type: application/json' \
   -d '{"username":"admin@helpdesk.example.com","password":"<admin password>"}' | jq -r .accessToken)
-CHALLENGE=$(curl -s -X POST localhost:5004/auth/account/two-factor/challenge -H "authorization: Bearer $TOKEN" | jq -r .challengeId)
+CHALLENGE=$(curl -s localhost:5004/auth/account/two-factor/challenge -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{}' | jq -r .challengeId)
 OTT=$(curl -s localhost:5004/auth/account/two-factor/verify -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d "{\"challengeId\":\"$CHALLENGE\",\"code\":\"<code from the SMS>\"}" | jq -r .token)
 curl -s localhost:5004/auth/exchange-token -H 'content-type: application/json' -d "{\"token\":\"$OTT\"}" | jq .
