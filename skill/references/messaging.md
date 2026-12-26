@@ -389,7 +389,7 @@ The processed messages are deleted after `messaging.inbox.retention` (`30d`, `0`
 
 ## The stored sent messages
 
-Nothing of a sent message is stored by default. Turn `messaging.sentHistory.enabled` on, which gives the `SentMessage`
+Nothing of a sent message is stored by default. Turn `messaging.sentHistory.enabled` on, which gives the `OutboundMessage`
 model its table, and a channel with `storeSent` then keeps a record of every message sent on it. The built-in
 `email` and `sms` channels take it in an entry of their own:
 
@@ -406,7 +406,7 @@ model its table, and a channel with `storeSent` then keeps a record of every mes
 }
 ```
 
-With `@appweaver/data` and `messaging.sentHistory.enabled` (default `false`) the module adds the `SentMessage` model,
+With `@appweaver/data` and `messaging.sentHistory.enabled` (default `false`) the module adds the `OutboundMessage` model,
 so run `npx weaver generate` and a migration after turning it on. A channel with `storeSent` while it is off fails the
 startup with `CONFIGURATION_INVALID`.
 
@@ -443,7 +443,7 @@ startup with `CONFIGURATION_INVALID`.
 - Only what `MessagingService` sends is stored, not the emails of `EmailService` or the texts of `SmsService`.
 
 The module writes the records; their policy denies every action. Read them in code with
-`injectService('SentMessage')`, or replace the policy and add routes, like
+`injectService('OutboundMessage')`, or replace the policy and add routes, like
 [the models of the inbox](#the-stored-inbox).
 
 ## IMAP (`@appweaver/imap`)

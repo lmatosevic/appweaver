@@ -51,23 +51,23 @@ describe('resources', () => {
       'InboundMessage',
       'InboundMessageDelivery',
       'MessageCursor',
-      'SentMessage'
+      'OutboundMessage'
     ]);
     expect([...context.resource.services.keys()].sort()).toEqual([
       'InboundMessage',
       'InboundMessageDelivery',
       'MessageCursor',
-      'SentMessage'
+      'OutboundMessage'
     ]);
   });
 
   test('stores a sent message with its state and what its provider answered', () => {
-    const message = modelSchema('SentMessage');
+    const message = modelSchema('OutboundMessage');
 
     expect(message).toMatch(/id\s+String\s+@id/);
     expect(message).toMatch(/toAddress\s+String\s/);
     expect(message).toMatch(/fromAddress\s+String\?/);
-    expect(message).toMatch(/status\s+SentMessageStatus\s/);
+    expect(message).toMatch(/status\s+OutboundMessageStatus\s/);
     expect(message).toMatch(/attempts\s+Int\s+@default\(1\)/);
     expect(message).toMatch(/providerMessageId\s+String\?/);
     expect(message).toMatch(/sentAt\s+DateTime\?/);
@@ -129,7 +129,7 @@ describe('resources', () => {
       resources.inboundMessagePolicy,
       resources.inboundMessageDeliveryPolicy,
       resources.messageCursorPolicy,
-      resources.sentMessagePolicy
+      resources.outboundMessagePolicy
     ]) {
       for (const action of actions) {
         expect(policy.checkAccess(user, undefined, action)).toBe(false);
@@ -139,7 +139,7 @@ describe('resources', () => {
       'InboundMessage',
       'InboundMessageDelivery',
       'MessageCursor',
-      'SentMessage'
+      'OutboundMessage'
     ]);
   });
 

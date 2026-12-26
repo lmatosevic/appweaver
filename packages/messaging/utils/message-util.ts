@@ -10,7 +10,7 @@ import {
   InboundMessageRecord,
   MessagingChannel,
   ReceivedMessage,
-  SentMessageRecord
+  OutboundMessageRecord
 } from '../types';
 
 /**
@@ -95,10 +95,10 @@ export function toRecord(
  * The record a sent message is stored as, without the outcome of its attempt: its bodies cut to
  * `messaging.storedBodyMaxLength`, its files without their content.
  */
-export function toSentRecord(
+export function toOutboundRecord(
   channel: Pick<MessagingChannel, 'name' | 'address'>,
   message: OutboundMessage
-): Partial<SentMessageRecord> {
+): Partial<OutboundMessageRecord> {
   return clean({
     channel: channel.name,
     toAddress: message.to.slice(0, 512),

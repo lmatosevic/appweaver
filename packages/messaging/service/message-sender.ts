@@ -21,7 +21,7 @@ import {
   TemplateChannelMessage
 } from '../types';
 import { countSentMessage, traceMessagingCall } from '../utils/telemetry';
-import { SentMessages, StoredMessage } from './sent-messages';
+import { OutboundMessages, StoredMessage } from './outbound-messages';
 
 const logger = createLogger('messaging');
 
@@ -49,7 +49,7 @@ export class MessageSender {
   /** @internal */
   private readonly _templateEngine = inject(TemplateEngine, false);
   /** @internal */
-  private readonly _sent = new SentMessages();
+  private readonly _outbound = new OutboundMessages();
 
   constructor(private readonly channels: ChannelRegistry) {
     const queue = this._queue;
@@ -62,7 +62,7 @@ export class MessageSender {
         logger.warn(context, 'Sending a message failed, tried again');
       } else {
         logger.error(context, 'Sending a message failed');
-        await this._sent.gaveUp(job?.data.sentId);
+        await this._outbound.gaveUp(job?.data.outboundId);
       }
     });
   }
@@ -249,8 +249,8 @@ export class MessageSender {
       }
     };
     // The ID of its record, which every attempt of its job writes to
-    return this._sent.stores(this.channels.channel(channel), store)
-      ? { ...job, sentId: uuidv7() }
+    return this._outbound.stores(this.channels.channel(channel), store)
+      ? { ...job, outboundId: uuidv7() }
       : job;
   }
 
@@ -272,12 +272,12 @@ export class MessageSender {
         { channel, id: result.providerMessageId, status: result.status },
         'Message sent'
       );
-      await this._sent.sent(job, result);
+      await this._outbound.sent(job, result);
       return result;
     } catch (e) {
       countSentMessage(channel, 'failed');
       // Without a queue no other attempt follows, with one its failure handler tells of the last
-      await this._sent.failed(job, e, !this._queue);
+      await this._outbound.failed(job, e, !this._queue);
       // Also of a driver package with its own copy of the common package
       if (isAppweaverError(e) && e.module === 'messaging') {
         throw e;

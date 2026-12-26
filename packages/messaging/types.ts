@@ -31,10 +31,10 @@ export type MessagingChannel = MessageChannelConfig & {
 };
 
 /** The state of a stored sent message: `retrying` after a failed attempt, while its job has another one. */
-export type SentMessageStatus = 'retrying' | 'sent' | 'failed';
+export type OutboundMessageStatus = 'retrying' | 'sent' | 'failed';
 
-/** A record of the `SentMessage` model: a message sent on a channel storing its sent messages. */
-export type SentMessageRecord = {
+/** A record of the `OutboundMessage` model: a message sent on a channel storing its sent messages. */
+export type OutboundMessageRecord = {
   id: string;
   channel: string;
   toAddress: string;
@@ -46,7 +46,7 @@ export type SentMessageRecord = {
   /** The files of the message without their content, with the `size` of the ones sent by content */
   media: (Omit<OutboundMedia, 'content'> & { size?: number })[] | null;
   providerOptions: Record<string, unknown> | null;
-  status: SentMessageStatus;
+  status: OutboundMessageStatus;
   /** The attempts of sending it so far, `1` for a message sent at once */
   attempts: number;
   providerMessageId: string | null;
@@ -132,7 +132,7 @@ export type MessageDeliveryContext = {
 export type ChannelMessage = OutboundMessage & {
   /** The name of the channel */
   channel: string;
-  /** Store the message as a `SentMessage` record, i.e. `false` for one carrying a code or a secret. Default: the
+  /** Store the message as an `OutboundMessage` record, i.e. `false` for one carrying a code or a secret. Default: the
    * `storeSent` of its channel */
   store?: boolean;
 };
@@ -141,7 +141,7 @@ export type ChannelMessage = OutboundMessage & {
 export type TemplateChannelMessage = Omit<OutboundMessage, 'text' | 'html'> & {
   /** The name of the channel */
   channel: string;
-  /** Store the message as a `SentMessage` record. Default: the `storeSent` of its channel */
+  /** Store the message as an `OutboundMessage` record. Default: the `storeSent` of its channel */
   store?: boolean;
   /** The template name without the format, i.e. `messages/order-shipped`: its `.txt` template renders the text, and
    * for an email its `.html` template the HTML body and its `.subject` template the subject. */

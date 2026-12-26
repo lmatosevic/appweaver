@@ -91,8 +91,10 @@ describe('messaging-maintenance-jobs', () => {
     });
 
     test('prunes the sent messages with their table', async () => {
-      const table = new MemoryTable('SentMessage');
-      context.resource.services.set('SentMessage', { client: table } as never);
+      const table = new MemoryTable('OutboundMessage');
+      context.resource.services.set('OutboundMessage', {
+        client: table
+      } as never);
       await table.create({ data: { channel: 'gone', toAddress: 'a' } });
       table.rows[0].createdAt = new Date('2026-10-01T00:00:00.000Z');
 

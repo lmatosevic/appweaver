@@ -1,7 +1,7 @@
 import { defineMaintenanceJob, inject } from '@appweaver/core';
 import { messagingConfig, messagingInboxConfig } from '../config';
 import type { MessagingInbox } from '../inbox/messaging-inbox';
-import { SentMessages } from '../service/sent-messages';
+import { OutboundMessages } from '../service/outbound-messages';
 
 const INBOX = 'MessagingInbox';
 
@@ -12,7 +12,7 @@ const INBOX = 'MessagingInbox';
  */
 export function defineMessagingMaintenanceJobs(): void {
   const inbox = () => inject<MessagingInbox, false>(INBOX, false);
-  const sent = new SentMessages();
+  const sent = new OutboundMessages();
 
   defineMaintenanceJob({
     name: 'messagingPoll',

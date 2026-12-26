@@ -113,7 +113,7 @@ same Twilio account as the 2FA codes, both by a job of the `messaging-send` queu
 | A ticket is escalated                   | The team of the ticket | The assignee, when their phone is verified           |
 
 Both channels store what they send (`messaging.sentHistory.enabled` and the `storeSent` of each in
-[`appweaver.json`](appweaver.json)): a `SentMessage` record per
+[`appweaver.json`](appweaver.json)): an `OutboundMessage` record per
 email and text message, with its recipient, its content and whether the provider took it (`sent`, `failed`, or
 `retrying` between two attempts). The records are kept for 180 days and up to 10 000 per channel
 (`messaging.sentHistory`), the text messages for 30 days (`sentHistoryRetention` of the `sms` channel); the 2FA codes

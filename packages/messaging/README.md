@@ -151,7 +151,7 @@ await messaging.sendBulk([
 
 `send` queues the message (retried by the queue), `sendAndWait` resolves with the answer of the provider, and
 `sendBulk` and `sendBulkAndWait` take many messages at once, of several channels. With `messaging.sentHistory.enabled`, a channel with `"storeSent": true`
-keeps a `SentMessage` record of every message it sends (`sent`, `failed` or `retrying`, with what its provider
+keeps an `OutboundMessage` record of every message it sends (`sent`, `failed` or `retrying`, with what its provider
 answered), deleted after `messaging.sentHistory.retention` or over `messaging.sentHistory.maxMessages`.
 
 A driver of another messenger extends `MessageChannel` of `@appweaver/common`, declares its capabilities (`fetch`,

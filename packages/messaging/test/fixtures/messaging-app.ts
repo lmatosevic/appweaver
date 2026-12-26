@@ -29,7 +29,7 @@ const MODELS: Record<string, { unique: string[][]; defaults: Row }> = {
     defaults: { status: 'pending', attempts: 0 }
   },
   MessageCursor: { unique: [['channel']], defaults: { cursor: '' } },
-  SentMessage: { unique: [['id']], defaults: {} }
+  OutboundMessage: { unique: [['id']], defaults: {} }
 };
 
 /** The models of the stored inbox, the others having a switch of their own. */

@@ -302,7 +302,7 @@ CREATE TABLE `File` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `SentMessage` (
+CREATE TABLE `OutboundMessage` (
     `id` CHAR(36) NOT NULL,
     `channel` VARCHAR(64) NOT NULL,
     `toAddress` VARCHAR(512) NOT NULL,
@@ -322,8 +322,8 @@ CREATE TABLE `SentMessage` (
     `updatedAt` DATETIME(3) NOT NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
-    INDEX `SentMessage_channel_createdAt_idx`(`channel`, `createdAt`),
-    INDEX `SentMessage_channel_providerMessageId_idx`(`channel`, `providerMessageId`),
+    INDEX `OutboundMessage_channel_createdAt_idx`(`channel`, `createdAt`),
+    INDEX `OutboundMessage_channel_providerMessageId_idx`(`channel`, `providerMessageId`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 

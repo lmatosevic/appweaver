@@ -21,7 +21,7 @@ import {
 } from '../../channel/channel-registry';
 import { memoryMailbox } from '../../channel/memory-channel';
 import { MessageSender } from '../../service/message-sender';
-import { SentMessages } from '../../service/sent-messages';
+import { OutboundMessages } from '../../service/outbound-messages';
 import {
   clearMessagingOverrides,
   MemoryTable,
@@ -45,11 +45,11 @@ class FailingChannel extends MessageChannel {
 
 const DAY = 24 * 60 * 60_000;
 
-describe('sent-messages', () => {
+describe('outbound-messages', () => {
   let queue: TestQueue;
   let table: MemoryTable;
   let sender: MessageSender;
-  let sent: SentMessages;
+  let sent: OutboundMessages;
 
   /**
    * Creates the sender and the store, with a queue and the table of the sent messages unless told otherwise.
@@ -64,7 +64,7 @@ describe('sent-messages', () => {
   ): void {
     resetContext();
     queue = new TestQueue();
-    table = new MemoryTable('SentMessage');
+    table = new MemoryTable('OutboundMessage');
     const { willRetry } = options;
     if (willRetry) {
       const get = queue.get.bind(queue);
@@ -74,10 +74,12 @@ describe('sent-messages', () => {
       define(queue, Queue);
     }
     if (options.table !== false) {
-      context.resource.services.set('SentMessage', { client: table } as never);
+      context.resource.services.set('OutboundMessage', {
+        client: table
+      } as never);
     }
     sender = new MessageSender(channelRegistry());
-    sent = new SentMessages();
+    sent = new OutboundMessages();
   }
 
   const message = { channel: 'stored', to: '+385911234567', text: 'Hi' };
@@ -111,7 +113,7 @@ describe('sent-messages', () => {
     resetContext();
   });
 
-  describe('SentMessages', () => {
+  describe('OutboundMessages', () => {
     describe('enabled', () => {
       test('tells whether the model has its table', () => {
         expect(sent.enabled()).toBe(true);
@@ -131,14 +133,14 @@ describe('sent-messages', () => {
 
         // Nothing is written by the code queueing the message, which may be in a transaction
         expect(table.rows).toEqual([]);
-        const { sentId } = queue.jobs[0].data;
-        expect(sentId).toMatch(/^[0-9a-f-]{36}$/);
+        const { outboundId } = queue.jobs[0].data;
+        expect(outboundId).toMatch(/^[0-9a-f-]{36}$/);
 
         await queue.run();
 
         expect(table.rows).toEqual([
           expect.objectContaining({
-            id: sentId,
+            id: outboundId,
             channel: 'stored',
             toAddress: '+385911234567',
             fromAddress: '+15005550006',
@@ -159,7 +161,7 @@ describe('sent-messages', () => {
         await sender.send({ ...message, channel: 'plain' });
         await sender.send({ ...message, channel: 'plain', store: true });
 
-        expect(queue.jobs[0].data).not.toHaveProperty('sentId');
+        expect(queue.jobs[0].data).not.toHaveProperty('outboundId');
         expect(queue.jobs[1].data.message).not.toHaveProperty('store');
         await queue.run();
 
@@ -186,7 +188,7 @@ describe('sent-messages', () => {
         expect(logger.warn).toHaveBeenCalledTimes(1);
         expect(logger.warn).toHaveBeenCalledWith(
           { channel: 'stored' },
-          'A sent message is not stored: the SentMessage model has no table'
+          'A sent message is not stored: the OutboundMessage model has no table'
         );
       });
     });
@@ -291,7 +293,7 @@ describe('sent-messages', () => {
         await queue.run();
         expect(table.rows).toEqual([
           expect.objectContaining({
-            id: job.data.sentId,
+            id: job.data.outboundId,
             status: 'retrying',
             attempts: 1,
             lastError: expect.stringContaining('socket hang up')
@@ -351,7 +353,7 @@ describe('sent-messages', () => {
           attempts: 1
         });
         expect(logger.warn).toHaveBeenCalledWith(
-          expect.objectContaining({ id: job.data.sentId }),
+          expect.objectContaining({ id: job.data.outboundId }),
           'A sent message could not be stored'
         );
       });
@@ -376,10 +378,10 @@ describe('sent-messages', () => {
 
       test('keeps the state of a sent message, and changes nothing without a record', async () => {
         await sender.send(message);
-        const { sentId } = queue.jobs[0].data;
+        const { outboundId } = queue.jobs[0].data;
         await queue.run();
 
-        await sent.gaveUp(sentId);
+        await sent.gaveUp(outboundId);
         await expect(sent.gaveUp(undefined)).resolves.toBeUndefined();
 
         expect(table.rows[0].status).toBe('sent');

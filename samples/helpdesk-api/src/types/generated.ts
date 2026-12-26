@@ -1542,7 +1542,7 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
-export type SentMessage = {
+export type OutboundMessage = {
   id: string;
   channel: string;
   toAddress: string;
@@ -1563,7 +1563,7 @@ export type SentMessage = {
   createdAt: Date;
 };
 
-export type SentMessageSingle = {
+export type OutboundMessageSingle = {
   id: string;
   channel: string;
   toAddress: string;
@@ -1584,7 +1584,7 @@ export type SentMessageSingle = {
   createdAt: Date;
 };
 
-export type SentMessageMultiple = {
+export type OutboundMessageMultiple = {
   id: string;
   channel: string;
   toAddress: string;
@@ -1605,7 +1605,7 @@ export type SentMessageMultiple = {
   createdAt: Date;
 };
 
-export type SentMessageCreate = {
+export type OutboundMessageCreate = {
   channel: string;
   toAddress: string;
   fromAddress?: string | null;
@@ -1623,7 +1623,7 @@ export type SentMessageCreate = {
   sentAt?: Date | null;
 };
 
-export type SentMessageUpdate = {
+export type OutboundMessageUpdate = {
   channel?: string;
   toAddress?: string;
   fromAddress?: string | null;
@@ -1641,7 +1641,7 @@ export type SentMessageUpdate = {
   sentAt?: Date | null;
 };
 
-export type SentMessageReplace = {
+export type OutboundMessageReplace = {
   channel: string;
   toAddress: string;
   fromAddress?: string | null;
@@ -1659,7 +1659,7 @@ export type SentMessageReplace = {
   sentAt?: Date | null;
 };
 
-export type SentMessageRelationCreate = {
+export type OutboundMessageRelationCreate = {
   channel: string;
   toAddress: string;
   fromAddress?: string | null;
@@ -1677,7 +1677,7 @@ export type SentMessageRelationCreate = {
   sentAt?: Date | null;
 };
 
-export type SentMessageRelationUpdate = {
+export type OutboundMessageRelationUpdate = {
   id: string;
   channel?: string;
   toAddress?: string;
@@ -1696,19 +1696,19 @@ export type SentMessageRelationUpdate = {
   sentAt?: Date | null;
 };
 
-export type SentMessageQuery = QueryFilter<SentMessage>;
+export type OutboundMessageQuery = QueryFilter<OutboundMessage>;
 
-export type SentMessageSort = QuerySort<SentMessageMultiple>;
+export type OutboundMessageSort = QuerySort<OutboundMessageMultiple>;
 
-export type SentMessageAggregate = AggregateSelect<SentMessage>;
+export type OutboundMessageAggregate = AggregateSelect<OutboundMessage>;
 
-export type SentMessageResourceService = IResourceService<
-  SentMessage,
-  SentMessageMultiple,
-  SentMessageCreate,
-  SentMessageUpdate,
-  SentMessageQuery,
-  SentMessageReplace
+export type OutboundMessageResourceService = IResourceService<
+  OutboundMessage,
+  OutboundMessageMultiple,
+  OutboundMessageCreate,
+  OutboundMessageUpdate,
+  OutboundMessageQuery,
+  OutboundMessageReplace
 >;
 
 declare module '@appweaver/common' {
@@ -1909,15 +1909,15 @@ declare module '@appweaver/common' {
       service: FileResourceService;
       relations: never;
     };
-    SentMessage: {
-      model: SentMessage;
-      single: SentMessageSingle;
-      multiple: SentMessageMultiple;
-      create: SentMessageCreate;
-      update: SentMessageUpdate;
-      replace: SentMessageReplace;
-      query: SentMessageQuery;
-      service: SentMessageResourceService;
+    OutboundMessage: {
+      model: OutboundMessage;
+      single: OutboundMessageSingle;
+      multiple: OutboundMessageMultiple;
+      create: OutboundMessageCreate;
+      update: OutboundMessageUpdate;
+      replace: OutboundMessageReplace;
+      query: OutboundMessageQuery;
+      service: OutboundMessageResourceService;
       relations: never;
     };
   }

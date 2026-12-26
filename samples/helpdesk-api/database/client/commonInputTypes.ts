@@ -379,11 +379,11 @@ export type JsonNullableFilterBase<$PrismaModel = never> = {
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
 }
 
-export type EnumSentMessageStatusFilter<$PrismaModel = never> = {
-  equals?: $Enums.SentMessageStatus | Prisma.EnumSentMessageStatusFieldRefInput<$PrismaModel>
-  in?: $Enums.SentMessageStatus[]
-  notIn?: $Enums.SentMessageStatus[]
-  not?: Prisma.NestedEnumSentMessageStatusFilter<$PrismaModel> | $Enums.SentMessageStatus
+export type EnumOutboundMessageStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.OutboundMessageStatus[]
+  notIn?: $Enums.OutboundMessageStatus[]
+  not?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel> | $Enums.OutboundMessageStatus
 }
 
 export type JsonNullableWithAggregatesFilter<$PrismaModel = never> =
@@ -413,14 +413,14 @@ export type JsonNullableWithAggregatesFilterBase<$PrismaModel = never> = {
   _max?: Prisma.NestedJsonNullableFilter<$PrismaModel>
 }
 
-export type EnumSentMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
-  equals?: $Enums.SentMessageStatus | Prisma.EnumSentMessageStatusFieldRefInput<$PrismaModel>
-  in?: $Enums.SentMessageStatus[]
-  notIn?: $Enums.SentMessageStatus[]
-  not?: Prisma.NestedEnumSentMessageStatusWithAggregatesFilter<$PrismaModel> | $Enums.SentMessageStatus
+export type EnumOutboundMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.OutboundMessageStatus[]
+  notIn?: $Enums.OutboundMessageStatus[]
+  not?: Prisma.NestedEnumOutboundMessageStatusWithAggregatesFilter<$PrismaModel> | $Enums.OutboundMessageStatus
   _count?: Prisma.NestedIntFilter<$PrismaModel>
-  _min?: Prisma.NestedEnumSentMessageStatusFilter<$PrismaModel>
-  _max?: Prisma.NestedEnumSentMessageStatusFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel>
 }
 
 export type FloatNullableFilter<$PrismaModel = never> = {
@@ -794,11 +794,11 @@ export type NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaMo
   _max?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
 }
 
-export type NestedEnumSentMessageStatusFilter<$PrismaModel = never> = {
-  equals?: $Enums.SentMessageStatus | Prisma.EnumSentMessageStatusFieldRefInput<$PrismaModel>
-  in?: $Enums.SentMessageStatus[]
-  notIn?: $Enums.SentMessageStatus[]
-  not?: Prisma.NestedEnumSentMessageStatusFilter<$PrismaModel> | $Enums.SentMessageStatus
+export type NestedEnumOutboundMessageStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.OutboundMessageStatus[]
+  notIn?: $Enums.OutboundMessageStatus[]
+  not?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel> | $Enums.OutboundMessageStatus
 }
 
 export type NestedJsonNullableFilter<$PrismaModel = never> =
@@ -825,14 +825,14 @@ export type NestedJsonNullableFilterBase<$PrismaModel = never> = {
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
 }
 
-export type NestedEnumSentMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
-  equals?: $Enums.SentMessageStatus | Prisma.EnumSentMessageStatusFieldRefInput<$PrismaModel>
-  in?: $Enums.SentMessageStatus[]
-  notIn?: $Enums.SentMessageStatus[]
-  not?: Prisma.NestedEnumSentMessageStatusWithAggregatesFilter<$PrismaModel> | $Enums.SentMessageStatus
+export type NestedEnumOutboundMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.OutboundMessageStatus[]
+  notIn?: $Enums.OutboundMessageStatus[]
+  not?: Prisma.NestedEnumOutboundMessageStatusWithAggregatesFilter<$PrismaModel> | $Enums.OutboundMessageStatus
   _count?: Prisma.NestedIntFilter<$PrismaModel>
-  _min?: Prisma.NestedEnumSentMessageStatusFilter<$PrismaModel>
-  _max?: Prisma.NestedEnumSentMessageStatusFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel>
 }
 
 export type NestedBoolNullableFilter<$PrismaModel = never> = {

@@ -125,10 +125,10 @@ export type Seeder = Prisma.SeederModel
  */
 export type File = Prisma.FileModel
 /**
- * Model SentMessage
+ * Model OutboundMessage
  * 
  */
-export type SentMessage = Prisma.SentMessageModel
+export type OutboundMessage = Prisma.OutboundMessageModel
 /**
  * Model TeamSeries
  * 

@@ -68,7 +68,7 @@ export const ModelName = {
   Permission: 'Permission',
   Seeder: 'Seeder',
   File: 'File',
-  SentMessage: 'SentMessage',
+  OutboundMessage: 'OutboundMessage',
   TeamSeries: 'TeamSeries'
 } as const
 
@@ -347,7 +347,7 @@ export const FileScalarFieldEnum = {
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
 
 
-export const SentMessageScalarFieldEnum = {
+export const OutboundMessageScalarFieldEnum = {
   id: 'id',
   channel: 'channel',
   toAddress: 'toAddress',
@@ -368,7 +368,7 @@ export const SentMessageScalarFieldEnum = {
   createdAt: 'createdAt'
 } as const
 
-export type SentMessageScalarFieldEnum = (typeof SentMessageScalarFieldEnum)[keyof typeof SentMessageScalarFieldEnum]
+export type OutboundMessageScalarFieldEnum = (typeof OutboundMessageScalarFieldEnum)[keyof typeof OutboundMessageScalarFieldEnum]
 
 
 export const TeamSeriesScalarFieldEnum = {
@@ -579,7 +579,7 @@ export const FileOrderByRelevanceFieldEnum = {
 export type FileOrderByRelevanceFieldEnum = (typeof FileOrderByRelevanceFieldEnum)[keyof typeof FileOrderByRelevanceFieldEnum]
 
 
-export const SentMessageOrderByRelevanceFieldEnum = {
+export const OutboundMessageOrderByRelevanceFieldEnum = {
   id: 'id',
   channel: 'channel',
   toAddress: 'toAddress',
@@ -592,5 +592,5 @@ export const SentMessageOrderByRelevanceFieldEnum = {
   lastError: 'lastError'
 } as const
 
-export type SentMessageOrderByRelevanceFieldEnum = (typeof SentMessageOrderByRelevanceFieldEnum)[keyof typeof SentMessageOrderByRelevanceFieldEnum]
+export type OutboundMessageOrderByRelevanceFieldEnum = (typeof OutboundMessageOrderByRelevanceFieldEnum)[keyof typeof OutboundMessageOrderByRelevanceFieldEnum]
 

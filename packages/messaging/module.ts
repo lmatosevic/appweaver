@@ -41,7 +41,7 @@ export default defineModule({
   resources: async () => ({
     ...(messagingInboxConfig.ENABLED ? await import('./resources/inbox') : {}),
     ...(messagingSentHistoryConfig.ENABLED
-      ? await import('./resources/sent')
+      ? await import('./resources/outbound')
       : {})
   }),
   web: async () =>

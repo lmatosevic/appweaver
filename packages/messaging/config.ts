@@ -60,7 +60,7 @@ export const messageChannelSchema = Type.Object({
   /** What is done with a message at its provider once it is stored: `none`, `seen` (marked as seen), `delete`, or
    * `move:<mailbox>` (moved to another mailbox, i.e. `move:Processed`). Default: `'none'`. */
   afterReceive: Type.Optional(Type.String()),
-  /** Store the messages sent on the channel as `SentMessage` records, with what its provider answered or why it
+  /** Store the messages sent on the channel as `OutboundMessage` records, with what its provider answered or why it
    * failed, a message overriding it with its `store`. Default: `false`. */
   storeSent: Type.Optional(Type.Boolean()),
   /** How long the stored sent messages of the channel are kept, milliseconds or a duration string, `0` to keep them.
@@ -121,7 +121,7 @@ export const messagingInboxConfig = defineConfig('messaging.inbox', {
 export const messagingSentHistoryConfig = defineConfig(
   'messaging.sentHistory',
   {
-    /** Give the `SentMessage` model its table, with the `@appweaver/data` module, for the channels storing their sent
+    /** Give the `OutboundMessage` model its table, with the `@appweaver/data` module, for the channels storing their sent
      * messages (`storeSent`). Off, the model gets no table and no sent message is stored. Default: `false`. */
     ENABLED: Type.Boolean({ default: false }),
     /** How long the stored sent messages are kept, milliseconds or a duration string, `0` to keep them, overridden by

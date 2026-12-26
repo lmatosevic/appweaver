@@ -3,7 +3,7 @@ import { audit, body, channel, text } from '../model-util';
 
 // A message sent on a channel storing its sent messages, with what its provider answered or why it failed
 export default createModel({
-  name: 'SentMessage',
+  name: 'OutboundMessage',
   id: { type: 'string', generator: 'uuid(7)' },
   audit,
   scalars: {

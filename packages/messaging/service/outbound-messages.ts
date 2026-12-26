@@ -13,8 +13,8 @@ import {
 import { channelRegistry } from '../channel/channel-registry';
 import { messagingSentHistoryConfig } from '../config';
 import { errorText, MessagingTable } from '../inbox/messaging-store';
-import { MessagingChannel, SentMessageRecord } from '../types';
-import { toSentRecord } from '../utils/message-util';
+import { MessagingChannel, OutboundMessageRecord } from '../types';
+import { toOutboundRecord } from '../utils/message-util';
 
 const logger = createLogger('messaging');
 
@@ -25,20 +25,20 @@ const ONE_MORE = { increment: 1 } as unknown as number;
 export type StoredMessage = {
   channel: string;
   message: OutboundMessage;
-  /** The ID of its `SentMessage` record, missing for a message that is not stored */
-  sentId?: string;
+  /** The ID of its `OutboundMessage` record, missing for a message that is not stored */
+  outboundId?: string;
 };
 
 /**
- * The stored sent messages: a `SentMessage` record of every message sent on a channel with `storeSent`. The record is
+ * The stored sent messages: an `OutboundMessage` record of every message sent on a channel with `storeSent`. The record is
  * written by whoever sends the message, with the outcome of its first attempt, and updated by the later ones, so it
  * never depends on a database transaction of the code that queued the message. Storing never fails a send: a record
  * that cannot be written is logged and the message is sent without it.
  */
-export class SentMessages {
+export class OutboundMessages {
   /** @internal */
-  private readonly _table = new MessagingTable<SentMessageRecord>(
-    'SentMessage'
+  private readonly _table = new MessagingTable<OutboundMessageRecord>(
+    'OutboundMessage'
   );
   /** @internal */
   private _warned = false;
@@ -66,7 +66,7 @@ export class SentMessages {
       this._warned = true;
       logger.warn(
         { channel: channel.name },
-        'A sent message is not stored: the SentMessage model has no table'
+        'A sent message is not stored: the OutboundMessage model has no table'
       );
     }
     return false;
@@ -174,9 +174,9 @@ export class SentMessages {
    */
   private async save(
     job: StoredMessage,
-    outcome: Partial<SentMessageRecord>
+    outcome: Partial<OutboundMessageRecord>
   ): Promise<void> {
-    const id = job.sentId;
+    const id = job.outboundId;
     if (!id) {
       return;
     }
@@ -193,12 +193,15 @@ export class SentMessages {
   private async write(
     id: string,
     job: StoredMessage,
-    outcome: Partial<SentMessageRecord>
+    outcome: Partial<OutboundMessageRecord>
   ): Promise<void> {
     try {
       try {
         await this._table.create({
-          ...toSentRecord(channelRegistry().channel(job.channel), job.message),
+          ...toOutboundRecord(
+            channelRegistry().channel(job.channel),
+            job.message
+          ),
           ...outcome,
           id,
           attempts: 1

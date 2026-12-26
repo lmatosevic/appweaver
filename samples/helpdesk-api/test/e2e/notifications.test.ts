@@ -86,7 +86,7 @@ describe('Ticket notifications', () => {
     // Both channels store what they send (`storeSent`), with the answer of the provider
     const stored = await eventually(
       async () =>
-        db().sentMessage.findMany({
+        db().outboundMessage.findMany({
           where: { toAddress: { in: [email('fay'), '+15005550001'] } },
           orderBy: { channel: 'asc' }
         }),
@@ -130,7 +130,7 @@ describe('Ticket notifications', () => {
 
     const stored = await eventually(
       async () =>
-        db().sentMessage.findMany({
+        db().outboundMessage.findMany({
           where: { toAddress: { in: ['+15005550010', '+15005550011'] } }
         }),
       (messages: unknown[]) => messages.length === 2

@@ -149,7 +149,7 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   `dev` and `test` environments, fed by its `POST /api/inbox/mail/simulate` route, until the `MESSAGING_CHANNELS_MAIL_*`
   variables of `.env` name a real mailbox. The helpdesk only sends (`messaging.inbox.enabled: false`, so it has no
   inbox tables), on the built-in `email` and `sms` channels, which are `memory` channels in its tests
-  (`memoryMailbox('sms').sent()`), and stores what it sends as `SentMessage` records (`messaging.sentHistory.enabled` and
+  (`memoryMailbox('sms').sent()`), and stores what it sends as `OutboundMessage` records (`messaging.sentHistory.enabled` and
   the `storeSent` of both channels); the inbox processor only receives and stores none.
 - Like a generated project, every sample configures its database and Redis URLs in `appweaver.json`, referencing the
   database password of `.env` (copied from `.env.example`) as `${DB_PASSWORD}`, and the hosts as

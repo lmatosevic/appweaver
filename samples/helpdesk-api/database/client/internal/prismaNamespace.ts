@@ -414,7 +414,7 @@ export const ModelName = {
   Permission: 'Permission',
   Seeder: 'Seeder',
   File: 'File',
-  SentMessage: 'SentMessage',
+  OutboundMessage: 'OutboundMessage',
   TeamSeries: 'TeamSeries'
 } as const
 
@@ -431,7 +431,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "cannedResponse" | "customer" | "slaPolicy" | "tag" | "team" | "ticketMessage" | "ticket" | "user" | "apiKey" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "trustedDevice" | "role" | "permission" | "seeder" | "file" | "sentMessage" | "teamSeries"
+    modelProps: "cannedResponse" | "customer" | "slaPolicy" | "tag" | "team" | "ticketMessage" | "ticket" | "user" | "apiKey" | "oneTimeToken" | "twoFactorMethod" | "twoFactorRecoveryCode" | "trustedDevice" | "role" | "permission" | "seeder" | "file" | "outboundMessage" | "teamSeries"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1557,69 +1557,69 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
-    SentMessage: {
-      payload: Prisma.$SentMessagePayload<ExtArgs>
-      fields: Prisma.SentMessageFieldRefs
+    OutboundMessage: {
+      payload: Prisma.$OutboundMessagePayload<ExtArgs>
+      fields: Prisma.OutboundMessageFieldRefs
       operations: {
         findUnique: {
-          args: Prisma.SentMessageFindUniqueArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload> | null
+          args: Prisma.OutboundMessageFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload> | null
         }
         findUniqueOrThrow: {
-          args: Prisma.SentMessageFindUniqueOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+          args: Prisma.OutboundMessageFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload>
         }
         findFirst: {
-          args: Prisma.SentMessageFindFirstArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload> | null
+          args: Prisma.OutboundMessageFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload> | null
         }
         findFirstOrThrow: {
-          args: Prisma.SentMessageFindFirstOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+          args: Prisma.OutboundMessageFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload>
         }
         findMany: {
-          args: Prisma.SentMessageFindManyArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>[]
+          args: Prisma.OutboundMessageFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload>[]
         }
         create: {
-          args: Prisma.SentMessageCreateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+          args: Prisma.OutboundMessageCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload>
         }
         createMany: {
-          args: Prisma.SentMessageCreateManyArgs<ExtArgs>
+          args: Prisma.OutboundMessageCreateManyArgs<ExtArgs>
           result: BatchPayload
         }
         delete: {
-          args: Prisma.SentMessageDeleteArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+          args: Prisma.OutboundMessageDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload>
         }
         update: {
-          args: Prisma.SentMessageUpdateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+          args: Prisma.OutboundMessageUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload>
         }
         deleteMany: {
-          args: Prisma.SentMessageDeleteManyArgs<ExtArgs>
+          args: Prisma.OutboundMessageDeleteManyArgs<ExtArgs>
           result: BatchPayload
         }
         updateMany: {
-          args: Prisma.SentMessageUpdateManyArgs<ExtArgs>
+          args: Prisma.OutboundMessageUpdateManyArgs<ExtArgs>
           result: BatchPayload
         }
         upsert: {
-          args: Prisma.SentMessageUpsertArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$SentMessagePayload>
+          args: Prisma.OutboundMessageUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OutboundMessagePayload>
         }
         aggregate: {
-          args: Prisma.SentMessageAggregateArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.AggregateSentMessage>
+          args: Prisma.OutboundMessageAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateOutboundMessage>
         }
         groupBy: {
-          args: Prisma.SentMessageGroupByArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.SentMessageGroupByOutputType>[]
+          args: Prisma.OutboundMessageGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OutboundMessageGroupByOutputType>[]
         }
         count: {
-          args: Prisma.SentMessageCountArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.SentMessageCountAggregateOutputType> | number
+          args: Prisma.OutboundMessageCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OutboundMessageCountAggregateOutputType> | number
         }
       }
     }
@@ -1987,7 +1987,7 @@ export const FileScalarFieldEnum = {
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
 
 
-export const SentMessageScalarFieldEnum = {
+export const OutboundMessageScalarFieldEnum = {
   id: 'id',
   channel: 'channel',
   toAddress: 'toAddress',
@@ -2008,7 +2008,7 @@ export const SentMessageScalarFieldEnum = {
   createdAt: 'createdAt'
 } as const
 
-export type SentMessageScalarFieldEnum = (typeof SentMessageScalarFieldEnum)[keyof typeof SentMessageScalarFieldEnum]
+export type OutboundMessageScalarFieldEnum = (typeof OutboundMessageScalarFieldEnum)[keyof typeof OutboundMessageScalarFieldEnum]
 
 
 export const TeamSeriesScalarFieldEnum = {
@@ -2219,7 +2219,7 @@ export const FileOrderByRelevanceFieldEnum = {
 export type FileOrderByRelevanceFieldEnum = (typeof FileOrderByRelevanceFieldEnum)[keyof typeof FileOrderByRelevanceFieldEnum]
 
 
-export const SentMessageOrderByRelevanceFieldEnum = {
+export const OutboundMessageOrderByRelevanceFieldEnum = {
   id: 'id',
   channel: 'channel',
   toAddress: 'toAddress',
@@ -2232,7 +2232,7 @@ export const SentMessageOrderByRelevanceFieldEnum = {
   lastError: 'lastError'
 } as const
 
-export type SentMessageOrderByRelevanceFieldEnum = (typeof SentMessageOrderByRelevanceFieldEnum)[keyof typeof SentMessageOrderByRelevanceFieldEnum]
+export type OutboundMessageOrderByRelevanceFieldEnum = (typeof OutboundMessageOrderByRelevanceFieldEnum)[keyof typeof OutboundMessageOrderByRelevanceFieldEnum]
 
 
 
@@ -2326,9 +2326,9 @@ export type EnumFileProcessingStatusFieldRefInput<$PrismaModel> = FieldRefInputT
 
 
 /**
- * Reference to a field of type 'SentMessageStatus'
+ * Reference to a field of type 'OutboundMessageStatus'
  */
-export type EnumSentMessageStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SentMessageStatus'>
+export type EnumOutboundMessageStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'OutboundMessageStatus'>
     
 
 
@@ -2506,7 +2506,7 @@ export type GlobalOmitConfig = {
   permission?: Prisma.PermissionOmit
   seeder?: Prisma.SeederOmit
   file?: Prisma.FileOmit
-  sentMessage?: Prisma.SentMessageOmit
+  outboundMessage?: Prisma.OutboundMessageOmit
   teamSeries?: Prisma.TeamSeriesOmit
 }
 

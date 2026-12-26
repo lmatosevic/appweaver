@@ -105,9 +105,9 @@ describe('module', () => {
 
     configOverrides.MESSAGING_SENT_HISTORY_ENABLED = true;
     expect(await resources()).toEqual([
-      'sentMessage',
-      'sentMessagePolicy',
-      'sentMessageService'
+      'outboundMessage',
+      'outboundMessagePolicy',
+      'outboundMessageService'
     ]);
   });
 

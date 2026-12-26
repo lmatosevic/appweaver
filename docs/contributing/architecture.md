@@ -641,9 +641,9 @@ too, and `registerMessageChannel` registers one without a module. The name of th
 | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `config.ts`, `types.ts` | The `messaging` sections (the channels are a record of objects) and the shared types                       |
 | `channel/`              | `ChannelRegistry` (the drivers, the token providers), `MemoryMessageChannel` and its `memoryMailbox`, the `email` and `sms` drivers |
-| `service/`              | `MessagingService` (the reads on demand, sending), `MessageSender` (the `messaging-send` queue), `SentMessages` (their stored records) and `message-handlers.ts` (`onMessage`, the filters) |
+| `service/`              | `MessagingService` (the reads on demand, sending), `MessageSender` (the `messaging-send` queue), `OutboundMessages` (their stored records) and `message-handlers.ts` (`onMessage`, the filters) |
 | `inbox/`                | `MessagingInbox` (receiving, storing and handing out) and `MessagingStore` (its tables)                    |
-| `resources/`            | The `InboundMessage`, `InboundMessageDelivery`, `MessageCursor` and `SentMessage` models, their policies denying all |
+| `resources/`            | The `InboundMessage`, `InboundMessageDelivery`, `MessageCursor` and `OutboundMessage` models, their policies denying all |
 | `maintenance/`          | `messagingPoll`, `messagingRedeliver`, `messagingRetention` and `messagingSentHistoryRetention`            |
 | `web/`                  | The webhook routes, `GET|POST /messaging/webhooks/:channel`                                                |
 | `tasks/`                | `messaging-sync` and `messaging-replay`                                                                    |
@@ -681,8 +681,8 @@ too, and `registerMessageChannel` registers one without a module. The name of th
   queue carries only what the driver sends. The worker calls `driver.send` in a `messaging send` span, wrapping any
   error that is not a `MessagingError` into `MESSAGING_SEND_FAILED`; `sendAndWait` waits with `JobResults` of core,
   like `EmailService` and `SmsService`, and without a queue provider the message is sent in the call. A message of a
-  channel with `storeSent` (or with its own `store`) gets the ID of its `SentMessage` record when it is prepared,
-  carried by its job, and the record is written by whoever sends it (`SentMessages`): created with the outcome of the
+  channel with `storeSent` (or with its own `store`) gets the ID of its `OutboundMessage` record when it is prepared,
+  carried by its job, and the record is written by whoever sends it (`OutboundMessages`): created with the outcome of the
   first attempt (`sent`, `retrying` or `failed`), updated by the later ones, and `failed` by the failure handler of
   the queue once no attempt is left. Nothing is written by the code queueing the message, since the worker runs
   outside its database transaction and would not see a record of it; a message sent without a queue inside a
