@@ -1273,7 +1273,7 @@ The sign-in with a wallet (Sign-In with Ethereum, EIP-4361), with `@appweaver/we
 
 The received and sent messages of `@appweaver/messaging`, see [messaging](./messaging.md): the channels by their
 names, each a mailbox, a phone number or a messenger account reached by a driver (`imap` of `@appweaver/imap`,
-`twilio` of `@appweaver/twilio`, the built-in `email` and `sms` sending through the [mailer](#mailer-mailer_) and the
+`twilio` of `@appweaver/twilio`, `slack` of `@appweaver/slack`, the built-in `email` and `sms` sending through the [mailer](#mailer-mailer_) and the
 [SMS sender](#sms-sms_), or a custom one). The name of a channel is stored with every message, so it is never renamed
 once it was used. The `email` and `sms` channels need no entry here.
 

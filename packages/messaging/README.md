@@ -21,7 +21,7 @@
 sent to an application and sending on any channel through one interface, enabled by installing it:
 
 - the emails of a mailbox (`@appweaver/imap`), the SMS and WhatsApp messages of a Twilio number (`@appweaver/twilio`),
-  and any other messenger by a driver of your own, several channels at once
+  the conversations of a Slack app (`@appweaver/slack`), and any other messenger by a driver of your own, several channels at once
 - `MessagingService` reading a channel on demand: the messages by sender, subject, text and time, one message, its
   files, and marking, moving or deleting it at its provider
 - `onMessage` listeners with rules (sender, recipient, subject, text, files), handed every new message that passes
@@ -32,8 +32,8 @@ sent to an application and sending on any channel through one interface, enabled
   checked, with several instances never storing a message twice
 - only the messages a listener takes stored, and only those marked at the provider (`afterReceive`)
 - `send`, `sendBulk`, `sendAndWait` and `sendBulkAndWait` sending a message on any channel through the queue:
-  WhatsApp and Facebook Messenger (`@appweaver/twilio`, or a driver of your own), and emails and text messages on
-  the built-in `email` and `sms` channels, with templates
+  WhatsApp and Facebook Messenger (`@appweaver/twilio`), Slack (`@appweaver/slack`), or a driver of your own, and
+  emails and text messages on the built-in `email` and `sms` channels, with templates
 - the sent messages of a channel stored on request (`storeSent`), with what the provider answered, kept for the time
   and up to the number of the config
 - the built-in `memory` channel for the tests, a health check, and traces and metrics of every call

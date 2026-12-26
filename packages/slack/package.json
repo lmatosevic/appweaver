@@ -1,0 +1,56 @@
+{
+  "name": "@appweaver/slack",
+  "version": "3.7.0",
+  "description": "Appweaver - the backend framework for AI-first development (@slack)",
+  "author": "Luka Matosevic",
+  "license": "MIT",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "appweaver",
+    "appweaver-module",
+    "slack",
+    "messaging",
+    "bot",
+    "chat",
+    "inbound"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lmatosevic/appweaver.git",
+    "directory": "packages/slack"
+  },
+  "maintainers": [
+    {
+      "name": "Luka Matosevic",
+      "email": "lukamatosevic5@gmail.com",
+      "web": "https://lukamatosevic.com"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">= 24.7"
+  },
+  "appweaver": {
+    "module": "./module.js"
+  },
+  "peerDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/messaging": "^3.0.0"
+  },
+  "devDependencies": {
+    "@appweaver/common": "^3.0.0",
+    "@appweaver/core": "^3.0.0",
+    "@appweaver/messaging": "^3.0.0"
+  }
+}

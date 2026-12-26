@@ -136,7 +136,7 @@ read the part of a package before changing it. The rules below apply to every ch
 | `@appweaver/realtime`, `mcp`, `ai`, `openai`, `opentelemetry`     | WebSocket and SSE, the MCP server, the AI models, the OpenTelemetry SDK                |
 | `@appweaver/payments`, `stripe`                                   | The payments on several gateways at once, their webhooks and emails, the Stripe driver |
 | `@appweaver/blockchain`, `ethereum`                               | Blockchain networks, wallets, contracts and events, wallet sign-in, the EVM driver     |
-| `@appweaver/messaging`, `imap`                                    | Received and sent messages of any channel, the listeners and stored inbox, the IMAP driver |
+| `@appweaver/messaging`, `imap`, `slack`                           | Received and sent messages of any channel, the listeners and stored inbox, the IMAP and Slack drivers |
 | `@appweaver/cli`, `client`, `create`                              | `weaver`, `weaver-client` and `create-appweaver`                                       |
 | `@appweaver/testing`, `skill`, `tooling`                          | Test helpers and contract suites, the agent skill, the lint/format/test tools          |
 

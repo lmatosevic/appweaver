@@ -5,7 +5,7 @@ of a phone number, the messages of a messenger account. It reads them on demand 
 the new ones to the listeners of `onMessage` as they arrive, through the queue or directly.
 
 It also [sends](#sending-messages) on any channel through one interface, `MessagingService.send`: WhatsApp, Facebook
-Messenger and the other messengers, and emails and text messages too, queued, awaited or in bulk. `EmailService`
+Messenger, Slack and the other messengers, and emails and text messages too, queued, awaited or in bulk. `EmailService`
 ([mailer](./mailer.md)) and `SmsService` ([sms](./sms.md)) stay as they are, with everything only an email or an
 SMS has.
 
@@ -14,10 +14,12 @@ SMS has.
 | `@appweaver/messaging` | `MessagingService`, `onMessage`, the stored inbox, the webhooks, the built-in `memory`, `email` and `sms` drivers        |
 | `@appweaver/imap`      | The `imap` driver: a mailbox of an email account over IMAP (ImapFlow), with IDLE                                         |
 | `@appweaver/twilio`    | The `twilio` driver: receives and sends the SMS, WhatsApp and Messenger messages of a Twilio sender (and the SMS sender) |
+| `@appweaver/slack`     | The `slack` driver: receives and sends the messages, mentions, threads and files of the conversations of a Slack app     |
 
 ```sh
 npx weaver module add messaging        # @appweaver/messaging and @appweaver/imap
 npm install @appweaver/twilio          # the Twilio channel, already there with the sms module
+npm install @appweaver/slack           # the Slack channel
 ```
 
 The module needs no other module. With `@appweaver/data` the messages of the listeners are stored and handed out
@@ -53,20 +55,20 @@ Every property is also its own environment variable: `MESSAGING_CHANNELS_INBOX_H
 value as a string). The name of a channel is stored with every message, so it has at most 64 characters and is never
 renamed once it was used.
 
-| Property                 | Default                 | Description                                                                                                                                 |
-| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `driver`                 | the name of the channel | `imap`, `twilio`, `email`, `sms`, `memory`, or the name of a custom driver                                                                  |
-| `host`, `port`, `secure` | TLS on `993`            | The server of the account (`imap`)                                                                                                          |
-| `username`, `password`   | -                       | The account. For `twilio` the account SID and the auth token, `sms.twilio.*` by default                                                     |
-| `token`                  | -                       | An access token instead of the password, where the provider asks for OAuth2                                                                 |
-| `webhookSecret`          | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token)                                      |
-| `address`                | -                       | The address or number the channel receives on and sends from, i.e. one Twilio number of an account with several, or `whatsapp:+14155238886` |
-| `mailbox`                | `INBOX`                 | The mailbox (folder) read (`imap`)                                                                                                          |
-| `receive`                | `auto`                  | How new messages arrive: `watch`, `poll`, `webhook`, `none`, or `auto` for the fastest way of the driver                                    |
-| `startFrom`              | `now`                   | Where a channel read for the first time starts: `now`, `unseen`, `beginning` (the default of `memory`)                                      |
-| `afterReceive`           | `none`                  | What is done at the provider with a stored message: `seen`, `delete`, `move:<mailbox>`                                                      |
-| `timeout`                | `messaging.timeout`     | The timeout of a connection or a request                                                                                                    |
-| `options`                | `{}`                    | Options of the driver, i.e. `{ "tlsRejectUnauthorized": false }` for a test server                                                          |
+| Property                 | Default                 | Description                                                                                                                                                                                                   |
+| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `driver`                 | the name of the channel | `imap`, `twilio`, `slack`, `email`, `sms`, `memory`, or the name of a custom driver                                                                                                                           |
+| `host`, `port`, `secure` | TLS on `993`            | The server of the account (`imap`)                                                                                                                                                                            |
+| `username`, `password`   | -                       | The account. For `twilio` the account SID and the auth token, `sms.twilio.*` by default                                                                                                                       |
+| `token`                  | -                       | An access token instead of the password, where the provider asks for OAuth2. For `slack` the bot token of the app (`xoxb-...`)                                                                                |
+| `webhookSecret`          | -                       | What the webhook of the channel is signed with, when it is not the password (`twilio`: the auth token, `slack`: the signing secret)                                                                           |
+| `address`                | -                       | The address or number the channel receives on and sends from, i.e. one Twilio number of an account with several, or `whatsapp:+14155238886`. For `slack` the ID of the one conversation it receives and reads |
+| `mailbox`                | `INBOX`                 | The mailbox (folder) read (`imap`)                                                                                                                                                                            |
+| `receive`                | `auto`                  | How new messages arrive: `watch`, `poll`, `webhook`, `none`, or `auto` for the fastest way of the driver                                                                                                      |
+| `startFrom`              | `now`                   | Where a channel read for the first time starts: `now`, `unseen`, `beginning` (the default of `memory`)                                                                                                        |
+| `afterReceive`           | `none`                  | What is done at the provider with a stored message: `seen`, `delete`, `move:<mailbox>`                                                                                                                        |
+| `timeout`                | `messaging.timeout`     | The timeout of a connection or a request                                                                                                                                                                      |
+| `options`                | `{}`                    | Options of the driver, i.e. `{ "tlsRejectUnauthorized": false }` for a test server                                                                                                                            |
 
 `startFrom: now` (the default) never handles the messages that were already there, so adding a listener to a
 mailbox with years of emails handles only the new ones. `unseen` handles the unread ones that were already there,
@@ -83,6 +85,7 @@ mailbox it has after the move, so a handler still reads its files, where the fil
 | -------- | ------- | ------ | ---------- | --------- | ------------- | ------ | --------------- |
 | `imap`   | yes     | yes    | yes (IDLE) | no        | yes           | no     | `watch`         |
 | `twilio` | yes     | yes    | no         | yes       | no            | yes    | `webhook`       |
+| `slack`  | yes     | yes    | no         | yes       | no            | yes    | `webhook`       |
 | `email`  | no      | no     | no         | no        | no            | yes    | `none`          |
 | `sms`    | no      | no     | no         | no        | no            | yes    | `none`          |
 | `memory` | yes     | yes    | yes        | yes       | yes           | yes    | `watch`         |
@@ -143,7 +146,7 @@ onMessage(
 
 | Filter rule         | Matches                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`              | `email`, `sms`, `whatsapp`, or the kind of a custom driver                                                                          |
+| `kind`              | `email`, `sms`, `whatsapp`, `messenger`, `slack`, or the kind of a custom driver                                                    |
 | `from`, `to`        | An address as a whole (`+385911234567`), its domain with subdomains (`amazon.com`), a `*` pattern (`ship-*@amazon.*`) or a `RegExp` |
 | `subject`, `text`   | A part of the value without its case, a `*` pattern or a `RegExp`                                                                   |
 | `hasAttachments`    | Whether the message has files                                                                                                       |
@@ -180,12 +183,12 @@ npx weaver run messaging-sync [channel]  # reads the new messages now
 type ReceivedMessage = {
   id: string; // the InboundMessage record
   channel: string;
-  kind: string; // 'email' | 'sms' | 'whatsapp' | ...
+  kind: string; // 'email' | 'sms' | 'whatsapp' | 'slack' | ...
   providerMessageId: string; // unique within its channel
   from: { address: string; name?: string };
   to: { address: string; name?: string }[];
   receivedAt: Date;
-  threadId?: string; // the first email of the conversation
+  threadId?: string; // the first email of the conversation, the thread of a Slack message
   subject?: string;
   text?: string;
   html?: string;
@@ -315,12 +318,12 @@ const outcomes = await messaging.sendBulkAndWait(messages);
 | Field                        | Description                                                                                                                                                                                               |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `channel`                    | Required. The name of a channel of `messaging.channels`, or a built-in one (`email`, `sms`, `memory`)                                                                                                     |
-| `to`                         | Required. An email address, a phone number, the ID of a user of a messenger. One with a line break is refused (`MESSAGING_MESSAGE_INVALID`), as is such a `from`                                          |
+| `to`                         | Required. An email address, a phone number, the ID of a user of a messenger, a Slack conversation. One with a line break is refused (`MESSAGING_MESSAGE_INVALID`), as is such a `from`                    |
 | `text`                       | The text of the message                                                                                                                                                                                   |
 | `from`                       | The sender. Default: the `address` of the channel, then the default of its driver                                                                                                                         |
 | `subject`, `html`            | The subject and the HTML body, on a channel having them (an email)                                                                                                                                        |
-| `media`                      | The files: `{ url }` for a messenger fetching them (MMS, WhatsApp), `{ content, filename, contentType }` (a `Buffer` or `base64`) for an email attachment                                                 |
-| `providerOptions`            | What only the driver knows, i.e. `{ contentSid, contentVariables }` of an approved WhatsApp template                                                                                                      |
+| `media`                      | The files: `{ url }` for a messenger fetching them (MMS, WhatsApp), `{ content, filename, contentType }` (a `Buffer` or `base64`) for an email attachment or a file uploaded to Slack                     |
+| `providerOptions`            | What only the driver knows, i.e. `{ contentSid, contentVariables }` of an approved WhatsApp template, or the `thread_ts` and `blocks` of a Slack message                                                  |
 | `template`, `data`, `locale` | Instead of `text`: `<template>.txt` renders the text, and when they exist `<template>.html` the HTML body and `<template>.subject` the subject (needs a template engine, see [templates](./templates.md)) |
 
 - **The queue**: the messages go through the `messaging-send` queue, with the attempts and the backoff of the
@@ -330,7 +333,7 @@ const outcomes = await messaging.sendBulkAndWait(messages);
 - **Checked before queueing**: an unknown channel (`MESSAGING_CHANNEL_UNKNOWN`), a channel that only receives
   (`MESSAGING_CAPABILITY_UNSUPPORTED`), a message without a recipient or a content, or one its channel cannot carry
   (`MESSAGING_MESSAGE_INVALID`: an email without a subject, a text message with files, a Twilio message without a
-  sender) and a template that does not render fail the call. What the provider decides (`MESSAGING_SEND_FAILED`,
+  sender, a Slack file by its URL) and a template that does not render fail the call. What the provider decides (`MESSAGING_SEND_FAILED`,
   `MESSAGING_CHANNEL_UNAVAILABLE`) fails the job: `sendAndWait` rejects with it, `send` logs it.
 - **A record is stored** only of the messages of a channel with `storeSent`, see
   [the stored sent messages](#the-stored-sent-messages); otherwise keep the `providerMessageId` of `sendAndWait`
@@ -343,6 +346,7 @@ const outcomes = await messaging.sendBulkAndWait(messages);
 | `email` (built in)                                                | Emails, through the `Mailer`           | Nothing: there with a mailer. `subject` is required               |
 | `sms` (built in)                                                  | Text messages, through the `SmsSender` | Nothing: there with an SMS sender                                 |
 | a channel of `driver: twilio`                                     | SMS, MMS, WhatsApp, Facebook Messenger | `address`: a number, `whatsapp:<number>` or `messenger:<page ID>` |
+| a channel of `driver: slack`                                      | Slack messages, replies and files      | `token`: the bot token of the app                                 |
 | a channel of a [custom driver](#other-messengers-a-custom-driver) | Any other messenger                    | A driver with the `send` capability                               |
 | `memory` (built in, not in production)                            | Nothing: keeps the messages            | `memoryMailbox().sent()` in a test                                |
 
@@ -550,6 +554,111 @@ The `providerOptions` are the other parameters of the Messages resource (`status
 message Twilio rejects fails with `MESSAGING_SEND_FAILED` (the Twilio error code as `details.providerCode`, the
 number masked in the message), and `401`, `403`, `429`, `5xx` and a failed request with
 `MESSAGING_CHANNEL_UNAVAILABLE`.
+
+## Slack (`@appweaver/slack`)
+
+Receives and sends the messages of a Slack app on the Web API and the Events API of Slack, without another library.
+It is a messaging driver: the messages, mentions, threads and files of the conversations the app is in, which covers
+a bot that reads and answers. Slash commands, buttons, modals, Socket Mode and the installation in other workspaces
+(OAuth) are not a part of it; use [Bolt](https://docs.slack.dev/tools/bolt-js/) beside it for those.
+
+1. Create an app at <https://api.slack.com/apps>, with the bot token scopes `chat:write`, `app_mentions:read`,
+   `channels:history`, `groups:history`, `im:history`, `mpim:history`, and `files:read`, `files:write` and `im:write`
+   for the files. Install it to the workspace.
+2. Set the channel: `{ "driver": "slack" }`, with the bot token as its `token` (`MESSAGING_CHANNELS_<NAME>_TOKEN`)
+   and the signing secret of the app as its `webhookSecret` (`MESSAGING_CHANNELS_<NAME>_WEBHOOK_SECRET`).
+3. Under **Event Subscriptions**, set the request URL to `https://<your host>/messaging/webhooks/<channel>` and
+   subscribe to the bot events `message.channels`, `message.groups`, `message.im`, `message.mpim` and `app_mention`.
+   Slack checks the URL at once, so the application runs with the channel configured before it is saved.
+4. Invite the app to the channels it reads.
+
+**Receiving**: every message of the conversations the app is in arrives with `kind: 'slack'`:
+
+| Field                      | Holds                                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `providerMessageId`        | `<conversation>:<ts>`, so the two events of one mention and a retried event are one message   |
+| `from.address`             | The ID of the user (`U...`), of the bot for a message of another app (`B...`)                 |
+| `to[0].address`            | The ID of the conversation (`C...`, `G...`, `D...` of a direct message): where an answer goes |
+| `threadId`                 | The `ts` of its thread, its own for a message starting one                                    |
+| `text`                     | The text in the markup of Slack, a mention as `<@U0123456789>`                                |
+| `attachments`              | Its files, read with `MessagingService.attachment` (needs `files:read`)                       |
+| `providerData.mentioned`   | `true` for a message mentioning the app                                                       |
+| `providerData.channelType` | `channel`, `group`, `im` or `mpim`, with `threadTs`, `subtype`, `botId` and `team`            |
+
+- The messages of the app itself are never received, so a listener answering every message does not answer itself.
+  The messages of other apps are; leave them out with `match: (message) => !message.providerData?.botId`.
+- An edited or deleted message, a reaction and a member joining are not messages and are left out.
+- A request Slack did not sign with the signing secret, or signed more than five minutes ago, is refused with
+  `MESSAGING_WEBHOOK_INVALID`. Slack sends an event again when it is not answered in three seconds; the message is
+  stored once.
+- With an `address` (the ID of one conversation) the channel receives only that conversation, and its history is read
+  on demand (`fetch`) and polled: set `receive: 'poll'` where Slack cannot reach the application, i.e. in local
+  development. The history lists no replies of a thread, so those arrive by the webhook only, and a first read
+  lists the newest 1000 messages of a conversation with more waiting (logged as a warning). `get` and `attachment`
+  read any conversation by the ID of a message.
+
+```ts
+onMessage(
+  {
+    name: 'support-bot',
+    channel: 'slack',
+    filter: { match: (message) => message.providerData?.mentioned === true }
+  },
+  async (message) => {
+    await inject(MessagingService).send({
+      channel: 'slack',
+      to: message.to[0].address,
+      text: `On it, <@${message.from.address}>`,
+      providerOptions: { thread_ts: message.threadId } // answers in the thread
+    });
+  }
+);
+```
+
+**Sending**: `to` is the ID of a conversation, the name of a public channel (`#general`) or the ID of a user
+(`U...`, a direct message of the app). The `providerOptions` are the other arguments of `chat.postMessage`:
+`thread_ts`, `blocks`, `unfurl_links`, `reply_broadcast`. A message is sent as the app, so its `from`, `subject` and
+`html` are left out.
+
+```ts
+await messaging.send({
+  channel: 'slack',
+  to: '#orders',
+  text: 'Order *1042* was paid'
+});
+
+// Blocks, with the text as what a notification shows
+await messaging.send({
+  channel: 'slack',
+  to: 'C0123456789',
+  text: 'A new order',
+  providerOptions: {
+    blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: '*A new order*' } }
+    ]
+  }
+});
+
+// A file is uploaded by its content, the text being its comment
+await messaging.send({
+  channel: 'slack',
+  to: 'C0123456789',
+  text: 'The invoice',
+  media: [{ content: pdf, filename: 'invoice.pdf' }]
+});
+```
+
+- The result of a sent message has `providerMessageId: '<conversation>:<ts>'`, whose `ts` is the `thread_ts` of an
+  answer to it. A message with files has none (Slack tells only the IDs of its files, as `providerData.files`), and
+  takes the `thread_ts` of its `providerOptions` only. A file is shared by the ID of a conversation or of a user, not
+  by the name of a channel, and one given by its `url` is refused (`MESSAGING_MESSAGE_INVALID`): put the link into
+  the text.
+- A message Slack rejects fails with `MESSAGING_SEND_FAILED`, its error as `details.providerCode`
+  (`channel_not_found`, `not_in_channel`). A rate limit, a `5xx`, a failed request and a refused token or scope
+  (`invalid_auth`, `missing_scope`) fail with `MESSAGING_CHANNEL_UNAVAILABLE`.
+- A token that rotates is given by `setMessageChannelTokenProvider('<channel>', () => token)`, and
+  `options.apiUrl` is the base URL of the Web API, for a mock server.
+- The health check of the channel (`messaging.healthCheckChannels`) calls `auth.test` with its token.
 
 ## Other messengers: a custom driver
 

@@ -26,6 +26,7 @@ const packages = [
   'ethereum',
   'messaging',
   'imap',
+  'slack',
   'testing',
   'tooling',
   'create',

@@ -38,6 +38,8 @@
       "@appweaver/messaging/*": ["./packages/messaging/*"],
       "@appweaver/imap": ["./packages/imap"],
       "@appweaver/imap/*": ["./packages/imap/*"],
+      "@appweaver/slack": ["./packages/slack"],
+      "@appweaver/slack/*": ["./packages/slack/*"],
       "@appweaver/sharp": ["./packages/sharp"],
       "@appweaver/sharp/*": ["./packages/sharp/*"],
       "@appweaver/ffmpeg": ["./packages/ffmpeg"],

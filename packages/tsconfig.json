@@ -74,6 +74,9 @@
       "path": "./imap/tsconfig.build.json"
     },
     {
+      "path": "./slack/tsconfig.build.json"
+    },
+    {
       "path": "./ffmpeg/tsconfig.build.json"
     },
     {

@@ -43,6 +43,7 @@ const lockedPackages = [
   'ethereum',
   'messaging',
   'imap',
+  'slack',
   'testing',
   'tooling',
   'cli',

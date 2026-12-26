@@ -62,6 +62,7 @@ function own<T>(record: Record<string, T>, name: string): T | undefined {
 /** The packages of the known drivers, named when one is not installed. */
 const DRIVER_PACKAGES: Record<string, string> = {
   imap: '@appweaver/imap',
+  slack: '@appweaver/slack',
   twilio: '@appweaver/twilio'
 };
 

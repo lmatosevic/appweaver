@@ -133,6 +133,7 @@ on it:
 | `@appweaver/ethereum`                                             | The `ethereum` blockchain driver, for Ethereum and every EVM chain, on `viem`                       |
 | `@appweaver/messaging`                                            | The received and sent messages of the channels of the `messaging` config, the listeners, the inbox  |
 | `@appweaver/imap`                                                 | The `imap` messaging channel driver, a mailbox of an email account, on `imapflow`                   |
+| `@appweaver/slack`                                                | The `slack` messaging channel driver, the conversations of a Slack app, on its Web and Events API   |
 | `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
 | `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
 | `@appweaver/skill`                                                | The AI agent skill (`skill/` of the repository), synced into a project by `weaver skill sync`       |
@@ -704,6 +705,23 @@ after each reconnect, since emails may have arrived meanwhile. A search by date 
 a day wider on both sides and filters by the exact time. The tests run on `test/fixtures/fake-imap.ts`, a fake
 `imapflow` over an in-memory mailbox.
 
+### `packages/slack`
+
+The `slack` channel driver (`@appweaver/slack`), without a library: `slack-client.ts` calls the methods of the Web
+API with `fetch` (a form, which every method takes), so the telemetry traces them and a test mocks them, and
+`SlackApiError` tells an unavailable Slack (no answer, `429`, `5xx`, a refused token or scope) from a refused
+request. The webhook is the request URL of the Events API: the signature (`v0=` HMAC-SHA256 of the time and the raw
+body with the signing secret) is checked, not older than five minutes, the `url_verification` request answered with
+its challenge, and a `message` or `app_mention` event returned as a message. The ID of a message is
+`<conversation>:<ts>`, so the two events of one mention are one message of the inbox, and a retried event is stored
+once. The messages of the app itself (the bot user of the `authorizations` and the app of an event, `auth.test`
+for the history) are never returned, or a bot answering every message would answer itself. `fetch` and `poll` read
+`conversations.history` of the `address` of the channel, which lists from the newest on, so `pull` lists what is
+after its cursor (a `ts`) and returns the oldest. Files are sent by the upload URL of Slack
+(`files.getUploadURLExternal`, `files.completeUploadExternal`). The interactive features (slash commands, buttons,
+modals, Socket Mode, the OAuth installation of other workspaces) are left to Bolt on purpose. The tests run on a
+fake Web API behind a mocked `fetch`.
+
 ### The Twilio channel
 
 `TwilioChannel` of `@appweaver/twilio` receives by the messaging webhook of a number, validated with
@@ -737,7 +755,7 @@ and Bun, and create a fresh driver for every test.
 `JsonMailer`, `SmtpMailer` (on a mocked transport), `JsonSms`, `TwilioSms` (on a mocked `fetch`), `MockAiDriver`,
 `OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `FakePaymentGateway`,
 `MockBlockchainDriver`, `EthereumDriver` (on a mocked `fetch`), `MemoryMessageChannel`, `ImapChannel` (on a fake `imapflow`),
-`TwilioChannel` (on a mocked `fetch`), `CronScheduler`,
+`TwilioChannel` and `SlackChannel` (on a mocked `fetch`), `CronScheduler`,
 `MemoryTimeSeries`, `DatabaseTimeSeries` and `TimescaleTimeSeries` (on SQLite, and on the databases of
 `TIMESERIES_TEST_POSTGRES_URL`, `TIMESERIES_TEST_MYSQL_URL`,
 `TIMESERIES_TEST_SQLSERVER_URL` and `TIMESERIES_TEST_TIMESCALE_URL` when set) run them, and so does the test of a driver

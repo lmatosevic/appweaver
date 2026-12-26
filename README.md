@@ -329,6 +329,7 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/ethereum`      | The `ethereum` driver of `@appweaver/blockchain` for EVM chains, on viem |
 | `@appweaver/messaging`     | Received emails and messages, and sending on any channel through the queue |
 | `@appweaver/imap`          | The `imap` channel of `@appweaver/messaging`, on ImapFlow                |
+| `@appweaver/slack`         | The `slack` channel of `@appweaver/messaging`, on the Slack Web and Events API |
 | `@appweaver/opentelemetry` | The OpenTelemetry SDK exporting the traces, metrics and logs over OTLP   |
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |
 | `@appweaver/sharp`         | The `sharp` image processor of the uploads                               |

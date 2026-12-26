@@ -29,7 +29,7 @@ It then runs `npm run release`, which runs the following steps automatically:
 5. **Version bump** (`@semantic-release/npm`, no publish) — updates `version` in the root `package.json` and in the
    `package.json` of every published package, listed in `release.config.js` (and `tools/lock-samples.js`): `core`,
    `common`, `ai`, `openai`, `data`, `web`, `redis`, `bullmq`, `cron`, `nodemailer`, `twilio`, `opentelemetry`,
-   `realtime`, `mcp`, `payments`, `stripe`, `blockchain`, `ethereum`, `messaging`, `imap`, `handlebars`, `sharp`, `ffmpeg`, `skill`, `testing`,
+   `realtime`, `mcp`, `payments`, `stripe`, `blockchain`, `ethereum`, `messaging`, `imap`, `slack`, `handlebars`, `sharp`, `ffmpeg`, `skill`, `testing`,
    `tooling`, `cli`, `client` and `create`.
 6. **Package copy** (`@semantic-release/exec`) — runs `node ./tools/copy-packages.js` to sync built packages into
    `node_modules/@appweaver`.
@@ -60,6 +60,7 @@ It then runs `npm run release`, which runs the following steps automatically:
    cd packages/ethereum/dist   && npm publish
    cd packages/messaging/dist  && npm publish
    cd packages/imap/dist       && npm publish
+   cd packages/slack/dist      && npm publish
    cd packages/handlebars/dist && npm publish
    cd packages/sharp/dist      && npm publish
    cd packages/ffmpeg/dist     && npm publish

@@ -116,7 +116,7 @@ The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` gl
 of the framework run them too (`InMemory`, `RedisMemory`, `MemoryPubSub`, `RedisPubSub`, `FilesystemStorage`,
 `MemoryQueue`, `CronScheduler`, `JsonMailer`, `SmtpMailer`, `JsonSms`, `TwilioSms`, `MemoryTimeSeries`,
 `DatabaseTimeSeries`, `TimescaleTimeSeries`, `MockAiDriver`, `OpenAiDriver`, `FakePaymentGateway`, `StripeGateway`,
-`MockBlockchainDriver`, `EthereumDriver`, `MemoryMessageChannel`, `ImapChannel`, `TwilioChannel`), and so does the test of a module package created with
+`MockBlockchainDriver`, `EthereumDriver`, `MemoryMessageChannel`, `ImapChannel`, `TwilioChannel`, `SlackChannel`), and so does the test of a module package created with
 `npm create @appweaver module` (`--contract storage`, `mailer` or `sms`). Run a driver of a remote service against a
 test instance or an emulator, the mailer suite against a test inbox or a mocked transport, the SMS suite against a
 test number or a mocked API and the AI suite against a mocked server or a local model, since they send real requests.
