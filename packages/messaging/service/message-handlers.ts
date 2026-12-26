@@ -4,6 +4,7 @@ import {
   ErrorCode,
   InboundMessage
 } from '@appweaver/common';
+import { LISTENER_NAME_MAX_LENGTH } from '../config';
 import {
   MessageDelivery,
   MessageDeliveryContext,
@@ -90,12 +91,19 @@ const listeners = (globals[LISTENERS] ??= new Map<string, MessageListener>());
  * @param {MessageListenerOptions} options - The name of the listener, its channels, its filter and its delivery.
  * @param {MessageHandler} handler - Handles a message. A thrown error has the message handed to it again.
  * @return {Function} Removes the listener, its stored messages kept.
- * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a name another listener has.
+ * @throws {ConfigurationError} `CONFIGURATION_INVALID` for a name another listener has, an empty one or one longer
+ * than 255 characters.
  */
 export function onMessage(
   options: MessageListenerOptions,
   handler: MessageHandler
 ): () => void {
+  if (!options.name || options.name.length > LISTENER_NAME_MAX_LENGTH) {
+    throw new ConfigurationError(
+      ErrorCode.ConfigurationInvalid,
+      `The name of the message listener '${options.name}' is empty or longer than ${LISTENER_NAME_MAX_LENGTH} characters`
+    );
+  }
   if (listeners.has(options.name)) {
     throw new ConfigurationError(
       ErrorCode.ConfigurationInvalid,

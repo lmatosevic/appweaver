@@ -28,6 +28,8 @@ const logger = createLogger('messaging');
 /** The queue of the messages to send. */
 export const MESSAGING_SEND_QUEUE = 'messaging-send';
 
+const LINE_BREAK = /[\r\n]/;
+
 /** A message to send with its channel, as a job of the queue carries it. */
 type SendJob = StoredMessage;
 
@@ -221,6 +223,13 @@ export class MessageSender {
       );
     if (typeof content.to !== 'string' || !content.to.trim()) {
       throw invalid('recipient', 'it has no recipient');
+    }
+    // No address has a line break, which would start a header of its own in an email
+    if (LINE_BREAK.test(content.to)) {
+      throw invalid('recipient', 'its recipient has a line break');
+    }
+    if (content.from !== undefined && LINE_BREAK.test(content.from)) {
+      throw invalid('sender', 'its sender has a line break');
     }
     if (
       !content.text &&

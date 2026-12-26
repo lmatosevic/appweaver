@@ -48,8 +48,10 @@ Several channels are used at once, also of the same driver.
 ```
 
 Every property is also its own environment variable: `MESSAGING_CHANNELS_INBOX_HOST`,
-`MESSAGING_CHANNELS_INBOX_PASSWORD`. The name of a channel is stored with every message, so it is never renamed once
-it was used.
+`MESSAGING_CHANNELS_INBOX_PASSWORD`, and every option of the driver one more:
+`MESSAGING_CHANNELS_INBOX_OPTIONS_TLS_REJECT_UNAUTHORIZED=false` (`true` and `false` are read as booleans, any other
+value as a string). The name of a channel is stored with every message, so it has at most 64 characters and is never
+renamed once it was used.
 
 | Property                 | Default                 | Description                                                                                                                                 |
 | ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,8 +69,13 @@ it was used.
 | `options`                | `{}`                    | Options of the driver, i.e. `{ "tlsRejectUnauthorized": false }` for a test server                                                          |
 
 `startFrom: now` (the default) never handles the messages that were already there, so adding a listener to a
-mailbox with years of emails handles only the new ones. Only the messages a listener takes are stored and
+mailbox with years of emails handles only the new ones. `unseen` handles the unread ones that were already there,
+then every message arriving after the first read, read or not. Only the messages a listener takes are stored and
 acknowledged with `afterReceive`; the rest of the mailbox is left untouched.
+
+`afterReceive` runs once a message is stored, before its handlers: a moved message is stored with the ID and the
+mailbox it has after the move, so a handler still reads its files, where the files of a message of
+`afterReceive: delete` are gone at the provider (only what is stored of it is left).
 
 ### Capabilities and how a channel receives
 
@@ -85,7 +92,8 @@ acknowledged with `afterReceive`; the rest of the mailbox is left untouched.
 - **poll**: the channel is read every `messaging.pollingInterval` (`1m`) by the `messagingPoll` maintenance job.
 - **webhook**: the provider posts to `<publicUrl>/messaging/webhooks/<channel>` (needs `@appweaver/web`), the
   signature of every request checked by the driver. `messaging.webhooks.publicUrl` (default `APP_HOSTNAME`) is the
-  URL the provider signs, so set it behind a proxy.
+  URL the provider signs, so set it behind a proxy. The route answers `404` for a channel that is not configured,
+  has `receive: none` or a driver without webhooks, telling nothing of the channels to its unauthenticated callers.
 - A call of a capability a driver lacks throws `MESSAGING_CAPABILITY_UNSUPPORTED`, and a `receive` it cannot do
   fails the startup.
 
@@ -124,14 +132,14 @@ onMessage(
 );
 ```
 
-| Option                 | Description                                                                                          |
-| ---------------------- | ---------------------------------------------------------------------------------------------------- |
-| `name`                 | Required and unique. Stored with every delivery, so it is not renamed while deliveries are pending   |
-| `channel`              | A channel or a list of them, every channel without it                                                |
-| `filter`               | The rules below, every given rule having to match                                                    |
-| `delivery`             | `queue`, `direct` or `auto` (default `messaging.inbox.delivery`)                                           |
-| `queue`, `concurrency` | A queue of its own instead of the shared `messaging` queue, and the jobs of it a worker runs at once |
-| `attempts`             | The attempts before the delivery is failed (default `messaging.inbox.maxAttempts`, `5`)                    |
+| Option                 | Description                                                                                                                |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `name`                 | Required and unique, at most 255 characters. Stored with every delivery, so it is not renamed while deliveries are pending |
+| `channel`              | A channel or a list of them, every channel without it                                                                      |
+| `filter`               | The rules below, every given rule having to match                                                                          |
+| `delivery`             | `queue`, `direct` or `auto` (default `messaging.inbox.delivery`)                                                           |
+| `queue`, `concurrency` | A queue of its own instead of the shared `messaging` queue, and the jobs of it a worker runs at once                       |
+| `attempts`             | The attempts before the delivery is failed (default `messaging.inbox.maxAttempts`, `5`)                                    |
 
 | Filter rule         | Matches                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -245,16 +253,16 @@ await messaging.acknowledge('inbox', message.providerMessageId, {
 });
 ```
 
-| Method                                                  | Description                                                                                                 |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `fetch(channel, query?)`                                | The messages, newest first: `from`, `to`, `subject`, `text`, `since`, `before`, `unseen`, `limit`, `cursor` |
-| `get(channel, id)`                                      | One message by its `providerMessageId`, `MESSAGING_MESSAGE_NOT_FOUND` when it is gone                       |
-| `attachment(channel, id, attachmentId)`                 | A file with its `content` (`Buffer`)                                                                        |
-| `acknowledge(channel, id, { seen?, moveTo?, delete? })` | Marks, moves or deletes a message at its provider, or several with an array of IDs                          |
-| `sync(channel?)`                                        | Reads the new messages now and hands them to the listeners (the inbox)                                      |
-| `replay(messageId?)`                                    | Hands the failed deliveries out again (the inbox)                                                           |
-| `idle()`                                                | Waits for the running handlers of the `direct` listeners, for a test                                        |
-| `channels()`, `driver(channel)`                         | The names of the channels, and the driver of one for the calls the service does not wrap                    |
+| Method                                                  | Description                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fetch(channel, query?)`                                | The messages, newest first: `from`, `to`, `subject`, `text`, `since`, `before`, `unseen`, `limit`, `cursor`                                                              |
+| `get(channel, id)`                                      | One message by its `providerMessageId`, `MESSAGING_MESSAGE_NOT_FOUND` when it is gone                                                                                    |
+| `attachment(channel, id, attachmentId)`                 | A file with its `content` (`Buffer`)                                                                                                                                     |
+| `acknowledge(channel, id, { seen?, moveTo?, delete? })` | Marks, moves or deletes a message at its provider, or several with an array of IDs. Resolves the new IDs of the moved ones by their previous ID (`imap`), `{}` otherwise |
+| `sync(channel?)`                                        | Reads the new messages now and hands them to the listeners (the inbox)                                                                                                   |
+| `replay(messageId?)`                                    | Hands the failed deliveries out again (the inbox)                                                                                                                        |
+| `idle()`                                                | Waits for the running handlers of the `direct` listeners, for a test                                                                                                     |
+| `channels()`, `driver(channel)`                         | The names of the channels, and the driver of one for the calls the service does not wrap                                                                                 |
 
 ## Sending messages
 
@@ -307,7 +315,7 @@ const outcomes = await messaging.sendBulkAndWait(messages);
 | Field                        | Description                                                                                                                                                                                               |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `channel`                    | Required. The name of a channel of `messaging.channels`, or a built-in one (`email`, `sms`, `memory`)                                                                                                     |
-| `to`                         | Required. An email address, a phone number, the ID of a user of a messenger                                                                                                                               |
+| `to`                         | Required. An email address, a phone number, the ID of a user of a messenger. One with a line break is refused (`MESSAGING_MESSAGE_INVALID`), as is such a `from`                                          |
 | `text`                       | The text of the message                                                                                                                                                                                   |
 | `from`                       | The sender. Default: the `address` of the channel, then the default of its driver                                                                                                                         |
 | `subject`, `html`            | The subject and the HTML body, on a channel having them (an email)                                                                                                                                        |
@@ -398,8 +406,16 @@ model its table, and a channel with `storeSent` then keeps a record of every mes
   "messaging": {
     "channels": {
       "email": { "storeSent": true },
-      "sms": { "storeSent": true, "sentHistoryRetention": "7d", "sentHistoryMaxMessages": 10000 },
-      "whatsapp": { "driver": "twilio", "address": "whatsapp:+14155238886", "storeSent": true }
+      "sms": {
+        "storeSent": true,
+        "sentHistoryRetention": "7d",
+        "sentHistoryMaxMessages": 10000
+      },
+      "whatsapp": {
+        "driver": "twilio",
+        "address": "whatsapp:+14155238886",
+        "storeSent": true
+      }
     },
     "sentHistory": { "enabled": true, "retention": "30d", "maxMessages": 0 }
   }
@@ -410,13 +426,13 @@ With `@appweaver/data` and `messaging.sentHistory.enabled` (default `false`) the
 so run `npx weaver generate` and a migration after turning it on. A channel with `storeSent` while it is off fails the
 startup with `CONFIGURATION_INVALID`.
 
-| Column                                                          | Holds                                                                                                 |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Column                                                          | Holds                                                                                                |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `channel`, `toAddress`, `fromAddress`                           | The channel, the recipient, and the sender the message named or the `address` of the channel, if any |
-| `subject`, `bodyText`, `bodyHtml`                               | The content as it was sent, a template rendered, the bodies cut to `messaging.storedBodyMaxLength`            |
-| `media`, `providerOptions`                                      | The files without their content (`url`, `filename`, `contentType`, `size`), the options               |
-| `status`, `attempts`, `lastError`                               | `sent`, `failed`, or `retrying` between two attempts; the attempts so far; the last error             |
-| `providerMessageId`, `providerStatus`, `providerData`, `sentAt` | What the provider answered, where its driver tells (Twilio does, the `email` and `sms` channels not)  |
+| `subject`, `bodyText`, `bodyHtml`                               | The content as it was sent, a template rendered, the bodies cut to `messaging.storedBodyMaxLength`   |
+| `media`, `providerOptions`                                      | The files without their content (`url`, `filename`, `contentType`, `size`), the options              |
+| `status`, `attempts`, `lastError`                               | `sent`, `failed`, or `retrying` between two attempts; the attempts so far; the last error            |
+| `providerMessageId`, `providerStatus`, `providerData`, `sentAt` | What the provider answered, where its driver tells (Twilio does, the `email` and `sms` channels not) |
 
 - The record is written **when the message is sent**, by the worker of the queue, with the outcome of its first
   attempt, and updated by the later ones: `sent` with the answer of the provider, `retrying` after a failed attempt
@@ -431,7 +447,12 @@ startup with `CONFIGURATION_INVALID`.
   reset link, which should not stay readable in the database:
 
   ```ts
-  await messaging.send({ channel: 'sms', to: phone, text: `Code: ${code}`, store: false });
+  await messaging.send({
+    channel: 'sms',
+    to: phone,
+    text: `Code: ${code}`,
+    store: false
+  });
   ```
 
 - **Retention**: the `messagingSentHistoryRetention` job (`1h`) deletes the messages older than
@@ -461,9 +482,16 @@ for STARTTLS on `143`).
   setMessageChannelTokenProvider('inbox', () => googleTokens.accessToken());
   ```
 
-- The ID of a message is `<uidValidity>:<uid>`. A mailbox that is created again makes the stored position
-  meaningless, so the channel then continues from its newest email (logged as a warning).
-- `afterReceive: move:<mailbox>` keeps the inbox clean and shows what was handled; `seen` marks it read.
+- The ID of a message is `<uidValidity>:<uid>`, and `<uidValidity>:<uid>:<mailbox>` for an email in another mailbox
+  than the one of the channel, which `get`, `attachment` and `acknowledge` then open. A mailbox that is created
+  again makes the stored position meaningless, so the channel then continues from its newest email (logged as a
+  warning).
+- `afterReceive: move:<mailbox>` keeps the inbox clean and shows what was handled; `seen` marks it read. The mailbox
+  is created when it does not exist, and `acknowledge` resolves the IDs the moved emails have in it (on a server with
+  UIDPLUS, which every current one has; without it the moved emails keep their stored ID and are found in the new
+  mailbox by a `fetch` only). A flag, move or delete the server refuses throws `MESSAGING_REQUEST_FAILED`.
+- The emails of a read are fetched and parsed one at a time, so a batch never holds more than one raw email in
+  memory.
 - An email that cannot be parsed is left out with a warning, the ones after it still read.
 - `parseEmail(source)` of the package parses a raw email (RFC 5322) the same way, for the emails of another source.
 
@@ -623,14 +651,14 @@ export class MessengerChannel extends MessageChannel {
 registerMessageChannel('messenger', MessengerChannel);
 ```
 
-| Capability    | Methods                                            | For                                                                              |
-| ------------- | -------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `webhook`     | `handleWebhook(request)`                           | A platform posting the messages (WhatsApp Cloud API, Messenger, Telegram, Viber) |
-| `poll`        | `pull(cursor, { limit, start })`                   | An API listing the messages after a position                                     |
-| `watch`       | `watch(onChange)`, with `poll`                     | A connection telling of new messages                                             |
-| `fetch`       | `list(query)`, `get(id)`, `attachment(id, fileId)` | Reading on demand                                                                |
-| `acknowledge` | `acknowledge(ids, { seen, moveTo, delete })`       | Marking messages at the provider, in as few calls as it takes                    |
-| `send`        | `send(message)`, `validate(message)`               | Sending a message, answering `{ providerMessageId?, status? }`                   |
+| Capability    | Methods                                            | For                                                                                                                             |
+| ------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `webhook`     | `handleWebhook(request)`                           | A platform posting the messages (WhatsApp Cloud API, Messenger, Telegram, Viber)                                                |
+| `poll`        | `pull(cursor, { limit, start })`                   | An API listing the messages after a position                                                                                    |
+| `watch`       | `watch(onChange)`, with `poll`                     | A connection telling of new messages                                                                                            |
+| `fetch`       | `list(query)`, `get(id)`, `attachment(id, fileId)` | Reading on demand                                                                                                               |
+| `acknowledge` | `acknowledge(ids, { seen, moveTo, delete })`       | Marking messages at the provider, in as few calls as it takes. It may return the new IDs of moved messages by their previous ID |
+| `send`        | `send(message)`, `validate(message)`               | Sending a message, answering `{ providerMessageId?, status? }`                                                                  |
 
 `request.body` is the raw body (`Buffer`), as the signature of a platform is computed over its bytes, and
 `this.config.webhookUrl` the public URL of the webhook. `send` receives the message as it was queued (a file content
@@ -708,8 +736,9 @@ Every error is a `MessagingError` (`@appweaver/common`), see [errors](./errors.m
 | `MESSAGING_MESSAGE_INVALID`        | 400    | A message to send without a recipient, a content, or what its channel needs (the `subject` of an email) | `channel`, `reason`                  |
 | `MESSAGING_SEND_FAILED`            | 502    | The provider rejected a message to send, i.e. an unknown recipient                                      | `channel`, `driver`, `providerCode?` |
 
-A channel without its driver, an invalid `afterReceive`, a listener on a channel that is not configured, or a
-listener without the stored inbox fails the startup with `CONFIGURATION_INVALID`, listing every such entry.
+A channel without its driver, a channel name longer than 64 characters, an invalid `afterReceive`, a listener on a
+channel that is not configured, or a listener without the stored inbox fails the startup with
+`CONFIGURATION_INVALID`, listing every such entry.
 
 ## Health, telemetry and maintenance
 

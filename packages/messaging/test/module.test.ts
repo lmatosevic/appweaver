@@ -126,8 +126,10 @@ describe('module', () => {
 
   test('exports its API from the entry point of the package', () => {
     expect(Object.keys(api).sort()).toEqual([
+      'CHANNEL_NAME_MAX_LENGTH',
       'ChannelRegistry',
       'EMAIL_CHANNEL',
+      'LISTENER_NAME_MAX_LENGTH',
       'MEMORY_CHANNEL',
       'MESSAGING_SEND_QUEUE',
       'MemoryMailbox',

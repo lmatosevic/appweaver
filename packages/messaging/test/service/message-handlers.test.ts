@@ -52,6 +52,16 @@ describe('message-handlers', () => {
         })
       );
     });
+
+    test('refuses a listener without a name, or with one longer than its column', () => {
+      for (const name of ['', undefined as never, 'n'.repeat(256)]) {
+        expect(() => onMessage({ name }, jest.fn())).toThrow(
+          expect.objectContaining({ code: 'CONFIGURATION_INVALID' })
+        );
+      }
+      onMessage({ name: 'n'.repeat(255) }, jest.fn());
+      expect(messageListeners().size).toBe(1);
+    });
   });
 
   describe('removeMessageListener', () => {

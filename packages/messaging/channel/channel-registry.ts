@@ -13,6 +13,7 @@ import {
 import { define, inject, isDefined } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import {
+  CHANNEL_NAME_MAX_LENGTH,
   messagingConfig,
   messagingSentHistoryConfig,
   messagingWebhooksConfig
@@ -227,8 +228,8 @@ export class ChannelRegistry {
   }
 
   /**
-   * Checks the channels of the config and of the health check: their names, and what is done after a message is
-   * received.
+   * Checks the channels of the config and of the health check: their names and the length of them, and what is done
+   * after a message is received.
    *
    * @return {string[]} The errors, empty when the config is valid.
    */
@@ -236,6 +237,12 @@ export class ChannelRegistry {
     const errors: string[] = [];
     for (const name of Object.keys(messagingConfig.CHANNELS)) {
       const { afterReceive, storeSent } = this.channel(name);
+      // Stored with every message, in a column of that length
+      if (name.length > CHANNEL_NAME_MAX_LENGTH) {
+        errors.push(
+          `The name of the messaging channel '${name}' is longer than ${CHANNEL_NAME_MAX_LENGTH} characters`
+        );
+      }
       if (!/^(none|seen|delete|move:.+)$/.test(afterReceive)) {
         errors.push(
           `The afterReceive '${afterReceive}' of the messaging channel '${name}' is none of: none, seen, delete, move:<mailbox>`

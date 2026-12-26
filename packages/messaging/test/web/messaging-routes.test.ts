@@ -199,6 +199,37 @@ describe('messaging-routes', () => {
       }
     });
 
+    test('has no webhook for a channel that takes none, telling nothing of it', async () => {
+      class SendingChannel extends MessageChannel {
+        readonly capabilities = ['send'] as const;
+
+        async checkHealth(): Promise<HealthCheckResult> {
+          return { success: true };
+        }
+      }
+      registerMessageChannel('sending', SendingChannel);
+      jest.spyOn(logger, 'warn').mockImplementation();
+      await start({
+        MESSAGING_CHANNELS: {
+          outbox: { driver: 'sending' },
+          silent: { driver: 'replying', receive: 'none' },
+          broken: { driver: 'missing' }
+        }
+      });
+
+      for (const channel of ['outbox', 'silent', 'broken']) {
+        const response = await server.inject({
+          method: 'POST',
+          url: `/messaging/webhooks/${channel}`,
+          payload: 'a=1'
+        });
+        expect(response.statusCode).toBe(404);
+        expect(response.body).not.toContain('driver');
+      }
+      expect(ReplyingChannel.requests).toEqual([]);
+      registerMessageChannel('sending', undefined);
+    });
+
     test('has no webhook without the stored inbox', async () => {
       await start({ MESSAGING_INBOX_ENABLED: false });
       expect(

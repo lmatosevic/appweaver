@@ -360,6 +360,15 @@ describe('channel registry', () => {
         "No messaging channel 'sms' configured, the channels are: inbox, other, memory"
       ]);
     });
+
+    test('refuses a channel whose name is longer than its column', () => {
+      const name = 'c'.repeat(65);
+      configOverrides.MESSAGING_CHANNELS = { [name]: {}, ['c'.repeat(64)]: {} };
+
+      expect(registry.validate()).toEqual([
+        `The name of the messaging channel '${name}' is longer than 64 characters`
+      ]);
+    });
   });
 
   describe('close', () => {

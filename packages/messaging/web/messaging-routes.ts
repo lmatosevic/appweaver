@@ -9,9 +9,10 @@ import type { MessagingInbox } from '../inbox/messaging-inbox';
 const INBOX = 'MessagingInbox';
 
 /**
- * Registers the web part of the messaging: the webhook of every configured channel
+ * Registers the web part of the messaging: the webhook of every configured channel whose driver receives by one
  * (`/messaging/webhooks/<channel>`), at the root of the server, which the provider of a channel posts its messages
- * to. Only the channels of the config have one, never the built-in `memory` channel.
+ * to. Only the channels of the config have one, never the built-in `memory` channel, a channel of a driver without
+ * the `webhook` capability or one with `receive: 'none'`.
  */
 export function registerMessagingRoutes(): void {
   define(Object.assign(webhookRoutes, { apiPrefix: false }), ROUTE, 'append');
@@ -36,9 +37,12 @@ async function webhookRoutes(server: Server): Promise<void> {
     handler: async (request: FastifyRequest, reply: FastifyReply) => {
       const { channel } = request.params as { channel: string };
       const inbox = inject<MessagingInbox, false>(INBOX, false);
+      // A channel that takes no webhook answers like one that does not exist, so a stranger learns neither its name
+      // nor its driver
       if (
         !inbox?.enabled() ||
-        !Object.hasOwn(messagingConfig.CHANNELS, channel)
+        !Object.hasOwn(messagingConfig.CHANNELS, channel) ||
+        !(await inbox.hasWebhook(channel))
       ) {
         return reply.callNotFound();
       }

@@ -1,9 +1,14 @@
+import { CHANNEL_NAME_MAX_LENGTH } from '../config';
+
 /** An optional string column of a messaging model. */
 export const text = (maxLength: number) =>
   ({ type: 'string', required: false, maxLength }) as const;
 
 /** The name of the channel of a record, a key of `messaging.channels`. */
-export const channel = { type: 'string', maxLength: 64 } as const;
+export const channel = {
+  type: 'string',
+  maxLength: CHANNEL_NAME_MAX_LENGTH
+} as const;
 
 /** A body of a message, in the text type of the database: it is cut to `messaging.storedBodyMaxLength` when stored. */
 export const body = {
