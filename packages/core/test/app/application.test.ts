@@ -72,6 +72,51 @@ describe('application', () => {
       expect(onReady).toHaveBeenCalledWith();
       await app.stop();
     });
+
+    test('stops what started when a service fails to get ready', async () => {
+      const before = listenerCounts();
+      onReady.mockRejectedValue(new Error('port in use'));
+      const app = new Application();
+
+      await expect(app.start()).rejects.toThrow('port in use');
+
+      expect(calls).toEqual(['server.close', 'service.onDestroy']);
+      expect(listenerCounts()).toEqual(before);
+    });
+
+    test('stops what started when a service fails to initialize', async () => {
+      define(
+        {
+          [LIFECYCLE]: true,
+          onInit: async () => {
+            throw new Error('no database');
+          }
+        },
+        'FailingService'
+      );
+      const app = new Application();
+
+      await expect(app.start()).rejects.toThrow('no database');
+
+      expect(calls).toEqual(['server.close', 'service.onDestroy']);
+    });
+
+    test('rejects with the error of the start when the stop fails too', async () => {
+      onReady.mockRejectedValue(new Error('port in use'));
+      define(
+        {
+          [LIFECYCLE]: true,
+          onInit: async () => undefined,
+          onDestroy: async () => {
+            throw new Error('still busy');
+          }
+        },
+        'BusyService'
+      );
+      const app = new Application();
+
+      await expect(app.start()).rejects.toThrow('port in use');
+    });
   });
 
   describe('stop', () => {
