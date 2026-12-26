@@ -59,7 +59,7 @@ export function readConfigReport(sections: Iterable<ConfigSectionDefinition>): {
 
 /**
  * Hides the secret properties of the entries of a record of objects, i.e. the `apiKey` of an AI endpoint: the ones
- * with the `secret: true` option or a secret name.
+ * with the `secret: true` option or a secret name, also inside a record of an entry (the `options` of a channel).
  *
  * @param {unknown} value - The value of a key.
  * @param {TSchema} property - The schema of the key.
@@ -87,10 +87,25 @@ export function redactRecordSecrets(
               name,
               secret(name) && field !== undefined
                 ? '********'
-                : redactUrlPassword(field)
+                : redactOptions(field)
             ])
           )
         : object
+    ])
+  );
+}
+
+/** Hides the secrets of a record inside an entry, i.e. the `options` of a messaging channel, by their names. */
+function redactOptions(field: unknown): unknown {
+  if (!field || typeof field !== 'object' || Array.isArray(field)) {
+    return redactUrlPassword(field);
+  }
+  return Object.fromEntries(
+    Object.entries(field).map(([name, option]) => [
+      name,
+      isSecretName(name) && option !== undefined
+        ? '********'
+        : redactOptions(option)
     ])
   );
 }

@@ -236,6 +236,42 @@ describe('config-report', () => {
       });
     });
 
+    test('hides the secrets of a record inside an entry by their names', () => {
+      const channels = Type.Record(
+        Type.String(),
+        Type.Object({
+          options: Type.Optional(Type.Record(Type.String(), Type.Unknown()))
+        })
+      );
+
+      expect(
+        redactRecordSecrets(
+          {
+            inbox: {
+              options: {
+                apiKey: 'k',
+                mailbox: 'INBOX',
+                proxy: 'http://user:pass@proxy:8080',
+                oauth: { clientSecret: 's', tenant: 't' },
+                scopes: ['a']
+              }
+            }
+          },
+          channels
+        )
+      ).toEqual({
+        inbox: {
+          options: {
+            apiKey: '********',
+            mailbox: 'INBOX',
+            proxy: 'http://user:********@proxy:8080',
+            oauth: { clientSecret: '********', tenant: 't' },
+            scopes: ['a']
+          }
+        }
+      });
+    });
+
     test('keeps the values of other keys', () => {
       expect(
         redactRecordSecrets(
