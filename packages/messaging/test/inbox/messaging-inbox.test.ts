@@ -1150,9 +1150,73 @@ describe('MessagingInbox', () => {
         'Closing a watched channel failed'
       );
     });
+
+    test('closes the watched channels at once, leaving one that does not close in time', async () => {
+      use({
+        MESSAGING_CHANNELS: {
+          stub: { receive: 'watch' },
+          other: { driver: 'stub', receive: 'watch' }
+        }
+      });
+      stubChannel(['watch', 'poll']);
+      // A provider that went silent
+      StubChannel.stop.mockReturnValueOnce(new Promise(() => undefined));
+      listen({ channel: ['stub', 'other'] });
+      await app.inbox.onReady();
+      jest.useFakeTimers();
+
+      let stopped = false;
+      const stopping = app.inbox.onShutdown().then(() => (stopped = true));
+      await jest.advanceTimersByTimeAsync(4900);
+      expect(StubChannel.stop).toHaveBeenCalledTimes(2);
+      expect(stopped).toBe(false);
+      await jest.advanceTimersByTimeAsync(100);
+      await stopping;
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        { channel: 'stub' },
+        'A watched channel did not close in time, left to the end of the process'
+      );
+    });
+
+    test('starts no read once it stops', async () => {
+      use();
+      listen();
+      app.mailbox.deliver({ subject: 'order 1' });
+      await app.inbox.onShutdown();
+
+      await expect(app.inbox.sync('memory')).resolves.toBe(0);
+      await expect(app.inbox.poll()).resolves.toBe(0);
+
+      expect(app.tables.InboundMessage.rows).toEqual([]);
+    });
   });
 
   describe('onDestroy', () => {
+    test('leaves a read that does not end in time to the next start', async () => {
+      use();
+      listen();
+      const driver = await app.service.driver('memory');
+      // A provider that went silent
+      jest.spyOn(driver, 'pull').mockReturnValue(new Promise(() => undefined));
+      void app.inbox.sync('memory');
+      await new Promise((resolve) => setImmediate(resolve));
+      await app.inbox.onShutdown();
+      jest.useFakeTimers();
+
+      let destroyed = false;
+      const destroying = app.inbox.onDestroy().then(() => (destroyed = true));
+      await jest.advanceTimersByTimeAsync(4900);
+      expect(destroyed).toBe(false);
+      await jest.advanceTimersByTimeAsync(100);
+      await destroying;
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        { channels: ['memory'] },
+        'The read of a messaging channel did not end in time, left to the next start'
+      );
+    });
+
     test('waits for the running read and handler, the waiting messages left to the next start', async () => {
       use({ MESSAGING_INBOX_DELIVERY: 'direct' });
       let finish: () => void = () => undefined;

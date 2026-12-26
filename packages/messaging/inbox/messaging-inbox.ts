@@ -58,6 +58,9 @@ const PRUNE_BATCH = 1000;
 /** How long a channel that could not be watched waits before it is tried again. */
 const WATCH_RETRY = 30_000;
 
+/** How long a stopping instance waits for a watched channel to close, and for the reads of its channels to end. */
+const STOP_TIMEOUT = 5000;
+
 type MessagingJob = { deliveryId: string };
 
 /** A stored delivery to hand to its listener. */
@@ -65,6 +68,19 @@ type Dispatch = { id: string; listener: string };
 
 /** How the messages of a channel reach the application, once `auto` is resolved by its driver. */
 export type ResolvedReceive = 'watch' | 'poll' | 'webhook' | 'none';
+
+/** Waits for a promise for the {@link STOP_TIMEOUT} at most, telling whether it settled within it. */
+async function within(promise: Promise<unknown>): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const settled = await Promise.race([
+    promise.then(() => true),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), STOP_TIMEOUT);
+    })
+  ]);
+  clearTimeout(timer);
+  return settled;
+}
 
 /**
  * The stored side of the messaging module, defined with a database: the messages the channels receive for the
@@ -125,24 +141,44 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       clearTimeout(timer);
     }
     this._retries.clear();
-    const watchers = [...this._watchers.values()];
+    const watchers = [...this._watchers];
     this._watchers.clear();
-    for (const stop of watchers) {
-      await stop().catch((error) =>
-        logger.warn({ err: error }, 'Closing a watched channel failed')
-      );
-    }
+    // At once and for a while only: a provider that went silent does not keep the application from stopping
+    await Promise.all(
+      watchers.map(async ([channel, stop]) => {
+        const closed = await within(
+          stop().catch((error) =>
+            logger.warn(
+              { err: error, channel },
+              'Closing a watched channel failed'
+            )
+          )
+        );
+        if (!closed) {
+          logger.warn(
+            { channel },
+            'A watched channel did not close in time, left to the end of the process'
+          );
+        }
+      })
+    );
   }
 
   /**
-   * Waits for the reads and the handlers running in this instance. The messages still waiting for a `direct` handler
-   * are left to the next start, which hands them out again.
+   * Waits for the handlers running in this instance, and a while for the reads of its channels: a read a silent
+   * provider keeps waiting is left, its messages read again by the next start. The messages still waiting for a
+   * `direct` handler are left to the next start too, which hands them out again.
    */
   public async onDestroy(): Promise<void> {
-    await Promise.allSettled([
-      ...this._running.values(),
-      ...this._queued.values()
-    ]);
+    const read = await within(
+      Promise.allSettled([...this._running.values(), ...this._queued.values()])
+    );
+    if (!read) {
+      logger.warn(
+        { channels: [...this._running.keys()] },
+        'The read of a messaging channel did not end in time, left to the next start'
+      );
+    }
     await this.idle();
   }
 
@@ -189,12 +225,16 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
 
   /**
    * Reads the new messages of a channel from its cursor, stores the ones of the listeners and hands them out. A call
-   * while the channel is read waits for that read, then reads once more.
+   * while the channel is read waits for that read, then reads once more. A stopping instance reads nothing.
    *
    * @param {string} channel - The name of the channel.
    * @return {Promise<number>} The number of messages stored.
    */
   public sync(channel: string): Promise<number> {
+    // A stopping instance starts no read, i.e. of a poll running while it stops
+    if (this._stopped) {
+      return Promise.resolve(0);
+    }
     const queued = this._queued.get(channel);
     if (queued) {
       return queued;
