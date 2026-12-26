@@ -28,7 +28,7 @@ const MODELS: Record<string, { unique: string[][]; defaults: Row }> = {
     unique: [['messageId', 'listener']],
     defaults: { status: 'pending', attempts: 0 }
   },
-  MessageCursor: { unique: [['channel']], defaults: { cursor: '' } },
+  MessageCursor: { unique: [['channel']], defaults: {} },
   OutboundMessage: { unique: [['id']], defaults: {} }
 };
 

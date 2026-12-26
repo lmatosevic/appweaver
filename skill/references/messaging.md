@@ -376,7 +376,7 @@ With `@appweaver/data` and `messaging.inbox.enabled` (default `true`) the module
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `InboundMessage`         | A message a listener took, once per `channel` and `providerMessageId`: `fromAddress`, `fromName`, `recipients`, `subject`, `bodyText`, `bodyHtml`, `attachments`, `details`, `receivedAt`, `status` (`received`, `processed`, `failed`) |
 | `InboundMessageDelivery` | The delivery of a message to a listener: `status` (`pending`, `processed`, `failed`), `attempts`, `lastError`                                                                                                                           |
-| `MessageCursor`          | How far each channel was read                                                                                                                                                                                                           |
+| `MessageCursor`          | How far each channel was read: the `cursor` of its driver, of any length (the text type of the database)                                                                                                                                |
 
 The module writes them; their policies deny every action, so no route exposes them. Read them in code with
 `injectService('InboundMessage')`, or replace a policy and add routes for an admin view:
@@ -511,7 +511,8 @@ Receives and sends the SMS, MMS, WhatsApp and Facebook Messenger messages of a T
 A WhatsApp or a Messenger message of a Twilio sender arrives the same, with `kind: 'whatsapp'` or `'messenger'`.
 Media files are listed in `attachments` and read with `MessagingService.attachment`. Without a public URL (local
 development), set `receive: 'poll'` to read the Messages resource instead: Twilio lists from the newest message on,
-so a read takes the newest 10 000 of an account with more waiting (logged as a warning). The webhook answers with an
+so a read takes the newest 10 000 of an account with more waiting (logged as a warning). Any number of messages
+received in the same second is read once. The webhook answers with an
 empty TwiML response; reply with `MessagingService.send` on the same channel.
 
 **Sending**: the sender is the `from` of the message, the `address` of the channel, the messaging service

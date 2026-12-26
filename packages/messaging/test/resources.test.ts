@@ -105,10 +105,37 @@ describe('resources', () => {
     expect(delivery).toMatch(/lastError\s+String\?/);
     expect(delivery).toContain('@@index([status, updatedAt])');
     expect(modelSchema('MessageCursor')).toMatch(/channel\s+String\s+@unique/);
-    expect(modelSchema('MessageCursor')).toMatch(
-      /cursor\s+String\s+@default\(""\)/
-    );
+    expect(modelSchema('MessageCursor')).toMatch(/cursor\s+String\n/);
   });
+
+  test.each([
+    ['postgresql', '@db.Text'],
+    ['mysql', '@db.MediumText'],
+    ['sqlserver', '@db.NVarChar(Max)']
+  ])(
+    'keeps a cursor of any length on %s, without a default',
+    (database, nativeType) => {
+      configOverrides.DATABASE_TYPE = database;
+      try {
+        const cursor = new RegExp('model MessageCursor \\{[^}]*\\}')
+          .exec(
+            buildPrismaSchema(
+              Object.fromEntries(context.resource.models),
+              'prisma/schema.prisma',
+              'prisma/client'
+            )
+          )![0]
+          .split('\n')
+          .find((line) => /^\s*cursor\s/.test(line))!
+          .trim()
+          .replace(/\s+/g, ' ');
+
+        expect(cursor).toBe(`cursor String ${nativeType}`);
+      } finally {
+        delete configOverrides.DATABASE_TYPE;
+      }
+    }
+  );
 
   test('records no user creating the records', () => {
     expect(schema).not.toMatch(/createdById/);

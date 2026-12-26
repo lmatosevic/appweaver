@@ -228,7 +228,7 @@ export type MessageCursorScalarWhereWithAggregatesInput = {
 export type MessageCursorCreateInput = {
   id?: string
   channel: string
-  cursor?: string
+  cursor: string
   updatedAt?: Date | string
   createdAt?: Date | string
 }
@@ -236,7 +236,7 @@ export type MessageCursorCreateInput = {
 export type MessageCursorUncheckedCreateInput = {
   id?: string
   channel: string
-  cursor?: string
+  cursor: string
   updatedAt?: Date | string
   createdAt?: Date | string
 }
@@ -260,7 +260,7 @@ export type MessageCursorUncheckedUpdateInput = {
 export type MessageCursorCreateManyInput = {
   id?: string
   channel: string
-  cursor?: string
+  cursor: string
   updatedAt?: Date | string
   createdAt?: Date | string
 }
