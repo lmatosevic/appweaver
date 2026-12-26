@@ -788,6 +788,26 @@ describe('imap-channel', () => {
       expect(server.clients).toHaveLength(1);
     });
 
+    test('closes the connection of a server that never answers its logout', async () => {
+      jest.useFakeTimers();
+      const stop = await channel.watch(jest.fn());
+      const [client] = server.clients;
+      // A silent server: the IDLE of the connection never ends, so neither does its logout
+      jest
+        .spyOn(client, 'logout')
+        .mockReturnValue(new Promise(() => undefined));
+
+      let stopped = false;
+      const stopping = stop().then(() => (stopped = true));
+      await jest.advanceTimersByTimeAsync(1900);
+      expect(stopped).toBe(false);
+      await jest.advanceTimersByTimeAsync(100);
+      await stopping;
+
+      expect(client.called('close')).toHaveLength(1);
+      expect(server.open()).toEqual([]);
+    });
+
     test('closes a connection opened while it was stopped', async () => {
       jest.useFakeTimers();
       const stop = await channel.watch(jest.fn());

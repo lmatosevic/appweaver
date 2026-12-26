@@ -750,5 +750,8 @@ channel that is not configured, or a listener without the stored inbox fails the
   [telemetry](./telemetry.md).
 - **Maintenance jobs**: `messagingPoll` and `messagingRedeliver` (every `messaging.pollingInterval`),
   `messagingRetention` and `messagingSentHistoryRetention` (`1h`).
+- **Stopping**: a stopping instance starts no read, closes its watched channels at once and waits for the handlers
+  running in it. A provider that went silent does not hold it: a watched channel that is not closed and a read that
+  has not ended after 5 seconds are left (logged as a warning), their messages read again by the next start.
 - **Audit**: the webhook routes are not recorded in the audit log.
 - **Logger**: `messaging`.

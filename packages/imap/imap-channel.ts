@@ -34,6 +34,9 @@ const MAX_RECONNECT_DELAY = 60_000;
 /** How long a watched connection may stay silent, ImapFlow renewing its IDLE within it. */
 const IDLE_TIMEOUT = 5 * 60_000;
 
+/** How long a connection waits for the answer to its LOGOUT before it is closed anyway. */
+const LOGOUT_TIMEOUT = 2000;
+
 /** A message of a mailbox, as ImapFlow fetches it. */
 type Fetched = {
   uid: number;
@@ -329,7 +332,9 @@ export class ImapChannel extends MessageChannel {
     return async () => {
       stopped = true;
       clearTimeout(timer);
-      await client?.logout().catch(() => client?.close());
+      if (client) {
+        await this.end(client);
+      }
     };
   }
 
@@ -447,7 +452,32 @@ export class ImapChannel extends MessageChannel {
     } catch (e) {
       throw this.toError(e);
     } finally {
-      await client?.logout().catch(() => client?.close());
+      if (client) {
+        await this.end(client);
+      }
+    }
+  }
+
+  /**
+   * Signs a connection out and closes it. A server that went silent never answers the LOGOUT, a watched connection
+   * waiting for the end of its IDLE for minutes, so the connection is closed after a short wait whatever the answer.
+   *
+   * @internal
+   */
+  private async end(client: ImapFlow): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        client.logout(),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, LOGOUT_TIMEOUT);
+        })
+      ]);
+    } catch {
+      // Closed below
+    } finally {
+      clearTimeout(timer);
+      client.close();
     }
   }
 
