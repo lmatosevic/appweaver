@@ -1,3 +1,15 @@
+## [3.7.1](https://github.com/lmatosevic/appweaver/compare/v3.7.0...v3.7.1) (2026-12-26)
+
+### Bug Fixes
+
+* answer 404 on the webhook of a messaging channel taking none ([14abb71](https://github.com/lmatosevic/appweaver/commit/14abb7109563ddc365ddc8bcafc4de74613834c9))
+* hide the secrets of the options of a channel in weaver config print ([5b15d16](https://github.com/lmatosevic/appweaver/commit/5b15d16742affb1c0317e7c7ecaa04cc6a3ffe12))
+* keep a Twilio poll cursor of any length ([6eb12f2](https://github.com/lmatosevic/appweaver/commit/6eb12f27f420451b018f291b752a0a429123395f))
+* keep moved emails readable and read only the unseen backlog on IMAP ([27c179b](https://github.com/lmatosevic/appweaver/commit/27c179b455b1eb3beb86753aa5075601e325c94b))
+* read the options of a messaging channel from the config ([eb9ad6c](https://github.com/lmatosevic/appweaver/commit/eb9ad6ca1c0db25617e22a67c4af84500538c818))
+* stop the application although a mail server went silent ([03e5d7a](https://github.com/lmatosevic/appweaver/commit/03e5d7ab02a79644689c9163277f857fe6a1a6e7))
+* stop the application when its start fails ([f2bda6d](https://github.com/lmatosevic/appweaver/commit/f2bda6d4c70e9c5a658728a653272f84181f429d))
+
 ## [3.7.0](https://github.com/lmatosevic/appweaver/compare/v3.6.0...v3.7.0) (2026-12-26)
 
 ### Features
