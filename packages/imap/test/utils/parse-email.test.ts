@@ -175,6 +175,30 @@ describe('parse-email', () => {
       expect(empty.message.from).toEqual({ address: '' });
     });
 
+    test('keeps a header named like a property of every object as the sender wrote it', async () => {
+      const { message } = await parseEmail(
+        email([
+          'From: a@example.com',
+          'Constructor: evil',
+          'toString: one',
+          'toString: two',
+          '__proto__: polluted',
+          'hasOwnProperty: x',
+          '',
+          'Text'
+        ])
+      );
+
+      const headers = message.email!.headers!;
+      expect(headers.constructor).toBe('evil');
+      expect(headers.tostring).toBe('one\ntwo');
+      expect(Object.keys(headers)).not.toContain('__proto__');
+      expect(Object.getPrototypeOf(headers)).toBe(Object.prototype);
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+      // A header of the prototype is none of the email
+      expect(message.email!.autoSubmitted).toBe(false);
+    });
+
     test('takes the addresses of a group', async () => {
       const { message } = await parseEmail(
         email([

@@ -274,6 +274,48 @@ describe('MessagingInbox', () => {
       );
     });
 
+    test('stores the ID and the mailbox a moved message has at its provider', async () => {
+      use({
+        MESSAGING_CHANNELS: {
+          memory: { startFrom: 'beginning', afterReceive: 'move:Archive' }
+        }
+      });
+      const received: { id: string; mailbox?: string }[] = [];
+      listen({}, (message) => {
+        received.push({
+          id: message.providerMessageId,
+          mailbox: message.email?.mailbox
+        });
+      });
+      const first = app.mailbox.deliver({
+        subject: 'order 1',
+        email: { mailbox: 'INBOX' }
+      });
+      const second = app.mailbox.deliver({
+        subject: 'order 2',
+        email: { mailbox: 'INBOX' }
+      });
+      const third = app.mailbox.deliver({ subject: 'order 3' });
+      const driver = await app.service.driver('memory');
+      jest.spyOn(driver, 'acknowledge').mockResolvedValue({
+        [first.providerMessageId]: 'moved-1',
+        [third.providerMessageId]: 'moved-3'
+      });
+
+      await app.inbox.sync('memory');
+      await app.inbox.idle();
+
+      // The second one keeps its ID, as the provider told none
+      expect(received).toEqual([
+        { id: 'moved-1', mailbox: 'Archive' },
+        { id: second.providerMessageId, mailbox: 'INBOX' },
+        { id: 'moved-3', mailbox: undefined }
+      ]);
+      expect(
+        app.tables.InboundMessage.rows.map((row) => row.providerMessageId)
+      ).toEqual(['moved-1', second.providerMessageId, 'moved-3']);
+    });
+
     test('starts from the unseen messages of a channel configured so', async () => {
       use({ MESSAGING_CHANNELS: { memory: { startFrom: 'unseen' } } });
       listen();

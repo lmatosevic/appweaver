@@ -93,7 +93,9 @@ onMessage(
 );
 ```
 
-The ID of a message (`providerMessageId`) is `<uidValidity>:<uid>` of its mailbox. `parseEmail(source)` parses a raw
+The ID of a message (`providerMessageId`) is `<uidValidity>:<uid>` of its mailbox, and `<uidValidity>:<uid>:<mailbox>`
+once it was moved to another one (`afterReceive: move:<mailbox>`, which creates the mailbox when it does not exist), so
+its files are still read by that ID. `parseEmail(source)` parses a raw
 email the same way, for an email of another source.
 
 ## Documentation

@@ -47,11 +47,17 @@ export class FakeImapServer {
   uidValidity = 7n;
   uidNext: number | undefined = 1;
   messages: Stored[] = [];
+  /** The mailboxes of the account beside the INBOX */
+  mailboxes = new Set<string>();
+  /** Whether a move tells the UIDs it gave the emails (UIDPLUS) */
+  uidPlus = true;
   clients: ImapFlow[] = [];
   /** Fails the next connections with these errors, in order */
   connectErrors: Error[] = [];
   /** Fails the next call of a method of a client with an error, once */
   failures: Partial<Record<string, Error>> = {};
+  /** The methods whose next call the server refuses, answered with `false`, once */
+  refusals = new Set<string>();
 
   /** Puts an email into the INBOX and tells the clients that have it selected. */
   append(email: FakeEmail = {}): number {
@@ -77,7 +83,12 @@ export class FakeImapServer {
   }
 
   inbox(): Stored[] {
-    return this.messages.filter(({ mailbox }) => mailbox === 'INBOX');
+    return this.in('INBOX');
+  }
+
+  /** The emails of a mailbox. */
+  in(path: string): Stored[] {
+    return this.messages.filter(({ mailbox }) => mailbox === path);
   }
 
   /** The clients that are connected. */
@@ -93,6 +104,9 @@ export class FakeImapServer {
     }
   }
 }
+
+/** The `uidValidity` of every mailbox the emails are moved to. */
+export const MOVED_UID_VALIDITY = 9n;
 
 let server = new FakeImapServer();
 
@@ -146,9 +160,8 @@ export class ImapFlow extends EventEmitter {
       Math.floor(new Date(value as Date).getTime() / 86_400_000);
     const contains = (source: Buffer, value: unknown) =>
       source.toString().toLowerCase().includes(String(value).toLowerCase());
-    const head = server.inbox().at(-1)?.uid;
-    return server
-      .inbox()
+    const head = this.stored().at(-1)?.uid;
+    return this.stored()
       .filter(({ uid, flags, internalDate, source }) =>
         Object.entries(criteria).every(([key, value]) => {
           switch (key) {
@@ -157,9 +170,11 @@ export class ImapFlow extends EventEmitter {
             case 'seen':
               return flags.has('\\Seen') === value;
             case 'uid': {
-              const from = Number(String(value).split(':')[0]);
+              const [from, to] = String(value).split(':');
               // A range ending with `*` always holds the last email
-              return uid >= from || uid === head;
+              return to === '*'
+                ? uid >= Number(from) || uid === head
+                : uid >= Number(from) && uid <= Number(to);
             }
             case 'since':
               return day(internalDate) >= day(value);
@@ -173,35 +188,40 @@ export class ImapFlow extends EventEmitter {
       .map(({ uid }) => uid);
   }
 
-  async fetchAll(range: string, query: unknown, options?: unknown) {
-    this.record('fetchAll', range, query, options);
-    server.fail('fetchAll');
+  async *fetch(range: string, query: unknown, options?: unknown) {
+    this.record('fetch', range, query, options);
+    server.fail('fetch');
     const uids = range.split(',').map(Number);
-    return server
-      .inbox()
-      .filter(({ uid }) => uids.includes(uid))
-      .map(({ uid, source, flags, internalDate }) => ({
-        uid,
-        source,
-        flags,
-        internalDate
-      }));
+    for (const { uid, source, flags, internalDate } of this.stored()) {
+      if (uids.includes(uid)) {
+        yield { uid, source, flags, internalDate };
+      }
+    }
   }
 
   async messageFlagsAdd(range: string, flags: string[], options?: unknown) {
     this.record('messageFlagsAdd', range, flags, options);
+    if (this.refused('messageFlagsAdd')) {
+      return false;
+    }
     this.find(range).forEach((message) => message.flags.add(flags[0]));
     return true;
   }
 
   async messageFlagsRemove(range: string, flags: string[], options?: unknown) {
     this.record('messageFlagsRemove', range, flags, options);
+    if (this.refused('messageFlagsRemove')) {
+      return false;
+    }
     this.find(range).forEach((message) => message.flags.delete(flags[0]));
     return true;
   }
 
   async messageDelete(range: string, options?: unknown) {
     this.record('messageDelete', range, options);
+    if (this.refused('messageDelete')) {
+      return false;
+    }
     const deleted = this.find(range);
     server.messages = server.messages.filter(
       (message) => !deleted.includes(message)
@@ -212,10 +232,28 @@ export class ImapFlow extends EventEmitter {
   async messageMove(range: string, destination: string, options?: unknown) {
     this.record('messageMove', range, destination, options);
     server.fail('messageMove');
-    for (const message of this.find(range)) {
-      message.mailbox = destination;
+    if (!server.mailboxes.has(destination) || this.refused('messageMove')) {
+      return false;
     }
-    return true;
+    const uidMap = new Map<number, number>();
+    for (const message of this.find(range)) {
+      const uid = Math.max(0, ...server.in(destination).map((m) => m.uid)) + 1;
+      uidMap.set(message.uid, uid);
+      message.mailbox = destination;
+      message.uid = uid;
+    }
+    return {
+      path: (this.mailbox as { path: string }).path,
+      destination,
+      ...(server.uidPlus ? { uidValidity: MOVED_UID_VALIDITY, uidMap } : {})
+    };
+  }
+
+  async mailboxCreate(path: string) {
+    this.record('mailboxCreate', path);
+    server.fail('mailboxCreate');
+    server.mailboxes.add(path);
+    return { path, created: true };
   }
 
   async logout(): Promise<void> {
@@ -242,16 +280,33 @@ export class ImapFlow extends EventEmitter {
   }
 
   private select(path: string): void {
-    this.mailbox = {
-      path,
-      uidValidity: server.uidValidity,
-      uidNext: server.uidNext
-    };
+    this.mailbox =
+      path === 'INBOX'
+        ? { path, uidValidity: server.uidValidity, uidNext: server.uidNext }
+        : {
+            path,
+            uidValidity: MOVED_UID_VALIDITY,
+            uidNext: Math.max(0, ...server.in(path).map(({ uid }) => uid)) + 1
+          };
+  }
+
+  /** The emails of the selected mailbox. */
+  private stored(): Stored[] {
+    return server.in((this.mailbox as { path: string }).path);
   }
 
   private find(range: string): Stored[] {
     const uids = range.split(',').map(Number);
-    return server.inbox().filter(({ uid }) => uids.includes(uid));
+    return this.stored().filter(({ uid }) => uids.includes(uid));
+  }
+
+  /** Tells whether the server refuses a call, which ImapFlow answers with `false`, once. */
+  private refused(method: string): boolean {
+    if (!server.refusals.has(method)) {
+      return false;
+    }
+    server.refusals.delete(method);
+    return true;
   }
 
   private record(method: string, ...args: unknown[]): void {
