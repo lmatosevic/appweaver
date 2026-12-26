@@ -752,7 +752,9 @@
           "sentHistoryRetention": "30d",
           "sentHistoryMaxMessages": 0,
           "timeout": 30000,
-          "options": {}
+          "options": {
+            "tlsRejectUnauthorized": true
+          }
         },
         "workspace": {
           "driver": "imap",
