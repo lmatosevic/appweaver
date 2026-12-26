@@ -26,23 +26,41 @@ export function entryQueue() {
  *
  * @param {string[]} lines - The lines of text.
  * @param {Entry['source']} source - Where the lines come from.
+ * @param {string} [reference] - What the lines come from, i.e. an email. Each of its lines is then recorded once,
+ * however many times it is submitted, so a listener handed an email again adds nothing.
  * @return {Promise<Entry[]>} The entries, in the order of the lines.
  */
 export async function submitLines(
   lines: string[],
-  source: Entry['source']
+  source: Entry['source'],
+  reference?: string
 ): Promise<Entry[]> {
   const entries: Entry[] = [];
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const text = line.trim().slice(0, 2000);
     if (!text) {
       continue;
     }
-    entries.push(await db.entry.create({ data: { text, source } }));
+    if (!reference) {
+      entries.push(await db.entry.create({ data: { text, source } }));
+      continue;
+    }
+    const data = { text, source, reference: `${reference}#${index}` };
+    entries.push(
+      await db.entry.upsert({
+        where: { reference: data.reference },
+        create: data,
+        update: {}
+      })
+    );
   }
 
+  // An entry recorded before is queued again only while nothing has attempted it
+  const queued = entries.filter(
+    (entry) => entry.status === 'Pending' && entry.attempts === 0
+  );
   await entryQueue().sendBulkJobs(
-    entries.map((entry) => ({
+    queued.map((entry) => ({
       data: { entryId: entry.id },
       name: 'process',
       options: jobOptions()

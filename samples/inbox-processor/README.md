@@ -1,14 +1,14 @@
 # Inbox Processor
 
-> Appweaver sample - Inbox processor analysing text lines on a queue, fed by a file and an API
+> Appweaver sample - Inbox processor analysing text lines on a queue, fed by a file, an API and a mailbox
 
-A small processing pipeline: lines of text arrive by being appended to a file in the project root or posted to the
-API, each is recorded as an entry and put on a queue, and a worker analyses it (word count, normalized text, keyword
+A small processing pipeline: lines of text arrive by being appended to a file in the project root, posted to the
+API, or sent by email to a mailbox, each is recorded as an entry and put on a queue, and a worker analyses it (word count, normalized text, keyword
 tags, a checksum), stores the results and appends them to an outbox file. Rejected lines fail at once, other errors
 are retried, and an admin triggers a scan of the inbox file or a retry of a failed entry over the API.
 
-Created with `npm create @appweaver inbox-processor -- --add queue docker --port 5007`, the default `data` and `web`
-with `queue` and the `redis` it requires.
+Created with `npm create @appweaver inbox-processor -- --add queue messaging docker --port 5007`, the default `data`
+and `web` with `queue`, the `redis` it requires, and `messaging` with its IMAP driver.
 
 ## What it showcases
 
@@ -19,10 +19,14 @@ with `queue` and the `redis` it requires.
 | Permanent and transient failures: the attempts tracked on the entry, the same on any queue | [`modules/inbox/process-entry.ts`](src/modules/inbox/process-entry.ts) |
 | A file watcher started and stopped with the application, its position kept in `Memory`     | [`modules/inbox/inbox-watcher.ts`](src/modules/inbox/inbox-watcher.ts) |
 | Custom routes triggering the jobs: submit, scan, retry, and the counts by status           | [`modules/inbox/routes.ts`](src/modules/inbox/routes.ts)               |
+| A listener handed every email arriving in a mailbox (`onMessage`), by a job of the queue    | [`modules/inbox/mail-listener.ts`](src/modules/inbox/mail-listener.ts) |
+| An idempotent handler: the entries written by the reference of their email and line         | [`modules/inbox/entries.ts`](src/modules/inbox/entries.ts)             |
+| The mailbox read on demand and synced now (`MessagingService`), the memory mailbox of dev   | [`modules/inbox/mail-routes.ts`](src/modules/inbox/mail-routes.ts)     |
+| An IMAP channel in the config, a `memory` one in dev and in the tests                       | [`appweaver.json`](appweaver.json)                                     |
 | Public reads and admin-only writes of a resource written only by the pipeline              | [`resources/entry/routes.ts`](src/resources/entry/routes.ts)           |
 | Application error codes (`LINE_REJECTED`, `ENTRY_NOT_FAILED`) mapped to 422 and 409        | [`modules/inbox/errors.ts`](src/modules/inbox/errors.ts)               |
 | A JSON column of tags, and a Prisma `groupBy` for the counts                               | [`modules/inbox/entries.ts`](src/modules/inbox/entries.ts)             |
-| End-to-end tests waiting for the queue, over HTTP and through the file                     | [`test/e2e/inbox.test.ts`](test/e2e/inbox.test.ts)                     |
+| End-to-end tests waiting for the queue, over HTTP, through the file and the mailbox        | [`test/e2e/inbox.test.ts`](test/e2e/inbox.test.ts)                     |
 
 ## Getting started
 
@@ -70,11 +74,45 @@ curl -s -X POST localhost:5007/api/inbox/scan -H "authorization: Bearer $TOKEN"
 curl -s -X POST localhost:5007/api/entries/2/retry -H "authorization: Bearer $TOKEN" | jq '{status, attempts}'
 ```
 
+### Emails
+
+Every email arriving in the `mail` channel becomes entries too, its subject and each line of its text (the quoted
+lines of a reply, the automatic replies and the mailing lists left out). `@appweaver/messaging` stores the email and
+hands it to the listener by a job of its queue, again after a failure, so the entries are written by the reference of
+their email and line, never twice.
+
+In development the channel is a `memory` mailbox kept in the process, which an admin delivers an email to:
+
+```bash
+curl -s localhost:5007/api/inbox/mail/simulate -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"from":"jane@example.com","subject":"Urgent: the invoice is broken","text":"The payment failed twice.\nCan we have a call tomorrow?"}'
+curl -s localhost:5007/api/entries/query -H 'content-type: application/json' \
+  -d '{"filter":{"source":"Email"},"sort":"id"}' | jq '.items[] | {reference, status, tags, text}'
+# {"reference":"mail:memory-1#0","status":"Processed","tags":["bug","invoice","urgent"],"text":"Urgent: the invoice is broken"}
+# {"reference":"mail:memory-1#1","status":"Processed","tags":["invoice"],"text":"The payment failed twice."}
+# {"reference":"mail:memory-1#2","status":"Processed","tags":["meeting"],"text":"Can we have a call tomorrow?"}
+
+# The mailbox read on demand, and its new emails read now instead of at the next poll
+curl -s "localhost:5007/api/inbox/mail?subject=invoice" -H "authorization: Bearer $TOKEN" | jq .items
+curl -s -X POST localhost:5007/api/inbox/mail/sync -H "authorization: Bearer $TOKEN"
+```
+
+A real mailbox is read over IMAP (TLS on port 993, kept open with IDLE, so an email is handled as it arrives) once
+`.env` names it, the `simulate` route then gone. The channel starts at the emails arriving from now on, and marks the
+ones it submitted as seen (`afterReceive` in [`appweaver.json`](appweaver.json)):
+
+```bash
+MESSAGING_CHANNELS_MAIL_DRIVER=imap
+MESSAGING_CHANNELS_MAIL_HOST=imap.example.com
+MESSAGING_CHANNELS_MAIL_USERNAME=me@example.com
+MESSAGING_CHANNELS_MAIL_PASSWORD=...          # an app password, where the provider has them
+```
+
 ## Tests
 
 ```bash
-npm run test  # unit tests of the analysis
-npm run e2e   # the pipeline over HTTP and through the inbox file, with the in-memory queue
+npm run test  # unit tests of the analysis and of the lines of an email
+npm run e2e   # the pipeline over HTTP, through the inbox file and the memory mailbox, with the in-memory queue
 ```
 
 ## License

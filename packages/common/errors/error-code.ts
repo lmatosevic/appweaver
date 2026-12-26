@@ -264,7 +264,9 @@ export enum ErrorCode {
   MessagingChannelUnavailable = 'MESSAGING_CHANNEL_UNAVAILABLE',
   MessagingRequestFailed = 'MESSAGING_REQUEST_FAILED',
   MessagingWebhookInvalid = 'MESSAGING_WEBHOOK_INVALID',
-  MessagingMessageNotFound = 'MESSAGING_MESSAGE_NOT_FOUND'
+  MessagingMessageNotFound = 'MESSAGING_MESSAGE_NOT_FOUND',
+  MessagingMessageInvalid = 'MESSAGING_MESSAGE_INVALID',
+  MessagingSendFailed = 'MESSAGING_SEND_FAILED'
 }
 
 /** The error codes starting with the prefix of a module, i.e. `'RESOURCE'`. */

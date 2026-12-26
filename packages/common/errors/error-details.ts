@@ -301,6 +301,8 @@ export interface ErrorDetailsMap {
   [ErrorCode.MessagingRequestFailed]: MessagingChannelDetails;
   [ErrorCode.MessagingWebhookInvalid]: { channel: string; reason: string };
   [ErrorCode.MessagingMessageNotFound]: { id: string; channel?: string };
+  [ErrorCode.MessagingMessageInvalid]: { channel: string; reason: string };
+  [ErrorCode.MessagingSendFailed]: MessagingChannelDetails;
 
   [ErrorCode.TimeSeriesNotEnabled]: ModelDetails;
   [ErrorCode.TimeSeriesInvalidField]: ModelDetails & { field: string };

@@ -1,7 +1,7 @@
 {
   "name": "sample-inbox-processor",
   "version": "1.0.0",
-  "description": "Appweaver sample - Inbox processor analysing text lines on a queue, fed by a file and an API",
+  "description": "Appweaver sample - Inbox processor analysing text lines on a queue, fed by a file, an API and a mailbox",
   "author": "Luka Matosevic",
   "private": true,
   "license": "UNLICENSED",
@@ -26,6 +26,8 @@
     "@appweaver/common": "^3.6.0",
     "@appweaver/core": "^3.6.0",
     "@appweaver/data": "^3.6.0",
+    "@appweaver/imap": "^3.6.0",
+    "@appweaver/messaging": "^3.6.0",
     "@appweaver/redis": "^3.6.0",
     "@appweaver/sharp": "^3.6.0",
     "@appweaver/web": "^3.6.0",

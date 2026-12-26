@@ -26,7 +26,7 @@ export const MessageStartFrom = {
 
 /** A channel of the `messaging.channels` config: an account messages are received on, read by a driver. */
 export const messageChannelSchema = Type.Object({
-  /** The driver reading the account, i.e. `imap` or `twilio`. Default: the name of the channel. */
+  /** The driver of the account, i.e. `imap`, `twilio`, `email` or `sms`. Default: the name of the channel. */
   driver: Type.Optional(Type.String()),
   /** The host of the server of the account, i.e. `imap.example.com`. */
   host: Type.Optional(Type.String()),
@@ -45,7 +45,7 @@ export const messageChannelSchema = Type.Object({
    * Twilio. */
   webhookSecret: Type.Optional(Type.String({ secret: true })),
   /** The address of the account: the phone number receiving the messages of a Twilio channel, the others of the
-   * account ignored. */
+   * account ignored, and the sender of the messages the channel sends, i.e. `whatsapp:+14155238886`. */
   address: Type.Optional(Type.String()),
   /** The mailbox read. Default: `'INBOX'`. */
   mailbox: Type.Optional(Type.String()),
@@ -60,9 +60,19 @@ export const messageChannelSchema = Type.Object({
   /** What is done with a message at its provider once it is stored: `none`, `seen` (marked as seen), `delete`, or
    * `move:<mailbox>` (moved to another mailbox, i.e. `move:Processed`). Default: `'none'`. */
   afterReceive: Type.Optional(Type.String()),
+  /** Store the messages sent on the channel as `OutboundMessage` records, with what its provider answered or why it
+   * failed, a message overriding it with its `store`. Default: `false`. */
+  storeSent: Type.Optional(Type.Boolean()),
+  /** How long the stored sent messages of the channel are kept, milliseconds or a duration string, `0` to keep them.
+   * Default: `messaging.sentHistory.retention`. */
+  sentHistoryRetention: Type.Optional(Duration()),
+  /** The most stored sent messages of the channel kept, the oldest deleted first, `0` for any number. Default:
+   * `messaging.sentHistory.maxMessages`. */
+  sentHistoryMaxMessages: Type.Optional(Type.Integer({ minimum: 0 })),
   /** The timeout of a request, milliseconds or a duration string. Default: `messaging.timeout`. */
   timeout: Type.Optional(Duration()),
-  /** The options only the driver knows, i.e. `{ "tlsRejectUnauthorized": false }` of a test mail server. */
+  /** The options only the driver knows, i.e. `{ "tlsRejectUnauthorized": false }` of a test mail server, or the
+   * `messagingServiceSid` a Twilio channel sends from. */
   options: Type.Optional(Type.Record(Type.String(), Type.Unknown()))
 });
 
@@ -75,7 +85,8 @@ export const messagingConfig = defineConfig('messaging', {
    * of the polled ones. Off, the instance still handles the messages another one received, reads them on demand and
    * serves the webhooks. Default: `true`. */
   RECEIVE_ENABLED: Type.Boolean({ default: true }),
-  /** The jobs of the `messaging` queue a worker runs at once. Default: `4`. */
+  /** The jobs of the `messaging` queue (the listeners) and of the `messaging-send` queue (the sent messages) a
+   * worker runs at once, each. Default: `4`. */
   QUEUE_CONCURRENCY: Type.Integer({ default: 4, minimum: 1 }),
   /** How often the polled channels are read, the watched ones too in case a connection missed a message, and the
    * messages no handler finished are handed out again, milliseconds or a duration string. Default: `'1m'`. */
@@ -106,6 +117,21 @@ export const messagingInboxConfig = defineConfig('messaging.inbox', {
    * listener failed are kept. Default: `'30d'`. */
   RETENTION: Duration({ default: '30d' })
 });
+
+export const messagingSentHistoryConfig = defineConfig(
+  'messaging.sentHistory',
+  {
+    /** Give the `OutboundMessage` model its table, with the `@appweaver/data` module, for the channels storing their sent
+     * messages (`storeSent`). Off, the model gets no table and no sent message is stored. Default: `false`. */
+    ENABLED: Type.Boolean({ default: false }),
+    /** How long the stored sent messages are kept, milliseconds or a duration string, `0` to keep them, overridden by
+     * the `sentHistoryRetention` of a channel. Default: `'30d'`. */
+    RETENTION: Duration({ default: '30d' }),
+    /** The most stored sent messages kept of every channel, the oldest deleted first, `0` for any number, overridden
+     * by the `sentHistoryMaxMessages` of a channel. Default: `0`. */
+    MAX_MESSAGES: Type.Integer({ default: 0, minimum: 0 })
+  }
+);
 
 export const messagingWebhooksConfig = defineConfig('messaging.webhooks', {
   /** The public URL of the application the providers post to, which they sign their requests for, i.e.

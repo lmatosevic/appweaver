@@ -20,7 +20,9 @@ threads read page by page, and the workload of the teams over time. It runs on M
 | Internal notes hidden by read restrictions, and write restrictions per caller type         | [`resources/ticket-message/policy.ts`](src/resources/ticket-message/policy.ts)                                    |
 | Least-loaded automatic assignment on the ticket `create` event                             | [`features/assignment/auto-assign.ts`](src/features/assignment/auto-assign.ts)                                    |
 | SLA deadlines from a policy table, and a scheduled escalation job                          | [`features/sla/`](src/features/sla/escalation-job.ts)                                                             |
-| Service hooks moving the ticket status with every reply, and emailing the customer         | [`resources/ticket-message/service.ts`](src/resources/ticket-message/service.ts)                                  |
+| Service hooks moving the ticket status with every reply, and notifying the customer        | [`resources/ticket-message/service.ts`](src/resources/ticket-message/service.ts)                                  |
+| Emails and text messages (Twilio) sent through one interface, `MessagingService.sendBulk`  | [`features/notifications/ticket-notifications.ts`](src/features/notifications/ticket-notifications.ts)            |
+| The sent messages checked in the tests on the `memory` channels                            | [`test/e2e/notifications.test.ts`](test/e2e/notifications.test.ts)                                                |
 | Cursor pagination through long message threads                                             | [`test/e2e/conversation.test.ts`](test/e2e/conversation.test.ts)                                                  |
 | Message attachments (array files) and a computed `overdue` flag                            | message and ticket models                                                                                         |
 | OAuth2 sign-in limited to existing staff (`checkOAuth2User`)                               | [`resources/user/service.ts`](src/resources/user/service.ts)                                                      |
@@ -98,12 +100,36 @@ curl -s localhost:5004/auth/account/two-factor/totp/confirm -H "authorization: B
 
 [`.env.test`](.env.test) selects the JSON SMS sender over `.env`, so the tests never send a real SMS.
 
+### Notifications by email and SMS
+
+The notifications of a ticket go out through `MessagingService` of `@appweaver/messaging`, an email and a text
+message alike: its built-in `email` channel sends through the mailer and its `sms` channel through the SMS sender, the
+same Twilio account as the 2FA codes, both by a job of the `messaging-send` queue.
+
+| When                                    | Email                 | Text message                                         |
+|-----------------------------------------|-----------------------|------------------------------------------------------|
+| A ticket is opened                      | The customer          | The customer, when they left a `phone`               |
+| An agent replies (not an internal note) | The customer          | The customer, when they left a `phone`               |
+| A ticket is escalated                   | The team of the ticket | The assignee, when their phone is verified           |
+
+Both channels store what they send (`messaging.sentHistory.enabled` and the `storeSent` of each in
+[`appweaver.json`](appweaver.json)): an `OutboundMessage` record per
+email and text message, with its recipient, its content and whether the provider took it (`sent`, `failed`, or
+`retrying` between two attempts). The records are kept for 180 days and up to 10 000 per channel
+(`messaging.sentHistory`), the text messages for 30 days (`sentHistoryRetention` of the `sms` channel); the 2FA codes
+go through `SmsService` and are never stored.
+
+The module only sends here, so its inbox tables are left out (`messaging.inbox.enabled: false` in
+[`appweaver.json`](appweaver.json)). In development the JSON mailer and the JSON SMS sender write both to the log; in
+the tests the two channels are `memory` ones, and a test reads what was sent with `memoryMailbox('sms').sent()`.
+
 ## Try it out
 
 ```bash
-# Anyone opens a ticket through the support form, and gets the reference back
+# Anyone opens a ticket through the support form, and gets the reference back. With a phone number the customer
+# is also texted about the ticket and its replies (written to the log by the JSON SMS sender in development)
 curl -s localhost:5004/api/support/tickets -H 'content-type: application/json' -d '{
-  "name": "Zoran", "email": "zoran@example.com",
+  "name": "Zoran", "email": "zoran@example.com", "phone": "+15005550006",
   "subject": "Order not arrived", "description": "My order from last week has not arrived yet."
 }'
 

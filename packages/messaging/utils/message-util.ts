@@ -1,7 +1,17 @@
-import { InboundMessage, MessageAcknowledgement } from '@appweaver/common';
+import {
+  InboundMessage,
+  isAppweaverError,
+  MessageAcknowledgement,
+  OutboundMessage
+} from '@appweaver/common';
 import { messagingConfig, messagingInboxConfig } from '../config';
 import type { MessageListener } from '../service/message-handlers';
-import { InboundMessageRecord, ReceivedMessage } from '../types';
+import {
+  InboundMessageRecord,
+  MessagingChannel,
+  ReceivedMessage,
+  OutboundMessageRecord
+} from '../types';
 
 /**
  * Returns how the handler of a listener runs: its `delivery`, otherwise `messaging.inbox.delivery`, `auto` being the queue
@@ -79,6 +89,53 @@ export function toRecord(
     receivedAt: message.receivedAt,
     status: 'received' as const
   });
+}
+
+/**
+ * The record a sent message is stored as, without the outcome of its attempt: its bodies cut to
+ * `messaging.storedBodyMaxLength`, its files without their content.
+ */
+export function toOutboundRecord(
+  channel: Pick<MessagingChannel, 'name' | 'address'>,
+  message: OutboundMessage
+): Partial<OutboundMessageRecord> {
+  return clean({
+    channel: channel.name,
+    toAddress: message.to.slice(0, 512),
+    fromAddress: (message.from ?? channel.address)?.slice(0, 512),
+    subject: message.subject?.slice(0, 1000),
+    bodyText: cut(message.text),
+    bodyHtml: cut(message.html),
+    media: message.media?.map(({ content, ...file }) => ({
+      ...file,
+      ...(content === undefined
+        ? {}
+        : {
+            size: Buffer.isBuffer(content)
+              ? content.length
+              : Buffer.byteLength(content, 'base64')
+          })
+    })),
+    providerOptions: message.providerOptions
+  });
+}
+
+/**
+ * Returns the code the provider of a mailer or an SMS sender answered with, as their error carries it in its details,
+ * otherwise the code of the error itself.
+ *
+ * @param {unknown} error - The error of the sender.
+ * @return {string | number | undefined} The code, `undefined` for an error that is not of the framework.
+ */
+export function providerCodeOf(error: unknown): string | number | undefined {
+  if (!isAppweaverError(error)) {
+    return undefined;
+  }
+  const { providerCode, status } = (error.details ?? {}) as {
+    providerCode?: string | number;
+    status?: number;
+  };
+  return providerCode ?? status ?? error.code;
 }
 
 /**

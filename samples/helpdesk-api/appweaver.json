@@ -29,6 +29,25 @@
     "sms": {
       "provider": "twilio"
     },
+    "messaging": {
+      "channels": {
+        "email": {
+          "storeSent": true
+        },
+        "sms": {
+          "storeSent": true,
+          "sentHistoryRetention": "30d"
+        }
+      },
+      "inbox": {
+        "enabled": false
+      },
+      "sentHistory": {
+        "enabled": true,
+        "retention": "180d",
+        "maxMessages": 10000
+      }
+    },
     "security": {
       "apiKey": {
         "enabled": true
@@ -83,6 +102,16 @@
       },
       "sms": {
         "provider": "json"
+      },
+      "messaging": {
+        "channels": {
+          "email": {
+            "driver": "memory"
+          },
+          "sms": {
+            "driver": "memory"
+          }
+        }
       },
       "scheduler": {
         "autoStartJob": false

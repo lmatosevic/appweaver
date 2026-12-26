@@ -103,6 +103,28 @@ export async function twilioStatus(): Promise<HealthCheckResult> {
   }
 }
 
+/** The options by the names of the SDK, which are the ones of the API with a lowercase first letter. */
+export function sdkOptions(
+  options: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(options).map(([key, value]) => [
+      key.charAt(0).toLowerCase() + key.slice(1),
+      value
+    ])
+  );
+}
+
+/** Masks the recipient number in an error message of Twilio, which is logged, i.e. `+385*******67`. */
+export function maskNumber(message: string, number: string): string {
+  return number.length > 6
+    ? message.replaceAll(
+        number,
+        `${number.slice(0, 4)}${'*'.repeat(number.length - 6)}${number.slice(-2)}`
+      )
+    : message;
+}
+
 /** Sends a request of the SDK with `fetch`, answering it as its own HTTP client does. */
 async function sendRequest(
   request: SdkRequest

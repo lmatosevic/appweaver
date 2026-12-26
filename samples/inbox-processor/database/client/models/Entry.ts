@@ -44,6 +44,7 @@ export type EntryMinAggregateOutputType = {
   id: number | null
   text: string | null
   source: $Enums.EntrySource | null
+  reference: string | null
   status: $Enums.EntryStatus | null
   attempts: number | null
   words: number | null
@@ -60,6 +61,7 @@ export type EntryMaxAggregateOutputType = {
   id: number | null
   text: string | null
   source: $Enums.EntrySource | null
+  reference: string | null
   status: $Enums.EntryStatus | null
   attempts: number | null
   words: number | null
@@ -76,6 +78,7 @@ export type EntryCountAggregateOutputType = {
   id: number
   text: number
   source: number
+  reference: number
   status: number
   attempts: number
   words: number
@@ -109,6 +112,7 @@ export type EntryMinAggregateInputType = {
   id?: true
   text?: true
   source?: true
+  reference?: true
   status?: true
   attempts?: true
   words?: true
@@ -125,6 +129,7 @@ export type EntryMaxAggregateInputType = {
   id?: true
   text?: true
   source?: true
+  reference?: true
   status?: true
   attempts?: true
   words?: true
@@ -141,6 +146,7 @@ export type EntryCountAggregateInputType = {
   id?: true
   text?: true
   source?: true
+  reference?: true
   status?: true
   attempts?: true
   words?: true
@@ -245,6 +251,7 @@ export type EntryGroupByOutputType = {
   id: number
   text: string
   source: $Enums.EntrySource
+  reference: string | null
   status: $Enums.EntryStatus
   attempts: number
   words: number | null
@@ -285,6 +292,7 @@ export type EntryWhereInput = {
   id?: Prisma.IntFilter<"Entry"> | number
   text?: Prisma.StringFilter<"Entry"> | string
   source?: Prisma.EnumEntrySourceFilter<"Entry"> | $Enums.EntrySource
+  reference?: Prisma.StringNullableFilter<"Entry"> | string | null
   status?: Prisma.EnumEntryStatusFilter<"Entry"> | $Enums.EntryStatus
   attempts?: Prisma.IntFilter<"Entry"> | number
   words?: Prisma.IntNullableFilter<"Entry"> | number | null
@@ -303,6 +311,7 @@ export type EntryOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   text?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  reference?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   words?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -319,6 +328,7 @@ export type EntryOrderByWithRelationInput = {
 
 export type EntryWhereUniqueInput = Prisma.AtLeast<{
   id?: number
+  reference?: string
   AND?: Prisma.EntryWhereInput | Prisma.EntryWhereInput[]
   OR?: Prisma.EntryWhereInput[]
   NOT?: Prisma.EntryWhereInput | Prisma.EntryWhereInput[]
@@ -336,12 +346,13 @@ export type EntryWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"Entry"> | Date | string
   createdById?: Prisma.IntNullableFilter<"Entry"> | number | null
   createdBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
-}, "id">
+}, "id" | "reference">
 
 export type EntryOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   text?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  reference?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   words?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -367,6 +378,7 @@ export type EntryScalarWhereWithAggregatesInput = {
   id?: Prisma.IntWithAggregatesFilter<"Entry"> | number
   text?: Prisma.StringWithAggregatesFilter<"Entry"> | string
   source?: Prisma.EnumEntrySourceWithAggregatesFilter<"Entry"> | $Enums.EntrySource
+  reference?: Prisma.StringNullableWithAggregatesFilter<"Entry"> | string | null
   status?: Prisma.EnumEntryStatusWithAggregatesFilter<"Entry"> | $Enums.EntryStatus
   attempts?: Prisma.IntWithAggregatesFilter<"Entry"> | number
   words?: Prisma.IntNullableWithAggregatesFilter<"Entry"> | number | null
@@ -383,6 +395,7 @@ export type EntryScalarWhereWithAggregatesInput = {
 export type EntryCreateInput = {
   text: string
   source: $Enums.EntrySource
+  reference?: string | null
   status?: $Enums.EntryStatus
   attempts?: number
   words?: number | null
@@ -400,6 +413,7 @@ export type EntryUncheckedCreateInput = {
   id?: number
   text: string
   source: $Enums.EntrySource
+  reference?: string | null
   status?: $Enums.EntryStatus
   attempts?: number
   words?: number | null
@@ -416,6 +430,7 @@ export type EntryUncheckedCreateInput = {
 export type EntryUpdateInput = {
   text?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumEntrySourceFieldUpdateOperationsInput | $Enums.EntrySource
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumEntryStatusFieldUpdateOperationsInput | $Enums.EntryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   words?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -433,6 +448,7 @@ export type EntryUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   text?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumEntrySourceFieldUpdateOperationsInput | $Enums.EntrySource
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumEntryStatusFieldUpdateOperationsInput | $Enums.EntryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   words?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -450,6 +466,7 @@ export type EntryCreateManyInput = {
   id?: number
   text: string
   source: $Enums.EntrySource
+  reference?: string | null
   status?: $Enums.EntryStatus
   attempts?: number
   words?: number | null
@@ -466,6 +483,7 @@ export type EntryCreateManyInput = {
 export type EntryUpdateManyMutationInput = {
   text?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumEntrySourceFieldUpdateOperationsInput | $Enums.EntrySource
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumEntryStatusFieldUpdateOperationsInput | $Enums.EntryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   words?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -482,6 +500,7 @@ export type EntryUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   text?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumEntrySourceFieldUpdateOperationsInput | $Enums.EntrySource
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumEntryStatusFieldUpdateOperationsInput | $Enums.EntryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   words?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -499,6 +518,7 @@ export type EntryCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   text?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  reference?: Prisma.SortOrder
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   words?: Prisma.SortOrder
@@ -523,6 +543,7 @@ export type EntryMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   text?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  reference?: Prisma.SortOrder
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   words?: Prisma.SortOrder
@@ -539,6 +560,7 @@ export type EntryMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   text?: Prisma.SortOrder
   source?: Prisma.SortOrder
+  reference?: Prisma.SortOrder
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   words?: Prisma.SortOrder
@@ -576,6 +598,10 @@ export type EnumEntrySourceFieldUpdateOperationsInput = {
   set?: $Enums.EntrySource
 }
 
+export type NullableStringFieldUpdateOperationsInput = {
+  set?: string | null
+}
+
 export type EnumEntryStatusFieldUpdateOperationsInput = {
   set?: $Enums.EntryStatus
 }
@@ -594,10 +620,6 @@ export type NullableIntFieldUpdateOperationsInput = {
   decrement?: number
   multiply?: number
   divide?: number
-}
-
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
 }
 
 export type NullableDateTimeFieldUpdateOperationsInput = {
@@ -653,6 +675,7 @@ export type EntryUncheckedUpdateManyWithoutCreatedByNestedInput = {
 export type EntryCreateWithoutCreatedByInput = {
   text: string
   source: $Enums.EntrySource
+  reference?: string | null
   status?: $Enums.EntryStatus
   attempts?: number
   words?: number | null
@@ -669,6 +692,7 @@ export type EntryUncheckedCreateWithoutCreatedByInput = {
   id?: number
   text: string
   source: $Enums.EntrySource
+  reference?: string | null
   status?: $Enums.EntryStatus
   attempts?: number
   words?: number | null
@@ -713,6 +737,7 @@ export type EntryScalarWhereInput = {
   id?: Prisma.IntFilter<"Entry"> | number
   text?: Prisma.StringFilter<"Entry"> | string
   source?: Prisma.EnumEntrySourceFilter<"Entry"> | $Enums.EntrySource
+  reference?: Prisma.StringNullableFilter<"Entry"> | string | null
   status?: Prisma.EnumEntryStatusFilter<"Entry"> | $Enums.EntryStatus
   attempts?: Prisma.IntFilter<"Entry"> | number
   words?: Prisma.IntNullableFilter<"Entry"> | number | null
@@ -730,6 +755,7 @@ export type EntryCreateManyCreatedByInput = {
   id?: number
   text: string
   source: $Enums.EntrySource
+  reference?: string | null
   status?: $Enums.EntryStatus
   attempts?: number
   words?: number | null
@@ -745,6 +771,7 @@ export type EntryCreateManyCreatedByInput = {
 export type EntryUpdateWithoutCreatedByInput = {
   text?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumEntrySourceFieldUpdateOperationsInput | $Enums.EntrySource
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumEntryStatusFieldUpdateOperationsInput | $Enums.EntryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   words?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -761,6 +788,7 @@ export type EntryUncheckedUpdateWithoutCreatedByInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   text?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumEntrySourceFieldUpdateOperationsInput | $Enums.EntrySource
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumEntryStatusFieldUpdateOperationsInput | $Enums.EntryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   words?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -777,6 +805,7 @@ export type EntryUncheckedUpdateManyWithoutCreatedByInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   text?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumEntrySourceFieldUpdateOperationsInput | $Enums.EntrySource
+  reference?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumEntryStatusFieldUpdateOperationsInput | $Enums.EntryStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   words?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -795,6 +824,7 @@ export type EntrySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   id?: boolean
   text?: boolean
   source?: boolean
+  reference?: boolean
   status?: boolean
   attempts?: boolean
   words?: boolean
@@ -813,6 +843,7 @@ export type EntrySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   id?: boolean
   text?: boolean
   source?: boolean
+  reference?: boolean
   status?: boolean
   attempts?: boolean
   words?: boolean
@@ -831,6 +862,7 @@ export type EntrySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   id?: boolean
   text?: boolean
   source?: boolean
+  reference?: boolean
   status?: boolean
   attempts?: boolean
   words?: boolean
@@ -849,6 +881,7 @@ export type EntrySelectScalar = {
   id?: boolean
   text?: boolean
   source?: boolean
+  reference?: boolean
   status?: boolean
   attempts?: boolean
   words?: boolean
@@ -862,7 +895,7 @@ export type EntrySelectScalar = {
   createdById?: boolean
 }
 
-export type EntryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "text" | "source" | "status" | "attempts" | "words" | "checksum" | "normalized" | "tags" | "error" | "processedAt" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["entry"]>
+export type EntryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "text" | "source" | "reference" | "status" | "attempts" | "words" | "checksum" | "normalized" | "tags" | "error" | "processedAt" | "updatedAt" | "createdAt" | "createdById", ExtArgs["result"]["entry"]>
 export type EntryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   createdBy?: boolean | Prisma.Entry$createdByArgs<ExtArgs>
 }
@@ -882,6 +915,7 @@ export type $EntryPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     id: number
     text: string
     source: $Enums.EntrySource
+    reference: string | null
     status: $Enums.EntryStatus
     attempts: number
     words: number | null
@@ -1323,6 +1357,7 @@ export interface EntryFieldRefs {
   readonly id: Prisma.FieldRef<"Entry", 'Int'>
   readonly text: Prisma.FieldRef<"Entry", 'String'>
   readonly source: Prisma.FieldRef<"Entry", 'EntrySource'>
+  readonly reference: Prisma.FieldRef<"Entry", 'String'>
   readonly status: Prisma.FieldRef<"Entry", 'EntryStatus'>
   readonly attempts: Prisma.FieldRef<"Entry", 'Int'>
   readonly words: Prisma.FieldRef<"Entry", 'Int'>

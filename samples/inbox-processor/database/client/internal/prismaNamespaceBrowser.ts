@@ -57,7 +57,10 @@ export const ModelName = {
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
-  File: 'File'
+  File: 'File',
+  InboundMessage: 'InboundMessage',
+  InboundMessageDelivery: 'InboundMessageDelivery',
+  MessageCursor: 'MessageCursor'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -77,6 +80,7 @@ export const EntryScalarFieldEnum = {
   id: 'id',
   text: 'text',
   source: 'source',
+  reference: 'reference',
   status: 'status',
   attempts: 'attempts',
   words: 'words',
@@ -190,6 +194,59 @@ export const FileScalarFieldEnum = {
 } as const
 
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
+
+
+export const InboundMessageScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  kind: 'kind',
+  providerMessageId: 'providerMessageId',
+  threadId: 'threadId',
+  fromAddress: 'fromAddress',
+  fromName: 'fromName',
+  recipients: 'recipients',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml',
+  attachments: 'attachments',
+  details: 'details',
+  providerData: 'providerData',
+  receivedAt: 'receivedAt',
+  status: 'status',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type InboundMessageScalarFieldEnum = (typeof InboundMessageScalarFieldEnum)[keyof typeof InboundMessageScalarFieldEnum]
+
+
+export const InboundMessageDeliveryScalarFieldEnum = {
+  id: 'id',
+  messageId: 'messageId',
+  channel: 'channel',
+  listener: 'listener',
+  status: 'status',
+  attempts: 'attempts',
+  lastError: 'lastError',
+  leasedUntil: 'leasedUntil',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type InboundMessageDeliveryScalarFieldEnum = (typeof InboundMessageDeliveryScalarFieldEnum)[keyof typeof InboundMessageDeliveryScalarFieldEnum]
+
+
+export const MessageCursorScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  cursor: 'cursor',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type MessageCursorScalarFieldEnum = (typeof MessageCursorScalarFieldEnum)[keyof typeof MessageCursorScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -6,6 +6,7 @@ import * as sections from '../config';
 import {
   messagingConfig,
   messagingInboxConfig,
+  messagingSentHistoryConfig,
   messagingWebhooksConfig
 } from '../config';
 import * as api from '../index';
@@ -32,6 +33,7 @@ describe('module', () => {
     expect(manifest.config).toEqual([
       messagingConfig,
       messagingInboxConfig,
+      messagingSentHistoryConfig,
       messagingWebhooksConfig
     ]);
     expect(new Set(manifest.config)).toEqual(new Set(all));
@@ -74,10 +76,15 @@ describe('module', () => {
       maintenanceJobs()
         .map((job) => job.name)
         .sort()
-    ).toEqual(['messagingPoll', 'messagingRedeliver', 'messagingRetention']);
+    ).toEqual([
+      'messagingPoll',
+      'messagingRedeliver',
+      'messagingRetention',
+      'messagingSentHistoryRetention'
+    ]);
   });
 
-  test('loads the models of the inbox, unless it is off', async () => {
+  test('loads the models of the inbox unless it is off, and the one of the sent messages when it is on', async () => {
     const resources = async () =>
       Object.keys((await manifest.resources!()) as object).sort();
 
@@ -95,6 +102,13 @@ describe('module', () => {
 
     configOverrides.MESSAGING_INBOX_ENABLED = false;
     expect(await resources()).toEqual([]);
+
+    configOverrides.MESSAGING_SENT_HISTORY_ENABLED = true;
+    expect(await resources()).toEqual([
+      'outboundMessage',
+      'outboundMessagePolicy',
+      'outboundMessageService'
+    ]);
   });
 
   test('registers the webhooks at the root of the server', async () => {
@@ -113,13 +127,16 @@ describe('module', () => {
   test('exports its API from the entry point of the package', () => {
     expect(Object.keys(api).sort()).toEqual([
       'ChannelRegistry',
+      'EMAIL_CHANNEL',
       'MEMORY_CHANNEL',
+      'MESSAGING_SEND_QUEUE',
       'MemoryMailbox',
       'MemoryMessageChannel',
       'MessageDeliveryMode',
       'MessageReceiveMode',
       'MessageStartFrom',
       'MessagingService',
+      'SMS_CHANNEL',
       'channelRegistry',
       'matchesFilter',
       'memoryMailbox',
@@ -127,6 +144,7 @@ describe('module', () => {
       'messageChannelToken',
       'messagingConfig',
       'messagingInboxConfig',
+      'messagingSentHistoryConfig',
       'messagingWebhooksConfig',
       'onMessage',
       'registerMessageChannel',

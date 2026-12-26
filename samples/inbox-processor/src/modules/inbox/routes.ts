@@ -5,6 +5,8 @@ import { errorResponses, registerRoute } from '@appweaver/web';
 import { countEntries, retryEntry, submitLines } from './entries';
 import { InboxErrors } from './errors';
 import { InboxWatcher } from './inbox-watcher';
+// The routes of the mailbox
+import './mail-routes';
 
 const count = Type.Integer({ minimum: 0 });
 

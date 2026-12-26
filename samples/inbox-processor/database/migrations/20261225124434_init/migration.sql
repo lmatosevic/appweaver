@@ -3,6 +3,7 @@ CREATE TABLE "Entry" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "text" TEXT NOT NULL,
     "source" TEXT NOT NULL,
+    "reference" TEXT,
     "status" TEXT NOT NULL DEFAULT 'Pending',
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "words" INTEGER,
@@ -111,6 +112,53 @@ CREATE TABLE "File" (
 );
 
 -- CreateTable
+CREATE TABLE "InboundMessage" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "channel" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "providerMessageId" TEXT NOT NULL,
+    "threadId" TEXT,
+    "fromAddress" TEXT NOT NULL,
+    "fromName" TEXT,
+    "recipients" JSONB,
+    "subject" TEXT,
+    "bodyText" TEXT,
+    "bodyHtml" TEXT,
+    "attachments" JSONB,
+    "details" JSONB,
+    "providerData" JSONB,
+    "receivedAt" DATETIME NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'received',
+    "processedAt" DATETIME,
+    "updatedAt" DATETIME NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateTable
+CREATE TABLE "InboundMessageDelivery" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "messageId" TEXT NOT NULL,
+    "channel" TEXT NOT NULL,
+    "listener" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'pending',
+    "attempts" INTEGER NOT NULL DEFAULT 0,
+    "lastError" TEXT,
+    "leasedUntil" DATETIME,
+    "processedAt" DATETIME,
+    "updatedAt" DATETIME NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateTable
+CREATE TABLE "MessageCursor" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "channel" TEXT NOT NULL,
+    "cursor" TEXT NOT NULL DEFAULT '',
+    "updatedAt" DATETIME NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateTable
 CREATE TABLE "_UserRolesRole" (
     "A" INTEGER NOT NULL,
     "B" INTEGER NOT NULL,
@@ -125,6 +173,9 @@ CREATE TABLE "_RolePermissionsPermission" (
     CONSTRAINT "_RolePermissionsPermission_A_fkey" FOREIGN KEY ("A") REFERENCES "Permission" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "_RolePermissionsPermission_B_fkey" FOREIGN KEY ("B") REFERENCES "Role" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Entry_reference_key" ON "Entry"("reference");
 
 -- CreateIndex
 CREATE INDEX "Entry_status_idx" ON "Entry"("status");
@@ -179,6 +230,24 @@ CREATE INDEX "File_createdById_idx" ON "File"("createdById");
 
 -- CreateIndex
 CREATE INDEX "File_deletedById_idx" ON "File"("deletedById");
+
+-- CreateIndex
+CREATE INDEX "InboundMessage_status_processedAt_idx" ON "InboundMessage"("status", "processedAt");
+
+-- CreateIndex
+CREATE INDEX "InboundMessage_channel_receivedAt_idx" ON "InboundMessage"("channel", "receivedAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "InboundMessage_channel_providerMessageId_key" ON "InboundMessage"("channel", "providerMessageId");
+
+-- CreateIndex
+CREATE INDEX "InboundMessageDelivery_status_updatedAt_idx" ON "InboundMessageDelivery"("status", "updatedAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "InboundMessageDelivery_messageId_listener_key" ON "InboundMessageDelivery"("messageId", "listener");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "MessageCursor_channel_key" ON "MessageCursor"("channel");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "_UserRolesRole_AB_unique" ON "_UserRolesRole"("A", "B");

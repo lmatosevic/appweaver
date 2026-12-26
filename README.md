@@ -327,7 +327,7 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/stripe`        | The `stripe` payment gateway of `@appweaver/payments`, on the Stripe SDK |
 | `@appweaver/blockchain`    | Blockchain transfers, smart contracts, events, signing, wallet sign-in   |
 | `@appweaver/ethereum`      | The `ethereum` driver of `@appweaver/blockchain` for EVM chains, on viem |
-| `@appweaver/messaging`     | Received emails and messages: read on demand, handed to listeners        |
+| `@appweaver/messaging`     | Received emails and messages, and sending on any channel through the queue |
 | `@appweaver/imap`          | The `imap` channel of `@appweaver/messaging`, on ImapFlow                |
 | `@appweaver/opentelemetry` | The OpenTelemetry SDK exporting the traces, metrics and logs over OTLP   |
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |

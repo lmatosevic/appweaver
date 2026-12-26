@@ -24,7 +24,8 @@ testMessageChannelContract(
   },
   {
     deliver: (driver, message) =>
-      memoryMailbox(driver.config.name).deliver(message)
+      memoryMailbox(driver.config.name).deliver(message),
+    outbound: { to: 'recipient@example.com', text: 'Hi' }
   }
 );
 
@@ -281,6 +282,60 @@ describe('memory-channel', () => {
             request('{}', { 'x-messaging-secret': 'hook-secret' })
           )
         ).resolves.toMatchObject({ messages: [expect.any(Object)] });
+      });
+    });
+
+    describe('send', () => {
+      test('keeps the sent messages in its mailbox', async () => {
+        channel = new MemoryMessageChannel(
+          config({ address: 'support@example.com' })
+        );
+
+        await expect(
+          channel.send({ to: 'ana@example.com', subject: 'Hello', text: 'Hi' })
+        ).resolves.toEqual({
+          providerMessageId: 'memory-sent-1',
+          status: 'sent'
+        });
+        await channel.send({
+          to: '+385911234567',
+          from: '+15005550006',
+          text: 'Second'
+        });
+
+        expect(mailbox.sent()).toEqual([
+          {
+            to: 'ana@example.com',
+            from: 'support@example.com',
+            subject: 'Hello',
+            text: 'Hi',
+            providerMessageId: 'memory-sent-1',
+            sentAt: expect.any(Date)
+          },
+          {
+            to: '+385911234567',
+            from: '+15005550006',
+            text: 'Second',
+            providerMessageId: 'memory-sent-2',
+            sentAt: expect.any(Date)
+          }
+        ]);
+
+        mailbox.reset();
+
+        expect(mailbox.sent()).toEqual([]);
+      });
+
+      test('fails with the failure of its mailbox, once', async () => {
+        mailbox.failure = new Error('Provider down');
+
+        await expect(channel.send({ to: 'a', text: 'Hi' })).rejects.toThrow(
+          'Provider down'
+        );
+        await expect(channel.send({ to: 'a', text: 'Hi' })).resolves.toEqual({
+          providerMessageId: 'memory-sent-1',
+          status: 'sent'
+        });
       });
     });
   });

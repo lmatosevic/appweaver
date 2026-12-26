@@ -97,6 +97,7 @@ export type Customer = {
   id: number;
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip: boolean;
   tickets?: Array<TicketSingle>;
@@ -109,6 +110,7 @@ export type CustomerSingle = {
   id: number;
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip: boolean;
   updatedAt: Date;
@@ -121,6 +123,7 @@ export type CustomerMultiple = {
   id: number;
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip: boolean;
   updatedAt: Date;
@@ -132,6 +135,7 @@ export type CustomerMultiple = {
 export type CustomerCreate = {
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -139,6 +143,7 @@ export type CustomerCreate = {
 export type CustomerUpdate = {
   email?: string;
   name?: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -146,6 +151,7 @@ export type CustomerUpdate = {
 export type CustomerReplace = {
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -153,6 +159,7 @@ export type CustomerReplace = {
 export type CustomerRelationCreate = {
   email: string;
   name: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -161,6 +168,7 @@ export type CustomerRelationUpdate = {
   id: number;
   email?: string;
   name?: string;
+  phone?: string | null;
   company?: string | null;
   vip?: boolean;
 };
@@ -1534,6 +1542,175 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
+export type OutboundMessage = {
+  id: string;
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'retrying' | 'sent' | 'failed';
+  attempts: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type OutboundMessageSingle = {
+  id: string;
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'retrying' | 'sent' | 'failed';
+  attempts: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type OutboundMessageMultiple = {
+  id: string;
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'retrying' | 'sent' | 'failed';
+  attempts: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type OutboundMessageCreate = {
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'retrying' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type OutboundMessageUpdate = {
+  channel?: string;
+  toAddress?: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status?: 'retrying' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type OutboundMessageReplace = {
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'retrying' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type OutboundMessageRelationCreate = {
+  channel: string;
+  toAddress: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status: 'retrying' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type OutboundMessageRelationUpdate = {
+  id: string;
+  channel?: string;
+  toAddress?: string;
+  fromAddress?: string | null;
+  subject?: string | null;
+  bodyText?: string | null;
+  bodyHtml?: string | null;
+  media?: any | null;
+  providerOptions?: any | null;
+  status?: 'retrying' | 'sent' | 'failed';
+  attempts?: number;
+  providerMessageId?: string | null;
+  providerStatus?: string | null;
+  providerData?: any | null;
+  lastError?: string | null;
+  sentAt?: Date | null;
+};
+
+export type OutboundMessageQuery = QueryFilter<OutboundMessage>;
+
+export type OutboundMessageSort = QuerySort<OutboundMessageMultiple>;
+
+export type OutboundMessageAggregate = AggregateSelect<OutboundMessage>;
+
+export type OutboundMessageResourceService = IResourceService<
+  OutboundMessage,
+  OutboundMessageMultiple,
+  OutboundMessageCreate,
+  OutboundMessageUpdate,
+  OutboundMessageQuery,
+  OutboundMessageReplace
+>;
+
 declare module '@appweaver/common' {
   interface ResourceRegistry {
     CannedResponse: {
@@ -1730,6 +1907,17 @@ declare module '@appweaver/common' {
       replace: FileReplace;
       query: FileQuery;
       service: FileResourceService;
+      relations: never;
+    };
+    OutboundMessage: {
+      model: OutboundMessage;
+      single: OutboundMessageSingle;
+      multiple: OutboundMessageMultiple;
+      create: OutboundMessageCreate;
+      update: OutboundMessageUpdate;
+      replace: OutboundMessageReplace;
+      query: OutboundMessageQuery;
+      service: OutboundMessageResourceService;
       relations: never;
     };
   }

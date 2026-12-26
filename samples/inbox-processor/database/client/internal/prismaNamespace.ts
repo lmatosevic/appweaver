@@ -403,7 +403,10 @@ export const ModelName = {
   Role: 'Role',
   Permission: 'Permission',
   Seeder: 'Seeder',
-  File: 'File'
+  File: 'File',
+  InboundMessage: 'InboundMessage',
+  InboundMessageDelivery: 'InboundMessageDelivery',
+  MessageCursor: 'MessageCursor'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -419,7 +422,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "entry" | "user" | "oneTimeToken" | "role" | "permission" | "seeder" | "file"
+    modelProps: "entry" | "user" | "oneTimeToken" | "role" | "permission" | "seeder" | "file" | "inboundMessage" | "inboundMessageDelivery" | "messageCursor"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -941,6 +944,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    InboundMessage: {
+      payload: Prisma.$InboundMessagePayload<ExtArgs>
+      fields: Prisma.InboundMessageFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.InboundMessageFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.InboundMessageFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>
+        }
+        findFirst: {
+          args: Prisma.InboundMessageFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.InboundMessageFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>
+        }
+        findMany: {
+          args: Prisma.InboundMessageFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>[]
+        }
+        create: {
+          args: Prisma.InboundMessageCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>
+        }
+        createMany: {
+          args: Prisma.InboundMessageCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.InboundMessageCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>[]
+        }
+        delete: {
+          args: Prisma.InboundMessageDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>
+        }
+        update: {
+          args: Prisma.InboundMessageUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>
+        }
+        deleteMany: {
+          args: Prisma.InboundMessageDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.InboundMessageUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.InboundMessageUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>[]
+        }
+        upsert: {
+          args: Prisma.InboundMessageUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessagePayload>
+        }
+        aggregate: {
+          args: Prisma.InboundMessageAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateInboundMessage>
+        }
+        groupBy: {
+          args: Prisma.InboundMessageGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.InboundMessageGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.InboundMessageCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.InboundMessageCountAggregateOutputType> | number
+        }
+      }
+    }
+    InboundMessageDelivery: {
+      payload: Prisma.$InboundMessageDeliveryPayload<ExtArgs>
+      fields: Prisma.InboundMessageDeliveryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.InboundMessageDeliveryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.InboundMessageDeliveryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>
+        }
+        findFirst: {
+          args: Prisma.InboundMessageDeliveryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.InboundMessageDeliveryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>
+        }
+        findMany: {
+          args: Prisma.InboundMessageDeliveryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>[]
+        }
+        create: {
+          args: Prisma.InboundMessageDeliveryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>
+        }
+        createMany: {
+          args: Prisma.InboundMessageDeliveryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.InboundMessageDeliveryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>[]
+        }
+        delete: {
+          args: Prisma.InboundMessageDeliveryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>
+        }
+        update: {
+          args: Prisma.InboundMessageDeliveryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>
+        }
+        deleteMany: {
+          args: Prisma.InboundMessageDeliveryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.InboundMessageDeliveryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.InboundMessageDeliveryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>[]
+        }
+        upsert: {
+          args: Prisma.InboundMessageDeliveryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InboundMessageDeliveryPayload>
+        }
+        aggregate: {
+          args: Prisma.InboundMessageDeliveryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateInboundMessageDelivery>
+        }
+        groupBy: {
+          args: Prisma.InboundMessageDeliveryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.InboundMessageDeliveryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.InboundMessageDeliveryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.InboundMessageDeliveryCountAggregateOutputType> | number
+        }
+      }
+    }
+    MessageCursor: {
+      payload: Prisma.$MessageCursorPayload<ExtArgs>
+      fields: Prisma.MessageCursorFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MessageCursorFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MessageCursorFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>
+        }
+        findFirst: {
+          args: Prisma.MessageCursorFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MessageCursorFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>
+        }
+        findMany: {
+          args: Prisma.MessageCursorFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>[]
+        }
+        create: {
+          args: Prisma.MessageCursorCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>
+        }
+        createMany: {
+          args: Prisma.MessageCursorCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MessageCursorCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>[]
+        }
+        delete: {
+          args: Prisma.MessageCursorDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>
+        }
+        update: {
+          args: Prisma.MessageCursorUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>
+        }
+        deleteMany: {
+          args: Prisma.MessageCursorDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MessageCursorUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MessageCursorUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>[]
+        }
+        upsert: {
+          args: Prisma.MessageCursorUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MessageCursorPayload>
+        }
+        aggregate: {
+          args: Prisma.MessageCursorAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMessageCursor>
+        }
+        groupBy: {
+          args: Prisma.MessageCursorGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MessageCursorGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MessageCursorCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MessageCursorCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -981,6 +1206,7 @@ export const EntryScalarFieldEnum = {
   id: 'id',
   text: 'text',
   source: 'source',
+  reference: 'reference',
   status: 'status',
   attempts: 'attempts',
   words: 'words',
@@ -1094,6 +1320,59 @@ export const FileScalarFieldEnum = {
 } as const
 
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
+
+
+export const InboundMessageScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  kind: 'kind',
+  providerMessageId: 'providerMessageId',
+  threadId: 'threadId',
+  fromAddress: 'fromAddress',
+  fromName: 'fromName',
+  recipients: 'recipients',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml',
+  attachments: 'attachments',
+  details: 'details',
+  providerData: 'providerData',
+  receivedAt: 'receivedAt',
+  status: 'status',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type InboundMessageScalarFieldEnum = (typeof InboundMessageScalarFieldEnum)[keyof typeof InboundMessageScalarFieldEnum]
+
+
+export const InboundMessageDeliveryScalarFieldEnum = {
+  id: 'id',
+  messageId: 'messageId',
+  channel: 'channel',
+  listener: 'listener',
+  status: 'status',
+  attempts: 'attempts',
+  lastError: 'lastError',
+  leasedUntil: 'leasedUntil',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type InboundMessageDeliveryScalarFieldEnum = (typeof InboundMessageDeliveryScalarFieldEnum)[keyof typeof InboundMessageDeliveryScalarFieldEnum]
+
+
+export const MessageCursorScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  cursor: 'cursor',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type MessageCursorScalarFieldEnum = (typeof MessageCursorScalarFieldEnum)[keyof typeof MessageCursorScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1210,6 +1489,20 @@ export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
  * Reference to a field of type 'FileProcessingStatus'
  */
 export type EnumFileProcessingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FileProcessingStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'InboundMessageStatus'
+ */
+export type EnumInboundMessageStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'InboundMessageStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'InboundMessageDeliveryStatus'
+ */
+export type EnumInboundMessageDeliveryStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'InboundMessageDeliveryStatus'>
     
 
 
@@ -1377,6 +1670,9 @@ export type GlobalOmitConfig = {
   permission?: Prisma.PermissionOmit
   seeder?: Prisma.SeederOmit
   file?: Prisma.FileOmit
+  inboundMessage?: Prisma.InboundMessageOmit
+  inboundMessageDelivery?: Prisma.InboundMessageDeliveryOmit
+  messageCursor?: Prisma.MessageCursorOmit
 }
 
 /* Types for Logging */

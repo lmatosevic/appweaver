@@ -27,6 +27,7 @@
     "@appweaver/cron": "^3.6.0",
     "@appweaver/data": "^3.6.0",
     "@appweaver/handlebars": "^3.6.0",
+    "@appweaver/messaging": "^3.6.0",
     "@appweaver/nodemailer": "^3.6.0",
     "@appweaver/twilio": "^3.6.0",
     "@appweaver/web": "^3.6.0",

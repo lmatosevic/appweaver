@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createService } from '@appweaver/data';
 import db from '@db/client';
 import { TicketCreate, TicketUpdate } from '@/types';
-import { sendTicketReceived } from '@/features/notifications/ticket-emails';
+import { sendTicketReceived } from '@/features/notifications/ticket-notifications';
 import { DEFAULT_SLA, slaDeadlines } from '@/features/sla/sla';
 
 type TicketData = TicketCreate & {

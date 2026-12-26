@@ -14,15 +14,20 @@ import {
   MessagePage,
   MessagePull,
   MessageQuery,
+  MessageSendResult,
   MessageStart,
   MessageWebhookRequest,
   MessageWebhookResult,
-  MessagingError
+  MessagingError,
+  OutboundMessage
 } from '@appweaver/common';
+import { smsConfig } from '@appweaver/core';
 import { twilioConfig } from './config';
 import {
   createTwilioClient,
   isTwilioRestError,
+  maskNumber,
+  sdkOptions,
   TwilioAccount,
   twilioApiUrl,
   twilioAuthorization,
@@ -32,8 +37,8 @@ import {
 
 const logger = createLogger('messaging');
 
-/** The prefix of the addresses of a WhatsApp message. */
-const WHATSAPP = 'whatsapp:';
+/** The messenger an address of Twilio belongs to, i.e. `whatsapp:+385911234567` or `messenger:1234567890`. */
+const MESSENGER = /^([a-z]+):(.+)$/;
 
 /** The answer of a webhook asking Twilio to send nothing back. */
 const EMPTY_TWIML =
@@ -63,14 +68,17 @@ type TwilioMessage = {
  * Receives the text messages of a Twilio number, the `twilio` driver of the `messaging.channels` config: Twilio posts
  * them to the webhook of the channel (`<publicUrl>/messaging/webhooks/<channel>`, set as the messaging webhook of the
  * number or of the messaging service), its signature checked with the auth token, and they are read on demand or
- * polled from the Messages resource. A WhatsApp message of a Twilio sender is received the same, as `whatsapp`. The
- * account is the `username` and `password` of the channel, the one of `sms.twilio` by default.
+ * polled from the Messages resource. A WhatsApp or a Facebook Messenger message of a Twilio sender is received the
+ * same, as `whatsapp` or `messenger`. The channel also sends: text messages from a number, and the messages of a
+ * messenger from an `address` with its prefix (`whatsapp:+14155238886`, `messenger:<page ID>`). The account is the
+ * `username` and `password` of the channel, the one of `sms.twilio` by default.
  */
 export class TwilioChannel extends MessageChannel {
   readonly capabilities: readonly MessageChannelCapability[] = [
     'webhook',
     'fetch',
-    'poll'
+    'poll',
+    'send'
   ];
 
   /** @internal */
@@ -259,6 +267,98 @@ export class TwilioChannel extends MessageChannel {
     };
   }
 
+  public validate(message: OutboundMessage): void {
+    const { from, messagingServiceSid } = this.sender(message);
+    if (!from && !messagingServiceSid) {
+      throw this.invalid(
+        'sender',
+        'it has no sender, set the `address` of the channel, a messaging service or the `sms.sender` config'
+      );
+    }
+    if (message.media?.some(({ url }) => !url)) {
+      throw this.invalid('media', 'a file is sent by its public URL');
+    }
+  }
+
+  /**
+   * Sends a message with the Messages resource: from its own sender, the `address` of the channel, the messaging
+   * service of its `options.messagingServiceSid` or of `sms.twilio`, then the `sms.sender` config. A recipient
+   * without a prefix takes the one of the sender, so a WhatsApp channel sends to a plain phone number. The files are
+   * sent by their URLs, and the `providerOptions` are the other parameters of the resource, i.e. the `contentSid`
+   * and `contentVariables` of an approved WhatsApp template.
+   *
+   * @throws {MessagingError} `MESSAGING_MESSAGE_INVALID` for a message without a sender or with a file without a
+   * URL, `MESSAGING_SEND_FAILED` when Twilio rejects it, `MESSAGING_CHANNEL_UNAVAILABLE` when Twilio cannot be
+   * reached or refuses the account.
+   */
+  public async send(message: OutboundMessage): Promise<MessageSendResult> {
+    this.validate(message);
+    const { name } = this.config;
+    const { from, messagingServiceSid } = this.sender(message);
+    const mediaUrl = (message.media ?? []).map(({ url }) => url!);
+    const prefix = MESSENGER.exec(from ?? '')?.[1];
+    const to =
+      prefix && !MESSENGER.test(message.to)
+        ? `${prefix}:${message.to}`
+        : message.to;
+
+    try {
+      const { sid, status } = await this._client.messages.create({
+        ...sdkOptions(message.providerOptions),
+        to,
+        ...(message.text ? { body: message.text } : {}),
+        ...(mediaUrl.length ? { mediaUrl } : {}),
+        ...(from ? { from } : {}),
+        ...(messagingServiceSid ? { messagingServiceSid } : {})
+      });
+      return { providerMessageId: sid, status };
+    } catch (e) {
+      const status = isTwilioRestError(e) ? e.status : undefined;
+      const details = {
+        channel: name,
+        driver: 'twilio',
+        providerCode: isTwilioRestError(e) ? (e.code ?? status) : undefined
+      };
+      if (
+        status === undefined ||
+        status >= 500 ||
+        [401, 403, 429].includes(status)
+      ) {
+        throw new MessagingError(
+          ErrorCode.MessagingChannelUnavailable,
+          `Twilio is unavailable for the messaging channel '${name}': ${maskNumber(errorMessage(e), bare(to))}`,
+          details,
+          { cause: e }
+        );
+      }
+      throw new MessagingError(
+        ErrorCode.MessagingSendFailed,
+        `Twilio rejected a message of the messaging channel '${name}': ${maskNumber(errorMessage(e), bare(to))}`,
+        details
+      );
+    }
+  }
+
+  /**
+   * The sender of a message: its own, the `address` of the channel, then the `sms.sender` config, with the messaging
+   * service of the channel (`options.messagingServiceSid`) beside it. The service of `sms.twilio` sends only a
+   * message without another sender, since it is the one of the text messages.
+   *
+   * @internal
+   */
+  private sender(message: OutboundMessage): {
+    from?: string;
+    messagingServiceSid?: string;
+  } {
+    const own = this.config.options.messagingServiceSid as string | undefined;
+    const service = own ?? twilioConfig.MESSAGING_SERVICE_SID;
+    const from =
+      message.from ??
+      this.config.address ??
+      (service ? undefined : smsConfig.SENDER);
+    return { from, messagingServiceSid: from ? own : service };
+  }
+
   /** The received messages of the channel in a range of time without their files, the oldest first. @internal */
   private async received(range: {
     since?: Date;
@@ -352,7 +452,7 @@ export class TwilioChannel extends MessageChannel {
     }
     return {
       channel: this.config.name,
-      kind: values.From.startsWith(WHATSAPP) ? 'whatsapp' : 'sms',
+      kind: kind(values.From),
       providerMessageId: sid,
       from: {
         address: bare(values.From),
@@ -376,7 +476,7 @@ export class TwilioChannel extends MessageChannel {
   private fromApi(message: TwilioMessage): InboundMessage {
     return {
       channel: this.config.name,
-      kind: message.from.startsWith(WHATSAPP) ? 'whatsapp' : 'sms',
+      kind: kind(message.from),
       providerMessageId: message.sid,
       from: { address: bare(message.from) },
       to: [{ address: bare(message.to) }],
@@ -434,9 +534,12 @@ export class TwilioChannel extends MessageChannel {
 
 /** An address without the prefix of its messenger, i.e. `whatsapp:+385911234567`. */
 function bare(address: string): string {
-  return address.startsWith(WHATSAPP)
-    ? address.slice(WHATSAPP.length)
-    : address;
+  return MESSENGER.exec(address)?.[2] ?? address;
+}
+
+/** The kind of the messages of an address: its messenger, `sms` for a phone number. */
+function kind(address: string): string {
+  return MESSENGER.exec(address)?.[1] ?? 'sms';
 }
 
 function defined(values: Record<string, unknown>): Record<string, unknown> {

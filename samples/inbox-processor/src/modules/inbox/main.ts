@@ -1,5 +1,7 @@
 import { createLogger } from '@appweaver/common';
 import { entryQueue } from './entries';
+// The listener of the emails of the mailbox
+import './mail-listener';
 import { processEntry } from './process-entry';
 
 const logger = createLogger('inbox');

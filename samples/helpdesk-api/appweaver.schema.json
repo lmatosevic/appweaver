@@ -1066,6 +1066,255 @@
             }
           }
         },
+        "messaging": {
+          "type": "object",
+          "properties": {
+            "channels": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "properties": {
+                    "driver": {
+                      "type": "string"
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "type": "integer"
+                    },
+                    "secure": {
+                      "type": "boolean"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "password": {
+                      "type": "string",
+                      "secret": true
+                    },
+                    "token": {
+                      "type": "string",
+                      "secret": true
+                    },
+                    "webhookSecret": {
+                      "type": "string",
+                      "secret": true
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "mailbox": {
+                      "type": "string"
+                    },
+                    "receive": {
+                      "enum": [
+                        "auto",
+                        "watch",
+                        "poll",
+                        "webhook",
+                        "none"
+                      ]
+                    },
+                    "startFrom": {
+                      "enum": [
+                        "now",
+                        "unseen",
+                        "beginning"
+                      ]
+                    },
+                    "afterReceive": {
+                      "type": "string"
+                    },
+                    "storeSent": {
+                      "type": "boolean"
+                    },
+                    "sentHistoryRetention": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration"
+                    },
+                    "sentHistoryMaxMessages": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "timeout": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                        }
+                      ],
+                      "unit": "duration"
+                    },
+                    "options": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "default": {}
+            },
+            "receiveEnabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "queueConcurrency": {
+              "type": "integer",
+              "default": 4,
+              "minimum": 1
+            },
+            "pollingInterval": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1000
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "unitMinimum": 1000,
+              "default": "1m"
+            },
+            "batchSize": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1
+            },
+            "storedBodyMaxLength": {
+              "type": "integer",
+              "default": 1000000,
+              "minimum": 1
+            },
+            "timeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 30000
+            },
+            "healthCheckChannels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": []
+            },
+            "inbox": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "delivery": {
+                  "enum": [
+                    "auto",
+                    "queue",
+                    "direct"
+                  ],
+                  "default": "auto"
+                },
+                "maxAttempts": {
+                  "type": "integer",
+                  "default": 5,
+                  "minimum": 1
+                },
+                "retention": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "30d"
+                }
+              }
+            },
+            "sentHistory": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "retention": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "30d"
+                },
+                "maxMessages": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0
+                }
+              }
+            },
+            "webhooks": {
+              "type": "object",
+              "properties": {
+                "publicUrl": {
+                  "type": "string"
+                },
+                "bodyMaxSize": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*([kKmMgGtT](i?[bB])?|[bB])?\\s*$"
+                    }
+                  ],
+                  "unit": "size",
+                  "unitMinimum": 1,
+                  "default": "1MB"
+                }
+              }
+            }
+          }
+        },
         "pubsub": {
           "type": "object",
           "properties": {

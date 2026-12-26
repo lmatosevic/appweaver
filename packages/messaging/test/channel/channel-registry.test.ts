@@ -2,19 +2,26 @@ import {
   configOverrides,
   createLogger,
   defineModule,
-  MessageChannel
+  Mailer,
+  MessageChannel,
+  SmsSender
 } from '@appweaver/common';
+import { define } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { resetContext } from '@appweaver/testing';
 import {
   ChannelRegistry,
   channelRegistry,
+  EMAIL_CHANNEL,
   MEMORY_CHANNEL,
   messageChannelToken,
   registerMessageChannel,
-  setMessageChannelTokenProvider
+  setMessageChannelTokenProvider,
+  SMS_CHANNEL
 } from '../../channel/channel-registry';
+import { EmailMessageChannel } from '../../channel/email-channel';
 import { MemoryMessageChannel } from '../../channel/memory-channel';
+import { SmsMessageChannel } from '../../channel/sms-channel';
 import { clearMessagingOverrides } from '../fixtures/messaging-app';
 
 const logger = createLogger('messaging');
@@ -69,6 +76,28 @@ describe('channel registry', () => {
       configOverrides.APP_ENV = 'prod';
       expect(registry.names()).toEqual(['inbox']);
     });
+
+    test('lists the email channel with a mailer and the sms one with an SMS sender', () => {
+      define({}, Mailer as never);
+      expect(registry.names()).toEqual([MEMORY_CHANNEL, EMAIL_CHANNEL]);
+
+      define({}, SmsSender as never);
+      expect(registry.names()).toEqual([
+        MEMORY_CHANNEL,
+        EMAIL_CHANNEL,
+        SMS_CHANNEL
+      ]);
+
+      // A configured channel of the name is the one used
+      configOverrides.MESSAGING_CHANNELS = { sms: { driver: 'twilio' } };
+      expect(registry.names()).toEqual(['sms', MEMORY_CHANNEL, EMAIL_CHANNEL]);
+      expect(registry.channel('sms').driver).toBe('twilio');
+      expect(registry.channel('email')).toMatchObject({
+        name: 'email',
+        driver: 'email',
+        startFrom: 'now'
+      });
+    });
   });
 
   describe('channel', () => {
@@ -85,7 +114,10 @@ describe('channel registry', () => {
         webhookUrl: 'https://app.example.com/messaging/webhooks/my%20inbox',
         receive: 'auto',
         startFrom: 'now',
-        afterReceive: 'none'
+        afterReceive: 'none',
+        storeSent: false,
+        sentHistoryRetention: 30 * 24 * 60 * 60_000,
+        sentHistoryMaxMessages: 0
       });
     });
 
@@ -108,6 +140,9 @@ describe('channel registry', () => {
           startFrom: 'unseen',
           afterReceive: 'seen',
           timeout: 1000,
+          storeSent: true,
+          sentHistoryRetention: '7d',
+          sentHistoryMaxMessages: 100,
           options: { tlsRejectUnauthorized: false }
         }
       };
@@ -128,6 +163,9 @@ describe('channel registry', () => {
         startFrom: 'unseen',
         afterReceive: 'seen',
         timeout: 1000,
+        storeSent: true,
+        sentHistoryRetention: 7 * 24 * 60 * 60_000,
+        sentHistoryMaxMessages: 100,
         options: { tlsRejectUnauthorized: false },
         webhookUrl: 'https://hooks.example.com/messaging/webhooks/inbox'
       });
@@ -153,6 +191,12 @@ describe('channel registry', () => {
           details: { channel: 'sms' }
         })
       );
+      // A name only the prototype of an object has is no channel
+      for (const name of ['constructor', 'toString']) {
+        expect(() => registry.channel(name)).toThrow(
+          expect.objectContaining({ code: 'MESSAGING_CHANNEL_UNKNOWN' })
+        );
+      }
 
       configOverrides.APP_ENV = 'prod';
       expect(() => registry.channel('memory')).toThrow(
@@ -178,6 +222,30 @@ describe('channel registry', () => {
       expect(await registry.driver('memory')).toBeInstanceOf(
         MemoryMessageChannel
       );
+    });
+
+    test('creates the built-in email and sms drivers of the mailer and the SMS sender', async () => {
+      define({}, Mailer as never);
+      define({}, SmsSender as never);
+      configOverrides.MESSAGING_CHANNELS = { news: { driver: 'email' } };
+
+      expect(await registry.driver('email')).toBeInstanceOf(
+        EmailMessageChannel
+      );
+      expect(await registry.driver('news')).toBeInstanceOf(EmailMessageChannel);
+      expect(await registry.driver('sms')).toBeInstanceOf(SmsMessageChannel);
+    });
+
+    test('has no email or sms channel without their providers, and fails a configured one', async () => {
+      configOverrides.MESSAGING_CHANNELS = { alerts: { driver: 'sms' } };
+
+      await expect(registry.driver('email')).rejects.toMatchObject({
+        code: 'MESSAGING_CHANNEL_UNKNOWN'
+      });
+      await expect(registry.driver('alerts')).rejects.toMatchObject({
+        code: 'CONFIGURATION_INVALID',
+        message: expect.stringContaining('which has no provider (SMS_PROVIDER)')
+      });
     });
 
     test('loads the driver an enabled module provides', async () => {
@@ -263,6 +331,20 @@ describe('channel registry', () => {
       configOverrides.MESSAGING_HEALTH_CHECK_CHANNELS = ['a'];
 
       expect(registry.validate()).toEqual([]);
+    });
+
+    test('refuses a channel storing its sent messages without their table', () => {
+      configOverrides.MESSAGING_CHANNELS = {
+        a: { storeSent: true },
+        b: {}
+      };
+      configOverrides.MESSAGING_SENT_HISTORY_ENABLED = true;
+      expect(registry.validate()).toEqual([]);
+
+      configOverrides.MESSAGING_SENT_HISTORY_ENABLED = false;
+      expect(registry.validate()).toEqual([
+        "The messaging channel 'a' stores its sent messages (storeSent), which needs messaging.sentHistory.enabled (MESSAGING_SENT_HISTORY_ENABLED)"
+      ]);
     });
 
     test('lists the invalid values of the channels and of the health check', () => {

@@ -13,7 +13,9 @@ export type MessageChannelCapability =
   /** Receiving the messages its provider posts to the application: `handleWebhook` */
   | 'webhook'
   /** Marking, moving and deleting a message at its provider: `acknowledge` */
-  | 'acknowledge';
+  | 'acknowledge'
+  /** Sending a message to a recipient: `send` */
+  | 'send';
 
 /** The sender or a recipient of a message: an email address, a phone number, the ID of a user of a messenger. */
 export type MessageAddress = {
@@ -82,6 +84,45 @@ export type InboundMessage = {
   html?: string;
   attachments?: MessageAttachment[];
   email?: InboundEmailDetails;
+  /** What else the provider tells about the message */
+  providerData?: Record<string, unknown>;
+};
+
+/** A file sent with a message: by its URL where the provider fetches it, or by its content. */
+export type OutboundMedia = {
+  /** The public URL of the file, which a messenger fetches, i.e. the media of an MMS or a WhatsApp message */
+  url?: string;
+  /** The content, a buffer or its `base64` string, which is how a driver receives it. Sent as an email attachment */
+  content?: string | Buffer;
+  /** The MIME type */
+  contentType?: string;
+  filename?: string;
+};
+
+/** A message to send, the same for every channel. */
+export type OutboundMessage = {
+  /** The recipient: an email address, a phone number, the ID of a user of a messenger */
+  to: string;
+  /** The text of the message */
+  text?: string;
+  /** The sender. Default: the `address` of the channel, then the one of its driver */
+  from?: string;
+  /** The subject, on a channel having one, i.e. an email */
+  subject?: string;
+  /** The HTML body of an email */
+  html?: string;
+  /** The files of the message */
+  media?: OutboundMedia[];
+  /** The options only the driver knows, i.e. the approved template of a WhatsApp message (`contentSid` of Twilio) */
+  providerOptions?: Record<string, unknown>;
+};
+
+/** What the provider answered a sent message with. */
+export type MessageSendResult = {
+  /** The ID of the message at its provider, when it gives one */
+  providerMessageId?: string;
+  /** The state the provider accepted it in, i.e. `queued` or `sent` */
+  status?: string;
   /** What else the provider tells about the message */
   providerData?: Record<string, unknown>;
 };
@@ -199,7 +240,8 @@ export type MessageChannelClass = new (
  * A driver implements the methods of its `capabilities`, the others throwing `MESSAGING_CAPABILITY_UNSUPPORTED`, and
  * throws only a `MessagingError`: `MESSAGING_CHANNEL_UNAVAILABLE` when its provider cannot be reached or refuses the
  * account, `MESSAGING_REQUEST_FAILED` for any other failure, `MESSAGING_WEBHOOK_INVALID` for a webhook request that is
- * not of its provider. It never puts a password, a token or the body of a message into an error message.
+ * not of its provider, `MESSAGING_SEND_FAILED` for a message its provider rejects. It never puts a password, a token
+ * or the body of a message into an error message.
  */
 export abstract class MessageChannel {
   /** What the driver can do. */
@@ -277,8 +319,35 @@ export abstract class MessageChannel {
     return this.unsupported('acknowledge');
   }
 
+  /**
+   * Checks a message before it is sent, without a call of the provider: a driver overrides it for what its channel
+   * cannot carry, so such a message fails its caller rather than a job of the queue.
+   *
+   * @throws {MessagingError} `MESSAGING_MESSAGE_INVALID` for a message the channel can never send.
+   */
+  public validate(_message: OutboundMessage): void {}
+
+  /**
+   * Sends a message to a recipient, from the `address` of the channel unless the message names a sender (`send`).
+   *
+   * @throws {MessagingError} `MESSAGING_MESSAGE_INVALID` for a message the channel cannot carry, i.e. one without a
+   * text, `MESSAGING_SEND_FAILED` when the provider rejects it, i.e. an unknown recipient.
+   */
+  public async send(_message: OutboundMessage): Promise<MessageSendResult> {
+    return this.unsupported('send');
+  }
+
   /** Closes the connections of the driver, when the application stops. */
   public async close(): Promise<void> {}
+
+  /** Creates the error of a message the channel cannot carry, with what is wrong as its `reason`. */
+  protected invalid(reason: string, text: string): MessagingError {
+    return new MessagingError(
+      ErrorCode.MessagingMessageInvalid,
+      `Invalid message of the messaging channel '${this.config.name}': ${text}`,
+      { channel: this.config.name, reason }
+    );
+  }
 
   /** Throws the error of a capability the driver lacks, a call of it rejecting with it. */
   protected unsupported(capability: MessageChannelCapability): never {

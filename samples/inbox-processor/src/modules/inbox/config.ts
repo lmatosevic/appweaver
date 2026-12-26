@@ -14,5 +14,7 @@ export const inboxConfig = defineConfig('inbox', {
   /** The attempts of an entry, the first one included, before it fails. Default: `3`. */
   MAX_ATTEMPTS: Type.Integer({ default: 3, minimum: 1 }),
   /** The wait between two attempts of an entry, in milliseconds. Default: `1000`. */
-  RETRY_DELAY: Type.Integer({ default: 1000, minimum: 0 })
+  RETRY_DELAY: Type.Integer({ default: 1000, minimum: 0 }),
+  /** The most lines taken from an email, its subject included. Default: `20`. */
+  MAIL_MAX_LINES: Type.Integer({ default: 20, minimum: 1 })
 });

@@ -342,7 +342,7 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
   messaging: {
     name: 'messaging',
     description:
-      'Received messages of the mailboxes (IMAP) and other channels: read on demand through MessagingService and handed to the listeners of onMessage as they arrive, on the built-in memory channel until a channel is set',
+      'Messages of the mailboxes (IMAP) and other channels: read on demand through MessagingService, handed to the listeners of onMessage as they arrive, and sent on any channel through the queue, on the built-in memory channel until a channel is set',
     packages: ['@appweaver/messaging', '@appweaver/imap'],
     requires: [],
     // Never a real mailbox while testing, whatever channels the environment holds: a test reads the memory channel

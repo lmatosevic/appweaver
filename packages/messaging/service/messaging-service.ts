@@ -13,6 +13,7 @@ import {
   MessageChannel,
   MessagePage,
   MessageQuery,
+  MessageSendResult,
   MessagingError,
   OnDestroy,
   OnInit,
@@ -22,9 +23,15 @@ import { inject } from '@appweaver/core';
 import { channelRegistry } from '../channel/channel-registry';
 import { messagingConfig } from '../config';
 import type { MessagingInbox } from '../inbox/messaging-inbox';
+import {
+  ChannelMessage,
+  MessageSendOutcome,
+  TemplateChannelMessage
+} from '../types';
 import { deliveryMode } from '../utils/message-util';
 import { traceMessagingCall } from '../utils/telemetry';
 import { listensOn, messageListeners } from './message-handlers';
+import { MessageSender } from './message-sender';
 
 const logger = createLogger('messaging');
 
@@ -38,9 +45,10 @@ const RECEIVE_CAPABILITIES = {
 } as const;
 
 /**
- * The received messages of the application, on the channels of the `messaging.channels` config: reading the messages
- * of a channel on demand from its provider, and with the `@appweaver/data` module the stored inbox handing the new
- * ones to the listeners of `onMessage`. Sending goes through `EmailService` and `SmsService`.
+ * The messages of the application, on the channels of the `messaging.channels` config: reading the messages of a
+ * channel on demand from its provider, with the `@appweaver/data` module the stored inbox handing the new ones to the
+ * listeners of `onMessage`, and sending a message on any channel whose driver sends, emails and text messages
+ * included (the built-in `email` and `sms` channels), through the `messaging-send` queue.
  */
 export class MessagingService implements OnInit, OnDestroy, IHealthCheck {
   static [LIFECYCLE] = true;
@@ -48,6 +56,8 @@ export class MessagingService implements OnInit, OnDestroy, IHealthCheck {
 
   /** @internal */
   private readonly _channels = channelRegistry();
+  /** @internal */
+  private readonly _sender = new MessageSender(this._channels);
 
   /**
    * Checks that the channels and the listeners are valid, and that what the listeners are stored in is there.
@@ -70,6 +80,7 @@ export class MessagingService implements OnInit, OnDestroy, IHealthCheck {
   }
 
   public async onDestroy(): Promise<void> {
+    await this._sender.close();
     await this._channels.close();
   }
 
@@ -186,6 +197,88 @@ export class MessagingService implements OnInit, OnDestroy, IHealthCheck {
     await traceMessagingCall(driver.config, 'acknowledge', () =>
       driver.acknowledge([id].flat(), acknowledgement)
     );
+  }
+
+  /**
+   * Sends a message on a channel by adding it to the `messaging-send` queue, which retries it and sends it from any
+   * instance; without a queue provider it is sent before the call returns. A template message is rendered first,
+   * see {@link renderTemplateMessage}. The sender is the `from` of the message, then the `address` of the channel.
+   *
+   * @example
+   * await inject(MessagingService).send({ channel: 'whatsapp', to: '+385911234567', text: 'Your order has shipped' });
+   *
+   * @param {ChannelMessage | TemplateChannelMessage} message - The channel, the recipient and the content.
+   * @return {Promise<void>} Resolved when the message is queued.
+   * @throws {MessagingError} `MESSAGING_CHANNEL_UNKNOWN` for a channel that is not configured,
+   * `MESSAGING_CAPABILITY_UNSUPPORTED` for a channel that only receives, `MESSAGING_MESSAGE_INVALID` for a message
+   * without a recipient or a content.
+   * @throws {TemplateError} See {@link renderTemplateMessage}.
+   */
+  public send(message: ChannelMessage | TemplateChannelMessage): Promise<void> {
+    return this._sender.send(message);
+  }
+
+  /**
+   * Sends messages, also of several channels, by adding them to the `messaging-send` queue at once. A message that
+   * cannot be sent (an unknown channel, a template that fails to render) is logged and left out, the others are
+   * still queued.
+   *
+   * @param {(ChannelMessage | TemplateChannelMessage)[]} messages - The messages.
+   * @return {Promise<void>} Resolved when the messages are queued.
+   */
+  public sendBulk(
+    messages: (ChannelMessage | TemplateChannelMessage)[]
+  ): Promise<void> {
+    return this._sender.sendBulk(messages);
+  }
+
+  /**
+   * Sends a message through the `messaging-send` queue and waits until its provider took it, or it failed after the
+   * retries of the queue, on whichever instance the worker sending it runs.
+   *
+   * @example
+   * const { providerMessageId } = await messaging.sendAndWait({ channel: 'sms', to: user.phone, text: `Code: ${code}` });
+   *
+   * @param {ChannelMessage | TemplateChannelMessage} message - The channel, the recipient and the content.
+   * @return {Promise<MessageSendResult>} What the provider answered: the ID of the message and its state, when it
+   * gives them.
+   * @throws {MessagingError} The errors of {@link send}, `MESSAGING_SEND_FAILED` when the provider rejects the
+   * message, `MESSAGING_CHANNEL_UNAVAILABLE` when it cannot be reached.
+   * @throws {QueueError} `QUEUE_JOB_TIMEOUT` when no answer comes within `queue.waitTimeout`.
+   */
+  public sendAndWait(
+    message: ChannelMessage | TemplateChannelMessage
+  ): Promise<MessageSendResult> {
+    return this._sender.sendAndWait(message);
+  }
+
+  /**
+   * Sends messages and waits for all of them to finish, a failed one reported with its error.
+   *
+   * @param {(ChannelMessage | TemplateChannelMessage)[]} messages - The messages.
+   * @return {Promise<MessageSendOutcome[]>} The outcome of every message, in their order.
+   */
+  public sendBulkAndWait(
+    messages: (ChannelMessage | TemplateChannelMessage)[]
+  ): Promise<MessageSendOutcome[]> {
+    return this._sender.sendBulkAndWait(messages);
+  }
+
+  /**
+   * Renders the templates of a message into the message to send, which the send methods do themselves: the
+   * `<template>.txt` template renders its text, and when they exist `<template>.html` the HTML body and
+   * `<template>.subject` the subject of an email, unless one is given.
+   *
+   * @param {TemplateChannelMessage} message - The channel, the recipient, the template name, its data and locale.
+   * @return {Promise<ChannelMessage>} The rendered message.
+   * @throws {ConfigurationError} `CONFIGURATION_INVALID` if no template engine is loaded.
+   * @throws {TemplateError} `TEMPLATE_NOT_FOUND` if the message has no `.txt` or `.html` template,
+   * `TEMPLATE_RENDER_FAILED` if a template fails to render.
+   */
+  public renderTemplateMessage(
+    message: TemplateChannelMessage
+  ): Promise<ChannelMessage> {
+    return this._sender.render(message);
   }
 
   /**

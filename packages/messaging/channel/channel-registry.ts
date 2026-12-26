@@ -4,13 +4,19 @@ import {
   createLogger,
   Environment,
   ErrorCode,
+  Mailer,
   MessageChannel,
   MessageChannelClass,
-  MessagingError
+  MessagingError,
+  SmsSender
 } from '@appweaver/common';
 import { define, inject, isDefined } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
-import { messagingConfig, messagingWebhooksConfig } from '../config';
+import {
+  messagingConfig,
+  messagingSentHistoryConfig,
+  messagingWebhooksConfig
+} from '../config';
 import { MessagingChannel } from '../types';
 
 const logger = createLogger('messaging');
@@ -20,6 +26,37 @@ const MESSAGE_CHANNEL_CONTRACT = 'MessageChannel';
 
 /** The name of the built-in channel of development and tests, and of its driver. */
 export const MEMORY_CHANNEL = 'memory';
+
+/** The name of the built-in channel sending through the mailer, and of its driver. */
+export const EMAIL_CHANNEL = 'email';
+
+/** The name of the built-in channel sending through the SMS sender, and of its driver. */
+export const SMS_CHANNEL = 'sms';
+
+/** The built-in drivers, and whether each has a channel of its name without being configured. */
+const BUILT_IN: Record<
+  string,
+  { available: () => boolean; load: () => Promise<unknown> }
+> = {
+  [MEMORY_CHANNEL]: {
+    // The memory channel holds what a test gives it, so it is never used in production
+    available: () => (appConfig.ENV as Environment) !== Environment.Production,
+    load: () => import('./memory-channel')
+  },
+  [EMAIL_CHANNEL]: {
+    available: () => isDefined(Mailer),
+    load: () => import('./email-channel')
+  },
+  [SMS_CHANNEL]: {
+    available: () => isDefined(SmsSender),
+    load: () => import('./sms-channel')
+  }
+};
+
+/** The value of a name in a record, none for a name only its prototype has, i.e. `constructor`. */
+function own<T>(record: Record<string, T>, name: string): T | undefined {
+  return Object.hasOwn(record, name) ? record[name] : undefined;
+}
 
 /** The packages of the known drivers, named when one is not installed. */
 const DRIVER_PACKAGES: Record<string, string> = {
@@ -109,15 +146,19 @@ export class ChannelRegistry {
   private readonly _drivers = new Map<string, Promise<MessageChannel>>();
 
   /**
-   * Returns the names of the channels: the configured ones, and the built-in `memory` channel outside of production.
+   * Returns the names of the channels: the configured ones, and the built-in ones that are not configured, `memory`
+   * outside of production, `email` with a mailer and `sms` with an SMS sender.
    *
    * @return {string[]} The names.
    */
   public names(): string[] {
     const names = Object.keys(messagingConfig.CHANNELS);
-    return memoryAllowed() && !names.includes(MEMORY_CHANNEL)
-      ? [...names, MEMORY_CHANNEL]
-      : names;
+    return [
+      ...names,
+      ...Object.keys(BUILT_IN).filter(
+        (name) => !names.includes(name) && BUILT_IN[name].available()
+      )
+    ];
   }
 
   /**
@@ -129,8 +170,8 @@ export class ChannelRegistry {
    */
   public channel(name: string): MessagingChannel {
     const config =
-      messagingConfig.CHANNELS[name] ??
-      (name === MEMORY_CHANNEL && memoryAllowed() ? {} : undefined);
+      own(messagingConfig.CHANNELS, name) ??
+      (own(BUILT_IN, name)?.available() ? {} : undefined);
     if (!config) {
       throw new MessagingError(
         ErrorCode.MessagingChannelUnknown,
@@ -158,7 +199,12 @@ export class ChannelRegistry {
       // A memory mailbox holds only what this process gave it, i.e. a test before its first read
       startFrom:
         config.startFrom ?? (driver === MEMORY_CHANNEL ? 'beginning' : 'now'),
-      afterReceive: config.afterReceive ?? 'none'
+      afterReceive: config.afterReceive ?? 'none',
+      storeSent: config.storeSent ?? false,
+      sentHistoryRetention:
+        config.sentHistoryRetention ?? messagingSentHistoryConfig.RETENTION,
+      sentHistoryMaxMessages:
+        config.sentHistoryMaxMessages ?? messagingSentHistoryConfig.MAX_MESSAGES
     };
   }
 
@@ -189,10 +235,15 @@ export class ChannelRegistry {
   public validate(): string[] {
     const errors: string[] = [];
     for (const name of Object.keys(messagingConfig.CHANNELS)) {
-      const { afterReceive } = this.channel(name);
+      const { afterReceive, storeSent } = this.channel(name);
       if (!/^(none|seen|delete|move:.+)$/.test(afterReceive)) {
         errors.push(
           `The afterReceive '${afterReceive}' of the messaging channel '${name}' is none of: none, seen, delete, move:<mailbox>`
+        );
+      }
+      if (storeSent && !messagingSentHistoryConfig.ENABLED) {
+        errors.push(
+          `The messaging channel '${name}' stores its sent messages (storeSent), which needs messaging.sentHistory.enabled (MESSAGING_SENT_HISTORY_ENABLED)`
         );
       }
     }
@@ -260,11 +311,6 @@ function webhookUrl(name: string): string {
   return `${base}/messaging/webhooks/${encodeURIComponent(name)}`;
 }
 
-/** The memory channel holds what a test gives it, so it is never used in production. */
-function memoryAllowed(): boolean {
-  return (appConfig.ENV as Environment) !== Environment.Production;
-}
-
 /** Finds the class of a driver: a registered one, else the provider of an enabled module. */
 async function findDriver(
   name: string
@@ -282,9 +328,10 @@ async function findDriver(
   if (provider) {
     return driverClass(await provider.load());
   }
-  // The memory driver is built in, also without the module discovered, i.e. in a unit test
-  if (name === MEMORY_CHANNEL && memoryAllowed()) {
-    return driverClass(await import('./memory-channel'));
+  // Built in, also without the module discovered, i.e. in a unit test
+  const builtIn = own(BUILT_IN, name);
+  if (builtIn && (name !== MEMORY_CHANNEL || builtIn.available())) {
+    return driverClass(await builtIn.load());
   }
   return undefined;
 }

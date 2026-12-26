@@ -66,3 +66,12 @@ export const FileProcessingStatus = {
 } as const
 
 export type FileProcessingStatus = (typeof FileProcessingStatus)[keyof typeof FileProcessingStatus]
+
+
+export const OutboundMessageStatus = {
+  retrying: 'retrying',
+  sent: 'sent',
+  failed: 'failed'
+} as const
+
+export type OutboundMessageStatus = (typeof OutboundMessageStatus)[keyof typeof OutboundMessageStatus]
