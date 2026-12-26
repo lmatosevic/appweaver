@@ -68,6 +68,9 @@ export const ModelName = {
   Permission: 'Permission',
   Seeder: 'Seeder',
   File: 'File',
+  InboundMessage: 'InboundMessage',
+  InboundMessageDelivery: 'InboundMessageDelivery',
+  MessageCursor: 'MessageCursor',
   OutboundMessage: 'OutboundMessage',
   TeamSeries: 'TeamSeries'
 } as const
@@ -159,6 +162,7 @@ export const TicketMessageScalarFieldEnum = {
   body: 'body',
   internal: 'internal',
   fromCustomer: 'fromCustomer',
+  reference: 'reference',
   ticketId: 'ticketId',
   authorId: 'authorId',
   updatedAt: 'updatedAt',
@@ -347,6 +351,59 @@ export const FileScalarFieldEnum = {
 export type FileScalarFieldEnum = (typeof FileScalarFieldEnum)[keyof typeof FileScalarFieldEnum]
 
 
+export const InboundMessageScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  kind: 'kind',
+  providerMessageId: 'providerMessageId',
+  threadId: 'threadId',
+  fromAddress: 'fromAddress',
+  fromName: 'fromName',
+  recipients: 'recipients',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml',
+  attachments: 'attachments',
+  details: 'details',
+  providerData: 'providerData',
+  receivedAt: 'receivedAt',
+  status: 'status',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type InboundMessageScalarFieldEnum = (typeof InboundMessageScalarFieldEnum)[keyof typeof InboundMessageScalarFieldEnum]
+
+
+export const InboundMessageDeliveryScalarFieldEnum = {
+  id: 'id',
+  messageId: 'messageId',
+  channel: 'channel',
+  listener: 'listener',
+  status: 'status',
+  attempts: 'attempts',
+  lastError: 'lastError',
+  leasedUntil: 'leasedUntil',
+  processedAt: 'processedAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type InboundMessageDeliveryScalarFieldEnum = (typeof InboundMessageDeliveryScalarFieldEnum)[keyof typeof InboundMessageDeliveryScalarFieldEnum]
+
+
+export const MessageCursorScalarFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  cursor: 'cursor',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type MessageCursorScalarFieldEnum = (typeof MessageCursorScalarFieldEnum)[keyof typeof MessageCursorScalarFieldEnum]
+
+
 export const OutboundMessageScalarFieldEnum = {
   id: 'id',
   channel: 'channel',
@@ -452,6 +509,7 @@ export type TeamOrderByRelevanceFieldEnum = (typeof TeamOrderByRelevanceFieldEnu
 
 export const TicketMessageOrderByRelevanceFieldEnum = {
   body: 'body',
+  reference: 'reference',
   ticketId: 'ticketId'
 } as const
 
@@ -577,6 +635,42 @@ export const FileOrderByRelevanceFieldEnum = {
 } as const
 
 export type FileOrderByRelevanceFieldEnum = (typeof FileOrderByRelevanceFieldEnum)[keyof typeof FileOrderByRelevanceFieldEnum]
+
+
+export const InboundMessageOrderByRelevanceFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  kind: 'kind',
+  providerMessageId: 'providerMessageId',
+  threadId: 'threadId',
+  fromAddress: 'fromAddress',
+  fromName: 'fromName',
+  subject: 'subject',
+  bodyText: 'bodyText',
+  bodyHtml: 'bodyHtml'
+} as const
+
+export type InboundMessageOrderByRelevanceFieldEnum = (typeof InboundMessageOrderByRelevanceFieldEnum)[keyof typeof InboundMessageOrderByRelevanceFieldEnum]
+
+
+export const InboundMessageDeliveryOrderByRelevanceFieldEnum = {
+  id: 'id',
+  messageId: 'messageId',
+  channel: 'channel',
+  listener: 'listener',
+  lastError: 'lastError'
+} as const
+
+export type InboundMessageDeliveryOrderByRelevanceFieldEnum = (typeof InboundMessageDeliveryOrderByRelevanceFieldEnum)[keyof typeof InboundMessageDeliveryOrderByRelevanceFieldEnum]
+
+
+export const MessageCursorOrderByRelevanceFieldEnum = {
+  id: 'id',
+  channel: 'channel',
+  cursor: 'cursor'
+} as const
+
+export type MessageCursorOrderByRelevanceFieldEnum = (typeof MessageCursorOrderByRelevanceFieldEnum)[keyof typeof MessageCursorOrderByRelevanceFieldEnum]
 
 
 export const OutboundMessageOrderByRelevanceFieldEnum = {

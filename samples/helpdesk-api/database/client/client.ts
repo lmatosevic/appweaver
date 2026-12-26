@@ -125,6 +125,21 @@ export type Seeder = Prisma.SeederModel
  */
 export type File = Prisma.FileModel
 /**
+ * Model InboundMessage
+ * 
+ */
+export type InboundMessage = Prisma.InboundMessageModel
+/**
+ * Model InboundMessageDelivery
+ * 
+ */
+export type InboundMessageDelivery = Prisma.InboundMessageDeliveryModel
+/**
+ * Model MessageCursor
+ * 
+ */
+export type MessageCursor = Prisma.MessageCursorModel
+/**
  * Model OutboundMessage
  * 
  */

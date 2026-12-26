@@ -18,6 +18,13 @@ export default createModel({
     fromCustomer: {
       type: 'boolean',
       default: false
+    },
+    // The text message a reply of the customer was written from, i.e. sms:SM1a2b, which records it once
+    reference: {
+      type: 'string',
+      unique: true,
+      maxLength: 255,
+      required: false
     }
   },
   relations: {
@@ -58,7 +65,7 @@ export default createModel({
     }
   },
   create: {
-    omit: ['fromCustomer']
+    omit: ['fromCustomer', 'reference']
   },
   update: {
     pick: ['body']

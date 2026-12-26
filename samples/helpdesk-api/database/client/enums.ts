@@ -68,6 +68,24 @@ export const FileProcessingStatus = {
 export type FileProcessingStatus = (typeof FileProcessingStatus)[keyof typeof FileProcessingStatus]
 
 
+export const InboundMessageStatus = {
+  received: 'received',
+  processed: 'processed',
+  failed: 'failed'
+} as const
+
+export type InboundMessageStatus = (typeof InboundMessageStatus)[keyof typeof InboundMessageStatus]
+
+
+export const InboundMessageDeliveryStatus = {
+  pending: 'pending',
+  processed: 'processed',
+  failed: 'failed'
+} as const
+
+export type InboundMessageDeliveryStatus = (typeof InboundMessageDeliveryStatus)[keyof typeof InboundMessageDeliveryStatus]
+
+
 export const OutboundMessageStatus = {
   retrying: 'retrying',
   sent: 'sent',

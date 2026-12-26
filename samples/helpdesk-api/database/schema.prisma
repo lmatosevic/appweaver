@@ -111,6 +111,7 @@ model TicketMessage {
   body         String  @db.MediumText
   internal     Boolean @default(false)
   fromCustomer Boolean @default(false)
+  reference    String? @unique @db.VarChar(255)
 
   /// Related columns
   ticket   Ticket @relation("TicketMessageTicketTicket", fields: [ticketId], references: [id], onDelete: Cascade)
@@ -396,6 +397,63 @@ model File {
   @@index([deletedById])
 }
 
+model InboundMessage {
+  id                String               @id @default(uuid(7)) @db.Char(36)
+  channel           String               @db.VarChar(64)
+  kind              String               @db.VarChar(32)
+  providerMessageId String               @db.VarChar(512)
+  threadId          String?              @db.VarChar(512)
+  fromAddress       String               @db.VarChar(512)
+  fromName          String?              @db.VarChar(512)
+  recipients        Json?
+  subject           String?              @db.VarChar(1000)
+  bodyText          String?              @db.MediumText
+  bodyHtml          String?              @db.MediumText
+  attachments       Json?
+  details           Json?
+  providerData      Json?
+  receivedAt        DateTime
+  status            InboundMessageStatus @default(received)
+  processedAt       DateTime?
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([status, processedAt])
+  @@index([channel, receivedAt])
+  @@unique([channel, providerMessageId])
+}
+
+model InboundMessageDelivery {
+  id          String                       @id @default(uuid(7)) @db.Char(36)
+  messageId   String                       @db.VarChar(36)
+  channel     String                       @db.VarChar(64)
+  listener    String                       @db.VarChar(255)
+  status      InboundMessageDeliveryStatus @default(pending)
+  attempts    Int                          @default(0)
+  lastError   String?                      @db.VarChar(2000)
+  leasedUntil DateTime?
+  processedAt DateTime?
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([status, updatedAt])
+  @@unique([messageId, listener])
+}
+
+model MessageCursor {
+  id      String @id @default(uuid(7)) @db.Char(36)
+  channel String @unique @db.VarChar(64)
+  cursor  String @default("") @db.VarChar(1000)
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
 model OutboundMessage {
   id                String                @id @default(uuid(7)) @db.Char(36)
   channel           String                @db.VarChar(64)
@@ -475,6 +533,18 @@ enum FileProcessingStatus {
   pending
   processing
   ready
+  failed
+}
+
+enum InboundMessageStatus {
+  received
+  processed
+  failed
+}
+
+enum InboundMessageDeliveryStatus {
+  pending
+  processed
   failed
 }
 

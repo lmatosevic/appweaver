@@ -17,7 +17,8 @@ type TicketNotice = {
 
 /**
  * Queues the messages of a notification at once, the email and the text message alike: both are channels of
- * `MessagingService`, the built-in `email` one sending through the mailer and `sms` through the SMS sender (Twilio).
+ * `MessagingService`, the built-in `email` one sending through the mailer and `sms` the Twilio number, which also
+ * receives the replies of the customers (`intake/sms-replies.ts`).
  * It never fails the caller, a ticket is stored whether its notification is sent or not.
  */
 async function notify(messages: ChannelMessage[]): Promise<void> {
@@ -51,7 +52,7 @@ export function sendTicketReceived(ticket: TicketNotice): Promise<void> {
     },
     ...text(
       ticket.customer.phone,
-      `Support: we received your request ${ticket.reference} and will reply by email.`
+      `Support: we received your request ${ticket.reference}. Reply to this message to add to it.`
     )
   ]);
 }
@@ -70,7 +71,7 @@ export function sendAgentReply(
     },
     ...text(
       ticket.customer.phone,
-      `Support: ${reply.agentName} replied to your request ${ticket.reference}, check your email.`
+      `Support: ${reply.agentName} replied to your request ${ticket.reference} by email. Reply to this message to answer.`
     )
   ]);
 }

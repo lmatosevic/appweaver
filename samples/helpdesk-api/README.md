@@ -22,7 +22,8 @@ threads read page by page, and the workload of the teams over time. It runs on M
 | SLA deadlines from a policy table, and a scheduled escalation job                          | [`features/sla/`](src/features/sla/escalation-job.ts)                                                             |
 | Service hooks moving the ticket status with every reply, and notifying the customer        | [`resources/ticket-message/service.ts`](src/resources/ticket-message/service.ts)                                  |
 | Emails and text messages (Twilio) sent through one interface, `MessagingService.sendBulk`  | [`features/notifications/ticket-notifications.ts`](src/features/notifications/ticket-notifications.ts)            |
-| The sent messages checked in the tests on the `memory` channels                            | [`test/e2e/notifications.test.ts`](test/e2e/notifications.test.ts)                                                |
+| A listener adding the text message of a customer to their ticket (`onMessage`)             | [`features/intake/sms-replies.ts`](src/features/intake/sms-replies.ts)                                            |
+| The sent and the received messages checked in the tests on the `memory` channels           | [`test/e2e/notifications.test.ts`](test/e2e/notifications.test.ts), [`sms-replies.test.ts`](test/e2e/sms-replies.test.ts) |
 | Cursor pagination through long message threads                                             | [`test/e2e/conversation.test.ts`](test/e2e/conversation.test.ts)                                                  |
 | Message attachments (array files) and a computed `overdue` flag                            | message and ticket models                                                                                         |
 | OAuth2 sign-in limited to existing staff (`checkOAuth2User`)                               | [`resources/user/service.ts`](src/resources/user/service.ts)                                                      |
@@ -103,31 +104,62 @@ curl -s localhost:5004/auth/account/two-factor/totp/confirm -H "authorization: B
 ### Notifications by email and SMS
 
 The notifications of a ticket go out through `MessagingService` of `@appweaver/messaging`, an email and a text
-message alike: its built-in `email` channel sends through the mailer and its `sms` channel through the SMS sender, the
-same Twilio account as the 2FA codes, both by a job of the `messaging-send` queue.
+message alike: its built-in `email` channel sends through the mailer and its `sms` channel is the Twilio number, the
+same account as the 2FA codes, both by a job of the `messaging-send` queue.
 
-| When                                    | Email                 | Text message                                         |
-|-----------------------------------------|-----------------------|------------------------------------------------------|
-| A ticket is opened                      | The customer          | The customer, when they left a `phone`               |
-| An agent replies (not an internal note) | The customer          | The customer, when they left a `phone`               |
-| A ticket is escalated                   | The team of the ticket | The assignee, when their phone is verified           |
+| When                                    | Email                  | Text message                               |
+|-----------------------------------------|------------------------|--------------------------------------------|
+| A ticket is opened                      | The customer           | The customer, when they left a `phone`     |
+| An agent replies (not an internal note) | The customer           | The customer, when they left a `phone`     |
+| A ticket is escalated                   | The team of the ticket | The assignee, when their phone is verified |
 
 Both channels store what they send (`messaging.sentHistory.enabled` and the `storeSent` of each in
-[`appweaver.json`](appweaver.json)): an `OutboundMessage` record per
-email and text message, with its recipient, its content and whether the provider took it (`sent`, `failed`, or
-`retrying` between two attempts). The records are kept for 180 days and up to 10 000 per channel
-(`messaging.sentHistory`), the text messages for 30 days (`sentHistoryRetention` of the `sms` channel); the 2FA codes
-go through `SmsService` and are never stored.
+[`appweaver.json`](appweaver.json)): an `OutboundMessage` record per email and text message, with its recipient, its
+content and whether the provider took it (`sent`, `failed`, or `retrying` between two attempts). The records are kept
+for 180 days and up to 10 000 per channel (`messaging.sentHistory`), the text messages for 30 days
+(`sentHistoryRetention` of the `sms` channel); the 2FA codes go through `SmsService` and are never stored.
 
-The module only sends here, so its inbox tables are left out (`messaging.inbox.enabled: false` in
-[`appweaver.json`](appweaver.json)). In development the JSON mailer and the JSON SMS sender write both to the log; in
-the tests the two channels are `memory` ones, and a test reads what was sent with `memoryMailbox('sms').sent()`.
+### Replies by SMS
+
+The `sms` channel also receives: a text message a customer sends to the number is added to their ticket as their
+reply, which puts the ticket back in the queue of the agent
+([`features/intake/sms-replies.ts`](src/features/intake/sms-replies.ts)). The customer is matched by the number the
+message came from, and the ticket is the one the message quotes (`HD-7K2Q9X`), otherwise their latest one that is not
+closed. The message of a number without a ticket is only logged.
+
+`@appweaver/messaging` stores every received message and hands it to the listener by a job of its queue, again after
+a failure, so the reply is written by the reference of its text message (`sms:<the ID of Twilio>`), never twice.
+
+In development the channel is a `memory` one: the emails are written to the log by the JSON mailer, the text messages
+are kept in the `OutboundMessage` table, and a received one is posted to the webhook of the channel:
+
+```bash
+curl -s localhost:5004/messaging/webhooks/sms -H 'content-type: application/json' \
+  -d "{\"kind\":\"sms\",\"providerMessageId\":\"dev-$(date +%s)\",\"from\":\"+15005550006\",\"text\":\"It arrived today, thanks!\"}"
+```
+
+The memory channel numbers its messages from 1 in every run, so the request names an ID of its own: a message with
+the ID of a stored one is taken as received before. In the tests a message is delivered with
+`memoryMailbox('sms').deliver()` and what was sent is read with `memoryMailbox('sms').sent()`.
+
+With a Twilio account, `.env` selects the real channel beside the `SMS_*` variables of the 2FA:
+
+```bash
+MESSAGING_CHANNELS_SMS_DRIVER=twilio
+# Without a public URL: read the new messages from Twilio every 10 seconds
+MESSAGING_CHANNELS_SMS_RECEIVE=poll
+MESSAGING_POLLING_INTERVAL=10s
+```
+
+In production Twilio posts the messages instead: set the webhook of the number ("A message comes in") to
+`https://<host>/messaging/webhooks/sms`, method `POST`, and `MESSAGING_WEBHOOKS_PUBLIC_URL` to `https://<host>` when
+the application is behind a proxy, since Twilio signs the URL it calls.
 
 ## Try it out
 
 ```bash
 # Anyone opens a ticket through the support form, and gets the reference back. With a phone number the customer
-# is also texted about the ticket and its replies (written to the log by the JSON SMS sender in development)
+# is also texted about the ticket and its replies, and answers by a text message
 curl -s localhost:5004/api/support/tickets -H 'content-type: application/json' -d '{
   "name": "Zoran", "email": "zoran@example.com", "phone": "+15005550006",
   "subject": "Order not arrived", "description": "My order from last week has not arrived yet."

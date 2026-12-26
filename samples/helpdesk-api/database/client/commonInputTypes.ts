@@ -379,11 +379,11 @@ export type JsonNullableFilterBase<$PrismaModel = never> = {
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
 }
 
-export type EnumOutboundMessageStatusFilter<$PrismaModel = never> = {
-  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
-  in?: $Enums.OutboundMessageStatus[]
-  notIn?: $Enums.OutboundMessageStatus[]
-  not?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel> | $Enums.OutboundMessageStatus
+export type EnumInboundMessageStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageStatus | Prisma.EnumInboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageStatus[]
+  notIn?: $Enums.InboundMessageStatus[]
+  not?: Prisma.NestedEnumInboundMessageStatusFilter<$PrismaModel> | $Enums.InboundMessageStatus
 }
 
 export type JsonNullableWithAggregatesFilter<$PrismaModel = never> =
@@ -411,6 +411,40 @@ export type JsonNullableWithAggregatesFilterBase<$PrismaModel = never> = {
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedJsonNullableFilter<$PrismaModel>
   _max?: Prisma.NestedJsonNullableFilter<$PrismaModel>
+}
+
+export type EnumInboundMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageStatus | Prisma.EnumInboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageStatus[]
+  notIn?: $Enums.InboundMessageStatus[]
+  not?: Prisma.NestedEnumInboundMessageStatusWithAggregatesFilter<$PrismaModel> | $Enums.InboundMessageStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumInboundMessageStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumInboundMessageStatusFilter<$PrismaModel>
+}
+
+export type EnumInboundMessageDeliveryStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageDeliveryStatus | Prisma.EnumInboundMessageDeliveryStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageDeliveryStatus[]
+  notIn?: $Enums.InboundMessageDeliveryStatus[]
+  not?: Prisma.NestedEnumInboundMessageDeliveryStatusFilter<$PrismaModel> | $Enums.InboundMessageDeliveryStatus
+}
+
+export type EnumInboundMessageDeliveryStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageDeliveryStatus | Prisma.EnumInboundMessageDeliveryStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageDeliveryStatus[]
+  notIn?: $Enums.InboundMessageDeliveryStatus[]
+  not?: Prisma.NestedEnumInboundMessageDeliveryStatusWithAggregatesFilter<$PrismaModel> | $Enums.InboundMessageDeliveryStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumInboundMessageDeliveryStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumInboundMessageDeliveryStatusFilter<$PrismaModel>
+}
+
+export type EnumOutboundMessageStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.OutboundMessageStatus[]
+  notIn?: $Enums.OutboundMessageStatus[]
+  not?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel> | $Enums.OutboundMessageStatus
 }
 
 export type EnumOutboundMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
@@ -794,11 +828,11 @@ export type NestedEnumFileProcessingStatusNullableWithAggregatesFilter<$PrismaMo
   _max?: Prisma.NestedEnumFileProcessingStatusNullableFilter<$PrismaModel>
 }
 
-export type NestedEnumOutboundMessageStatusFilter<$PrismaModel = never> = {
-  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
-  in?: $Enums.OutboundMessageStatus[]
-  notIn?: $Enums.OutboundMessageStatus[]
-  not?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel> | $Enums.OutboundMessageStatus
+export type NestedEnumInboundMessageStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageStatus | Prisma.EnumInboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageStatus[]
+  notIn?: $Enums.InboundMessageStatus[]
+  not?: Prisma.NestedEnumInboundMessageStatusFilter<$PrismaModel> | $Enums.InboundMessageStatus
 }
 
 export type NestedJsonNullableFilter<$PrismaModel = never> =
@@ -823,6 +857,40 @@ export type NestedJsonNullableFilterBase<$PrismaModel = never> = {
   gt?: runtime.InputJsonValue
   gte?: runtime.InputJsonValue
   not?: runtime.InputJsonValue | Prisma.JsonFieldRefInput<$PrismaModel> | Prisma.JsonNullValueFilter
+}
+
+export type NestedEnumInboundMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageStatus | Prisma.EnumInboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageStatus[]
+  notIn?: $Enums.InboundMessageStatus[]
+  not?: Prisma.NestedEnumInboundMessageStatusWithAggregatesFilter<$PrismaModel> | $Enums.InboundMessageStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumInboundMessageStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumInboundMessageStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumInboundMessageDeliveryStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageDeliveryStatus | Prisma.EnumInboundMessageDeliveryStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageDeliveryStatus[]
+  notIn?: $Enums.InboundMessageDeliveryStatus[]
+  not?: Prisma.NestedEnumInboundMessageDeliveryStatusFilter<$PrismaModel> | $Enums.InboundMessageDeliveryStatus
+}
+
+export type NestedEnumInboundMessageDeliveryStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboundMessageDeliveryStatus | Prisma.EnumInboundMessageDeliveryStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.InboundMessageDeliveryStatus[]
+  notIn?: $Enums.InboundMessageDeliveryStatus[]
+  not?: Prisma.NestedEnumInboundMessageDeliveryStatusWithAggregatesFilter<$PrismaModel> | $Enums.InboundMessageDeliveryStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumInboundMessageDeliveryStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumInboundMessageDeliveryStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumOutboundMessageStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.OutboundMessageStatus | Prisma.EnumOutboundMessageStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.OutboundMessageStatus[]
+  notIn?: $Enums.OutboundMessageStatus[]
+  not?: Prisma.NestedEnumOutboundMessageStatusFilter<$PrismaModel> | $Enums.OutboundMessageStatus
 }
 
 export type NestedEnumOutboundMessageStatusWithAggregatesFilter<$PrismaModel = never> = {
