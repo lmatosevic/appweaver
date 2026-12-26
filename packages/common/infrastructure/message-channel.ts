@@ -311,11 +311,16 @@ export abstract class MessageChannel {
     return this.unsupported('webhook');
   }
 
-  /** Marks, moves or deletes messages at their provider, in as few calls as it takes (`acknowledge`). */
+  /**
+   * Marks, moves or deletes messages at their provider, in as few calls as it takes (`acknowledge`).
+   *
+   * @return {Promise<Record<string, string> | void>} The new `providerMessageId` of the messages a move gave another
+   * one, by their previous ID, for a provider whose IDs name where a message is, i.e. the mailbox of an email.
+   */
   public async acknowledge(
     _ids: string[],
     _acknowledgement: MessageAcknowledgement
-  ): Promise<void> {
+  ): Promise<Record<string, string> | void> {
     return this.unsupported('acknowledge');
   }
 

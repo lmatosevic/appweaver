@@ -275,7 +275,7 @@ describe('imap-channel', () => {
       });
       const [client] = server.clients;
       expect(client.called('search')).toEqual([[{ all: true }, { uid: true }]]);
-      expect(client.called('fetchAll')[0]).toEqual([
+      expect(client.called('fetch')[0]).toEqual([
         '3,2,1',
         {
           uid: true,
@@ -343,7 +343,7 @@ describe('imap-channel', () => {
     test('reads nothing of an empty mailbox', async () => {
       server = resetImapServer();
       await expect(channel.list({})).resolves.toEqual({ items: [] });
-      expect(server.clients[0].called('fetchAll')).toEqual([]);
+      expect(server.clients[0].called('fetch')).toEqual([]);
     });
 
     test('fails for a search the server refuses', async () => {
@@ -397,27 +397,59 @@ describe('imap-channel', () => {
     });
 
     test('takes the time of an email without one of the server from its date, else now', async () => {
-      const fetchAll = jest.spyOn(
+      const fetch = jest.spyOn(
         jest.requireActual('./fixtures/fake-imap').ImapFlow.prototype,
-        'fetchAll'
+        'fetch'
       );
+      const fetched = (...emails: object[]) =>
+        fetch.mockImplementationOnce(async function* () {
+          yield* emails;
+        });
       server.append({ date: day(5) });
       const [stored] = server.messages;
 
-      fetchAll.mockResolvedValueOnce([{ uid: 1, source: stored.source }]);
+      fetched({ uid: 1, source: stored.source });
       expect((await channel.get('7:1'))!.receivedAt).toEqual(day(5));
 
-      fetchAll.mockResolvedValueOnce([
-        { uid: 1, source: Buffer.from('From: a@example.com\r\n\r\nText') }
-      ]);
+      fetched({
+        uid: 1,
+        source: Buffer.from('From: a@example.com\r\n\r\nText')
+      });
       const before = Date.now();
       expect(
         (await channel.get('7:1'))!.receivedAt.getTime()
       ).toBeGreaterThanOrEqual(before);
 
       // An email whose source the server did not return
-      fetchAll.mockResolvedValueOnce([{ uid: 1 }]);
+      fetched({ uid: 1 });
       await expect(channel.get('7:1')).resolves.toBeNull();
+      fetched({ uid: 1 });
+      await expect(channel.attachment('7:1', '1')).resolves.toBeNull();
+    });
+
+    test('reads the emails in the order of their UIDs, whatever the one of the server', async () => {
+      jest
+        .spyOn(
+          jest.requireActual('./fixtures/fake-imap').ImapFlow.prototype,
+          'fetch'
+        )
+        .mockImplementationOnce(async function* () {
+          yield { uid: 2, source: Buffer.from('Subject: two\r\n\r\nText') };
+          yield { uid: 1, source: Buffer.from('Subject: one\r\n\r\nText') };
+        });
+      server.append();
+      server.append();
+
+      const { messages } = await channel.pull(undefined, {
+        limit: 10,
+        start: 'beginning'
+      });
+
+      expect(subjects(messages)).toEqual(['one', 'two']);
+      expect(messages.map((message) => 'uid' in message)).toEqual([
+        false,
+        false
+      ]);
     });
   });
 
@@ -535,6 +567,45 @@ describe('imap-channel', () => {
       expect(unseen).toMatchObject({ cursor: '7:3', more: false });
       expect(subjects(all.messages)).toEqual(['seen', 'unseen']);
       expect(all).toMatchObject({ cursor: '7:2', more: true });
+    });
+
+    test('reads only the unseen emails that were there, however many reads they take', async () => {
+      for (const [subject, seen] of [
+        ['seen 1', true],
+        ['unseen 2', false],
+        ['unseen 3', false],
+        ['seen 4', true],
+        ['unseen 5', false],
+        ['seen 6', true]
+      ] as const) {
+        server.append({ subject, seen });
+      }
+
+      const first = await pull(undefined, 'unseen');
+      // An email arriving between two reads, which is read whatever its state
+      server.append({ subject: 'new 7', seen: true });
+      const second = await pull(first.cursor, 'unseen');
+      const third = await pull(second.cursor, 'unseen');
+      const fourth = await pull(third.cursor, 'unseen');
+
+      expect(subjects(first.messages)).toEqual(['unseen 2', 'unseen 3']);
+      expect(first).toMatchObject({ cursor: '7:3:6', more: true });
+      expect(subjects(second.messages)).toEqual(['unseen 5']);
+      expect(second).toMatchObject({ cursor: '7:6', more: true });
+      expect(subjects(third.messages)).toEqual(['new 7']);
+      expect(third).toMatchObject({ cursor: '7:7', more: false });
+      expect(fourth).toEqual({ messages: [], cursor: '7:7', more: false });
+      expect(server.clients[1].called('search')).toEqual([
+        [{ seen: false, uid: '4:6' }, { uid: true }]
+      ]);
+    });
+
+    test('starts an empty mailbox at its unseen emails with nothing to read', async () => {
+      await expect(pull(undefined, 'unseen')).resolves.toEqual({
+        messages: [],
+        cursor: '7:0',
+        more: false
+      });
     });
 
     test('reads the emails after its cursor in pages', async () => {
@@ -761,15 +832,128 @@ describe('imap-channel', () => {
     });
 
     test('moves or deletes an email', async () => {
+      server.mailboxes.add('Archive');
+
       await channel.acknowledge(['7:1'], { moveTo: 'Archive' });
       expect(server.messages[0].mailbox).toBe('Archive');
       expect(server.clients[0].called('messageMove')).toEqual([
         ['1', 'Archive', { uid: true }]
       ]);
+      expect(server.clients[0].called('mailboxCreate')).toEqual([]);
 
       await channel.acknowledge(['7:2'], { delete: true, moveTo: 'Archive' });
       expect(server.inbox()).toEqual([]);
       expect(server.clients[1].called('messageMove')).toEqual([]);
+    });
+
+    test('tells the new ID of a moved email, which is read by it from then on', async () => {
+      server.messages[0].source = Buffer.from(
+        [
+          'Subject: one',
+          'Content-Type: multipart/mixed; boundary="b"',
+          '',
+          '--b',
+          'Content-Type: text/plain',
+          '',
+          'Attached',
+          '--b',
+          'Content-Type: text/csv; name="orders.csv"',
+          'Content-Disposition: attachment; filename="orders.csv"',
+          '',
+          'id,total',
+          '--b--',
+          ''
+        ].join('\r\n')
+      );
+      server.mailboxes.add('Archive');
+
+      const moved = await channel.acknowledge(['7:1', '7:2', '6:9'], {
+        moveTo: 'Archive'
+      });
+
+      expect(moved).toEqual({ '7:1': '9:1:Archive', '7:2': '9:2:Archive' });
+      await expect(channel.get('7:1')).resolves.toBeNull();
+      await expect(channel.get('9:1:Archive')).resolves.toMatchObject({
+        providerMessageId: '9:1:Archive',
+        subject: 'one',
+        email: { mailbox: 'Archive' }
+      });
+      expect(server.clients.at(-1)!.called('getMailboxLock')).toEqual([
+        ['Archive', { readOnly: true }]
+      ]);
+      const file = await channel.attachment('9:1:Archive', '1');
+      expect(file!.content.toString()).toContain('id,total');
+      // Another state of that mailbox
+      await expect(channel.get('8:1:Archive')).resolves.toBeNull();
+    });
+
+    test('acknowledges the emails of every mailbox in a call of its own', async () => {
+      server.mailboxes.add('Archive');
+      server.mailboxes.add('Done: 2026');
+      const moved = await channel.acknowledge(['7:1'], { moveTo: 'Archive' });
+
+      await expect(
+        channel.acknowledge([moved['7:1'], '7:2'], { moveTo: 'Done: 2026' })
+      ).resolves.toEqual({
+        '9:1:Archive': '9:1:Done: 2026',
+        '7:2': '9:2:Done: 2026'
+      });
+      // A mailbox with the separator of the ID in its name
+      await expect(channel.get('9:2:Done: 2026')).resolves.toMatchObject({
+        subject: 'two'
+      });
+      await channel.acknowledge(['9:2:Done: 2026'], { seen: true });
+      expect(server.messages[1].flags.has('\\Seen')).toBe(true);
+    });
+
+    test('names the mailbox of the channel in no ID, also of an email moved back to it', async () => {
+      server.mailboxes.add('Archive');
+      const moved = await channel.acknowledge(['7:1'], { moveTo: 'Archive' });
+      server.mailboxes.add('INBOX');
+
+      await expect(
+        channel.acknowledge([moved['7:1']], { moveTo: 'INBOX' })
+      ).resolves.toEqual({ '9:1:Archive': '9:3' });
+    });
+
+    test('tells no ID where the server tells none', async () => {
+      server.mailboxes.add('Archive');
+      server.uidPlus = false;
+
+      await expect(
+        channel.acknowledge(['7:1'], { moveTo: 'Archive' })
+      ).resolves.toEqual({});
+      expect(server.messages[0].mailbox).toBe('Archive');
+    });
+
+    test('creates the mailbox the emails are moved to when the account has none', async () => {
+      await expect(
+        channel.acknowledge(['7:1'], { moveTo: 'Processed' })
+      ).resolves.toEqual({ '7:1': '9:1:Processed' });
+
+      const [client] = server.clients;
+      expect(client.called('mailboxCreate')).toEqual([['Processed']]);
+      expect(client.called('messageMove')).toHaveLength(2);
+    });
+
+    test('fails when the server refuses to mark, move or delete', async () => {
+      const refused = { code: ErrorCode.MessagingRequestFailed };
+      server.failures.mailboxCreate = new Error('No permission');
+
+      await expect(
+        channel.acknowledge(['7:1'], { moveTo: 'Processed' })
+      ).rejects.toMatchObject(refused);
+      for (const [method, acknowledgement] of [
+        ['messageFlagsAdd', { seen: true }],
+        ['messageFlagsRemove', { seen: false }],
+        ['messageDelete', { delete: true }]
+      ] as const) {
+        server.refusals.add(method);
+        await expect(
+          channel.acknowledge(['7:1'], acknowledgement)
+        ).rejects.toMatchObject(refused);
+      }
+      expect(server.inbox()).toHaveLength(2);
     });
 
     test('marks several emails in one call, without the ones of another state of the mailbox', async () => {

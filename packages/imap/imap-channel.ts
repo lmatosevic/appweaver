@@ -1,4 +1,4 @@
-import { ImapFlow, SearchObject } from 'imapflow';
+import { CopyResponseObject, ImapFlow, SearchObject } from 'imapflow';
 import {
   ConfigurationError,
   createLogger,
@@ -44,16 +44,21 @@ type Fetched = {
 
 /** The selected mailbox of a connection. */
 type Mailbox = {
+  /** The path as the server names it, i.e. with the prefix of its namespace */
+  path: string;
   uidValidity: bigint;
   uidNext: number;
+  /** Whether it is the mailbox of the channel */
+  own: boolean;
 };
 
 /**
  * Reads the mailbox of an email account over IMAP, the `imap` driver of the `messaging.channels` config, on ImapFlow.
  * A watched mailbox keeps one connection in IDLE telling of a new email at once, and every read opens a connection of
- * its own. The ID of a message is `<uidValidity>:<uid>`, the cursor of a mailbox the ID of the last email read. The
- * account signs in with the `password` of the channel, or with an access token (`token`, or the function of
- * `setMessageChannelTokenProvider`) where the provider asks for OAuth2.
+ * its own. The ID of a message is `<uidValidity>:<uid>`, with `:<mailbox>` after it for an email of another mailbox
+ * than the one of the channel, which is what an email moved there gets. The cursor of a mailbox is the ID of the last
+ * email read. The account signs in with the `password` of the channel, or with an access token (`token`, or the
+ * function of `setMessageChannelTokenProvider`) where the provider asks for OAuth2.
  */
 export class ImapChannel extends MessageChannel {
   readonly capabilities: readonly MessageChannelCapability[] = [
@@ -136,7 +141,7 @@ export class ImapChannel extends MessageChannel {
           ? null
           : ((await this.read(client, mailbox, [uid]))[0] ?? null);
       },
-      { readOnly: true }
+      { readOnly: true, mailbox: this.mailboxOf(id) }
     );
   }
 
@@ -150,20 +155,23 @@ export class ImapChannel extends MessageChannel {
         if (uid === undefined) {
           return null;
         }
-        const [fetched] = await fetchSources(client, [uid]);
-        if (!fetched?.source) {
-          return null;
+        for await (const fetched of fetchSources(client, [uid])) {
+          const parsed = fetched.source
+            ? await this.parse(fetched.source, uid)
+            : undefined;
+          return parsed?.files.find((file) => file.id === attachmentId) ?? null;
         }
-        const parsed = await this.parse(fetched.source, uid);
-        return parsed?.files.find((file) => file.id === attachmentId) ?? null;
+        return null;
       },
-      { readOnly: true }
+      { readOnly: true, mailbox: this.mailboxOf(id) }
     );
   }
 
   /**
    * Reads the emails after the cursor, by their UIDs. A mailbox that was created again (another `uidValidity`) makes
-   * every stored UID meaningless, so it is read from its newest email on, like a channel starting at `now`.
+   * every stored UID meaningless, so it is read from its newest email on, like a channel starting at `now`. A channel
+   * starting at `unseen` reads only the unseen ones of the emails its mailbox had at its first read, its cursor
+   * naming the last of them (`<uidValidity>:<uid>:<last>`) until it is past them.
    */
   public pull(
     cursor: string | undefined,
@@ -181,7 +189,9 @@ export class ImapChannel extends MessageChannel {
           );
         }
         const head = mailbox.uidNext - 1;
-        const [cursorValidity, cursorUid] = (cursor ?? '').split(':');
+        const [cursorValidity, cursorUid, cursorBacklog] = (cursor ?? '').split(
+          ':'
+        );
         const restarted = cursor !== undefined && cursorValidity !== validity;
         if (restarted) {
           logger.warn(
@@ -194,12 +204,39 @@ export class ImapChannel extends MessageChannel {
         }
 
         const after = cursor === undefined ? 0 : Number(cursorUid);
+        // The emails that were there before the first read of a channel starting at `unseen`, of which only the
+        // unseen ones are read, however many reads that takes
+        const backlog =
+          cursor === undefined
+            ? options.start === 'unseen'
+              ? head
+              : 0
+            : Number(cursorBacklog ?? 0);
+        if (backlog > after) {
+          const unseen = (
+            await this.search(client, {
+              seen: false,
+              uid: `${after + 1}:${backlog}`
+            })
+          )
+            .filter((uid) => uid > after && uid <= backlog)
+            .sort((a, b) => a - b);
+          const page = unseen.slice(0, options.limit);
+          const more = unseen.length > page.length;
+          return {
+            messages: await this.read(client, mailbox, page),
+            cursor: more
+              ? `${validity}:${page[page.length - 1]}:${backlog}`
+              : `${validity}:${backlog}`,
+            // The emails that arrived since are read by their UIDs
+            more: more || head > backlog
+          };
+        }
+
         const found =
-          cursor === undefined && options.start === 'unseen'
-            ? await this.search(client, { seen: false })
-            : head > after
-              ? await this.search(client, { uid: `${after + 1}:*` })
-              : [];
+          head > after
+            ? await this.search(client, { uid: `${after + 1}:*` })
+            : [];
         // A range ending with `*` always holds the last email, also one before the range
         const uids = found.filter((uid) => uid > after).sort((a, b) => a - b);
         const page = uids.slice(0, options.limit);
@@ -296,33 +333,93 @@ export class ImapChannel extends MessageChannel {
     };
   }
 
+  /**
+   * Marks, moves or deletes emails, the ones of each mailbox in one call. A mailbox emails are moved to is created
+   * when the account has none of its name.
+   *
+   * @return {Promise<Record<string, string>>} The new ID of every moved email by its previous one, where the server
+   * tells where it put them (UIDPLUS): an email is read by its new ID from then on.
+   * @throws {MessagingError} `MESSAGING_REQUEST_FAILED` when the server refuses to mark, move or delete them.
+   */
   public async acknowledge(
     ids: string[],
     acknowledgement: MessageAcknowledgement
-  ): Promise<void> {
-    await this.session(async (client, mailbox) => {
-      const range = ids
-        .map((id) => uidOf(id, mailbox))
-        .filter((uid) => uid !== undefined)
-        .join(',');
-      if (!range) {
-        return;
-      }
-      if (acknowledgement.seen === true) {
-        await client.messageFlagsAdd(range, ['\\Seen'], { uid: true });
-      } else if (acknowledgement.seen === false) {
-        await client.messageFlagsRemove(range, ['\\Seen'], { uid: true });
-      }
-      if (acknowledgement.delete) {
-        await client.messageDelete(range, { uid: true });
-      } else if (acknowledgement.moveTo) {
-        await client.messageMove(range, acknowledgement.moveTo, { uid: true });
-      }
-    });
+  ): Promise<Record<string, string>> {
+    const groups = new Map<string, string[]>();
+    for (const id of ids) {
+      const path = this.mailboxOf(id);
+      groups.set(path, [...(groups.get(path) ?? []), id]);
+    }
+    const moved: Record<string, string> = {};
+    for (const [path, group] of groups) {
+      await this.session(
+        async (client, mailbox) => {
+          const uids = new Map<number, string>();
+          for (const id of group) {
+            const uid = uidOf(id, mailbox);
+            if (uid !== undefined) {
+              uids.set(uid, id);
+            }
+          }
+          const range = [...uids.keys()].join(',');
+          if (!range) {
+            return;
+          }
+          const done = (action: string, result: unknown) => {
+            // ImapFlow answers a refused command with `false` rather than an error
+            if (!result) {
+              throw new MessagingError(
+                ErrorCode.MessagingRequestFailed,
+                `The mail server of the messaging channel '${this.config.name}' refused to ${action} its emails`,
+                { channel: this.config.name, driver: 'imap' }
+              );
+            }
+          };
+          if (acknowledgement.seen === true) {
+            done(
+              'mark',
+              await client.messageFlagsAdd(range, ['\\Seen'], { uid: true })
+            );
+          } else if (acknowledgement.seen === false) {
+            done(
+              'mark',
+              await client.messageFlagsRemove(range, ['\\Seen'], { uid: true })
+            );
+          }
+          if (acknowledgement.delete) {
+            done('delete', await client.messageDelete(range, { uid: true }));
+          } else if (acknowledgement.moveTo) {
+            const target = acknowledgement.moveTo;
+            let result = await client.messageMove(range, target, {
+              uid: true
+            });
+            if (!result) {
+              // A mailbox the account does not have yet
+              await client.mailboxCreate(target).catch(() => undefined);
+              result = await client.messageMove(range, target, { uid: true });
+            }
+            done('move', result);
+            const { uidMap, uidValidity, destination } =
+              result as CopyResponseObject;
+            if (uidMap && uidValidity !== undefined) {
+              for (const [uid, id] of uids) {
+                const next = uidMap.get(uid);
+                if (next !== undefined) {
+                  moved[id] = this.messageId(uidValidity, next, destination);
+                }
+              }
+            }
+          }
+        },
+        { mailbox: path }
+      );
+    }
+    return moved;
   }
 
   /**
-   * Runs calls on a connection of their own with the mailbox selected, closed once they are done.
+   * Runs calls on a connection of their own with a mailbox selected, the one of the channel by default, closed once
+   * they are done.
    *
    * @throws {MessagingError} `MESSAGING_CHANNEL_UNAVAILABLE` when the server cannot be reached or refuses the account,
    * `MESSAGING_REQUEST_FAILED` for a call the server refuses.
@@ -330,16 +427,20 @@ export class ImapChannel extends MessageChannel {
    */
   private async session<T>(
     run: (client: ImapFlow, mailbox: Mailbox) => Promise<T>,
-    options: { readOnly?: boolean } = {}
+    options: { readOnly?: boolean; mailbox?: string } = {}
   ): Promise<T> {
     let client: ImapFlow | undefined;
     try {
       client = await this.connect();
-      const lock = await client.getMailboxLock(this._mailbox, {
-        readOnly: options.readOnly ?? false
-      });
+      const lock = await client.getMailboxLock(
+        options.mailbox ?? this._mailbox,
+        { readOnly: options.readOnly ?? false }
+      );
       try {
-        return await run(client, client.mailbox as Mailbox);
+        return await run(client, {
+          ...(client.mailbox as Omit<Mailbox, 'own'>),
+          own: (options.mailbox ?? this._mailbox) === this._mailbox
+        });
       } finally {
         lock.release();
       }
@@ -389,14 +490,19 @@ export class ImapChannel extends MessageChannel {
     return client;
   }
 
-  /** Reads the emails of UIDs, the oldest first. @internal */
+  /**
+   * Reads the emails of UIDs of the selected mailbox, the oldest first. Each one is parsed as it arrives, so only the
+   * source of one email is held at a time, whatever the number of emails read.
+   *
+   * @internal
+   */
   private async read(
     client: ImapFlow,
     mailbox: Mailbox,
     uids: number[]
   ): Promise<InboundMessage[]> {
-    const messages: InboundMessage[] = [];
-    for (const fetched of await fetchSources(client, uids)) {
+    const messages: (InboundMessage & { uid: number })[] = [];
+    for await (const fetched of fetchSources(client, uids)) {
       if (!fetched.source) {
         continue;
       }
@@ -410,19 +516,34 @@ export class ImapChannel extends MessageChannel {
         : (sentAt ?? new Date());
       messages.push({
         ...parsed,
+        uid: fetched.uid,
         channel: this.config.name,
-        providerMessageId: `${mailbox.uidValidity}:${fetched.uid}`,
+        providerMessageId: this.messageId(
+          mailbox.uidValidity,
+          fetched.uid,
+          mailbox.own ? undefined : mailbox.path
+        ),
         receivedAt: received,
         email: {
           ...parsed.email,
-          mailbox: this._mailbox,
+          mailbox: mailbox.path,
           flags: [...(fetched.flags ?? [])]
         }
       });
     }
-    return messages.sort(
-      (a, b) => uidOf(a.providerMessageId)! - uidOf(b.providerMessageId)!
-    );
+    return messages
+      .sort((a, b) => a.uid - b.uid)
+      .map(({ uid: _uid, ...message }) => message);
+  }
+
+  /** The ID of an email, with its mailbox when it is not the one of the channel. @internal */
+  private messageId(validity: bigint, uid: number, path?: string): string {
+    return `${validity}:${uid}${path === undefined || path === this._mailbox ? '' : `:${path}`}`;
+  }
+
+  /** The mailbox of the email of an ID, the one of the channel for an ID naming none. @internal */
+  private mailboxOf(id: string): string {
+    return id.split(':').slice(2).join(':') || this._mailbox;
   }
 
   /**
@@ -499,24 +620,24 @@ export class ImapChannel extends MessageChannel {
 }
 
 /** The UID of a message ID, `undefined` for an ID of another state of the mailbox. */
-function uidOf(id: string, mailbox?: Mailbox): number | undefined {
+function uidOf(id: string, mailbox: Mailbox): number | undefined {
   const [validity, uid] = id.split(':');
-  if (mailbox && validity !== String(mailbox.uidValidity)) {
+  if (validity !== String(mailbox.uidValidity)) {
     return undefined;
   }
   const value = Number(uid);
   return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
-/** Fetches the sources of emails by their UIDs, up to the most bytes read of one. */
-async function fetchSources(
+/** Fetches the sources of emails by their UIDs one after another, up to the most bytes read of one. */
+async function* fetchSources(
   client: ImapFlow,
   uids: number[]
-): Promise<Fetched[]> {
+): AsyncGenerator<Fetched> {
   if (!uids.length) {
-    return [];
+    return;
   }
-  return client.fetchAll(
+  yield* client.fetch(
     uids.join(','),
     {
       uid: true,

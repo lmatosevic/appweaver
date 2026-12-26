@@ -241,6 +241,28 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
   }
 
   /**
+   * Tells whether a channel has a webhook: its driver receives by one, and its `receive` is not `none`. A channel
+   * whose driver cannot be created has none.
+   *
+   * @param {string} channel - The name of the channel.
+   * @return {Promise<boolean>} `true` for a channel taking the requests of its provider.
+   */
+  public async hasWebhook(channel: string): Promise<boolean> {
+    if (this._channels.channel(channel).receive === 'none') {
+      return false;
+    }
+    try {
+      return (await this._channels.driver(channel)).supports('webhook');
+    } catch (e) {
+      logger.warn(
+        { err: e, channel },
+        'The driver of a messaging channel could not be created for its webhook'
+      );
+      return false;
+    }
+  }
+
+  /**
    * Takes a request of the webhook of a channel: its messages are stored for the listeners and handed out once the
    * provider is answered.
    *
@@ -648,12 +670,17 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
         const stored: InboundMessage[] = [];
         const deliveries: Dispatch[] = [];
         for (const { message, listeners } of taken) {
-          const key = { channel, providerMessageId: message.providerMessageId };
-          // Looked up first, since a violated constraint would end the transaction
-          if (await this._store.messages.find(key)) {
+          const data = toRecord(message);
+          // Looked up first, since a violated constraint would end the transaction, and by the ID as it is stored
+          if (
+            await this._store.messages.find({
+              channel,
+              providerMessageId: data.providerMessageId
+            })
+          ) {
             continue;
           }
-          const record = await this._store.messages.create(toRecord(message));
+          const record = await this._store.messages.create(data);
           stored.push(message);
           for (const listener of listeners) {
             const delivery = await this._store.deliveries.create({
@@ -681,7 +708,12 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
     return result;
   }
 
-  /** Does what the `afterReceive` of a channel tells with the stored messages, at their provider. @internal */
+  /**
+   * Does what the `afterReceive` of a channel tells with the stored messages, at their provider. A message a move
+   * gave another ID is stored under it, so its handlers read it, and its files, where it is now.
+   *
+   * @internal
+   */
   private async acknowledge(
     driver: MessageChannel,
     config: MessagingChannel,
@@ -695,12 +727,30 @@ export class MessagingInbox implements OnReady, OnShutdown, OnDestroy {
       return;
     }
     try {
-      await traceMessagingCall(config, 'acknowledge', () =>
+      const moved = await traceMessagingCall(config, 'acknowledge', () =>
         driver.acknowledge(
           messages.map(({ providerMessageId }) => providerMessageId),
           acknowledgement
         )
       );
+      for (const message of messages) {
+        const id = moved?.[message.providerMessageId];
+        if (!id) {
+          continue;
+        }
+        const { providerMessageId } = toRecord(message);
+        const next = toRecord({
+          ...message,
+          providerMessageId: id,
+          ...(message.email && acknowledgement.moveTo
+            ? { email: { ...message.email, mailbox: acknowledgement.moveTo } }
+            : {})
+        });
+        await this._store.messages.updateWhere(
+          { channel: config.name, providerMessageId },
+          { providerMessageId: next.providerMessageId, details: next.details }
+        );
+      }
     } catch (e) {
       // The messages are stored, so they are handled whatever their state at the provider
       logger.warn(

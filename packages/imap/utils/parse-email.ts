@@ -33,9 +33,15 @@ export async function parseEmail(source: Buffer): Promise<ParsedEmail> {
   });
   const headers: Record<string, string> = {};
   for (const { key, value } of email.headers) {
+    // The name is written by the sender: one of the prototype of an object is no header it already has
+    if (key === '__proto__') {
+      continue;
+    }
     const decoded = PostalMime.decodeWords(value);
     // A header given more than once keeps every value, a line each
-    headers[key] = key in headers ? `${headers[key]}\n${decoded}` : decoded;
+    headers[key] = Object.hasOwn(headers, key)
+      ? `${headers[key]}\n${decoded}`
+      : decoded;
   }
   const references = (email.references ?? '').split(/\s+/).filter(Boolean);
   const files = email.attachments.map(
@@ -112,9 +118,9 @@ function isAutoSubmitted(headers: Record<string, string>): boolean {
   return (
     (autoSubmitted !== undefined && autoSubmitted !== 'no') ||
     BULK_PRECEDENCE.includes(headers.precedence?.trim().toLowerCase()) ||
-    'list-id' in headers ||
-    'x-autoreply' in headers ||
-    'x-autorespond' in headers
+    ['list-id', 'x-autoreply', 'x-autorespond'].some((name) =>
+      Object.hasOwn(headers, name)
+    )
   );
 }
 

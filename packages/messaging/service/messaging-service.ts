@@ -186,17 +186,20 @@ export class MessagingService implements OnInit, OnDestroy, IHealthCheck {
    * @param {string} channel - The name of the channel.
    * @param {string | string[]} id - The `providerMessageId` of the message, or the ones of several messages.
    * @param {MessageAcknowledgement} acknowledgement - What is done with the message.
+   * @return {Promise<Record<string, string>>} The new `providerMessageId` of every message a move gave another one,
+   * by its previous ID, i.e. of an email moved to another mailbox: the message is read by it from then on.
    * @throws {MessagingError} `MESSAGING_CAPABILITY_UNSUPPORTED` for a channel that cannot.
    */
   public async acknowledge(
     channel: string,
     id: string | string[],
     acknowledgement: MessageAcknowledgement
-  ): Promise<void> {
+  ): Promise<Record<string, string>> {
     const driver = await this._channels.driver(channel);
-    await traceMessagingCall(driver.config, 'acknowledge', () =>
+    const moved = await traceMessagingCall(driver.config, 'acknowledge', () =>
       driver.acknowledge([id].flat(), acknowledgement)
     );
+    return moved ?? {};
   }
 
   /**
