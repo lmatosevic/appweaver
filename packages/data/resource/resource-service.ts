@@ -170,7 +170,7 @@ export abstract class ResourceService<
     if (!this._client) {
       throw new ConfigurationError(
         ErrorCode.ConfigurationInvalid,
-        `ResourceService initialized with invalid model name: ${modelName}`
+        `ResourceService initialized with invalid model name: ${modelName}. The database client has no such model: run "weaver generate" and a migration after adding a model or enabling a module that brings one`
       );
     }
   }

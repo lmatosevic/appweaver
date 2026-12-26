@@ -19,9 +19,11 @@ export class Application extends LifecycleManager {
    * interface, then the onReady methods of the `OnReady` ones, i.e. the server of `@appweaver/web` listening for
    * requests. It logs the start with the environment and the version of the application, and once every service is
    * ready, that the application started with the duration of the start. The application context is frozen after the
-   * initialization to prevent further changes.
+   * initialization to prevent further changes. A start that fails stops the application before it rejects, so the
+   * services that did start release what they opened.
    *
    * @return {Promise<void>} A promise that resolves once the application is started.
+   * @throws The error of the service that failed to initialize or to get ready.
    */
   public async start(): Promise<void> {
     if (this._started) {
@@ -39,13 +41,24 @@ export class Application extends LifecycleManager {
     this._started = true;
     const start = performance.now();
 
-    await this.init();
+    try {
+      await this.init();
 
-    Object.freeze(context);
+      Object.freeze(context);
 
-    this.addProcessHandlers();
+      this.addProcessHandlers();
 
-    await this.ready();
+      await this.ready();
+    } catch (e) {
+      // What the services opened before one failed is released, i.e. their connections, timers and locks, so the
+      // caller exits, or starts again, with nothing left behind
+      try {
+        await this.stop();
+      } catch (error) {
+        logger.error(error, 'Error while trying to stop application');
+      }
+      throw e;
+    }
 
     logger.info(
       { durationMs: Math.round(performance.now() - start) },

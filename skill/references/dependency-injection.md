@@ -269,6 +269,10 @@ an `onDestroy` reach them; the hooks of one group run at once. The drivers finis
 jobs) in their own `onDestroy`, so a service that must outlive them, like `TelemetryService` of
 `@appweaver/opentelemetry` exporting the spans and logs of those jobs, flushes and stops in `onTerminate`.
 
+A start that fails (a hook of `onInit` or `onReady` throwing, i.e. an invalid config or a port in use) stops the
+application the same way before `createApp` rejects with the error of the start, so the connections, timers and locks
+taken until then are released. The stop hooks of a class may therefore run although its `onInit` never did.
+
 The HTTP server is such a service: `HttpServer` of the `@appweaver/web` module listens in `onReady` and closes in
 `onShutdown`, finishing the requests in flight before any service is destroyed.
 
