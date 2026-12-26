@@ -131,6 +131,8 @@ on it:
 | `@appweaver/stripe`                                               | The `stripe` payment gateway driver, on the official `stripe` SDK                                   |
 | `@appweaver/blockchain`                                           | The networks, wallets and contracts of the `blockchain` config, the events, the wallet sign-in      |
 | `@appweaver/ethereum`                                             | The `ethereum` blockchain driver, for Ethereum and every EVM chain, on `viem`                       |
+| `@appweaver/messaging`                                            | The received messages of the channels of the `messaging` config, the listeners, the stored inbox    |
+| `@appweaver/imap`                                                 | The `imap` messaging channel driver, a mailbox of an email account, on `imapflow`                   |
 | `@appweaver/opentelemetry`                                        | The OpenTelemetry SDK exporting the traces, metrics and logs of the instrumentation                 |
 | `@appweaver/testing`                                              | The test helpers shared by the packages                                                             |
 | `@appweaver/skill`                                                | The AI agent skill (`skill/` of the repository), synced into a project by `weaver skill sync`       |
@@ -148,7 +150,7 @@ any other file. Besides `.` and `./package.json`:
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | `@appweaver/core/config`     | The config sections of core, without loading the runtime (the CLI)                         |
 | `@appweaver/core/drivers`    | The in-process drivers (`InMemory`, `NodeEvents`, `FilesystemStorage`, `MemoryQueue`, ...) |
-| `@appweaver/core/internal`   | `context`, the transaction scope, `LifecycleManager` and `loadProviders`, for the packages |
+| `@appweaver/core/internal`   | `context`, the transaction scope, `LifecycleManager`, `loadProviders` and the lease of a stored record, for the packages |
 | `@appweaver/data/config`     | The config sections of data, without loading Prisma (the CLI and `prisma.config.ts`)       |
 | `@appweaver/web/config`      | The config sections of web, without loading Fastify                                        |
 | `@appweaver/data/internal`   | `pruneUnusedModels` and `setupDatabase`, for `weaver generate` and `weaver migrate`        |
@@ -314,8 +316,10 @@ scaffolded templates of `web+templates` and to the `auth` translations of `@appw
 
 `packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp,ffmpeg}` each hold one driver, its `module.ts` manifest and,
 when it has one, its `config.ts` section. The library a driver wraps is a dependency of its package, so an application
-installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` calls the REST API of Twilio with `fetch`, without
-the Twilio SDK. `@appweaver/ffmpeg` has no dependency either: it runs the `ffmpeg` and `ffprobe` binaries of the
+installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` holds two drivers on the Twilio SDK, the SMS sender
+and the messaging channel of the received messages: `twilio-client.ts` creates the SDK client of both with an
+`httpClient` sending through the `fetch` of the runtime, so its requests are traced, mocked by the tests and bound
+to `sms.twilio.apiUrl` and the timeout. `@appweaver/ffmpeg` has no dependency: it runs the `ffmpeg` and `ffprobe` binaries of the
 machine with `execFile` (`utils/ffmpeg-util.ts`), an upload in a temporary file (`transcodeUpload`), a few at once
 (`Limiter`). The `assertAvailable` of its processors fails the startup when a binary cannot be run: `FileProcessingService`
 calls it when it is ready, only in an instance transcoding a file field with the processor, so an API instance sending
@@ -331,7 +335,7 @@ machine without FFmpeg and required in the CI, which installs it in the test job
 | `@appweaver/bullmq`     | `BullQueue`                                    | `bullmq` (`Queue`)                            | — (requires `@appweaver/redis`)                                      |
 | `@appweaver/cron`       | `CronScheduler`                                | `cron` (`Scheduler`)                          | —                                                                    |
 | `@appweaver/nodemailer` | `SmtpMailer`                                   | `smtp` (`Mailer`)                             | `smtpConfig` (`mailer.smtp`)                                         |
-| `@appweaver/twilio`     | `TwilioSms`                                    | `twilio` (`SmsSender`)                        | `twilioConfig` (`sms.twilio`)                                        |
+| `@appweaver/twilio`     | `TwilioSms`, `TwilioChannel`                   | `twilio` (`SmsSender`, `MessageChannel`)      | `twilioConfig` (`sms.twilio`)                                        |
 | `@appweaver/handlebars` | `HandlebarsTemplateEngine`                     | `handlebars` (`TemplateEngine`)               | —                                                                    |
 | `@appweaver/sharp`      | `SharpImageProcessor`                          | `sharp` (`ImageProcessor`)                    | —                                                                    |
 | `@appweaver/ffmpeg`     | `FfmpegAudioProcessor`, `FfmpegVideoProcessor` | `ffmpeg` (`AudioProcessor`, `VideoProcessor`) | `ffmpegConfig` (`ffmpeg`)                                            |
@@ -500,9 +504,11 @@ The rules the module keeps:
   from the gateway again outside of any transaction (`steps`), then applies it and marks the event as processed in one
   transaction (`apply`). A service file exports only its class besides types and constants, since `defineExports`
   defines the first constructor-like export, which is why `onPaymentEvent` lives in `payment-handlers.ts`.
-- **Events** are delivered at least once by the `payments` queue, then the email of the event is sent
-  (`sendPaymentEmail`, following `sendAccountEmail`: the template when the engine has it, otherwise the plain text of
-  the translations).
+- **Events** are delivered at least once by the `payments` queue: the job processing a webhook event or delivering an
+  event holds its record by a lease (`leasedUntil`, taken with a compare-and-set and renewed while it runs,
+  `lease-util.ts` of `@appweaver/core/internal`), so an event queued twice is never processed by two jobs at once, and
+  the one of a process that stopped is free a minute later. Then the email of the event is sent (`sendPaymentEmail`,
+  following `sendAccountEmail`: the template when the engine has it, otherwise the plain text of the translations).
 - **Cancelling** a payment that has only a hosted checkout page (no payment at the gateway yet) closes the page
   first (`expireCheckout` of the driver), so the canceled payment cannot be paid afterwards; a page paid in the
   meantime is applied, and the cancellation fails with `PAYMENT_INVALID_STATE`.
@@ -578,19 +584,21 @@ The rules the module keeps:
   it gave for a short while, since a node may not count a transaction it just received. The remembered nonce is
   trusted only while the count of the node moves: standing still for that while, the node has lost a transaction,
   and its count is used again, which fills the gap.
-- **A record before the broadcast**: `TransactionTracker` stores a signed transaction as `pending` with its hash
-  before its driver sends it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed |
-dropped`), a transaction final by `isFinal` (the confirmations of its network on top of its block, for a reverted
-  one too). The handlers of a final transaction are an outbox on the record itself (`notifiedStatus`,
-  `notifyAttempts`), dispatched by `BlockchainTracking` (a job of the queue, or at once) and redelivered by the
-  monitor job, so they run at least once. A send inside a database transaction only logs a warning, since the
+- **A record before the broadcast**: `TransactionTracker` stores a signed transaction as `pending` with its hash before
+  its driver sends it, then moves its status with a compare-and-set (`pending → submitted → confirmed | failed |
+  dropped`), a transaction final by `isFinal` (the confirmations of its network on top of its block, for a reverted one
+  too). The handlers of a final transaction are an outbox on the record itself (`notifiedStatus`, `notifyAttempts`),
+  dispatched by `BlockchainTracking` (a job of the queue, or at once) and redelivered by the monitor job, so they run at
+  least once, and never in two workers at once: the one running them holds the record by its lease (`leasedUntil`, see
+  `lease-util.ts` of `@appweaver/core/internal`). A send inside a database transaction only logs a warning, since the
   broadcast cannot be rolled back.
-- **Events**: `EventPoller` reads the blocks after the cursor of a listener, up to the head minus the confirmations,
-  a bounded number of ranges per run, and stores the events of a range and the new cursor in one database
-  transaction, the cursor moved with a compare-and-set so two instances never store a range twice. The stored events
-  are delivered by the `blockchain` queue (in the job itself without a `Queue`), and the ones no job finished are
-  handed out again by the poll job. The mock chain lives in the process and its cursors in the database, so a cursor
-  last moved before the first block of the mock chain is moved back to the start (`chainRestarted`).
+- **Events**: `EventPoller` reads the blocks after the cursor of a listener, up to the head minus the confirmations, a
+  bounded number of ranges per run, and stores the events of a range and the new cursor in one database transaction, the
+  cursor moved with a compare-and-set so two instances never store a range twice. The stored events are delivered by the
+  `blockchain` queue (in the job itself without a `Queue`), and the ones no job finished are handed out again by the
+  poll job. The worker running a handler holds its event by a lease (`leasedUntil`), so an event handed out twice runs
+  once at a time. The mock chain lives in the process and its cursors in the database, so a cursor last moved before the
+  first block of the mock chain is moved back to the start (`chainRestarted`).
 - **The models are optional** (`blockchain.transactions.enabled`, `blockchain.events.enabled`): the `resources` of
   the manifest loads `resources/transactions.ts` and `resources/events.ts` by their flags, so a feature that is off
   gets no table, and the code reaching a table of `BlockchainStore` asks its `exists()` first.
@@ -619,6 +627,73 @@ its short message and details only. `defineEthereumContract` (`typed-contract.ts
 an `as const` ABI. It has no config section of its own. A driver of another network is a package with a
 `BlockchainDriver` provider, tested with `testBlockchainDriverContract`.
 
+## `packages/messaging`
+
+The messaging module (`@appweaver/messaging`) receives messages, requiring only `@appweaver/core`; sending stays with
+the mailer and the SMS sender. A channel of the `messaging.channels` config is read by a driver, and several are
+usable at once: `ChannelRegistry` resolves a channel by its name and creates its driver once. The drivers are
+`MessageChannel` providers of driver modules, a contract no module declares, so `loadProviders` ignores them and the
+registry loads a driver by name from `context.modules.enabled`, like the payment gateways and the blockchain
+drivers. The `memory` driver is built in and refused in production, `registerMessageChannel` registers one without a
+module. The name of the channel is stored with every record.
+
+| File                    | Purpose                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `config.ts`, `types.ts` | The `messaging` sections (the channels are a record of objects) and the shared types                       |
+| `channel/`              | `ChannelRegistry` (the drivers, the token providers), `MemoryMessageChannel` and its `memoryMailbox`         |
+| `service/`              | `MessagingService` (the reads on demand) and `message-handlers.ts` (`onMessage`, the filters)              |
+| `inbox/`                | `MessagingInbox` (receiving, storing and handing out) and `MessagingStore` (its tables)                    |
+| `resources/`            | The `InboundMessage`, `InboundMessageDelivery` and `MessageCursor` models, their policies denying all      |
+| `maintenance/`          | `messagingPoll`, `messagingRedeliver` and `messagingRetention`                                             |
+| `web/`                  | The webhook routes, `GET|POST /messaging/webhooks/:channel`                                                |
+| `tasks/`                | `messaging-sync` and `messaging-replay`                                                                    |
+| `utils/`                | The mapping of a message to its record and back, the telemetry of the module                               |
+
+- **The contract** (`MessageChannel` of `packages/common/infrastructure/message-channel.ts`): a driver declares its
+  `capabilities` (`fetch`, `poll`, `watch`, `webhook`, `acknowledge`) and implements only their methods, the others
+  rejecting with `MESSAGING_CAPABILITY_UNSUPPORTED` from the base class. A driver maps what it receives to the
+  normalized `InboundMessage`, and `pull(cursor)` returns the messages after an opaque cursor, oldest first, so the
+  module never knows the IDs of a provider.
+- **The inbox** (`MessagingInbox`) is defined with `requires: [Database]` and reached by name
+  (`inject('MessagingInbox', false)`), so the module works without `@appweaver/data`, where only the reads on demand
+  are left. A sync of a channel pulls from the cursor of its `MessageCursor`, stores the messages at least one
+  listener takes (`InboundMessage`, unique by `channel` and `providerMessageId`) with a delivery per listener, moves
+  the cursor by compare-and-set in the same transaction, and only then acknowledges them at the provider in one call
+  (`afterReceive`). The texts of a record are cut to their columns, since a message that cannot be stored would keep
+  its channel from every message after it. The syncs of a channel are coalesced in a process and serialized between the instances by the
+  `messaging:sync:<channel>` lock of `Memory`; a lost race loses the compare-and-set and stores nothing.
+- **Receiving**: `receive` of a channel resolves to `watch`, `poll`, `webhook` or `none` by the capabilities of its
+  driver. A watched channel calls a sync on every change, `messagingPoll` syncs the polled and the watched ones, and
+  the webhook route hands the messages of `handleWebhook` to the same storing, answering with the response of the
+  driver only once they are stored.
+- **Delivery**: a `queue` delivery is a job of the `messaging` queue (or of the queue of its listener) holding the ID of
+  the delivery alone, a `direct` one a promise chain per listener in the receiving process. Both take the delivery
+  first, by its lease (`leasedUntil`, a compare-and-set of `lease-util.ts` of `@appweaver/core/internal`, renewed while
+  the handler runs), then run the handler and mark it, so a delivery handed out twice never runs in two workers at once;
+  `messagingRedeliver` hands out the pending ones no worker holds after a minute, i.e. the ones of a process that
+  stopped or of a queue that lost its jobs, so a delivery is at-least-once and a handler idempotent. A stopping instance
+  finishes its running handlers and leaves the waiting `direct` ones to the next start. After its attempts a delivery is
+  `failed`, which `messaging-replay` resets.
+- **Attachments** are stored as their description. Their content is read from the provider by
+  `MessagingService.attachment`, so a message never carries megabytes through the queue.
+
+### `packages/imap`
+
+The `imap` channel driver (`@appweaver/imap`) on `imapflow`, emails parsed by `postal-mime` (`utils/parse-email.ts`).
+The ID of a message is `<uidValidity>:<uid>` and the cursor the same pair: a mailbox created again (another
+`uidValidity`) restarts the cursor at its newest email, logged as a warning. Every call opens a connection of its own
+and closes it (`session`), and `watch` keeps one in IDLE, reconnecting with a doubling delay and reporting a change
+after each reconnect, since emails may have arrived meanwhile. A search by date is by day in IMAP, so `list` searches
+a day wider on both sides and filters by the exact time. The tests run on `test/fixtures/fake-imap.ts`, a fake
+`imapflow` over an in-memory mailbox.
+
+### The Twilio channel
+
+`TwilioChannel` of `@appweaver/twilio` receives by the messaging webhook of a number, validated with
+`validateRequest` of the SDK against the public URL of the route, and reads the Messages resource for `fetch` and
+`poll`. Twilio dates have a precision of a second, so the cursor of `pull` is the second of the last message with the
+IDs already returned for it. A `whatsapp:` address makes the message of the `whatsapp` kind.
+
 ## `packages/testing`
 
 `@appweaver/testing` holds the test helpers of the packages and their modules: `resetContext` (clears the application
@@ -634,14 +709,15 @@ path into another package. Jest maps every `@appweaver/*` import to the sources 
 The contract suites of `contracts/` test a driver against the behavior every driver of its contract shares:
 `testMemoryContract`, `testStorageContract`, `testQueueContract`, `testSchedulerContract`, `testMailerContract`,
 `testSmsContract`, `testPubSubContract`, `testTimeSeriesContract`, `testAiDriverContract`,
-`testPaymentGatewayContract` and `testBlockchainDriverContract`, each called as `(name, () => driver)` at the top level of a test
+`testPaymentGatewayContract`, `testBlockchainDriverContract` and `testMessageChannelContract`, each called as `(name, () => driver)` at the top level of a test
 file. They use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
 and Bun, and create a fresh driver for every test.
 `InMemory`, `RedisMemory` (on `ioredis-mock`, which runs its Lua scripts), `MemoryPubSub`, `RedisPubSub` (on
 `ioredis-mock`), `FilesystemStorage`, `MemoryQueue`,
 `JsonMailer`, `SmtpMailer` (on a mocked transport), `JsonSms`, `TwilioSms` (on a mocked `fetch`), `MockAiDriver`,
 `OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `FakePaymentGateway`,
-`MockBlockchainDriver`, `EthereumDriver` (on a mocked `fetch`), `CronScheduler`,
+`MockBlockchainDriver`, `EthereumDriver` (on a mocked `fetch`), `MemoryMessageChannel`, `ImapChannel` (on a fake `imapflow`),
+`TwilioChannel` (on a mocked `fetch`), `CronScheduler`,
 `MemoryTimeSeries`, `DatabaseTimeSeries` and `TimescaleTimeSeries` (on SQLite, and on the databases of
 `TIMESERIES_TEST_POSTGRES_URL`, `TIMESERIES_TEST_MYSQL_URL`,
 `TIMESERIES_TEST_SQLSERVER_URL` and `TIMESERIES_TEST_TIMESCALE_URL` when set) run them, and so does the test of a driver
@@ -736,7 +812,9 @@ sender in dev and test and the Twilio keys of `.env`), `@appweaver/payments` and
 Stripe keys of `.env`, the built-in `fake` gateway while they are empty and in test), `@appweaver/blockchain` and
 `@appweaver/ethereum` (`blockchain`, with the empty RPC URL and wallet key of `.env`, the built-in `mock` network while
 they are empty, and the `mock` network and wallet as the defaults of the test environment; its `migrates` applies only
-with `data`, its `migratesWith`, and the wallet sign-in is not scaffolded), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
+with `data`, its `migratesWith`, and the wallet sign-in is not scaffolded), `@appweaver/messaging` and `@appweaver/imap`
+(`messaging`, with the empty mailbox keys of `.env`, the built-in `memory` channel while they are empty, and
+`receiveEnabled: false` in the test environment; its `migrates` applies only with `data` too), `@appweaver/handlebars` (`templates`), `@appweaver/realtime` (`realtime`),
 `@appweaver/ai` and `@appweaver/openai` (`ai`, a local Ollama endpoint and the `mock` model in test), `@appweaver/mcp` (`mcp`) and
 `@appweaver/opentelemetry` (`telemetry`, with the OTLP endpoint and telemetry off in test), every
 `@appweaver/*` package at the framework version, the version of `@appweaver/create` (`scaffold/package-versions.ts`).
@@ -795,7 +873,7 @@ A template file can have runtime-specific variants:
   replacing the file without the extension.
 
 A module is defined by data (packages, config values) and its files, its edits of the base files are an integration of
-the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`, the Twilio, Stripe and blockchain keys of `.env`), and anything
+the module alone in `apply-modules.ts` (the database password of `.env`, the SQLite rules of `.gitignore`, the Twilio, Stripe, blockchain and mailbox keys of `.env`), and anything
 else it adds to another enabled module is an integration of the two (the database, Redis and
 server parts of `docker-compose.yml`, the Dockerfile `COPY` blocks of public files, templates, locales and Prisma and
 its `data` directory of SQLite, the database roles of `start.sh`, the `emails`, `sms` and `mcp` texts the mailer, the SMS and the MCP

@@ -51,6 +51,7 @@ export type BlockchainEventMinAggregateOutputType = {
   status: $Enums.BlockchainEventStatus | null
   attempts: number | null
   lastError: string | null
+  leasedUntil: Date | null
   processedAt: Date | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -69,6 +70,7 @@ export type BlockchainEventMaxAggregateOutputType = {
   status: $Enums.BlockchainEventStatus | null
   attempts: number | null
   lastError: string | null
+  leasedUntil: Date | null
   processedAt: Date | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -88,6 +90,7 @@ export type BlockchainEventCountAggregateOutputType = {
   status: number
   attempts: number
   lastError: number
+  leasedUntil: number
   processedAt: number
   updatedAt: number
   createdAt: number
@@ -120,6 +123,7 @@ export type BlockchainEventMinAggregateInputType = {
   status?: true
   attempts?: true
   lastError?: true
+  leasedUntil?: true
   processedAt?: true
   updatedAt?: true
   createdAt?: true
@@ -138,6 +142,7 @@ export type BlockchainEventMaxAggregateInputType = {
   status?: true
   attempts?: true
   lastError?: true
+  leasedUntil?: true
   processedAt?: true
   updatedAt?: true
   createdAt?: true
@@ -157,6 +162,7 @@ export type BlockchainEventCountAggregateInputType = {
   status?: true
   attempts?: true
   lastError?: true
+  leasedUntil?: true
   processedAt?: true
   updatedAt?: true
   createdAt?: true
@@ -263,6 +269,7 @@ export type BlockchainEventGroupByOutputType = {
   status: $Enums.BlockchainEventStatus
   attempts: number
   lastError: string | null
+  leasedUntil: Date | null
   processedAt: Date | null
   updatedAt: Date
   createdAt: Date
@@ -305,6 +312,7 @@ export type BlockchainEventWhereInput = {
   status?: Prisma.EnumBlockchainEventStatusFilter<"BlockchainEvent"> | $Enums.BlockchainEventStatus
   attempts?: Prisma.IntFilter<"BlockchainEvent"> | number
   lastError?: Prisma.StringNullableFilter<"BlockchainEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"BlockchainEvent"> | Date | string | null
   processedAt?: Prisma.DateTimeNullableFilter<"BlockchainEvent"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"BlockchainEvent"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"BlockchainEvent"> | Date | string
@@ -324,6 +332,7 @@ export type BlockchainEventOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   processedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -347,6 +356,7 @@ export type BlockchainEventWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumBlockchainEventStatusFilter<"BlockchainEvent"> | $Enums.BlockchainEventStatus
   attempts?: Prisma.IntFilter<"BlockchainEvent"> | number
   lastError?: Prisma.StringNullableFilter<"BlockchainEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"BlockchainEvent"> | Date | string | null
   processedAt?: Prisma.DateTimeNullableFilter<"BlockchainEvent"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"BlockchainEvent"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"BlockchainEvent"> | Date | string
@@ -366,6 +376,7 @@ export type BlockchainEventOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   processedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -393,6 +404,7 @@ export type BlockchainEventScalarWhereWithAggregatesInput = {
   status?: Prisma.EnumBlockchainEventStatusWithAggregatesFilter<"BlockchainEvent"> | $Enums.BlockchainEventStatus
   attempts?: Prisma.IntWithAggregatesFilter<"BlockchainEvent"> | number
   lastError?: Prisma.StringNullableWithAggregatesFilter<"BlockchainEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"BlockchainEvent"> | Date | string | null
   processedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"BlockchainEvent"> | Date | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"BlockchainEvent"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"BlockchainEvent"> | Date | string
@@ -412,6 +424,7 @@ export type BlockchainEventCreateInput = {
   status?: $Enums.BlockchainEventStatus
   attempts?: number
   lastError?: string | null
+  leasedUntil?: Date | string | null
   processedAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -431,6 +444,7 @@ export type BlockchainEventUncheckedCreateInput = {
   status?: $Enums.BlockchainEventStatus
   attempts?: number
   lastError?: string | null
+  leasedUntil?: Date | string | null
   processedAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -450,6 +464,7 @@ export type BlockchainEventUpdateInput = {
   status?: Prisma.EnumBlockchainEventStatusFieldUpdateOperationsInput | $Enums.BlockchainEventStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -469,6 +484,7 @@ export type BlockchainEventUncheckedUpdateInput = {
   status?: Prisma.EnumBlockchainEventStatusFieldUpdateOperationsInput | $Enums.BlockchainEventStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -488,6 +504,7 @@ export type BlockchainEventCreateManyInput = {
   status?: $Enums.BlockchainEventStatus
   attempts?: number
   lastError?: string | null
+  leasedUntil?: Date | string | null
   processedAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -507,6 +524,7 @@ export type BlockchainEventUpdateManyMutationInput = {
   status?: Prisma.EnumBlockchainEventStatusFieldUpdateOperationsInput | $Enums.BlockchainEventStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -526,6 +544,7 @@ export type BlockchainEventUncheckedUpdateManyInput = {
   status?: Prisma.EnumBlockchainEventStatusFieldUpdateOperationsInput | $Enums.BlockchainEventStatus
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -552,6 +571,7 @@ export type BlockchainEventCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -576,6 +596,7 @@ export type BlockchainEventMaxOrderByAggregateInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -594,6 +615,7 @@ export type BlockchainEventMinOrderByAggregateInput = {
   status?: Prisma.SortOrder
   attempts?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -633,6 +655,7 @@ export type BlockchainEventSelect<ExtArgs extends runtime.Types.Extensions.Inter
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -652,6 +675,7 @@ export type BlockchainEventSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -671,6 +695,7 @@ export type BlockchainEventSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -690,12 +715,13 @@ export type BlockchainEventSelectScalar = {
   status?: boolean
   attempts?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   processedAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
 }
 
-export type BlockchainEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "network" | "listener" | "address" | "event" | "args" | "blockNumber" | "blockHash" | "transactionHash" | "logIndex" | "status" | "attempts" | "lastError" | "processedAt" | "updatedAt" | "createdAt", ExtArgs["result"]["blockchainEvent"]>
+export type BlockchainEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "network" | "listener" | "address" | "event" | "args" | "blockNumber" | "blockHash" | "transactionHash" | "logIndex" | "status" | "attempts" | "lastError" | "leasedUntil" | "processedAt" | "updatedAt" | "createdAt", ExtArgs["result"]["blockchainEvent"]>
 
 export type $BlockchainEventPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "BlockchainEvent"
@@ -714,6 +740,7 @@ export type $BlockchainEventPayload<ExtArgs extends runtime.Types.Extensions.Int
     status: $Enums.BlockchainEventStatus
     attempts: number
     lastError: string | null
+    leasedUntil: Date | null
     processedAt: Date | null
     /**
      * Audit columns
@@ -1156,6 +1183,7 @@ export interface BlockchainEventFieldRefs {
   readonly status: Prisma.FieldRef<"BlockchainEvent", 'BlockchainEventStatus'>
   readonly attempts: Prisma.FieldRef<"BlockchainEvent", 'Int'>
   readonly lastError: Prisma.FieldRef<"BlockchainEvent", 'String'>
+  readonly leasedUntil: Prisma.FieldRef<"BlockchainEvent", 'DateTime'>
   readonly processedAt: Prisma.FieldRef<"BlockchainEvent", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"BlockchainEvent", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"BlockchainEvent", 'DateTime'>

@@ -47,6 +47,7 @@ export type PaymentEventMinAggregateOutputType = {
   subscriptionId: string | null
   invoiceId: string | null
   lastError: string | null
+  leasedUntil: Date | null
   deliveredAt: Date | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -65,6 +66,7 @@ export type PaymentEventMaxAggregateOutputType = {
   subscriptionId: string | null
   invoiceId: string | null
   lastError: string | null
+  leasedUntil: Date | null
   deliveredAt: Date | null
   updatedAt: Date | null
   createdAt: Date | null
@@ -83,6 +85,7 @@ export type PaymentEventCountAggregateOutputType = {
   subscriptionId: number
   invoiceId: number
   lastError: number
+  leasedUntil: number
   deliveredAt: number
   updatedAt: number
   createdAt: number
@@ -111,6 +114,7 @@ export type PaymentEventMinAggregateInputType = {
   subscriptionId?: true
   invoiceId?: true
   lastError?: true
+  leasedUntil?: true
   deliveredAt?: true
   updatedAt?: true
   createdAt?: true
@@ -129,6 +133,7 @@ export type PaymentEventMaxAggregateInputType = {
   subscriptionId?: true
   invoiceId?: true
   lastError?: true
+  leasedUntil?: true
   deliveredAt?: true
   updatedAt?: true
   createdAt?: true
@@ -147,6 +152,7 @@ export type PaymentEventCountAggregateInputType = {
   subscriptionId?: true
   invoiceId?: true
   lastError?: true
+  leasedUntil?: true
   deliveredAt?: true
   updatedAt?: true
   createdAt?: true
@@ -252,6 +258,7 @@ export type PaymentEventGroupByOutputType = {
   subscriptionId: string | null
   invoiceId: string | null
   lastError: string | null
+  leasedUntil: Date | null
   deliveredAt: Date | null
   updatedAt: Date
   createdAt: Date
@@ -293,6 +300,7 @@ export type PaymentEventWhereInput = {
   subscriptionId?: Prisma.StringNullableFilter<"PaymentEvent"> | string | null
   invoiceId?: Prisma.StringNullableFilter<"PaymentEvent"> | string | null
   lastError?: Prisma.StringNullableFilter<"PaymentEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"PaymentEvent"> | Date | string | null
   deliveredAt?: Prisma.DateTimeNullableFilter<"PaymentEvent"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"PaymentEvent"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"PaymentEvent"> | Date | string
@@ -311,6 +319,7 @@ export type PaymentEventOrderByWithRelationInput = {
   subscriptionId?: Prisma.SortOrderInput | Prisma.SortOrder
   invoiceId?: Prisma.SortOrderInput | Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -332,6 +341,7 @@ export type PaymentEventWhereUniqueInput = Prisma.AtLeast<{
   subscriptionId?: Prisma.StringNullableFilter<"PaymentEvent"> | string | null
   invoiceId?: Prisma.StringNullableFilter<"PaymentEvent"> | string | null
   lastError?: Prisma.StringNullableFilter<"PaymentEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"PaymentEvent"> | Date | string | null
   deliveredAt?: Prisma.DateTimeNullableFilter<"PaymentEvent"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"PaymentEvent"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"PaymentEvent"> | Date | string
@@ -350,6 +360,7 @@ export type PaymentEventOrderByWithAggregationInput = {
   subscriptionId?: Prisma.SortOrderInput | Prisma.SortOrder
   invoiceId?: Prisma.SortOrderInput | Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -376,6 +387,7 @@ export type PaymentEventScalarWhereWithAggregatesInput = {
   subscriptionId?: Prisma.StringNullableWithAggregatesFilter<"PaymentEvent"> | string | null
   invoiceId?: Prisma.StringNullableWithAggregatesFilter<"PaymentEvent"> | string | null
   lastError?: Prisma.StringNullableWithAggregatesFilter<"PaymentEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"PaymentEvent"> | Date | string | null
   deliveredAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PaymentEvent"> | Date | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"PaymentEvent"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PaymentEvent"> | Date | string
@@ -394,6 +406,7 @@ export type PaymentEventCreateInput = {
   subscriptionId?: string | null
   invoiceId?: string | null
   lastError?: string | null
+  leasedUntil?: Date | string | null
   deliveredAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -412,6 +425,7 @@ export type PaymentEventUncheckedCreateInput = {
   subscriptionId?: string | null
   invoiceId?: string | null
   lastError?: string | null
+  leasedUntil?: Date | string | null
   deliveredAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -430,6 +444,7 @@ export type PaymentEventUpdateInput = {
   subscriptionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -448,6 +463,7 @@ export type PaymentEventUncheckedUpdateInput = {
   subscriptionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -466,6 +482,7 @@ export type PaymentEventCreateManyInput = {
   subscriptionId?: string | null
   invoiceId?: string | null
   lastError?: string | null
+  leasedUntil?: Date | string | null
   deliveredAt?: Date | string | null
   updatedAt?: Date | string
   createdAt?: Date | string
@@ -484,6 +501,7 @@ export type PaymentEventUpdateManyMutationInput = {
   subscriptionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -502,6 +520,7 @@ export type PaymentEventUncheckedUpdateManyInput = {
   subscriptionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -520,6 +539,7 @@ export type PaymentEventCountOrderByAggregateInput = {
   subscriptionId?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -542,6 +562,7 @@ export type PaymentEventMaxOrderByAggregateInput = {
   subscriptionId?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -560,6 +581,7 @@ export type PaymentEventMinOrderByAggregateInput = {
   subscriptionId?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -588,6 +610,7 @@ export type PaymentEventSelect<ExtArgs extends runtime.Types.Extensions.Internal
   subscriptionId?: boolean
   invoiceId?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   deliveredAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -606,6 +629,7 @@ export type PaymentEventSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   subscriptionId?: boolean
   invoiceId?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   deliveredAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -624,6 +648,7 @@ export type PaymentEventSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   subscriptionId?: boolean
   invoiceId?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   deliveredAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
@@ -642,12 +667,13 @@ export type PaymentEventSelectScalar = {
   subscriptionId?: boolean
   invoiceId?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   deliveredAt?: boolean
   updatedAt?: boolean
   createdAt?: boolean
 }
 
-export type PaymentEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "type" | "provider" | "status" | "attempts" | "userId" | "paymentId" | "transactionId" | "paymentMethodId" | "subscriptionId" | "invoiceId" | "lastError" | "deliveredAt" | "updatedAt" | "createdAt", ExtArgs["result"]["paymentEvent"]>
+export type PaymentEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "type" | "provider" | "status" | "attempts" | "userId" | "paymentId" | "transactionId" | "paymentMethodId" | "subscriptionId" | "invoiceId" | "lastError" | "leasedUntil" | "deliveredAt" | "updatedAt" | "createdAt", ExtArgs["result"]["paymentEvent"]>
 
 export type $PaymentEventPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "PaymentEvent"
@@ -665,6 +691,7 @@ export type $PaymentEventPayload<ExtArgs extends runtime.Types.Extensions.Intern
     subscriptionId: string | null
     invoiceId: string | null
     lastError: string | null
+    leasedUntil: Date | null
     deliveredAt: Date | null
     /**
      * Audit columns
@@ -1106,6 +1133,7 @@ export interface PaymentEventFieldRefs {
   readonly subscriptionId: Prisma.FieldRef<"PaymentEvent", 'String'>
   readonly invoiceId: Prisma.FieldRef<"PaymentEvent", 'String'>
   readonly lastError: Prisma.FieldRef<"PaymentEvent", 'String'>
+  readonly leasedUntil: Prisma.FieldRef<"PaymentEvent", 'DateTime'>
   readonly deliveredAt: Prisma.FieldRef<"PaymentEvent", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"PaymentEvent", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"PaymentEvent", 'DateTime'>

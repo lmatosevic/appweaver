@@ -8,6 +8,7 @@ import {
   QueueJob
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
+import { leaseEnd, leaseFree, withLease } from '@appweaver/core/internal';
 import {
   paymentsConfig,
   paymentsSubscriptionsConfig,
@@ -196,25 +197,41 @@ export class PaymentEvents implements OnInit {
     if (!record || record.status !== 'received' || !record.payload) {
       return record;
     }
+    const taken = await this._store.webhookEvents.updateWhere(
+      { id, status: 'received', ...leaseFree() },
+      { leasedUntil: leaseEnd() }
+    );
+    if (!taken) {
+      // Another job or instance processes it
+      return record;
+    }
     const attempts = record.attempts + 1;
     try {
-      const steps = await this.steps(
-        record.provider,
-        reviveDates(record.payload)
-      );
-      const events = await applyTransaction(async () => {
-        const applied: PaymentEventRecord[] = [];
-        for (const step of steps) {
-          applied.push(...(await this.apply(record.provider, step)));
+      const payload = record.payload;
+      const events = await withLease(
+        (leasedUntil) =>
+          this._store.webhookEvents.updateWhere(
+            { id, status: 'received' },
+            { leasedUntil }
+          ),
+        async () => {
+          const steps = await this.steps(record.provider, reviveDates(payload));
+          return applyTransaction(async () => {
+            const applied: PaymentEventRecord[] = [];
+            for (const step of steps) {
+              applied.push(...(await this.apply(record.provider, step)));
+            }
+            await this._store.webhookEvents.update(id, {
+              status: 'processed',
+              attempts,
+              lastError: null,
+              leasedUntil: null,
+              processedAt: new Date()
+            });
+            return applied;
+          });
         }
-        await this._store.webhookEvents.update(id, {
-          status: 'processed',
-          attempts,
-          lastError: null,
-          processedAt: new Date()
-        });
-        return applied;
-      });
+      );
       countWebhookEvent(record.provider, 'processed');
       await this.dispatch(events);
       return { ...record, status: 'processed', attempts };
@@ -223,7 +240,8 @@ export class PaymentEvents implements OnInit {
       await this._store.webhookEvents.update(id, {
         status: failed ? 'failed' : 'received',
         attempts,
-        lastError: errorMessage(e)
+        lastError: errorMessage(e),
+        leasedUntil: null
       });
       if (failed) {
         countWebhookEvent(record.provider, 'failed');
@@ -291,30 +309,43 @@ export class PaymentEvents implements OnInit {
       return false;
     }
     const event = await this.load(record);
+    const held = { id, status: 'pending' };
+    const taken = await this._store.events.updateWhere(
+      { ...held, ...leaseFree() },
+      { leasedUntil: leaseEnd() }
+    );
+    if (!taken) {
+      // The handlers of another job or instance run
+      return false;
+    }
     const attempts = record.attempts + 1;
     try {
-      for (const handler of paymentEventHandlers(record.type)) {
-        await handler(event);
-      }
+      await withLease(
+        (leasedUntil) => this._store.events.updateWhere(held, { leasedUntil }),
+        async () => {
+          for (const handler of paymentEventHandlers(record.type)) {
+            await handler(event);
+          }
+        }
+      );
     } catch (e) {
       const failed = attempts >= paymentsConfig.EVENT_MAX_ATTEMPTS;
       await this._store.events.update(id, {
         status: failed ? 'failed' : 'pending',
         attempts,
-        lastError: errorMessage(e)
+        lastError: errorMessage(e),
+        leasedUntil: null
       });
       countPaymentEvent(record.type, failed ? 'failed' : 'retried');
       throw e;
     }
-    const moved = await this._store.events.updateWhere(
-      { id, status: 'pending' },
-      {
-        status: 'delivered',
-        attempts,
-        lastError: null,
-        deliveredAt: new Date()
-      }
-    );
+    const moved = await this._store.events.updateWhere(held, {
+      status: 'delivered',
+      attempts,
+      lastError: null,
+      leasedUntil: null,
+      deliveredAt: new Date()
+    });
     if (moved === 0) {
       return false;
     }
@@ -340,12 +371,13 @@ export class PaymentEvents implements OnInit {
   public async requeue(now: Date, limit: number): Promise<number> {
     const before = new Date(now.valueOf() - 60_000);
     const options = { orderBy: { createdAt: 'asc' as const }, take: limit };
+    // Not the ones a job runs right now
     const webhooks = await this._store.webhookEvents.list(
-      { status: 'received', createdAt: { lt: before } },
+      { status: 'received', createdAt: { lt: before }, ...leaseFree(now) },
       options
     );
     const events = await this._store.events.list(
-      { status: 'pending', createdAt: { lt: before } },
+      { status: 'pending', createdAt: { lt: before }, ...leaseFree(now) },
       options
     );
     for (const record of webhooks) {

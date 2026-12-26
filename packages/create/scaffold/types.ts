@@ -10,6 +10,7 @@ export const moduleNames = [
   'sms',
   'payments',
   'blockchain',
+  'messaging',
   'templates',
   'locales',
   'timeseries',

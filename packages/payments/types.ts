@@ -501,6 +501,8 @@ export type PaymentWebhookEventRecord = {
   attempts: number;
   livemode: boolean;
   lastError: string | null;
+  /** Until when the worker running it holds the record, `null` when none does */
+  leasedUntil: Date | null;
   payload: GatewayEventData | null;
   occurredAt: Date;
   processedAt: Date | null;
@@ -543,6 +545,8 @@ export type PaymentEventRecord = {
   subscriptionId: string | null;
   invoiceId: string | null;
   lastError: string | null;
+  /** Until when the worker running it holds the record, `null` when none does */
+  leasedUntil: Date | null;
   deliveredAt: Date | null;
   createdAt: Date;
 };

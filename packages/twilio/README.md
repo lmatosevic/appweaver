@@ -17,12 +17,16 @@
 
 ## Description
 
-`@appweaver/twilio` is the [Twilio](https://www.twilio.com) SMS sender of
-[Appweaver](https://github.com/lmatosevic/appweaver): it sends the SMS codes of the two-factor authentication and the
-phone verification, and any message of `SmsService`, with the Messages resource of the Twilio REST API, without a
-dependency on the Twilio SDK. It is a module enabled by installing it, which provides the `twilio` `SmsSender`
-provider. With `auto`, the default of the `sms.provider` config key, it is selected whenever the module is installed;
-without an SMS sender the SMS 2FA and the phone verification are unavailable.
+`@appweaver/twilio` holds the [Twilio](https://www.twilio.com) drivers of
+[Appweaver](https://github.com/lmatosevic/appweaver), on the official Twilio SDK. It is a module enabled by
+installing it, which provides:
+
+- the `twilio` `SmsSender` provider: it sends the SMS codes of the two-factor authentication and the phone
+  verification, and any message of `SmsService`. With `auto`, the default of the `sms.provider` config key, it is
+  selected whenever the module is installed; without an SMS sender the SMS 2FA and the phone verification are
+  unavailable.
+- the `twilio` `MessageChannel` provider of `@appweaver/messaging`: it receives the SMS, MMS and WhatsApp messages
+  of a Twilio number by its webhook, the signature of every request checked, or by reading the Messages resource.
 
 ## Installation
 
@@ -76,6 +80,37 @@ await smsService.sendSmsAndWait({
 
 A number Twilio rejects fails with `SMS_SEND_FAILED`, the number masked in its message, and the health check of the
 sender reads the status page of Twilio.
+
+## Receiving messages
+
+With `@appweaver/messaging`, a channel with the `twilio` driver receives the messages sent to a number:
+
+```json
+{
+  "config": {
+    "messaging": {
+      "channels": { "sms": { "driver": "twilio", "address": "+15005550006" } }
+    }
+  }
+}
+```
+
+Set the messaging webhook of the number in the Twilio console to `https://<host>/messaging/webhooks/sms` (`POST`),
+and `MESSAGING_WEBHOOKS_PUBLIC_URL` to that host behind a proxy, since Twilio signs the URL it calls. The channel
+uses the account of `sms.twilio` unless it sets a `username` (account SID) and `password` (auth token) of its own.
+
+```ts
+import { onMessage } from '@appweaver/messaging';
+
+onMessage(
+  { name: 'stop-requests', channel: 'sms', filter: { text: /^stop$/i } },
+  async (message) => subscribers.unsubscribe(message.from.address)
+);
+```
+
+A message of a WhatsApp sender arrives with `kind: 'whatsapp'`, and the media files of a message are its
+`attachments`. Without a public URL set `"receive": "poll"` on the channel. See the
+[messaging reference](https://github.com/lmatosevic/appweaver/blob/main/skill/references/messaging.md).
 
 ## Documentation
 

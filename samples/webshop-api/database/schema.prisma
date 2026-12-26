@@ -296,6 +296,7 @@ model BlockchainEvent {
   status          BlockchainEventStatus @default(received)
   attempts        Int                   @default(0)
   lastError       String?               @db.VarChar(2000)
+  leasedUntil     DateTime?
   processedAt     DateTime?
 
   /// Audit columns
@@ -609,6 +610,7 @@ model PaymentEvent {
   subscriptionId  String?            @db.VarChar(255)
   invoiceId       String?            @db.VarChar(255)
   lastError       String?            @db.VarChar(2000)
+  leasedUntil     DateTime?
   deliveredAt     DateTime?
 
   /// Audit columns
@@ -630,6 +632,7 @@ model PaymentWebhookEvent {
   attempts        Int                       @default(0)
   livemode        Boolean                   @default(false)
   lastError       String?                   @db.VarChar(2000)
+  leasedUntil     DateTime?
   payload         Json?
   occurredAt      DateTime
   processedAt     DateTime?

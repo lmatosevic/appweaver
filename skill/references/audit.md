@@ -65,6 +65,8 @@ The changes of a request whose category is disabled are still recorded, each wit
   template preview routes are always left out, and so are the `OPTIONS` requests.
 - The webhook and return routes of `@appweaver/payments` and its read-only record routes are left out too
   (`audit: false`). Its action routes (a refund, a capture, a subscription) are recorded like any custom route.
+- The webhook routes of `@appweaver/messaging` are left out too (`audit: false`): a received message is recorded by
+  its `InboundMessage` record.
 - `audit.excludeModels`: whole resources, their routes and their changes.
 - `audit.excludeActions`: an action of every model (`find`, `export`, `auth.refresh`) or of one (`Post.update`).
 - The `audit` option of a route: `false` leaves the route and the changes it makes out, an object sets the category

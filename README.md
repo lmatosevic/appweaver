@@ -87,7 +87,7 @@ Common options:
 
 | Flag                     | Description                                                                                                                            | Default      |
 |--------------------------|----------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `payments`, `blockchain`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
+| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
 | `--all`                  | Add every module                                                                                                                       | false        |
 | `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`                                                                                 | none         |
 | `-o, --output-dir <dir>` | Output directory (use ./ for current working directory)                                                                                | project name |
@@ -318,7 +318,7 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/bullmq`        | The `bullmq` queue, requires `@appweaver/redis`                          |
 | `@appweaver/cron`          | The `cron` scheduler                                                     |
 | `@appweaver/nodemailer`    | The `smtp` mailer                                                        |
-| `@appweaver/twilio`        | The `twilio` SMS sender of the SMS 2FA codes and the phone verification  |
+| `@appweaver/twilio`        | The `twilio` SMS sender and received SMS channel, on the Twilio SDK      |
 | `@appweaver/realtime`      | Channels, resource events and actions over WebSocket and SSE             |
 | `@appweaver/ai`            | `AiService`: LLM calls, streams, objects, tools, embeddings, the queue    |
 | `@appweaver/mcp`           | The MCP server of the AI agents: resource actions and custom tools       |
@@ -327,6 +327,8 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/stripe`        | The `stripe` payment gateway of `@appweaver/payments`, on the Stripe SDK |
 | `@appweaver/blockchain`    | Blockchain transfers, smart contracts, events, signing, wallet sign-in   |
 | `@appweaver/ethereum`      | The `ethereum` driver of `@appweaver/blockchain` for EVM chains, on viem |
+| `@appweaver/messaging`     | Received emails and messages: read on demand, handed to listeners        |
+| `@appweaver/imap`          | The `imap` channel of `@appweaver/messaging`, on ImapFlow                |
 | `@appweaver/opentelemetry` | The OpenTelemetry SDK exporting the traces, metrics and logs over OTLP   |
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |
 | `@appweaver/sharp`         | The `sharp` image processor of the uploads                               |

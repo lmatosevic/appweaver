@@ -3,6 +3,7 @@ export * from './blockchain-driver-contract';
 export * from './contract-util';
 export * from './mailer-contract';
 export * from './memory-contract';
+export * from './message-channel-contract';
 export * from './payment-gateway-contract';
 export * from './pubsub-contract';
 export * from './queue-contract';

@@ -2590,6 +2590,7 @@ export const BlockchainEventScalarFieldEnum = {
   status: 'status',
   attempts: 'attempts',
   lastError: 'lastError',
+  leasedUntil: 'leasedUntil',
   processedAt: 'processedAt',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt'
@@ -2836,6 +2837,7 @@ export const PaymentEventScalarFieldEnum = {
   subscriptionId: 'subscriptionId',
   invoiceId: 'invoiceId',
   lastError: 'lastError',
+  leasedUntil: 'leasedUntil',
   deliveredAt: 'deliveredAt',
   updatedAt: 'updatedAt',
   createdAt: 'createdAt'
@@ -2854,6 +2856,7 @@ export const PaymentWebhookEventScalarFieldEnum = {
   attempts: 'attempts',
   livemode: 'livemode',
   lastError: 'lastError',
+  leasedUntil: 'leasedUntil',
   payload: 'payload',
   occurredAt: 'occurredAt',
   processedAt: 'processedAt',

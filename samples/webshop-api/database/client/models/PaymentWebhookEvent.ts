@@ -44,6 +44,7 @@ export type PaymentWebhookEventMinAggregateOutputType = {
   attempts: number | null
   livemode: boolean | null
   lastError: string | null
+  leasedUntil: Date | null
   occurredAt: Date | null
   processedAt: Date | null
   updatedAt: Date | null
@@ -60,6 +61,7 @@ export type PaymentWebhookEventMaxAggregateOutputType = {
   attempts: number | null
   livemode: boolean | null
   lastError: string | null
+  leasedUntil: Date | null
   occurredAt: Date | null
   processedAt: Date | null
   updatedAt: Date | null
@@ -76,6 +78,7 @@ export type PaymentWebhookEventCountAggregateOutputType = {
   attempts: number
   livemode: number
   lastError: number
+  leasedUntil: number
   payload: number
   occurredAt: number
   processedAt: number
@@ -103,6 +106,7 @@ export type PaymentWebhookEventMinAggregateInputType = {
   attempts?: true
   livemode?: true
   lastError?: true
+  leasedUntil?: true
   occurredAt?: true
   processedAt?: true
   updatedAt?: true
@@ -119,6 +123,7 @@ export type PaymentWebhookEventMaxAggregateInputType = {
   attempts?: true
   livemode?: true
   lastError?: true
+  leasedUntil?: true
   occurredAt?: true
   processedAt?: true
   updatedAt?: true
@@ -135,6 +140,7 @@ export type PaymentWebhookEventCountAggregateInputType = {
   attempts?: true
   livemode?: true
   lastError?: true
+  leasedUntil?: true
   payload?: true
   occurredAt?: true
   processedAt?: true
@@ -239,6 +245,7 @@ export type PaymentWebhookEventGroupByOutputType = {
   attempts: number
   livemode: boolean
   lastError: string | null
+  leasedUntil: Date | null
   payload: runtime.JsonValue | null
   occurredAt: Date
   processedAt: Date | null
@@ -279,6 +286,7 @@ export type PaymentWebhookEventWhereInput = {
   attempts?: Prisma.IntFilter<"PaymentWebhookEvent"> | number
   livemode?: Prisma.BoolFilter<"PaymentWebhookEvent"> | boolean
   lastError?: Prisma.StringNullableFilter<"PaymentWebhookEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"PaymentWebhookEvent"> | Date | string | null
   payload?: Prisma.JsonNullableFilter<"PaymentWebhookEvent">
   occurredAt?: Prisma.DateTimeFilter<"PaymentWebhookEvent"> | Date | string
   processedAt?: Prisma.DateTimeNullableFilter<"PaymentWebhookEvent"> | Date | string | null
@@ -296,6 +304,7 @@ export type PaymentWebhookEventOrderByWithRelationInput = {
   attempts?: Prisma.SortOrder
   livemode?: Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   payload?: Prisma.SortOrderInput | Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   processedAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -317,6 +326,7 @@ export type PaymentWebhookEventWhereUniqueInput = Prisma.AtLeast<{
   attempts?: Prisma.IntFilter<"PaymentWebhookEvent"> | number
   livemode?: Prisma.BoolFilter<"PaymentWebhookEvent"> | boolean
   lastError?: Prisma.StringNullableFilter<"PaymentWebhookEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableFilter<"PaymentWebhookEvent"> | Date | string | null
   payload?: Prisma.JsonNullableFilter<"PaymentWebhookEvent">
   occurredAt?: Prisma.DateTimeFilter<"PaymentWebhookEvent"> | Date | string
   processedAt?: Prisma.DateTimeNullableFilter<"PaymentWebhookEvent"> | Date | string | null
@@ -334,6 +344,7 @@ export type PaymentWebhookEventOrderByWithAggregationInput = {
   attempts?: Prisma.SortOrder
   livemode?: Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   payload?: Prisma.SortOrderInput | Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   processedAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -359,6 +370,7 @@ export type PaymentWebhookEventScalarWhereWithAggregatesInput = {
   attempts?: Prisma.IntWithAggregatesFilter<"PaymentWebhookEvent"> | number
   livemode?: Prisma.BoolWithAggregatesFilter<"PaymentWebhookEvent"> | boolean
   lastError?: Prisma.StringNullableWithAggregatesFilter<"PaymentWebhookEvent"> | string | null
+  leasedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"PaymentWebhookEvent"> | Date | string | null
   payload?: Prisma.JsonNullableWithAggregatesFilter<"PaymentWebhookEvent">
   occurredAt?: Prisma.DateTimeWithAggregatesFilter<"PaymentWebhookEvent"> | Date | string
   processedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"PaymentWebhookEvent"> | Date | string | null
@@ -376,6 +388,7 @@ export type PaymentWebhookEventCreateInput = {
   attempts?: number
   livemode?: boolean
   lastError?: string | null
+  leasedUntil?: Date | string | null
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
   processedAt?: Date | string | null
@@ -393,6 +406,7 @@ export type PaymentWebhookEventUncheckedCreateInput = {
   attempts?: number
   livemode?: boolean
   lastError?: string | null
+  leasedUntil?: Date | string | null
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
   processedAt?: Date | string | null
@@ -410,6 +424,7 @@ export type PaymentWebhookEventUpdateInput = {
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   livemode?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -427,6 +442,7 @@ export type PaymentWebhookEventUncheckedUpdateInput = {
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   livemode?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -444,6 +460,7 @@ export type PaymentWebhookEventCreateManyInput = {
   attempts?: number
   livemode?: boolean
   lastError?: string | null
+  leasedUntil?: Date | string | null
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
   processedAt?: Date | string | null
@@ -461,6 +478,7 @@ export type PaymentWebhookEventUpdateManyMutationInput = {
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   livemode?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -478,6 +496,7 @@ export type PaymentWebhookEventUncheckedUpdateManyInput = {
   attempts?: Prisma.IntFieldUpdateOperationsInput | number
   livemode?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  leasedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   processedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -500,6 +519,7 @@ export type PaymentWebhookEventCountOrderByAggregateInput = {
   attempts?: Prisma.SortOrder
   livemode?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   payload?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
@@ -521,6 +541,7 @@ export type PaymentWebhookEventMaxOrderByAggregateInput = {
   attempts?: Prisma.SortOrder
   livemode?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -537,6 +558,7 @@ export type PaymentWebhookEventMinOrderByAggregateInput = {
   attempts?: Prisma.SortOrder
   livemode?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  leasedUntil?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   processedAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -563,6 +585,7 @@ export type PaymentWebhookEventSelect<ExtArgs extends runtime.Types.Extensions.I
   attempts?: boolean
   livemode?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   payload?: boolean
   occurredAt?: boolean
   processedAt?: boolean
@@ -580,6 +603,7 @@ export type PaymentWebhookEventSelectCreateManyAndReturn<ExtArgs extends runtime
   attempts?: boolean
   livemode?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   payload?: boolean
   occurredAt?: boolean
   processedAt?: boolean
@@ -597,6 +621,7 @@ export type PaymentWebhookEventSelectUpdateManyAndReturn<ExtArgs extends runtime
   attempts?: boolean
   livemode?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   payload?: boolean
   occurredAt?: boolean
   processedAt?: boolean
@@ -614,6 +639,7 @@ export type PaymentWebhookEventSelectScalar = {
   attempts?: boolean
   livemode?: boolean
   lastError?: boolean
+  leasedUntil?: boolean
   payload?: boolean
   occurredAt?: boolean
   processedAt?: boolean
@@ -621,7 +647,7 @@ export type PaymentWebhookEventSelectScalar = {
   createdAt?: boolean
 }
 
-export type PaymentWebhookEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "provider" | "providerEventId" | "type" | "kind" | "status" | "attempts" | "livemode" | "lastError" | "payload" | "occurredAt" | "processedAt" | "updatedAt" | "createdAt", ExtArgs["result"]["paymentWebhookEvent"]>
+export type PaymentWebhookEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "provider" | "providerEventId" | "type" | "kind" | "status" | "attempts" | "livemode" | "lastError" | "leasedUntil" | "payload" | "occurredAt" | "processedAt" | "updatedAt" | "createdAt", ExtArgs["result"]["paymentWebhookEvent"]>
 
 export type $PaymentWebhookEventPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "PaymentWebhookEvent"
@@ -636,6 +662,7 @@ export type $PaymentWebhookEventPayload<ExtArgs extends runtime.Types.Extensions
     attempts: number
     livemode: boolean
     lastError: string | null
+    leasedUntil: Date | null
     payload: runtime.JsonValue | null
     occurredAt: Date
     processedAt: Date | null
@@ -1076,6 +1103,7 @@ export interface PaymentWebhookEventFieldRefs {
   readonly attempts: Prisma.FieldRef<"PaymentWebhookEvent", 'Int'>
   readonly livemode: Prisma.FieldRef<"PaymentWebhookEvent", 'Boolean'>
   readonly lastError: Prisma.FieldRef<"PaymentWebhookEvent", 'String'>
+  readonly leasedUntil: Prisma.FieldRef<"PaymentWebhookEvent", 'DateTime'>
   readonly payload: Prisma.FieldRef<"PaymentWebhookEvent", 'Json'>
   readonly occurredAt: Prisma.FieldRef<"PaymentWebhookEvent", 'DateTime'>
   readonly processedAt: Prisma.FieldRef<"PaymentWebhookEvent", 'DateTime'>

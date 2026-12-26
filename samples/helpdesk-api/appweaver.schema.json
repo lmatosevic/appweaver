@@ -838,6 +838,9 @@
                 "maintenance": {
                   "$ref": "#/definitions/logLevel"
                 },
+                "messaging": {
+                  "$ref": "#/definitions/logLevel"
+                },
                 "pubsub": {
                   "$ref": "#/definitions/logLevel"
                 },
@@ -2701,6 +2704,10 @@
                   "default": true
                 },
                 "blockchain": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "messaging": {
                   "type": "boolean",
                   "default": true
                 }

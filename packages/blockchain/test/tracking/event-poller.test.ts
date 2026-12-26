@@ -56,6 +56,10 @@ describe('EventPoller', () => {
 
   beforeEach(() => use());
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   afterAll(() => {
     removeContractListener();
     clearBlockchainOverrides();
@@ -490,6 +494,47 @@ describe('EventPoller', () => {
       expect(rows()[0]).toMatchObject({ status: 'processed', attempts: 1 });
     });
 
+    test('holds an event while its handler runs, so a second worker leaves it', async () => {
+      const { id, handler } = await store();
+      let finish: () => void = () => undefined;
+      handler.mockImplementation(
+        () => new Promise<void>((resolve) => (finish = resolve))
+      );
+      jest.useFakeTimers();
+      const [event] = rows();
+
+      const first = poller.process(id);
+      await jest.advanceTimersByTimeAsync(0);
+      const taken = event.leasedUntil.getTime();
+      expect(taken).toBe(Date.now() + 60_000);
+      await poller.process(id);
+      expect(handler).toHaveBeenCalledTimes(1);
+      event.updatedAt = new Date(Date.now() - 120_000);
+      expect(await poller.requeue(new Date(), 100)).toBe(0);
+
+      // Renewed while the handler runs
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(event.leasedUntil.getTime()).toBe(taken + 20_000);
+
+      finish();
+      await first;
+      jest.useRealTimers();
+      expect(event).toMatchObject({ status: 'processed', leasedUntil: null });
+    });
+
+    test('takes the event of a worker that stopped, once its lease ran out', async () => {
+      const { id, handler } = await store();
+      const [event] = rows();
+
+      event.leasedUntil = new Date(Date.now() + 30_000);
+      await poller.process(id);
+      expect(handler).not.toHaveBeenCalled();
+
+      event.leasedUntil = new Date(Date.now() - 1000);
+      await poller.process(id);
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+
     test('keeps the event of a removed listener', async () => {
       const { id, handler } = await store();
       removeContractListener('transfers');
@@ -509,7 +554,8 @@ describe('EventPoller', () => {
       expect(rows()[0]).toMatchObject({
         status: 'received',
         attempts: 1,
-        lastError: 'handler down'
+        lastError: 'handler down',
+        leasedUntil: null
       });
     });
 

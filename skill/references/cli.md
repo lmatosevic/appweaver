@@ -541,6 +541,7 @@ Next steps:
 | `mailer`     | The sender and the SMTP server of production, the emails logged in dev and test (`json`)    |
 | `payments`   | The migration of the models of the payments, and the Stripe keys to set in `.env`            |
 | `blockchain` | With `data`, the migration of the transactions and events, and the keys to set in `.env`     |
+| `messaging`  | With `data`, the migration of the received messages, and the mailbox to set in `.env`        |
 | `timeseries` | A migration once a model declares `series` fields, each getting its `<Model>Series` table    |
 
 A name that is not a scaffold module, with a scope, a `-` or a `/`, is a module package
@@ -573,7 +574,7 @@ of `web` are deleted (the `User` resource and its admin seeder), the changed one
 changed e2e test of `web`. Removing `data` deletes `database/` with its migrations and seeders, listing the ones written
 in the project in a warning.
 
-The command ends with its `Next steps` when a removed module changed the database (`web`, `payments`, `blockchain` with `data`): `weaver
+The command ends with its `Next steps` when a removed module changed the database (`web`, `payments`, `blockchain` and `messaging` with `data`): `weaver
 generate`, then `weaver migration new remove_<modules>`, the migration dropping their tables with their data. Removing
 `data` leaves no migrations, so it tells that the database keeps its tables, to drop by hand.
 
@@ -669,7 +670,9 @@ weaver run src/tasks/orders/count.ts Paid  # run the task of a file
 The tasks of the enabled modules are listed and run too (see [modules](./modules.md)), a task of the application
 replacing a module task of the same name: `maintenance` of core, and with `@appweaver/payments` the tasks
 `payments-sync-plans [gateway]` (reads the recurring prices of the gateways into the plans) and
-`payments-replay [id]` (processes the failed webhook events again, see [payments](./payments.md)). A plain default function, `(args: string[]) => number | void`, still works,
+`payments-replay [id]` (processes the failed webhook events again, see [payments](./payments.md)), and with
+`@appweaver/messaging` the tasks `messaging-sync [channel]` (reads the new messages of the channels now) and
+`messaging-replay [id]` (hands the failed messages to their listeners again, see [messaging](./messaging.md)). A plain default function, `(args: string[]) => number | void`, still works,
 receiving the raw arguments. On Node the tasks run from the build output (`dist/src/tasks/`), so build first.
 
 ---

@@ -339,6 +339,23 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
       'Set BLOCKCHAIN_NETWORKS_MAINNET_RPC_URLS and BLOCKCHAIN_WALLETS_TREASURY_PRIVATE_KEY in .env to reach a chain with a wallet, on the built-in mock network until then.'
     ]
   },
+  messaging: {
+    name: 'messaging',
+    description:
+      'Received messages of the mailboxes (IMAP) and other channels: read on demand through MessagingService and handed to the listeners of onMessage as they arrive, on the built-in memory channel until a channel is set',
+    packages: ['@appweaver/messaging', '@appweaver/imap'],
+    requires: [],
+    // Never a real mailbox while testing, whatever channels the environment holds: a test reads the memory channel
+    enabledConfig: () => [
+      ['environments.test.messaging.receiveEnabled', false]
+    ],
+    disabledConfig: [],
+    migrates: 'the received messages of the messaging channels',
+    migratesWith: 'data',
+    nextSteps: () => [
+      'Set MESSAGING_CHANNELS_INBOX_DRIVER=imap with MESSAGING_CHANNELS_INBOX_HOST, _USERNAME and _PASSWORD in .env to read a mailbox, and register the listeners with onMessage, on the built-in memory channel until then.'
+    ]
+  },
   mcp: {
     name: 'mcp',
     description:

@@ -68,6 +68,12 @@
       "path": "./ethereum/tsconfig.build.json"
     },
     {
+      "path": "./messaging/tsconfig.build.json"
+    },
+    {
+      "path": "./imap/tsconfig.build.json"
+    },
+    {
       "path": "./ffmpeg/tsconfig.build.json"
     },
     {

@@ -14,6 +14,7 @@ import {
 import ai from '@appweaver/ai/module';
 import blockchain from '@appweaver/blockchain/module';
 import mcp from '@appweaver/mcp/module';
+import messaging from '@appweaver/messaging/module';
 import bullmq from '@appweaver/bullmq/module';
 import core from '@appweaver/core/modules/core';
 import cron from '@appweaver/cron/module';
@@ -50,6 +51,7 @@ const modules = [
   opentelemetry,
   payments,
   blockchain,
+  messaging,
   realtime,
   handlebars,
   sharp,

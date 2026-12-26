@@ -5,6 +5,7 @@ export * from './events';
 export * from './image-processor';
 export * from './mailer';
 export * from './memory';
+export * from './message-channel';
 export * from './pubsub';
 export * from './queue';
 export * from './scheduler';

@@ -101,6 +101,13 @@ export class BlockchainError<
   public readonly module = 'blockchain';
 }
 
+/** An error of reading the messages of a channel, i.e. an unreachable mail server or a webhook with an invalid signature. */
+export class MessagingError<
+  C extends ModuleErrorCode<'MESSAGING'> = ModuleErrorCode<'MESSAGING'>
+> extends AppweaverError<C> {
+  public readonly module = 'messaging';
+}
+
 /** An error of a realtime connection, i.e. a subscription to an unknown channel or a denied action. */
 export class RealtimeError<
   C extends ModuleErrorCode<'REALTIME'> = ModuleErrorCode<'REALTIME'>

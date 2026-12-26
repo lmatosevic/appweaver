@@ -57,6 +57,9 @@ export const telemetryInstrumentationsConfig = defineConfig(
     PAYMENTS: Type.Boolean({ default: true }),
     /** Trace the calls of the blockchain networks, and count the transactions and the contract events. Default:
      * `true`. */
-    BLOCKCHAIN: Type.Boolean({ default: true })
+    BLOCKCHAIN: Type.Boolean({ default: true }),
+    /** Trace the calls of the messaging channels and the handling of the received messages, and count the messages.
+     * Default: `true`. */
+    MESSAGING: Type.Boolean({ default: true })
   }
 );

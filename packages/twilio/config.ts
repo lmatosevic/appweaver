@@ -9,7 +9,7 @@ export const twilioConfig = defineConfig('sms.twilio', {
   /** SID of the Twilio messaging service sending the messages, i.e. `MGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX`, needed when
    * no `sms.sender` number is configured. */
   MESSAGING_SERVICE_SID: Type.Optional(Type.String()),
-  /** Base URL of the Twilio REST API. Default: `'https://api.twilio.com'`. */
+  /** Base URL of the Twilio REST API, i.e. of a mock server. Default: `'https://api.twilio.com'`. */
   API_URL: Type.String({ default: 'https://api.twilio.com' }),
   /** URL of the status of the Twilio platform, read by the health check. Default:
    * `'https://status.twilio.com/api/v2/status.json'`. */

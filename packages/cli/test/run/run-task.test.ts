@@ -47,7 +47,9 @@ describe('run-task', () => {
       'APP_TASKS_DIR_PATH',
       'SCHEDULER_AUTO_START_JOB',
       'SERVER_LISTEN',
-      'HEALTH_CHECK_PORT'
+      'HEALTH_CHECK_PORT',
+      'MAINTENANCE_ENABLED',
+      'MESSAGING_RECEIVE_ENABLED'
     ]) {
       delete configOverrides[key];
     }
@@ -64,6 +66,7 @@ describe('run-task', () => {
       expect(configOverrides.SCHEDULER_AUTO_START_JOB).toBe(false);
       expect(configOverrides.SERVER_LISTEN).toBe(false);
       expect(configOverrides.HEALTH_CHECK_PORT).toBe(0);
+      expect(configOverrides.MESSAGING_RECEIVE_ENABLED).toBe(false);
     });
 
     test('runs the task in the root span of a trace', async () => {
