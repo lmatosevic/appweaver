@@ -125,6 +125,15 @@ describe('load-providers', () => {
       expect(definedNames()).not.toContain('EmailService');
     });
 
+    test('leaves the cache and its service out with none', async () => {
+      configOverrides.CACHE_PROVIDER = 'none';
+
+      await loadProviders(allModules, __dirname);
+
+      expect(isDefined(Cache)).toBe(false);
+      expect(definedNames()).not.toContain('CacheService');
+    });
+
     test('loads a provider from a module path', async () => {
       configOverrides.MEMORY_PROVIDER = '../../memory/in-memory';
 

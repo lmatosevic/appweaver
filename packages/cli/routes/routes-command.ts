@@ -1,5 +1,5 @@
 import { Command } from 'commander';
-import { createApp, inject, isDefined } from '@appweaver/core';
+import { CacheService, createApp, inject, isDefined } from '@appweaver/core';
 import { cacheConfig } from '@appweaver/core/config';
 import { context } from '@appweaver/core/internal';
 import { importPackage } from '../utils/package-util';
@@ -83,7 +83,7 @@ async function readRoutesReport(
   }));
   return buildRoutesReport(routes, groups, {
     routeAccess: web.routeAccess,
-    cacheEnabled: cacheConfig.ENABLED,
+    cacheEnabled: cacheConfig.ENABLED && isDefined(CacheService),
     defaultCacheTtl: cacheConfig.DEFAULT_TTL,
     model: command.getOptionValue('model')
   });

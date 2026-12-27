@@ -100,7 +100,7 @@ export class AuthService {
   /** @internal */
   private readonly _securityStore = inject(SecurityStore);
   /** @internal */
-  private readonly _cacheService = inject(CacheService);
+  private readonly _cacheService = inject(CacheService, false);
   /** @internal */
   private readonly _authUserService = requireAuthService();
   /** Optional, since an application with no OAuth2 provider never registers it.
@@ -145,24 +145,21 @@ export class AuthService {
    */
   public async findById(id: ResourceId): Promise<AuthUser | null> {
     try {
-      if (!cacheConfig.ENABLED || securityConfig.CACHE_TTL < 0) {
+      const cache = this.userCache();
+      if (!cache) {
         return await this.withTwoFactorMethods(await this.findUser(id));
       }
 
-      const cacheKey = this.authCacheKey(id);
+      const cacheKey = this.authCacheKey(cache, id);
 
-      const value = await this._cacheService.getCachedValue<AuthUser>(cacheKey);
+      const value = await cache.getCachedValue<AuthUser>(cacheKey);
       if (value) {
         return value;
       }
 
       const authUser = await this.withTwoFactorMethods(await this.findUser(id));
 
-      await this._cacheService.addToCache(
-        cacheKey,
-        authUser,
-        securityConfig.CACHE_TTL
-      );
+      await cache.addToCache(cacheKey, authUser, securityConfig.CACHE_TTL);
 
       return authUser;
     } catch (e) {
@@ -178,7 +175,8 @@ export class AuthService {
    */
   public async findByUsername(username: string): Promise<AuthUser | null> {
     try {
-      if (!cacheConfig.ENABLED || securityConfig.CACHE_TTL < 0) {
+      const cache = this.userCache();
+      if (!cache) {
         return await this.withTwoFactorMethods(
           await withoutPolicies(() =>
             this._authUserService.single({ email: username })
@@ -186,9 +184,9 @@ export class AuthService {
         );
       }
 
-      const cacheKey = this.authCacheKey(username);
+      const cacheKey = this.authCacheKey(cache, username);
 
-      const value = await this._cacheService.getCachedValue<AuthUser>(cacheKey);
+      const value = await cache.getCachedValue<AuthUser>(cacheKey);
       if (value) {
         return value;
       }
@@ -200,11 +198,7 @@ export class AuthService {
       );
 
       if (authUser) {
-        await this._cacheService.addToCache(
-          cacheKey,
-          authUser,
-          securityConfig.CACHE_TTL
-        );
+        await cache.addToCache(cacheKey, authUser, securityConfig.CACHE_TTL);
       }
 
       return authUser;
@@ -710,16 +704,21 @@ export class AuthService {
   public async evictCachedUsers(
     ...authUsers: (Pick<AuthUser, 'id' | 'email'> | undefined)[]
   ): Promise<void> {
+    const cache = this._cacheService;
+    if (!cache) {
+      return;
+    }
+
     const keys = new Set<string>();
     for (const authUser of authUsers) {
       if (authUser) {
-        keys.add(this.authCacheKey(authUser.id));
-        keys.add(this.authCacheKey(authUser.email));
+        keys.add(this.authCacheKey(cache, authUser.id));
+        keys.add(this.authCacheKey(cache, authUser.email));
       }
     }
 
     for (const key of keys) {
-      await this._cacheService.removeCachedValue(key);
+      await cache.removeCachedValue(key);
     }
   }
 
@@ -1085,9 +1084,20 @@ export class AuthService {
     }
   }
 
+  /**
+   * The cache of the users, undefined when it is off or has no provider.
+   *
+   * @internal
+   */
+  private userCache(): CacheService | undefined {
+    return cacheConfig.ENABLED && securityConfig.CACHE_TTL >= 0
+      ? this._cacheService
+      : undefined;
+  }
+
   /** @internal */
-  private authCacheKey(idOrUsername: ResourceId): string {
-    return this._cacheService.buildCacheKey({
+  private authCacheKey(cache: CacheService, idOrUsername: ResourceId): string {
+    return cache.buildCacheKey({
       baseKey: `${AUTH_KEY}:${idOrUsername}`,
       modelName: this._authUserService.modelName
     });
