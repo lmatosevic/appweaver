@@ -5,6 +5,8 @@ export * from './gateway/connection';
 export * from './gateway/realtime-gateway';
 export * from './gateway/subscription';
 export * from './gateway/ticket-service';
+export * from './health/metrics-publisher';
+export * from './health/metrics-stream';
 export * from './stream/create-stream';
 export * from './stream/stream-hub';
 export * from './stream/types';

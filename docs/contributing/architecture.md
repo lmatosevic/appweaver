@@ -56,7 +56,9 @@ helpers every package instruments with, and re-exports the few parts of the API 
 - `telemetry.ts`: `withSpan`, `startSpan`, `runInTraceContext`, `failSpan`, `currentSpan`, `currentTraceId`,
   `injectTraceContext` / `extractTraceContext`, `clientTraceContext` (the `traceparent` of a client, read as
   `telemetry.clientTraceContext` tells, for the HTTP server and the realtime actions), and the lazy instruments `telemetryCounter`, `telemetryUpDownCounter`
-  and `telemetryHistogram`, created again once an SDK is registered since the metrics API has no proxy
+  and `telemetryHistogram`, created again once an SDK is registered since the metrics API has no proxy, with the
+  observable `telemetryObservableGauge` and `telemetryObservableUpDownCounter`, whose callbacks report when the SDK
+  collects
 - `queue-telemetry.ts`: `traceQueueSend` and `traceQueueProcess`, which every `Queue` driver wraps its send and its
   worker processor with, storing the carrier with the job
 - `telemetry-config.ts`: the `telemetry` section (`ENABLED`, `LOG_CORRELATION`, `CLIENT_TRACE_CONTEXT`) and `telemetry.instrumentations`, one
@@ -69,8 +71,9 @@ an `onRequest` hook and made active in the `createAsyncResource` of the request 
 connections of `@appweaver/realtime` (`realtime/utils/telemetry.ts`) and the AI model and tool calls of `@appweaver/ai`
 (`ai/utils/telemetry.ts`, the `gen_ai.*` conventions) and the tool calls of `@appweaver/mcp` (`mcp/utils/telemetry.ts`), the gateway calls, webhook events and events of
 `@appweaver/payments` (`payments/utils/telemetry.ts`), the network calls, sent transactions and contract events of
-`@appweaver/blockchain` (`blockchain/utils/telemetry.ts`), and the entries the `AuditService` writes and drops
-(metrics only). The logger adds the
+`@appweaver/blockchain` (`blockchain/utils/telemetry.ts`), the entries the `AuditService` writes and drops
+(metrics only), and the process itself (`core/health/process-telemetry.ts`, observable metrics only: CPU, memory,
+event loop, V8 heap). The logger adds the
 `trace_id` of the active span to every record, and `addLogDestination` lets the SDK module receive the records.
 
 The SDK is the `@appweaver/opentelemetry` module (`packages/opentelemetry`), never a contract with providers: OTLP is
@@ -185,11 +188,11 @@ The runtime every application has, with neither a server nor a database. Organiz
 | `tasks/`       | The tasks of the core module, `weaver run maintenance [job]`                                                                                                                                   |
 | `template/`    | The template config and `registerTemplate` / `registerTemplateHelper`, the engine is `@appweaver/handlebars`                                                                                   |
 | `locale/`      | Locale service — translating the dotted keys of the nested JSON translation files, with the framework's own English translations                                                               |
-| `health/`      | `HealthService` (the checks, and the readiness the lifecycle sets), the `node:http` health listener of an app without web                                                                      |
+| `health/`      | `HealthService` (the checks, and the readiness the lifecycle sets), the `node:http` health listener of an app without web, and the system metrics: `SystemMetricsService` (the sampler, the `IMetricsSource` sections, the listeners of the samples), `RuntimeProbe` (the CPU and event loop differences between two readings), `metrics-schema.ts` (the sample), `process-telemetry.ts` (the same readings as observable OpenTelemetry metrics) |
 | `timeseries/`  | The time series config, `TimeSeriesService` (validation, direct or queued writes, queries) and the in-process `memory` driver                                                                  |
 | `security/`    | The `security.store` config and the `memory` security store (`store/`)                                                                                                                         |
 | `types/`       | `ApplicationContext`                                                                                                                                                                           |
-| `utils/`       | `createSchemaModel`                                                                                                                                                                            |
+| `utils/`       | `createSchemaModel`, `filesystemUsage` (the disks of the system metrics and the `storage` section of the `local` storage)                                                                      |
 
 **Module system**: every part of the framework is a module declared with `defineModule`
 (`packages/common/module/define-module.ts`): the contracts it declares, its providers (drivers) by name, its services,
@@ -296,7 +299,7 @@ the resource routes of the application (`RESOURCE_ROUTES_PATTERN`), then the `we
 | `factory/`    | `createRoutes`                                                                                                                                                                                |
 | `security/`   | Authentication and authorization — `AuthService`, JWT, OAuth2, API key, basic auth, reCAPTCHA, Turnstile, account management, 2FA (`two-factor/`: `TwoFactorService`, TOTP), `access-util.ts` |
 | `errors/`     | The API error layer: error code to HTTP status map (`errorHttpMap`), RFC 9457 problem details, error handler and `errorResponses` schemas                                                     |
-| `health/`     | The health check routes and their config                                                                                                                                                      |
+| `health/`     | The health check, readiness and system metrics routes, their config, and who may read them (`health-access.ts`: `healthCheck.auth`, the roles and permissions of the health check and of the metrics) |
 | `cache/`      | The response caching of the routes                                                                                                                                                            |
 | `storage/`    | The file routes                                                                                                                                                                               |
 | `timeseries/` | The time series routes of the models with `series` fields and their schemas                                                                                                                   |
@@ -374,6 +377,7 @@ core (`memory`, or `redis` of `@appweaver/redis` to reach every instance), while
 | `channel.ts`, `action.ts`     | `createChannel` and `createRealtimeAction`, defined in the context under their symbols                                                                       |
 | `gateway/realtime-gateway.ts` | `RealtimeGateway`: the connections and their subscriptions, the delivery checked per user, the actions, and the bridge of the resource events to the pub/sub |
 | `gateway/ticket-service.ts`   | `TicketService`: the one-time tickets of the connections, kept in the `Memory`                                                                               |
+| `health/`                     | The `health.metrics` stream of the system metrics (`metrics-stream.ts`, created in the `main` part with the access of the metrics route) and `HealthMetricsPublisher`, writing the samples of the instance under its key while it has subscribers |
 | `transport/`                  | `SseConnection` and `WsConnection`, the transports of a `RealtimeConnection`                                                                                 |
 | `web/realtime-routes.ts`      | The web part: the WebSocket plugin and the ticket, events, ws and actions routes                                                                             |
 | `web/realtime-spec.ts`        | The `x-appweaver-realtime` extension of the OpenAPI document (`registerSpecExtension` of web)                                                                |

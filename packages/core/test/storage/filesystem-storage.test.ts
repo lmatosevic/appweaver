@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { Readable } from 'node:stream';
-import { configOverrides } from '@appweaver/common';
+import { configOverrides, isMetricsSource } from '@appweaver/common';
 import { testStorageContract } from '@appweaver/testing';
 import { FilesystemStorage } from '../../storage/filesystem-storage';
 
@@ -215,6 +215,24 @@ describe('FilesystemStorage', () => {
       open.mockRestore();
       await new Promise((resolve) => setImmediate(resolve));
       expect(data.readableEnded || data.destroyed).toBe(true);
+    });
+  });
+
+  describe('collectMetrics', () => {
+    test('reports the filesystem of the storage directory', async () => {
+      const usage = await storage.collectMetrics();
+
+      expect(usage.total).toBeGreaterThan(0);
+      expect(usage.used).toBeLessThanOrEqual(usage.total);
+      expect(usage.free).toBeLessThanOrEqual(usage.total);
+    });
+
+    test('is the storage section of the system metrics', () => {
+      expect(isMetricsSource(storage)).toBe(true);
+      expect(storage.metricsSourceConfig()).toEqual({
+        name: 'storage',
+        interval: 10_000
+      });
     });
   });
 });

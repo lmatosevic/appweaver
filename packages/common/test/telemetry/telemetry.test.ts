@@ -20,6 +20,8 @@ import {
   telemetryEnabled,
   telemetryHistogram,
   telemetryMeter,
+  telemetryObservableGauge,
+  telemetryObservableUpDownCounter,
   telemetryTracer,
   telemetryUpDownCounter,
   traceLogFields,
@@ -41,6 +43,7 @@ describe('telemetry', () => {
     test('is on for the framework and its parts by default', () => {
       expect(telemetryEnabled()).toBe(true);
       expect(telemetryEnabled('http')).toBe(true);
+      expect(telemetryEnabled('process')).toBe(true);
     });
 
     test('turns a part off with its switch', () => {
@@ -353,6 +356,38 @@ describe('telemetry', () => {
       const [point] = (await telemetry.metric('test.duration'))!.dataPoints;
       expect((point.value as { sum: number }).sum).toBeGreaterThanOrEqual(0.25);
       expect(point.attributes).toEqual({ ok: true });
+    });
+
+    test('reports the observable instruments when the metrics are collected', async () => {
+      let depth = 3;
+      const queueDepth = telemetryObservableGauge(
+        'test.queue.depth',
+        (result) => result.observe(depth, { queue: 'emails' }),
+        { unit: '{job}' }
+      );
+      const memory = telemetryObservableUpDownCounter(
+        'test.memory',
+        (result) => result.observe(1024),
+        { unit: 'By' }
+      );
+      // Created before the SDK, when nothing collects it
+      queueDepth();
+
+      telemetry = recordTelemetry();
+      // Created once per SDK, however often it is called
+      expect(queueDepth()).toBe(queueDepth());
+      memory();
+
+      expect((await telemetry.metric('test.queue.depth'))?.dataPoints).toEqual([
+        expect.objectContaining({ value: 3, attributes: { queue: 'emails' } })
+      ]);
+      depth = 5;
+      expect(
+        (await telemetry.metric('test.queue.depth'))?.dataPoints[0].value
+      ).toBe(5);
+      const total = await telemetry.metric('test.memory');
+      expect(total?.dataPoints[0].value).toBe(1024);
+      expect(total?.descriptor.unit).toBe('By');
     });
 
     test('exposes the tracer and the meter of the framework', () => {

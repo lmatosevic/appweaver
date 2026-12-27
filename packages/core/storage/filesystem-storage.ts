@@ -7,16 +7,23 @@ import {
   ContentStream,
   findReservedStoragePath,
   HealthCheckResult,
+  IMetricsSource,
+  METRICS_SOURCE,
+  MetricsSourceConfig,
+  MetricsValues,
   createLogger,
   normalizeStoragePath,
   resolveStoragePath,
   Storage
 } from '@appweaver/common';
+import { filesystemUsage } from '../utils/filesystem-util';
 import { storageConfig } from './storage-config';
 
 const logger = createLogger('storage');
 
-export class FilesystemStorage extends Storage {
+export class FilesystemStorage extends Storage implements IMetricsSource {
+  static [METRICS_SOURCE] = true;
+
   /** @internal */
   private readonly _dirPath: string = path.resolve(storageConfig.PATH);
 
@@ -110,6 +117,15 @@ export class FilesystemStorage extends Storage {
     } catch (e) {
       return { success: false, message: (e as Error).message };
     }
+  }
+
+  /** The usage of the filesystem holding the storage directory, the `storage` section of the system metrics. */
+  public async collectMetrics(): Promise<MetricsValues> {
+    return filesystemUsage(this._dirPath);
+  }
+
+  public metricsSourceConfig(): MetricsSourceConfig {
+    return { name: 'storage', interval: 10_000 };
   }
 
   /** @internal */

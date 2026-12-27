@@ -117,6 +117,7 @@ task): one JSON document on stdout, the logs and errors on stderr.
 | Database, migrations, transactions, SQLite in production                          | [database.md](references/database.md)                                                                           |
 | Several apps on one database, the database of another system                      | [database.md](references/database.md#a-database-another-application-manages)                                    |
 | Modules, drivers and providers, local modules                                     | [modules.md](references/modules.md)                                                                             |
+| Health checks, system metrics (CPU, memory, disks) over HTTP and realtime         | [modules.md](references/modules.md#health-and-system-metrics)                                                   |
 | Error codes and responses                                                         | [errors.md](references/errors.md)                                                                               |
 | Dependency injection                                                              | [dependency-injection.md](references/dependency-injection.md)                                                   |
 | Files and storage                                                                 | [storage.md](references/storage.md)                                                                             |

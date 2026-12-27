@@ -351,6 +351,36 @@ createRealtimeAction({
 The cost that remains is one message per subscriber per chunk on its socket: `coalesce` lowers it for the token
 streams, whose tokens arrive faster than a user reads them.
 
+### System metrics
+
+With `healthCheck.metrics.enabled` the module creates the `health.metrics` stream itself: every instance writes the
+samples of its [system metrics](./modules.md#health-and-system-metrics) (CPU, memory, event loop, disks, the sections
+of the modules), one every `healthCheck.metrics.sampleInterval`, under the key of its `instance.id`. It is the
+`GET /health/metrics` route pushed over the WebSocket or SSE, so it exists only with this module, and
+`healthCheck.metrics.stream: false` turns it off beside the route.
+
+```ts
+// The instance answering the request names itself, and its stream follows it on whichever instance the socket is
+const { instance } = await client.health.metrics();
+
+const subscription = client.realtime.stream(
+  'health.metrics',
+  { onChunk: (sample) => render(sample.cpu.process, sample.memory.rss) },
+  { key: instance.id }
+);
+```
+
+- **Access**: the users of the metrics route, checked when subscribing: `healthCheck.metrics.roles` and
+  `healthCheck.metrics.permissions`, else the ones of the health check, and anyone when `healthCheck.auth` is off and
+  neither names a role or a permission.
+- **Keys**: one per instance (`<hostname>-<pid>`), relayed over the `PubSub` to the instance holding the socket, so
+  with several instances the `redis` provider is needed to follow another one. There is no key of all the instances:
+  their sums and their history belong to an OpenTelemetry backend.
+- **Cost**: a sample is encoded and written only while its key has a subscriber, never replayed (a subscriber gets
+  the next one), and a subscriber reading too slowly loses samples instead of its connection.
+- The stream stays open for the life of the instance, so its `realtime stream health.metrics` span ends at the
+  shutdown.
+
 ## Access
 
 Every part is private by default: a subscription or a call needs a user. `public`, `roles` and `permissions` on a

@@ -153,9 +153,9 @@ databaseConfig.URL; // string
 | Section variable                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Keys                             | Imported from           |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------- |
 | `appConfig`, `logConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `APP_*`, `LOG_*`                 | `@appweaver/common`     |
-| `cacheConfig`, `eventsConfig`, `healthConfig` (`HEALTH_CHECK_*`: `PORT`, `HOST`, `PICK_INSTANCES`, `OMIT_INSTANCES`), `localeConfig`, `mailerConfig`, `memoryConfig`, `queueConfig`, `schedulerConfig`, `securityStoreConfig` (`SECURITY_STORE_*`), `smsConfig`, `storageConfig`, `templateConfig`                                                                                                                                                                                                                                                                                                               | `CACHE_*`, `HEALTH_CHECK_*`, ... | `@appweaver/core`       |
+| `cacheConfig`, `eventsConfig`, `healthConfig` (`HEALTH_CHECK_*`: `PORT`, `HOST`, `PICK_INSTANCES`, `OMIT_INSTANCES`), `healthMetricsConfig` (`HEALTH_CHECK_METRICS_*`: `ENABLED`, `SAMPLE_INTERVAL`, `DISK_PATHS`, `STREAM`), `localeConfig`, `mailerConfig`, `memoryConfig`, `queueConfig`, `schedulerConfig`, `securityStoreConfig` (`SECURITY_STORE_*`), `smsConfig`, `storageConfig`, `templateConfig`                                                                                                                                                                                                                                                                                                               | `CACHE_*`, `HEALTH_CHECK_*`, ... | `@appweaver/core`       |
 | `databaseConfig`, `resourceConfig`, `exportConfig`, `imageConfig`, `audioConfig`, `videoConfig`, `passwordConfig`, `apiKeyConfig`, `systemConfig`, `auditConfig`, `audit<Category>Config` (`AUDIT_CHANGES_*`, `AUDIT_AUTH_*`, `AUDIT_READ_*`, `AUDIT_WRITE_*`, `AUDIT_CUSTOM_*`, `AUDIT_ROUTES_*`)                                                                                                                                                                                                                                                                                                               | `DATABASE_*`, `RESOURCE_*`, ...  | `@appweaver/data`       |
-| `serverConfig`, `rateLimitConfig`, `swaggerConfig`, `corsConfig`, `healthCheckConfig`, `templatePreviewConfig`, `securityConfig` (`SECURITY_*` not elsewhere), `accountConfig`, `twoFactorConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_*`), `totpConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_TOTP_*`), `recoveryCodesConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_*`), `recaptchaConfig`, `turnstileConfig`, `basicAuthConfig`, `jwtConfig`, `oauth2Config`, `oauth2<Provider>Config` (`SECURITY_OAUTH2_<PROVIDER>_*`, i.e. `oauth2GoogleConfig`), `auditRequestConfig` (`AUDIT_EXCLUDE_PATHS`, `AUDIT_REQUEST_BODY`) | `SERVER_*`, `SECURITY_*`, ...    | `@appweaver/web`        |
+| `serverConfig`, `rateLimitConfig`, `swaggerConfig`, `corsConfig`, `healthCheckConfig`, `healthMetricsAccessConfig` (`HEALTH_CHECK_METRICS_ROLES`, `HEALTH_CHECK_METRICS_PERMISSIONS`), `templatePreviewConfig`, `securityConfig` (`SECURITY_*` not elsewhere), `accountConfig`, `twoFactorConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_*`), `totpConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_TOTP_*`), `recoveryCodesConfig` (`SECURITY_ACCOUNT_TWO_FACTOR_RECOVERY_CODES_*`), `recaptchaConfig`, `turnstileConfig`, `basicAuthConfig`, `jwtConfig`, `oauth2Config`, `oauth2<Provider>Config` (`SECURITY_OAUTH2_<PROVIDER>_*`, i.e. `oauth2GoogleConfig`), `auditRequestConfig` (`AUDIT_EXCLUDE_PATHS`, `AUDIT_REQUEST_BODY`) | `SERVER_*`, `SECURITY_*`, ...    | `@appweaver/web`        |
 | `redisConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `MEMORY_REDIS_*`                 | `@appweaver/redis`      |
 | `smtpConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `MAILER_SMTP_*`                  | `@appweaver/nodemailer` |
 | `twilioConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `SMS_TWILIO_*`                   | `@appweaver/twilio`     |
@@ -453,22 +453,53 @@ service completed (the server listens while the queue workers and the scheduled 
 of the shutdown on `{ "ready": false }` with 503 again, while the requests in flight complete. The application sets it
 with `HealthService.setReady`, so `checkReadiness()` reports the same state in code.
 
-| Property                      | Type      | Default     | Description                                                                 |
-| ----------------------------- | --------- | ----------- | --------------------------------------------------------------------------- |
-| `HEALTH_CHECK_ENABLED`        | boolean   | `true`      | Enable the health check endpoint.                                           |
-| `HEALTH_CHECK_AUTH`           | boolean   | `true`      | Require authentication for health check.                                    |
-| `HEALTH_CHECK_ROUTE_PREFIX`   | string    | `'/health'` | URL prefix for health check routes.                                         |
-| `HEALTH_CHECK_CACHE_TTL`      | duration  | `3000`      | Cache TTL for the health check response, milliseconds or a duration string. |
-| `HEALTH_CHECK_PICK_INSTANCES` | string[]? | -           | List of health check instance names to include in response.                 |
-| `HEALTH_CHECK_OMIT_INSTANCES` | string[]? | -           | List of health check instance names to exclude from response.               |
+| Property                      | Type      | Default     | Description                                                                                                                |
+| ----------------------------- | --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `HEALTH_CHECK_ENABLED`        | boolean   | `true`      | Enable the health check endpoint.                                                                                          |
+| `HEALTH_CHECK_AUTH`           | boolean   | `true`      | Require authentication for the health check and the metrics.                                                               |
+| `HEALTH_CHECK_ROLES`          | string[]? | -           | Roles allowed to read the health check, one of them being enough, which also requires authentication. Any user by default. |
+| `HEALTH_CHECK_PERMISSIONS`    | string[]? | -           | Permissions allowed to read the health check, one of them being enough, which also requires authentication.                |
+| `HEALTH_CHECK_ROUTE_PREFIX`   | string    | `'/health'` | URL prefix for health check routes.                                                                                        |
+| `HEALTH_CHECK_CACHE_TTL`      | duration  | `3000`      | Cache TTL for the health check response, milliseconds or a duration string.                                                |
+| `HEALTH_CHECK_PICK_INSTANCES` | string[]? | -           | List of health check instance names to include in response.                                                                |
+| `HEALTH_CHECK_OMIT_INSTANCES` | string[]? | -           | List of health check instance names to exclude from response.                                                              |
+
+`GET <prefix>/check` is read by any authenticated user (`HEALTH_CHECK_AUTH`), or by anyone with `HEALTH_CHECK_AUTH=false`.
+`HEALTH_CHECK_ROLES` and `HEALTH_CHECK_PERMISSIONS` narrow it to the users having one of the roles and one of the
+permissions (`403 AUTH_FORBIDDEN` for the others), and require authentication even with `HEALTH_CHECK_AUTH=false`.
+
+### System metrics (HEALTH*CHECK_METRICS*\*)
+
+With `HEALTH_CHECK_METRICS_ENABLED` the instance samples its system metrics every `HEALTH_CHECK_METRICS_SAMPLE_INTERVAL`
+(`SystemMetricsService` of `@appweaver/core`): the CPU and the memory of the process and of its host, the event loop,
+the disks, and a section per metrics source of the modules (`storage`, `files`, `realtime`) and of the application.
+`GET <prefix>/metrics` answers with the latest sample, and with `@appweaver/realtime` the `health.metrics` stream
+pushes every sample over the WebSocket or SSE. The sampling keys are the `healthCheck.metrics` section of
+`@appweaver/core` (`healthMetricsConfig`), the access keys the one of `@appweaver/web` (`healthMetricsAccessConfig`).
+
+The metrics are read by the users of the health check, unless `HEALTH_CHECK_METRICS_ROLES` or
+`HEALTH_CHECK_METRICS_PERMISSIONS` name others, i.e. a health check open to the load balancer and metrics for the
+admins only: `HEALTH_CHECK_AUTH=false` with `HEALTH_CHECK_METRICS_ROLES=Admin`. See
+[Health and system metrics](./modules.md#health-and-system-metrics).
+
+| Property                               | Type      | Default                    | Description                                                                                                   |
+| -------------------------------------- | --------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `HEALTH_CHECK_METRICS_ENABLED`         | boolean   | `false`                    | Sample the system metrics, served by `<prefix>/metrics`, the health listener and the `health.metrics` stream. |
+| `HEALTH_CHECK_METRICS_SAMPLE_INTERVAL` | duration  | `1000`                     | Time between two samples, milliseconds or a duration string, 100 ms at least.                                 |
+| `HEALTH_CHECK_METRICS_DISK_PATHS`      | string[]  | `['.']`                    | Paths whose filesystems are reported as the disks, read every 10 seconds.                                     |
+| `HEALTH_CHECK_METRICS_STREAM`          | boolean   | `true`                     | Stream the samples to the realtime clients, with `@appweaver/realtime`.                                       |
+| `HEALTH_CHECK_METRICS_ROLES`           | string[]? | `HEALTH_CHECK_ROLES`       | Roles allowed to read the system metrics, one of them being enough, which also requires authentication.       |
+| `HEALTH_CHECK_METRICS_PERMISSIONS`     | string[]? | `HEALTH_CHECK_PERMISSIONS` | Permissions allowed to read the system metrics, one of them being enough, which also requires authentication. |
 
 ### Health listener (HEALTH_CHECK_PORT, HEALTH_CHECK_HOST)
 
 An application without the `@appweaver/web` server (a worker, a scheduled job runner) answers `GET /health/check` and
 `GET /health/ready` on its own `node:http` listener, without authentication, running the same checks as the health
 route: `/health/check` responds with 503 when a check is down, `/health/ready` with 503 while the application is not
-ready. The listener stays off beside the server of `@appweaver/web`, which answers the health routes itself, and in
-`weaver run`, whose task may run beside an application listening on the port.
+ready. With `HEALTH_CHECK_METRICS_ENABLED` it also answers `GET /health/metrics` with the system metrics, without
+authentication either, so the port is one only the orchestrator and the monitoring reach. The listener stays off
+beside the server of `@appweaver/web`, which answers the health routes itself, and in `weaver run`, whose task may run
+beside an application listening on the port.
 
 | Property            | Type    | Default     | Description                                |
 | ------------------- | ------- | ----------- | ------------------------------------------ |
@@ -1343,6 +1374,7 @@ The OpenTelemetry instrumentation of the framework, and the SDK of `@appweaver/o
 | `TELEMETRY_INSTRUMENTATIONS_PAYMENTS`   | boolean  | `true`       | Trace and measure the requests to the payment gateways, and count the webhook events and the events of the payments. (payments)      |
 | `TELEMETRY_INSTRUMENTATIONS_BLOCKCHAIN` | boolean  | `true`       | Trace and measure the calls of the blockchain networks, and count the sent transactions and the contract events. (blockchain)        |
 | `TELEMETRY_INSTRUMENTATIONS_MESSAGING`  | boolean  | `true`       | Trace and measure the calls of the messaging channels and the handling of the received messages, and count the messages. (messaging) |
+| `TELEMETRY_INSTRUMENTATIONS_PROCESS`    | boolean  | `true`       | Measure the process: its CPU and memory, the event loop and the V8 heap.                                                             |
 | `TELEMETRY_HTTP_IGNORE_PATHS`           | string[] | `[]`         | URL paths left out of the traces and the metrics: an exact path, or a prefix ending with `*` (`/public/*`). (web)                    |
 | `TELEMETRY_HTTP_HEALTH_CHECK`           | boolean  | `false`      | Trace and measure the requests of the health check routes. (web)                                                                     |
 

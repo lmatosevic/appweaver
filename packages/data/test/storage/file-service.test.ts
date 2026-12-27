@@ -6,6 +6,7 @@ import {
   Database,
   ErrorCode,
   ImageProcessor,
+  isMetricsSource,
   RESOURCE_MODEL_TYPE,
   RESOURCE_TYPE,
   Storage,
@@ -21,7 +22,11 @@ import {
 import { FileProcessingService } from '../../storage/file-processing-service';
 import { FileService } from '../../storage/file-service';
 import { withoutPolicies } from '../../utils/policy-util';
-import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
+import {
+  prismaError,
+  resetContext,
+  runTestsAsAnonymous
+} from '@appweaver/testing';
 
 // The policies apply to the calls of a request, not to the application's own calls
 runTestsAsAnonymous();
@@ -96,6 +101,53 @@ describe('file-service', () => {
 
   afterAll(() => {
     resetContext();
+  });
+
+  describe('collectMetrics', () => {
+    test('reports the count and the size of every stored file', async () => {
+      dbClient.file.aggregate = jest.fn().mockResolvedValue({
+        _count: { _all: 3 },
+        _sum: { sizeBytes: 4096 }
+      });
+
+      await expect(service.collectMetrics()).resolves.toEqual({
+        count: 3,
+        bytes: 4096
+      });
+      // Every row, since the storage still holds the versions and the files of the deleted resources
+      expect(dbClient.file.aggregate).toHaveBeenCalledWith({
+        _count: { _all: true },
+        _sum: { sizeBytes: true }
+      });
+    });
+
+    test('reports no bytes without files', async () => {
+      dbClient.file.aggregate = jest.fn().mockResolvedValue({
+        _count: { _all: 0 },
+        _sum: { sizeBytes: null }
+      });
+
+      await expect(service.collectMetrics()).resolves.toEqual({
+        count: 0,
+        bytes: 0
+      });
+    });
+
+    test('fails with a database error', async () => {
+      dbClient.file.aggregate = jest.fn().mockRejectedValue(prismaError());
+
+      await expect(service.collectMetrics()).rejects.toMatchObject({
+        code: ErrorCode.DatabaseOperationFailed
+      });
+    });
+
+    test('is the files section of the system metrics, collected every minute', () => {
+      expect(isMetricsSource(service)).toBe(true);
+      expect(service.metricsSourceConfig()).toEqual({
+        name: 'files',
+        interval: 60_000
+      });
+    });
   });
 
   describe('saveBuffer', () => {

@@ -60,6 +60,8 @@ export const telemetryInstrumentationsConfig = defineConfig(
     BLOCKCHAIN: Type.Boolean({ default: true }),
     /** Trace the calls of the messaging channels and the handling of the received messages, and count the messages.
      * Default: `true`. */
-    MESSAGING: Type.Boolean({ default: true })
+    MESSAGING: Type.Boolean({ default: true }),
+    /** Measure the process: its CPU and memory, the event loop and the V8 heap. Default: `true`. */
+    PROCESS: Type.Boolean({ default: true })
   }
 );

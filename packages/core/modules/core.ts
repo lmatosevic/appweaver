@@ -18,7 +18,7 @@ import {
 } from '@appweaver/common';
 import { cacheConfig } from '../cache/cache-config';
 import { eventsConfig } from '../events/events-config';
-import { healthConfig } from '../health/health-config';
+import { healthConfig, healthMetricsConfig } from '../health/health-config';
 import { localeConfig } from '../locale/locale-config';
 import { maintenanceConfig } from '../maintenance/maintenance-config';
 import { mailerConfig } from '../mailer/mailer-config';
@@ -50,6 +50,7 @@ export default defineModule({
     schedulerConfig,
     localeConfig,
     healthConfig,
+    healthMetricsConfig,
     timeseriesConfig,
     maintenanceConfig,
     telemetryConfig,
@@ -157,6 +158,7 @@ export default defineModule({
       requires: [SmsSender, Queue]
     },
     { load: () => import('../health/health-service') },
+    { load: () => import('../health/system-metrics-service') },
     { load: () => import('../health/health-listener') },
     {
       load: () => import('../timeseries/time-series-service'),

@@ -4,9 +4,13 @@ import {
   createLogger,
   ErrorCode,
   Events,
+  IMetricsSource,
   IResourceService,
   isPlainObject,
   LIFECYCLE,
+  METRICS_SOURCE,
+  MetricsSourceConfig,
+  MetricsValues,
   OnDestroy,
   OnReady,
   PubSub,
@@ -108,8 +112,9 @@ const USER_CHANGE_RETRY_DELAY = 1000;
  * resource events of the models exposing them (`createRoutes({ events })`) to the pub/sub, so the connections of
  * every instance receive them.
  */
-export class RealtimeGateway implements OnReady, OnDestroy {
+export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
   static [LIFECYCLE] = true;
+  static [METRICS_SOURCE] = true;
 
   /** @internal */
   private readonly _pubsub = inject(PubSub);
@@ -186,6 +191,19 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     if (users) {
       await this._pubsub.unsubscribe(await users).catch(() => false);
     }
+  }
+
+  /** The connections of the instance, the `realtime` section of the system metrics. */
+  public collectMetrics(): MetricsValues {
+    return {
+      connections: this._connections.size,
+      channels: this._channels.size,
+      calls: this._calls.size
+    };
+  }
+
+  public metricsSourceConfig(): MetricsSourceConfig {
+    return { name: 'realtime' };
   }
 
   /**

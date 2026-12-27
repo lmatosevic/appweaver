@@ -39,6 +39,20 @@ describe('health-client', () => {
     });
   });
 
+  describe('metrics', () => {
+    test('returns the system metrics of the instance', async () => {
+      const sample = { instance: { id: 'api-1' }, cpu: { process: 0.1 } };
+      const stub = createStubClient({ data: sample });
+      const health = new HealthClient<any>(stub.client, '/health');
+
+      await expect(health.metrics()).resolves.toEqual(sample);
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/health/metrics'
+      });
+    });
+  });
+
   describe('ready', () => {
     test('requests the readiness endpoint', async () => {
       const stub = createStubClient({ data: { ready: true } });

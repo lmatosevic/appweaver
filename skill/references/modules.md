@@ -352,6 +352,101 @@ section of its contract, and only when the driver is selected, so the tests can 
 
 The same values as environment variables: `STORAGE_PROVIDER=gcs`, `STORAGE_GCS_BUCKET=app-files`.
 
+## Health and system metrics
+
+Every driver and service implementing `IHealthCheck` (the static `[HEALTH_CHECK] = true` and `checkHealth()`) is a
+check of `GET /health/check`, up or down. The **system metrics** are the numbers beside it, off by default
+(`healthCheck.metrics.enabled`, see [configuration](./configuration.md#system-metrics-health_check_metrics_)):
+
+- `GET /health/metrics` answers with the latest sample of the instance answering;
+- with `@appweaver/realtime`, the `health.metrics` stream pushes every sample over the WebSocket or SSE, under the key
+  of the `instance.id` of the sample (see [realtime](./realtime.md#system-metrics));
+- an application without the server answers `GET /health/metrics` on its health listener (`healthCheck.port`), without
+  authentication;
+- `inject(SystemMetricsService).snapshot()` returns it in code, and `onSample(listener)` receives every sample.
+
+```json
+{
+  "timestamp": "2026-03-24T16:35:09.521Z",
+  "instance": { "id": "api-7d9f-1", "hostname": "api-7d9f", "pid": 1, "uptime": 3600.5, "nodeVersion": "v24.7.0" },
+  "cpu": { "cores": 4, "process": 0.12, "system": 0.31, "loadAverage": [0.5, 0.4, 0.3] },
+  "memory": {
+    "rss": 104857600, "heapUsed": 52428800, "heapTotal": 62914560, "heapLimit": 4345298944,
+    "external": 2097152, "arrayBuffers": 1048576,
+    "limit": 536870912, "available": 419430400, "systemTotal": 16868569088, "systemFree": 9000000000
+  },
+  "eventLoop": { "utilization": 0.05, "delay": { "mean": 0.2, "p50": 0.1, "p99": 1.5, "max": 3 } },
+  "disks": [{ "path": "/app", "total": 107374182400, "free": 64424509440, "used": 42949672960 }],
+  "sources": {
+    "storage": { "total": 107374182400, "free": 64424509440, "used": 42949672960 },
+    "files": { "count": 1280, "bytes": 734003200 },
+    "realtime": { "connections": 12, "channels": 4, "calls": 0 }
+  }
+}
+```
+
+- The sizes are bytes, the shares (`cpu.process`, `cpu.system`, `eventLoop.utilization`) go from 0 to 1 and the event
+  loop delays are milliseconds, each measured since the previous sample. `cpu.process` is the share of `cpu.cores`,
+  the cores the process may use, so `1` is all of them.
+- `memory.limit` is the limit of the container (its cgroup) when it has one, the memory of the host otherwise, and
+  `memory.available` what the process may still allocate under it.
+- `disks` are the filesystems of `healthCheck.metrics.diskPaths`, read every 10 seconds. `free` is what the process
+  may still write, without the blocks reserved for the administrator, so `used` and `free` may add up to less than
+  `total` (as in `df`).
+- On Bun the `eventLoop.utilization` is `0`: the runtime does not measure it. Everything else is reported alike.
+- The numbers are those of one instance. Behind a load balancer `GET /health/metrics` reaches any of them, told by its
+  `instance.id` (`<hostname>-<pid>`); the history, the alerts and the sums over the instances belong to an
+  OpenTelemetry backend, which receives the same readings of the process (see
+  [telemetry](./telemetry.md#process-metrics)).
+
+Who reads them: the users of the health check (`healthCheck.auth`, `healthCheck.roles`, `healthCheck.permissions`),
+unless `healthCheck.metrics.roles` or `healthCheck.metrics.permissions` name others. The roles and permissions require
+authentication on their own, so a public health check keeps its metrics for the admins:
+
+```json
+{ "healthCheck": { "auth": false, "metrics": { "enabled": true, "roles": ["Admin"] } } }
+```
+
+### Metrics sources
+
+A section of `sources` comes from a class of the application context implementing `IMetricsSource`. The framework
+brings `storage` (the filesystem of the `local` storage), `files` (the stored files and their bytes, from the database,
+every minute) and `realtime` (the connections, the subscribed channels and the streaming calls of the instance). A
+service of the application or of a module adds its own:
+
+```ts
+// src/billing/invoice-metrics.ts (an application file exporting the class defines it)
+import {
+  IMetricsSource,
+  METRICS_SOURCE,
+  MetricsSourceConfig,
+  MetricsValues
+} from '@appweaver/common';
+import { injectService } from '@appweaver/core';
+
+export class InvoiceMetrics implements IMetricsSource {
+  static [METRICS_SOURCE] = true;
+
+  async collectMetrics(): Promise<MetricsValues> {
+    const invoices = injectService('Invoice');
+    return { open: await invoices.count({ where: { status: 'open' } }) };
+  }
+
+  // Optional: the name of the section (default: the class name, uncapitalized) and the milliseconds between two
+  // collections (default: every sample), for values costing a query
+  metricsSourceConfig(): MetricsSourceConfig {
+    return { name: 'invoices', interval: 30_000 };
+  }
+}
+```
+
+- The values are flat: numbers, or the strings, booleans and nulls describing them.
+- A source answering with a promise is collected in the background and its last values are kept until its `interval`
+  passed, so a slow source never delays a sample. One answering at once (a counter kept in memory) is read with the
+  sample itself. A source that throws is left out of the samples, with one warning of the `health` logger until
+  it succeeds again.
+- A driver is a source the same way, beside its health check (`FilesystemStorage` reports its `storage` section).
+
 ## Maintenance jobs
 
 The jobs keeping the data in shape run on their schedule in every instance, never two runs of a job at once, registered

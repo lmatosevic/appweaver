@@ -55,6 +55,20 @@ export class HealthClient<Health extends HealthType>
     return this.status('ready', options);
   }
 
+  /**
+   * Reads the system metrics of the instance answering: its CPU, memory, event loop and disks, and the sections of
+   * its modules. The route exists once the server enables `healthCheck.metrics.enabled`. The `instance.id` of the
+   * response is the key of the `health.metrics` realtime stream of that instance.
+   *
+   * @param {RequestOptions} options - Additional request options.
+   * @return The latest sample of the system metrics.
+   */
+  public async metrics(
+    options: RequestOptions = {}
+  ): Promise<Health['metricsResponse']> {
+    return this.sendRequest('get', `${this.basePath}/metrics`, options);
+  }
+
   /** Sends a health request, whose 503 response carries the status of the server too, as its data. */
   private async status(
     route: 'check' | 'ready',

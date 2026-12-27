@@ -10,10 +10,14 @@ import {
   findReservedStoragePath,
   generateToken,
   ImageProcessor,
+  IMetricsSource,
   isArray,
   isFunction,
   createLogger,
   makeHash,
+  METRICS_SOURCE,
+  MetricsSourceConfig,
+  MetricsValues,
   Resource,
   ResourceClient,
   ResourceId,
@@ -108,7 +112,9 @@ type StoredContent = { name: string; checksum: string; sizeBytes: number };
 /** The multipart field naming the file the next file of a file field replaces, `<field>:replace`. */
 export const FILE_REPLACE_SUFFIX = ':replace';
 
-export class FileService {
+export class FileService implements IMetricsSource {
+  static [METRICS_SOURCE] = true;
+
   /** @internal */
   private readonly _db = inject<PrismaDatabase>(Database as any);
   /** @internal */
@@ -125,6 +131,27 @@ export class FileService {
   private readonly _processing = inject(FileProcessingService, false);
   /** @internal The last upload to each file field with a `maxCount`, by resource. */
   private readonly _limitedUploads = new Map<string, Promise<unknown>>();
+
+  /**
+   * The stored files, the `files` section of the system metrics: their count and their size in bytes, the previous
+   * versions and the files of the deleted resources included, since the storage still holds them.
+   */
+  public async collectMetrics(): Promise<MetricsValues> {
+    try {
+      const { _count, _sum } = await this._db.client().file.aggregate({
+        _count: { _all: true },
+        _sum: { sizeBytes: true }
+      });
+      return { count: _count._all, bytes: Number(_sum.sizeBytes ?? 0) };
+    } catch (e) {
+      throw toDatabaseError(e, 'File');
+    }
+  }
+
+  public metricsSourceConfig(): MetricsSourceConfig {
+    // A query over every file, so far less often than the samples
+    return { name: 'files', interval: 60_000 };
+  }
   /**
    * Whether a versioned file field keeps its versions for a `maxAge`, so the `fileVersionsPrune` maintenance job has
    * something to do.

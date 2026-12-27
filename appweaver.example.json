@@ -85,7 +85,14 @@
       "cacheTtl": 3000,
       "pickInstances": ["database", "redis", "storage"],
       "port": 0,
-      "host": "0.0.0.0"
+      "host": "0.0.0.0",
+      "metrics": {
+        "enabled": false,
+        "sampleInterval": "1s",
+        "diskPaths": ["."],
+        "stream": true,
+        "roles": ["Admin"]
+      }
     },
     "cors": {
       "origin": ["*"],
@@ -842,6 +849,7 @@
         "payments": true,
         "blockchain": true,
         "messaging": true,
+        "process": true,
         "fetch": true
       }
     },
