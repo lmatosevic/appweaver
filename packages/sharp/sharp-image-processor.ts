@@ -12,8 +12,8 @@ const IMAGE_MIME_FORMATS: Record<string, string> = {
   'image/tiff': 'tiff'
 };
 
-/** The most pixels decoded without a limit in the config, far below the 268 megapixels of sharp. */
-const DEFAULT_MAX_PIXELS = 64_000_000;
+/** The most pixels decoded without a limit in the config: a photo of 64 megapixels, far below the 268 of sharp. */
+const DEFAULT_MAX_PIXELS = 65_000_000;
 
 /** Transforms the uploaded images with sharp. */
 export class SharpImageProcessor extends ImageProcessor {

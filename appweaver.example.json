@@ -352,7 +352,7 @@
     "image": {
       "provider": "auto",
       "processing": "inline",
-      "maxPixels": 64000000
+      "maxPixels": 65000000
     },
     "audio": {
       "provider": "auto",

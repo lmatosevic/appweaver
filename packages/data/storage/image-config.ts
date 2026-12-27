@@ -14,6 +14,6 @@ export const imageConfig = defineConfig('image', {
     { default: 'inline' }
   ),
   /** The most pixels of an uploaded image, its width times its height: a small file may hold an image taking gigabytes
-   * once decoded. A larger one is rejected. The `image.maxPixels` of a file field overrides it. Default: `64000000`. */
-  MAX_PIXELS: Type.Integer({ default: 64_000_000, minimum: 1 })
+   * once decoded. A larger one is rejected. The `image.maxPixels` of a file field overrides it. Default: `65000000`. */
+  MAX_PIXELS: Type.Integer({ default: 65_000_000, minimum: 1 })
 });

@@ -31,7 +31,7 @@ describe('file-processor-util', () => {
       expect(selected).toMatchObject({ media: 'image', mode: 'inline' });
       expect(selected!.output).toBeUndefined();
       expect(image.process).toHaveBeenCalledWith(stream, 'image/png', {
-        maxPixels: 64_000_000
+        maxPixels: 65_000_000
       });
     });
 

@@ -828,7 +828,7 @@ or `IMAGE_PROCESSING`, `AUDIO_PROCESSING` and `VIDEO_PROCESSING`), see [storage.
 | ------------------ | ------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `IMAGE_PROVIDER`   | string  | `'auto'`   | Image processor of the uploads: `auto` (`sharp` with `@appweaver/sharp`, otherwise none, keeping the images as uploaded), `sharp`, `none`, or a module path.                     |
 | `IMAGE_PROCESSING` | enum    | `'inline'` | When the images are processed: `inline` in the upload, or `background` by a job of the queue, the upload answering at once. The `image.processing` of a file field overrides it. |
-| `IMAGE_MAX_PIXELS` | integer | `64000000` | The most pixels of an uploaded image, its width times its height, a larger one rejected before it is decoded. The `image.maxPixels` of a file field overrides it.                |
+| `IMAGE_MAX_PIXELS` | integer | `65000000` | The most pixels of an uploaded image, its width times its height, a larger one rejected before it is decoded. The `image.maxPixels` of a file field overrides it.                |
 
 ### Audio processing (AUDIO\_\*)
 

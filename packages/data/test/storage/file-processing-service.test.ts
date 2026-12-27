@@ -443,7 +443,7 @@ describe('file-processing-service', () => {
       expect(image.process).toHaveBeenCalledWith(
         expect.anything(),
         'image/png',
-        { processing: 'background', maxWidth: 64, maxPixels: 64_000_000 }
+        { processing: 'background', maxWidth: 64, maxPixels: 65_000_000 }
       );
       expect(stored.get(file.name)!.toString()).toBe('processed image');
       expect(storage.store).toHaveBeenCalledWith(file.name, expect.anything(), {

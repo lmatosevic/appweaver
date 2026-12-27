@@ -839,7 +839,7 @@
             },
             "maxPixels": {
               "type": "integer",
-              "default": 64000000,
+              "default": 65000000,
               "minimum": 1
             }
           }
