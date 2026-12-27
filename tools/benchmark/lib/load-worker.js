@@ -18,14 +18,29 @@ process.once('message', async (job) => {
   const run = job.rate ? runOpenLoop : runClosedLoop;
 
   await run({ ...job, scenario, context, duration: job.warmup });
+  const clockLag = measureClockLag();
   process.send({ type: 'start' });
   const cpu = process.cpuUsage();
   const started = process.hrtime.bigint();
   const result = await run({ ...job, scenario, context });
   const seconds = Number(process.hrtime.bigint() - started) / 1e9;
   const { user, system } = process.cpuUsage(cpu);
-  process.send({ type: 'end', result: { ...result, loadCpu: (user + system) / 1e6 / seconds } }, () => process.exit(0));
+  const loadCpu = (user + system) / 1e6 / seconds;
+  process.send({ type: 'end', result: { ...result, clockLag, loadCpu } }, () => process.exit(0));
 });
+
+/**
+ * How far the clock runs behind the CPU time of a busy thread, in percent. A thread never uses more CPU time than
+ * passes, so anything over the 2% this is accurate to means a clock running slow, as seen in WSL2.
+ */
+function measureClockLag() {
+  const cpu = process.threadCpuUsage();
+  const started = performance.now();
+  while (performance.now() - started < 500);
+  const elapsed = performance.now() - started;
+  const { user, system } = process.threadCpuUsage(cpu);
+  return Math.max(0, ((user + system) / 1000 / elapsed - 1) * 100);
+}
 
 /** The method, path, headers and body of the next request of a scenario. */
 function nextRequest({ scenario, context, headers }) {
@@ -44,6 +59,7 @@ function nextRequest({ scenario, context, headers }) {
 
 async function runClosedLoop(job) {
   const histogram = createHistogram();
+  const started = performance.now();
   const instance = autocannon({
     url: job.baseUrl,
     connections: job.connections,
@@ -60,10 +76,12 @@ async function runClosedLoop(job) {
   });
   instance.on('response', (_client, _status, _bytes, milliseconds) => record(histogram, milliseconds * 1000));
   const result = await instance;
+  // Not the duration of autocannon, taken from the system clock, which jumps when it is synchronized
+  const seconds = (performance.now() - started) / 1000;
   return {
     requests: result.requests.total,
-    requestsPerSecond: result.requests.total / result.duration,
-    bytesPerSecond: result.throughput.average,
+    requestsPerSecond: result.requests.total / seconds,
+    bytesPerSecond: result.throughput.total / seconds,
     failed: result.errors + result.non2xx,
     latency: percentiles(histogram)
   };

@@ -26,6 +26,8 @@ const { startServer, ask, processCpu, processRss, machineCpu, sleep } = require(
 
 const port = 5050;
 const telemetryPort = 5051;
+// In percent, over what the measure of the clock is accurate to
+const MAX_CLOCK_LAG = 2;
 const resultFile = path.join(__dirname, 'benchmark.json');
 const suiteNames = [...Object.keys(suites), 'startup', 'soak'];
 const serverDatabases = Object.keys(databases).filter((type) => type !== 'redis');
@@ -288,6 +290,9 @@ async function runSuite(name, options) {
                 `cpu ${result.cpu.app.toFixed(2)}/${result.cpu.database?.toFixed(2) ?? '-'}/${result.cpu.load.toFixed(2)}, ` +
                 `failed ${result.failed}`
             );
+            if (result.clockLag > MAX_CLOCK_LAG) {
+              console.warn(`The clock runs ${result.clockLag.toFixed(1)}% slow, so this result is not reliable`);
+            }
           }
         }
       } finally {
@@ -326,7 +331,8 @@ function summarize(results) {
     requestsPerCpuSecond: pick((r) => r.requestsPerSecond / r.cpu.app, 1),
     peakRssMb: pick((r) => r.peakRss / 1024 ** 2, 0),
     eventLoopDelayP99Ms: pick((r) => r.eventLoopDelayP99, 2),
-    cpuStealPercent: round(Math.max(...results.map((r) => r.stealPercent)), 2)
+    cpuStealPercent: round(Math.max(...results.map((r) => r.stealPercent)), 2),
+    clockLagPercent: round(Math.max(...results.map((r) => r.clockLag)), 1)
   };
 }
 
@@ -447,7 +453,7 @@ function writeSuite(name, suite, options) {
       reported:
         'The median of the rounds, every server started again in each. The load generator, the databases and the server share one machine, on cores of their own.',
       units:
-        'latencyMs in milliseconds, cpuCores in cores (1 is one core fully used), requestsPerCpuSecond in requests per second of CPU of the server.'
+        'latencyMs in milliseconds, cpuCores in cores (1 is one core fully used), requestsPerCpuSecond in requests per second of CPU of the server, clockLagPercent how slow the clock ran at worst, over 2 making the result unreliable.'
     },
     suites: Object.fromEntries(
       suiteNames
