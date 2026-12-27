@@ -13,10 +13,10 @@ import {
   createLogger,
   requireModule,
   resolveDatabaseType,
-  Runtime,
   appConfig
 } from '@appweaver/common';
 import { databaseConfig } from './database-config';
+import { sqliteAdapter } from './sqlite-adapter';
 import { Prisma, PrismaClient } from '../prisma/client/client';
 
 const logger = createLogger('database');
@@ -55,35 +55,12 @@ export function createClient(): PrismaClient {
 }
 
 /**
- * Initializes and returns an instance of the PrismaClient configured with a Better SQLite3 adapter.
- *
- * This method sets up a database connection using the PrismaBetterSqlite3 adapter with the provided
- * database URL and additional options.
+ * Initializes and returns an instance of the PrismaClient configured with the SQLite adapter of the runtime.
  *
  * @return {PrismaClient} A configured instance of PrismaClient for interacting with the SQLite database.
  */
 function sqliteClient(): PrismaClient {
-  let sqliteAdapter: Ctor;
-
-  if (appConfig.RUNTIME === Runtime.Bun) {
-    const { PrismaLibSql } = requireModule(
-      '@prisma/adapter-libsql',
-      true
-    ).value;
-    sqliteAdapter = PrismaLibSql;
-  } else {
-    const { PrismaBetterSqlite3 } = requireModule(
-      '@prisma/adapter-better-sqlite3',
-      true
-    ).value;
-    sqliteAdapter = PrismaBetterSqlite3;
-  }
-
-  const adapter = new sqliteAdapter({
-    url: databaseConfig.URL || 'file:./sqlite.db'
-  });
-
-  return createPrismaClient(adapter);
+  return createPrismaClient(sqliteAdapter(databaseConfig.URL));
 }
 
 /**

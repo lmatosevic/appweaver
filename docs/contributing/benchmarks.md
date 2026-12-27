@@ -38,7 +38,7 @@ on one machine: the file holds one `environment`, the one of the last run.
 | `latency`   | The latency at a fixed rate, below saturation                                                      |
 | `scaling`   | 10k, 100k and 1m products                                                                          |
 | `cache`     | The response cache off, in memory and in Redis, compressed or not, and the cost of a miss          |
-| `databases` | PostgreSQL, MySQL, SQL Server and SQLite                                                           |
+| `databases` | PostgreSQL, MySQL, SQL Server and SQLite, the last one with its write-ahead log too (`wal`)        |
 | `features`  | Authentication, rate limit, compression, audit log and telemetry, one turned on at a time          |
 | `runtimes`  | Node.js and Bun                                                                                    |
 | `startup`   | The time to readiness, and the memory and CPU of an idle server, of ten starts                     |

@@ -3,6 +3,7 @@ export { pruneUnusedModels } from './resource/utils/prune-util';
 export { markTenantModels } from './tenancy/tenant-scope';
 export { applyModelExtensions } from './factory/extend-resources';
 export { setupDatabase } from './database/setup-database';
+export { prepareDatabaseReset } from './database/sqlite-adapter';
 export { listFullTextTables } from './search/full-text-tables';
 export type {
   SetupDatabaseParams,

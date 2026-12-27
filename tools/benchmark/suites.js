@@ -70,11 +70,14 @@ const suites = {
   databases: {
     title: 'Databases',
     description: 'The same application and rows on each supported database, with the default settings of its image.',
-    configs: ['postgresql', 'mysql', 'sqlserver', 'sqlite'].map((database) => ({
-      database,
-      scenarios: basics,
-      connections: [16]
-    }))
+    configs: [
+      { database: 'postgresql' },
+      { database: 'mysql' },
+      { database: 'sqlserver' },
+      // The file keeps its journal mode, so the default is set back for the next round
+      { database: 'sqlite', env: { DATABASE_SQLITE_JOURNAL_MODE: 'delete' } },
+      { database: 'sqlite', variant: 'wal', env: { DATABASE_SQLITE_JOURNAL_MODE: 'wal' } }
+    ].map((config) => ({ ...config, scenarios: basics, connections: [16] }))
   },
   features: {
     title: 'Cost of a feature',
