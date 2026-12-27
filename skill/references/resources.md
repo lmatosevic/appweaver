@@ -630,8 +630,9 @@ connect (and the existing record a `uniqueKey` matches) needs a record its `read
 record a relation write changes needs the `readRestrictions` and the `checkAccess` of an `update`: an inline update,
 which also gets the `writeRestrictions` of an `update` merged into its data, and a record attached or detached by
 writing its foreign key (added to or left out of a `oneToMany` list, or a single relation of the side without the key).
-The `writeRestrictions` of an `update` run for an attached record too, with its `id` only, so one that throws refuses
-it, while the values it returns are not written. The policy and the tenant of a related model apply without a
+The `writeRestrictions` of an `update` run for an attached record too (the existing record a `uniqueKey` matches
+included), with its `id` only, so one that throws refuses it, while the values it returns are not written. A record
+already attached is not checked again. The policy and the tenant of a related model apply without a
 `service.ts` of its own. An orphan an update deletes (`orphanRemoval`) needs those of a `delete`. Detaching a `manyToMany`
 record, or the record of the side holding the key, changes no related record and is not checked. A record the policy
 hides is rejected like a missing one, with a `400` `RESOURCE_INVALID_RELATION` error, so the response never tells it
@@ -2124,6 +2125,10 @@ const config = {
 | `keyGenerator` | function                     | Custom key generator. Signature: `(req) => string \| number`.                       |
 | `secure`       | boolean                      | Respond `503 MEMORY_UNAVAILABLE` while Redis is down (login, OTP, expensive calls). |
 | `skipOnError`  | boolean                      | Skip the limit while Redis is down, overriding the config and `secure`.             |
+
+The limit counts a request before its authentication. One with a function (`keyGenerator`, `max`, `timeWindow`,
+`allowList`) counts it afterwards, so the function may read the user (`currentAuthUser()`), and the requests the
+authentication refuses are not counted.
 
 ---
 

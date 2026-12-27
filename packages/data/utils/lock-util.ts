@@ -59,7 +59,8 @@ function lockStatements(
  * Runs a function holding a lock of the database (an advisory lock on PostgreSQL, `GET_LOCK` on MySQL,
  * `sp_getapplock` on SQL Server), so two runs started together, i.e. by two instances of a deployment, run it one
  * after the other. The lock is held by a transaction of its own, kept open until the function ends, which runs on
- * the other connections of the client, so the client needs two at least. SQLite has no such lock, the function running at once.
+ * the other connections of the client, so the client needs two at least. SQLite has no such lock, the function running
+ * at once.
  *
  * @param {LockClient} client - The Prisma client.
  * @param {DatabaseType} type - The database.

@@ -1277,9 +1277,9 @@ export abstract class ResourceService<
 
   /**
    * Checks whether the current user may receive a resource event: the `events`
-   * of the policy of the model, when it has one. By default the user must pass the {@link ResourceService.checkAccess} of a `find` of
-   * the resource, which must match the {@link ResourceService.readRestrictions}
-   * of the `find`. The restrictions are matched in memory, and by the database
+   * of the policy of the model, when it has one. By default the user must pass
+   * the {@link ResourceService.checkAccess} of a `find` of the resource, which
+   * must match the {@link ResourceService.readRestrictions} of the `find`. The restrictions are matched in memory, and by the database
    * when they filter by a relation, so a deleted resource, or a state the
    * database no longer holds, whose restrictions only the database can match
    * is denied.
@@ -2432,7 +2432,10 @@ function setDistances(resources: any[], distances: SpatialDistances): void {
   }
 }
 
-/** The read restrictions of a related model for the current user, those of its `query` action unless given, through a view of it. */
+/**
+ * The read restrictions of a related model for the current user, those of its `query` action unless given, through a
+ * view of it.
+ */
 async function relatedRestrictions(
   modelName: string,
   view?: string,
@@ -2461,7 +2464,13 @@ const relatedChangePolicy: RelatedChangePolicy = {
 /** The service of a model declaring none of its own. */
 class ModelService extends ResourceService {}
 
-/** The service of a related model. A model without one still has its policy and its tenant, which a plain service applies. */
+/** The services of the models declaring none, created once for each model. */
+const modelServices = new WeakMap<object, ModelService>();
+
+/**
+ * The service of a related model. A model without one still has its policy and its tenant, which a plain service
+ * applies.
+ */
 function relatedService(modelName: string): ResourceService | undefined {
   const service = injectService(modelName, false) as
     | ResourceService
@@ -2472,7 +2481,13 @@ function relatedService(modelName: string): ResourceService | undefined {
   ) {
     return service;
   }
-  return new ModelService(modelName);
+  const model = injectModel(modelName);
+  let plain = modelServices.get(model);
+  if (!plain) {
+    plain = new ModelService(modelName);
+    modelServices.set(model, plain);
+  }
+  return plain;
 }
 
 /** The data of a record of a related model created inline, as the create policy of that model writes it. */

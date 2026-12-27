@@ -437,10 +437,12 @@ export async function assertAccessibleRelationTargets(
  * record its user may not. An inline update, and a connect or a disconnect writing the foreign key of the related
  * record (the list side of a one-to-many relation, the side of a one-to-one relation without the key), need the record
  * to match the `update` restrictions of its model and to pass its access check of an `update`. The data of an inline
- * update is merged with its write restrictions, which may refuse a connect but have no data of it to restrict; an orphan the write deletes (`orphanRemoval`) needs the `delete` restrictions and
- * access check. The disconnect of a many-to-many relation, or of the side holding the key, changes no related record
- * and is not checked. The records the current record holds are matched in memory, the database counting at most once
- * per relation and action the ones whose restrictions only it can match, and the others are read in one query.
+ * update is merged with its write restrictions, which may refuse a connect by throwing but have no data of it to
+ * restrict. An orphan the write deletes (`orphanRemoval`) needs the `delete` restrictions and access check. The
+ * disconnect of a many-to-many relation, or of the side holding the key, changes no related record and is not checked,
+ * nor is a connect of a record the current record already holds. The held records are matched in memory, the database
+ * counting at most once per relation and action the ones whose restrictions only it can match, and the others are read
+ * in one query.
  *
  * @param {Function} delegateOf - Returns the model delegate of a model key, of the client the write runs with.
  * @param {string} resourceName - The name of the model the write payload belongs to.
@@ -504,23 +506,28 @@ export async function applyRelatedChangePolicies(
       );
     }
 
-    // The write restrictions of the related model may refuse the change by throwing
-    await Promise.all(
-      connects.map((id) => policy.updateDataOf(related, view, id, {}))
-    );
-
     // A connect-or-create matching an existing record moves it as a connect does
     const matches = writesKey
       ? listOf(actions.connectOrCreate).map((item) => item.where)
       : [];
     if (matches.length > 0) {
-      const existing = await delegate.findMany({ where: { OR: matches } });
+      const held = heldIds(currentData?.[key]);
+      const existing: Record<string, any>[] = await delegate.findMany({
+        where: { OR: matches }
+      });
+      const moved = existing.filter(({ id }) => !held.has(String(id)));
       await Promise.all(
-        existing.map((record: Record<string, any>) =>
+        moved.map((record) =>
           policy.assertAccess(related, view, 'update', record)
         )
       );
+      connects.push(...moved.map(({ id }) => plainResourceId(id)));
     }
+
+    // The write restrictions of the related model may refuse the change by throwing
+    await Promise.all(
+      connects.map((id) => policy.updateDataOf(related, view, id, {}))
+    );
 
     if (actions.update !== undefined) {
       const withPolicy = async (item: Record<string, any>) => ({
@@ -594,7 +601,7 @@ function newConnects(
   actions: Record<string, any>,
   current: unknown
 ): ResourceId[] {
-  const held = new Set(listOf(current).map((record) => String(record?.id)));
+  const held = heldIds(current);
   return [
     ...new Set<ResourceId>(
       listOf(actions.connect)
@@ -602,6 +609,11 @@ function newConnects(
         .filter((id) => !held.has(String(id)))
     )
   ];
+}
+
+/** The ids of the related records the current record holds, as text. */
+function heldIds(current: unknown): Set<string> {
+  return new Set(listOf(current).map((record) => String(record?.id)));
 }
 
 /** Wraps a single relation action value into a list. */

@@ -537,6 +537,41 @@ describe('relation-util', () => {
       ]);
     });
 
+    test('applies the write restrictions to a record a connect-or-create moves, not to a held one', async () => {
+      defineModels();
+      const findMany = jest.fn().mockResolvedValue([
+        { id: 1, title: 'a' },
+        { id: 2, title: 'b' }
+      ]);
+      const policy = policyOf();
+      policy.updateDataOf.mockImplementation(async (_model, _view, id) => {
+        throw new Error(`Refused ${id}`);
+      });
+      const run = (title: string) =>
+        applyRelatedChangePolicies(
+          () => ({ findMany }),
+          'Project',
+          {
+            tasks: {
+              connectOrCreate: [{ where: { title }, create: { title } }]
+            }
+          },
+          policy,
+          { tasks: [{ id: 1 }] }
+        );
+
+      await expect(run('b')).rejects.toThrow('Refused 2');
+      expect(policy.assertAccess.mock.calls.map((call) => call[3].id)).toEqual([
+        2
+      ]);
+      expect(policy.updateDataOf.mock.calls).toEqual([
+        ['Task', 'brief', 2, {}]
+      ]);
+
+      findMany.mockResolvedValue([{ id: 1, title: 'a' }]);
+      await expect(run('a')).resolves.toBeUndefined();
+    });
+
     test('rejects a record the restrictions hide or the database does not hold', async () => {
       defineModels();
       const findMany = jest.fn().mockResolvedValue([]);

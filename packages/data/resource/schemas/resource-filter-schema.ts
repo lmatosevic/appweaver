@@ -207,7 +207,8 @@ export const SpatialConditionSchema: TObject = Type.Object(
  * hidden fields). Scalar fields accept a plain
  * value, a list of values, or a condition object, relation and file fields
  * additionally accept an id shorthand or the filter of the related model (the
- * ids only for one never in the output, see {@link relationFiltering}), and the `_`-prefixed logical operators combine nested conditions recursively.
+ * ids only for one never in the output, see {@link relationFiltering}), and the
+ * `_`-prefixed logical operators combine nested conditions recursively.
  *
  * @param {ResourceModel} model The resource model to build the filter schema
  * for.
