@@ -10,6 +10,7 @@ import {
   LIFECYCLE,
   normalizeBox,
   OnInit,
+  ResourceId,
   ResourceModel,
   SpatialCondition,
   spatialCondition,
@@ -33,7 +34,7 @@ import {
   SpatialEngine
 } from './spatial-engine';
 import { boxWithinFilter, existsFilter } from './utils/box-util';
-import { toResourceId } from '../utils/model-util';
+import { plainResourceId } from '../utils/model-util';
 
 const logger = createLogger('spatial');
 
@@ -276,7 +277,10 @@ export class SpatialService implements OnInit {
         distances.set(
           field,
           new Map(
-            matches.map((match) => [toResourceId(match.id), match.distance!])
+            matches.map((match) => [
+              plainResourceId(match.id as ResourceId | bigint),
+              match.distance!
+            ])
           )
         );
       }

@@ -241,6 +241,10 @@ export type RelationField = {
   input?: RelationInput;
   /** Output configuration for this relation */
   output?: RelationOutput;
+  /** Whether the requests filter by the fields of the related records: `true` for a relation never in the output
+   * (`output: { type: 'none' }`), which otherwise matches by the id only, or `false` for no filter by the relation at
+   * all. Default: `true` for a relation in the output. */
+  filter?: boolean;
   /** Minimum number of related items required */
   minItems?: number;
   /** Relation must be provided on creation */
@@ -351,6 +355,8 @@ export type FileField<T = any> = {
   maxCount?: number;
   /** Output configuration for the file relation */
   output?: Omit<RelationOutput, 'include' | 'maxDepth' | 'omit'>;
+  /** Whether the requests filter by the metadata of the files, see the `filter` of a relation */
+  filter?: boolean;
   /** Files on resource delete: `'delete'` (default) or `'keep'` unserved */
   onResourceDeleted?: 'delete' | 'keep';
   /** Files on resource soft delete: `'keep'` (default) unserved or `'delete'` */

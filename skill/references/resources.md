@@ -457,6 +457,7 @@ const config = {
 | `required`      | boolean           | `true`       | Whether the relation is required (nullable foreign key if not required). |
 | `minItems`      | number            | -            | Minimum items for list relations.                                        |
 | `orphanRemoval` | boolean           | `false`      | Delete the related records an update removes from the relation.          |
+| `filter`        | boolean           |              | Filter by the fields of the related records (below).                     |
 | `onDelete`      | ReferentialAction | -            | Foreign key action on delete.                                            |
 | `onUpdate`      | ReferentialAction | -            | Foreign key action on update.                                            |
 | `index`         | boolean           | `true`       | Index the foreign key column; `false` leaves it unindexed.               |
@@ -706,6 +707,12 @@ routes keep them; an unknown name fails the startup. A field to hide everywhere 
 can neither be filtered nor sorted on through the relation (the filter of the relation is its own
 `<Model><Relation>RelationQueryFilter` schema, i.e. `PostAuthorRelationQueryFilter`), or their values could be guessed
 one condition at a time.
+
+For the same reason a request matches a relation or a file field with `output: { type: 'none' }` by the id of the
+related record only (`{ "customer": 5 }`), never by its fields, and sorts by its count only when the count is in the
+output. `filter: true` on the relation opens the filter of the related model, and `filter: false` removes the relation
+from the filter, as for the API keys, 2FA methods, trusted devices and linked accounts of the auth model. The calls of a
+service are not limited by it.
 
 ```ts
 // The author of a public post, without the contact details

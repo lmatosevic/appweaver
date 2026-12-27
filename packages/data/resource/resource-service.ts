@@ -55,7 +55,7 @@ import {
   restrictInclusions,
   restrictRelationFilters
 } from './utils/inclusion-util';
-import { liveRecordFilter, toResourceId } from '../utils/model-util';
+import { liveRecordFilter, plainResourceId } from '../utils/model-util';
 import { projectReadRecord } from '../utils/virtual-util';
 import { PrismaDatabase } from '../database/prisma-database';
 import { toDatabaseError } from '../database/database-error';
@@ -1538,7 +1538,7 @@ export abstract class ResourceService<
     } catch (e) {
       throw this.databaseError(e, id);
     }
-    if (!current || toResourceId(current.id) !== toResourceId(id)) {
+    if (!current || plainResourceId(current.id) !== plainResourceId(id)) {
       throw new ResourceError(
         ErrorCode.ResourceNotFound,
         `${this._client.name} not found`,
@@ -1576,7 +1576,10 @@ export abstract class ResourceService<
       throw this.databaseError(e, id);
     }
 
-    if (!resource || toResourceId((resource as any).id) !== toResourceId(id)) {
+    if (
+      !resource ||
+      plainResourceId((resource as any).id) !== plainResourceId(id)
+    ) {
       throw new ResourceError(
         ErrorCode.ResourceNotFound,
         `${this._client.name} not found`,
@@ -1893,7 +1896,7 @@ export abstract class ResourceService<
 
     const sign = sort.direction === 'desc' ? -1 : 1;
     const ids = records
-      .map((record) => toResourceId(record.id))
+      .map((record) => plainResourceId(record.id))
       .sort(
         (a, b) =>
           sign * (distances.get(a)! - distances.get(b)!) ||
@@ -1921,7 +1924,7 @@ export abstract class ResourceService<
       throw this.databaseError(e);
     }
     const byId = new Map(
-      records.map((record: any) => [toResourceId(record.id), record])
+      records.map((record: any) => [plainResourceId(record.id), record])
     );
     return ids.map((id) => byId.get(id)).filter(Boolean) as T[];
   }
@@ -2421,7 +2424,7 @@ export abstract class ResourceService<
 function setDistances(resources: any[], distances: SpatialDistances): void {
   for (const [field, byId] of distances) {
     for (const resource of resources) {
-      const distance = byId.get(toResourceId(resource.id));
+      const distance = byId.get(plainResourceId(resource.id));
       if (distance !== undefined) {
         resource[distanceFieldName(field)] = distance;
       }

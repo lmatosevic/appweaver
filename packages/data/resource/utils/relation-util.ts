@@ -20,7 +20,7 @@ import {
 import { injectModel, currentAuthUser } from '@appweaver/core';
 import { liveInclusionFilter, RelationActions } from './delete-util';
 import { matchesWhere } from './where-util';
-import { operationIncludes, toResourceId } from '../../utils/model-util';
+import { operationIncludes, plainResourceId } from '../../utils/model-util';
 
 /** Reads the restrictions of a related model for the current user, for the action a relation write takes on it. */
 export type RelationTargetRestrictions = (
@@ -321,7 +321,7 @@ export function mapRelationActions(
             (v: any) =>
               (v.id !== undefined &&
                 v.id !== null &&
-                v.id === toResourceId(record.id)) ||
+                v.id === plainResourceId(record.id)) ||
               (uniqueKey !== 'id' &&
                 v[uniqueKey] !== undefined &&
                 v[uniqueKey] === record[uniqueKey])

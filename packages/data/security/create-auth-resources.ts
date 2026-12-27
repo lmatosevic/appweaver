@@ -167,7 +167,9 @@ export function createAuthModel<
             },
             output: {
               type: 'none'
-            }
+            },
+            // Its values are secrets or belong to the sign-in only
+            filter: false
           }
         }
       : {}),
@@ -182,7 +184,9 @@ export function createAuthModel<
             },
             output: {
               type: 'none'
-            }
+            },
+            // Its values are secrets or belong to the sign-in only
+            filter: false
           },
           twoFactorRecoveryCodes: {
             model: 'TwoFactorRecoveryCode',
@@ -193,7 +197,9 @@ export function createAuthModel<
             },
             output: {
               type: 'none'
-            }
+            },
+            // Its values are secrets or belong to the sign-in only
+            filter: false
           },
           trustedDevices: {
             model: 'TrustedDevice',
@@ -204,7 +210,9 @@ export function createAuthModel<
             },
             output: {
               type: 'none'
-            }
+            },
+            // Its values are secrets or belong to the sign-in only
+            filter: false
           }
         }
       : {}),
@@ -219,7 +227,9 @@ export function createAuthModel<
             },
             output: {
               type: 'none'
-            }
+            },
+            // Its values are secrets or belong to the sign-in only
+            filter: false
           }
         }
       : {})

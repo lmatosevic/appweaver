@@ -313,6 +313,6 @@ function matchesPattern(value: string, pattern: string): boolean {
  * @param {ResourceId | bigint} id - The id as read from the database.
  * @return {ResourceId} The id, a number for a `bigint`.
  */
-export function toResourceId(id: ResourceId | bigint): ResourceId {
+export function plainResourceId(id: ResourceId | bigint): ResourceId {
   return typeof id === 'bigint' ? Number(id) : id;
 }

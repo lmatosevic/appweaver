@@ -11,7 +11,7 @@ import {
   ResourceModel
 } from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
-import { isSoftDeleteModel, toResourceId } from './model-util';
+import { isSoftDeleteModel, plainResourceId } from './model-util';
 
 /** How the value of a virtual field is set on a projected record. */
 type VirtualStep =
@@ -87,7 +87,7 @@ function projectWithPlan<T>(
 
   for (const name of plan.bigIds) {
     if (typeof projected[name] === 'bigint') {
-      projected[name] = toResourceId(projected[name]);
+      projected[name] = plainResourceId(projected[name]);
     }
   }
 
