@@ -29,6 +29,9 @@ type Probe = {
   };
 };
 
+// Encoding the fixtures alone may take seconds on a busy machine. Over the timeout of `read`, which tells what hangs
+jest.setTimeout(60_000);
+
 let tempDir: string;
 
 /** Reads a stream into a buffer, failing when it neither ends nor fails in time. */
