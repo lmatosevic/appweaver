@@ -187,6 +187,8 @@ read the part of a package before changing it. The rules below apply to every ch
 samples:manage -- <operation> [samples...]` runs an operation in every sample (`run generate`, `regenerate-db`,
   `load`, `probe`); run `npm run build` first.
 - **Load tests**: [docs/contributing/load-tests.md](./docs/contributing/load-tests.md).
+- **Benchmarks** (`tools/benchmark`), the published numbers:
+  [docs/contributing/benchmarks.md](./docs/contributing/benchmarks.md).
 - **Releases**: semantic-release, run by hand from the Release workflow on `main`
   ([docs/contributing/releasing.md](./docs/contributing/releasing.md)). The commit prefix sets the version:
 

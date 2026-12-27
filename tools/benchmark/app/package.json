@@ -1,0 +1,16 @@
+{
+  "name": "benchmark-api",
+  "version": "1.0.0",
+  "description": "The product catalog the benchmarks of tools/benchmark run on",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@appweaver/cli": "*",
+    "@appweaver/common": "*",
+    "@appweaver/core": "*",
+    "@appweaver/data": "*",
+    "@appweaver/opentelemetry": "*",
+    "@appweaver/redis": "*",
+    "@appweaver/web": "*"
+  }
+}
