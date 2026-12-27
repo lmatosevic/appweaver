@@ -2,6 +2,7 @@ import {
   appConfig,
   createLogger,
   ErrorCode,
+  isAppweaverError,
   PaymentError
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
@@ -185,7 +186,8 @@ export class SubscriptionsService {
    * @param {SubscribeInput} input - The user, the plan, and the gateway or the country and currency selecting it.
    * @return {Promise<SubscriptionResult>} The subscription and what its client does next.
    * @throws {PaymentError} `PAYMENT_PLAN_UNKNOWN`, `PAYMENT_METHOD_NOT_FOUND`, `PAYMENT_CAPABILITY_UNSUPPORTED`, or
-   * the error of the gateway.
+   * the error of the gateway. After `PAYMENT_GATEWAY_UNAVAILABLE` the subscription stays `incomplete`, since the
+   * gateway may have started it, and its webhook then activates it.
    */
   public async subscribe(input: SubscribeInput): Promise<SubscriptionResult> {
     this.enabled();
@@ -225,7 +227,10 @@ export class SubscriptionsService {
           })
       );
     } catch (e) {
-      await this.abandon(record);
+      // Without an answer the gateway may have created it: the record waits for its webhook
+      if (isAppweaverError(e) && !e.is(ErrorCode.PaymentGatewayUnavailable)) {
+        await this.abandon(record);
+      }
       throw e;
     }
     return this.applied(provider, subscription, record.id);

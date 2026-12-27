@@ -225,21 +225,21 @@ onPaymentEvent('payment.succeeded', async ({ payment }) => {
 });
 ```
 
-| `createPayment` input                | Description                                                                                                                                                                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `amount`                             | The amount in minor units, a positive safe integer (`toMinorUnits(19.99, 'USD')` converts a decimal)                                                                                                               |
-| `currency`                           | ISO 4217 code. Default: `payments.currency`                                                                                                                                                                        |
-| `userId`, `email`, `name`, `locale`  | The user paying, whose customer of the gateway is created on their first payment with these details; a payment without a `userId` (a guest) has no customer and no saved methods, and its emails go to its `email` |
-| `gateway`, `country`                 | Select the gateway, see [several gateways](#several-gateways)                                                                                                                                                      |
-| `paymentMethodId`                    | The ID of a saved `PaymentMethod` of the user, charged at once without the client                                                                                                                                  |
-| `offSession`                         | Charge the saved method while the user is away, i.e. from a job                                                                                                                                                    |
-| `savePaymentMethod`                  | Save the payment method of the payment for later ones                                                                                                                                                              |
-| `captureMethod`                      | `manual` only authorizes the amount, see [manual capture](#manual-capture). Default: `automatic`                                                                                                                   |
-| `description`, `statementDescriptor` | What is paid for, and the text on the statement of the customer                                                                                                                                                    |
-| `reference`, `referenceType`         | What the payment is for in the application, found again with `findPayments(reference, type)`                                                                                                                       |
-| `idempotencyKey`                     | A key of the caller: a second call with it returns the payment of the first one, a call of another amount, currency or user fails with `PAYMENT_REQUEST_INVALID` (`param: 'idempotencyKey'`)                       |
-| `returnUrl`                          | Where the gateway sends the customer back after a redirect of their bank. Default: the return route                                                                                                                |
-| `metadata`                           | String values stored with the record and sent to the gateway                                                                                                                                                       |
+| `createPayment` input                | Description                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `amount`                             | The amount in minor units, a positive safe integer (`toMinorUnits(19.99, 'USD')` converts a decimal)                                                                                                                                                                                   |
+| `currency`                           | ISO 4217 code. Default: `payments.currency`                                                                                                                                                                                                                                            |
+| `userId`, `email`, `name`, `locale`  | The user paying, whose customer of the gateway is created on their first payment with these details; a payment without a `userId` (a guest) has no customer and no saved methods, and its emails go to its `email`                                                                     |
+| `gateway`, `country`                 | Select the gateway, see [several gateways](#several-gateways)                                                                                                                                                                                                                          |
+| `paymentMethodId`                    | The ID of a saved `PaymentMethod` of the user, charged at once without the client                                                                                                                                                                                                      |
+| `offSession`                         | Charge the saved method while the user is away, i.e. from a job                                                                                                                                                                                                                        |
+| `savePaymentMethod`                  | Save the payment method of the payment for later ones                                                                                                                                                                                                                                  |
+| `captureMethod`                      | `manual` only authorizes the amount, see [manual capture](#manual-capture). Default: `automatic`                                                                                                                                                                                       |
+| `description`, `statementDescriptor` | What is paid for, and the text on the statement of the customer                                                                                                                                                                                                                        |
+| `reference`, `referenceType`         | What the payment is for in the application, found again with `findPayments(reference, type)`                                                                                                                                                                                           |
+| `idempotencyKey`                     | A key of the caller: a second call with it returns the payment of the first one, or sends it again when the gateway never answered (within 23 hours, never charged twice), a call of another amount, currency or user fails with `PAYMENT_REQUEST_INVALID` (`param: 'idempotencyKey'`) |
+| `returnUrl`                          | Where the gateway sends the customer back after a redirect of their bank. Default: the return route                                                                                                                                                                                    |
+| `metadata`                           | String values stored with the record and sent to the gateway                                                                                                                                                                                                                           |
 
 The `nextAction` of a result tells the client what to do:
 
@@ -429,6 +429,10 @@ const { nextAction } = await subscriptions.createCheckout({
   plan: 'pro-monthly'
 }); // { type: 'redirect', url }
 ```
+
+A `PAYMENT_GATEWAY_UNAVAILABLE` leaves the subscription `incomplete`, since the gateway may have started it without its
+answer arriving: its webhook then activates it, so check `isActive` before subscribing the user again. Any other error
+ends it.
 
 A subscription is `incomplete` until its first payment is made: `subscribe` returns a `confirm` next action when the
 bank wants it confirmed or the customer has no saved method, and the subscription starts with the webhook of the paid

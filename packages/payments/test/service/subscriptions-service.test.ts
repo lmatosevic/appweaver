@@ -1,4 +1,9 @@
-import { configOverrides, createLogger } from '@appweaver/common';
+import {
+  configOverrides,
+  createLogger,
+  ErrorCode,
+  PaymentError
+} from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import { onFakePaymentEvent } from '../../gateway/fake-gateway';
 import { onPaymentEvent } from '../../service/payment-handlers';
@@ -290,19 +295,49 @@ describe('SubscriptionsService', () => {
 
     test('ends the record of a subscription the gateway refused', async () => {
       await withPlan();
-      jest
-        .spyOn(app.gateway, 'createSubscription')
-        .mockRejectedValue(new Error('down'));
+      jest.spyOn(app.gateway, 'createSubscription').mockRejectedValue(
+        new PaymentError(ErrorCode.PaymentRequestInvalid, 'No such price', {
+          gateway: 'fake'
+        })
+      );
 
       await expect(
         app.subscriptions.subscribe({ userId: 1, plan: 'pro' })
-      ).rejects.toThrow('down');
+      ).rejects.toThrow('No such price');
 
       expect(app.tables.PaymentSubscription.one()).toMatchObject({
         status: 'canceled',
         endedAt: expect.any(Date)
       });
     });
+
+    test.each([
+      new Error('timeout'),
+      new PaymentError(ErrorCode.PaymentGatewayUnavailable, 'timeout', {
+        gateway: 'fake'
+      })
+    ])(
+      'activates a subscription the gateway started without its answer arriving (%s)',
+      async (error) => {
+        await withPlan();
+        const create = app.gateway.createSubscription.bind(app.gateway);
+        jest
+          .spyOn(app.gateway, 'createSubscription')
+          .mockImplementationOnce(async (input) => {
+            await create(input);
+            throw error;
+          });
+
+        await expect(
+          app.subscriptions.subscribe({ userId: 1, plan: 'pro' })
+        ).rejects.toThrow('timeout');
+        await app.settle();
+
+        await expect(app.subscriptions.isActive(1, 'pro')).resolves.toBe(true);
+        expect(app.tables.PaymentSubscription.rows).toHaveLength(1);
+        expect(types()).toContain('subscription.created');
+      }
+    );
 
     test('refuses a gateway without subscriptions', async () => {
       await withPlan();
