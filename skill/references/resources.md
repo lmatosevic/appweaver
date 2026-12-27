@@ -2171,6 +2171,22 @@ function createPolicy(
 Every policy callback may be `async` (return a promise), e.g. to look up a team membership in the database. The
 `user` is `null` for an unauthenticated request.
 
+**Deny an anonymous request explicitly**: `null` and `{}` of `readRestrictions` restrict nothing, and Prisma ignores a
+condition holding `undefined`, so `!user ? null : ...` and `{ customerId: user?.id }` show every record to a request
+without a user. A route requiring a sign-in does not cover it: the records are reached through the relations, the
+filters and the counts of a public model too. Return a filter matching nothing:
+
+```ts
+readRestrictions: (user) => {
+  if (!user) {
+    return { id: { in: [] } };
+  }
+  return hasRole(user, 'Admin') ? {} : { customerId: user.id };
+},
+checkAccess: (user, order) =>
+  !!user && (hasRole(user, 'Admin') || order.customerId === user.id)
+```
+
 The `readRestrictions` of a model also apply where another model includes its records (`output.type: 'always'` or
 `'single'`), called with the `query` action: a list relation and its count read only the records they let the user
 read, and a single relation they hide is `null` (matched in memory, or with one query per related model for a

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { Application } from '@appweaver/core';
+import { Application, injectService, runAs } from '@appweaver/core';
 import { testApp } from './support/app';
 import {
   account,
@@ -83,6 +83,54 @@ describe('Watchlist', () => {
     );
 
     expect(status).toBe(404);
+  });
+
+  test('hides the entries behind the filters of the public movies', async () => {
+    const planned = await movie('Listed Memento');
+    await injectService('WatchlistEntry').create({
+      movie: planned.id,
+      user: (await account('Cleo')).id,
+      notes: 'For our anniversary'
+    });
+    const filter = {
+      watchlistEntries: { _some: { notes: { _contains: 'anniversary' } } }
+    };
+
+    const overHttp = await request(app, 'POST', '/movies/query', {
+      payload: { filter }
+    });
+    const search = () => injectService('Movie').query({ filter });
+
+    expect(overHttp.status).toBe(400);
+    // The policy holds for the queries of the application itself too
+    expect((await runAs(null, search)).items).toEqual([]);
+    expect((await search()).items).toHaveLength(1);
+  });
+
+  test('keeps the avatar of another member', async () => {
+    const other = await account('Dan');
+    const files = (auth: Record<string, string>) =>
+      app.server.inject({
+        method: 'POST',
+        url: `/api/users/${other.id}/files`,
+        headers: {
+          ...auth,
+          'content-type': 'multipart/form-data; boundary=x'
+        },
+        payload: Buffer.concat([
+          Buffer.from(
+            '--x\r\nContent-Disposition: form-data; name="avatar"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n'
+          ),
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'base64'
+          ),
+          Buffer.from('\r\n--x--\r\n')
+        ])
+      });
+
+    expect((await files(ana)).statusCode).toBe(404);
+    expect((await files(await signIn(app, other))).statusCode).toBe(200);
   });
 
   test('requires an account', async () => {

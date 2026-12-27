@@ -1,4 +1,4 @@
-import { Application, createApp } from '@appweaver/core';
+import { Application, createApp, injectService, runAs } from '@appweaver/core';
 import { resetTestData } from './support/reset';
 import {
   agent,
@@ -23,8 +23,9 @@ describe('Ticket intake', () => {
 
   const email = (name: string) => `${name}.${RUN}@customer.example.com`;
 
-  const submit = (name: string, subject: string) =>
+  const submit = (name: string, subject: string, ip?: string) =>
     request(app, 'POST', '/support/tickets', {
+      ip,
       payload: {
         name,
         email: email(name),
@@ -154,5 +155,40 @@ describe('Ticket intake', () => {
 
     expect(once).toMatchObject({ escalated: true, priority: 'High' });
     expect(twice.priority).toBe('High');
+  });
+
+  test('never changes the phone of a returning customer', async () => {
+    const payload = {
+      name: 'Fay',
+      email: email('fay'),
+      subject: 'Refund for my order',
+      description: 'Something is not working as expected.'
+    };
+    const first = await request(app, 'POST', '/support/tickets', {
+      payload: { ...payload, phone: '+15005550031' },
+      ip: '10.0.0.31'
+    });
+    const second = await request(app, 'POST', '/support/tickets', {
+      payload: { ...payload, name: 'Stranger', phone: '+15005550099' },
+      ip: '10.0.0.31'
+    });
+
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect((await ticketOf(second.body.reference)).customer).toMatchObject({
+      name: 'Fay',
+      phone: '+15005550031'
+    });
+  });
+
+  test('hides the tickets from an anonymous call', async () => {
+    const { body } = await submit('gus', 'Private request', '10.0.0.32');
+
+    const ticket = await runAs(null, () =>
+      injectService('Ticket').query({
+        filter: { reference: body.reference }
+      })
+    );
+
+    expect(ticket.items).toEqual([]);
   });
 });

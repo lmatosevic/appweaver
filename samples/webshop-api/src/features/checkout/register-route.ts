@@ -1,7 +1,7 @@
 import { Type } from 'typebox';
 import { ErrorCode } from '@appweaver/common';
 import { errorResponses, registerRoute } from '@appweaver/web';
-import { injectService } from '@appweaver/core';
+import { injectService, withoutPolicies } from '@appweaver/core';
 import db from '@db/client';
 import { Role } from '@/features/access/roles';
 
@@ -37,12 +37,14 @@ registerRoute(
 
         // A taken email fails the unique constraint of the field, answered
         // with a DATABASE_UNIQUE_VIOLATION naming it
-        const user = await injectService('User').create({
-          ...req.body,
-          marketingOptIn: req.body.marketingOptIn ?? false,
-          enabled: true,
-          roles: [{ id: customer.id }]
-        });
+        const user = await withoutPolicies(() =>
+          injectService('User').create({
+            ...req.body,
+            marketingOptIn: req.body.marketingOptIn ?? false,
+            enabled: true,
+            roles: [{ id: customer.id }]
+          })
+        );
 
         return reply.status(201).send(user);
       }

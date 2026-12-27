@@ -1,15 +1,23 @@
 import { ErrorCode, ResourceError } from '@appweaver/common';
-import { createPolicy, hasRole } from '@appweaver/data';
-import { Role } from '@/features/access/roles';
+import { createPolicy, hasRole, hasRoles } from '@appweaver/data';
+import { noRecords } from '@/features/access/no-records';
+import { Role, staff } from '@/features/access/roles';
 
 export default createPolicy({
   modelName: 'User',
+  // The staff sees the directory, an integration its own account
+  readRestrictions: (user) => {
+    if (!user) {
+      return noRecords;
+    }
+    return hasRoles(user, staff) ? {} : { id: user.id };
+  },
   writeRestrictions: (user, data, action) => {
-    if (!user || action === 'create' || hasRole(user, Role.Admin)) {
+    if (user && hasRole(user, Role.Admin)) {
       return null;
     }
 
-    if (data.id !== user.id) {
+    if (!user || data.id !== user.id) {
       throw new ResourceError(
         ErrorCode.ResourceForbidden,
         'Only the own profile can be changed',

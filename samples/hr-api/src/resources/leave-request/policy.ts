@@ -22,9 +22,8 @@ export default createPolicy({
   // A decided request is changed through the decision routes only
   checkAccess: (user, request, action) =>
     action !== 'update' ||
-    !user ||
     can(user, Permission.LeaveManage) ||
-    (request.employeeId === user.id && request.status === 'Pending'),
+    (request.employeeId === user?.id && request.status === 'Pending'),
   // A doctor's note is personal data, kept from the manager
   files: {
     attachment: {

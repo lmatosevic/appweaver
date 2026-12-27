@@ -27,8 +27,12 @@ describe('Ticket notifications', () => {
 
   const email = (name: string) => `${name}.${RUN}@customer.example.com`;
 
+  let submitted = 0;
+
   const submit = (name: string, subject: string, phone?: string) =>
     request(app, 'POST', '/support/tickets', {
+      // The form takes a few requests of an address only
+      ip: `10.0.0.${++submitted}`,
       payload: {
         name,
         email: email(name),
@@ -157,9 +161,10 @@ describe('Ticket notifications', () => {
     expect(body.code).toBe('VALIDATION_FAILED');
   });
 
-  test('tells the customer of the reply of an agent, on the phone number of their last request', async () => {
-    // A returning customer, who left no phone number with the first request
-    const { body } = await submit('gus', 'Refund status', '+15005550002');
+  test('tells the customer of the reply of an agent, on the phone number they first left', async () => {
+    await submit('ida', 'Where is my refund', '+15005550002');
+    // Anyone knowing the email may submit the form, so the number is kept
+    const { body } = await submit('ida', 'Refund status', '+15005550009');
     const ticket = await db().ticket.findUnique({
       where: { reference: body.reference }
     });
@@ -178,7 +183,7 @@ describe('Ticket notifications', () => {
       }
     });
 
-    expect(await sentTo(emails, email('gus'), 3)).toEqual([
+    expect(await sentTo(emails, email('ida'), 3)).toEqual([
       expect.anything(),
       expect.anything(),
       expect.objectContaining({
@@ -186,7 +191,8 @@ describe('Ticket notifications', () => {
         text: expect.stringContaining('The refund was sent today.')
       })
     ]);
-    expect(await sentTo(texts, '+15005550002', 2)).toEqual([
+    expect(await sentTo(texts, '+15005550002', 3)).toEqual([
+      expect.anything(),
       expect.anything(),
       expect.objectContaining({
         text: expect.stringContaining(

@@ -386,7 +386,7 @@ export default createService({
 export const policy = createPolicy({
   modelName: 'User',
   writeRestrictions: (user, data, action) => {
-    if (user && data.id !== user.id) {
+    if (!user || data.id !== user.id) {
       throw new ResourceError(
         ErrorCode.ResourceForbidden,
         'Only the own profile can be changed',

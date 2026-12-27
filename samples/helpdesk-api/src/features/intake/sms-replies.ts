@@ -10,7 +10,7 @@ const REFERENCE = /\bHD-[0-9A-F]{6}\b/i;
 
 /**
  * The ticket a text message answers: the one it quotes, otherwise the latest one of the customer that is not closed.
- * The customer is matched by the number the message came from, the one they left with their last request.
+ * The customer is matched by the number the message came from, the one they left with their first request or an agent set.
  */
 async function ticketOf(phone: string, text: string) {
   const own = { customer: { phone } };

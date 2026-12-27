@@ -129,9 +129,10 @@ The records of the pub/sub messages hold the hidden fields, so the Redis server 
 > ```ts
 > createPolicy({
 >   modelName: 'post',
->   readRestrictions: (user) => ({
->     team: { members: { some: { userId: user?.id } } }
->   }),
+>   readRestrictions: (user) =>
+>     user
+>       ? { team: { members: { some: { userId: user.id } } } }
+>       : { id: { in: [] } },
 >   events: (user, { current }) =>
 >     !!user && userTeamIds(user).includes(current.teamId)
 > });
@@ -394,7 +395,8 @@ Every check of a stream runs once, when a client subscribes, and again when its 
 ```ts
 createPolicy({
   modelName: 'chatRoom',
-  readRestrictions: (user) => ({ members: { some: { userId: user?.id } } })
+  readRestrictions: (user) =>
+    user ? { members: { some: { userId: user.id } } } : { id: { in: [] } }
 });
 
 export const roomAnswer = createStream({

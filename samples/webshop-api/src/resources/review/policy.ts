@@ -8,7 +8,5 @@ export default createPolicy({
   // Authors edit their reviews, admins moderate them
   checkAccess: (user, review, action) =>
     !['update', 'delete'].includes(action) ||
-    !user ||
-    review.authorId === user.id ||
-    hasRole(user, Role.Admin)
+    (!!user && (review.authorId === user.id || hasRole(user, Role.Admin)))
 });
