@@ -2,7 +2,7 @@ import { GeoLineString, GeoPosition } from '@appweaver/common';
 import { createTask } from '@appweaver/core';
 import db from '@db/client';
 import { bearing, interpolateLine } from '@/features/telemetry/geometry';
-import { ingestPings, Ping } from '@/features/telemetry/ingest';
+import { ingestPings, MAX_AHEAD, Ping } from '@/features/telemetry/ingest';
 
 /**
  * Drives a vehicle along its assigned route, reporting a ping every few seconds of simulated time as its tracker
@@ -58,6 +58,14 @@ export default createTask({
       Date.now() - (positions.length - 1) * interval * 1000,
       (vehicle.lastSeenAt?.getTime() ?? 0) + interval * 1000
     );
+    const duration = (positions.length - 1) * interval * 1000;
+    if (!options.realtime && start + duration > Date.now() + MAX_AHEAD) {
+      const minutes = Math.ceil((start + duration - Date.now()) / 60_000);
+      console.error(
+        `${vehicle.name} drove a moment ago: run it again in ${minutes} min, or with --realtime`
+      );
+      return 1;
+    }
     const pings = simulatePings(vehicle, positions, start, speed, interval);
     console.log(
       `Driving ${vehicle.name} along ${route.code}: ${pings.length} pings, ${interval} s apart`

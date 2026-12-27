@@ -34,7 +34,8 @@ the spatial fields and TimescaleDB for the readings, both in the `timescale/time
 Each ping of `POST /api/telemetry` carries a tracker's IMEI (`deviceId`), a position, the speed, the ignition and
 optional readings. The pings are applied in time order, each in its own transaction:
 
-1. A ping older than the last one of its vehicle is **stale**: it is only recorded in the time series.
+1. A ping older than the last one of its vehicle is **stale**: it is only recorded in the time series. One of the
+   future, or older than a week, is rejected: it would freeze the vehicle, or open a chunk per day of the past.
 2. The geofences covering the new and the previous position are compared. Entering or leaving one is an `Info`
    alert, and entering a `Restricted` one is a `Critical` alert.
 3. The speed limit is the lowest of the vehicle's `speedLimit` and those of the `SpeedZone` geofences it is in.

@@ -49,7 +49,7 @@ registerRoute(
           description:
             'Moves the vehicles, starts and ends their trips with the ignition, raises the alerts, and records ' +
             'the readings in the time series of each vehicle. A ping older than the last one of its vehicle is ' +
-            'recorded in its history only.',
+            'recorded in its history only. A ping of the future, or older than a week, is rejected.',
           body: Type.Object({
             pings: Type.Array(Ping, { minItems: 1, maxItems: 500 })
           }),
