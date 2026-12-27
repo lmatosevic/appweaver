@@ -16,9 +16,12 @@ import {
   PaymentPlanRecord,
   PaymentSubscriptionRecord
 } from '../types';
-import { ACTIVE_SUBSCRIPTION_STATUSES } from '../utils/status-util';
+import {
+  ACTIVE_SUBSCRIPTION_STATUSES,
+  isResendable
+} from '../utils/status-util';
 import { PaymentEvents } from './payment-events';
-import { PaymentStore } from './payment-store';
+import { isUniqueViolation, PaymentStore } from './payment-store';
 import { PaymentSync, SUBSCRIPTION_METADATA_KEY } from './payment-sync';
 import { PaymentCustomerInput, PaymentsService } from './payments-service';
 
@@ -32,6 +35,8 @@ export type SubscribeInput = PaymentCustomerInput & {
   trialDays?: number;
   /** The ID of a saved payment method to charge. Default: the default one of the customer. */
   paymentMethodId?: string;
+  /** A key of the caller, i.e. of a form: a second call with it never creates a second subscription. */
+  idempotencyKey?: string;
   metadata?: PaymentMetadata;
 };
 
@@ -181,17 +186,26 @@ export class SubscriptionsService {
   /**
    * Subscribes a user to a plan, charged to a saved payment method. Without one, or when the bank wants the first
    * payment confirmed, the subscription stays `incomplete` until the client confirms the `clientSecret` of the next
-   * action.
+   * action. A call with the `idempotencyKey` of an earlier one returns its subscription, or sends it to the gateway
+   * again when the gateway never answered, for 23 hours.
    *
    * @param {SubscribeInput} input - The user, the plan, and the gateway or the country and currency selecting it.
    * @return {Promise<SubscriptionResult>} The subscription and what its client does next.
-   * @throws {PaymentError} `PAYMENT_PLAN_UNKNOWN`, `PAYMENT_METHOD_NOT_FOUND`, `PAYMENT_CAPABILITY_UNSUPPORTED`, or
-   * the error of the gateway. After `PAYMENT_GATEWAY_UNAVAILABLE` the subscription stays `incomplete`, since the
-   * gateway may have started it, and its webhook then activates it.
+   * @throws {PaymentError} `PAYMENT_PLAN_UNKNOWN`, `PAYMENT_METHOD_NOT_FOUND`, `PAYMENT_CAPABILITY_UNSUPPORTED`,
+   * `PAYMENT_REQUEST_INVALID` for the idempotency key of another call, or the error of the gateway. After
+   * `PAYMENT_GATEWAY_UNAVAILABLE` the subscription stays `incomplete`, since the gateway may have started it, and its
+   * webhook then activates it.
    */
   public async subscribe(input: SubscribeInput): Promise<SubscriptionResult> {
     this.enabled();
-    const customer = await this._payments.ensureCustomer(input);
+    const existing = await this.findByKey(input, false);
+    if (existing && !isUnsent(existing)) {
+      return this.sync(existing.id);
+    }
+    const customer = await this._payments.ensureCustomer({
+      ...input,
+      gateway: existing?.provider ?? input.gateway
+    });
     const { provider } = customer;
     await this._payments.require(provider, 'subscriptions');
     const plan = await this.getPlan(input.plan, provider);
@@ -205,7 +219,13 @@ export class SubscriptionsService {
         { id: method.id }
       );
     }
-    const record = await this.createRecord(input, customer.id, plan);
+    const { record, created } = existing
+      ? { record: existing, created: false }
+      : await this.createRecord(input, customer.id, plan, false);
+    if (!isUnsent(record)) {
+      return this.sync(record.id);
+    }
+    assertResendable(record);
 
     let subscription: GatewaySubscription;
     try {
@@ -215,7 +235,7 @@ export class SubscriptionsService {
         (gateway) =>
           gateway.createSubscription({
             customerId: customer.providerCustomerId,
-            priceId: plan.providerPriceId,
+            priceId: record.providerPriceId,
             quantity: input.quantity,
             trialDays: input.trialDays ?? plan.trialDays ?? undefined,
             paymentMethodId: method?.providerPaymentMethodId,
@@ -227,8 +247,9 @@ export class SubscriptionsService {
           })
       );
     } catch (e) {
-      // Without an answer the gateway may have created it: the record waits for its webhook
-      if (isAppweaverError(e) && !e.is(ErrorCode.PaymentGatewayUnavailable)) {
+      // Without an answer, of this call or of the first one of its key, the gateway may have created it: the record
+      // waits for its webhook
+      if (created && isRefusal(e)) {
         await this.abandon(record);
       }
       throw e;
@@ -238,22 +259,37 @@ export class SubscriptionsService {
 
   /**
    * Starts a subscription on a hosted page of the gateway, where the customer is sent with the `redirect` of the
-   * next action and enters their payment method. The subscription starts with the webhook of the completed page.
+   * next action and enters their payment method. The subscription starts with the webhook of the completed page. A
+   * call with the `idempotencyKey` of an earlier one returns the same page.
    *
    * @param {SubscriptionCheckoutInput} input - The user, the plan, and where the customer lands afterwards.
    * @return {Promise<SubscriptionResult>} The subscription, `incomplete`, and the redirect to its page.
-   * @throws {PaymentError} `PAYMENT_PLAN_UNKNOWN`, `PAYMENT_CAPABILITY_UNSUPPORTED`, or the error of the gateway.
+   * @throws {PaymentError} `PAYMENT_PLAN_UNKNOWN`, `PAYMENT_CAPABILITY_UNSUPPORTED`, `PAYMENT_REQUEST_INVALID` for
+   * the idempotency key of another call, or the error of the gateway.
    */
   public async createCheckout(
     input: SubscriptionCheckoutInput
   ): Promise<SubscriptionResult> {
     this.enabled();
-    const customer = await this._payments.ensureCustomer(input);
+    const existing = await this.findByKey(input, true);
+    if (existing && !isUnsent(existing)) {
+      return this.sync(existing.id);
+    }
+    const customer = await this._payments.ensureCustomer({
+      ...input,
+      gateway: existing?.provider ?? input.gateway
+    });
     const { provider } = customer;
     await this._payments.require(provider, 'subscriptions');
     await this._payments.require(provider, 'checkout');
     const plan = await this.getPlan(input.plan, provider);
-    const record = await this.createRecord(input, customer.id, plan);
+    const { record, created } = existing
+      ? { record: existing, created: false }
+      : await this.createRecord(input, customer.id, plan, true);
+    if (!isUnsent(record)) {
+      return this.sync(record.id);
+    }
+    assertResendable(record);
     const successUrl =
       input.successUrl ?? paymentsConfig.SUCCESS_URL ?? appConfig.HOSTNAME;
     try {
@@ -263,7 +299,7 @@ export class SubscriptionsService {
         (gateway) =>
           gateway.createCheckout({
             mode: 'subscription',
-            priceId: plan.providerPriceId,
+            priceId: record.providerPriceId,
             quantity: input.quantity,
             trialDays: input.trialDays ?? plan.trialDays ?? undefined,
             customerId: customer.providerCustomerId,
@@ -285,7 +321,10 @@ export class SubscriptionsService {
           : { type: 'none' }
       };
     } catch (e) {
-      await this.abandon(record);
+      // Nobody has the address of the page, so only a call with the same key may still open it
+      if (created && (!input.idempotencyKey || isRefusal(e))) {
+        await this.abandon(record);
+      }
       throw e;
     }
   }
@@ -556,23 +595,76 @@ export class SubscriptionsService {
     }
   }
 
-  /** Stores the subscription before the gateway is called, so its webhooks always find it. @internal */
-  private createRecord(
+  /**
+   * Returns the subscription of the idempotency key of a call.
+   *
+   * @throws {PaymentError} `PAYMENT_REQUEST_INVALID` when the key was used for another subscription.
+   * @internal
+   */
+  private async findByKey(
+    input: SubscribeInput | SubscriptionCheckoutInput,
+    checkout: boolean
+  ): Promise<PaymentSubscriptionRecord | null> {
+    const { idempotencyKey } = input;
+    const existing = idempotencyKey
+      ? await this._store.subscriptions.find({ idempotencyKey })
+      : null;
+    if (
+      existing &&
+      (existing.userId !== String(input.userId) ||
+        existing.planKey !== input.plan ||
+        existing.quantity !== (input.quantity ?? 1) ||
+        existing.checkout !== checkout)
+    ) {
+      throw new PaymentError(
+        ErrorCode.PaymentRequestInvalid,
+        'The idempotency key was used for a subscription of another user, plan, quantity or method',
+        {
+          gateway: existing.provider,
+          operation: checkout ? 'createCheckout' : 'createSubscription',
+          param: 'idempotencyKey'
+        }
+      );
+    }
+    return existing;
+  }
+
+  /**
+   * Stores the subscription before the gateway is called, so its webhooks always find it, or returns the one another
+   * call stored with the idempotency key first.
+   *
+   * @internal
+   */
+  private async createRecord(
     input: SubscribeInput | SubscriptionCheckoutInput,
     customerId: string,
-    plan: PaymentPlanRecord
-  ): Promise<PaymentSubscriptionRecord> {
-    return this._store.subscriptions.create({
-      provider: plan.provider,
-      status: 'incomplete',
-      userId: String(input.userId),
-      customerId,
-      planId: plan.id,
-      planKey: plan.key,
-      providerPriceId: plan.providerPriceId,
-      quantity: input.quantity ?? 1,
-      metadata: input.metadata ?? null
-    });
+    plan: PaymentPlanRecord,
+    checkout: boolean
+  ): Promise<{ record: PaymentSubscriptionRecord; created: boolean }> {
+    try {
+      const record = await this._store.subscriptions.create({
+        provider: plan.provider,
+        status: 'incomplete',
+        userId: String(input.userId),
+        customerId,
+        planId: plan.id,
+        planKey: plan.key,
+        providerPriceId: plan.providerPriceId,
+        quantity: input.quantity ?? 1,
+        idempotencyKey: input.idempotencyKey ?? null,
+        checkout,
+        metadata: input.metadata ?? null
+      });
+      return { record, created: true };
+    } catch (e) {
+      const existing = isUniqueViolation(e)
+        ? await this.findByKey(input, checkout)
+        : null;
+      if (!existing) {
+        throw e;
+      }
+      return { record: existing, created: false };
+    }
   }
 
   /** Ends the record of a subscription the gateway never created. @internal */
@@ -618,4 +710,27 @@ export class SubscriptionsService {
       )
     };
   }
+}
+
+/** Tells whether the gateway never answered the call creating a subscription, or its page was not completed yet. */
+function isUnsent(record: PaymentSubscriptionRecord): boolean {
+  return record.status === 'incomplete' && !record.providerSubscriptionId;
+}
+
+/** Refuses to send a subscription again whose first call the gateway may have forgotten, which would start two. */
+function assertResendable(record: PaymentSubscriptionRecord): void {
+  if (!isResendable(record)) {
+    throw new PaymentError(
+      ErrorCode.PaymentInvalidState,
+      `Cannot retry the subscription '${record.id}', it is ${record.status}`,
+      { id: record.id, status: record.status, action: 'retry' }
+    );
+  }
+}
+
+/** Tells an answer of the gateway refusing a call from a missing one, after which the call may have been made. */
+function isRefusal(error: unknown): boolean {
+  return (
+    isAppweaverError(error) && !error.is(ErrorCode.PaymentGatewayUnavailable)
+  );
 }

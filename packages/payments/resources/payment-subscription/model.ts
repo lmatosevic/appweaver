@@ -36,6 +36,10 @@ export default createModel({
     endedAt: { type: 'dateTime', required: false },
     // Since when a renewal is unpaid, the start of the grace period
     pastDueAt: { type: 'dateTime', required: false },
+    // The same key returns the same subscription, so a repeated request never subscribes twice
+    idempotencyKey: { ...text(255), unique: true, hidden: true },
+    // Started on a hosted page of the gateway
+    checkout: { type: 'boolean', default: false, hidden: true },
     metadata: { type: 'json', required: false }
   },
   relations: {

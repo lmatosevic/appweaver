@@ -419,7 +419,8 @@ const { subscription, nextAction } = await subscriptions.subscribe({
   email: user.email,
   plan: 'pro-monthly',
   quantity: 3, // i.e. seats
-  trialDays: 14 // default: the trial of the price
+  trialDays: 14, // default: the trial of the price
+  idempotencyKey: formId // the same form never subscribes twice
 });
 
 // Or on the page of the gateway, where the customer enters their card
@@ -431,8 +432,14 @@ const { nextAction } = await subscriptions.createCheckout({
 ```
 
 A `PAYMENT_GATEWAY_UNAVAILABLE` leaves the subscription `incomplete`, since the gateway may have started it without its
-answer arriving: its webhook then activates it, so check `isActive` before subscribing the user again. Any other error
-ends it.
+answer arriving: its webhook then activates it. Call again with the same `idempotencyKey`, or two subscriptions may
+start; without a key, check `isActive` first. Any other error ends it.
+
+A second call with an `idempotencyKey`, of `subscribe` or `createCheckout`, returns the subscription of the first one (or
+its page while it is open), also a refused one (`canceled`), so use a new key for another attempt. It is sent to the
+gateway again only when the gateway never answered, for 23 hours, and fails with `PAYMENT_INVALID_STATE` later. The key
+of another user, plan, quantity or method fails with `PAYMENT_REQUEST_INVALID` (`param: 'idempotencyKey'`). The routes
+take a key of the client in their body, separate for each user.
 
 A subscription is `incomplete` until its first payment is made: `subscribe` returns a `confirm` next action when the
 bank wants it confirmed or the customer has no saved method, and the subscription starts with the webhook of the paid
@@ -626,7 +633,7 @@ API prefix and the OpenAPI document:
 | `GET /payment-plans/:id`, `POST /payment-plans/query`                                  | The active plans                                                                                                                                                            |
 | `POST /payment-methods/setup`                                                          | Starts saving a payment method, answering `{ nextAction }`                                                                                                                  |
 | `POST /payment-methods/:id/default`, `DELETE /payment-methods/:id`                     | Sets the default payment method, removes one                                                                                                                                |
-| `POST /payment-subscriptions/subscribe`                                                | Subscribes to `{ plan, quantity?, paymentMethodId? }`, answering `{ subscription, nextAction }`                                                                             |
+| `POST /payment-subscriptions/subscribe`                                                | Subscribes to `{ plan, quantity?, paymentMethodId?, idempotencyKey? }`, answering `{ subscription, nextAction }`                                                            |
 | `POST /payment-subscriptions/checkout`                                                 | Subscribes on the page of the gateway, answering the `redirect` next action                                                                                                 |
 | `POST /payment-subscriptions/:id/cancel`, `/:id/resume`, `/:id/plan`                   | Cancels (`{ atPeriodEnd? }`), keeps, or moves a subscription to `{ plan, quantity? }`                                                                                       |
 | `POST /payments/portal`                                                                | Answers the `url` of the billing page of the gateway (`{ returnUrl? }`)                                                                                                     |

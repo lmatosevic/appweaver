@@ -79,8 +79,13 @@ const MODELS: Record<string, { unique: string[][]; defaults: Row }> = {
     defaults: { intervalCount: 1, active: true }
   },
   PaymentSubscription: {
-    unique: [['provider', 'providerSubscriptionId']],
-    defaults: { quantity: 1, cancelAtPeriodEnd: false, livemode: false }
+    unique: [['provider', 'providerSubscriptionId'], ['idempotencyKey']],
+    defaults: {
+      quantity: 1,
+      cancelAtPeriodEnd: false,
+      livemode: false,
+      checkout: false
+    }
   },
   PaymentInvoice: {
     unique: [['provider', 'providerInvoiceId']],

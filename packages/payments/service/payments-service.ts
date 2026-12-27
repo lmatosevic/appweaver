@@ -29,7 +29,11 @@ import {
   PaymentTransactionRecord
 } from '../types';
 import { normalizeCurrency, validateAmount } from '../utils/money-util';
-import { isFinalStatus, OPEN_STATUSES } from '../utils/status-util';
+import {
+  isFinalStatus,
+  isResendable,
+  OPEN_STATUSES
+} from '../utils/status-util';
 import { traceGatewayCall } from '../utils/telemetry';
 import { PaymentEvents } from './payment-events';
 import { isUniqueViolation, PaymentStore } from './payment-store';
@@ -1215,12 +1219,9 @@ function isUnsent(record: PaymentRecord): boolean {
   );
 }
 
-/** The time a payment may be sent again in, below the day the gateways remember an idempotency key for. */
-const RESEND_WINDOW = 23 * 3_600_000;
-
 /** Refuses to send a payment again whose first call the gateway may have forgotten, which would charge it twice. */
 function resendable(record: PaymentRecord): PaymentRecord {
-  if (new Date(record.createdAt).valueOf() < Date.now() - RESEND_WINDOW) {
+  if (!isResendable(record)) {
     throw invalidState(record, 'retry');
   }
   return record;
