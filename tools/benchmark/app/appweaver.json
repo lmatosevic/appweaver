@@ -1,0 +1,19 @@
+{
+  "config": {
+    "app": {
+      "name": "Benchmark API",
+      "description": "The product catalog the benchmarks run on"
+    },
+    "server": {
+      "port": 5050
+    },
+    "memory": {
+      "provider": "memory"
+    },
+    "security": {
+      "apiKey": {
+        "enabled": true
+      }
+    }
+  }
+}
