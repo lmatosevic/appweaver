@@ -398,13 +398,13 @@ The processed events are deleted after `blockchain.events.retention` (`30d`), th
 With `@appweaver/data` and `blockchain.transactions.enabled` (on by default), every transaction the service sends is a
 `BlockchainTransaction` record, stored once it is signed, with its hash, before it is broadcast:
 
-| Status      | Meaning                                                                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending`   | Stored, a node has not accepted it yet. It stays `pending` when no node answered its broadcast: it may be sent                                      |
-| `submitted` | A node accepted it                                                                                                                                  |
-| `confirmed` | In a block with the confirmations of its network on top                                                                                             |
-| `failed`    | Reverted, final with the same confirmations. Also a transaction a node refused when it was sent, which has no event since its call threw            |
-| `dropped`   | No node knows it `blockchain.transactions.dropAfter` (`1h`) after it was sent, i.e. replaced or never received. Its nonce is taken by the next send |
+| Status      | Meaning                                                                                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`   | Stored, a node has not accepted it yet. It stays `pending` when no node answered its broadcast: it may be sent                                           |
+| `submitted` | A node accepted it                                                                                                                                       |
+| `confirmed` | In a block with the confirmations of its network on top                                                                                                  |
+| `failed`    | Reverted, final with the same confirmations. Also a transaction a node refused when it was sent, which has no event since its call threw                 |
+| `dropped`   | No node knows it `blockchain.transactions.dropAfter` (`1h`) after it was sent, and another transaction used its nonce for good, so it can never be mined |
 
 The `blockchainTransactionsMonitor` job reads the open ones (`pending`, `submitted`) by their hash from their networks
 every `blockchain.transactions.monitorInterval` (`15s`); a network that fails is left to the next run.
@@ -431,8 +431,11 @@ log), so they are idempotent too. A transaction that cannot be built or signed (
 while its gas is estimated) throws from the call and stores nothing; one a node refuses when it is sent throws, is
 stored as `failed`, and has no event. Registering a handler without the transactions stored fails the start.
 
-Send a payout again only on `dropped` (or on an error of the call, which means nothing was sent): the send after a
-dropped transaction takes its nonce, so the two can never both be mined.
+Send a payout again only on `dropped` (or on an error of the call, which means nothing was sent): only a transaction
+that can never be mined is dropped. One the nodes forgot whose nonce is still free stays open with a warning, since
+another node may still mine it. The next send of the wallet takes its nonce, which settles it. To replace it yourself, send
+the payout again with its `nonce` (`{ nonce: transaction.nonce }`), so only one of the two is ever mined, and store the
+new hash: the `dropped` event of the replaced one is then not a reason to pay again, which the handler tells by its `hash`.
 
 The record: `id`, `network`, `wallet`, `fromAddress`, `toAddress`, `value` (base units, a decimal string), `nonce`,
 `status`, `hash`, `token`, `contract`, `functionName`, `reference`, `metadata`, `blockNumber`, `fee`, `lastError`,

@@ -301,7 +301,7 @@ export type SendOptions = WalletOptions &
 
 /**
  * The state of a stored transaction: `pending` once signed and stored, `submitted` once a node accepted it, then
- * `confirmed` or `failed` with the confirmations of its network, or `dropped` when no node knows it anymore.
+ * `confirmed` or `failed` with the confirmations of its network, or `dropped` when another transaction took its nonce.
  */
 export type BlockchainTransactionStatus =
   | 'pending'

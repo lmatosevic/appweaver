@@ -87,8 +87,14 @@ export abstract class BlockchainDriver {
   /** Reads a transaction and its state, `null` for one no node knows. */
   abstract getTransaction(hash: string): Promise<ChainTransaction | null>;
 
-  /** Reads the nonce of the next transaction of an address, counting the pending ones. */
-  abstract getNonce(address: string): Promise<number>;
+  /**
+   * Reads the nonce of the next transaction of an address, counting the pending ones, or only the ones in a block with
+   * the given confirmations: every nonce below that one is used for good.
+   */
+  abstract getNonce(
+    address: string,
+    options?: { confirmations?: number }
+  ): Promise<number>;
 
   /** Estimates the gas and the fee of a transaction sent from an address. */
   abstract estimateFee(

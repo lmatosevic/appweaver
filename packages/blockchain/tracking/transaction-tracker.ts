@@ -1,6 +1,7 @@
 import { BlockchainError, createLogger, ErrorCode } from '@appweaver/common';
 import { leaseEnd, leaseFree, withLease } from '@appweaver/core/internal';
 import { blockchainTransactionsConfig } from '../config';
+import { BlockchainDriver } from '../driver/blockchain-driver';
 import { networkRegistry } from '../driver/network-registry';
 import { blockchainTransactionHandlers } from '../service/transaction-handlers';
 import {
@@ -40,12 +41,14 @@ const FINAL: BlockchainTransactionStatus[] = ['confirmed', 'failed', 'dropped'];
 /**
  * Stores the transactions the application sends as `BlockchainTransaction` records, signed and with their hash before
  * they are broadcast, and follows them by it on their network until they are final: `confirmed` or `failed` (reverted)
- * with the confirmations of the network, `dropped` when no node knows them anymore. A final transaction is told to
+ * with the confirmations of the network, `dropped` when another transaction took their nonce. A final transaction is told to
  * the handlers of `onBlockchainTransaction` at least once, by a job of the `blockchain` queue when there is one.
  */
 export class TransactionTracker {
   /** @internal */
   private readonly _networks = networkRegistry();
+  /** The transactions no node knows whose nonce is still free, each one logged once. @internal */
+  private readonly _missing = new Set<string>();
 
   constructor(
     private readonly _store: BlockchainStore,
@@ -285,6 +288,7 @@ export class TransactionTracker {
         new Date(record.submittedAt ?? record.createdAt).getTime();
       return (
         age > blockchainTransactionsConfig.DROP_AFTER &&
+        (await this.replaced(record, driver)) &&
         this.finalize(record, 'dropped', {})
       );
     }
@@ -302,6 +306,34 @@ export class TransactionTracker {
           : {})
       }
     );
+  }
+
+  /**
+   * Tells whether another transaction took the nonce of one no node knows, for good. Until then another node may still
+   * hold it and mine it, so it is not dropped: sending it again would pay twice.
+   *
+   * @internal
+   */
+  private async replaced(
+    record: BlockchainTransactionRecord,
+    driver: BlockchainDriver
+  ): Promise<boolean> {
+    const next = await driver.getNonce(record.fromAddress, {
+      confirmations: Math.max(driver.network.confirmations, 1)
+    });
+    if (next <= record.nonce) {
+      if (!this._missing.has(record.id)) {
+        this._missing.add(record.id);
+        logger.warn(
+          { id: record.id, network: record.network, nonce: record.nonce },
+          'No node knows a sent blockchain transaction, kept open until its nonce is used'
+        );
+      }
+      return false;
+    }
+    this._missing.delete(record.id);
+    // The transaction itself may have used it, unknown to a node behind the others
+    return !(await driver.getTransaction(record.hash));
   }
 
   /** Moves a transaction to a final status, when no other run did, and tells its handlers. @internal */

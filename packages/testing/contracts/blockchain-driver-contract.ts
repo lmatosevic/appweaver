@@ -485,6 +485,11 @@ export function testBlockchainDriverContract<T extends BlockchainDriver>(
           );
         }
         expect(await driver.getNonce(account.address)).toBe(nonce + 1);
+        // Only the transactions with the confirmations count as settled
+        const settled = await driver.getNonce(account.address, {
+          confirmations: 1_000
+        });
+        expect(settled <= nonce).toBe(true);
       });
 
       test('resolves for a broadcast transaction sent again', async () => {

@@ -1033,6 +1033,21 @@ describe('EthereumDriver', () => {
       ]);
     });
 
+    test('counts only the nonces with the confirmations asked for', async () => {
+      rpc.handlers.eth_blockNumber = '0x10';
+
+      expect(await driver.getNonce(ALICE, { confirmations: 3 })).toBe(5);
+      expect(await driver.getNonce(ALICE, { confirmations: 0 })).toBe(5);
+      expect(await driver.getNonce(ALICE, { confirmations: 100 })).toBe(0);
+
+      expect(
+        rpc.of('eth_getTransactionCount').map(({ params }) => params)
+      ).toEqual([
+        [ALICE, '0xe'],
+        [ALICE, '0x10']
+      ]);
+    });
+
     test('signs a legacy transaction on a chain without the fees of EIP-1559', async () => {
       Object.assign(rpc.handlers, {
         eth_getBlockByNumber: block({ baseFeePerGas: undefined }),
