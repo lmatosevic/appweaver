@@ -84,9 +84,12 @@ curl -s localhost:5001/api/posts/export/xml -H "authorization: Bearer $TOKEN"
 curl -s localhost:5001/api/posts/<slug>/share -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"email":"reader@example.com","locale":"de"}'
 
-# Guests can comment, five times a minute
+# Guests can comment, five times a minute. Anyone reads the approved comments, an admin moderates them
 curl -s localhost:5001/api/comments -H 'content-type: application/json' \
   -d '{"body":"Great read!","guestName":"Ana","post":1}' | jq '{id, status}'
+curl -s localhost:5001/api/public/comments/query -H 'content-type: application/json' -d '{}' | jq '.items[].body'
+curl -s localhost:5001/api/comments/query -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"filter":{"status":"Pending"}}' | jq '.items[] | {id, body, guestEmail}'
 
 # The narration of a post is transcoded in its upload, and returns the recording it was made from
 curl -s localhost:5001/api/posts/1/files -H "authorization: Bearer $TOKEN" -F 'narration=@recording.mp3' \
@@ -103,18 +106,19 @@ curl -s localhost:5001/api/posts/1 | jq '.video | {url, mimeType, sizeBytes, pro
 `@appweaver/mcp` serves the CMS to AI agents such as Claude at `POST /mcp`. Every tool runs as the user of the API
 key, so an agent can do exactly what its user can do through the API (any user means any signed-in one):
 
-| Tool                                              | Who         | Kind        |
-|---------------------------------------------------|-------------|-------------|
-| `post_find`, `post_query`                         | Any user    | read-only   |
-| `post_create`                                     | Admin, User | write       |
-| `post_update`                                     | Admin, User | destructive |
-| `post_aggregate`                                  | Admin       | read-only   |
-| `comment_find`, `comment_query` (no guest emails) | Any user    | read-only   |
-| `comment_update` (moderation)                     | Admin       | destructive |
-| `category_find`, `category_query`                 | Any user    | read-only   |
-| `tag_find`, `tag_query`                           | Any user    | read-only   |
-| `tag_create`                                      | Admin, User | write       |
-| `publishScheduledPosts`                           | Admin       | destructive |
+| Tool                                                     | Who         | Kind        |
+|----------------------------------------------------------|-------------|-------------|
+| `post_find`, `post_query`                                | Any user    | read-only   |
+| `post_create`                                            | Admin, User | write       |
+| `post_update`                                            | Admin, User | destructive |
+| `post_aggregate`                                         | Admin       | read-only   |
+| `comment_public_find`, `comment_public_query` (approved) | Any user    | read-only   |
+| `comment_find`, `comment_query` (no guest emails)        | Admin       | read-only   |
+| `comment_update` (moderation)                            | Admin       | destructive |
+| `category_find`, `category_query`                        | Any user    | read-only   |
+| `tag_find`, `tag_query`                                  | Any user    | read-only   |
+| `tag_create`                                             | Admin, User | write       |
+| `publishScheduledPosts`                                  | Admin       | destructive |
 
 The destructive tools are enabled by `mcp.destructiveEnabled` of [`appweaver.json`](appweaver.json), and carry
 the `destructiveHint` annotation, so the client asks before running them.

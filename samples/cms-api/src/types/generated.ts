@@ -418,8 +418,22 @@ export type Post = {
   };
   category?: CategorySingle;
   tags?: Array<TagSingle>;
-  comments?: Array<CommentSingle>;
-  pinnedComment?: CommentSingle;
+  comments?: Array<{
+    id: string;
+    body: string;
+    guestName?: string | null;
+    post?: PostSingle;
+    pinnedIn?: PostSingle | null;
+    attachment?: FileSingle | null;
+  }>;
+  pinnedComment?: {
+    id: string;
+    body: string;
+    guestName?: string | null;
+    post?: PostSingle;
+    pinnedIn?: PostSingle | null;
+    attachment?: FileSingle | null;
+  };
   coverImage?: FileSingle | null;
   galleryImages: Array<FileSingle>;
   narration?: FileSingle | null;
@@ -464,9 +478,23 @@ export type PostSingle = {
   } | null;
   category?: CategorySingle | null;
   tags?: Array<TagSingle>;
-  comments?: Array<CommentSingle>;
+  comments?: Array<{
+    id: string;
+    body: string;
+    guestName?: string | null;
+    post?: PostSingle;
+    pinnedIn?: PostSingle | null;
+    attachment?: FileSingle | null;
+  }>;
   commentsCount?: number;
-  pinnedComment?: CommentSingle | null;
+  pinnedComment?: {
+    id: string;
+    body: string;
+    guestName?: string | null;
+    post?: PostSingle;
+    pinnedIn?: PostSingle | null;
+    attachment?: FileSingle | null;
+  } | null;
   coverImage?: FileSingle | null;
   galleryImages?: Array<FileSingle>;
   galleryImagesCount?: number;
@@ -556,7 +584,13 @@ export type PostUpdate = {
         id: number;
       }
     | number;
-  tags?: Array<TagRelationUpdate | TagRelationCreate | number> | null;
+  tags?: Array<
+    | {
+        id: number;
+      }
+    | TagRelationCreate
+    | number
+  > | null;
   pinnedComment?:
     | {
         id: string;
@@ -578,7 +612,13 @@ export type PostReplace = {
         id: number;
       }
     | number;
-  tags?: Array<TagRelationUpdate | TagRelationCreate | number> | null;
+  tags?: Array<
+    | {
+        id: number;
+      }
+    | TagRelationCreate
+    | number
+  > | null;
   pinnedComment?:
     | {
         id: string;
@@ -1948,6 +1988,34 @@ export type FileResourceService = IResourceService<
   FileReplace
 >;
 
+export type CommentPublicSingle = {
+  id: string;
+  body: string;
+  guestName?: string | null;
+  post?: PostSingle;
+  pinnedIn?: PostSingle | null;
+  attachment?: FileSingle | null;
+};
+
+export type CommentPublicMultiple = {
+  id: string;
+  body: string;
+  guestName?: string | null;
+  attachment?: FileSingle | null;
+};
+
+export type CommentPublicCreate = {};
+
+export type CommentPublicUpdate = {};
+
+export type CommentPublicReplace = {};
+
+export type CommentPublic = CommentPublicSingle;
+
+export type CommentPublicQuery = QueryFilter<CommentPublic>;
+
+export type CommentPublicSort = QuerySort<CommentPublicMultiple>;
+
 export type PostPublicSingle = {
   id: number;
   uid: string;
@@ -1977,9 +2045,23 @@ export type PostPublicSingle = {
   } | null;
   category?: CategorySingle | null;
   tags?: Array<TagSingle>;
-  comments?: Array<CommentSingle>;
+  comments?: Array<{
+    id: string;
+    body: string;
+    guestName?: string | null;
+    post?: PostSingle;
+    pinnedIn?: PostSingle | null;
+    attachment?: FileSingle | null;
+  }>;
   commentsCount?: number;
-  pinnedComment?: CommentSingle | null;
+  pinnedComment?: {
+    id: string;
+    body: string;
+    guestName?: string | null;
+    post?: PostSingle;
+    pinnedIn?: PostSingle | null;
+    attachment?: FileSingle | null;
+  } | null;
   coverImage?: FileSingle | null;
   galleryImages?: Array<FileSingle>;
   galleryImagesCount?: number;

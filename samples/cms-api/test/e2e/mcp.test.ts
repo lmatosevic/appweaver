@@ -129,8 +129,8 @@ describe('MCP server', () => {
     expect(author).toEqual([
       'category_find',
       'category_query',
-      'comment_find',
-      'comment_query',
+      'comment_public_find',
+      'comment_public_query',
       'post_create',
       'post_find',
       'post_query',
@@ -141,6 +141,8 @@ describe('MCP server', () => {
     ]);
     expect(admin).toEqual(
       expect.arrayContaining([
+        'comment_find',
+        'comment_query',
         'comment_update',
         'post_aggregate',
         'publishScheduledPosts'

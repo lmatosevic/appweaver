@@ -64,6 +64,13 @@ export default createModel({
       maxSize: '1 MB'
     }
   },
+  // The shape of the public site: without the email of the guest
+  views: {
+    public: {
+      read: { omit: ['guestEmail', 'status'], audit: false },
+      write: { pick: [] }
+    }
+  },
   create: {
     omit: ['status']
   },
