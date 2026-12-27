@@ -63,6 +63,20 @@
               "type": "string",
               "default": "urn:appweaver"
             },
+            "shutdownTimeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": "20s"
+            },
             "runtime": {
               "enum": [
                 "node",
@@ -1135,6 +1149,11 @@
                 "background"
               ],
               "default": "inline"
+            },
+            "maxPixels": {
+              "type": "integer",
+              "default": 64000000,
+              "minimum": 1
             }
           }
         },
