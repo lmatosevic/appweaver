@@ -174,16 +174,19 @@ describe('lifecycle-manager', () => {
       });
 
       test('leaves it behind after the shutdown timeout and destroys the others', async () => {
-        configOverrides.APP_SHUTDOWN_TIMEOUT = '50ms';
+        configOverrides.APP_SHUTDOWN_TIMEOUT = '500ms';
         define(Hung);
         const manager = new Manager();
         inject(Hung);
         await manager.init();
 
+        const start = performance.now();
         await expect(manager.destroy()).rejects.toMatchObject({
           code: 'CONTEXT_SHUTDOWN_TIMEOUT',
           details: { hook: 'onShutdown of Hung' }
         });
+        // The hooks after it end within the timeout too
+        expect(performance.now() - start).toBeLessThan(500);
 
         expect(calls).toContain('Database.onDestroy');
       });

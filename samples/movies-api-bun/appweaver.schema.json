@@ -75,7 +75,7 @@
                 }
               ],
               "unit": "duration",
-              "default": "20s"
+              "default": "10s"
             },
             "runtime": {
               "enum": [

@@ -2273,8 +2273,11 @@ describe('RealtimeGateway', () => {
         expect(gateway.calls.size).toBe(0);
       });
 
-      test('ends the calls still running after the grace period', async () => {
-        configOverrides.REALTIME_SHUTDOWN_GRACE_PERIOD = 50;
+      test.each([
+        ['REALTIME_SHUTDOWN_GRACE_PERIOD', 50],
+        ['APP_SHUTDOWN_TIMEOUT', 100]
+      ])('ends the calls still running after %s', async (key, value) => {
+        configOverrides[key] = value;
         createAssistant();
         const sink = new FakeSink();
         gateway.openActionCall(

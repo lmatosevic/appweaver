@@ -439,7 +439,7 @@ the readiness answers `503`, then the realtime part of the instance drains befor
    relayed from the draining instance, which keeps generating it, checked as the same user. Cancelling it on the new
    instance cancels it on the owner;
 4. it waits for its calls to end, the ones over HTTP too, at most `realtime.shutdownGracePeriod` milliseconds
-   (`30000`), ends the rest with `REALTIME_SHUTTING_DOWN`, and closes what remains with `1001`.
+   (`30000`) and 70 % of `app.shutdownTimeout` (`10s`, so 7 seconds unless raised), ends the rest with `REALTIME_SHUTTING_DOWN`, and closes what remains with `1001`.
 
 | Part                                 | On a rolling update                                                                                                                                                      |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -449,8 +449,9 @@ the readiness answers `503`, then the realtime part of the instance drains befor
 | Streaming actions over HTTP          | Kept on their connection until they end, within the grace period                                                                                                         |
 | Inputs                               | Their connection kept until the client ends the input, within the grace period                                                                                           |
 
-Set the termination grace period of the platform (`terminationGracePeriodSeconds` of Kubernetes) above
-`realtime.shutdownGracePeriod`, and the generations to fit in it. A crash or a kill loses the calls of the instance:
+For generations longer than 7 seconds raise `app.shutdownTimeout` (`45s` gives them the 30 seconds of
+`realtime.shutdownGracePeriod`), and the termination grace period of the platform (`terminationGracePeriodSeconds` of
+Kubernetes) to it. A crash or a kill loses the calls of the instance:
 the clients get `REALTIME_STREAM_NOT_FOUND` when resuming, and call again. The tickets and the relay between the
 instances need the `redis` providers of `Memory` and `PubSub`.
 

@@ -1,4 +1,5 @@
 import {
+  appConfig,
   AuthUser,
   clientTraceContext,
   createLogger,
@@ -226,13 +227,20 @@ export class RealtimeGateway implements OnReady, OnDestroy {
    * Shuts the realtime connections of the instance down without losing the calls running on it, i.e. on a rolling
    * update: the new connections and calls are refused, the clients are told to reconnect to another instance (`1012`),
    * where they resume the streams of their calls relayed from this one, the ones streaming an input kept until it
-   * ends, then it waits for the calls to end, at most `realtime.shutdownGracePeriod` milliseconds, and closes the rest.
+   * ends, then it waits for the calls to end, at most `realtime.shutdownGracePeriod` milliseconds and 70 % of
+   * `app.shutdownTimeout`, and closes the rest.
    *
    * @return {Promise<void>} Resolves once every connection is closed.
    */
   public async drain(): Promise<void> {
     this._draining = true;
-    const deadline = Date.now() + realtimeConfig.SHUTDOWN_GRACE_PERIOD;
+    // Ended here before the stop of the application is, so the clients are told
+    const deadline =
+      Date.now() +
+      Math.min(
+        realtimeConfig.SHUTDOWN_GRACE_PERIOD,
+        appConfig.SHUTDOWN_TIMEOUT * 0.7 || Infinity
+      );
 
     for (;;) {
       for (const connection of [...this._connections.values()]) {

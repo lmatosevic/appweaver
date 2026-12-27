@@ -271,10 +271,12 @@ job never meets a closed database. A driver you write does the same with its wor
 the drivers, like `TelemetryService` of `@appweaver/opentelemetry` exporting their last spans and logs, flushes and
 stops in `onTerminate`.
 
-The stop is bounded by `app.shutdownTimeout` (`20s`): a hook still running then (a hung job or request) is left behind,
-the remaining groups get 2 seconds each, so the database still closes and the telemetry is still flushed, and the
-process exits with a failure (`CONTEXT_SHUTDOWN_TIMEOUT` naming the hook in the log). Raise it, with the grace period of
-the platform (30 seconds on Kubernetes), for jobs that run longer.
+The stop is bounded by `app.shutdownTimeout` (`10s`, the time Docker waits before it kills a container). The
+`onShutdown` hooks have all of it but the last fifth (2 seconds at most): one still running then (a hung job or request)
+is left behind, so the database still closes and the telemetry is still flushed, and the process exits with a failure
+(`CONTEXT_SHUTDOWN_TIMEOUT` naming the hook in the log). Raise it, with the grace period of the platform
+(`docker stop --time`, `stop_grace_period` of Compose, `terminationGracePeriodSeconds` of Kubernetes, 30 seconds there),
+for jobs that run longer.
 
 A start that fails (a hook of `onInit` or `onReady` throwing, i.e. an invalid config or a port in use) stops the
 application the same way before `createApp` rejects with the error of the start, so the connections, timers and locks

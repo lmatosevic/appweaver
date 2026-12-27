@@ -27,9 +27,10 @@ export const appConfig = defineConfig(
      * URL base, i.e. `https://docs.example.com/types`, is joined with slashes instead. Default: `'urn:appweaver'`. */
     TYPE_BASE: Type.String({ default: 'urn:appweaver' }),
     /** How long the application may take to stop, milliseconds or a duration string, `0` for no limit. What still runs
-     * then (a request, a job, a hook) is left behind, and the process exits with a failure. Keep it a few seconds below
-     * the time the platform waits before it kills the process (30 seconds on Kubernetes). Default: `'20s'`. */
-    SHUTDOWN_TIMEOUT: Duration({ default: '20s', minimum: 0 }),
+     * then (a request, a job, a hook) is left behind, and the process exits with a failure. The last fifth of it (2
+     * seconds at most) is kept to close the drivers. Keep it within the time the platform waits before it kills the
+     * process (10 seconds on Docker, 30 on Kubernetes). Default: `'10s'`. */
+    SHUTDOWN_TIMEOUT: Duration({ default: '10s', minimum: 0 }),
     /** JavaScript runtime. Auto-detected as `bun` if Bun is present, otherwise `node`. */
     RUNTIME: Type.Enum(Runtime, {
       default: 'Bun' in globalThis ? Runtime.Bun : Runtime.Node

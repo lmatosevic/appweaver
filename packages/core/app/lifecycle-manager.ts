@@ -75,8 +75,8 @@ export abstract class LifecycleManager {
    *
    * Only the services already created are shut down and destroyed, since the others hold no resources.
    * A hook failing never keeps the other services or the drivers from being destroyed: the destroy fails once every
-   * hook settled. A hook still running after `app.shutdownTimeout` is left behind and fails the destroy too, the groups
-   * after it getting `LAST_HOOKS_TIMEOUT` each.
+   * hook settled. A hook still running too long for `app.shutdownTimeout` is left behind and fails the destroy too: the
+   * `onShutdown` hooks leave the last fifth of it, 2 seconds at most, to the groups after them.
    * It also sets the initialized state to false.
    *
    * @return A promise that resolves when all cleanup operations are completed.
@@ -86,6 +86,7 @@ export abstract class LifecycleManager {
     injectCreated(HealthService)?.setReady(false);
 
     const timeout = appConfig.SHUTDOWN_TIMEOUT;
+    const reserve = Math.min(timeout / 5, LAST_HOOKS_TIMEOUT);
     const deadline = Date.now() + timeout;
     const failures: HookFailure[] = [];
     const run = async <T extends object>(
@@ -93,13 +94,15 @@ export abstract class LifecycleManager {
       services: T[],
       call: (service: T) => unknown
     ) => {
-      const left = Math.max(deadline - Date.now(), LAST_HOOKS_TIMEOUT);
+      const left =
+        deadline - Date.now() - (hook === 'onShutdown' ? reserve : 0);
       failures.push(
         ...(await runHooks(
           hook,
           services,
           call,
-          timeout > 0 ? Math.min(left, timeout) : undefined
+          // A group left without time still gets some, i.e. to close the database
+          timeout > 0 ? Math.max(left, reserve / 2) : undefined
         ))
       );
     };
@@ -128,7 +131,7 @@ export abstract class LifecycleManager {
   }
 }
 
-/** The time each group of hooks has at least, once the ones before it took all of `app.shutdownTimeout`. */
+/** The most of `app.shutdownTimeout` kept for the hooks after the `onShutdown` ones. */
 const LAST_HOOKS_TIMEOUT = 2_000;
 
 /** A lifecycle hook of a service that failed. */
