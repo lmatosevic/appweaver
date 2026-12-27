@@ -37,7 +37,7 @@ export type QueueJobOptions = {
 
 /** The options of a worker, the same for every queue. */
 export type QueueWorkerOptions = {
-  /** The number of jobs the worker processes at once. */
+  /** The number of jobs the worker processes at once. Default: `1`. */
   concurrency?: number;
   /** Options of the queue driver. */
   providerOptions?: Record<string, unknown>;

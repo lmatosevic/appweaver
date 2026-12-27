@@ -53,6 +53,37 @@ export function testQueueContract(
       await expect(failed).resolves.toBe('broken');
     });
 
+    test('processes the jobs of a worker at once up to its concurrency', async () => {
+      const processor = queue.get('contract-concurrency');
+      let running = 0;
+      let most = 0;
+      let done = 0;
+      const completed = new Promise<void>((resolve) => {
+        processor.onCompleted(() => {
+          done++;
+          if (done === 6) {
+            resolve();
+          }
+        });
+      });
+
+      processor.addWorker(
+        async () => {
+          running++;
+          most = Math.max(most, running);
+          await wait(50);
+          running--;
+        },
+        { concurrency: 3 }
+      );
+      await processor.sendBulkJobs(
+        Array.from({ length: 6 }, (_, index) => ({ data: { index } }))
+      );
+
+      await completed;
+      expect(most).toBe(3);
+    });
+
     test('processes a job outside of the context of its sender', async () => {
       const processor = queue.get<string, unknown>('contract-contexts');
       const marker = new AsyncLocalStorage<string>();
