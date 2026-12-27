@@ -23,8 +23,8 @@ export class SharpImageProcessor extends ImageProcessor {
 
   /**
    * Applies the EXIF-based autorotation, then resizes and compresses the image by its config, writing it in the format
-   * of its MIME type without its metadata. When no config is provided, only the autorotation is applied. An image of more
-   * pixels than `maxPixels` fails before it is decoded.
+   * of its MIME type without its metadata. When no config is provided, only the autorotation is applied. An image of
+   * more pixels than `maxPixels` fails before it is decoded.
    */
   public process(
     stream: Readable,
@@ -37,8 +37,7 @@ export class SharpImageProcessor extends ImageProcessor {
     const format = IMAGE_MIME_FORMATS[mimeType];
 
     let pipeline = Sharp({
-      limitInputPixels: config?.maxPixels ?? DEFAULT_MAX_PIXELS,
-      sequentialRead: true
+      limitInputPixels: config?.maxPixels ?? DEFAULT_MAX_PIXELS
     }).rotate();
 
     if (config) {
