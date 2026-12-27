@@ -118,6 +118,27 @@ describe('file-service', () => {
       expect(storage.store).not.toHaveBeenCalled();
     });
 
+    test('stores a file without a cache provider', async () => {
+      context.definitions.splice(
+        context.definitions.findIndex(({ name }) => name === CacheService.name),
+        1
+      );
+      service = new FileService();
+
+      await service.saveBuffer(
+        'avatar',
+        {
+          name: 'avatar.bin',
+          mimeType: 'application/octet-stream',
+          data: Buffer.from('%PDF-1.7')
+        },
+        resource,
+        client
+      );
+
+      expect(storage.store).toHaveBeenCalled();
+    });
+
     test('stores a declared octet stream with the type of its content', async () => {
       await service.saveBuffer(
         'avatar',

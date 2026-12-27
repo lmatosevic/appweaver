@@ -1153,6 +1153,25 @@ describe('resource-service', () => {
       expect(post).toMatchObject({ id: 1, title: 'First' });
     });
 
+    test('writes the records without a cache provider', async () => {
+      context.definitions.splice(
+        context.definitions.findIndex(({ name }) => name === CacheService.name),
+        1
+      );
+      service = new PostService();
+      db.setResult('Post', 'findFirst', { id: 1, title: 'First' });
+      db.setResult('Post', 'update', (args: any) => ({ id: 1, ...args.data }));
+      db.setResult('Post', 'delete', { id: 1, title: 'First' });
+
+      await expect(service.create({ title: 'First' })).resolves.toMatchObject({
+        id: 1
+      });
+      await expect(
+        service.update(1, { title: 'Second' })
+      ).resolves.toMatchObject({ title: 'Second' });
+      await expect(service.delete(1)).resolves.toMatchObject({ id: 1 });
+    });
+
     test('removes undefined values from the data', async () => {
       await service.create({ title: 'First', views: undefined });
 

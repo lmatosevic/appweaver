@@ -153,7 +153,7 @@ export abstract class ResourceService<
   /** @internal */
   private readonly _events = inject(Events);
   /** @internal */
-  private readonly _cacheService = inject(CacheService);
+  private readonly _cacheService = inject(CacheService, false);
   /** @internal */
   private readonly _modelKey: string;
 
@@ -692,7 +692,7 @@ export abstract class ResourceService<
       throw this.databaseError(e);
     }
 
-    await this._cacheService.invalidateCache(this._client.name, 'create');
+    await this._cacheService?.invalidateCache(this._client.name, 'create');
 
     const [visible] = await this.hideRestricted([resource], inclusions);
     const projected = this.projectResource(visible);
@@ -1136,7 +1136,7 @@ export abstract class ResourceService<
       throw this.databaseError(e, id);
     }
 
-    await this._cacheService.invalidateCache(this._client.name, 'update');
+    await this._cacheService?.invalidateCache(this._client.name, 'update');
     await this.cleanupDeletedRecords(orphans);
 
     const [previous, current] = await this.hideRestricted(
@@ -2040,7 +2040,7 @@ export abstract class ResourceService<
         if (!softDeleted) {
           await timeSeriesService?.purgeResources(modelName, ids);
         }
-        await this._cacheService.invalidateCache(modelName, 'delete');
+        await this._cacheService?.invalidateCache(modelName, 'delete');
       }
     }
   }

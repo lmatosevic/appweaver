@@ -114,7 +114,7 @@ export class FileService {
   /** @internal */
   private readonly _storage = inject(Storage);
   /** @internal */
-  private readonly _cacheService = inject(CacheService);
+  private readonly _cacheService = inject(CacheService, false);
   /** @internal */
   private readonly _imageProcessor = inject(ImageProcessor, false);
   /** @internal */
@@ -325,7 +325,7 @@ export class FileService {
       );
     }
 
-    await this._cacheService.invalidateCache(client.name, 'deleteFiles');
+    await this._cacheService?.invalidateCache(client.name, 'deleteFiles');
 
     return deleted;
   }
@@ -537,7 +537,7 @@ export class FileService {
       await this.pruneVersions(file);
     }
 
-    await this._cacheService.invalidateCache(client.name, 'uploadFiles');
+    await this._cacheService?.invalidateCache(client.name, 'uploadFiles');
 
     return savedFiles;
   }
@@ -656,7 +656,7 @@ export class FileService {
       );
     }
 
-    await this._cacheService.invalidateCache(client.name, 'deleteFiles');
+    await this._cacheService?.invalidateCache(client.name, 'deleteFiles');
 
     return deletedFiles;
   }

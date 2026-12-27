@@ -109,6 +109,23 @@ describe('api-key-auth', () => {
         expect(findById).toHaveBeenCalledWith(1);
       });
 
+      test('reads the key every time without a cache provider', async () => {
+        await server.close();
+        context.definitions.splice(
+          context.definitions.findIndex(
+            ({ name }) => name === CacheService.name
+          ),
+          1
+        );
+        await startServer();
+
+        await getMe(`5AK${SECRET}`);
+        const response = await getMe(`5AK${SECRET}`);
+
+        expect(response.statusCode).toBe(200);
+        expect(findFirst).toHaveBeenCalledTimes(2);
+      });
+
       test('trims the whitespace around the key', async () => {
         const response = await getMe(`  5AK${SECRET}  `);
 

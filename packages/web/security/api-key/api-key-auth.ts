@@ -56,7 +56,7 @@ type ScopedApiKeys = {
 
 export const apiKeyAuth = fastifyPlugin(async (server: Server) => {
   const authService = inject(AuthService);
-  const cacheService = inject(CacheService);
+  const cacheService = inject(CacheService, false);
   const db = inject<PrismaDatabase>(Database as any);
 
   server.decorate('authenticateApiKey', async (request: FastifyRequest) => {
@@ -82,12 +82,14 @@ export const apiKeyAuth = fastifyPlugin(async (server: Server) => {
     );
     const apiKeyValue = apiKeyParts.join(apiKeyConfig.DELIMITER);
 
-    const cacheKey = cacheService.buildCacheKey({
+    const cacheKey = cacheService?.buildCacheKey({
       baseKey: `apikey:${apiKeyId}`,
       modelName: 'ApiKey'
     });
 
-    let apiKey = await cacheService.getCachedValue<ScopedApiKey>(cacheKey);
+    let apiKey = cacheKey
+      ? await cacheService?.getCachedValue<ScopedApiKey>(cacheKey)
+      : undefined;
     if (!apiKey) {
       try {
         apiKey = await db.client<{ apiKey: ScopedApiKeys }>().apiKey.findFirst({
@@ -108,8 +110,8 @@ export const apiKeyAuth = fastifyPlugin(async (server: Server) => {
         );
       }
 
-      if (apiKey) {
-        await cacheService.addToCache(
+      if (apiKey && cacheKey) {
+        await cacheService?.addToCache(
           cacheKey,
           apiKey,
           securityConfig.CACHE_TTL

@@ -97,7 +97,9 @@ the query parameters are ioredis options (`?family=6`). A URL they cannot read f
 ## `CacheService` — high-level helper
 
 `CacheService` wraps `Cache` with duplicate-check logic, debug logging, and resource-aware invalidation. It is
-registered automatically by the framework, unless `CACHE_PROVIDER` is `none`.
+registered automatically by the framework, unless `CACHE_PROVIDER` is `none`: the framework then runs without a cache,
+like with `CACHE_ENABLED=false`, and `inject(CacheService)` fails, so code running with either injects it with
+`inject(CacheService, false)`, `undefined` without a provider.
 
 ```ts
 import { inject } from '@appweaver/core';

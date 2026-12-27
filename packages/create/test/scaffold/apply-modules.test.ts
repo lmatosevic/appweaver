@@ -110,6 +110,9 @@ const normalize = (file: string) =>
     .replace(/^\.(\/|$)/, '')
     .replace(/\/$/, '');
 
+// The combinations double with every module, and take about 2 minutes on a runner of the CI
+const COMBINATIONS_TIMEOUT = 300_000;
+
 describe('apply-modules', () => {
   let tempDir: string;
   let count = 0;
@@ -307,23 +310,27 @@ describe('apply-modules', () => {
   };
 
   describe('enableModules', () => {
-    test('adds every combination of modules like a created project', async () => {
-      // Added in the reverse order they are applied, to cover every integration
-      const visited = await applyCombinations(
-        await stage([]),
-        [...moduleNames].reverse(),
-        (included) => included,
-        (project, name) => add(project, name),
-        async (modules, added) =>
-          expectSnapshot(
-            modules,
-            snapshot(added),
-            await createdSnapshot(modules)
-          )
-      );
+    test(
+      'adds every combination of modules like a created project',
+      async () => {
+        // Added in the reverse order they are applied, to cover every integration
+        const visited = await applyCombinations(
+          await stage([]),
+          [...moduleNames].reverse(),
+          (included) => included,
+          (project, name) => add(project, name),
+          async (modules, added) =>
+            expectSnapshot(
+              modules,
+              snapshot(added),
+              await createdSnapshot(modules)
+            )
+        );
 
-      expect(visited).toBe(combinations().length);
-    }, 120_000);
+        expect(visited).toBe(combinations().length);
+      },
+      COMBINATIONS_TIMEOUT
+    );
 
     test.each([
       ['sqlite', 'node'],
@@ -507,22 +514,26 @@ describe('apply-modules', () => {
   });
 
   describe('disableModules', () => {
-    test('removes every combination of modules like a created project', async () => {
-      const visited = await applyCombinations(
-        await stage([...moduleNames]),
-        [...moduleNames].reverse(),
-        (included) => !included,
-        (project, name) => remove(project, name),
-        async (modules, removed) =>
-          expectSnapshot(
-            modules,
-            snapshot(removed),
-            await createdSnapshot(modules)
-          )
-      );
+    test(
+      'removes every combination of modules like a created project',
+      async () => {
+        const visited = await applyCombinations(
+          await stage([...moduleNames]),
+          [...moduleNames].reverse(),
+          (included) => !included,
+          (project, name) => remove(project, name),
+          async (modules, removed) =>
+            expectSnapshot(
+              modules,
+              snapshot(removed),
+              await createdSnapshot(modules)
+            )
+        );
 
-      expect(visited).toBe(combinations().length);
-    }, 120_000);
+        expect(visited).toBe(combinations().length);
+      },
+      COMBINATIONS_TIMEOUT
+    );
 
     test('deletes the template, translation and Docker files', async () => {
       const dir = await create([...moduleNames]);

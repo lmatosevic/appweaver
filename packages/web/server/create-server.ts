@@ -17,6 +17,7 @@ import {
 import {
   storageConfig,
   cacheConfig,
+  CacheService,
   injectAll,
   injectModel,
   isDefined,
@@ -215,8 +216,8 @@ export function createServer(): Server {
     server.register(auth);
   }
 
-  // Register caching plugin
-  if (cacheConfig.ENABLED) {
+  // Register caching plugin, unless the cache has no provider
+  if (cacheConfig.ENABLED && isDefined(CacheService)) {
     server.register(caching);
   }
 

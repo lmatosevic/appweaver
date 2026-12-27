@@ -70,7 +70,7 @@ export class FileProcessingService implements OnReady {
   /** @internal */
   private readonly _storage = inject(Storage);
   /** @internal */
-  private readonly _cacheService = inject(CacheService);
+  private readonly _cacheService = inject(CacheService, false);
   /** @internal */
   private readonly _imageProcessor = inject(ImageProcessor, false);
   /** @internal */
@@ -608,7 +608,7 @@ export class FileProcessingService implements OnReady {
       previous
     });
     if (file.resourceName) {
-      await this._cacheService.invalidateCache(
+      await this._cacheService?.invalidateCache(
         file.resourceName,
         'uploadFiles'
       );

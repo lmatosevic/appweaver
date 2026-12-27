@@ -20,15 +20,16 @@ export async function cachedToolCall<T>(
   user: AuthUser | null,
   call: () => Promise<T>
 ): Promise<{ result: T; cached: boolean }> {
+  const cacheService = inject(CacheService, false);
   if (
     !tool.cache ||
     !tool.readOnly ||
     !mcpCacheConfig.ENABLED ||
-    !cacheConfig.ENABLED
+    !cacheConfig.ENABLED ||
+    !cacheService
   ) {
     return { result: await call(), cached: false };
   }
-  const cacheService = inject(CacheService);
   const key = cacheService.buildCacheKey({
     baseKey: 'mcp',
     url: tool.name,

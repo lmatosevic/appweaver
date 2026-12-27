@@ -248,6 +248,24 @@ describe('auth-service', () => {
       }
     });
 
+    test('reads the user every time without a cache provider', async () => {
+      context.definitions.splice(
+        context.definitions.findIndex(({ name }) => name === CacheService.name),
+        1
+      );
+      service = new AuthService();
+      authUserService.find.mockResolvedValue(user());
+      authUserService.single.mockResolvedValue(user());
+
+      await service.findById(1);
+      await expect(service.findById(1)).resolves.toMatchObject({ id: 1 });
+      expect(authUserService.find).toHaveBeenCalledTimes(2);
+      await expect(
+        service.findByUsername('user@test.com')
+      ).resolves.toMatchObject({ id: 1 });
+      await expect(service.evictCachedUsers(user())).resolves.toBeUndefined();
+    });
+
     test('returns no user without querying the 2FA methods', async () => {
       authUserService.find.mockResolvedValue(null);
       const methodService = useTwoFactorMethods([]);
