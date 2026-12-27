@@ -22,7 +22,7 @@ import { turnstile } from './turnstile';
 import { basicAuth, hasBasicAuth } from './basic';
 import { apiKeyAuth, hasApiKey } from './api-key';
 import { hasBearerAuth, jwtAuth } from './jwt';
-import { currentAuthUser } from '@appweaver/core';
+import { currentAuthUser, setAuthContext } from '@appweaver/core';
 import { actInHeaderTenant } from './acting-tenant';
 import * as oauth2Plugins from './oauth2';
 
@@ -88,7 +88,7 @@ export default fastifyPlugin((server: Server) => {
     server.register(async (scope: Server) => authPageRoutes(scope));
   }
 
-  server.decorate('authenticate', (authTypes?: AuthType[]) => {
+  const authenticate = (authTypes?: AuthType[]) => {
     const { auth, authenticateJWT, authenticateApiKey, basicAuth } = server;
 
     const authHandlers: any[] = [];
@@ -149,7 +149,40 @@ export default fastifyPlugin((server: Server) => {
     });
 
     return auth(authHandlers, { relation: 'and' });
-  });
+  };
+
+  server.decorate('authenticate', authenticate);
+
+  server.decorate(
+    'authenticateOptional',
+    (authTypes?: AuthType[]) =>
+      async (req: FastifyRequest, reply: FastifyReply) => {
+        if (!hasBearerAuth(req) && !hasApiKey(req) && !hasBasicAuth(req)) {
+          return;
+        }
+        try {
+          await new Promise<void>((resolve, reject) => {
+            authenticate(authTypes).call(server, req, reply, (e?: Error) =>
+              e ? reject(e) : resolve()
+            );
+          });
+        } catch (e) {
+          if (!(e instanceof AuthError)) {
+            throw e;
+          }
+          // The route serves anyone, so credentials it does not accept (an expired token, the ones of a webhook) are
+          // no reason to refuse the request
+          setAuthContext({
+            authUser: null,
+            authType: null,
+            authSource: null,
+            apiKey: null
+          });
+          // Set by @fastify/auth and the basic authentication for a refused request
+          reply.code(200).removeHeader('www-authenticate');
+        }
+      }
+  );
 
   server.decorate('currentUser', () => {
     const authUser = currentAuthUser();

@@ -58,7 +58,7 @@ export function registerBlockchainRoutes(): void {
           )
       );
     },
-    { apiPrefix: false, public: true }
+    { apiPrefix: false, public: true, auth: [] }
   );
 
   registerRoute(
@@ -78,6 +78,7 @@ export function registerBlockchainRoutes(): void {
     {
       apiPrefix: false,
       public: true,
+      auth: [],
       ...authRouteCaptcha(CaptchaAuthRoute.Login)
     }
   );

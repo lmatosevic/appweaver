@@ -10,6 +10,7 @@ import {
   RouteConfig
 } from '@appweaver/common';
 import { define } from '@appweaver/core';
+import { routeAuthentication } from '../security/route-authentication';
 import {
   authErrorCodes,
   authSchema,
@@ -65,7 +66,7 @@ export function registerRoute(
   tempServer.register(handler);
 
   const routeBuilder = async (server: Server): Promise<void> => {
-    const { authenticate, recaptcha, turnstile } = server;
+    const { recaptcha, turnstile } = server;
 
     // Add all currently configured schemas to the temporary server
     for (const [id, schema] of Object.entries(server.getSchemas())) {
@@ -120,7 +121,7 @@ export function registerRoute(
           )
         },
         onRequest: [
-          config.public ? undefined : authenticate(config.auth as AuthType[]),
+          routeAuthentication(server, config),
           config.recaptcha || config.recaptchaAction ? recaptcha : undefined,
           config.turnstile || config.turnstileAction ? turnstile : undefined,
           ...(isArray(route.onRequest) ? route.onRequest : [route.onRequest])

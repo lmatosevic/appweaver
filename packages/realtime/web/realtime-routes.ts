@@ -182,7 +182,7 @@ export function registerRealtimeRoutes(): void {
       );
     },
     // A ticket is a secret, an action or an event stream is written as it goes
-    { public: true, compress: false }
+    { public: true, auth: [], compress: false }
   );
 
   registerRoute(
@@ -245,7 +245,7 @@ export function registerRealtimeRoutes(): void {
       }
     },
     // A ticket is a secret, an action or an event stream is written as it goes
-    { public: true, compress: false }
+    { public: true, auth: [], compress: false }
   );
 
   registerSpecExtension('realtime', realtimeSpec);

@@ -1937,7 +1937,7 @@ export default createRoutes({
 
 | Property          | Type                     | Default | Description                                                                                                                   |
 | ----------------- | ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `public`          | boolean                  | `false` | No authentication required.                                                                                                   |
+| `public`          | boolean                  | `false` | No authentication required, the user of valid credentials being known all the same (below).                                   |
 | `roles`           | string[]                 | -       | Required roles (OR logic by default).                                                                                         |
 | `permissions`     | string[]                 | -       | Required permissions (OR logic by default).                                                                                   |
 | `auth`            | AuthType[]               | -       | Allowed authentication types: `'jwt'`, `'apiKey'`, `'basic'`.                                                                 |
@@ -1949,6 +1949,11 @@ export default createRoutes({
 | `turnstile`       | boolean                  | `false` | Require Cloudflare Turnstile verification.                                                                                    |
 | `turnstileAction` | string                   | -       | Expected Turnstile action name (enables the check).                                                                           |
 | `errorCodes`      | ErrorCode[]              | -       | Codes the route responds with besides the framework ones (a service hook throws them), listed in its OpenAPI error responses. |
+
+A `public` route serves anyone, and a request sending credentials to it is still authenticated: its policy receives the
+signed-in user, and `null` for an anonymous request, so a public list can show a user their own drafts too. Credentials
+it does not accept (an expired token) make the request anonymous instead of refusing it. `auth` limits the types it
+reads, and `auth: []` reads none, i.e. for a route reading the `Authorization` header itself.
 
 `roles`, `permissions` and `auth` are checked as described in [security.md](./security.md#authorization), and the
 `errorCodes` are documented like the `errorResponses` of a custom route
@@ -1970,8 +1975,8 @@ Extends RouteConfig with caching options (the global TTL and invalidation strate
 
 The scopes:
 
-- `public`: a route without authentication (`public: true`), one entry for every request. Refused on an authenticated
-  route, which would serve one user's response to another.
+- `public`: a route without authentication (`public: true`), one entry for every anonymous request, and one per user for
+  the requests sending credentials. Refused on an authenticated route, which would serve one user's response to another.
 - `user`: an entry per user, the default of an authenticated route.
 - `shared`: an authenticated route answering every user alike, one entry for all of them, served to every user the
   route lets in. A resource route accepts it only when neither the policy of its model (and of its `view`) nor the one

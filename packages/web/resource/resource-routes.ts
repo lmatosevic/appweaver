@@ -42,6 +42,7 @@ import {
   isDefined,
   TimeSeriesService
 } from '@appweaver/core';
+import { routeAuthentication } from '../security/route-authentication';
 import { Server } from '../types/server';
 import { registerSeriesRoutes } from '../timeseries/series-routes';
 import { contentDisposition } from '../utils/http-util';
@@ -172,7 +173,7 @@ function registerResourceRoutes(
     ])
   ) as Partial<Record<ResourceRouteName, ErrorCode[]>>;
 
-  const { authenticate, recaptcha, turnstile } = server;
+  const { recaptcha, turnstile } = server;
 
   const schema = createSchema(
     name,
@@ -199,7 +200,7 @@ function registerResourceRoutes(
 
   const routeAuth = (config: RouteConfig | undefined) =>
     [
-      config?.public ? undefined : authenticate(config?.auth as AuthType[]),
+      routeAuthentication(server, config),
       config?.recaptcha || config?.recaptchaAction ? recaptcha : undefined,
       config?.turnstile || config?.turnstileAction ? turnstile : undefined
     ].filter((v) => v !== undefined);

@@ -133,6 +133,7 @@ async function server(
       throw new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized');
     }
   });
+  app.decorate('authenticateOptional', () => async () => {});
   app.decorate('recaptcha', async () => {});
   // Accepts a request carrying any token, as the verification is not tested here
   app.decorate('turnstile', async (request: any) => {

@@ -1,5 +1,5 @@
 import * as common from '@appweaver/common';
-import { ErrorCode, Memory, MemoryError } from '@appweaver/common';
+import { AuthError, ErrorCode, Memory, MemoryError } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { resetContext } from '@appweaver/testing';
 import { registerRateLimit } from '../../server/rate-limit';
@@ -103,6 +103,35 @@ describe('rate-limit', () => {
 
       await server.close();
       expect(redis.disconnect).toHaveBeenCalled();
+    });
+
+    test('counts the requests the authentication of the route refuses', async () => {
+      server = createTestServer();
+      registerRateLimit(server);
+      const refuse = jest.fn(async () => {
+        throw new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized');
+      });
+      server.after(() => {
+        server.get(
+          '/protected',
+          { config: { rateLimit: { max: 2 } }, onRequest: [refuse] },
+          async () => 'ok'
+        );
+        server.get(
+          '/unlimited',
+          { config: { rateLimit: false }, onRequest: refuse },
+          async () => 'ok'
+        );
+      });
+      await server.ready();
+
+      const statuses = [];
+      for (let i = 0; i < 4; i++) {
+        statuses.push((await get('/protected')).statusCode);
+      }
+      expect(statuses).toEqual([401, 401, 429, 429]);
+      expect(refuse).toHaveBeenCalledTimes(2);
+      expect((await get('/unlimited')).statusCode).toBe(401);
     });
 
     test('counts in the process with the local store', async () => {
