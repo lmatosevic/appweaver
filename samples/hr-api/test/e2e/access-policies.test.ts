@@ -1,6 +1,13 @@
-import { Application, createApp, injectService } from '@appweaver/core';
+import { Database } from '@appweaver/common';
+import {
+  Application,
+  createApp,
+  inject,
+  injectService,
+  runAs
+} from '@appweaver/core';
 import { resetTestData } from './support/reset';
-import { createRoles, hire, signIn } from './support/fixtures';
+import { createRoles, hire, PASSWORD, signIn } from './support/fixtures';
 
 /**
  * The permissions of the routes and the row level policies, over HTTP: who
@@ -23,7 +30,7 @@ describe('Access policies', () => {
 
   const request = async (
     auth: Record<string, string>,
-    method: 'GET' | 'POST' | 'PATCH',
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     url: string,
     payload?: object
   ) => {
@@ -133,6 +140,72 @@ describe('Access policies', () => {
       expect(login.statusCode).toBe(401);
       expect(login.json().code).toBe('AUTH_INVALID_CREDENTIALS');
       expect(login.json().detail).toMatch(/disabled/);
+    });
+  });
+
+  describe('accounts', () => {
+    const roleId = async (name: string): Promise<number> =>
+      (
+        await inject<any>(Database)
+          .client()
+          .role.findUniqueOrThrow({ where: { name } })
+      ).id;
+
+    test('lets HR grant only the permissions it holds', async () => {
+      const colleague = await hire('Greta');
+      const grant = async (id: string, role: string) =>
+        (
+          await request(as.hr, 'PATCH', `/employees/${id}`, {
+            roles: [await roleId(role)]
+          })
+        ).status;
+
+      expect(await grant(hr.id, 'Payroll')).toBe(403);
+      expect(await grant(colleague.id, 'Payroll')).toBe(403);
+      expect(await grant(colleague.id, 'Manager')).toBe(200);
+    });
+
+    test('lets HR hire an employee, not a payroll user', async () => {
+      const open = async (firstName: string, role: string) =>
+        (
+          await request(as.hr, 'POST', '/employees', {
+            firstName,
+            lastName: 'Hired',
+            email: `${firstName.toLowerCase()}@test.example.com`,
+            password: PASSWORD,
+            hireDate: '2026-01-15T00:00:00.000Z',
+            roles: [await roleId(role)]
+          })
+        ).status;
+
+      expect(await open('Henry', 'Payroll')).toBe(403);
+      expect(await open('Hilda', 'Employee')).toBe(201);
+    });
+
+    test('keeps the account of a payroll user from HR', async () => {
+      const url = `/employees/${payroll.id}`;
+      const change = async (data: object) =>
+        (await request(as.hr, 'PATCH', url, data)).status;
+
+      expect(await change({ password: 'Hacked-Passw0rd1' })).toBe(403);
+      expect(await change({ email: 'mine@test.example.com' })).toBe(403);
+      expect(await change({ status: 'Terminated' })).toBe(403);
+      expect((await request(as.hr, 'DELETE', url)).status).toBe(403);
+      // The rest of the profile is still kept by HR
+      expect(await change({ lastName: 'Payne' })).toBe(200);
+    });
+
+    test('denies an anonymous call the salaries and the employees', async () => {
+      for (const model of [
+        'Compensation',
+        'Employee',
+        'LeaveRequest'
+      ] as const) {
+        const { items } = await runAs(null, () =>
+          injectService(model).query({})
+        );
+        expect(items).toEqual([]);
+      }
     });
   });
 

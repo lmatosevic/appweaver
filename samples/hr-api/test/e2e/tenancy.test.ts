@@ -169,6 +169,25 @@ describe('Companies', () => {
     });
   });
 
+  test('a change of the leave of another company is not found', async () => {
+    const monday = futureMonday(12);
+    const leave = await injectService('LeaveRequest').create({
+      type: 'Unpaid',
+      employee: { id: globexEmployee.id },
+      startDate: monday,
+      endDate: fridayOf(monday),
+      tenantId: globex.id
+    });
+
+    const { statusCode } = await request(
+      'PATCH',
+      `/api/leave-requests/${leave.id}`,
+      acmeAuth,
+      { startDate: monday.toISOString() }
+    );
+    expect(statusCode).toBe(404);
+  });
+
   test('the headcount report counts the company, cached per company', async () => {
     const total = async (headers: Record<string, string>) =>
       (await request('GET', '/api/reports/headcount', headers)).json().total;

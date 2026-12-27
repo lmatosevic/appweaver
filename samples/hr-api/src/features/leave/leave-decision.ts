@@ -7,6 +7,7 @@ import {
 import { injectService } from '@appweaver/core';
 import { tenantWhere } from '@appweaver/data';
 import db from '@db/client';
+import { Prisma } from '@db/client/client';
 import { LeaveRequestSingle } from '@/types';
 import { HrErrors } from '@/errors';
 import { can, Permission } from '@/features/access/permissions';
@@ -62,11 +63,21 @@ export async function decideLeaveRequest(
       );
     }
     if (request.status !== 'Pending') {
-      throw new ApplicationError(
-        HrErrors.LeaveAlreadyDecided,
-        `Leave request is already ${request.status}`,
-        { status: request.status }
-      );
+      throw await alreadyDecided(tx, id);
+    }
+
+    // Only one of the concurrent decisions finds the request still pending
+    const { count } = await tx.leaveRequest.updateMany({
+      where: { id, status: 'Pending' },
+      data: {
+        status: decision,
+        decidedAt: new Date(),
+        decidedById: String(decider.id),
+        decisionNote: note ?? null
+      }
+    });
+    if (count === 0) {
+      throw await alreadyDecided(tx, id);
     }
 
     if (decision === 'Approved' && request.type === 'Annual') {
@@ -84,28 +95,31 @@ export async function decideLeaveRequest(
 
       const remaining =
         balance.allowanceDays + balance.carriedOverDays - balance.usedDays;
-      if (request.days > remaining) {
+      // Booked only while the days are still there, another request of the
+      // employee may be approved at the same time
+      const booked =
+        request.days <= remaining &&
+        (await tx.leaveBalance.updateMany({
+          where: {
+            id: balance.id,
+            usedDays: {
+              lte:
+                balance.allowanceDays + balance.carriedOverDays - request.days
+            }
+          },
+          data: { usedDays: { increment: request.days } }
+        }));
+      if (!booked || booked.count === 0) {
         throw new ApplicationError(
           HrErrors.LeaveBalanceExceeded,
           `Not enough leave days: ${request.days} requested, ${remaining} remaining`,
           { requested: request.days, remaining }
         );
       }
-
-      await tx.leaveBalance.update({
-        where: { id: balance.id },
-        data: { usedDays: { increment: request.days } }
-      });
     }
 
-    return tx.leaveRequest.update({
+    return tx.leaveRequest.findUniqueOrThrow({
       where: { id },
-      data: {
-        status: decision,
-        decidedAt: new Date(),
-        decidedById: String(decider.id),
-        decisionNote: note ?? null
-      },
       include: { employee: true }
     });
   });
@@ -148,11 +162,20 @@ export async function cancelLeaveRequest(
     const cancellable =
       request.status === 'Pending' ||
       (request.status === 'Approved' && request.startDate > new Date());
-    if (!cancellable) {
+    // The status it was read with, so the days are given back once and a
+    // request decided meanwhile is not cancelled as a pending one
+    const cancelled =
+      cancellable &&
+      (await tx.leaveRequest.updateMany({
+        where: { id, status: request.status },
+        data: { status: 'Cancelled' }
+      }));
+    if (!cancelled || cancelled.count === 0) {
+      const status = await statusOf(tx, id);
       throw new ApplicationError(
         HrErrors.LeaveNotCancellable,
-        `A ${request.status.toLowerCase()} leave request cannot be cancelled`,
-        { status: request.status }
+        `A ${status.toLowerCase()} leave request cannot be cancelled`,
+        { status }
       );
     }
 
@@ -166,12 +189,30 @@ export async function cancelLeaveRequest(
         data: { usedDays: { decrement: request.days } }
       });
     }
-
-    await tx.leaveRequest.update({
-      where: { id },
-      data: { status: 'Cancelled' }
-    });
   });
 
   return injectService('LeaveRequest').find(id);
+}
+
+async function statusOf(
+  tx: Prisma.TransactionClient,
+  id: number
+): Promise<string> {
+  const { status } = await tx.leaveRequest.findUniqueOrThrow({
+    where: { id },
+    select: { status: true }
+  });
+  return status;
+}
+
+async function alreadyDecided(
+  tx: Prisma.TransactionClient,
+  id: number
+): Promise<ApplicationError> {
+  const status = await statusOf(tx, id);
+  return new ApplicationError(
+    HrErrors.LeaveAlreadyDecided,
+    `Leave request is already ${status}`,
+    { status }
+  );
 }
