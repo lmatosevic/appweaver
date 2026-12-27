@@ -134,6 +134,32 @@ describe('Reports', () => {
     ).toMatchObject({ transactions: 1, expenses: 4_000 });
   });
 
+  test('keeps the totals of an archived day when one of its transactions is imported late', async () => {
+    const now = new Date('2000-12-31T12:00:00Z');
+    const row = (reference: string, amount: number) => ({
+      reference,
+      occurredAt: new Date('2000-06-01T10:00:00Z'),
+      kind: 'Expense' as const,
+      category: 'Transport',
+      amount,
+      description: null
+    });
+    await importTransactions([row('R-40', 4_000), row('R-41', 1_000)], now);
+    await archiveTransactions(now);
+
+    // One imported before the archive again, and a new one
+    const late = await importTransactions(
+      [row('R-40', 4_000), row('R-42', 250)],
+      now
+    );
+    await buildDailyReport('2000-06-01');
+
+    expect(late).toEqual({ imported: 0, skipped: 0, archived: 2, rebuilt: [] });
+    expect(
+      await db.dailyReport.findUnique({ where: { date: '2000-06-01' } })
+    ).toMatchObject({ transactions: 2, expenses: 5_000 });
+  });
+
   describe('report task', () => {
     let output: string[];
 
