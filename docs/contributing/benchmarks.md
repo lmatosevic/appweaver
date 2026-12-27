@@ -3,7 +3,11 @@
 The benchmarks of the framework (`tools/benchmark`), the numbers published on the documentation page. They differ from
 the [load tests](./load-tests.md), which compare a change with the state before it on the samples: here one
 application, the product catalog of `tools/benchmark/app`, runs on every database, beside baselines written by hand.
-They are run by hand, never by the CI, on Linux only (`taskset`, `/proc`), with Docker, and Bun for the `runtimes` suite.
+They are run by hand, never by the CI.
+
+It needs Linux (`taskset`, `/proc`), Node.js 24.7 or newer, Docker, and Bun for the `runtimes` suite. On Windows it runs
+in WSL2, with the Docker Engine installed in the distribution: the containers of Docker Desktop run in another one, out
+of reach of the host network and of the CPU counters the benchmarks read.
 
 ```bash
 npm run build                                               # the application runs on the built packages
@@ -11,6 +15,12 @@ node tools/benchmark/run.js --setup                         # create and seed th
 node tools/benchmark/run.js --suites cache,features         # some suites again, the others kept in the result
 node tools/benchmark/run.js --setup --teardown --app-cores 0 --database-cores 1-4 --load-cores 5  # on 8 cores
 ```
+
+A full run takes about two hours, so leave the machine idle meanwhile, and on a laptop or a desktop set the `performance`
+CPU governor. `--suites` runs a part of it, each suite being written once it ends.
+
+The cores are logical CPUs. With SMT (a Ryzen, most Intel CPUs) two of them share a physical core, so list them with
+`lscpu -e=CPU,CORE` and give the server, the databases and the load generator different values of `CORE`.
 
 The result is `tools/benchmark/benchmark.json`, committed, which holds the machine, the method and the measures of every
 suite. Each suite carries the date, the framework version and the last commit of `packages` it ran on. Run every suite
