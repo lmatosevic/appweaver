@@ -1092,6 +1092,44 @@ describe('auth-service', () => {
       unlink.mockRestore();
     });
 
+    test('removes every way into the account set up before its address was proven', async () => {
+      const client = {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: jest.fn().mockResolvedValue([{ id: 7 }])
+      };
+      const remove = jest.fn();
+      for (const name of [
+        'ApiKey',
+        'TwoFactorMethod',
+        'TwoFactorRecoveryCode'
+      ]) {
+        context.resource.services.set(name, {
+          modelName: name,
+          client,
+          delete: remove
+        } as any);
+      }
+      connectedAccountService.client = {
+        findMany: jest.fn().mockResolvedValue([])
+      };
+
+      await service.claimAccount(
+        user({ verifiedEmail: false, phone: '+1', verifiedPhone: true }),
+        { data: { passwordHash: 'hash' } }
+      );
+
+      expect(client.deleteMany).toHaveBeenCalledTimes(2);
+      expect(client.deleteMany).toHaveBeenCalledWith({ where: { userId: 1 } });
+      expect(remove).toHaveBeenCalledWith(7);
+      expect(authUserService.update).toHaveBeenCalledWith(1, {
+        passwordHash: 'hash',
+        verifiedEmail: true,
+        logoutAt: expect.any(Date),
+        phone: null,
+        verifiedPhone: false
+      });
+    });
+
     test('keeps the links of an account whose password confirmed the exchange', async () => {
       securityStore.useOneTimeToken.mockResolvedValue({
         authUserId: 1,

@@ -500,7 +500,7 @@ export class AuthService {
       );
     }
 
-    const authUser = await this.findById(authUserId);
+    let authUser = await this.findById(authUserId);
     if (!authUser || !authUser.enabled) {
       throw new AuthError(
         ErrorCode.AuthUserNotFound,
@@ -533,16 +533,15 @@ export class AuthService {
       if (emailVerified && !authUser.verifiedEmail) {
         // Without the password, the owner of the address claims an account someone else may have created with it: the
         // provider accounts linked without a proof of the address and the sessions are ended
-        if (!passwordRequired) {
-          await this._oauth2Service?.unlinkConnectedAccounts(authUser, {
-            source: authSource,
-            providerAccountId
+        if (passwordRequired) {
+          await this.updateAuthUser(authUser.id, { verifiedEmail: true });
+        } else {
+          await this.claimAccount(authUser, {
+            keep: { source: authSource, providerAccountId }
           });
+          // The removed 2FA methods are no part of the sign-in
+          authUser = (await this.findById(authUserId)) ?? authUser;
         }
-        await this.updateAuthUser(authUser.id, {
-          verifiedEmail: true,
-          ...(passwordRequired ? {} : { logoutAt: new Date() })
-        });
       }
     }
 
@@ -562,6 +561,57 @@ export class AuthService {
           ...(await this._trustedDevices.trust(authUser, device.label))
         }
       : tokens;
+  }
+
+  /**
+   * Hands an account whose email address was never verified over to the owner of the address, who proved it by a
+   * password reset or a provider sign-in: someone else may have created the account with it. Marks the address as
+   * verified, ends the sessions, and removes every other way into the account set up before: the API keys, the linked
+   * provider accounts and wallets, the 2FA methods, recovery codes and trusted devices, and a verified phone number.
+   *
+   * @param {AuthUser} authUser - The user, with the unverified address.
+   * @param {object} [options] - `keep`: the provider account of the sign-in proving the address, kept linked. `data`:
+   * more data to update the user with, i.e. their new password hash.
+   * @return {Promise<AuthUser>} The updated user.
+   */
+  public async claimAccount(
+    authUser: AuthUser,
+    options: {
+      keep?: { source: AuthSource; providerAccountId: string };
+      data?: Partial<AuthUser>;
+    } = {}
+  ): Promise<AuthUser> {
+    // Created here without an OAuth2 provider, since the wallets are linked accounts too
+    await inject(OAuth2Service).unlinkConnectedAccounts(authUser, options.keep);
+
+    const where = {
+      [`${uncapitalize(this._authUserService.modelName)}Id`]: authUser.id
+    };
+    try {
+      for (const name of ['TwoFactorMethod', 'TwoFactorRecoveryCode']) {
+        await injectService(name, false)?.client.deleteMany({ where });
+      }
+      // Deleted one by one, evicting each from the cache
+      const apiKeyService = injectService('ApiKey', false);
+      const apiKeys: { id: ResourceId }[] =
+        (await apiKeyService?.client.findMany({
+          where,
+          select: { id: true }
+        })) ?? [];
+      for (const { id } of apiKeys) {
+        await withoutPolicies(() => apiKeyService!.delete(id));
+      }
+    } catch (e) {
+      throw toDatabaseError(e);
+    }
+    await this._trustedDevices.forgetAll(authUser.id);
+
+    return this.updateAuthUser(authUser.id, {
+      ...options.data,
+      verifiedEmail: true,
+      logoutAt: new Date(),
+      ...(authUser.verifiedPhone ? { phone: null, verifiedPhone: false } : {})
+    });
   }
 
   /**
