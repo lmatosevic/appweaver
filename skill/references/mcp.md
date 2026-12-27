@@ -73,7 +73,9 @@ authorization spec), the application acting as the authorization server:
 ```
 
 - `security.allowedRedirectHosts` must allow the host of `app.hostname`, and `mcp.auth` keep `jwt` (the default).
-- The tokens are valid for the whole API, like the login's, and a logout revokes them.
+- The tokens are valid for the MCP endpoint only (their `aud` claim is its URL), refused with `AUTH_SCOPE_FORBIDDEN` by
+  every other route, so a client reaches what the tools expose and nothing else. A refresh keeps it, and a logout
+  revokes them.
 - With `mcp.anonymousEnabled` there is no `401`, so no client starts the sign-in.
 
 ### Password sign-in

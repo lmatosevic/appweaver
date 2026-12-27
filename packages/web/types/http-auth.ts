@@ -21,6 +21,8 @@ export type JwtPayload = {
   sid?: string;
   /** Set on a refresh token issued while the user had to pass 2FA, so a refresh keeps the session out of a challenge */
   tfa?: boolean;
+  /** The URL of the only route the token is for, i.e. the MCP endpoint, any route without one */
+  aud?: string;
   /** The time the token was issued, in milliseconds, compared with the last logout of the user */
   iatMs?: number;
 };

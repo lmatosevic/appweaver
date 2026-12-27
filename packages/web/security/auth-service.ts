@@ -49,7 +49,11 @@ import {
   setRequestScope,
   CacheService
 } from '@appweaver/core';
-import { checkScopeAccess, verifyCodeChallenge } from './access-util';
+import {
+  checkAudience,
+  checkScopeAccess,
+  verifyCodeChallenge
+} from './access-util';
 import {
   effectiveTwoFactorMethods,
   twoFactorStatus
@@ -420,7 +424,11 @@ export class AuthService {
       throw new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized access');
     }
 
-    if (jwtPayload && !checkScopeAccess(url, jwtPayload.scope)) {
+    if (
+      jwtPayload &&
+      (!checkScopeAccess(url, jwtPayload.scope) ||
+        !checkAudience(url, jwtPayload.aud))
+    ) {
       throw new AuthError(
         ErrorCode.AuthScopeForbidden,
         'JWT token is not authorized to access requested URL'
@@ -667,6 +675,8 @@ export class AuthService {
    *                              Contains user identification and authentication details.
    * @param {AuthScope} [scope=AuthScope.Auth] - The scope for which the tokens are generated.
    * @param {AuthSource} [source=AuthSource.Password] - The authentication source used to generate access tokens.
+   * @param {string} [audience] - The URL of the only route the tokens are for, i.e. the MCP endpoint, kept by the
+   * tokens they are refreshed into. Any route without one.
    * @return {Promise<AuthTokens>} A promise that resolves to an object containing the generated authentication tokens:
    *                                - `accessToken` (string): The access token for API access.
    *                                - `refreshToken` (string): The refresh token for acquiring new access tokens.
@@ -678,9 +688,12 @@ export class AuthService {
   public async generateAuthTokens(
     authUser: AuthUser,
     scope: AuthScope = AuthScope.Auth,
-    source: AuthSource = AuthSource.Password
+    source: AuthSource = AuthSource.Password,
+    audience?: string
   ): Promise<AuthTokens> {
-    const { tokens, session } = this.signTokens(authUser, scope, source);
+    const { tokens, session } = this.signTokens(authUser, scope, source, {
+      aud: audience
+    });
 
     const memory = inject(Memory, false);
     if (session && memory) {
@@ -729,7 +742,7 @@ export class AuthService {
       authUser,
       scope,
       payload.source,
-      { sid: payload.sid, tfa: payload.tfa }
+      { sid: payload.sid, tfa: payload.tfa, aud: payload.aud }
     );
     await this.rotateRefreshSession(payload, session?.jti);
 
@@ -813,7 +826,7 @@ export class AuthService {
     authUser: AuthUser,
     scope: AuthScope,
     source: AuthSource,
-    refresh: { sid?: string; tfa?: boolean } = {}
+    refresh: { sid?: string; tfa?: boolean; aud?: string } = {}
   ): { tokens: AuthTokens; session?: { sid: string; jti: string } } {
     const server = injectCreated<HttpServer>('HttpServer')?.instance;
     if (!server) {
@@ -828,7 +841,8 @@ export class AuthService {
       source,
       username: authUser.email,
       sub: authUser.id,
-      iatMs: Date.now()
+      iatMs: Date.now(),
+      ...(refresh.aud ? { aud: refresh.aud } : {})
     };
 
     // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its

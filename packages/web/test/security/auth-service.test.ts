@@ -433,6 +433,18 @@ describe('auth-service', () => {
 
     const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
 
+    test('rejects a token for another route', () => {
+      const payload = {
+        scope: AuthScope.Auth,
+        iat: Math.floor(Date.now() / 1000),
+        aud: 'http://localhost/mcp'
+      } as never;
+
+      expect(() =>
+        service.authorize(user(), '/api/posts', {}, payload)
+      ).toThrow('not authorized to access requested URL');
+    });
+
     test('rejects a token issued before the last logout', () => {
       const logoutAt = new Date();
 
@@ -1399,6 +1411,21 @@ describe('auth-service', () => {
       );
       await expect(service.refreshTokens(user(), second)).rejects.toMatchObject(
         { code: ErrorCode.AuthInvalidToken }
+      );
+    });
+
+    test('keeps the audience of the tokens it refreshes', async () => {
+      await service.generateAuthTokens(
+        user(),
+        AuthScope.Auth,
+        AuthSource.Password,
+        'http://localhost/mcp'
+      );
+
+      await service.refreshTokens(user(), refreshPayload());
+
+      expect(signedTokens.slice(-4).map(({ payload }) => payload.aud)).toEqual(
+        Array(4).fill('http://localhost/mcp')
       );
     });
 
