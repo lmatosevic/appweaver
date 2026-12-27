@@ -1875,6 +1875,410 @@
         "framework": "3.7.1",
         "commit": "6689ab0"
       }
+    },
+    "databases": {
+      "title": "Databases",
+      "description": "The same application and rows on each supported database, with the default settings of its image.",
+      "results": [
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "postgresql",
+          "size": "100k",
+          "scenario": "find",
+          "connections": 16,
+          "requestsPerSecond": 1066.6,
+          "requestsPerSecondRange": [
+            994.1,
+            1784.1
+          ],
+          "latencyMs": {
+            "mean": 14.907,
+            "p50": 14.367,
+            "p90": 18.031,
+            "p99": 33.791,
+            "p99_9": 54.815,
+            "max": 91.199
+          },
+          "megabytesPerSecond": 2.04,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "database": 0.63,
+            "loadGenerator": 0.23
+          },
+          "requestsPerCpuSecond": 1072.8,
+          "peakRssMb": 490,
+          "eventLoopDelayP99Ms": 15.51,
+          "cpuStealPercent": 0.31
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "postgresql",
+          "size": "100k",
+          "scenario": "query",
+          "connections": 16,
+          "requestsPerSecond": 379,
+          "requestsPerSecondRange": [
+            277.9,
+            408.5
+          ],
+          "latencyMs": {
+            "mean": 41.992,
+            "p50": 39.807,
+            "p90": 58.591,
+            "p99": 72.703,
+            "p99_9": 200.703,
+            "max": 201.983
+          },
+          "megabytesPerSecond": 17.01,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "database": 0.42,
+            "loadGenerator": 0.12
+          },
+          "requestsPerCpuSecond": 381.8,
+          "peakRssMb": 506,
+          "eventLoopDelayP99Ms": 29.03,
+          "cpuStealPercent": 0.42
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "postgresql",
+          "size": "100k",
+          "scenario": "create",
+          "connections": 16,
+          "requestsPerSecond": 470.2,
+          "requestsPerSecondRange": [
+            384,
+            536.5
+          ],
+          "latencyMs": {
+            "mean": 33.839,
+            "p50": 32.127,
+            "p90": 46.207,
+            "p99": 62.015,
+            "p99_9": 84.031,
+            "max": 93.823
+          },
+          "megabytesPerSecond": 0.73,
+          "failed": 0,
+          "cpuCores": {
+            "app": 0.99,
+            "database": 0.73,
+            "loadGenerator": 0.13
+          },
+          "requestsPerCpuSecond": 473.2,
+          "peakRssMb": 513,
+          "eventLoopDelayP99Ms": 11.63,
+          "cpuStealPercent": 0.68
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "mysql",
+          "size": "100k",
+          "scenario": "find",
+          "connections": 16,
+          "requestsPerSecond": 764.7,
+          "requestsPerSecondRange": [
+            763.8,
+            1119.7
+          ],
+          "latencyMs": {
+            "mean": 20.795,
+            "p50": 19.855,
+            "p90": 24.143,
+            "p99": 38.399,
+            "p99_9": 41.919,
+            "max": 43.999
+          },
+          "megabytesPerSecond": 1.47,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "database": 0.48,
+            "loadGenerator": 0.18
+          },
+          "requestsPerCpuSecond": 767.6,
+          "peakRssMb": 499,
+          "eventLoopDelayP99Ms": 11.07,
+          "cpuStealPercent": 0.38
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "mysql",
+          "size": "100k",
+          "scenario": "query",
+          "connections": 16,
+          "requestsPerSecond": 267.1,
+          "requestsPerSecondRange": [
+            247.7,
+            337.3
+          ],
+          "latencyMs": {
+            "mean": 59.506,
+            "p50": 57.279,
+            "p90": 75.839,
+            "p99": 97.983,
+            "p99_9": 198.271,
+            "max": 199.167
+          },
+          "megabytesPerSecond": 11.99,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "database": 0.35,
+            "loadGenerator": 0.09
+          },
+          "requestsPerCpuSecond": 268.5,
+          "peakRssMb": 524,
+          "eventLoopDelayP99Ms": 17.28,
+          "cpuStealPercent": 0.22
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "mysql",
+          "size": "100k",
+          "scenario": "create",
+          "connections": 16,
+          "requestsPerSecond": 477.3,
+          "requestsPerSecondRange": [
+            453.5,
+            498.3
+          ],
+          "latencyMs": {
+            "mean": 33.346,
+            "p50": 31.871,
+            "p90": 47.103,
+            "p99": 66.303,
+            "p99_9": 82.623,
+            "max": 99.199
+          },
+          "megabytesPerSecond": 0.74,
+          "failed": 0,
+          "cpuCores": {
+            "app": 0.98,
+            "database": 0.75,
+            "loadGenerator": 0.12
+          },
+          "requestsPerCpuSecond": 487.2,
+          "peakRssMb": 535,
+          "eventLoopDelayP99Ms": 10.15,
+          "cpuStealPercent": 0.46
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "sqlserver",
+          "size": "100k",
+          "scenario": "find",
+          "connections": 16,
+          "requestsPerSecond": 271.6,
+          "requestsPerSecondRange": [
+            241.9,
+            398.8
+          ],
+          "latencyMs": {
+            "mean": 58.626,
+            "p50": 52.767,
+            "p90": 88.703,
+            "p99": 124.415,
+            "p99_9": 240.895,
+            "max": 243.839
+          },
+          "megabytesPerSecond": 0.52,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "database": 0.7,
+            "loadGenerator": 0.09
+          },
+          "requestsPerCpuSecond": 271.9,
+          "peakRssMb": 566,
+          "eventLoopDelayP99Ms": 34.89,
+          "cpuStealPercent": 0.35
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "sqlserver",
+          "size": "100k",
+          "scenario": "query",
+          "connections": 16,
+          "requestsPerSecond": 206,
+          "requestsPerSecondRange": [
+            180.5,
+            224.5
+          ],
+          "latencyMs": {
+            "mean": 77.277,
+            "p50": 73.407,
+            "p90": 98.751,
+            "p99": 191.359,
+            "p99_9": 228.479,
+            "max": 233.215
+          },
+          "megabytesPerSecond": 9.25,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "database": 0.65,
+            "loadGenerator": 0.07
+          },
+          "requestsPerCpuSecond": 206.8,
+          "peakRssMb": 591,
+          "eventLoopDelayP99Ms": 25.13,
+          "cpuStealPercent": 0.32
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "sqlserver",
+          "size": "100k",
+          "scenario": "create",
+          "connections": 16,
+          "requestsPerSecond": 181.1,
+          "requestsPerSecondRange": [
+            158.9,
+            197.9
+          ],
+          "latencyMs": {
+            "mean": 87.272,
+            "p50": 77.439,
+            "p90": 129.343,
+            "p99": 204.159,
+            "p99_9": 219.647,
+            "max": 232.191
+          },
+          "megabytesPerSecond": 0.28,
+          "failed": 0,
+          "cpuCores": {
+            "app": 0.92,
+            "database": 0.97,
+            "loadGenerator": 0.06
+          },
+          "requestsPerCpuSecond": 197.7,
+          "peakRssMb": 601,
+          "eventLoopDelayP99Ms": 27.32,
+          "cpuStealPercent": 0.49
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "sqlite",
+          "size": "100k",
+          "scenario": "find",
+          "connections": 16,
+          "requestsPerSecond": 1131.5,
+          "requestsPerSecondRange": [
+            1069.6,
+            1231.8
+          ],
+          "latencyMs": {
+            "mean": 14.023,
+            "p50": 11.975,
+            "p90": 20.927,
+            "p99": 38.175,
+            "p99_9": 63.839,
+            "max": 114.623
+          },
+          "megabytesPerSecond": 2.17,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "loadGenerator": 0.24
+          },
+          "requestsPerCpuSecond": 1138.2,
+          "peakRssMb": 498,
+          "eventLoopDelayP99Ms": 23.95,
+          "cpuStealPercent": 0.18
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "sqlite",
+          "size": "100k",
+          "scenario": "query",
+          "connections": 16,
+          "requestsPerSecond": 357.1,
+          "requestsPerSecondRange": [
+            319.7,
+            399.5
+          ],
+          "latencyMs": {
+            "mean": 44.56,
+            "p50": 41.887,
+            "p90": 65.343,
+            "p99": 111.039,
+            "p99_9": 264.959,
+            "max": 386.815
+          },
+          "megabytesPerSecond": 16.03,
+          "failed": 0,
+          "cpuCores": {
+            "app": 1,
+            "loadGenerator": 0.12
+          },
+          "requestsPerCpuSecond": 358.7,
+          "peakRssMb": 524,
+          "eventLoopDelayP99Ms": 59.21,
+          "cpuStealPercent": 0.15
+        },
+        {
+          "target": "appweaver",
+          "runtime": "node",
+          "variant": "default",
+          "database": "sqlite",
+          "size": "100k",
+          "scenario": "create",
+          "connections": 16,
+          "requestsPerSecond": 252.5,
+          "requestsPerSecondRange": [
+            236.8,
+            294
+          ],
+          "latencyMs": {
+            "mean": 62.943,
+            "p50": 55.999,
+            "p90": 80.639,
+            "p99": 145.535,
+            "p99_9": 399.359,
+            "max": 573.951
+          },
+          "megabytesPerSecond": 0.39,
+          "failed": 0,
+          "cpuCores": {
+            "app": 0.68,
+            "loadGenerator": 0.09
+          },
+          "requestsPerCpuSecond": 366.3,
+          "peakRssMb": 532,
+          "eventLoopDelayP99Ms": 76.64,
+          "cpuStealPercent": 0.48
+        }
+      ],
+      "measured": {
+        "date": "2026-12-27T14:23:39.831Z",
+        "framework": "3.7.1",
+        "commit": "6689ab0"
+      }
     }
   }
 }
