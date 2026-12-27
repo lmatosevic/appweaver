@@ -1536,6 +1536,25 @@ describe('file-service versions', () => {
       await expect(save('gallery', 'a2', a.name)).rejects.toBeDefined();
     });
 
+    test('handles a file rejected while the parts after it still arrive', async () => {
+      const unhandled = jest.fn();
+      process.on('unhandledRejection', unhandled);
+      async function* slowParts(): AsyncGenerator<any> {
+        yield { ...textFile('gallery', 'img'), mimetype: 'image/png' };
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        yield textFile('gallery', 'a1');
+      }
+
+      try {
+        await expect(
+          service.saveFiles(slowParts(), resource, users)
+        ).rejects.toMatchObject({ code: ErrorCode.FileUploadFailed });
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+    });
+
     test('deletes the new files of a failed upload', async () => {
       await expect(
         service.saveFiles(

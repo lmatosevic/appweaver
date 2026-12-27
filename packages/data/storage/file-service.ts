@@ -476,7 +476,10 @@ export class FileService {
       if (part.type === 'file') {
         const replace = replaces.get(part.fieldname);
         replaces.delete(part.fieldname);
-        saveActions.push(this.saveUpload(part, resource, client, replace));
+        const saveAction = this.saveUpload(part, resource, client, replace);
+        // A file rejected while the parts after it still arrive is settled below, never an unhandled rejection
+        saveAction.catch(() => undefined);
+        saveActions.push(saveAction);
       } else if (part.fieldname.endsWith(FILE_REPLACE_SUFFIX)) {
         const field = part.fieldname.slice(0, -FILE_REPLACE_SUFFIX.length);
         const name = typeof part.value === 'string' ? part.value : '';
