@@ -152,6 +152,7 @@ export class FileService implements IMetricsSource {
     // A query over every file, so far less often than the samples
     return { name: 'files', interval: 60_000 };
   }
+
   /**
    * Whether a versioned file field keeps its versions for a `maxAge`, so the `fileVersionsPrune` maintenance job has
    * something to do.

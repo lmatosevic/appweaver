@@ -7,30 +7,30 @@ first-party module does.
 
 ## First-party modules
 
-| Module                     | Enabled                           | Brings                                                                                                                                                                                                                                                                                        |
-| -------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@appweaver/core`          | Always                            | The contracts and the in-process drivers: `memory`, `node` events, `memory` pub/sub, `local` storage, `memory` queue, `json` mailer, `json` SMS sender, `memory` time series                                                                                                                  |
-| `@appweaver/data`          | Installed                         | The `prisma` database, the resources, `FileService`, the `database` security store, the `database` and `timescale` time series                                                                                                                                                                |
-| `@appweaver/web`           | Installed (requires `data`)       | The Fastify server (`HttpServer`), authentication, account, 2FA (`TwoFactorService`) and OAuth2 services                                                                                                                                                                                      |
-| `@appweaver/redis`         | Installed                         | The `redis` memory, also the store of the cache and the rate limit, and the `redis` pub/sub                                                                                                                                                                                                   |
-| `@appweaver/bullmq`        | Installed (requires `redis`)      | The `bullmq` queue                                                                                                                                                                                                                                                                            |
-| `@appweaver/cron`          | Installed                         | The `cron` scheduler                                                                                                                                                                                                                                                                          |
-| `@appweaver/nodemailer`    | Installed                         | The `smtp` mailer                                                                                                                                                                                                                                                                             |
-| `@appweaver/twilio`        | Installed                         | The `twilio` SMS sender (`SmsSender`) and the `twilio` messaging channel driver (`MessageChannel`) receiving and sending the SMS, WhatsApp and Messenger messages of a Twilio sender, with the official `twilio` SDK                                                                                                 |
-| `@appweaver/realtime`      | Installed (requires `web`)        | The realtime connections (`RealtimeGateway`) over WebSocket and SSE: channels, resource events and actions, see [realtime](./realtime.md)                                                                                                                                                     |
-| `@appweaver/ai`            | Installed                         | `AiService` calling the AI models of the endpoints of the `ai` config, the tools, the built-in `mock` driver, see [ai](./ai.md)                                                                                                                                                               |
-| `@appweaver/openai`        | Installed (requires `ai`)         | The `openai` AI driver (`AiDriver`), for OpenAI and every OpenAI-compatible server (Ollama, OpenRouter, vLLM, ...), with the `openai` SDK                                                                                                                                                     |
-| `@appweaver/mcp`           | Installed (requires `web`)        | The MCP server of the AI agents: the resource actions of the `mcp` route config and `createMcpTool`, see [mcp](./mcp.md)                                                                                                                                                                      |
-| `@appweaver/opentelemetry` | Installed                         | The OpenTelemetry SDK (`TelemetryService`) exporting the traces, metrics and logs over OTLP, see [telemetry](./telemetry.md)                                                                                                                                                                  |
-| `@appweaver/payments`      | Installed (requires `data`)       | `PaymentsService` and `SubscriptionsService`: one-time and recurring payments on the gateways of the `payments` config, several at once, their webhooks, events and emails, the built-in `fake` gateway, see [payments](./payments.md)                                                        |
-| `@appweaver/stripe`        | Installed (requires `payments`)   | The `stripe` payment gateway driver (`PaymentGateway`), with the official `stripe` SDK                                                                                                                                                                                                        |
-| `@appweaver/blockchain`    | Installed                         | `BlockchainService`: balances, transfers, smart contract calls and events, signatures on the networks of the `blockchain` config, the built-in `mock` network; with `data` the tracked transactions and the event listeners, with `web` the wallet sign-in, see [blockchain](./blockchain.md) |
-| `@appweaver/ethereum`      | Installed (requires `blockchain`) | The `ethereum` blockchain driver (`BlockchainDriver`), for Ethereum and every EVM chain, with `viem`                                                                                                                                                                                          |
+| Module                     | Enabled                           | Brings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@appweaver/core`          | Always                            | The contracts and the in-process drivers: `memory`, `node` events, `memory` pub/sub, `local` storage, `memory` queue, `json` mailer, `json` SMS sender, `memory` time series                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `@appweaver/data`          | Installed                         | The `prisma` database, the resources, `FileService`, the `database` security store, the `database` and `timescale` time series                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@appweaver/web`           | Installed (requires `data`)       | The Fastify server (`HttpServer`), authentication, account, 2FA (`TwoFactorService`) and OAuth2 services                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@appweaver/redis`         | Installed                         | The `redis` memory, also the store of the cache and the rate limit, and the `redis` pub/sub                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@appweaver/bullmq`        | Installed (requires `redis`)      | The `bullmq` queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `@appweaver/cron`          | Installed                         | The `cron` scheduler                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `@appweaver/nodemailer`    | Installed                         | The `smtp` mailer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@appweaver/twilio`        | Installed                         | The `twilio` SMS sender (`SmsSender`) and the `twilio` messaging channel driver (`MessageChannel`) receiving and sending the SMS, WhatsApp and Messenger messages of a Twilio sender, with the official `twilio` SDK                                                                                                                                                                                                                                                                                                                                                         |
+| `@appweaver/realtime`      | Installed (requires `web`)        | The realtime connections (`RealtimeGateway`) over WebSocket and SSE: channels, resource events and actions, see [realtime](./realtime.md)                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@appweaver/ai`            | Installed                         | `AiService` calling the AI models of the endpoints of the `ai` config, the tools, the built-in `mock` driver, see [ai](./ai.md)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `@appweaver/openai`        | Installed (requires `ai`)         | The `openai` AI driver (`AiDriver`), for OpenAI and every OpenAI-compatible server (Ollama, OpenRouter, vLLM, ...), with the `openai` SDK                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@appweaver/mcp`           | Installed (requires `web`)        | The MCP server of the AI agents: the resource actions of the `mcp` route config and `createMcpTool`, see [mcp](./mcp.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@appweaver/opentelemetry` | Installed                         | The OpenTelemetry SDK (`TelemetryService`) exporting the traces, metrics and logs over OTLP, see [telemetry](./telemetry.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `@appweaver/payments`      | Installed (requires `data`)       | `PaymentsService` and `SubscriptionsService`: one-time and recurring payments on the gateways of the `payments` config, several at once, their webhooks, events and emails, the built-in `fake` gateway, see [payments](./payments.md)                                                                                                                                                                                                                                                                                                                                       |
+| `@appweaver/stripe`        | Installed (requires `payments`)   | The `stripe` payment gateway driver (`PaymentGateway`), with the official `stripe` SDK                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@appweaver/blockchain`    | Installed                         | `BlockchainService`: balances, transfers, smart contract calls and events, signatures on the networks of the `blockchain` config, the built-in `mock` network; with `data` the tracked transactions and the event listeners, with `web` the wallet sign-in, see [blockchain](./blockchain.md)                                                                                                                                                                                                                                                                                |
+| `@appweaver/ethereum`      | Installed (requires `blockchain`) | The `ethereum` blockchain driver (`BlockchainDriver`), for Ethereum and every EVM chain, with `viem`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `@appweaver/messaging`     | Installed                         | `MessagingService` and `onMessage`: the received emails and messages of the channels of the `messaging` config, read on demand, `send`, `sendBulk` and `sendAndWait` sending on any channel through the queue (messengers, and emails and text messages by the built-in `email` and `sms` channels), the built-in `memory` channel; with `data` the stored inbox handing the new messages to the listeners by the queue or directly and the stored sent messages of the channels with `storeSent`, with `web` the webhooks of the providers, see [messaging](./messaging.md) |
-| `@appweaver/imap`          | Installed (requires `messaging`)  | The `imap` messaging channel driver (`MessageChannel`): a mailbox of an email account, with `imapflow` and IDLE                                                                                                                                                                               |
-| `@appweaver/handlebars`    | Installed                         | The `handlebars` template engine                                                                                                                                                                                                                                                              |
-| `@appweaver/sharp`         | Installed                         | The `sharp` image processor                                                                                                                                                                                                                                                                   |
-| `@appweaver/ffmpeg`        | Installed                         | The `ffmpeg` audio and video processors (`AudioProcessor`, `VideoProcessor`), running the `ffmpeg` and `ffprobe` binaries of the machine, see [storage](./storage.md#audio-processing)                                                                                                        |
+| `@appweaver/imap`          | Installed (requires `messaging`)  | The `imap` messaging channel driver (`MessageChannel`): a mailbox of an email account, with `imapflow` and IDLE                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `@appweaver/handlebars`    | Installed                         | The `handlebars` template engine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@appweaver/sharp`         | Installed                         | The `sharp` image processor                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@appweaver/ffmpeg`        | Installed                         | The `ffmpeg` audio and video processors (`AudioProcessor`, `VideoProcessor`), running the `ffmpeg` and `ffprobe` binaries of the machine, see [storage](./storage.md#audio-processing)                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Every first-party module but core is a package of its own, enabled like any [package module](#package-modules): by
 being a dependency of the application's `package.json`. A driver package carries the library it wraps as a dependency,
@@ -107,26 +107,26 @@ import { defineModule } from '@appweaver/common';
 export default defineModule({ name: 'appweaver-newsletter' /* ... */ });
 ```
 
-| Field       | Type                                     | Purpose                                                                                                                                              |
-| ----------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`      | `string`                                 | The name, the package name for a package module                                                                                                      |
-| `framework` | `string`                                 | The supported Appweaver version range, i.e. `^2.0.0`, checked at startup                                                                             |
-| `requires`  | `string[]`                               | The modules that must be enabled with it (`@appweaver/bullmq` requires `@appweaver/redis`)                                                           |
-| `config`    | `object[]`                               | Its config sections, defined with `defineConfig`, validated at start and listed in `appweaver.schema.json` (a driver's validated only when selected) |
-| `configDefaults` | `object`                            | Defaults of config keys of any section, shaped like the `config` of `appweaver.json` (see below)                                                    |
-| `loggers`   | `string[]`                               | The names of the loggers it creates with `createLogger`, suggested as the keys of `log.levels` in `appweaver.schema.json`                            |
-| `contracts` | `{ contract, provider: () => string }[]` | The contracts it declares, with the function reading the provider key, i.e. `() => searchConfig.PROVIDER`                                            |
-| `providers` | `{ contract, name, load, auto? }[]`      | Its contract implementations. `load` imports the class lazily (`() => import('./gcs-storage')`), `auto` is `true`, `'fallback'` or `false`           |
-| `services`  | `{ load, requires? }[]`                  | Classes defined at startup by their class name, with their lifecycle hooks and health checks; `requires` lists the contracts that must be provided   |
-| `setup`     | `(context) => unknown`                   | Run after the providers and services of every module, before the `main` parts and the application files (see below)                                  |
-| `resources` | `() => import(...)`                      | A file exporting its models, resource services and policies, loaded by the `setup` of `@appweaver/data`, and by `weaver generate`                    |
-| `main`      | `() => import(...)`                      | Code run at startup: scheduled jobs, queue workers, event listeners                                                                                  |
-| `web`       | `() => import(...)`                      | Its resource routes, custom routes (`registerRoute`) and plugins (`registerPlugin`), loaded by the `setup` of `@appweaver/web`                       |
-| `seeders`   | `string`                                 | The absolute path of its seeders directory, run by `weaver seed` before the seeders of the application                                               |
-| `sql`       | `string`                                 | The absolute path of its SQL migrations directory, applied by `weaver migrate` ([database.md](./database.md#sql-migrations))                         |
-| `tasks`     | `string`                                 | The absolute path of its tasks directory (`createTask` files), listed and run by `weaver run`, overridden by a task of the application               |
-| `locales`   | `string`                                 | The absolute path of its translations, overridden by the ones of the application                                                                     |
-| `templates` | `string`                                 | The absolute path of its templates, overridden by the ones of the application                                                                        |
+| Field            | Type                                     | Purpose                                                                                                                                              |
+| ---------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`           | `string`                                 | The name, the package name for a package module                                                                                                      |
+| `framework`      | `string`                                 | The supported Appweaver version range, i.e. `^2.0.0`, checked at startup                                                                             |
+| `requires`       | `string[]`                               | The modules that must be enabled with it (`@appweaver/bullmq` requires `@appweaver/redis`)                                                           |
+| `config`         | `object[]`                               | Its config sections, defined with `defineConfig`, validated at start and listed in `appweaver.schema.json` (a driver's validated only when selected) |
+| `configDefaults` | `object`                                 | Defaults of config keys of any section, shaped like the `config` of `appweaver.json` (see below)                                                     |
+| `loggers`        | `string[]`                               | The names of the loggers it creates with `createLogger`, suggested as the keys of `log.levels` in `appweaver.schema.json`                            |
+| `contracts`      | `{ contract, provider: () => string }[]` | The contracts it declares, with the function reading the provider key, i.e. `() => searchConfig.PROVIDER`                                            |
+| `providers`      | `{ contract, name, load, auto? }[]`      | Its contract implementations. `load` imports the class lazily (`() => import('./gcs-storage')`), `auto` is `true`, `'fallback'` or `false`           |
+| `services`       | `{ load, requires? }[]`                  | Classes defined at startup by their class name, with their lifecycle hooks and health checks; `requires` lists the contracts that must be provided   |
+| `setup`          | `(context) => unknown`                   | Run after the providers and services of every module, before the `main` parts and the application files (see below)                                  |
+| `resources`      | `() => import(...)`                      | A file exporting its models, resource services and policies, loaded by the `setup` of `@appweaver/data`, and by `weaver generate`                    |
+| `main`           | `() => import(...)`                      | Code run at startup: scheduled jobs, queue workers, event listeners                                                                                  |
+| `web`            | `() => import(...)`                      | Its resource routes, custom routes (`registerRoute`) and plugins (`registerPlugin`), loaded by the `setup` of `@appweaver/web`                       |
+| `seeders`        | `string`                                 | The absolute path of its seeders directory, run by `weaver seed` before the seeders of the application                                               |
+| `sql`            | `string`                                 | The absolute path of its SQL migrations directory, applied by `weaver migrate` ([database.md](./database.md#sql-migrations))                         |
+| `tasks`          | `string`                                 | The absolute path of its tasks directory (`createTask` files), listed and run by `weaver run`, overridden by a task of the application               |
+| `locales`        | `string`                                 | The absolute path of its translations, overridden by the ones of the application                                                                     |
+| `templates`      | `string`                                 | The absolute path of its templates, overridden by the ones of the application                                                                        |
 
 Every part is imported lazily and only when used: a driver only when it is selected, `web` only with a server. Keep
 the routes in `web`, not in `resources`, so the module also works without a server.
@@ -368,26 +368,60 @@ check of `GET /health/check`, up or down. The **system metrics** are the numbers
 ```json
 {
   "timestamp": "2026-03-24T16:35:09.521Z",
-  "instance": { "id": "api-7d9f-1", "hostname": "api-7d9f", "pid": 1, "uptime": 3600.5, "nodeVersion": "v24.7.0" },
-  "cpu": { "cores": 4, "process": 0.12, "system": 0.31, "loadAverage": [0.5, 0.4, 0.3] },
-  "memory": {
-    "rss": 104857600, "heapUsed": 52428800, "heapTotal": 62914560, "heapLimit": 4345298944,
-    "external": 2097152, "arrayBuffers": 1048576,
-    "limit": 536870912, "available": 419430400, "systemTotal": 16868569088, "systemFree": 9000000000
+  "instance": {
+    "id": "api-7d9f-1",
+    "hostname": "api-7d9f",
+    "pid": 1,
+    "uptime": 3600.5,
+    "nodeVersion": "v24.7.0"
   },
-  "eventLoop": { "utilization": 0.05, "delay": { "mean": 0.2, "p50": 0.1, "p99": 1.5, "max": 3 } },
-  "disks": [{ "path": "/app", "total": 107374182400, "free": 64424509440, "used": 42949672960 }],
+  "cpu": {
+    "cores": 4,
+    "process": 0.12,
+    "host": 0.31,
+    "loadAverage": [0.5, 0.4, 0.3]
+  },
+  "memory": {
+    "rss": 104857600,
+    "heapUsed": 52428800,
+    "heapTotal": 62914560,
+    "heapLimit": 4345298944,
+    "external": 2097152,
+    "arrayBuffers": 1048576,
+    "limit": 536870912,
+    "available": 419430400,
+    "hostTotal": 16868569088,
+    "hostFree": 9000000000
+  },
+  "eventLoop": {
+    "utilization": 0.05,
+    "delay": { "mean": 0.2, "p50": 0.1, "p99": 1.5, "max": 3 }
+  },
+  "disks": [
+    {
+      "path": "/app",
+      "total": 107374182400,
+      "free": 64424509440,
+      "used": 42949672960
+    }
+  ],
   "sources": {
-    "storage": { "total": 107374182400, "free": 64424509440, "used": 42949672960 },
+    "storage": {
+      "total": 107374182400,
+      "free": 64424509440,
+      "used": 42949672960
+    },
     "files": { "count": 1280, "bytes": 734003200 },
     "realtime": { "connections": 12, "channels": 4, "calls": 0 }
   }
 }
 ```
 
-- The sizes are bytes, the shares (`cpu.process`, `cpu.system`, `eventLoop.utilization`) go from 0 to 1 and the event
+- The sizes are bytes, the shares (`cpu.process`, `cpu.host`, `eventLoop.utilization`) go from 0 to 1 and the event
   loop delays are milliseconds, each measured since the previous sample. `cpu.process` is the share of `cpu.cores`,
   the cores the process may use, so `1` is all of them.
+- `cpu.host`, `memory.hostTotal` and `memory.hostFree` describe the machine, every process and container of it
+  included, where `cpu.process` and the rest of `memory` describe the process.
 - `memory.limit` is the limit of the container (its cgroup) when it has one, the memory of the host otherwise, and
   `memory.available` what the process may still allocate under it.
 - `disks` are the filesystems of `healthCheck.metrics.diskPaths`, read every 10 seconds. `free` is what the process
@@ -404,8 +438,17 @@ unless `healthCheck.metrics.roles` or `healthCheck.metrics.permissions` name oth
 authentication on their own, so a public health check keeps its metrics for the admins:
 
 ```json
-{ "healthCheck": { "auth": false, "metrics": { "enabled": true, "roles": ["Admin"] } } }
+{
+  "healthCheck": {
+    "auth": false,
+    "metrics": { "enabled": true, "roles": ["Admin"] }
+  }
+}
 ```
+
+Without roles or permissions every signed-in user reads them, like the health check. They name the host, the paths of
+the disks and the runtime version, so an application whose users register themselves sets
+`healthCheck.metrics.roles`.
 
 ### Metrics sources
 
@@ -415,21 +458,21 @@ every minute) and `realtime` (the connections, the subscribed channels and the s
 service of the application or of a module adds its own:
 
 ```ts
-// src/billing/invoice-metrics.ts (an application file exporting the class defines it)
+// src/features/billing/invoice-metrics.ts
 import {
   IMetricsSource,
   METRICS_SOURCE,
   MetricsSourceConfig,
   MetricsValues
 } from '@appweaver/common';
-import { injectService } from '@appweaver/core';
+import { define, injectService } from '@appweaver/core';
 
 export class InvoiceMetrics implements IMetricsSource {
   static [METRICS_SOURCE] = true;
 
   async collectMetrics(): Promise<MetricsValues> {
     const invoices = injectService('Invoice');
-    return { open: await invoices.count({ where: { status: 'open' } }) };
+    return { open: await invoices.count({ status: 'open' }) };
   }
 
   // Optional: the name of the section (default: the class name, uncapitalized) and the milliseconds between two
@@ -438,9 +481,12 @@ export class InvoiceMetrics implements IMetricsSource {
     return { name: 'invoices', interval: 30_000 };
   }
 }
+
+define(InvoiceMetrics);
 ```
 
-- The values are flat: numbers, or the strings, booleans and nulls describing them.
+- The values are flat: numbers, or the strings, booleans and nulls describing them. Anything else (an object, an
+  array, a date) is left out of the section, and a number that is none (`NaN`) is reported as `null`.
 - A source answering with a promise is collected in the background and its last values are kept until its `interval`
   passed, so a slow source never delays a sample. One answering at once (a counter kept in memory) is read with the
   sample itself. A source that throws is left out of the samples, with one warning of the `health` logger until
@@ -624,7 +670,7 @@ A driver of an external service runs the suite on an in-memory stand-in of its c
 | `testSmsContract`              | `SmsSender`        | Sending a text message with and without a sender, the name of its health check, the health check                                                                                                                                                                                                                                                                                                                                                                                               |
 | `testPaymentGatewayContract`   | `PaymentGateway`   | The capabilities (an undeclared one throws `PAYMENT_CAPABILITY_UNSUPPORTED`), a customer, a payment the client confirms and its idempotency key, cancelling, an unknown payment, a hosted checkout, a setup, the prices and the portal, a rejected webhook signature, the health check; with the `savedMethod`, `priceId` and `signedWebhook` options also a charge, a refund, a capture, the saved methods, a subscription and a verified webhook                                             |
 | `testBlockchainDriverContract` | `BlockchainDriver` | Addresses, generated keys and the accounts of their private key and mnemonic, message signatures, sign-in messages, typed data, the calls of a capability the driver does not declare (`BLOCKCHAIN_CAPABILITY_UNSUPPORTED`), all without a node; the account of an outside signer with the `signer` hook; signing a transaction before broadcasting it, a broadcast repeated, and the state of a sent transaction with the `funded` hook (an account that can pay on a node the test controls) |
-| `testMessageChannelContract`   | `MessageChannel`   | The capabilities and the calls of a capability the driver does not declare (`MESSAGING_CAPABILITY_UNSUPPORTED`), the health check, without a provider; with its `deliver` hook, the messages pulled from a cursor in pages, read newest first and watched; with its `outbound` message, a sent message and the answer of its provider                                                                                                                                                                                                                                      |
+| `testMessageChannelContract`   | `MessageChannel`   | The capabilities and the calls of a capability the driver does not declare (`MESSAGING_CAPABILITY_UNSUPPORTED`), the health check, without a provider; with its `deliver` hook, the messages pulled from a cursor in pages, read newest first and watched; with its `outbound` message, a sent message and the answer of its provider                                                                                                                                                          |
 | `testTimeSeriesContract`       | `TimeSeries`       | Writing and merging points, selecting fields and ranges, ordering and limiting, every aggregate by bucket and over the range, deleting a range (a store with `supportsDelete`), the health check                                                                                                                                                                                                                                                                                               |
 
 The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest

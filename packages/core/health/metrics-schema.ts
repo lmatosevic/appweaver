@@ -46,7 +46,7 @@ export const SystemMetricsSchema = Type.Object({
     process: Ratio(
       'The share of those cores the process used since the previous sample'
     ),
-    system: Ratio(
+    host: Ratio(
       'The share of the cores of the host in use since the previous sample'
     ),
     loadAverage: Type.Array(Type.Number(), {
@@ -66,8 +66,8 @@ export const SystemMetricsSchema = Type.Object({
       'The memory the process may use: the limit of its container, or the memory of the host'
     ),
     available: Bytes('The memory the process may still allocate'),
-    systemTotal: Bytes('The memory of the host'),
-    systemFree: Bytes('The free memory of the host')
+    hostTotal: Bytes('The memory of the host'),
+    hostFree: Bytes('The free memory of the host')
   }),
   eventLoop: Type.Object({
     utilization: Ratio(

@@ -7,8 +7,11 @@ import {
 } from '@appweaver/common';
 import { RuntimeProbe, RuntimeReading } from './runtime-probe';
 
-/** The milliseconds a reading is kept for, so the instruments of one collection report the same one. */
-const READING_TTL = 1000;
+/**
+ * The milliseconds a reading is kept for, so the instruments of one collection report the same one. Well under the
+ * shortest export interval, so every collection takes a reading of its own.
+ */
+const READING_TTL = 100;
 
 let probe: RuntimeProbe | undefined;
 let reading: RuntimeReading | undefined;

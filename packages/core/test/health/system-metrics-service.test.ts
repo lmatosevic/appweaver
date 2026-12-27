@@ -358,6 +358,74 @@ describe('system-metrics-service', () => {
       ]);
     });
 
+    test('keeps only the values a sample may hold', async () => {
+      define(
+        metricsSource(
+          'Sockets',
+          () =>
+            ({
+              open: 3,
+              driver: 'ws',
+              secure: true,
+              last: null,
+              ratio: NaN,
+              rate: Infinity,
+              nested: { a: 1 },
+              list: [1, 2],
+              at: new Date(),
+              missing: undefined
+            }) as unknown as MetricsValues,
+          { name: 'sockets' }
+        ),
+        'Sockets'
+      );
+      define(
+        metricsSource(
+          'Jobs',
+          async () => ({ waiting: 2, by: { queue: 1 } }) as never,
+          { name: 'jobs' }
+        ),
+        'Jobs'
+      );
+
+      const metrics = await service.snapshot();
+
+      expect(metrics.sources).toEqual({
+        sockets: {
+          open: 3,
+          driver: 'ws',
+          secure: true,
+          last: null,
+          ratio: null,
+          rate: null
+        },
+        jobs: { waiting: 2 }
+      });
+      expect(Value.Check(SystemMetricsSchema, metrics)).toBe(true);
+    });
+
+    test('leaves a source answering no object out', async () => {
+      const warn = jest.spyOn(logger, 'warn').mockImplementation();
+      define(
+        metricsSource('Sockets', () => [1, 2] as never, { name: 'sockets' }),
+        'Sockets'
+      );
+      define(
+        metricsSource('Jobs', async () => null as never, { name: 'jobs' }),
+        'Jobs'
+      );
+
+      expect((await service.snapshot()).sources).toEqual({});
+      expect(warn).toHaveBeenCalledWith(
+        {
+          source: 'sockets',
+          message: 'The metrics of a source are an object of values'
+        },
+        'System metrics collection failed'
+      );
+      expect(warn).toHaveBeenCalledTimes(2);
+    });
+
     test('leaves a source throwing at once out, and takes it back', async () => {
       configOverrides.HEALTH_CHECK_METRICS_ENABLED = true;
       jest.useFakeTimers({ doNotFake: ['performance'] });

@@ -16,7 +16,7 @@ const sample = {
     uptime: 12.5,
     nodeVersion: 'v24.7.0'
   },
-  cpu: { cores: 4, process: 0.12, system: 0.3, loadAverage: [0.5, 0.4, 0.3] },
+  cpu: { cores: 4, process: 0.12, host: 0.3, loadAverage: [0.5, 0.4, 0.3] },
   memory: {
     rss: 100,
     heapUsed: 50,
@@ -26,8 +26,8 @@ const sample = {
     arrayBuffers: 1,
     limit: 8_000_000_000,
     available: 6_000_000_000,
-    systemTotal: 16_000_000_000,
-    systemFree: 9_000_000_000
+    hostTotal: 16_000_000_000,
+    hostFree: 9_000_000_000
   },
   eventLoop: {
     utilization: 0.05,

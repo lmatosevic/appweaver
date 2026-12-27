@@ -6,6 +6,7 @@ import {
   errorMessage,
   IMetricsSource,
   isMetricsSource,
+  isPlainObject,
   LIFECYCLE,
   MetricsValues,
   OnReady,
@@ -24,6 +25,9 @@ const logger = createLogger('health');
 
 /** The milliseconds between two readings of the disks. */
 const DISK_INTERVAL = 10_000;
+
+/** The size the V8 heap may grow to, set when the process starts. Read once: Bun takes over a millisecond for it. */
+const HEAP_LIMIT = v8.getHeapStatistics().heap_size_limit;
 
 export type MetricsSourceInstance = {
   name: string;
@@ -167,7 +171,12 @@ export class SystemMetricsService implements OnReady, OnShutdown {
         this._sources.set(name, state);
       }
       pending.push(
-        this.refresh(state, interval, name, () => value.collectMetrics())
+        this.refresh(state, interval, name, () => {
+          const values = value.collectMetrics();
+          return values instanceof Promise
+            ? values.then(flatValues)
+            : flatValues(values);
+        })
       );
     }
     return pending.filter((promise) => promise !== undefined);
@@ -252,11 +261,11 @@ export class SystemMetricsService implements OnReady, OnShutdown {
     this._probe ??= new RuntimeProbe();
     const reading = this._probe.read();
     const memory = process.memoryUsage();
-    const systemTotal = os.totalmem();
+    const hostTotal = os.totalmem();
     // Zero without a limit, and the memory of the host or more where the container has none
     const constrained = process.constrainedMemory();
     const limit =
-      constrained > 0 && constrained < systemTotal ? constrained : systemTotal;
+      constrained > 0 && constrained < hostTotal ? constrained : hostTotal;
 
     const sources: SystemMetrics['sources'] = {};
     for (const [name, { value }] of this._sources) {
@@ -277,21 +286,21 @@ export class SystemMetricsService implements OnReady, OnShutdown {
       cpu: {
         cores: os.availableParallelism(),
         process: round(reading.cpu.user + reading.cpu.system),
-        system: round(reading.hostCpu),
+        host: round(reading.hostCpu),
         loadAverage: os.loadavg().map((load) => round(load, 2))
       },
       memory: {
         rss: memory.rss,
         heapUsed: memory.heapUsed,
         heapTotal: memory.heapTotal,
-        heapLimit: v8.getHeapStatistics().heap_size_limit,
+        heapLimit: HEAP_LIMIT,
         external: memory.external,
         arrayBuffers: memory.arrayBuffers,
         limit,
         // Bun reports the free memory of the host, whatever the limit
         available: Math.min(process.availableMemory(), limit),
-        systemTotal,
-        systemFree: os.freemem()
+        hostTotal,
+        hostFree: os.freemem()
       },
       eventLoop: {
         utilization: round(reading.eventLoopUtilization),
@@ -306,6 +315,29 @@ export class SystemMetricsService implements OnReady, OnShutdown {
       sources
     };
   }
+}
+
+/**
+ * Keeps the values a sample may hold, so a source answering anything else never fails the samples: the numbers
+ * (a number that is none as null), strings, booleans and nulls.
+ */
+function flatValues(values: MetricsValues): MetricsValues {
+  if (!isPlainObject(values)) {
+    throw new TypeError('The metrics of a source are an object of values');
+  }
+  const flat: MetricsValues = {};
+  for (const [name, value] of Object.entries(values)) {
+    if (typeof value === 'number') {
+      flat[name] = Number.isFinite(value) ? value : null;
+    } else if (
+      value === null ||
+      typeof value === 'string' ||
+      typeof value === 'boolean'
+    ) {
+      flat[name] = value;
+    }
+  }
+  return flat;
 }
 
 function round(value: number, digits = 4): number {
