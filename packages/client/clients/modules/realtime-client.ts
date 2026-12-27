@@ -244,6 +244,13 @@ type Pending = {
 /** A message as sent on the socket, which takes no bytes of a `SharedArrayBuffer`. */
 type RawMessage = string | Uint8Array<ArrayBuffer>;
 
+/** An attempt to open the connection, settled by its connection or by whoever gives it up. */
+type Attempt = {
+  promise: Promise<void>;
+  resolve: (next?: Promise<void>) => void;
+  reject: (error: unknown) => void;
+};
+
 type Transport = {
   close(): void;
   send?(message: unknown): void;
@@ -255,6 +262,9 @@ const REAUTHENTICATE = 4401;
 
 /** The close code of a server restarting, i.e. on a rolling update: the client reconnects at once to another one. */
 const SERVICE_RESTART = 1012;
+
+/** The errors of the connections the client itself gave up, which nothing reports or retries. */
+const ABANDONED = new WeakSet<object>();
 
 /**
  * The realtime connection of a client, over a WebSocket or a stream of Server-Sent Events. It connects on the first
@@ -285,7 +295,7 @@ export class RealtimeClient<
   /** @internal */
   private _transport?: Transport;
   /** @internal */
-  private _connecting?: Promise<void>;
+  private _attempt?: Attempt;
   /** @internal */
   private _state: RealtimeState = 'idle';
   /** @internal */
@@ -566,15 +576,18 @@ export class RealtimeClient<
     );
     this._calls.set(id, call);
     this.connect()
-      .then(() =>
-        this._transport?.send?.({
-          type: 'action',
-          id,
-          action,
-          payload,
-          ...this.trace()
-        })
-      )
+      .then(() => {
+        // Failed by a reconnection meanwhile
+        if (this._calls.has(id)) {
+          this._transport?.send?.({
+            type: 'action',
+            id,
+            action,
+            payload,
+            ...this.trace()
+          });
+        }
+      })
       .catch((e: Error) => {
         this._calls.delete(id);
         call.fail(e);
@@ -594,10 +607,23 @@ export class RealtimeClient<
     if (this._state === 'open') {
       return Promise.resolve();
     }
-    this._connecting ??= this.open().finally(() => {
-      this._connecting = undefined;
-    });
-    return this._connecting;
+    if (this._attempt) {
+      return this._attempt.promise;
+    }
+    const attempt = createAttempt();
+    this._attempt = attempt;
+    const settle = (error?: unknown) => {
+      if (this._attempt === attempt) {
+        this._attempt = undefined;
+      }
+      if (error) {
+        attempt.reject(error);
+      } else {
+        attempt.resolve();
+      }
+    };
+    this.open(attempt).then(() => settle(), settle);
+    return attempt.promise;
   }
 
   /**
@@ -608,22 +634,16 @@ export class RealtimeClient<
    * @return {Promise<void>} Resolves once the new connection is open.
    */
   public reconnect(): Promise<void> {
-    this.disconnect();
+    const attempt = this.close();
     this._attempts = 0;
-    return this.connect();
+    const next = this.connect();
+    attempt?.resolve(next);
+    return next;
   }
 
   /** Closes the connection without reconnecting, keeping the subscriptions for the next {@link connect}. */
   public disconnect(): void {
-    clearTimeout(this._reconnectTimer);
-    this._reconnectTimer = undefined;
-    const transport = this._transport;
-    this._transport = undefined;
-    this._connectionId = undefined;
-    transport?.close();
-    this.rejectPending(requestFailed('Realtime connection closed'));
-    this.failCalls(requestFailed('Realtime connection closed'));
-    this.setState('idle');
+    this.close()?.reject(abandoned());
   }
 
   /**
@@ -687,12 +707,41 @@ export class RealtimeClient<
     }
   }
 
+  /**
+   * Closes the connection, returning the attempt to open it that was still running, for its callers to be told.
+   *
+   * @internal
+   */
+  private close(): Attempt | undefined {
+    clearTimeout(this._reconnectTimer);
+    this._reconnectTimer = undefined;
+    const attempt = this.dropTransport();
+    this.rejectPending(requestFailed('Realtime connection closed'));
+    this.failCalls(requestFailed('Realtime connection closed'));
+    this.setState('idle');
+    return attempt;
+  }
+
   /** @internal */
-  private async open(): Promise<void> {
+  private dropTransport(): Attempt | undefined {
+    const attempt = this._attempt;
+    const transport = this._transport;
+    this._attempt = undefined;
+    this._transport = undefined;
+    this._connectionId = undefined;
+    transport?.close();
+    return attempt;
+  }
+
+  /** @internal */
+  private async open(attempt: Attempt): Promise<void> {
     this.setState(this._attempts > 0 ? 'reconnecting' : 'connecting');
 
     const ticket =
       this._options.anonymous === true ? undefined : await this.ticket();
+    if (this._attempt !== attempt) {
+      return;
+    }
     this._authenticated = ticket !== undefined;
     const query = new URLSearchParams();
     if (ticket) {
@@ -751,6 +800,9 @@ export class RealtimeClient<
       let welcomed = false;
 
       socket.addEventListener('message', (event) => {
+        if (this._transport !== transport) {
+          return;
+        }
         const message = parse(String(event.data));
         if (message?.type === 'welcome') {
           welcomed = true;
@@ -767,13 +819,12 @@ export class RealtimeClient<
       });
 
       socket.addEventListener('close', (event) => {
-        if (this._transport !== transport) {
-          return;
-        }
         if (!welcomed) {
           reject(requestFailed('Realtime connection refused'));
         }
-        this.lost(event.code);
+        if (this._transport === transport) {
+          this.lost(event.code);
+        }
       });
     });
   }
@@ -816,6 +867,9 @@ export class RealtimeClient<
           await readEvents(
             body,
             (message) => {
+              if (this._transport !== transport) {
+                return;
+              }
               if (message.type === 'welcome') {
                 welcomed = true;
                 this.opened(message.connectionId);
@@ -835,10 +889,10 @@ export class RealtimeClient<
           // Aborted, or the connection is lost
         }
 
+        if (!welcomed) {
+          reject(requestFailed('Realtime connection refused'));
+        }
         if (this._transport === transport) {
-          if (!welcomed) {
-            reject(requestFailed('Realtime connection refused'));
-          }
           this.lost(closeCode);
         }
       };
@@ -974,15 +1028,19 @@ export class RealtimeClient<
     // The subscriptions added at once share one stream
     queueMicrotask(() => {
       this._restartScheduled = false;
-      const transport = this._transport;
-      this._transport = undefined;
-      transport?.close();
+      const attempt = this.dropTransport();
       if (this._entries.size === 0) {
+        clearTimeout(this._reconnectTimer);
+        this._reconnectTimer = undefined;
         this.setState('idle');
+        attempt?.reject(abandoned());
         return;
       }
       this._state = 'idle';
-      this.connect().catch((e) => this.recover(e, this._entries.keys()));
+      const next = this.connect();
+      // Whoever waits for the stream just closed waits for the one replacing it
+      attempt?.resolve(next);
+      next.catch((e) => this.recover(e, this._entries.keys()));
     });
   }
 
@@ -1156,6 +1214,9 @@ export class RealtimeClient<
    * @internal
    */
   private recover(error: unknown, ids: Iterable<string>): void {
+    if (ABANDONED.has(error as object)) {
+      return;
+    }
     if (isRefusal(error)) {
       for (const id of [...ids]) {
         this.fail(id, error);
@@ -1634,6 +1695,20 @@ function isRefusal(error: unknown): boolean {
     error.status < 500 &&
     ![401, 408, 429].includes(error.status)
   );
+}
+
+function createAttempt(): Attempt {
+  let settle!: Omit<Attempt, 'promise'>;
+  const promise = new Promise<void>((resolve, reject) => {
+    settle = { resolve, reject };
+  });
+  return { promise, ...settle };
+}
+
+function abandoned(): ClientError {
+  const error = requestFailed('Realtime connection closed');
+  ABANDONED.add(error);
+  return error;
 }
 
 function requestFailed(message: string): ClientError {
