@@ -2,7 +2,8 @@ import {
   HealthCheckConfig,
   HealthCheckResult,
   IHealthCheck,
-  OnDestroy
+  OnDestroy,
+  OnShutdown
 } from '../interfaces';
 import { HEALTH_CHECK, LIFECYCLE } from '../constants';
 
@@ -43,11 +44,14 @@ export type QueueWorkerOptions = {
   providerOptions?: Record<string, unknown>;
 };
 
-export abstract class Queue implements IHealthCheck, OnDestroy {
+export abstract class Queue implements IHealthCheck, OnDestroy, OnShutdown {
   static [LIFECYCLE] = true;
   static [HEALTH_CHECK] = true;
 
   abstract onDestroy(): Promise<void>;
+
+  /** Finishes the running jobs, while the services are not destroyed yet. Overridden by the queues running workers. */
+  public async onShutdown(): Promise<void> {}
 
   /**
    * Returns the processor for the named queue.

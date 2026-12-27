@@ -1,4 +1,4 @@
-import { LIFECYCLE } from '@appweaver/common';
+import { configOverrides, LIFECYCLE } from '@appweaver/common';
 import { LifecycleManager } from '../../app/lifecycle-manager';
 import { context } from '../../context/context';
 import { define, inject } from '../../context/dependency-injection';
@@ -105,6 +105,103 @@ describe('lifecycle-manager', () => {
         'Audit.onDestroy, queue closed: false',
         'Queue.onDestroy'
       ]);
+    });
+
+    test('finishes the jobs of the drivers before any service or driver is destroyed', async () => {
+      class Queue {
+        static [LIFECYCLE] = true;
+
+        public async onShutdown() {
+          await new Promise((resolve) => setImmediate(resolve));
+          calls.push(`Queue.onShutdown, storage closed: ${storage.closed}`);
+        }
+      }
+      class Service {
+        static [LIFECYCLE] = true;
+
+        public async onShutdown() {
+          calls.push('Service.onShutdown');
+        }
+
+        public onDestroy() {
+          calls.push('Service.onDestroy');
+        }
+      }
+      class Storage {
+        static [LIFECYCLE] = true;
+
+        public closed = false;
+
+        public onDestroy() {
+          this.closed = true;
+          calls.push('Storage.onDestroy');
+        }
+      }
+      define(Queue, 'Queue');
+      define(Storage, 'Storage');
+      define(Service);
+      context.modules.providers.set('Queue', 'memory');
+      context.modules.providers.set('Storage', 'filesystem');
+      const manager = new Manager();
+      inject(Queue);
+      inject(Service);
+      const storage = inject(Storage);
+
+      await manager.init();
+      calls.length = 0;
+      await manager.destroy();
+
+      expect(calls).toEqual([
+        'Service.onShutdown',
+        'Queue.onShutdown, storage closed: false',
+        'Database.onDestroy',
+        'Service.onDestroy',
+        'Storage.onDestroy'
+      ]);
+    });
+
+    describe('with a hook that never ends', () => {
+      class Hung {
+        static [LIFECYCLE] = true;
+
+        public onShutdown() {
+          return new Promise<void>(() => undefined);
+        }
+      }
+
+      afterEach(() => {
+        delete configOverrides.APP_SHUTDOWN_TIMEOUT;
+      });
+
+      test('leaves it behind after the shutdown timeout and destroys the others', async () => {
+        configOverrides.APP_SHUTDOWN_TIMEOUT = '50ms';
+        define(Hung);
+        const manager = new Manager();
+        inject(Hung);
+        await manager.init();
+
+        await expect(manager.destroy()).rejects.toMatchObject({
+          code: 'CONTEXT_SHUTDOWN_TIMEOUT',
+          details: { hook: 'onShutdown of Hung' }
+        });
+
+        expect(calls).toContain('Database.onDestroy');
+      });
+
+      test('waits for it without a shutdown timeout', async () => {
+        configOverrides.APP_SHUTDOWN_TIMEOUT = 0;
+        define(Hung);
+        const manager = new Manager();
+        inject(Hung);
+        await manager.init();
+
+        const stopped = await Promise.race([
+          manager.destroy().then(() => true),
+          new Promise((resolve) => setTimeout(() => resolve(false), 100))
+        ]);
+
+        expect(stopped).toBe(false);
+      });
     });
 
     test('terminates the services once the drivers finished their in-flight work', async () => {

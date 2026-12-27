@@ -72,6 +72,8 @@ export class Application extends LifecycleManager {
    * This method should be called to gracefully shut down the server.
    *
    * @return {Promise<void>} A promise that resolves when the server has been successfully stopped.
+   * @throws The error of the first hook that failed, `CONTEXT_SHUTDOWN_TIMEOUT` for one still running after
+   * `app.shutdownTimeout`.
    */
   public async stop(): Promise<void> {
     if (!this._started) {
@@ -83,7 +85,15 @@ export class Application extends LifecycleManager {
 
     this.removeProcessHandlers();
 
-    await this.destroy();
+    // Without a handler, a rejection nobody awaits would end the process in the middle of the stop
+    const onRejection = (err: unknown) =>
+      logger.error(err, 'Unhandled rejection while stopping application');
+    process.on('unhandledRejection', onRejection);
+    try {
+      await this.destroy();
+    } finally {
+      process.off('unhandledRejection', onRejection);
+    }
 
     logger.info('Application stopped');
   }

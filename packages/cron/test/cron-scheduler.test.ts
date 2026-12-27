@@ -154,6 +154,17 @@ describe('cron-scheduler', () => {
     });
   });
 
+  describe('onShutdown', () => {
+    test('stops every job before the services are destroyed', async () => {
+      const jobId = scheduler.addJob(job());
+      scheduler.startAll();
+
+      await scheduler.onShutdown();
+
+      expect(scheduler.getJob(jobId)!.isActive).toBe(false);
+    });
+  });
+
   describe('stopAll', () => {
     test('stops every running job', async () => {
       const first = scheduler.addJob(job());

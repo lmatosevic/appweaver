@@ -26,6 +26,10 @@ export const appConfig = defineConfig(
     /** Base of the type URIs of the application, i.e. of the error responses (`urn:appweaver:error:resource-not-found`). A
      * URL base, i.e. `https://docs.example.com/types`, is joined with slashes instead. Default: `'urn:appweaver'`. */
     TYPE_BASE: Type.String({ default: 'urn:appweaver' }),
+    /** How long the application may take to stop, milliseconds or a duration string, `0` for no limit. What still runs
+     * then (a request, a job, a hook) is left behind, and the process exits with a failure. Keep it a few seconds below
+     * the time the platform waits before it kills the process (30 seconds on Kubernetes). Default: `'20s'`. */
+    SHUTDOWN_TIMEOUT: Duration({ default: '20s', minimum: 0 }),
     /** JavaScript runtime. Auto-detected as `bun` if Bun is present, otherwise `node`. */
     RUNTIME: Type.Enum(Runtime, {
       default: 'Bun' in globalThis ? Runtime.Bun : Runtime.Node

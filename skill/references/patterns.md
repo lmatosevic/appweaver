@@ -1170,7 +1170,8 @@ if (isDefined(Mailer)) {
 
 A registered class setting the static `[LIFECYCLE] = true` tag has its hooks of `@appweaver/common` called:
 `onInit()` when the application starts, `onReady()` once every service is initialized, `onShutdown()`
-first on stop, `onDestroy()` then (the services before the drivers), and `onTerminate()` last, after every driver
+first on stop (the services, then the queue and the scheduler finishing their running jobs), `onDestroy()` then (the
+services before the drivers), and `onTerminate()` last, after every driver
 stopped (the telemetry flushing what the drivers recorded while stopping);
 see [dependency-injection.md](./dependency-injection.md#lifecycle-hooks).
 

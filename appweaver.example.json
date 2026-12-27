@@ -6,6 +6,7 @@
       "description": "Appweaver - the backend framework for AI-first development",
       "hostname": "http://localhost:5000",
       "typeBase": "urn:appweaver",
+      "shutdownTimeout": "20s",
       "runtime": "node",
       "buildPath": "./dist",
       "sourcePath": "./src",

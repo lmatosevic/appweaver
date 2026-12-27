@@ -46,6 +46,7 @@ export interface ErrorDetailsMap {
   [ErrorCode.ConfigurationInvalid]: { errors?: string[] };
   [ErrorCode.ContextDefinitionMissing]: { name: string; kind: string };
   [ErrorCode.ContextDefinitionDuplicate]: { name: string };
+  [ErrorCode.ContextShutdownTimeout]: { hook: string };
 
   [ErrorCode.ModuleInvalid]: { path: string };
   [ErrorCode.ModuleMissing]: { name: string; requiredBy: string };

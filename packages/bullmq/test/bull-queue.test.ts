@@ -129,6 +129,29 @@ describe('bull-queue', () => {
     });
   });
 
+  describe('onShutdown', () => {
+    test('waits for the running jobs, the queue still open', async () => {
+      const processor = queue.get('emails');
+      processor.addWorker(async () => true);
+
+      await queue.onShutdown();
+
+      expect(workers()[0].close).toHaveBeenCalledWith(false);
+      expect(queues()[0].close).not.toHaveBeenCalled();
+      await expect(processor.sendJob({ id: 1 })).resolves.toBeDefined();
+    });
+
+    test('drains every queue when one fails', async () => {
+      queue.get('first').addWorker(async () => true);
+      queue.get('second').addWorker(async () => true);
+      workers()[0].close.mockRejectedValue(new Error('broken'));
+
+      await expect(queue.onShutdown()).rejects.toThrow('broken');
+
+      expect(workers()[1].close).toHaveBeenCalled();
+    });
+  });
+
   describe('close', () => {
     test('closes a known queue and quits its connection', async () => {
       queue.get('emails');

@@ -1,5 +1,8 @@
 import {
+  appConfig,
+  ContextError,
   createLogger,
+  ErrorCode,
   isLifecycleDestroy,
   isLifecycleInit,
   isLifecycleReady,
@@ -62,15 +65,18 @@ export abstract class LifecycleManager {
   }
 
   /**
-   * Releases resources and cleans up any initialized services.
-   * This method ensures that all registered services perform their individual cleanup operations.
-   * The services stop serving requests first, so none of the requests in flight reaches a destroyed service.
-   * The services are destroyed before the drivers, so the last writes of a service (i.e. the audit log) reach the
-   * queue or the database before they close. The `onTerminate` hooks run last, once the drivers finished their
-   * in-flight work, so the telemetry recorded while stopping is still exported.
+   * Releases resources and cleans up any initialized services, a group of hooks after the other:
+   *
+   * 1. `onShutdown` of the services, which stop serving requests, so none of the requests in flight reaches a destroyed
+   *    service, then of the drivers: the queue and the scheduler finish their running jobs, which still use everything.
+   * 2. `onDestroy` of the services, then of the drivers, so the last writes of a service (i.e. the audit log) reach the
+   *    queue or the database before they close.
+   * 3. `onTerminate`, once the drivers are closed, so the telemetry recorded while stopping is still exported.
+   *
    * Only the services already created are shut down and destroyed, since the others hold no resources.
    * A hook failing never keeps the other services or the drivers from being destroyed: the destroy fails once every
-   * hook settled.
+   * hook settled. A hook still running after `app.shutdownTimeout` is left behind and fails the destroy too, the groups
+   * after it getting `LAST_HOOKS_TIMEOUT` each.
    * It also sets the initialized state to false.
    *
    * @return A promise that resolves when all cleanup operations are completed.
@@ -79,33 +85,42 @@ export abstract class LifecycleManager {
     // The readiness probes fail while the requests in flight complete
     injectCreated(HealthService)?.setReady(false);
 
-    const shutdownServices = createdServices<OnShutdown>(isLifecycleShutdown);
-
-    const failures = await runHooks('onShutdown', shutdownServices, (service) =>
-      service.onShutdown()
+    const timeout = appConfig.SHUTDOWN_TIMEOUT;
+    const deadline = Date.now() + timeout;
+    const failures: HookFailure[] = [];
+    const run = async <T extends object>(
+      hook: string,
+      services: T[],
+      call: (service: T) => unknown
+    ) => {
+      const left = Math.max(deadline - Date.now(), LAST_HOOKS_TIMEOUT);
+      failures.push(
+        ...(await runHooks(
+          hook,
+          services,
+          call,
+          timeout > 0 ? Math.min(left, timeout) : undefined
+        ))
+      );
+    };
+    const [services, drivers] = groupDrivers(
+      createdServices<OnShutdown>(isLifecycleShutdown)
     );
-    if (this._initialized) {
-      const destroyServices = createdServices<OnDestroy>(isLifecycleDestroy);
-      const drivers = new Set(
-        createdServices<OnDestroy>(isLifecycleDestroy, isDriver)
-      );
+    await run('onShutdown', services, (service) => service.onShutdown());
 
-      failures.push(
-        ...(await runHooks(
-          'onDestroy',
-          destroyServices.filter((service) => !drivers.has(service)),
-          (service) => service.onDestroy()
-        )),
-        ...(await runHooks('onDestroy', [...drivers], (service) =>
-          service.onDestroy()
-        ))
+    if (this._initialized) {
+      await run('onShutdown', drivers, (driver) => driver.onShutdown());
+
+      const destroyed = groupDrivers(
+        createdServices<OnDestroy>(isLifecycleDestroy)
       );
-      failures.push(
-        ...(await runHooks(
-          'onTerminate',
-          createdServices<OnTerminate>(isLifecycleTerminate),
-          (service) => service.onTerminate()
-        ))
+      for (const group of destroyed) {
+        await run('onDestroy', group, (service) => service.onDestroy());
+      }
+      await run(
+        'onTerminate',
+        createdServices<OnTerminate>(isLifecycleTerminate),
+        (service) => service.onTerminate()
       );
       this._initialized = false;
     }
@@ -113,22 +128,28 @@ export abstract class LifecycleManager {
   }
 }
 
+/** The time each group of hooks has at least, once the ones before it took all of `app.shutdownTimeout`. */
+const LAST_HOOKS_TIMEOUT = 2_000;
+
 /** A lifecycle hook of a service that failed. */
 type HookFailure = { service: string; hook: string; error: unknown };
 
 /**
  * Runs a lifecycle hook of every service at once, logging how long the hook of each one took, and waits for all of
- * them, so a failing hook never leaves another one running unawaited.
+ * them, so a failing hook never leaves another one running unawaited. A hook running longer than the timeout, when there
+ * is one, fails and is left behind.
  */
 async function runHooks<T extends object>(
   hook: string,
   services: T[],
-  run: (service: T) => unknown
+  run: (service: T) => unknown,
+  timeout?: number
 ): Promise<HookFailure[]> {
   const results = await Promise.allSettled(
     services.map(async (service) => {
       const start = performance.now();
-      await run(service);
+      const { name } = service.constructor;
+      await within(async () => run(service), timeout, `${hook} of ${name}`);
       logger.debug(
         {
           service: service.constructor.name,
@@ -150,6 +171,37 @@ async function runHooks<T extends object>(
         ]
       : []
   );
+}
+
+/** Waits for a hook, at most for the timeout. */
+async function within(
+  run: () => Promise<unknown>,
+  timeout: number | undefined,
+  hook: string
+): Promise<void> {
+  if (timeout === undefined) {
+    await run();
+    return;
+  }
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new ContextError(
+            ErrorCode.ContextShutdownTimeout,
+            `The ${hook} did not finish in time while the application stopped (app.shutdownTimeout)`,
+            { hook }
+          )
+        ),
+      timeout
+    );
+  });
+  try {
+    await Promise.race([run(), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Throws the error of the first failed hook, after logging the others, which the caller never sees. */
@@ -174,6 +226,15 @@ function createdServices<T>(
     .filter(selects)
     .map((def) => def.value)
     .filter((value) => !isConstructor(value) && matches(value)) as T[];
+}
+
+/** Splits the services from the drivers, the providers of a contract, i.e. the queue or the database. */
+function groupDrivers<T>(services: T[]): [services: T[], drivers: T[]] {
+  const drivers = new Set(createdServices<T>(() => true, isDriver));
+  return [
+    services.filter((service) => !drivers.has(service)),
+    services.filter((service) => drivers.has(service))
+  ];
 }
 
 /** Whether a definition is the provider of a contract, i.e. the queue or the database. */

@@ -36,6 +36,10 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 500,
     title: 'Server unavailable'
   },
+  [ErrorCode.ContextShutdownTimeout]: {
+    status: 500,
+    title: 'Shutdown timed out'
+  },
 
   [ErrorCode.ModuleInvalid]: { status: 500, title: 'Invalid module' },
   [ErrorCode.ModuleMissing]: { status: 500, title: 'Missing module' },
