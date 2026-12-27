@@ -15,7 +15,8 @@ export default shouldCreateModel
       softDelete: !!authModel?.config.softDelete,
       scalars: {
         key: {
-          type: 'string'
+          type: 'string',
+          redact: true
         },
         keyHash: {
           type: 'string',
