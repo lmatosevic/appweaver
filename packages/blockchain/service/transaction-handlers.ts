@@ -14,8 +14,8 @@ const handlers = (globals[HANDLERS] ??=
 
 /**
  * Handles the transactions the application sent once they are final: `confirmed` with the confirmations of their
- * network, `failed` when they reverted, `dropped` when another transaction took their nonce. Delivered at least once, with the
- * transactions stored (`blockchain.transactions.enabled` and the `@appweaver/data` module).
+ * network, `failed` when they reverted, `dropped` when another transaction took their nonce. Delivered at least once,
+ * with the transactions stored (`blockchain.transactions.enabled` and the `@appweaver/data` module).
  *
  * @example
  * onBlockchainTransaction(async ({ type, transaction }) => {

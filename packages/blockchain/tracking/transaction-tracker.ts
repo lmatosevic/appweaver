@@ -38,11 +38,15 @@ export type TrackedTransaction = {
 
 const FINAL: BlockchainTransactionStatus[] = ['confirmed', 'failed', 'dropped'];
 
+/** The deepest block a nonce is read at, since most nodes keep the state of the last 128 blocks only. */
+const MAX_NONCE_DEPTH = 100;
+
 /**
  * Stores the transactions the application sends as `BlockchainTransaction` records, signed and with their hash before
  * they are broadcast, and follows them by it on their network until they are final: `confirmed` or `failed` (reverted)
- * with the confirmations of the network, `dropped` when another transaction took their nonce. A final transaction is told to
- * the handlers of `onBlockchainTransaction` at least once, by a job of the `blockchain` queue when there is one.
+ * with the confirmations of the network, `dropped` when another transaction took their nonce. A final transaction is
+ * told to the handlers of `onBlockchainTransaction` at least once, by a job of the `blockchain` queue when there is
+ * one.
  */
 export class TransactionTracker {
   /** @internal */
@@ -319,7 +323,10 @@ export class TransactionTracker {
     driver: BlockchainDriver
   ): Promise<boolean> {
     const next = await driver.getNonce(record.fromAddress, {
-      confirmations: Math.max(driver.network.confirmations, 1)
+      confirmations: Math.min(
+        Math.max(driver.network.confirmations, 1),
+        MAX_NONCE_DEPTH
+      )
     });
     if (next <= record.nonce) {
       if (!this._missing.has(record.id)) {
@@ -331,7 +338,6 @@ export class TransactionTracker {
       }
       return false;
     }
-    this._missing.delete(record.id);
     // The transaction itself may have used it, unknown to a node behind the others
     return !(await driver.getTransaction(record.hash));
   }
@@ -342,6 +348,7 @@ export class TransactionTracker {
     status: 'confirmed' | 'failed' | 'dropped',
     data: Partial<BlockchainTransactionRecord>
   ): Promise<boolean> {
+    this._missing.delete(record.id);
     const moved = await this._store.transactions.updateWhere(
       { id: record.id, status: record.status },
       { ...data, status, finalizedAt: new Date() }

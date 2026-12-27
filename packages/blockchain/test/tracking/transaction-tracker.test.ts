@@ -353,6 +353,19 @@ describe('TransactionTracker', () => {
       expect(row(record.id).status).toBe('dropped');
     });
 
+    test('reads the nonce no deeper than the state a node keeps', async () => {
+      use({
+        BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h',
+        BLOCKCHAIN_CONFIRMATIONS: 500
+      });
+      await tracker.begin(tracked({ hash: '0xunsent' }));
+      const getNonce = jest.spyOn(await app.service.driver('mock'), 'getNonce');
+
+      await tracker.monitor(minutes(61), 100);
+
+      expect(getNonce).toHaveBeenCalledWith(from, { confirmations: 100 });
+    });
+
     test('never drops a transaction that used its nonce itself, unknown to the first node asked', async () => {
       use({ BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h' });
       const { id } = await send();
