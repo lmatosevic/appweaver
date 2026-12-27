@@ -52,7 +52,7 @@ import {
   SubscriptionRequest
 } from '../types';
 import { hasAccess } from '../utils/access';
-import { loadAuthUser } from '../utils/auth-user';
+import { ApiKeyScope, loadAuthUser, narrowUser } from '../utils/auth-user';
 import { subscriberRecord } from '../utils/event-record';
 import { resourceEventActions } from '../utils/resource-events';
 import { validatePayload } from '../utils/validate';
@@ -496,7 +496,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
    * @param {unknown} payload - The payload of the call.
    * @param {RealtimeActionContext} actionContext - The user and the transport of the call.
    * @param {Object} [options] - The subscriber of the stream, the receiver of the bytes the client may send again,
-   * and the `traceparent` of the message of a WebSocket client.
+   * the API key of the user, and the `traceparent` of the message of a WebSocket client.
    * @return {ActionCall} The call, its `done` settling with the result of an action without a stream.
    * @throws {RealtimeError} `REALTIME_ACTION_UNKNOWN`, `REALTIME_ACTION_DENIED`, `REALTIME_PAYLOAD_INVALID`, or
    * `REALTIME_MESSAGE_INVALID` for an action without a stream or an input, or with an input over HTTP.
@@ -508,6 +508,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     options: {
       sink?: StreamSink;
       onCredit?: (bytes: number) => void;
+      apiKey?: ApiKeyScope | null;
       traceparent?: string;
     } = {}
   ): ActionCall & { done: Promise<unknown> } {
@@ -539,6 +540,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       : undefined;
     const call = new ActionCall(action, user, output, input);
     call.connectionId = actionContext.connectionId;
+    call.apiKey = options.apiKey;
 
     this._calls.set(call.id, call);
     call.signal.addEventListener(
@@ -609,6 +611,10 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     connection: RealtimeConnection,
     data: string
   ): Promise<void> {
+    // The socket of a closed connection still delivers messages until its client closes it too
+    if (connection.closed) {
+      return;
+    }
     let message: RealtimeClientMessage | undefined;
 
     try {
@@ -636,7 +642,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
         // messages, while its actions run at once
         const queued = (this._queues.get(connection.id) ?? Promise.resolve())
           .catch(() => undefined)
-          .then(() => this.dispatchMessage(connection, current));
+          .then(() =>
+            connection.closed
+              ? undefined
+              : this.dispatchMessage(connection, current)
+          );
         this._queues.set(connection.id, queued);
         await queued;
       } else {
@@ -674,6 +684,9 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     connection: RealtimeConnection,
     data: Uint8Array
   ): boolean {
+    if (connection.closed) {
+      return true;
+    }
     const length = data[1] ?? 0;
     if (data[0] !== INPUT_FRAME || data.length < 2 + length || length === 0) {
       return false;
@@ -848,6 +861,7 @@ export class RealtimeGateway implements OnReady, OnDestroy {
       },
       {
         sink,
+        apiKey: connection.auth.apiKey,
         traceparent: message.traceparent,
         // The bytes read are given back in halves of the window
         onCredit: (bytes) => {
@@ -1392,7 +1406,8 @@ export class RealtimeGateway implements OnReady, OnDestroy {
               }
             }
 
-            const userKey = String(connection.user?.id ?? '');
+            // The connections of an API key see less than the others of its owner
+            const userKey = `${connection.user?.id ?? ''}:${connection.auth.apiKey?.id ?? ''}`;
             if (!access.has(userKey)) {
               access.set(userKey, this.resourceAccess(connection.user, event));
             }
@@ -1706,13 +1721,13 @@ export class RealtimeGateway implements OnReady, OnDestroy {
     }
 
     for (const call of calls) {
-      call.user = user;
-      if (!hasAccess(user, call.action.config)) {
+      call.user = narrowUser(user, call.apiKey);
+      if (!hasAccess(call.user, call.action.config)) {
         call.fail(deniedAction(call.action.name));
       }
     }
     for (const connection of connections) {
-      connection.auth.user = user;
+      connection.auth.user = narrowUser(user, connection.auth.apiKey);
       await this.recheckSubscriptions(connection);
     }
     logger.debug({ userId }, 'Realtime connections of a user refreshed');

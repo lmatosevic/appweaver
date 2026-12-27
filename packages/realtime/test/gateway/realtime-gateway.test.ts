@@ -698,6 +698,45 @@ describe('RealtimeGateway', () => {
       }
     );
 
+    test('keeps the connections and the calls of a scoped API key narrowed on a refresh', async () => {
+      const roles = [1, 2].map((id) => ({
+        id,
+        name: id === 1 ? 'user' : 'admin',
+        permissions: []
+      }));
+      createRealtimeAction({
+        name: 'admin-stream',
+        roles: ['user'],
+        payload: Type.Object({}),
+        stream: { payload: Type.String() },
+        handler: async function* () {
+          await wait(50);
+          yield 'a';
+        }
+      } as never);
+      define(new StreamHub(), StreamHub);
+      const apiKey = { id: 9, roles: [{ id: 1 }] };
+      const connection = openOf(user());
+      connection.auth.apiKey = apiKey;
+      const full = openOf(user());
+      const call = gateway.openActionCall(
+        'admin-stream',
+        {},
+        { user: user() as never, transport: 'http', ack: true },
+        { apiKey }
+      );
+      mockUsers.set(1, user({ roles }));
+
+      await gateway.refresh(1);
+      await wait(20);
+
+      const names = (u: any) => u.roles.map((r: any) => r.name);
+      expect(names(connection.user)).toEqual(['user']);
+      expect(names(call.user)).toEqual(['user']);
+      expect(names(full.user)).toEqual(['user', 'admin']);
+      call.cancel();
+    });
+
     test('leaves the connections of the other users', async () => {
       const other = openOf(user({ id: 2 }));
 
@@ -949,6 +988,31 @@ describe('RealtimeGateway', () => {
   });
 
   describe('handleMessage', () => {
+    test('ignores every message of a closed connection', async () => {
+      const handler = jest.fn();
+      createRealtimeAction({ name: 'run', handler } as never);
+      createChannel({ name: 'news', payload: Type.Object({}) });
+      const connection = new FakeConnection();
+      gateway.open(connection);
+      const subscribe = gateway.handleMessage(
+        connection,
+        JSON.stringify({ type: 'subscribe', id: 's', channel: 'news' })
+      );
+      gateway.closeAll(RealtimeCloseCode.Reauthenticate, 'Revoked');
+      await subscribe;
+      const answered = connection.messages.length;
+
+      await gateway.handleMessage(
+        connection,
+        JSON.stringify({ type: 'action', id: 'a', action: 'run' })
+      );
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(connection.subscriptions.size).toBe(0);
+      expect(connection.messages).toHaveLength(answered);
+      expect(gateway.handleBinary(connection, Buffer.from('junk'))).toBe(true);
+    });
+
     test('answers nothing to a failed fire-and-forget action', async () => {
       const connection = new FakeConnection();
       gateway.open(connection);
