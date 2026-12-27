@@ -46,8 +46,8 @@ on one machine: the file holds one `environment`, the one of the last run.
 
 Every feature a suite measures is off in the others (`baseEnv` of `run.js`): the response cache of the routes, the rate
 limit, the audit log and the telemetry. A read so always reaches the database. The rest keeps the defaults of the
-framework, the cache of the authenticated users included, without which Basic authentication hashes the password of
-every request.
+framework, the cache of the authenticated users included. Basic authentication still checks the password of every
+request with Argon2id, slow on purpose, so its result is the cost of that hash and not of the framework.
 
 ## The method
 
