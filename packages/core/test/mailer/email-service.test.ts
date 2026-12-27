@@ -115,6 +115,30 @@ describe('email-service', () => {
     });
   });
 
+  describe('attachments', () => {
+    test('queues a buffer as a base64 string, which survives the JSON of a queue', async () => {
+      const content = Buffer.from([0x25, 0x50, 0x44, 0x46, 0xff]);
+
+      await service.sendEmail({
+        ...email,
+        attachments: [
+          { filename: 'invoice.pdf', content },
+          { filename: 'note.txt', content: 'Hi' }
+        ]
+      });
+
+      const [data] = processor.sendJob.mock.calls[0];
+      expect(JSON.parse(JSON.stringify(data)).attachments).toEqual([
+        {
+          filename: 'invoice.pdf',
+          content: content.toString('base64'),
+          encoding: 'base64'
+        },
+        { filename: 'note.txt', content: 'Hi' }
+      ]);
+    });
+  });
+
   describe('sendEmailBulk', () => {
     test('queues every email as a job', async () => {
       await service.sendEmailBulk([email, email]);
