@@ -65,6 +65,7 @@ describe('testingCommand', () => {
     jest.restoreAllMocks();
     delete configOverrides.STORAGE_PATH;
     delete mockDatabaseConfig.SCHEMA_SOURCE;
+    delete mockDatabaseConfig.URL;
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -77,7 +78,7 @@ describe('testingCommand', () => {
     );
   };
 
-  const setup = async () => {
+  const setup = async (...flags: string[]) => {
     const program = new Command('weaver');
     testingCommand(program);
     await program.parseAsync(
@@ -89,7 +90,8 @@ describe('testingCommand', () => {
         '--prisma-schema-path',
         marker,
         '--client-dir',
-        path.join(tempDir, 'database', 'client')
+        path.join(tempDir, 'database', 'client'),
+        ...flags
       ],
       { from: 'user' }
     );
@@ -129,6 +131,28 @@ describe('testingCommand', () => {
         expect.stringContaining('The test database is not set up')
       );
     });
+
+    test.each([
+      ['setup', () => setup],
+      ['reset', () => reset]
+    ])(
+      '%s refuses a database not named as a test one without --force',
+      async (_, action) => {
+        mockDatabaseConfig.URL = 'postgresql://app:pw@localhost/my-app';
+        exit.mockImplementation(() => {
+          throw new Error('exit');
+        });
+
+        await expect(action()()).rejects.toThrow('exit');
+        expect(exit).toHaveBeenCalledWith(1);
+        expect(runProcess).not.toHaveBeenCalled();
+        expect(fs.existsSync(marker)).toBe(true);
+
+        exit.mockImplementation(() => undefined);
+        await action()('--force');
+        expect(runProcess).toHaveBeenCalled();
+      }
+    );
 
     test('exits with 1 on a model file failing to load, keeping the test data', async () => {
       loadModels.mockRejectedValue(

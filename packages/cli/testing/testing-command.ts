@@ -16,6 +16,7 @@ import {
   setAiDangerousActionConsent
 } from '../utils';
 import { runSqlMigrations } from '../migrate/sql-migrations';
+import { assertTestDatabase } from './test-database';
 import { runTestsAction } from '../tooling/tooling-commands';
 
 /**
@@ -60,6 +61,7 @@ export function testingCommand(program: Command): void {
       'Name of the initial migration.',
       'init_test'
     )
+    .option('-f, --force', 'Reset a database not named as a test one.')
     .option('--verbose', 'Print verbose output.')
     .action(async (_, command: Command) => {
       assertEnv(
@@ -117,6 +119,13 @@ export function testingCommand(program: Command): void {
         clientPath,
         `Client output path must be inside temp directory: ${tempDir}`
       );
+
+      if (!command.getOptionValue('force')) {
+        assertTestDatabase(
+          [databaseConfig.URL, databaseConfig.MIGRATION_URL],
+          tempDir
+        );
+      }
 
       // Loaded and checked first, so a failing setup leaves the test data of the last one in place
       let loaded: LoadedModels;
@@ -203,6 +212,7 @@ export function testingCommand(program: Command): void {
       'Directory of the temporary test data.',
       './temp'
     )
+    .option('-f, --force', 'Reset a database not named as a test one.')
     .option('--verbose', 'Print verbose output.')
     .action(async (_, command: Command) => {
       assertEnv(
@@ -233,6 +243,12 @@ export function testingCommand(program: Command): void {
         if (databaseConfig.SCHEMA_SOURCE === 'database') {
           console.log(introspectedTestDatabase('reset'));
         } else {
+          if (!command.getOptionValue('force')) {
+            assertTestDatabase(
+              [databaseConfig.URL, databaseConfig.MIGRATION_URL],
+              tempDir
+            );
+          }
           setAiDangerousActionConsent();
           const migrateStatus = await runProcess(
             'prisma',
